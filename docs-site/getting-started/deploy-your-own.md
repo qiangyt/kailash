@@ -1,0 +1,147 @@
+# Deploy Your Own
+
+This page is for anyone running kailash on their own machine or server: the
+full first-deploy sequence, the port map, and day-to-day operation of the
+Compose stack. (Just want the five-minute version? See the
+[Quickstart](quickstart.md).)
+
+The stack lives in the `e2e/stack/` directory of the repository and runs as one
+Docker Compose project. Two env files drive it: `.env` (created by you from
+`.env.example` — image tags, ports, non-secret defaults) and `.env.secrets`
+(created by you — the required passwords). Every compose invocation below
+passes both with `--env-file`.
+
+## First deploy
+
+Run from `e2e/stack/`:
+
+1. **Create `.env`** — `cp .env.example .env` and adjust: image tags, the port
+   map below, non-secret identifiers. Ports only need changing if something on
+   your machine collides.
+2. **Create `.env.secrets`** — the required passwords, one per line
+   (`KAILASH_ROOT_PASSWORD`, `KAILASH_CLIENT_PASSWORD`, `MINIO_ROOT_PASSWORD`,
+   `MYSQL_ROOT_PASSWORD`, `RABBITMQ_DEFAULT_PASSWORD`, `REDIS_ADMIN_PASSWORD`,
+   `HATCHET_ADMIN_PASSWORD`, `HATCHET_META_PG_PASSWORD`,
+   `KAILASH_CDP_RELAY_AGENT_PASSWORD`). Compose fails fast
+   with `missing <KEY>` when one is absent; pick real values for anything
+   reachable beyond localhost. In local mode, `kailash-init` creates the relay
+   AGENT account and the relay logs in with the same credentials; no manual
+   token is needed. In this phase's external mode, also set
+   `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` to an IAM ROOT service token.
+3. **Export the dial address** — the host consumers will reach the stack at.
+   It must be dialable both from your machine and from inside the stack's
+   containers (instance endpoints are registered with it, and the engine's
+   health probes use the same address):
+
+   ```bash
+   export INFRA_HOST_ADDR=<an address both sides can reach, e.g. your LAN IP>
+   ```
+
+4. **Start** —
+
+   ```bash
+   docker compose --env-file .env --env-file .env.secrets --profile mysql up -d
+   ```
+
+   (`--profile mysql` brings up the two MySQL instances; drop it to run
+   without MySQL.)
+
+5. **Wait for readiness** —
+
+   ```bash
+   docker wait kailash-init
+   ```
+
+   `kailash-init` is a one-shot container: it seeds the client user, registers
+   all instances into kailash and verifies readiness, then exits. Exit code 0
+   means the whole stack is ready; anything else means a specific instance
+   failed — inspect with `docker logs kailash-init`.
+
+## Ports
+
+Defaults from `.env.example` — change them there if something collides. All are
+host-published except where noted:
+
+| Port | Serves |
+| --- | --- |
+| 18080 | kailash REST API + embedded web UI |
+| 18081 | standalone CDP relay (Chrome WebSocket traffic) |
+| 19100 | reverse tunnel (chisel) control port — bound on loopback |
+| 15432 | PostgreSQL |
+| 15433 | Hatchet's own meta PostgreSQL |
+| 16379 | Redis |
+| 19000 / 19001 | MinIO API / console |
+| 17077 / 18888 | Hatchet gRPC / REST |
+| 13306 / 13307 | MySQL 8.4 / 9.x |
+| 15672 / 19672 | RabbitMQ AMQP / management UI |
+
+Chrome publishes no host port — kailash reaches it over the stack's internal
+network.
+
+## Day-to-day start/stop
+
+```bash
+docker compose --env-file .env --env-file .env.secrets up -d
+docker compose --env-file .env --env-file .env.secrets down
+docker compose --env-file .env --env-file .env.secrets ps
+docker compose --env-file .env --env-file .env.secrets logs -f <service>
+```
+
+Two behaviors worth knowing:
+
+- Re-running `up` (with unchanged config) does **not** re-run `kailash-init` —
+  the exited one-shot container is not recreated.
+- Instance registration is an upsert: after moving an instance or rotating
+  credentials, re-register by cycling `down` / `up`.
+
+## Connecting consumers
+
+- The API is `http://<your-host>:18080`. Sign in as `root` with the
+  `KAILASH_ROOT_PASSWORD` you set; create per-person accounts from the web
+  UI's user management (or the user endpoints) — no shared accounts; slot
+  ownership follows the account.
+- Slot endpoints are handed out with the host the instances were registered
+  with (`INFRA_HOST_ADDR`) — set it to an address your consumers can actually
+  dial.
+- Chrome slot endpoints point at the standalone relay by default. Inside the
+  stack the base is `http://kailash-cdp-relay:18081`; set
+  `KAILASH_CHROME_PUBLIC_BASE_URL` to the host-and-port your consumers can
+  actually dial (host port `18081` in the default port map).
+- The slot TTL cap defaults to 1h; the reference compose raises it via
+  `KAILASH_SLOT_MAX_TIMEOUT` in `docker-compose.yml`.
+
+## Backing up
+
+kailash keeps all of its own state — slot records, users, the instance
+registry — in a meta database (SQLite by default, under the stack's `./data`
+directory), and snapshot payloads in a file store (also under `./data`). With
+the stack stopped, copying `./data` is a complete backup; the storage layout,
+the engine switch to an external MySQL meta database, and upgrade cautions are
+in [Meta & Snapshot Stores](../administration/meta-and-snapshot-stores.md),
+and the rest of the operations surface in the Administration chapter.
+
+## Image upgrades (manual — compose never auto-pulls for you)
+
+Image tags live in `.env`. Upgrading is a deliberate four-step procedure:
+
+1. **Edit `.env`** — set the new tag on the relevant `*_IMAGE` key (pin a
+   digest if you want reproducible pulls).
+2. **Pull** — `docker pull <new image>`.
+3. **Recreate** — `docker compose --env-file .env --env-file .env.secrets up -d`.
+4. **Verify** — `curl -fsS http://<your-host>:18080/actuator/health`, then
+   acquire, use and release a real slot end to end.
+
+Upgrade the `KAILASH_INIT_IMAGE` together with `KAILASH_APP_IMAGE` — the
+instance-registration and readiness logic ships in the init image, and the two
+belong to the same release. Upgrade `KAILASH_CDP_RELAY_IMAGE` in the same step;
+the relay refuses to start on an SDK-major mismatch with the control plane.
+
+If the upgrade changes the meta database schema, read the Flyway caution in
+[Meta & Snapshot Stores](../administration/meta-and-snapshot-stores.md) before
+switching images.
+
+## What's next
+
+How instances get registered (and how to add ones outside the stack), plus the
+category on/off switch:
+[Instances & Enablement](../administration/instances-and-enablement.md).

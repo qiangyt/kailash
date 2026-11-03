@@ -1,0 +1,94 @@
+---
+tags: [client]
+---
+
+# TypeScript
+
+The TypeScript client is for Node and browser test tooling that wants a fully
+typed kailash client: the package contains a generated layer
+(typescript-fetch: apis + models + runtime) plus a thin hand-written facade,
+`KailashClient`, which is the recommended entry point. The kailash web UI
+itself consumes this client.
+
+## Installation
+
+```bash
+npm install @kailash/kailash-client-ts
+```
+
+The client version tracks the kailash release version — use the release that
+matches your server. See the client README for where the current release is
+published.
+
+## Minimal example
+
+Acquire a `redis` slot, print its endpoint, release in `finally` with
+`forceDrop: true` (the form that also deprovisions the underlying resource):
+
+```ts
+import { KailashClient } from "@kailash/kailash-client-ts";
+
+const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
+
+const slot = await client.slots.acquire({
+  acquireRequest: {
+    spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 },
+  },
+});
+try {
+  console.log(slot.slotId, slot.endpoint);
+} finally {
+  await client.slots.release({ slotId: slot.slotId!, forceDrop: true });
+}
+```
+
+The `spec` field is a tagged union keyed by `category` — every category has
+its own shape, e.g. `category: "postgresql"`, `category: "redis"`. The
+per-category fields are documented under [Categories](../categories/redis.md).
+
+## The `KailashClient` facade
+
+The facade assembles the generated `Configuration` and exposes every
+generated api as a property: `client.slots`, `client.snapshots`,
+`client.categories`, `client.instances`, `client.users`, `client.auth`,
+`client.slotList`, `client.probe`, `client.audit`, `client.cdp`,
+`client.hatchetAdmin`. Omitting `baseUrl` defaults to
+`http://localhost:18080`.
+
+For advanced wiring — middleware chains, a custom `fetch` — build the
+generated `Configuration` yourself and pass it to the generated api classes
+directly; the facade accepts a custom `fetchApi` as its third constructor
+argument.
+
+## Authentication
+
+All `/api/*` endpoints require authentication (Basic or Bearer):
+
+- `new KailashClient(baseUrl, [username, password])` sends HTTP Basic on
+  every request.
+- `await client.login(username, password)` exchanges the credentials for a
+  Bearer token (12h TTL on the server) and uses it for subsequent requests;
+  `await client.logout()` revokes it and falls back to Basic (or clears the
+  header if no Basic credentials were given).
+
+The full model — ROOT/USER roles, slot ownership, the external auth mode — is
+in [Auth & Ownership](../concepts/auth-ownership.md).
+
+## Errors and timeouts
+
+Server errors normalize to the `status` / `message` / `messageKey` triple:
+
+```ts
+import { KailashApiError } from "@kailash/kailash-client-ts";
+
+try {
+  await client.slots.acquire(request);
+} catch (e) {
+  const err = await KailashApiError.fromUnknown(e);
+  console.log(err.status, err.message, err.messageKey);
+}
+```
+
+The client imposes no timeouts or retries of its own — inject a custom
+`fetchApi` (e.g. with `AbortSignal.timeout(...)`) via the third constructor
+argument.

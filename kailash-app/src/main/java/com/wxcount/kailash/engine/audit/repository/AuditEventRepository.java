@@ -1,0 +1,27 @@
+/*
+ * Copyright (c) 2026 Yiting Qiang
+ * SPDX-License-Identifier: BUSL-1.1
+ */
+package com.wxcount.kailash.engine.audit.repository;
+
+import java.time.Instant;
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
+
+public interface AuditEventRepository
+    extends JpaRepository<AuditEventEntity, Long>, JpaSpecificationExecutor<AuditEventEntity> {
+
+  List<AuditEventEntity> findBySlotIdOrderByOccurredAtAscIdAsc(String slotId);
+
+  boolean existsByEventTypeAndResourceNameAndOccurredAtAfter(
+      String eventType, String resourceName, Instant after);
+
+  @Modifying
+  long deleteByOccurredAtLessThan(Instant cutoff);
+
+  @Modifying
+  long deleteByOccurredAtLessThanAndEventTypeNotIn(
+      Instant cutoff, java.util.Collection<String> exemptTypes);
+}

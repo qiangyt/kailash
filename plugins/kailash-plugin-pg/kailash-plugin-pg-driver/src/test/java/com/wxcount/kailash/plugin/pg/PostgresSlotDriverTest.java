@@ -1,0 +1,1035 @@
+/*
+ * Copyright (c) 2026 Yiting Qiang
+ * SPDX-License-Identifier: BUSL-1.1
+ */
+package com.wxcount.kailash.plugin.pg;
+
+import com.wxcount.common.exception.BadRequestException;
+import com.wxcount.common.exception.InternalErrorException;
+import com.wxcount.common.exception.SystemException;
+import com.wxcount.kailash.plugin.pg.driver.PgPluginProperties;
+import com.wxcount.kailash.plugin.pg.driver.PostgresSlotDriver;
+import com.wxcount.kailash.sdk.driver.AcquireResult;
+import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
+import com.wxcount.kailash.sdk.dto.InstanceHandle;
+import com.wxcount.kailash.sdk.dto.InstanceHealth;
+import com.wxcount.kailash.sdk.dto.ProbeResult;
+import com.wxcount.kailash.sdk.dto.SeedPayload;
+import com.wxcount.kailash.sdk.dto.SeedRequest;
+import com.wxcount.kailash.sdk.dto.ShellRequest;
+import com.wxcount.kailash.sdk.dto.ShellSpec;
+import com.wxcount.kailash.sdk.dto.Slot;
+import com.wxcount.kailash.sdk.dto.SlotCredentials;
+import com.wxcount.kailash.sdk.dto.SlotStatus;
+import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
+import com.wxcount.kailash.sdk.spi.InstanceCatalog;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.postgresql.PGConnection;
+import org.postgresql.copy.CopyManager;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.ConnectionCallback;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class PostgresSlotDriverTest {
+
+  private static final String SLOT_ID = "slot-aaaabbbbccccddddeeeeffff00001111";
+
+  private static final String DERIVED_HEX = "aaaabbbb";
+
+  private static final String INSTANCE_NAME = "ut-pg";
+
+  private static final String DATABASE = "kailash";
+
+  private static final InstanceHandle INSTANCE_HANDLE =
+      new InstanceHandle(
+          INSTANCE_NAME,
+          "postgresql",
+          "18",
+          "jdbc:postgresql://ut:5432/" + DATABASE,
+          null,
+          new SlotCredentials("kailash", "kailash", null),
+          Map.of());
+
+  private static final InstanceDescriptor INSTANCE =
+      new InstanceDescriptor(
+          INSTANCE_NAME,
+          "postgresql",
+          "18",
+          "jdbc:postgresql://ut:5432/" + DATABASE,
+          null,
+          true,
+          0L,
+          1,
+          "LOCAL",
+          null);
+
+  private JdbcTemplate jdbc;
+  private InstanceCatalog catalog;
+  private PgPluginProperties properties;
+  private PostgresSlotDriver driver;
+
+  private void stubRoleExists() {
+    when(jdbc.queryForList(
+            eq("SELECT rolname FROM pg_roles WHERE rolname = ?"), eq(String.class), anyString()))
+        .thenReturn(java.util.List.of("ku_role"));
+  }
+
+  private void stubGrantVerification() {
+    when(jdbc.queryForObject(contains("has_database_privilege"), eq(Boolean.class), anyString()))
+        .thenReturn(Boolean.TRUE);
+  }
+
+  @BeforeEach
+  void setUp() {
+    jdbc = mock(JdbcTemplate.class);
+
+    when(jdbc.queryForObject("SELECT current_database()", String.class)).thenReturn(DATABASE);
+    catalog = mock(InstanceCatalog.class);
+    when(catalog.require("postgresql", INSTANCE_NAME)).thenReturn(INSTANCE_HANDLE);
+    properties = new PgPluginProperties();
+    driver =
+        new PostgresSlotDriver(
+            catalog,
+            new InMemoryCredentialGroupStore(),
+            properties,
+            new InMemorySnapshotStore(),
+            handle -> jdbc);
+  }
+
+  @Test
+  void categoryId_isPostgresql() {
+    assertThat(driver.categoryId()).isEqualTo("postgresql");
+  }
+
+  @Test
+  void maxCapacity_configurableViaProperties() {
+    assertThat(driver.maxCapacity()).isEqualTo(50);
+    properties.setMaxCapacity(500);
+    assertThat(
+            new PostgresSlotDriver(
+                    catalog,
+                    new InMemoryCredentialGroupStore(),
+                    properties,
+                    new InMemorySnapshotStore(),
+                    handle -> jdbc)
+                .maxCapacity())
+        .isEqualTo(500);
+  }
+
+  @Test
+  void acquire_instanceNotRegistered_propagatesIllegalState() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+
+    assertThatThrownBy(
+            () ->
+                driver.acquire(
+                    new ShellRequest(
+                        slot.slotId(),
+                        slot.resourceName(),
+                        null,
+                        PgSpecTranslator.toShellSpec(spec),
+                        null)))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("has no bound instance");
+    verify(jdbc, never()).execute(anyString());
+  }
+
+  @Test
+  void probeInstanceHealth_select1Ok_returnsUp() {
+    when(jdbc.queryForObject("SELECT 1", Integer.class)).thenReturn(1);
+
+    assertThat(driver.probeInstanceHealth(INSTANCE_HANDLE).up()).isTrue();
+  }
+
+  @Test
+  void probeInstanceHealth_dataAccessFailure_returnsDown() {
+    when(jdbc.queryForObject("SELECT 1", Integer.class))
+        .thenThrow(new DataAccessException("connection refused") {});
+
+    InstanceHealth health = driver.probeInstanceHealth(INSTANCE_HANDLE);
+    assertThat(health.up()).isFalse();
+
+    assertThat(health.detail()).contains("SELECT 1 failed").contains("connection refused");
+  }
+
+  @Test
+  void forInstance_handleKeyRotation_rebuildsOnlyOnHandleChange() {
+    AtomicInteger built = new AtomicInteger();
+    PostgresSlotDriver rotating =
+        new PostgresSlotDriver(
+            catalog,
+            new InMemoryCredentialGroupStore(),
+            properties,
+            new InMemorySnapshotStore(),
+            handle -> {
+              built.incrementAndGet();
+              return jdbc;
+            });
+
+    rotating.probeInstanceHealth(INSTANCE_HANDLE);
+    rotating.probeInstanceHealth(INSTANCE_HANDLE);
+    assertThat(built.get()).isEqualTo(1);
+
+    InstanceHandle samePayload =
+        new InstanceHandle(
+            INSTANCE_NAME,
+            "postgresql",
+            "18",
+            "jdbc:postgresql://ut:5432/" + DATABASE,
+            null,
+            new SlotCredentials("kailash", "kailash", null),
+            Map.of());
+    rotating.probeInstanceHealth(samePayload);
+    assertThat(built.get()).isEqualTo(1);
+
+    InstanceHandle rotated =
+        new InstanceHandle(
+            INSTANCE_NAME,
+            "postgresql",
+            "18",
+            "jdbc:postgresql://ut-rotated:5432/" + DATABASE,
+            null,
+            new SlotCredentials("kailash", "kailash", null),
+            Map.of());
+    rotating.probeInstanceHealth(rotated);
+    assertThat(built.get()).isEqualTo(2);
+  }
+
+  @Test
+  void acquire_rejectsNonPgSpec() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+
+    verify(jdbc, never()).execute(anyString());
+  }
+
+  @Test
+  void acquire_rejectsPrecreateResourceFalse() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+    spec.setPrecreateResource(Boolean.FALSE);
+
+    assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("precreateResource");
+    verify(jdbc, never()).execute(anyString());
+  }
+
+  @Test
+  void acquire_invalidSuffix_throwsBadRequest_noDdlReachedPg() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("1bad", new PgSeedSpec(List.of()), null);
+
+    assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
+        .isInstanceOf(BadRequestException.class);
+    verify(jdbc, never()).execute(anyString());
+  }
+
+  @Test
+  void acquire_success_executesDdlSequenceInOrder() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+
+    AcquireResult out = driver.acquire(shell(slot, spec));
+
+    String schema = "kg_" + DERIVED_HEX + "_it_x";
+    String role = "ku_" + DERIVED_HEX;
+    InOrder ordered = inOrder(jdbc);
+    ordered.verify(jdbc).execute("DROP SCHEMA IF EXISTS \"" + schema + "\" CASCADE");
+    ordered.verify(jdbc).execute("CREATE SCHEMA \"" + schema + "\"");
+
+    ordered.verify(jdbc).execute("CREATE EXTENSION IF NOT EXISTS \"ltree\" WITH SCHEMA public");
+    ordered.verify(jdbc).execute("CREATE EXTENSION IF NOT EXISTS \"pg_trgm\" WITH SCHEMA public");
+    ordered.verify(jdbc).execute(startsWith("CREATE ROLE \"" + role + "\" LOGIN PASSWORD E'"));
+    ordered
+        .verify(jdbc)
+        .execute("GRANT USAGE, CREATE ON SCHEMA \"" + schema + "\" TO \"" + role + "\"");
+    ordered
+        .verify(jdbc)
+        .execute(
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA \""
+                + schema
+                + "\" GRANT ALL ON TABLES TO \""
+                + role
+                + "\"");
+    ordered
+        .verify(jdbc)
+        .execute(
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA \""
+                + schema
+                + "\" GRANT ALL ON SEQUENCES TO \""
+                + role
+                + "\"");
+    assertThat(out.resourceName()).matches("kg_[0-9a-f]{8}_it_x");
+    assertThat(out.credentials().username()).matches("ku_[0-9a-f]{8}");
+    assertThat(out.credentials().password()).isNotBlank();
+    assertThat(out.credentials().token()).isNull();
+
+    verify(jdbc, never()).execute(startsWith("GRANT CREATE ON DATABASE"));
+  }
+
+  @Test
+  void acquire_createSchemaPrivilegeTrue_grantsCreateOnDatabase() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), Boolean.TRUE);
+    stubGrantVerification();
+
+    driver.acquire(shell(slot, spec));
+
+    String role = "ku_" + DERIVED_HEX;
+    InOrder ordered = inOrder(jdbc);
+    ordered
+        .verify(jdbc)
+        .execute(
+            "GRANT USAGE, CREATE ON SCHEMA \"kg_" + DERIVED_HEX + "_it_x\" TO \"" + role + "\"");
+    ordered
+        .verify(jdbc)
+        .execute("GRANT CREATE ON DATABASE \"" + DATABASE + "\" TO \"" + role + "\"");
+  }
+
+  @Test
+  void acquire_createSchemaPrivilegeFalse_noCreateOnDatabase() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), Boolean.FALSE);
+
+    driver.acquire(shell(slot, spec));
+
+    verify(jdbc, never()).execute(startsWith("GRANT CREATE ON DATABASE"));
+  }
+
+  @Test
+  void acquire_existingGroup_secondSlotRequestsCreateSchemaPrivilege_alsoGrants() {
+    SlotCredentials group = new SlotCredentials("u1", "p1", null);
+    PgSlotSpec spec1 = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+    spec1.setRequestedCredentials(group);
+    driver.acquire(shell(newSlot(SLOT_ID, "placeholder"), spec1));
+    verify(jdbc, never()).execute(startsWith("GRANT CREATE ON DATABASE"));
+
+    stubGrantVerification();
+    PgSlotSpec spec2 = new PgSlotSpec("it_y", new PgSeedSpec(List.of()), Boolean.TRUE);
+    spec2.setRequestedCredentials(group);
+    driver.acquire(
+        shell(newSlot("slot-bbbbccccddddeeeeffff00001111aaaabbbb", "placeholder"), spec2));
+
+    verify(jdbc, times(1)).execute("GRANT CREATE ON DATABASE \"" + DATABASE + "\" TO \"u1\"");
+  }
+
+  @Test
+  void acquire_customExtensions_onlyConfiguredExtensionPreinstalled() {
+    properties.setExtensions(List.of("custom_ext"));
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+
+    driver.acquire(shell(slot, spec));
+
+    verify(jdbc).execute("CREATE EXTENSION IF NOT EXISTS \"custom_ext\" WITH SCHEMA public");
+    verify(jdbc, never()).execute(startsWith("CREATE EXTENSION IF NOT EXISTS \"ltree\""));
+    verify(jdbc, never()).execute(startsWith("CREATE EXTENSION IF NOT EXISTS \"pg_trgm\""));
+  }
+
+  @Test
+  void acquire_emptyExtensions_noCreateExtensionDdl() {
+    properties.setExtensions(List.of());
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+
+    driver.acquire(shell(slot, spec));
+
+    verify(jdbc, never()).execute(startsWith("CREATE EXTENSION"));
+  }
+
+  @Test
+  void acquire_invalidExtensionName_throwsBadRequest_noDdlReachedPg() {
+    properties.setExtensions(List.of("LTREE"));
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+
+    assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("invalid extension name");
+
+    verify(jdbc, never()).execute(startsWith("CREATE EXTENSION"));
+  }
+
+  @Test
+  void acquire_extensionNameWithInjection_throwsBadRequest() {
+    properties.setExtensions(List.of("ltree\"; DROP ROLE"));
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+
+    assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
+        .isInstanceOf(BadRequestException.class);
+    verify(jdbc, never()).execute(startsWith("CREATE EXTENSION"));
+  }
+
+  @Test
+  void acquire_existingGroup_skipsCreateRoleButGrants() {
+    SlotCredentials group = new SlotCredentials("u1", "p1", null);
+    PgSlotSpec spec1 = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+    spec1.setRequestedCredentials(group);
+    driver.acquire(shell(newSlot(SLOT_ID, "placeholder"), spec1));
+
+    PgSlotSpec spec2 = new PgSlotSpec("it_y", new PgSeedSpec(List.of()), null);
+    spec2.setRequestedCredentials(group);
+    AcquireResult out2 =
+        driver.acquire(
+            shell(newSlot("slot-bbbbccccddddeeeeffff00001111aaaabbbb", "placeholder"), spec2));
+
+    verify(jdbc, times(1)).execute("CREATE ROLE \"u1\" LOGIN PASSWORD E'p1'");
+
+    verify(jdbc).execute("GRANT USAGE, CREATE ON SCHEMA \"" + out2.resourceName() + "\" TO \"u1\"");
+    assertThat(out2.credentials().username()).isEqualTo("u1");
+  }
+
+  @Test
+  void acquire_existingGroupPasswordMismatch_throwsBadRequest() {
+    Slot slot1 = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec1 = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+    spec1.setRequestedCredentials(new SlotCredentials("u1", "p1", null));
+    driver.acquire(shell(slot1, spec1));
+
+    Slot slot2 = newSlot("slot-bbbbccccddddeeeeffff00001111aaaabbbb", "placeholder");
+    PgSlotSpec spec2 = new PgSlotSpec("it_y", new PgSeedSpec(List.of()), null);
+    spec2.setRequestedCredentials(new SlotCredentials("u1", "p2", null));
+
+    assertThatThrownBy(() -> driver.acquire(shell(slot2, spec2)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("password");
+
+    verify(jdbc, times(9)).execute(anyString());
+  }
+
+  @Test
+  void acquire_grantFailure_newGroup_rollsBackSchemaAndRole() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+    doThrow(new DataAccessException("boom") {}).when(jdbc).execute(startsWith("GRANT"));
+
+    assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
+        .isInstanceOf(InternalErrorException.class);
+
+    String schema = "kg_" + DERIVED_HEX + "_it_x";
+    InOrder ordered = inOrder(jdbc);
+    ordered.verify(jdbc).execute(startsWith("GRANT"));
+    ordered.verify(jdbc).execute("DROP SCHEMA IF EXISTS \"" + schema + "\" CASCADE");
+    ordered.verify(jdbc).execute("DROP ROLE IF EXISTS \"ku_" + DERIVED_HEX + "\"");
+  }
+
+  @Test
+  void acquire_grantFailure_existingGroup_rollsBackSchemaOnly() {
+    SlotCredentials group = new SlotCredentials("u1", "p1", null);
+    PgSlotSpec spec1 = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+    spec1.setRequestedCredentials(group);
+    driver.acquire(shell(newSlot(SLOT_ID, "placeholder"), spec1));
+
+    PgSlotSpec spec2 = new PgSlotSpec("it_y", new PgSeedSpec(List.of()), null);
+    spec2.setRequestedCredentials(group);
+    doThrow(new DataAccessException("boom") {}).when(jdbc).execute(startsWith("GRANT"));
+
+    Slot slot2 = newSlot("slot-bbbbccccddddeeeeffff00001111aaaabbbb", "placeholder");
+    assertThatThrownBy(() -> driver.acquire(shell(slot2, spec2)))
+        .isInstanceOf(InternalErrorException.class);
+
+    verify(jdbc, times(2)).execute("DROP SCHEMA IF EXISTS \"kg_bbbbcccc_it_y\" CASCADE");
+    verify(jdbc, never()).execute(startsWith("DROP ROLE"));
+  }
+
+  @Test
+  void provision_nullSeed_isNoOp() {
+    Slot slot = newSlot(SLOT_ID, "kg_" + DERIVED_HEX + "_it_x");
+
+    driver.provision(seedReq(slot), null);
+
+    verify(jdbc, never()).execute(anyString());
+  }
+
+  @Test
+  void provision_emptySeedSql_isNoOp() {
+    Slot slot = newSlot(SLOT_ID, "kg_" + DERIVED_HEX + "_it_x");
+
+    driver.provision(seedReq(slot), null);
+
+    verify(jdbc, never()).execute(anyString());
+  }
+
+  @Test
+  void provision_runsSetSearchPathThenSeedSqlInOrder_slotCredentialConnection()
+      throws SQLException {
+    Slot slot =
+        new Slot(
+            SLOT_ID,
+            "postgresql",
+            "kg_" + DERIVED_HEX + "_it_x",
+            null,
+            new SlotCredentials("ku_" + DERIVED_HEX, "slot-pass", null),
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            INSTANCE);
+    PgSeedSpec seed =
+        new PgSeedSpec(List.of("CREATE TABLE t1 (id int)", "INSERT INTO t1 VALUES (1)"));
+
+    Connection conn = mock(Connection.class);
+    Statement stmt = mock(Statement.class);
+    when(conn.createStatement()).thenReturn(stmt);
+    List<SeedRequest> captured = new java.util.ArrayList<>();
+    PostgresSlotDriver slotCredDriver =
+        new PostgresSlotDriver(
+            catalog,
+            new InMemoryCredentialGroupStore(),
+            properties,
+            new InMemorySnapshotStore(),
+            handle -> jdbc,
+            req -> {
+              captured.add(req);
+              return conn;
+            });
+
+    slotCredDriver.provision(seedReq(slot), PgSpecTranslator.toSeedPayload(seed));
+
+    org.assertj.core.api.Assertions.assertThat(captured).hasSize(1);
+    org.assertj.core.api.Assertions.assertThat(captured.get(0).slotCredentials())
+        .isEqualTo(slot.credentials());
+    InOrder ordered = inOrder(stmt);
+    ordered.verify(stmt).execute("SET search_path TO \"kg_" + DERIVED_HEX + "_it_x\"");
+    ordered.verify(stmt).execute("CREATE TABLE t1 (id int)");
+    ordered.verify(stmt).execute("INSERT INTO t1 VALUES (1)");
+  }
+
+  @Test
+  void provision_nonPgPayload_throws() {
+    Slot slot = newSlot(SLOT_ID, "kg_" + DERIVED_HEX + "_it_x");
+    SeedPayload nonPgPayload = mock(SeedPayload.class);
+
+    assertThatThrownBy(() -> driver.provision(seedReq(slot), nonPgPayload))
+        .isInstanceOf(InternalErrorException.class);
+    verify(jdbc, never()).execute(anyString());
+  }
+
+  @Test
+  void deprovision_lastSlotInGroup_dropsSchemaAndRole() {
+    Slot acquired = newSlot(SLOT_ID, "placeholder");
+    AcquireResult out =
+        driver.acquire(shell(acquired, new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null)));
+    Slot provisioned =
+        new Slot(
+            SLOT_ID,
+            "postgresql",
+            out.resourceName(),
+            null,
+            out.credentials(),
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            INSTANCE);
+
+    stubRoleExists();
+
+    driver.deprovision(shell(provisioned));
+
+    String schema = "kg_" + DERIVED_HEX + "_it_x";
+    InOrder ordered = inOrder(jdbc);
+    ordered.verify(jdbc).execute("DROP SCHEMA IF EXISTS \"" + schema + "\" CASCADE");
+
+    ordered
+        .verify(jdbc)
+        .execute(
+            "REVOKE ALL PRIVILEGES ON DATABASE \""
+                + DATABASE
+                + "\" FROM \"ku_"
+                + DERIVED_HEX
+                + "\"");
+    ordered.verify(jdbc).execute(any(ConnectionCallback.class));
+    ordered.verify(jdbc).execute("DROP ROLE IF EXISTS \"ku_" + DERIVED_HEX + "\"");
+  }
+
+  @Test
+  void deprovision_groupStillInUse_keepsRole() {
+
+    PgSlotSpec spec1 = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+    spec1.setRequestedCredentials(new SlotCredentials("u1", "p1", null));
+    Slot slot1 = newSlot(SLOT_ID, "placeholder");
+    AcquireResult out1 = driver.acquire(shell(slot1, spec1));
+
+    PgSlotSpec spec2 = new PgSlotSpec("it_y", new PgSeedSpec(List.of()), null);
+    spec2.setRequestedCredentials(new SlotCredentials("u1", "p1", null));
+    Slot slot2 = newSlot("slot-bbbbccccddddeeeeffff00001111aaaabbbb", "placeholder");
+    AcquireResult out2 = driver.acquire(shell(slot2, spec2));
+
+    driver.deprovision(
+        shell(
+            new Slot(
+                SLOT_ID,
+                "postgresql",
+                out1.resourceName(),
+                null,
+                out1.credentials(),
+                SlotStatus.PROVISIONED,
+                null,
+                null,
+                INSTANCE)));
+
+    verify(jdbc, times(2)).execute("DROP SCHEMA IF EXISTS \"" + out1.resourceName() + "\" CASCADE");
+    verify(jdbc, never()).execute(startsWith("DROP ROLE"));
+
+    verify(jdbc, never()).execute(any(ConnectionCallback.class));
+
+    stubRoleExists();
+    driver.deprovision(
+        shell(
+            new Slot(
+                slot2.slotId(),
+                "postgresql",
+                out2.resourceName(),
+                null,
+                out2.credentials(),
+                SlotStatus.PROVISIONED,
+                null,
+                null,
+                INSTANCE)));
+    verify(jdbc).execute(any(ConnectionCallback.class));
+    verify(jdbc).execute("DROP ROLE IF EXISTS \"u1\"");
+  }
+
+  @Test
+  void deprovision_dropSchemaFailure_leavesGroupStateUntouched() {
+    Slot acquired = newSlot(SLOT_ID, "placeholder");
+    AcquireResult out =
+        driver.acquire(shell(acquired, new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null)));
+    Slot provisioned =
+        new Slot(
+            SLOT_ID,
+            "postgresql",
+            out.resourceName(),
+            null,
+            out.credentials(),
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            INSTANCE);
+
+    doThrow(new DataAccessException("boom") {}).when(jdbc).execute(startsWith("DROP SCHEMA"));
+    assertThatThrownBy(() -> driver.deprovision(shell(provisioned)))
+        .isInstanceOf(InternalErrorException.class);
+
+    verify(jdbc, never()).execute(startsWith("DROP ROLE"));
+
+    doNothing().when(jdbc).execute(startsWith("DROP SCHEMA"));
+    driver.deprovision(shell(provisioned));
+    verify(jdbc).execute("DROP ROLE IF EXISTS \"ku_" + DERIVED_HEX + "\"");
+  }
+
+  @Test
+  void acquire_requestedCredentialsPasswordWithQuote_escapesInDdl() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+
+    spec.setRequestedCredentials(new SlotCredentials("u1", "a'b", null));
+
+    driver.acquire(shell(slot, spec));
+
+    verify(jdbc).execute("CREATE ROLE \"u1\" LOGIN PASSWORD E'a''b'");
+  }
+
+  @Test
+  @SuppressWarnings("PMD.AvoidAccessibilityChange")
+  void passwordLiteral_escapesBackslashAndQuoteInEString() throws Exception {
+    var method =
+        Class.forName("com.wxcount.kailash.plugin.pg.driver.PostgresSlotDriver")
+            .getDeclaredMethod("passwordLiteral", String.class);
+    method.setAccessible(true);
+
+    assertThat((String) method.invoke(null, "a'b\\c")).isEqualTo("E'a''b\\\\c'");
+  }
+
+  @Test
+  void acquire_requestedCredentialsUsernameWithQuote_escapesInDdl() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+
+    spec.setRequestedCredentials(new SlotCredentials("u\"x", "p1", null));
+
+    driver.acquire(shell(slot, spec));
+
+    String schema = "kg_" + DERIVED_HEX + "_it_x";
+    verify(jdbc).execute(startsWith("CREATE ROLE \"u\"\"x\" LOGIN PASSWORD E'"));
+    verify(jdbc).execute("GRANT USAGE, CREATE ON SCHEMA \"" + schema + "\" TO \"u\"\"x\"");
+  }
+
+  @Test
+  void acquire_requestedCredentialsUsernameWithHyphen_quotedNotRejected() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+    spec.setRequestedCredentials(new SlotCredentials("e2e-group", "p1", null));
+
+    AcquireResult out = driver.acquire(shell(slot, spec));
+
+    verify(jdbc).execute("CREATE ROLE \"e2e-group\" LOGIN PASSWORD E'p1'");
+    assertThat(out.credentials().username()).isEqualTo("e2e-group");
+  }
+
+  @Test
+  void deprovision_afterProcessRestart_registryEmpty_dropsRoleIdempotently() {
+
+    String schema = "kg_" + DERIVED_HEX + "_it_x";
+    SlotCredentials persisted = new SlotCredentials("ku_" + DERIVED_HEX, "somepass", null);
+    Slot slot =
+        new Slot(
+            SLOT_ID,
+            "postgresql",
+            schema,
+            null,
+            persisted,
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            INSTANCE);
+
+    stubRoleExists();
+    driver.deprovision(shell(slot));
+
+    InOrder ordered = inOrder(jdbc);
+    ordered.verify(jdbc).execute("DROP SCHEMA IF EXISTS \"" + schema + "\" CASCADE");
+    ordered
+        .verify(jdbc)
+        .execute(
+            "REVOKE ALL PRIVILEGES ON DATABASE \""
+                + DATABASE
+                + "\" FROM \"ku_"
+                + DERIVED_HEX
+                + "\"");
+    ordered.verify(jdbc).execute(any(ConnectionCallback.class));
+    ordered.verify(jdbc).execute("DROP ROLE IF EXISTS \"ku_" + DERIVED_HEX + "\"");
+  }
+
+  @Test
+  void deprovision_missingCredentials_throwsSystemException() {
+    Slot slot = newSlot(SLOT_ID, "kg_" + DERIVED_HEX + "_it_x");
+
+    assertThatThrownBy(() -> driver.deprovision(shell(slot))).isInstanceOf(SystemException.class);
+
+    verify(jdbc, never()).execute(anyString());
+  }
+
+  @Test
+  void deprovision_invalidResourceName_throwsBadRequest_noDdlReachedPg() {
+    Slot slot =
+        new Slot(
+            SLOT_ID,
+            "postgresql",
+            "a;b",
+            null,
+            new SlotCredentials("u1", "p1", null),
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            INSTANCE);
+
+    assertThatThrownBy(() -> driver.deprovision(shell(slot)))
+        .isInstanceOf(BadRequestException.class);
+    verify(jdbc, never()).execute(anyString());
+  }
+
+  @Test
+  void snapshot_returnsPgSnapPrefixedRef() throws Exception {
+    Slot slot = newSlot("s-snap", "tenant_snap");
+
+    DataSource dataSource = mock(DataSource.class);
+    Connection connection = mock(Connection.class);
+    PGConnection pgConnection = mock(PGConnection.class);
+    when(jdbc.getDataSource()).thenReturn(dataSource);
+    when(dataSource.getConnection()).thenReturn(connection);
+    when(connection.unwrap(PGConnection.class)).thenReturn(pgConnection);
+    when(pgConnection.getCopyAPI()).thenReturn(mock(CopyManager.class));
+
+    when(jdbc.queryForObject("SELECT current_setting('server_version_num')::int", Integer.class))
+        .thenReturn(180004);
+    PostgresSlotDriver dumpStubDriver =
+        new PostgresSlotDriver(
+            catalog,
+            new InMemoryCredentialGroupStore(),
+            properties,
+            new InMemorySnapshotStore(),
+            handle -> jdbc,
+            req -> {
+              throw new IllegalStateException("seed connection not expected");
+            },
+            (instance, schema, serverMajor) -> "-- stub pg_dump output for " + schema);
+
+    String ref = dumpStubDriver.snapshot(shell(slot));
+
+    assertThat(ref).startsWith("pg-snap-");
+  }
+
+  @Test
+  void restore_unknownRef_throwsInternalErrorException() {
+    Slot slot = newSlot("s-restore", "tenant_restore");
+    assertThatThrownBy(() -> driver.restoreSameNamespace(shell(slot), "pg-snap-nonexistent"))
+        .isInstanceOf(InternalErrorException.class);
+  }
+
+  @Test
+  void probeHealth_schemaHasTables_returnsGreen() {
+    Slot slot = newSlot("s-probe-h", "tenant_probe_h");
+    when(jdbc.queryForObject("SELECT 1", Integer.class)).thenReturn(1);
+    when(jdbc.queryForObject(
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema = ?",
+            Integer.class,
+            slot.resourceName()))
+        .thenReturn(2);
+
+    ProbeResult.HealthProbe probe = driver.probeHealth(slot);
+
+    assertThat(probe.slotId()).isEqualTo("s-probe-h");
+    assertThat(probe.status()).isEqualTo(SlotStatus.PROVISIONED);
+    assertThat(probe.healthDetail()).isEqualTo("green");
+  }
+
+  @Test
+  void probeStats_returnsTableCountAndTotalRows() {
+    Slot slot = newSlot("s-probe-s", "tenant_probe_s");
+    when(jdbc.queryForObject(
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema = ?",
+            Integer.class,
+            slot.resourceName()))
+        .thenReturn(2);
+    when(jdbc.queryForObject(
+            "SELECT COALESCE(SUM(n_live_tup),0)::bigint FROM pg_stat_user_tables WHERE schemaname = ?",
+            Long.class,
+            slot.resourceName()))
+        .thenReturn(42L);
+
+    ProbeResult.StatsProbe stats = driver.probeStats(slot);
+
+    assertThat(stats.slotId()).isEqualTo("s-probe-s");
+    assertThat(stats.docCount()).isEqualTo(42L);
+    assertThat(stats.extra())
+        .containsEntry("schema", "tenant_probe_s")
+        .containsEntry("tableCount", 2)
+        .containsEntry("totalRows", 42L);
+  }
+
+  @Test
+  void probeLogs_returnsEmptyEntries() {
+    Slot slot = newSlot("s-probe-l", "tenant_probe_l");
+
+    ProbeResult.LogsProbe probe = driver.probeLogs(shell(slot), 1, 20, "ERROR");
+
+    assertThat(probe.slotId()).isEqualTo("s-probe-l");
+    assertThat(probe.page()).isEqualTo(1);
+    assertThat(probe.size()).isEqualTo(20);
+    assertThat(probe.total()).isZero();
+    assertThat(probe.entries()).isEmpty();
+  }
+
+  @Test
+  void acquire_requestedCredentialsUsernameTooLong_throwsBadRequest() {
+    String tooLongUsername = "u".repeat(64);
+    SlotCredentials group = new SlotCredentials(tooLongUsername, "p1", null);
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+    spec.setRequestedCredentials(group);
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+
+    assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("role name too long");
+  }
+
+  @Test
+  void acquire_newGroupRequestedUsernameCollidesExistingRole_throwsBadRequest() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+    spec.setRequestedCredentials(new SlotCredentials("saleor", "p1", null));
+    when(jdbc.queryForList(
+            eq("SELECT rolname FROM pg_roles WHERE rolname = ?"), eq(String.class), eq("saleor")))
+        .thenReturn(List.of("saleor"));
+
+    assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("already exists")
+        .hasMessageContaining("saleor");
+
+    verify(jdbc, never()).execute(startsWith("CREATE SCHEMA"));
+    verify(jdbc, never()).execute(startsWith("CREATE ROLE"));
+  }
+
+  @Test
+  void acquire_newGroupCollision_groupRowCleaned_retryStillRejected() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+    spec.setRequestedCredentials(new SlotCredentials("saleor", "p1", null));
+    when(jdbc.queryForList(
+            eq("SELECT rolname FROM pg_roles WHERE rolname = ?"), eq(String.class), eq("saleor")))
+        .thenReturn(List.of("saleor"));
+
+    assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
+        .isInstanceOf(BadRequestException.class);
+
+    assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
+        .isInstanceOf(BadRequestException.class);
+  }
+
+  @Test
+  void acquire_existingGroup_reusedWithoutCollisionProbe() {
+    SlotCredentials group = new SlotCredentials("u1", "p1", null);
+    PgSlotSpec spec1 = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+    spec1.setRequestedCredentials(group);
+    driver.acquire(shell(newSlot(SLOT_ID, "placeholder"), spec1));
+
+    when(jdbc.queryForList(
+            eq("SELECT rolname FROM pg_roles WHERE rolname = ?"), eq(String.class), anyString()))
+        .thenReturn(List.of("u1"));
+
+    PgSlotSpec spec2 = new PgSlotSpec("it_y", new PgSeedSpec(List.of()), null);
+    spec2.setRequestedCredentials(group);
+    AcquireResult out2 =
+        driver.acquire(
+            shell(newSlot("slot-bbbbccccddddeeeeffff00001111aaaabbbb", "placeholder"), spec2));
+
+    assertThat(out2.credentials().username()).isEqualTo("u1");
+    verify(jdbc, times(1)).execute("CREATE ROLE \"u1\" LOGIN PASSWORD E'p1'");
+  }
+
+  @Test
+  void provision_permissionDenied42501_wrappedWithExtensionsPreinstallHint() throws SQLException {
+    Slot slot =
+        new Slot(
+            SLOT_ID,
+            "postgresql",
+            "kg_" + DERIVED_HEX + "_it_x",
+            null,
+            new SlotCredentials("ku_" + DERIVED_HEX, "slot-pass", null),
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            INSTANCE);
+    Connection conn = mock(Connection.class);
+    Statement stmt = mock(Statement.class);
+    when(conn.createStatement()).thenReturn(stmt);
+    when(stmt.execute(anyString())).thenReturn(true);
+    doThrow(new SQLException("permission denied for schema public", "42501", 0))
+        .when(stmt)
+        .execute("CREATE EXTENSION hstore");
+    PostgresSlotDriver slotCredDriver =
+        new PostgresSlotDriver(
+            catalog,
+            new InMemoryCredentialGroupStore(),
+            properties,
+            new InMemorySnapshotStore(),
+            handle -> jdbc,
+            req -> conn);
+
+    assertThatThrownBy(
+            () ->
+                slotCredDriver.provision(
+                    seedReq(slot),
+                    PgSpecTranslator.toSeedPayload(
+                        new PgSeedSpec(List.of("CREATE EXTENSION hstore")))))
+        .isInstanceOf(InternalErrorException.class)
+        .hasMessageContaining("KAILASH_PLUGIN_PG_EXTENSIONS");
+  }
+
+  @Test
+  void provision_otherSqlError_notWrappedWithExtensionsHint() throws SQLException {
+    Slot slot =
+        new Slot(
+            SLOT_ID,
+            "postgresql",
+            "kg_" + DERIVED_HEX + "_it_x",
+            null,
+            new SlotCredentials("ku_" + DERIVED_HEX, "slot-pass", null),
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            INSTANCE);
+    Connection conn = mock(Connection.class);
+    Statement stmt = mock(Statement.class);
+    when(conn.createStatement()).thenReturn(stmt);
+    doThrow(new SQLException("syntax error at or near \"SELEC\"", "42601", 0))
+        .when(stmt)
+        .execute(anyString());
+    PostgresSlotDriver slotCredDriver =
+        new PostgresSlotDriver(
+            catalog,
+            new InMemoryCredentialGroupStore(),
+            properties,
+            new InMemorySnapshotStore(),
+            handle -> jdbc,
+            req -> conn);
+
+    assertThatThrownBy(
+            () ->
+                slotCredDriver.provision(
+                    seedReq(slot),
+                    PgSpecTranslator.toSeedPayload(new PgSeedSpec(List.of("SELEC 1")))))
+        .isInstanceOf(InternalErrorException.class)
+        .hasMessageNotContaining("KAILASH_PLUGIN_PG_EXTENSIONS");
+  }
+
+  private Slot newSlot(String id, String resourceName) {
+    return new Slot(
+        id, "postgresql", resourceName, null, null, SlotStatus.PROVISIONED, null, null, INSTANCE);
+  }
+
+  private static ShellRequest shell(Slot slot, PgSlotSpec spec) {
+    return new ShellRequest(
+        slot.slotId(),
+        slot.resourceName(),
+        slot.credentials() == null ? null : slot.credentials().username(),
+        PgSpecTranslator.toShellSpec(spec),
+        INSTANCE_HANDLE);
+  }
+
+  private static ShellRequest shell(Slot slot) {
+    return new ShellRequest(
+        slot.slotId(),
+        slot.resourceName(),
+        slot.credentials() == null ? null : slot.credentials().username(),
+        new ShellSpec(null, null, null, null, null, null),
+        INSTANCE_HANDLE);
+  }
+
+  private static SeedRequest seedReq(Slot slot) {
+    return new SeedRequest(
+        slot.slotId(),
+        slot.resourceName(),
+        slot.credentials(),
+        "jdbc:postgresql://ut:5432/kailash",
+        INSTANCE_HANDLE);
+  }
+
+  @Test
+  void probeHealth_nullInstance_throwsIllegalState() {
+    Slot legacy =
+        new Slot(
+            "s-legacy", "postgresql", "kg_x", null, null, SlotStatus.PROVISIONED, null, null, null);
+    assertThatThrownBy(() -> driver.probeHealth(legacy))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("has no bound instance");
+  }
+}

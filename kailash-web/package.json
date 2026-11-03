@@ -1,0 +1,42 @@
+{
+  "name": "@kailash/web",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.17.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "pnpm --filter @kailash/kailash-client-ts run build && vue-tsc --noEmit && vite build",
+    "lint": "eslint .",
+    "test:unit": "pnpm --filter @kailash/kailash-client-ts run build && vitest run --coverage"
+  },
+  "dependencies": {
+    "@arco-design/web-vue": "2.58.0",
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.14",
+    "@kailash/kailash-client-ts": "workspace:*",
+    "@lezer/highlight": "^1.2.5",
+    "codemirror": "^6.0.2",
+    "oidc-client-ts": "3.5.0",
+    "pinia": "^4.0.3",
+    "vue": "3.5.43",
+    "vue-i18n": "11.4.14",
+    "vue-router": "^5.4.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.0.10",
+    "@vitest/coverage-v8": "5.0.3",
+    "@vue/test-utils": "^2.5.1",
+    "eslint": "^10.12.0",
+    "eslint-plugin-vue": "^10.11.1",
+    "jsdom": "^29.1.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.71.1",
+    "vite": "^8.3.4",
+    "vitest": "5.0.3",
+    "vue-eslint-parser": "^10.4.1",
+    "vue-tsc": "^3.3.13"
+  }
+}

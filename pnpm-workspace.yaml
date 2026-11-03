@@ -1,0 +1,6 @@
+packages:
+  - kailash-web
+  - clients/kailash-client-typescript
+  - clients/kailash-client-javascript
+allowBuilds:
+  esbuild: true

@@ -1,0 +1,96 @@
+---
+tags: [client]
+---
+
+# REST API
+
+kailash 的一切就是一个 REST API——六门语言的 client 都是它上面的薄包装，它们能做的事你没有一件不能直接做。本页面向：没有 client 的语言、临时脚本、排障场景——curl 怎么认证、每个工作流都绕不开的两个调用、以及 client 生成所依据的 OpenAPI spec 去哪拿。
+
+## 认证 { #authentication }
+
+所有 `/api/*` 端点都要认证。两种走法，都以 `http://<your-host>:18080` 为例：
+
+- **HTTP Basic**——每个请求带凭证：
+
+  ```bash
+  curl -sS -u <user>:<password> http://<your-host>:18080/api/categories
+  ```
+
+- **Bearer token**——凭证换一次 token（服务端 TTL 12h），之后带 token：
+
+  ```bash
+  TOKEN=$(curl -sS -X POST http://<your-host>:18080/api/auth/login \
+    -H 'Content-Type: application/json' \
+    -d '{"username":"<user>","password":"<password>"}' | jq -r .token)
+
+  curl -sS -H "Authorization: Bearer $TOKEN" http://<your-host>:18080/api/categories
+  ```
+
+  吊销用 `POST /api/auth/logout`（带同一个 `Authorization` 头）。
+
+完整模型——ROOT/USER/AGENT 三级角色、slot ownership、Basic 与 login 都关闭的 external 认证模式——见[认证与归属](../concepts/auth-ownership.zh.md)。
+
+## 每个工作流都绕不开的两个调用 { #the-two-calls-every-workflow-needs }
+
+**acquire**——`POST /api/slots`。一个 `redis` slot，带上所有 category 都必填的基类字段（`callerApp`、`callerRun`、`timeoutSeconds`）：
+
+```bash
+curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+  -H 'Content-Type: application/json' \
+  -d '{"spec":{"category":"redis","callerApp":"my-app","callerRun":"run-1","timeoutSeconds":600}}'
+```
+
+响应 `200`（值有省略）：
+
+```json
+{
+  "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
+  "category": "redis",
+  "resourceName": "3",
+  "endpoint": "redis://<your-host>:16379",
+  "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
+  "channelPrefix": "kg_a1b2c3d4",
+  "status": "ALLOCATED",
+  "expiresAt": "2026-01-01T12:10:00Z"
+}
+```
+
+`spec` 对象是以 `category` 为鉴别键的多态结构——各 category 的字段见 [Categories 章](../categories/redis.zh.md)；acquire 的完整生命周期（seed、快照、过渡态）见[第一个 slot](../getting-started/first-slot.zh.md) 和 [slot 与生命周期](../concepts/slots-lifecycle.zh.md)。本例没带内联 seed，所以 slot 停在 `ALLOCATED`；内联一个 `seed` 对象则同一次调用直达 `PROVISIONED`。
+
+**release**——`DELETE /api/slots/{slotId}?forceDrop=true`。`forceDrop=true`（也是服务端省略该参数时的缺省值）会把底层资源连同 slot 行一起清掉：
+
+```bash
+curl -sS -u <user>:<password> -X DELETE \
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+```
+
+## 拿 OpenAPI spec { #getting-the-openapi-spec }
+
+client 就是从服务端自己的 OpenAPI 文档生成的。从在跑实例拿：
+
+- **从在跑实例拿**——`GET /v3/api-docs`。该端点不在认证 filter 的拦截范围（filter 只拦 `/api/*`），不需要凭证；文档覆盖该实例上注册的全部 category——第一方第三方都在，disabled 的也在：
+
+  ```bash
+  curl -sS http://<your-host>:18080/v3/api-docs -o kailash-api.json
+  ```
+
+## 自己生成 client { #generating-your-own-client }
+
+仓里的 `client-codegen/` 目录就是干这个的 stub Maven 工程：clone 本仓、`cd client-codegen`，对着你实例的 spec 跑 openapi-generator（前置：JDK 17+ 与 Maven——生成器插件从 Maven Central 拉）：
+
+```bash
+# python（pydantic v2）
+mvn org.openapitools:openapi-generator-maven-plugin:7.23.0:generate \
+  -Dopenapi.generator.maven.plugin.inputSpec=http://<your-host>:18080/v3/api-docs \
+  -Dopenapi.generator.maven.plugin.generatorName=python \
+  -Dopenapi.generator.maven.plugin.output=<output-dir> \
+  -Dopenapi.generator.maven.plugin.packageName=kailash_client \
+  -Dopenapi.generator.maven.plugin.generateApis=true \
+  -Dopenapi.generator.maven.plugin.generateSupportingFiles=true \
+  -Dopenapi.generator.maven.plugin.generateApiTests=false \
+  -Dopenapi.generator.maven.plugin.generateModelTests=false \
+  -Dopenapi.generator.maven.plugin.generateApiDocumentation=false \
+  -Dopenapi.generator.maven.plugin.generateModelDocumentation=false
+```
+
+把 `generatorName` 换成你的目标（`rust`、`go`、`typescript-fetch`、`javascript`，或任意其他 openapi-generator 生成器）——产物自包含。因为 spec 来自你的实例，生成的 model 覆盖那台实例上注册的全部 category，包括第三方插件。

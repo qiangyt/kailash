@@ -1,0 +1,94 @@
+---
+tags: [category]
+---
+
+# PostgreSQL
+
+`postgresql` slot = 共享 PostgreSQL 实例上的一个私有 schema，配一个专属数据库角色：acquire 返回名为 `kg_<8hex>_<后缀>` 的 schema，加上一个拥有它的 slot 专属角色。本页是该 category 的手册——spec 字段、seed 形态、acquire 响应里有什么、以及本插件特有的行为。完整的生命周期走一遍用的是这个 category，见[第一个 slot](../getting-started/first-slot.zh.md)。
+
+## spec 字段
+
+`PgSlotSpec` 的 category 专属字段（字段名即 acquire `spec` 对象里的 JSON 名）：
+
+| 字段 | 类型 | 必填 | 默认 | 含义 |
+| --- | --- | --- | --- | --- |
+| `schemaSuffix` | string | 是 | — | schema 名后缀。driver 派生全名 `kg_<8hex>_<后缀>`，并发 slot 永不撞名。按 PostgreSQL 标识符规则校验（`^[a-zA-Z_][a-zA-Z0-9_]{0,62}$`）；派生后的全名不能超过标识符 63 字节上限，所以后缀别起太长——`kg_<8hex>_` 前缀已占 12 个字符。 |
+| `seed` | object | 否 | 空 | provision 时灌入的初始化数据，见下方 [seed 字段](#seed-fields)。 |
+| `createSchemaPrivilege` | boolean | 否 | `null`（=不授） | 三态。`true` 给 slot 角色授库级 `CREATE`（`GRANT CREATE ON DATABASE`），让它能自建 schema——自己管理多套 schema 的测试套件需要这个。PostgreSQL 没有 schema 级通配授权，所以只能整库级授。默认不授（最小权限）。 |
+
+基类 spec 字段同样适用：`callerApp`、`callerRun`、`timeoutSeconds` 是所有 category 必填；可选的引擎级字段 `requestedCredentials`、`precreateResource`、`version` 的通用语义见 [spec 与凭证](../concepts/specs-credentials.zh.md)。这三个字段在 PostgreSQL 下的具体行为：
+
+- `requestedCredentials`——支持。同一凭证组的 slot 共享一个角色（你指定的组 username，或新组的 `ku_<8hex>`），且全部钉在一台实例上。
+- `precreateResource`——`null` 和 `true` 都建 schema 空壳（schema 就是给应用直接消费的，没有「先不建」的形态）；显式 `false` 被 `400` 拒掉。
+- `version`——driver 声明的合法取值是 `["18"]`；`null` 表示不按版本过滤。
+
+## seed 字段 { #seed-fields }
+
+`PgSeedSpec`——`seed` 对象：
+
+| 字段 | 类型 | 必填 | 默认 | 含义 |
+| --- | --- | --- | --- | --- |
+| `seedSql` | string[] | 否 | `[]` | 按顺序执行的 SQL 语句，在你的 schema 内、以你的 slot 角色执行。任意 SQL：建表、建扩展、灌数据。 |
+
+每条语句**独立提交**——PostgreSQL 里 DDL 隐含提交，且语句是任意 SQL，所以不会包成一个事务。某条失败时，前面已成功的留在原地，slot 标 `FAILED`；用 `release?forceDrop=true` 清理（`DROP ... CASCADE` 删 schema）。
+
+## 凭证与连接
+
+acquire 响应里有：
+
+- `resourceName`——实际建好的 schema 名，如 `kg_a1b2c3d4_demo`。
+- `endpoint`——schema 落在的那台实例的 JDBC URL，如 `jdbc:postgresql://<your-host>:15432/kailash`。
+- `credentials`——slot 角色的 `username` + `password`（独立 slot 是 `ku_<8hex>`，组内 slot 是你的组 username）。绝不是实例管理员账号。
+- `status`、`expiresAt`——常规的 slot 账目字段。
+
+endpoint 是 JDBC 形态；给 `psql` 用就去掉 `jdbc:` 前缀。表名要带 schema 前缀（`resourceName`）——或者连上后设 `search_path`。
+
+## 最小例子
+
+acquire 时内联 seed——一次调用直接到 `PROVISIONED`：
+
+```bash
+curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+  -H 'Content-Type: application/json' \
+  --data @- <<'JSON'
+{"spec":{"category":"postgresql","schemaSuffix":"demo","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
+ "seed":{"seedSql":[
+   "CREATE TABLE t (id INT PRIMARY KEY, name VARCHAR(50))",
+   "INSERT INTO t VALUES (1, 'alpha'), (2, 'beta')"]}}}
+JSON
+```
+
+响应 `200`（值有省略）：
+
+```json
+{
+  "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
+  "category": "postgresql",
+  "resourceName": "kg_a1b2c3d4_demo",
+  "endpoint": "jdbc:postgresql://<your-host>:15432/kailash",
+  "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
+  "status": "PROVISIONED",
+  "expiresAt": "2026-01-01T12:15:00Z"
+}
+```
+
+使用：
+
+```bash
+psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash" \
+  -c 'SELECT * FROM kg_a1b2c3d4_demo.t;'
+```
+
+用完释放：
+
+```bash
+curl -sS -u <user>:<password> -X DELETE \
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+```
+
+## 注意事项 { #notes }
+
+- **快照**抓 schema 的完整结构（`pg_dump --schema-only`：identity 列、约束、索引、视图、自定义类型、生成列、注释）加 COPY 行数据——不含凭证和角色。从快照 acquire 会建一个全新的 schema 和一个全新的角色；快照源 schema 名会被改写成新 slot 的，引用不会指回模板。见[快照](../concepts/snapshots.zh.md)。
+- **凭证组钉实例**：组物理上只建在一台实例上，组内 slot 全落在那台；组的容量上限 = 一台实例的容量。
+- **组内的 `createSchemaPrivilege`**：角色是组共享的，组里任何一个 slot 请求该权限，等于给全组授（幂等授权）；deprovision 时随角色消失。
+- release 会删 schema；组的最后一个 slot 释放时连角色一起删——实例上不留任何东西。

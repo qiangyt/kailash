@@ -1,0 +1,153 @@
+# Snapshots
+
+This page explains snapshots — capturing a slot's data into a long-lived
+template, stamping out new slots from it in one call, and the ownership and
+quota rules around both. It is for users who want every test run to start
+from the same prepared dataset. The hands-on walk-through is steps 4–6 of
+[Your First Slot](../getting-started/first-slot.md).
+
+## A snapshot is a template
+
+`POST /api/slots/{slotId}/snapshot` captures the slot's data — for PostgreSQL,
+the table definitions and row data of the slot's schema — into a server-side
+payload stored by the engine (one file per snapshot under
+`kailash.snapshot.dir`, default `/data/snapshots`).
+
+One flag decides what kind of snapshot you get, and it is part of the request
+body: **`autoDeleteOnRelease` (default `true`)**. With the default, the
+snapshot is a *release-scoped baseline* — it is deleted automatically when the
+slot is released, whether by an explicit `DELETE /api/slots/{slotId}` or by
+the slot-TTL sweeper reaping an expired slot. That is the right choice for
+per-test reset baselines (the common case): nothing leaks even if the test
+runner is killed mid-run. Pass **`"autoDeleteOnRelease": false`** and the
+snapshot becomes a *template*: the payload survives kailash restarts and,
+crucially, the **release of its source slot** — an independent object, not a
+sidecar of the slot it came from.
+
+To use one as a template, add `snapshotId` to a normal acquire:
+
+```json
+{"spec": {"category": "postgresql", "schemaSuffix": "replay",
+          "callerApp": "my-suite", "callerRun": "run-002", "timeoutSeconds": 900},
+ "snapshotId": "snap-k7Fj3KcYx0mQ9pL2wN8aB"}
+```
+
+The response is a brand-new slot — new `slotId`, new random resource name,
+new per-slot credentials — already at `PROVISIONED`, with the snapshot's
+contents inside. One call replaces the acquire → provision sequence. (Drivers
+get this as a standard composition — create the shell, then restore into it; if
+the restore fails the shell is torn down again, so nothing half-made leaks.)
+
+The guard rails, all checked before anything is created: the snapshot must
+exist and be yours (or be ROOT-visible) — anything else gets the same
+`404 SLOT-1018` — be finished — a still-creating snapshot is `409 SLOT_TRANSITIONAL`, retry later
+— and its category must match your spec's category (`400`). One more
+per-category rule: categories without template-distribution support (chrome,
+hatchet) reject the request with `501 SLOT-1020`.
+
+## Snapshot + seed: fixed order
+
+You can pass both a `snapshotId` and an inline `seed` in the same acquire. The
+order is fixed: **snapshot first, seed after** — the snapshot lays the base,
+your seed applies increments on top. The result is still a single slot at
+`PROVISIONED`.
+
+## Lifecycle: release-scoped by default, explicit opt-in for templates
+
+The two kinds of snapshot have opposite lifecycles:
+
+- **Baseline (`autoDeleteOnRelease: true`, the default)** — deleted together
+  with its source slot, on every slot-teardown path: an explicit `release`
+  (both `forceDrop=true` and `false`) and the sweeper's TTL reap of an expired
+  slot. Leak-proof by construction: even a killed test runner leaves nothing
+  behind beyond the slot's own TTL (capped, default 1h).
+- **Template (`autoDeleteOnRelease: false`)** — deliberately decoupled from
+  slot housekeeping: `release` does **not** cascade, the snapshot itself has
+  **no TTL**, and the only reclaim path is an explicit
+  `DELETE /api/snapshots/{snapshotId}` by the owner (or ROOT).
+
+Because templates never auto-delete, their creation is guarded by **per-owner
+quotas** instead of expiry: `kailash.snapshot.max-per-owner` (count, default
+**20**), `kailash.snapshot.max-bytes-per-owner` (bytes, unlimited by default),
+and the global backstop `kailash.snapshot.max-total-bytes` (default **20 GB**).
+Leaving all three keys unconfigured does not mean "no limit": the count and
+global-bytes defaults still apply, so an authenticated user cannot fill the
+disk by taking snapshots over and over. Raise a limit by configuring a larger
+value explicitly. When a limit is hit, creation is rejected with `400 SLOT-1019`
+and the error message points you at `DELETE` — quotas only ever refuse new
+snapshots, they never evict existing ones.
+
+## Visibility: strictly private
+
+Every snapshot records its owner (the slot's owner at creation time). Only the
+owner — or ROOT — can see it, restore it, acquire from it, or delete it; a
+snapshot whose owner row is gone is ROOT-only. Existence itself is private:
+an unknown id and someone else's snapshot both get the identical `404
+SLOT-1018` — there is no way to tell "exists but not yours" from "does not
+exist" (anti-enumeration).
+
+## The payload carries full structure
+
+A snapshot is restorable onto a fresh, empty resource, so it must carry
+structure, not just rows. Each driver captures it with the database's own
+native dump tooling, so what you snapshotted is what a new slot gets —
+constraints, indexes, views, types, defaults and all:
+
+- **PostgreSQL** runs `pg_dump --schema-only` on the slot's schema, so identity
+  columns, primary/foreign/unique/check constraints, indexes, views, custom
+  types (enum/domain/composite), generated columns and comments all round-trip;
+  the data itself is streamed via COPY. Template distribution rewrites the
+  source schema name to the new slot's, so references never point back at the
+  template.
+- **MySQL** runs `mysqldump --single-transaction` (schema + routines +
+  triggers + events) with an online consistent read, and rewrites the source
+  database name everywhere it appears — including inside foreign-key
+  REFERENCES clauses and view/routine bodies.
+- **MinIO** snapshots object content, contentType, user metadata
+  (`x-amz-meta-*`) and object tags (current object versions only; bucket
+  configuration stays on the acquire/spec side).
+- **RabbitMQ** snapshots topology (exchanges/queues/bindings with their
+  arguments), not messages.
+- **Redis** snapshots every key with its serialized value and remaining TTL.
+- **Elasticsearch** snapshots documents plus index structure (aliases are
+  consumer-owned and are not recreated).
+
+Distribution (acquire-with-snapshot) is supported for every category except
+Chrome and Hatchet, which answer `501 SLOT-1020`. Snapshots taken by older
+versions (payload without schema DDL) still restore into a slot
+that already has the tables; they cannot be used as templates.
+
+PostgreSQL snapshots support schemas with **bidirectional foreign-key
+cycles** — table A referencing B while B references A back. This is a legal,
+common shape (ORM frameworks such as Django and Rails generate it), not a
+data problem. At export time, the tables of each cycle are captured together
+as one batch (the order inside a batch does not matter), while the batches
+themselves still follow the parents-before-children order of the foreign-key
+dependencies. At restore time, a cycle batch whose foreign keys are all
+deferrable is loaded with constraint checking deferred until the batch
+completes; a batch containing non-deferrable foreign keys has its cycle
+constraints dropped before loading and re-created from the definitions
+stored in the snapshot once the rows are in. Schemas without cycles behave
+exactly as before.
+
+## restore vs acquire-with-snapshot: which one do I want?
+
+`POST /api/snapshots/{id}/restore` always rolls **the snapshot's own source
+slot** back to the snapshot's data — it is a slot-level checkpoint (undo this
+slot's changes since the snapshot). It cannot target a different slot, by
+design: cross-slot stamping is the job of **acquire-with-snapshot** (pass
+`snapshotId` on acquire), which creates a brand-new slot from the template and
+goes through the full acquire path (capacity, placement, ownership).
+
+A common mistake: calling restore expecting it to fill a *new* slot. If your
+slot is not the snapshot's source slot, restore is not your tool — acquire
+with the `snapshotId` instead. (Drivers that need the distinction in their own
+APIs: `SlotDriver.restore` targets whatever slot the engine passes it — the
+source slot on the restore endpoint, the fresh slot on
+acquire-with-snapshot.)
+
+## What's next
+
+Who may call these endpoints and how identity is established is covered in
+[Auth & Ownership](auth-ownership.md); the slot states a snapshot operation
+moves through are in [Slots & Lifecycle](slots-lifecycle.md).

@@ -1,0 +1,151 @@
+# Auth & Ownership
+
+This page explains how callers authenticate to kailash, what the three roles
+can do, and how slot/snapshot ownership isolates one user from another. It is
+for anyone connecting a test suite to a shared kailash, and for operators
+choosing between the built-in account system and an external IAM.
+
+## Two authentication modes
+
+`kailash.auth.mode` selects the mode; switching modes is a config change plus
+a restart.
+
+**`local` (default)** — kailash manages its own accounts. There is one seeded
+`root` user (its password comes from the `KAILASH_ROOT_PASSWORD` environment
+variable; kailash refuses to start without it), and ROOT creates further USER
+accounts for people and AGENT accounts for data-plane processes via the API.
+Every `/api/*` request is authenticated — the only
+exemptions are `/actuator/*` (anonymous) and the login endpoint itself — over
+two channels:
+
+- **Basic** — `Authorization: Basic ...` on every request. Convenient for
+  scripts and CI; it can be turned off with `kailash.auth.basic-enabled=false`
+  for hardened deployments, since it sends a reversible credential each time.
+- **Login for a Bearer token** — `POST /api/auth/login` with username and
+  password returns a token good for `kailash.auth.token-ttl` (default **12h**);
+  send it as `Authorization: Bearer ...`. Only the token's SHA-256 is stored;
+  `POST /api/auth/logout` revokes it early, and expired tokens are purged by a
+  periodic sweep.
+
+Both channels are enumeration-safe: a wrong password and a nonexistent user
+return the identical `401 AUTH-1002` and take the same time; an expired,
+revoked, or unknown Bearer token all return the identical
+`401 AUTH-1003`.
+
+There is also a narrow query fallback: `?token=<bearer>` is accepted **only on
+the CDP paths** — the WebSocket upgrade `/api/slots/{slotId}/cdp` and the
+`/cdp/json/version|list` discovery endpoints — because stock CDP clients
+cannot attach headers to a WebSocket upgrade.
+Every other REST endpoint requires the `Authorization` header and answers 401
+without it, so the token never has to appear in a URL on the ordinary API
+surface.
+
+**`external`** — kailash trusts an external IAM provider (any OIDC /
+JWKS-compatible identity provider) instead. Bearer
+JWTs verified against the provider's JWKS endpoint are the **only** channel: Basic
+and the login endpoint are off, and the local user-management endpoints answer
+`501 AUTH-1011` — user administration lives in the IAM, whose user directory
+backs `GET /api/users` instead. A token whose roles include the configured
+root-role code (default `KAILASH_ROOT`) is treated as ROOT. The mode requires
+its issuer/JWKS/directory settings to be present; kailash refuses to start on
+a half-configured external mode rather than accepting unverifiable tokens.
+
+## ROOT, USER and AGENT
+
+There are three roles. AGENT is a machine account for a data-plane process —
+the standalone CDP relay or a BYOC `kailash-agent` (one account per agent
+process, never shared: the instance ownership, operation claim isolation and
+heartbeat attribution all key on the username); it is not a third kind of human
+slot user.
+
+| API area | USER | AGENT | ROOT |
+| --- | --- | --- | --- |
+| Slot day-to-day: acquire, provision, release, snapshot, restore — **own** slots/snapshots only | yes | — | yes |
+| Category discovery and read-only instance lists | yes | yes | yes |
+| Other read-only views: slot lists (own), `/api/users/me` | yes | — | yes |
+| Dataplane `authorize` | yes, subject to slot ownership | yes, subject to the same checks | yes |
+| Dataplane `alive` | — | yes | yes |
+| Dataplane agent register / heartbeat / operations:poll / result / snapshots | — | yes | yes |
+| Login/logout and token self-management | yes | yes | yes |
+| User management: create / list / delete users, reset passwords | — | — | yes |
+| Category enable/disable (`POST /api/categories/{cat}/enable\|disable`) | — | — | yes |
+| Instance register / deregister (`PUT`/`DELETE /api/categories/{cat}/instances/{name}`) | — | — | yes |
+| hatchet admin tenant delete, audit search/stats | — | — | yes |
+
+In `local` mode the reference stack's `kailash-init` creates an AGENT with
+`POST /api/users` using `role=AGENT`. The relay uses that account's
+username/password at `POST /api/auth/login`, caches the Bearer token, and logs
+in again once after a 401 before retrying the original request. A fail-closed
+allowlist rejects every other `/api/*` path for AGENT; it cannot acquire slots,
+manage users, or administer instances.
+
+In `external` mode, an IAM token whose roles include any entry of
+`kailash.auth.external.agent-roles` (default `KAILASH_AGENT`) maps to an AGENT
+service account; tokens with no such role keep mapping to ROOT or USER. The
+data-plane process (relay or agent) therefore authenticates with an IAM-issued
+AGENT service token. It still forwards each end user's credentials separately
+for `authorize`, so the service token is never reused as the end user's
+identity.
+
+## Tenants
+
+Every user account belongs to a **tenant** — the boundary placement uses to
+pick instances (a USER's slots only land on own-tenant instances). A tenant is
+an allocation boundary, not a permission escalation: slot ownership stays
+per-user even inside one tenant. ROOT accounts are platform-level (no tenant)
+and see everything. Where your tenant id comes from — callers can never
+declare it in a request body — depends on the auth mode:
+
+1. **Local mode** — the `tenantId` stored on your account row, set by ROOT at
+   account creation; ROOT-created accounts without a tenant live in the
+   built-in `default` tenant.
+2. **External mode** — a JWT claim from your IAM, configured via
+   `kailash.auth.external.tenant-claim` (default `kailash_tenant`). The claim
+   must be an organization attribute managed by the IAM (like the root/agent
+   role codes) — users must not be able to self-set it in their profile; that
+   is a deployment prerequisite kailash cannot verify. The mapping is
+   **fail-closed**: a token carrying a claim value that is not a registered
+   tenant is rejected with 403 rather than silently folded into `default`;
+   only machine tokens with no claim at all fall back to `default`.
+3. **AGENT accounts** — the tenant on the service account, fixed at creation.
+   A BYOC agent's registration cannot self-declare tenant or pool; both are
+   account attributes.
+
+## The clientId placement hint { #the-clientid-placement-hint }
+
+The optional `clientId` on an acquire request (≤ 128 printable characters) is
+a **placement preference**, keyed as (tenant, clientId, category): repeated
+acquires with the same id try to return to the same instance (useful when
+several runners share one service account — give each runner its own
+`clientId`). It is **not a security boundary**: it feeds no permission check,
+and forging someone else's `clientId` can at most take over their affinity
+preference *within the same tenant*. Affinity records are best-effort — they
+expire after 24h without use and are rewritten when the target instance is
+unavailable.
+
+## Ownership isolation
+
+Every slot records its owner (the acquiring user's id), and every snapshot
+records the owner of the slot it was taken from. Operating on someone else's
+slot or snapshot — read or write — is `403 AUTH-1004`; ROOT is the universal
+override, and rows with no owner are ROOT-only. Existence is never leaked:
+the not-found `404` is returned before the ownership check, so "exists but
+not yours" is indistinguishable from "does not exist".
+
+The internal system paths play by the same rules: the timeout sweeper
+reclaims expired slots under the system identity, which acts as ROOT — see
+[Slots & Lifecycle](slots-lifecycle.md).
+
+## IDs are unguessable
+
+`slotId` and `snapshotId` are server-generated nanoIDs — a `slot-` / `snap-`
+prefix plus 21 URL-safe characters, about 126 bits of entropy, comparable to a
+UUID v4 but shorter. Clients never choose ids, and guessing another user's id
+is not a realistic attack — which is what makes the 404-before-403 convention
+above safe to rely on.
+
+## What's next
+
+The quota rules that apply per owner are in [Snapshots](snapshots.md); the
+credential groups that let your own slots share one login are in
+[Specs & Credentials](specs-credentials.md).

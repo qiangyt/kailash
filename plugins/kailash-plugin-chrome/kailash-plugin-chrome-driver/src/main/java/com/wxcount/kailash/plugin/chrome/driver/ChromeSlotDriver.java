@@ -1,0 +1,303 @@
+/*
+ * Copyright (c) 2026 Yiting Qiang
+ * SPDX-License-Identifier: BUSL-1.1
+ */
+package com.wxcount.kailash.plugin.chrome.driver;
+
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BadRequestException;
+import com.wxcount.kailash.sdk.driver.AcquireResult;
+import com.wxcount.kailash.sdk.driver.SlotDriver;
+import com.wxcount.kailash.sdk.driver.SlotDrivers;
+import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
+import com.wxcount.kailash.sdk.dto.InstanceHandle;
+import com.wxcount.kailash.sdk.dto.InstanceHealth;
+import com.wxcount.kailash.sdk.dto.ProbeResult;
+import com.wxcount.kailash.sdk.dto.SeedPayload;
+import com.wxcount.kailash.sdk.dto.SeedRequest;
+import com.wxcount.kailash.sdk.dto.ShellRequest;
+import com.wxcount.kailash.sdk.dto.ShellSpec;
+import com.wxcount.kailash.sdk.dto.Slot;
+import com.wxcount.kailash.sdk.spi.InstanceCatalog;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
+import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.util.StringUtils;
+
+@Slf4j
+public class ChromeSlotDriver implements SlotDriver {
+
+  static final String CATEGORY_ID = "chrome";
+
+  private final InstanceCatalog catalog;
+
+  private final ChromePluginProperties properties;
+
+  private final ChromeCdpAdmin admin;
+
+  public ChromeSlotDriver(
+      InstanceCatalog catalog, ChromePluginProperties properties, ChromeCdpAdmin admin) {
+    this.catalog = catalog;
+    this.properties = properties;
+    this.admin = admin;
+  }
+
+  @Override
+  public String categoryId() {
+    return CATEGORY_ID;
+  }
+
+  @Override
+  public int maxCapacity() {
+    return properties.getMaxCapacity();
+  }
+
+  @Override
+  public boolean requiresAdminCredentials() {
+    return false;
+  }
+
+  @Override
+  public List<String> supportedVersions() {
+    return List.of();
+  }
+
+  @Override
+  public boolean requiresInstances() {
+    return true;
+  }
+
+  @Override
+  public OptionalInt pickResourceSlot(Collection<String> existingResourceNames) {
+    return OptionalInt.empty();
+  }
+
+  @Override
+  public InstanceHealth probeInstanceHealth(InstanceHandle instance) {
+    int statusCode;
+    try {
+      statusCode = admin.fetchVersionStatusCode(instance.endpoint());
+    } catch (ChromeCdpAdmin.ChromeCdpAdminException e) {
+
+      return InstanceHealth.down(e.getMessage());
+    } catch (InterruptedException e) {
+
+      Thread.currentThread().interrupt();
+      return InstanceHealth.down("/json/version probe interrupted");
+    }
+    try {
+      List<String> ids = admin.listBrowserContextIds(instance.endpoint());
+      return InstanceHealth.up(
+          "/json/version HTTP " + statusCode + ", browserContexts=" + ids.size(), Set.copyOf(ids));
+    } catch (RuntimeException e) {
+
+      return InstanceHealth.down(
+          "/json/version HTTP " + statusCode + " but getBrowserContexts failed: " + e);
+    }
+  }
+
+  @Override
+  public AcquireResult acquire(ShellRequest req) {
+    ShellSpec spec = req.spec();
+
+    if (spec.requestedCredentials() != null) {
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT,
+          "chrome driver does not support credential groups (requestedCredentials); supported by"
+              + " the minio, postgresql, elasticsearch, mysql and rabbitmq drivers");
+    }
+    if (spec.precreateResource() != null) {
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT,
+          "chrome driver does not support precreateResource override (shared resident instance with"
+              + " browser context isolation, no resource entity to create)");
+    }
+    Integer proxyPort = spec.proxyPort();
+    InstanceHandle instance = requireShellInstance(req);
+    try {
+
+      String contextId = admin.createShell(instance.endpoint(), proxyPort);
+      String publicBaseUrl = publicBaseUrlOf(instance);
+      String endpoint = publicBaseUrl + "/api/slots/" + req.slotId() + "/cdp";
+      log.info(
+          "[chrome-driver] acquire ok: slotId={}, instance={}, contextId={}",
+          req.slotId(),
+          instance.name(),
+          contextId);
+      return new AcquireResult(null, contextId, endpoint, null);
+    } catch (ChromeCdpAdmin.ShellBuildException e) {
+
+      disposeHalfBuiltContext(req, instance, e.contextId(), e.cause());
+      throw e.cause();
+    }
+  }
+
+  private String publicBaseUrlOf(InstanceHandle instance) {
+    String fromInstance = instance.attributes().get(InstanceHandle.PUBLIC_BASE_URL_ATTRIBUTE);
+    return StringUtils.hasText(fromInstance) ? fromInstance : properties.getPublicBaseUrl();
+  }
+
+  @Override
+  public void provision(SeedRequest req, SeedPayload payload) {
+
+    if (payload == null) {
+      return;
+    }
+    throw new UnsupportedOperationException(
+        "chrome slots do not support seed (ChromeSlotSpec carries no seed field; a browser context"
+            + " takes no initialization data)");
+  }
+
+  @Override
+  public void deprovision(ShellRequest req) {
+    InstanceHandle instance = requireShellInstance(req);
+    String contextId = req.resourceName();
+    ChromeCdpAdmin.DisposeOutcome outcome =
+        admin.disposeBrowserContext(instance.endpoint(), contextId);
+    if (outcome.alreadyGone()) {
+      log.warn(
+          "[chrome-driver] deprovision found context already gone (chrome restarted?),"
+              + " idempotent success: slotId={}, contextId={}, chromeError={}",
+          req.slotId(),
+          contextId,
+          outcome.goneReason());
+      return;
+    }
+    log.info(
+        "[chrome-driver] deprovision ok: slotId={}, instance={}, contextId={}",
+        req.slotId(),
+        instance.name(),
+        contextId);
+  }
+
+  @Override
+  public String snapshot(ShellRequest req) {
+    throw new UnsupportedOperationException(
+        "chrome slots do not support snapshot (browser contexts carry no snapshot semantics)");
+  }
+
+  @Override
+  public void restoreSameNamespace(ShellRequest req, String snapshotRef) {
+    throw new UnsupportedOperationException(
+        "chrome slots do not support restore (browser contexts carry no snapshot semantics)");
+  }
+
+  @Override
+  public void restoreSameNamespace(SeedRequest req, String snapshotRef) {
+    throw new UnsupportedOperationException(
+        "chrome slots do not support restore (browser contexts carry no snapshot semantics)");
+  }
+
+  @Override
+  public void restoreCrossNamespace(ShellRequest req, String snapshotRef) {
+    throw new UnsupportedOperationException(
+        "chrome slots do not support snapshot template distribution (browser contexts carry no"
+            + " snapshot semantics)");
+  }
+
+  @Override
+  public void restoreCrossNamespace(SeedRequest req, String snapshotRef) {
+    throw new UnsupportedOperationException(
+        "chrome slots do not support snapshot template distribution (browser contexts carry no"
+            + " snapshot semantics)");
+  }
+
+  @Override
+  public AcquireResult acquireWithSnapshot(
+      ShellRequest req, SeedPayload payload, String snapshotRef) {
+    return SlotDrivers.acquireWithSnapshotComposition(this, req, payload, snapshotRef);
+  }
+
+  @Override
+  public ProbeResult.HealthProbe probeHealth(Slot slot) {
+    InstanceHandle instance = requireInstance(slot);
+    String contextId = slot.resourceName();
+    long targetCount;
+    try {
+      targetCount = admin.countTargetsInContext(instance.endpoint(), contextId);
+    } catch (RuntimeException e) {
+      log.warn(
+          "[chrome-driver] probeHealth failed: slotId={}, contextId={}",
+          slot.slotId(),
+          contextId,
+          e);
+      return new ProbeResult.HealthProbe(
+          slot.slotId(), slot.status(), "DOWN: transient CDP probe failed: " + e, Instant.now());
+    }
+    String detail = "context=" + contextId + ", targets=" + targetCount;
+    String healthDetail =
+        targetCount >= 1
+            ? "UP: " + detail
+            : "DOWN: " + detail + " (about:blank shell target missing — chrome restarted?)";
+    return new ProbeResult.HealthProbe(slot.slotId(), slot.status(), healthDetail, Instant.now());
+  }
+
+  @Override
+  public ProbeResult.LogsProbe probeLogs(ShellRequest req, int page, int size, String query) {
+    throw new UnsupportedOperationException(
+        "chrome slots do not support logs (browser contexts carry no log semantics)");
+  }
+
+  @Override
+  public ProbeResult.StatsProbe probeStats(Slot slot) {
+    InstanceHandle instance = requireInstance(slot);
+    String contextId = slot.resourceName();
+    try {
+      long targetCount = admin.countTargetsInContext(instance.endpoint(), contextId);
+      return new ProbeResult.StatsProbe(
+          slot.slotId(),
+          targetCount,
+          "n/a",
+          Map.of("contextId", contextId, "targetCount", targetCount));
+    } catch (RuntimeException e) {
+      log.warn(
+          "[chrome-driver] probeStats failed: slotId={}, contextId={}",
+          slot.slotId(),
+          contextId,
+          e);
+      return new ProbeResult.StatsProbe(slot.slotId(), -1L, "unknown", Map.of());
+    }
+  }
+
+  private static InstanceHandle requireShellInstance(ShellRequest req) {
+    if (req.instance() == null) {
+      throw new IllegalStateException(
+          "slot " + req.slotId() + " has no bound instance (pre-instance-pool slot?)");
+    }
+    return req.instance();
+  }
+
+  private InstanceHandle requireInstance(Slot slot) {
+    InstanceDescriptor instance = slot.instance();
+    if (instance == null) {
+      throw new IllegalStateException(
+          "slot " + slot.slotId() + " has no bound instance (pre-instance-pool slot?)");
+    }
+    return catalog.require(CATEGORY_ID, instance.name());
+  }
+
+  private void disposeHalfBuiltContext(
+      ShellRequest req, InstanceHandle instance, String contextId, RuntimeException cause) {
+    log.warn(
+        "[chrome-driver] acquire failed, disposing half-built context: slotId={}, instance={},"
+            + " contextId={}",
+        req.slotId(),
+        instance.name(),
+        contextId,
+        cause);
+    try {
+      admin.disposeBrowserContext(instance.endpoint(), contextId);
+    } catch (RuntimeException cleanupFailure) {
+      log.warn(
+          "[chrome-driver] half-built context dispose failed (orphan context may remain, manual"
+              + " cleanup needed): slotId={}, contextId={}",
+          req.slotId(),
+          contextId,
+          cleanupFailure);
+    }
+  }
+}

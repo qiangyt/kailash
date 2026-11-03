@@ -1,0 +1,104 @@
+from __future__ import annotations
+import pprint
+import re
+import json
+
+from datetime import datetime
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, field_validator
+from typing import Any, ClassVar, Dict, List, Optional
+from kailash_client.generated.models.instance_descriptor import InstanceDescriptor
+from kailash_client.generated.models.slot_credentials import SlotCredentials
+from typing import Optional, Set
+from typing_extensions import Self
+from pydantic_core import to_jsonable_python
+
+class Slot(BaseModel):
+
+    category: Optional[StrictStr] = None
+    channel_prefix: Optional[StrictStr] = Field(default=None, alias="channelPrefix")
+    credentials: Optional[SlotCredentials] = None
+    endpoint: Optional[StrictStr] = None
+    expires_at: Optional[datetime] = Field(default=None, alias="expiresAt")
+    instance: Optional[InstanceDescriptor] = None
+    management_url: Optional[StrictStr] = Field(default=None, alias="managementUrl")
+    provider: Optional[StrictBool] = None
+    resource_name: Optional[StrictStr] = Field(default=None, alias="resourceName")
+    site: Optional[StrictStr] = None
+    slot_id: Optional[StrictStr] = Field(default=None, alias="slotId")
+    status: Optional[StrictStr] = None
+    tenant_id: Optional[StrictStr] = Field(default=None, alias="tenantId")
+    __properties: ClassVar[List[str]] = ["category", "channelPrefix", "credentials", "endpoint", "expiresAt", "instance", "managementUrl", "provider", "resourceName", "site", "slotId", "status", "tenantId"]
+
+    @field_validator('status')
+    def status_validate_enum(cls, value):
+
+        if value is None:
+            return value
+
+        if value not in set(['ALLOCATING', 'ALLOCATED', 'PROVISIONING', 'PROVISIONED', 'FAILED', 'RELEASING', 'SNAPSHOTTING', 'RESTORING']):
+            raise ValueError("must be one of enum values ('ALLOCATING', 'ALLOCATED', 'PROVISIONING', 'PROVISIONED', 'FAILED', 'RELEASING', 'SNAPSHOTTING', 'RESTORING')")
+        return value
+
+    model_config = ConfigDict(
+        validate_by_name=True,
+        validate_by_alias=True,
+        validate_assignment=True,
+        protected_namespaces=(),
+    )
+
+    def to_str(self) -> str:
+
+        return pprint.pformat(self.model_dump(by_alias=True))
+
+    def to_json(self) -> str:
+
+        return json.dumps(to_jsonable_python(self.to_dict()))
+
+    @classmethod
+    def from_json(cls, json_str: str) -> Optional[Self]:
+
+        return cls.from_dict(json.loads(json_str))
+
+    def to_dict(self) -> Dict[str, Any]:
+
+        excluded_fields: Set[str] = set([
+        ])
+
+        _dict = self.model_dump(
+            by_alias=True,
+            exclude=excluded_fields,
+            exclude_none=True,
+        )
+
+        if self.credentials:
+            _dict['credentials'] = self.credentials.to_dict()
+
+        if self.instance:
+            _dict['instance'] = self.instance.to_dict()
+        return _dict
+
+    @classmethod
+    def from_dict(cls, obj: Optional[Dict[str, Any]]) -> Optional[Self]:
+
+        if obj is None:
+            return None
+
+        if not isinstance(obj, dict):
+            return cls.model_validate(obj)
+
+        _obj = cls.model_validate({
+            "category": obj.get("category"),
+            "channelPrefix": obj.get("channelPrefix"),
+            "credentials": SlotCredentials.from_dict(obj["credentials"]) if obj.get("credentials") is not None else None,
+            "endpoint": obj.get("endpoint"),
+            "expiresAt": obj.get("expiresAt"),
+            "instance": InstanceDescriptor.from_dict(obj["instance"]) if obj.get("instance") is not None else None,
+            "managementUrl": obj.get("managementUrl"),
+            "provider": obj.get("provider"),
+            "resourceName": obj.get("resourceName"),
+            "site": obj.get("site"),
+            "slotId": obj.get("slotId"),
+            "status": obj.get("status"),
+            "tenantId": obj.get("tenantId")
+        })
+        return _obj

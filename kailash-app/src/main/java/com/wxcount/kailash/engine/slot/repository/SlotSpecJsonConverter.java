@@ -1,0 +1,34 @@
+/*
+ * Copyright (c) 2026 Yiting Qiang
+ * SPDX-License-Identifier: BUSL-1.1
+ */
+package com.wxcount.kailash.engine.slot.repository;
+
+import com.wxcount.kailash.engine.config.KailashMetaJson;
+import com.wxcount.kailash.sdk.dto.SlotSpec;
+import jakarta.persistence.AttributeConverter;
+import jakarta.persistence.Converter;
+import tools.jackson.core.JacksonException;
+
+@Converter
+public class SlotSpecJsonConverter implements AttributeConverter<SlotSpec, String> {
+
+  @Override
+  public String convertToDatabaseColumn(SlotSpec spec) {
+    return spec == null ? null : KailashMetaJson.mapper().writeValueAsString(spec);
+  }
+
+  @Override
+  public SlotSpec convertToEntityAttribute(String json) {
+    if (json == null) {
+      return null;
+    }
+    try {
+      return KailashMetaJson.mapper().readValue(json, SlotSpec.class);
+    } catch (JacksonException e) {
+
+      throw new IllegalStateException(
+          "corrupt spec json in ka_slot (subtype unregistered?): " + json, e);
+    }
+  }
+}

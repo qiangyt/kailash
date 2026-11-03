@@ -1,0 +1,306 @@
+# API Reference
+
+Every endpoint the kailash server exposes, on one page: method, path, who can
+call it, and a one-line description. This is a lookup table, not a tutorial —
+each section links to the page that explains the workflow behind the endpoints,
+and the curl-level basics (authentication, the acquire/release pair) live in
+[REST API](clients/rest-api.md). The authoritative, always-current form of this
+table is the OpenAPI document served by your own instance
+([how to get it](#the-openapi-spec)).
+
+## Conventions
+
+- **Base URL** — the examples on this site use `http://<your-host>:18080`;
+  substitute your instance's host and API port.
+- **Authentication** — everything under `/api/*` requires HTTP Basic or a
+  Bearer token. `POST /api/auth/login`, `/v3/api-docs` and `/actuator/*` are
+  the only anonymous surfaces. See [Auth & Ownership](concepts/auth-ownership.md).
+- **Roles** — `ROOT` is the administrator role; "any user" below means any
+  authenticated user (ROOT included). `AGENT` is a service account for data-plane
+  processes, not a human slot consumer; its allowed surface is listed under
+  [Data-plane internal endpoints](#data-plane-internal-endpoints). Slot and snapshot
+  endpoints are gated by **ownership**: a non-ROOT caller can only touch resources
+  it acquired.
+- **Errors** — failures return a JSON body with `code`, `message`,
+  `messageKey` and `args`. The `code` is stable and greppable, shaped
+  `PREFIX-NNNN` (for example `SLOT-1017`); the full list is
+  [below](#error-codes). Bean-validation failures (a missing required field in
+  the request body) surface as `400` with message key
+  `wxcount.validation.failed`.
+- **Transitional states** — an endpoint answered with `409 SLOT_TRANSITIONAL`
+  means another operation's driver I/O is in flight on the same slot; the
+  semantics are *retry later* and it heals by itself. See
+  [Slots & Lifecycle](concepts/slots-lifecycle.md#why-you-sometimes-get-409-slot_transitional).
+
+## Slots
+
+Slot lifecycle writes and the list. The acquire body is an `AcquireRequest`:
+`spec` (required, polymorphic — keyed by the `category` field inside the spec),
+`snapshotId` (optional — acquire straight into a snapshot's state), `whenFull`
+(`FAIL_FAST` by default, or `WAIT` to queue while the pool is full), and
+`clientId` (optional — a self-declared logical client id, ≤ 128 printable
+characters; longer ids or ids containing control characters are a `400`). It
+steers **placement affinity** only: with a tenant-backed request, repeated
+acquires with the same `clientId` and category try to land on the same
+instance. It is **not a security boundary** — forging another client's id can
+at most take over its affinity preference within the same tenant and never
+changes any permission check; when several runners share one account, give
+each a different `clientId`.
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| `POST` | `/api/slots` | any user | Acquire a slot; body carries the spec (and optional `snapshotId`/`whenFull`/`clientId`). The caller becomes the slot's owner. |
+| `GET` | `/api/slots` | any user | Paged slot list, scoped to your own slots (ROOT sees all). Filters: `category`, `status`, `ownerUsername`, `callerApp`, `callerRun` (comma-separated, OR within a group), `q` (case-insensitive contains), `page` (0-based), `size` (default 20, max 100 — out of range is a 400), `sort` (default `createdAt,desc`, whitelisted fields). |
+| `DELETE` | `/api/slots/{slotId}?forceDrop=` | owner or ROOT | Release the slot. `forceDrop` defaults to `true`, which also deprovisions the underlying resource; `false` drops the row only. |
+| `POST` | `/api/slots/{slotId}/provision` | owner or ROOT | Apply the seed from the request body, driving the slot to `PROVISIONED`. |
+| `POST` | `/api/slots/{slotId}/snapshot` | owner or ROOT | Snapshot the slot's data; returns the new snapshot object. Optional body: `autoDeleteOnRelease` (default `true` — the snapshot is deleted automatically when the slot is released, by either an explicit release or the slot-TTL sweeper; pass `false` to keep it as a long-lived template). |
+
+Every slot response (acquire response, single-slot reads and list rows) also
+carries three read-only placement fields: `tenantId` (the owning tenant;
+`null` for platform-level ROOT acquires and pre-existing rows), `site` (the
+site of the instance the slot landed on; `null` for provider-pool deliveries),
+and `provider` (`true` = the slot was served by the shared provider pool —
+you can tell when you are running on fallback capacity). The same fields
+appear on the embedded `instance` descriptor. See
+[Instances & Placement](concepts/instances-placement.md).
+
+The acquire-side spec fields that every category shares — `timeoutSeconds`
+(required), `callerApp`, `callerRun` (both required), plus the optional
+`requestedCredentials` / `precreateResource` / `version` — are described in
+[Specs & Credentials](concepts/specs-credentials.md); per-category fields are
+under [Categories](categories/postgresql.md).
+
+## Slot observability
+
+Read-only probes, implemented by the driver against the live resource.
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| `GET` | `/api/slots/{slotId}/health` | owner or ROOT | Run the driver's health probe against the slot's resource. |
+| `GET` | `/api/slots/{slotId}/logs` | owner or ROOT | Paged log retrieval with an optional `query` keyword filter. `page` (0-based), `size` (default 50, max 200 — out of range is a 400). |
+| `GET` | `/api/slots/{slotId}/stats` | owner or ROOT | Resource-specific data statistics. |
+| `GET` | `/api/slots/{slotId}/history` | owner or ROOT | The slot's audit trail: every recorded event, `occurredAt` ascending, not paginated. |
+
+## Snapshots
+
+Snapshots are independent, long-lived resources: releasing a slot never deletes
+them, and explicit `DELETE` is the only way out
+([Snapshots](concepts/snapshots.md)). A snapshot you do not own is
+indistinguishable from one that does not exist (both get the identical 404 — anti-enumeration).
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| `GET` | `/api/snapshots` | any user | Paged snapshot list, scoped to your own snapshots. Filters: `slotId` (exact), `q`, `page`/`size`/`sort` as above. |
+| `POST` | `/api/snapshots/{snapshotId}/restore` | owner or ROOT | Roll the snapshot's **source slot** back to the snapshot's data (slot-level checkpoint). The slot must still exist. To stamp a **new** slot from a snapshot, do not use this — acquire with `snapshotId` instead (see [Snapshots](concepts/snapshots.md)). |
+| `DELETE` | `/api/snapshots/{snapshotId}` | owner or ROOT | Delete the snapshot (payload included). |
+
+## Categories
+
+Category discovery is open to every user; the enable/disable hot switch is
+ROOT-only ([Instances & Enablement](administration/instances-and-enablement.md#category-enablement-the-hot-switch)).
+Disabled categories remain visible and their instances keep registering —
+`enabled` only gates acquire.
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| `GET` | `/api/categories` | any user | List all categories with `enabled`, `supportedVersions`, `sdkVersion` and instance health counts. **Multi-tenant scope**: `instanceCount`/`healthyCount`/`totalCapacity` count the instances *you can see* (USER: own tenant; ROOT and tenant-less AGENT accounts: all). `totalUsed` stays a global slot count across tenants. |
+| `GET` | `/api/categories/{category}` | any user | One category's detail: runtime state plus spec/seed field introspection. Unknown category → 404. |
+| `POST` | `/api/categories/{category}/enable` | ROOT | Flip `enabled` to true. Idempotent; unknown category → 404 (`SLOT-1009`). |
+| `POST` | `/api/categories/{category}/disable` | ROOT | Flip `enabled` to false. Idempotent; unknown → 404; active slots → 409 (`SLOT-1002`). |
+
+## Instances
+
+Instance registration is how compute reaches the pool — usually done for you by
+the stack's init container, or manually for resources outside the stack
+([Instances & Enablement](administration/instances-and-enablement.md)).
+Listed credentials are redacted.
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| `PUT` | `/api/categories/{category}/instances/{name}` | ROOT | Register an instance, or overwrite an existing registration with the same name (upsert). Returns the redacted descriptor; validation failures (unreachable endpoint, unsupported version) are 400. |
+| `DELETE` | `/api/categories/{category}/instances/{name}` | ROOT | Deregister. Unknown → 404; instance still has active slots or in-flight acquires → 409. |
+| `GET` | `/api/categories/{category}/instances` | any user | List the category's registered instances with live `healthy` and active-slot counts. **Multi-tenant scope**: a USER sees only own-tenant instances; ROOT and tenant-less AGENT accounts (platform infrastructure) see all; AGENT accounts with a tenant see their own tenant's. Each entry carries `origin` (`LOCAL` = control-plane direct, `AGENT` = BYOC data-plane agent), `agentId` (owning agent account; `null` for LOCAL), plus the read-only `tenantId`/`site` ownership fields. This list was unfiltered before multi-tenant placement; single-tenant deployments see no difference. |
+
+## Auth
+
+Token exchange for the Bearer channel. The full authentication model — Basic vs
+Bearer, the `?token=` fallback, the external IAM mode — is in
+[Auth & Ownership](concepts/auth-ownership.md).
+
+A `?token=<bearer>` query parameter is accepted **only on the CDP paths** (the
+WebSocket upgrade `/api/slots/{slotId}/cdp` and `/api/slots/{slotId}/cdp/json/version|list`)
+for stock CDP clients that cannot set headers; every other REST endpoint
+requires the `Authorization` header and answers 401 without it.
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/login` | anonymous | Validate credentials and return a Bearer token. The token TTL defaults to 12h (`kailash.auth.token-ttl`). Rate-limited: 5 failed attempts per IP + username lock for 5 minutes, and failures on the Basic channel count into the same window. In external auth mode this endpoint answers 501 (`AUTH-1011`) — tokens come from your IAM. |
+| `POST` | `/api/auth/logout` | authenticated | Revoke the Bearer token used for this request (idempotent). Calling it over Basic → 400. |
+
+## Data-plane internal endpoints
+
+These endpoints are internal service-to-service contracts annotated with
+`@Hidden`: they are **not** included in the public OpenAPI document or the six
+generated language clients. They still require authentication under `/api/*`.
+There are two families: the CDP relay handshake/alive pair consumed by the
+standalone relay (and by the agent's embedded relay), and the BYOC agent
+registry/operation pair consumed by a `kailash-agent` process
+([Compose stack reference](administration/compose-stack.md#byoc-agent-profile-byoc) covers the
+deployment side).
+
+### CDP relay
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| `POST` | `/api/internal/dataplane/cdp-relay/authorize` | authenticated | Authorize one CDP connection and return its slot view plus the authenticated principal. The relay forwards the end user's credentials; normal slot ownership and state checks still apply. |
+| `POST` | `/api/internal/dataplane/cdp-relay/alive` | AGENT or ROOT | Given a list of slot ids, return the subset that still exists and is not in a transitional state. Used by the relay to close bridges after release. |
+
+### BYOC agent
+
+An agent process authenticates with its dedicated AGENT service account (one
+account per agent — `agentId` equals the username). Registration is a full
+declared-inventory reconciliation: instances absent from the payload are
+retired, and admin credentials never leave the agent (the control plane stores
+no instance credentials for AGENT instances).
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| `POST` | `/api/internal/dataplane/agents/register` | AGENT or ROOT | Startup registration: full declared-inventory upsert (live values overwritten, slot bindings untouched; unreported instances retired). Returns `agentId` / `heartbeatIntervalSeconds` / `sdkVersion` — a major mismatch fails the agent startup. |
+| `POST` | `/api/internal/dataplane/agents/heartbeat` | AGENT or ROOT | Periodic heartbeat: per-instance health report plus `last_heartbeat_at` refresh. Silent beyond `kailash.agent.heartbeat-timeout` (default 30s) → the health sweeper marks the agent DOWN and its instances stop receiving placements. |
+| `POST` | `/api/internal/dataplane/agents/operations:poll` | AGENT or ROOT | Long-poll claim: the oldest PENDING operation assigned to this agent flips to DISPATCHED and is returned; an empty window answers 200 with `operation=null`. |
+| `POST` | `/api/internal/dataplane/agents/operations/{operationId}/result` | AGENT or ROOT | Terminal report — idempotent (repeat reports answer 200), claiming-first (unclaimed → 409), ownership-checked (foreign operation → 404, no existence leak). |
+| `GET` | `/api/internal/dataplane/agents/snapshots` | AGENT or ROOT | Snapshot reconciliation list: refs of completed snapshots owned by the calling agent (PENDING creation excluded). The agent diffs its local payload directory against it and deletes orphans. |
+
+## Users
+
+User management is ROOT-only; the `/me` endpoints are for the caller's own
+account. In external auth mode the write endpoints (`POST`, `DELETE`, the
+ROOT password reset) and the three `/me` endpoints answer 501 (`AUTH-1011`)
+— user management lives in your IAM — while `GET /api/users` keeps working
+and lists the IAM directory instead. Password hashes never leave the API.
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| `POST` | `/api/users` | ROOT | Create a user (`role` is `ROOT`, `USER` or `AGENT`, case-insensitive). AGENT is for data-plane service accounts. |
+| `GET` | `/api/users` | ROOT | List all users. In external auth mode this lists the IAM directory. |
+| `DELETE` | `/api/users/{id}` | ROOT | Delete a user. User still owns active slots → 409 (`AUTH-1007`); still owns snapshots → 409 (`AUTH-1012`). |
+| `PATCH` | `/api/users/{id}/password` | ROOT | Reset any user's password; no old-password check. |
+| `GET` | `/api/users/me` | any user | The caller's own profile (id, username, nickName, role). |
+| `PATCH` | `/api/users/me` | any user | Change own username and/or nickName (at least one field; role is not self-serviceable). |
+| `PATCH` | `/api/users/me/password` | any user | Change own password; the old password is verified. |
+
+## Tenants
+
+Tenant configuration is ROOT-only. A tenant groups users and instances for
+placement (see [Instances & Placement](concepts/instances-placement.md) for
+how `sitePriority`/`providerFallback`/`providerSlotQuota` steer the
+placement pipeline); where a caller's tenant comes from is described in
+[Auth & Ownership](concepts/auth-ownership.md#tenants). Policy changes are
+audited (`TENANT_POLICY_CHANGE`).
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| `GET` | `/api/tenants` | ROOT | List all registered tenants with their policy. |
+| `POST` | `/api/tenants` | ROOT | Register a tenant: `tenantId` (required, ≤ 64 chars) plus optional `sitePriority` (ordered site list), `providerFallback` (`ENABLED`/`DISABLED`), `providerSlotQuota` (active provider-pool slot ceiling; `null` = unlimited). Duplicate id → 409 (`KAILASH-4005`); negative quota / blank or duplicated `sitePriority` entries → 400. |
+| `PUT` | `/api/tenants/{tenantId}` | ROOT | Replace the policy of a registered tenant (whole-object update; unknown tenant → 404 `KAILASH-4002`). Same validation as `POST`; the change is audited with the previous values. |
+
+## Audit
+
+Audit endpoints are ROOT-only, except single-slot history which the slot's
+owner may also read. What gets recorded and retention rules are in
+[Meta & Snapshot Stores](administration/meta-and-snapshot-stores.md).
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| `GET` | `/api/audit/events` | ROOT | Paged audit-event query. Filters: `slotId`, `callerApp`, `callerRun`, `category`, `operator`, `eventType`, `outcome` (`SUCCESS`/`FAILURE`), `triggerSource`, `from`/`to` (ISO-8601, `from > to` is a 400), `page`, `size` (default 50, max 200), `sort` (default `occurredAt,desc`). |
+| `GET` | `/api/audit/events/export` | ROOT | Same filters as above, no paging: a streamed `application/x-ndjson` export, one event per line, `occurredAt` ascending. |
+| `GET` | `/api/audit/stats` | ROOT | Usage statistics; `groupBy` is required (`category`, `callerApp`, `callerRun` or `operator`), `from`/`to` and `granularity` (`HOUR`/`DAY`) optional. |
+| `DELETE` | `/api/audit/events?before=` | ROOT | Purge events older than the required ISO-8601 `before` timestamp; returns the deleted count. The purge itself is audited. |
+
+## Everything else
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| `GET` | `/v3/api-docs` | anonymous | The instance's OpenAPI 3 document (JSON), covering every registered category — first-party and third-party, enabled or not. |
+| `GET` | `/actuator/health` · `/metrics` · `/prometheus` | anonymous | Health, metrics and Prometheus scrape endpoints. `/actuator/health` is the quickest liveness check. |
+
+There is no interactive Swagger UI: the server ships the springdoc *api*
+starter, which serves the OpenAPI document but no UI. Generate a client from
+the spec instead ([REST API](clients/rest-api.md#generating-your-own-client)).
+
+## Error codes
+
+Codes are stable `PREFIX-NNNN` identifiers; the HTTP status is fixed per code.
+Treat `409 SLOT-1017` (transitional) as retry-later, and everything else in the
+4xx range as "fix the request or the precondition".
+
+**Slot (`SLOT-…`)**
+
+| Code | HTTP | Meaning |
+| --- | --- | --- |
+| `SLOT-1001` | 404 | Slot does not exist (or is not yours — anti-enumeration). |
+| `SLOT-1002` | 409 | Slot state does not satisfy the operation's precondition. Will **not** heal by itself (e.g. provisioning an already-`PROVISIONED` slot, disabling a category with active slots). |
+| `SLOT-1003` | 400 | Unknown category — the spec's `category` has no registered driver (typo, or the plugin is not mounted). |
+| `SLOT-1004` | 500 | Provision failed while the driver was setting up the resource. |
+| `SLOT-1005` | 500 | Deprovision failed while the driver was tearing the resource down. |
+| `SLOT-1006` | 500 | Snapshot failed. |
+| `SLOT-1007` | 500 | Restore failed. |
+| `SLOT-1008` | 400 | Category is disabled — enable it first. |
+| `SLOT-1009` | 404 | Category not found (enable/disable on an unknown category). |
+| `SLOT-1010` | 503 | No healthy registered instance for this category (and version, when requested). |
+| `SLOT-1011` | 400 | Instance version is not supported by the category. |
+| `SLOT-1012` | 400 | Instance endpoint failed the registration connectivity probe. |
+| `SLOT-1013` | 409 | Instance still has active slots — deregistration refused. |
+| `SLOT-1014` | 404 | Instance not found. |
+| `SLOT-1015` | 503 | Healthy instances exist but every candidate is at capacity. |
+| `SLOT-1016` | 410 | Slot TTL has expired (Chrome CDP relay handshake path). The sweeper reclaims it shortly. |
+| `SLOT-1017` | 409 | Slot is in a transitional state (`ALLOCATING`/`PROVISIONING`/`RELEASING`/`SNAPSHOTTING`/`RESTORING`) — another operation's I/O is in flight. Retry later; heals by itself. |
+| `SLOT-1018` | 404 | Snapshot not found (or not yours). |
+| `SLOT-1019` | 400 | Snapshot quota exceeded (per-owner count/bytes or global bytes). Delete old snapshots; nothing is evicted automatically. |
+| `SLOT-1020` | 501 | This category does not support snapshot template distribution (`acquire` with `snapshotId`) — Chrome and Hatchet declare it unsupported by design; all other categories support it. |
+| `SLOT-1021` | 409 | Snapshot placement has no candidate on the owning side — acquire-with-snapshot refuses rather than re-homing across owners. |
+| `SLOT-1022` | 409 | Placement conflict — the placement pipeline refuses (tenant sites exhausted with provider fallback disabled / credential-group pinned instance unavailable / provider-pool quota exhausted / provider snapshot with fallback disabled). The response `message` is the verbatim diagnostic sentence (instance name, tenant, quota numbers), not an i18n summary: consume it as `messageKey` + `message` together — the `messageKey` is stable for localization, the `message` names the concrete cause. |
+
+**Auth (`AUTH-…`)**
+
+| Code | HTTP | Meaning |
+| --- | --- | --- |
+| `AUTH-1001` | 401 | No recognizable credentials on the request. |
+| `AUTH-1002` | 401 | Bad credentials (same message for unknown user and wrong password — anti-enumeration). |
+| `AUTH-1003` | 401 | Token expired or revoked. |
+| `AUTH-1004` | 403 | Authenticated, but not allowed: another user's slot, or a ROOT-only endpoint. (Someone else's snapshot gets a 404 instead — anti-enumeration.) |
+| `AUTH-1005` | 404 | User does not exist. |
+| `AUTH-1006` | 409 | Username already taken. |
+| `AUTH-1007` | 409 | User still owns active slots — deletion refused. |
+| `AUTH-1012` | 409 | User still owns snapshots — deletion refused (orphan snapshots would skip quota checks). |
+| `AUTH-1009` | 400 | Old password does not match (own-password change). |
+| `AUTH-1010` | 409 | nickName already taken (globally unique). |
+| `AUTH-1011` | 501 | Endpoint is disabled in external auth mode — this function lives in your IAM. |
+
+(`AUTH-1008` is intentionally unused.)
+
+**General (`KAILASH-…`)**
+
+| Code | HTTP | Meaning |
+| --- | --- | --- |
+| `KAILASH-4001` | 400 | Invalid argument — an enum value, page/size bound or time window failed validation. |
+| `KAILASH-4002` | 404 | Tenant not found (tenant registry lookup, e.g. `PUT /api/tenants/{tenantId}` on an unregistered id). |
+| `KAILASH-4003` | 503 | Service unavailable — e.g. the external user directory is unreachable. |
+| `KAILASH-4004` | 500 | Internal error. |
+| `KAILASH-4005` | 409 | Tenant id already registered (`POST /api/tenants` on an existing id). |
+
+## The OpenAPI spec
+
+One source, covered in detail in
+[REST API](clients/rest-api.md#getting-the-openapi-spec):
+
+- **From a running instance** — `GET /v3/api-docs`; no credentials needed.
+  It reflects exactly what your instance has registered, third-party plugins
+  included:
+
+  ```bash
+  curl -sS http://<your-host>:18080/v3/api-docs -o kailash-api.json
+  ```
+
+If this page and your instance ever disagree, trust your instance's
+`/v3/api-docs` and file an issue.

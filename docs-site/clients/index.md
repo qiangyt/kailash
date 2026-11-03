@@ -1,0 +1,203 @@
+# Clients
+
+Kailash is one REST API; you never have to talk to it raw. Six language
+clients are generated from the server's OpenAPI spec and checked into the
+repository, each carrying a thin hand-written facade that is the recommended
+entry point. This page shows the same acquire-use-release round trip in all
+six languages side by side, then points you at the per-language page. If your
+language is not listed, the [REST API](rest-api.md) page shows how to drive
+the API directly and how to generate your own client from the spec.
+
+All examples acquire a `redis` slot, print its endpoint, and release it in a
+`finally` (or the language's equivalent) with `forceDrop=true` — the form that
+also deprovisions the underlying resource. Replace `http://<your-host>:18080`
+with your server's address and `<user>` / `<password>` with your account.
+
+## The same call in six languages
+
+=== "Java"
+
+    ```java
+    import com.wxcount.common.rest.ApiClient;
+    import com.wxcount.kailash.client.api.SlotControllerApi;
+    import com.wxcount.kailash.plugin.redis.RedisSlotSpec;
+    import com.wxcount.kailash.sdk.dto.AcquireRequest;
+    import com.wxcount.kailash.sdk.dto.Slot;
+
+    ApiClient apiClient = ApiClient.builder()
+        .baseUrl("http://<your-host>:18080")
+        .basicAuth("<user>", "<password>")
+        .build();
+    SlotControllerApi slots = new SlotControllerApi(apiClient);
+
+    RedisSlotSpec spec = new RedisSlotSpec(null);
+    spec.setCallerApp("my-app");
+    spec.setCallerRun("run-1");
+    spec.setTimeoutSeconds(600);
+
+    Slot slot = slots.acquire(new AcquireRequest(spec));
+    try {
+        System.out.println(slot.slotId() + " -> " + slot.endpoint());
+    } finally {
+        slots.release(slot.slotId(), true);
+    }
+    ```
+
+=== "Python"
+
+    ```python
+    from kailash_client import AcquireRequest, KailashClient, RedisSlotSpec, Slot, SlotSpec
+
+    client = KailashClient("http://<your-host>:18080", auth=("<user>", "<password>"))
+
+    slot: Slot = client.slots.acquire(
+        AcquireRequest(
+            spec=SlotSpec(
+                RedisSlotSpec(caller_app="my-app", caller_run="run-1", timeout_seconds=600)
+            )
+        )
+    )
+    try:
+        print(slot.slot_id, slot.endpoint)
+    finally:
+        client.slots.release(slot.slot_id, force_drop=True)
+    ```
+
+=== "TypeScript"
+
+    ```ts
+    import { KailashClient } from "@kailash/kailash-client-ts";
+
+    const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
+
+    const slot = await client.slots.acquire({
+      acquireRequest: {
+        spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 },
+      },
+    });
+    try {
+      console.log(slot.slotId, slot.endpoint);
+    } finally {
+      await client.slots.release({ slotId: slot.slotId!, forceDrop: true });
+    }
+    ```
+
+=== "JavaScript"
+
+    ```js
+    import { KailashClient } from "@kailash/kailash-client-js/wrapper";
+
+    const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
+
+    const slot = await new Promise((resolve, reject) => {
+      client.slots.acquire(
+        { spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 } },
+        (err, data) => (err ? reject(err) : resolve(data)),
+      );
+    });
+    try {
+      console.log(slot.slotId, slot.endpoint);
+    } finally {
+      await new Promise((resolve, reject) => {
+        client.slots.release(slot.slotId, { forceDrop: true }, (err) =>
+          err ? reject(err) : resolve(),
+        );
+      });
+    }
+    ```
+
+=== "Go"
+
+    ```go
+    package main
+
+    import (
+        "context"
+        "fmt"
+        "log"
+
+        kailashclient "github.com/qiangyt/kailash/clients/kailash-client-go"
+    )
+
+    func main() {
+        ctx := context.Background()
+        client := kailashclient.NewKailashClient("http://<your-host>:18080", "<user>", "<password>")
+
+        request := kailashclient.AcquireRequest{
+            Spec: kailashclient.RedisSlotSpecAsSlotSpec(
+                kailashclient.NewRedisSlotSpec("my-app", "run-1", 600),
+            ),
+        }
+        slot, _, err := client.SlotControllerAPI.Acquire(ctx).AcquireRequest(request).Execute()
+        if err != nil {
+            log.Fatal(err)
+        }
+        defer func() {
+            if _, err := client.SlotControllerAPI.Release(ctx, slot.GetSlotId()).
+                ForceDrop(true).Execute(); err != nil {
+                log.Print(err)
+            }
+        }()
+        fmt.Println(slot.GetSlotId(), slot.GetEndpoint())
+    }
+    ```
+
+=== "Rust"
+
+    ```rust
+    use kailash_client::apis::slot_controller_api;
+    use kailash_client::models::{AcquireRequest, RedisSlotSpec, SlotSpec};
+
+    #[tokio::main]
+    async fn main() -> Result<(), Box<dyn std::error::Error>> {
+        let client = kailash_client::KailashClient::new(
+            "http://<your-host>:18080",
+            Some(("<user>", "<password>")),
+        );
+
+        let request = AcquireRequest::new(SlotSpec::Redis(Box::new(RedisSlotSpec::new(
+            "my-app".to_string(),
+            "run-1".to_string(),
+            600,
+        ))));
+        let slot = slot_controller_api::acquire(&client.configuration, request).await?;
+        println!("{:?} {:?}", slot.slot_id, slot.endpoint);
+
+        let slot_id = slot.slot_id.clone().unwrap_or_default();
+        slot_controller_api::release(&client.configuration, &slot_id, Some(true)).await?;
+        Ok(())
+    }
+    ```
+
+## Pick your client
+
+| Language | Package | Facade entry | Details |
+| --- | --- | --- | --- |
+| Java | `com.wxcount:kailash-client-java` (Maven) | generated `SlotControllerApi` + `KailashSlot` / `KailashSlotExtension` test fixtures | [Java](java.md) |
+| Python | `kailash-client` (pip) | `KailashClient` | [Python](python.md) |
+| TypeScript | `@kailash/kailash-client-ts` (npm) | `KailashClient` | [TypeScript](typescript.md) |
+| JavaScript | `@kailash/kailash-client-js` (npm) | `KailashClient` | [JavaScript](javascript.md) |
+| Go | `github.com/qiangyt/kailash/clients/kailash-client-go` (go get) | `NewKailashClient` / `KailashFacade` | [Go](go.md) |
+| Rust | `kailash-client` (cargo) | `KailashClient` | [Rust](rust.md) |
+
+The client version tracks the kailash release version — use the release that
+matches your server. Package coordinates above are the ones stated in each
+client's README; see those READMEs for where the current release is published.
+
+## What every client shares
+
+- **Full codegen plus a facade**: apis, models and runtime are generated from
+  the OpenAPI spec and checked in; the hand-written facade only assembles the
+  generated pieces and manages the `Authorization` header.
+- **The same auth model**: pass username/password at construction for HTTP
+  Basic on every request, or call `login()` to exchange them for a Bearer
+  token (12h TTL on the server) and `logout()` to revoke it. Details in
+  [Auth & Ownership](../concepts/auth-ownership.md).
+- **The same error shape**: server errors normalize to a
+  `status` / `message` / `messageKey` triple, so you can branch on
+  `messageKey` or feed it to i18n.
+- **No built-in timeouts or retries**: each client page shows where to inject
+  your own (per-request option, custom HTTP client, or context deadline).
+- **The same polymorphic spec**: the acquire `spec` is keyed by `category` —
+  the per-category field shapes are documented under
+  [Categories](../categories/redis.md).

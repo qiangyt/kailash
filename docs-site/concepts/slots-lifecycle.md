@@ -1,0 +1,101 @@
+# Slots & Lifecycle
+
+This page explains the slot state machine — the eight states every slot moves
+through, the TTL rules, and the sweeper that reclaims expired or stuck slots.
+It is for anyone who wants to predict what a slot will do, or understand why
+an API call returned 409. The walk-through version of this material is
+[Your First Slot](../getting-started/first-slot.md).
+
+## The eight states
+
+A slot is a row in the engine's meta database with a `status` column. Three
+states are **steady** (the slot is sitting still, waiting for you) and five
+are **transitional** (a driver operation is in flight on it):
+
+| State | Kind | Meaning |
+| --- | --- | --- |
+| `ALLOCATED` | steady | The shell exists (e.g. the schema is created) but nothing has been seeded yet. |
+| `PROVISIONED` | steady | Seeding finished; the slot is ready to use. |
+| `FAILED` | steady | Seeding failed; terminal — clean up with `release`. |
+| `ALLOCATING` | transitional | Acquire accepted; the driver is creating the resource shell. |
+| `PROVISIONING` | transitional | Provision accepted; the driver is applying your seed. |
+| `RELEASING` | transitional | Release accepted; the driver is tearing down the underlying resource. |
+| `SNAPSHOTTING` | transitional | A snapshot is being captured; the slot's data plane is untouched. |
+| `RESTORING` | transitional | A snapshot is being restored into the slot; the slot is temporarily unusable. |
+
+The transitions:
+
+- **acquire** → `ALLOCATING` → `ALLOCATED` (no seed given) or `PROVISIONED`
+  (seed given inline)
+- **provision** → `ALLOCATED` → `PROVISIONING` → `PROVISIONED`, or `FAILED`
+  on driver error
+- **release** with `forceDrop=true` → any steady state → `RELEASING` → the row
+  is physically deleted, together with the underlying resource; with
+  `forceDrop=false` there is no driver IO and the row is deleted directly
+- **snapshot / restore** are state-neutral detours: the engine records the
+  previous status, flips to `SNAPSHOTTING` / `RESTORING`, and returns to the
+  previous status when done — an `ALLOCATED` slot is never "promoted" by a
+  failed restore.
+
+## TTL: every slot has a deadline
+
+`timeoutSeconds` is **required** in the acquire spec — there is no "never
+expires":
+
+- Omit it → `400 wxcount.validation.failed` (bean validation rejects the
+  request before it reaches the engine).
+- Pass 0, a negative number, or a value over the cap →
+  `400 kailash.invalid_argument`. The cap is the server-side
+  `kailash.slot.max-timeout` (default **1h**).
+
+The engine computes `expiresAt` (visible in every slot response) as
+acquire-acceptance time plus the TTL. TTL is a backstop, not a plan — release
+slots proactively when your test is done, and size each acquire's TTL to what
+that test actually needs.
+
+## The sweeper
+
+A background sweeper runs every `kailash.slot.scan-interval` (default **60s**)
+and does two things:
+
+1. **Expiry reclaim** — every slot whose `expiresAt` has passed is released
+   automatically, with the same semantics as a manual `forceDrop=true`
+   release: the underlying resource (schema, index, bucket…) is deprovisioned
+   and the audit event is recorded with trigger source `SWEEPER`. (A slot
+   caught mid-transition when its deadline passes is skipped for that round
+   and converged by the second leg instead.)
+2. **Transition reconcile** — a row stuck in a transitional state longer than
+   `kailash.slot.transition-reconcile` (default **10min**) means the engine
+   crashed mid-IO. The sweeper converges it: `ALLOCATING`/`RELEASING` rows are
+   deprovisioned and deleted, `PROVISIONING` becomes `FAILED`, and
+   `SNAPSHOTTING`/`RESTORING` return to their recorded previous status.
+
+Slot metadata lives in the meta database, not in memory — a kailash restart
+loses nothing, and the sweeper simply resumes its rounds.
+
+## Why you sometimes get 409 SLOT_TRANSITIONAL
+
+Any non-read-only operation on a slot that is in a transitional state fails
+with `409 SLOT_TRANSITIONAL` (SLOT-1017). The semantics are **retry later**:
+the in-flight operation will finish and the slot will settle into a steady
+state on its own. It is deliberately a different code from
+`SLOT_STATE_CONFLICT` (SLOT-1002), which means the current state simply does
+not allow the operation (e.g. provisioning an already-`PROVISIONED` slot) and
+will *never* heal by waiting.
+
+## Why a slow driver does not block the API
+
+Every write operation follows the same short-transaction pattern: a small
+transaction flips the row into its transitional state and commits; the
+driver's IO — creating schemas, applying seeds, dropping resources — runs
+**outside** any database transaction, holding no connection and no row lock; a
+second small transaction then settles the final state. So an acquire whose
+driver takes 20 seconds never holds a database lock for 20 seconds, and other
+API calls on other slots are unaffected. The transitional states above are
+exactly the visible trace of that pattern.
+
+## What's next
+
+Where a slot lands is decided by the instance pool — see
+[Instances & Placement](instances-placement.md); the fields you pass at
+acquire are covered in [Specs & Credentials](specs-credentials.md).

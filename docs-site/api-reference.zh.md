@@ -1,0 +1,218 @@
+# API Reference
+
+kailash 服务端暴露的全部端点，一页看完：method、path、谁能调、一句话说明。本页是速查表不是教程——每节都链到讲该工作流细节的页面；curl 层面的基础（认证、acquire/release 两个调用）见 [REST API](clients/rest-api.zh.md)。本表的权威、永不过时形态是你自己实例伺服的 OpenAPI 文档（[获取方式](#the-openapi-spec)）。
+
+## 约定 { #conventions }
+
+- **Base URL**——本站示例都用 `http://<your-host>:18080`；换成你实例的 host 与 API 端口即可。
+- **认证**——`/api/*` 之下的一切都要 HTTP Basic 或 Bearer token。`POST /api/auth/login`、`/v3/api-docs` 与 `/actuator/*` 是仅有的匿名面。见[认证与归属](concepts/auth-ownership.zh.md)。
+- **角色**——`ROOT` 是管理员角色；下文的「any user」指任何已认证用户（含 ROOT）。`AGENT` 是给数据面进程用的服务账号，不是给人用的 slot 消费账号；它能访问的范围见[数据面内部端点](#data-plane-internal-endpoints)。slot 与 snapshot 端点受**归属**门禁：非 ROOT 调用方只能碰自己 acquire 的资源。
+- **错误**——失败返回 JSON body，含 `code`、`message`、`messageKey`、`args`。`code` 是稳定可 grep 的 `PREFIX-NNNN` 形态（如 `SLOT-1017`）；全表见[下方错误码节](#error-codes)。bean 校验失败（请求体缺必填字段）以 `400` + message key `wxcount.validation.failed` 呈现。
+- **过渡态**——端点答 `409 SLOT_TRANSITIONAL` 意味着同一 slot 上另一个操作的 driver IO 正在进行；语义是**稍后重试**，会自愈。见 [slot 与生命周期](concepts/slots-lifecycle.zh.md#why-you-sometimes-get-409-slot_transitional)。
+
+## slot { #slots }
+
+slot 生命周期写操作与列表。acquire 请求体是 `AcquireRequest`：`spec`（必填、多态——以 spec 内的 `category` 字段为鉴别键）、`snapshotId`（可选——acquire 直接进入快照状态）、`whenFull`（缺省 `FAIL_FAST`，或 `WAIT` 在池满时排队）、`clientId`（可选——请求方自报的逻辑 client 标识，≤128 个可打印字符；超长或含控制字符 → 400）。它**只影响放置亲和**：带租户的请求用同一个 `clientId` + category 反复 acquire，会尽量落回同一实例。它**不是安全边界**——伪造别人的 clientId 至多在**同租户内**抢占亲和偏好，不影响任何权限判定；多个 runner 共用一个账号时，必须给每个 runner 配不同的 `clientId`。
+
+| Method | Path | 谁能调 | 说明 |
+| --- | --- | --- | --- |
+| `POST` | `/api/slots` | any user | acquire 一个 slot；body 携带 spec（及可选 `snapshotId`/`whenFull`/`clientId`）。调用方成为 slot 的 owner。 |
+| `GET` | `/api/slots` | any user | slot 分页列表，只可见自己的（ROOT 全见）。过滤：`category`、`status`、`ownerUsername`、`callerApp`、`callerRun`（逗号分隔多值、组内 OR）、`q`（大小写不敏感 contains）、`page`（0 起）、`size`（缺省 20、上限 100——越界 400）、`sort`（缺省 `createdAt,desc`，字段过白名单）。 |
+| `DELETE` | `/api/slots/{slotId}?forceDrop=` | owner 或 ROOT | release。`forceDrop` 缺省 `true`，连同底层资源一起 deprovision；`false` 只删行。 |
+| `POST` | `/api/slots/{slotId}/provision` | owner 或 ROOT | 灌请求体里的 seed，把 slot 推到 `PROVISIONED`。 |
+| `POST` | `/api/slots/{slotId}/snapshot` | owner 或 ROOT | 给 slot 数据打快照；返回新建的快照对象。body 可选：`autoDeleteOnRelease`（缺省 `true`——快照随 slot release 自动删除，显式 release 与 slot TTL sweeper 回收都生效；传 `false` 保留为长期模板）。 |
+
+每个 slot 响应（acquire 响应、单查与列表行）还带三个只读放置字段：`tenantId`（归属租户；ROOT 平台级 acquire 与存量行为 `null`）、`site`（slot 落在的实例站点；PROVIDER 池交付为 `null`）、`provider`（`true` = 该 slot 由共享 PROVIDER 池交付——你在用兜底容量，自己可感知）。内嵌的 `instance` 描述也带归属字段。见[实例池与放置](concepts/instances-placement.zh.md)。
+
+所有 category 共享的 spec 字段——`timeoutSeconds`（必填）、`callerApp`、`callerRun`（都必填），加可选的 `requestedCredentials` / `precreateResource` / `version`——见 [spec 与凭证](concepts/specs-credentials.zh.md)；各 category 专属字段见 [Categories 章](categories/postgresql.zh.md)。
+
+## slot 观测 { #slot-observability }
+
+只读探测，由 driver 对活资源实现。
+
+| Method | Path | 谁能调 | 说明 |
+| --- | --- | --- | --- |
+| `GET` | `/api/slots/{slotId}/health` | owner 或 ROOT | 对 slot 资源跑 driver 的健康探测。 |
+| `GET` | `/api/slots/{slotId}/logs` | owner 或 ROOT | 日志检索，分页，可带 `query` 关键词过滤。`page`（0 起）、`size`（缺省 50、上限 200——越界 400）。 |
+| `GET` | `/api/slots/{slotId}/stats` | owner 或 ROOT | 资源相关的数据统计。 |
+| `GET` | `/api/slots/{slotId}/history` | owner 或 ROOT | 该 slot 的审计轨迹：全部已记录事件，`occurredAt` 升序，不分页。 |
+
+## 快照 { #snapshots }
+
+快照是独立的长生命周期资源：release slot 永远不删快照，显式 `DELETE` 是唯一出路（[快照](concepts/snapshots.zh.md)）。不属于你的快照与不存在的快照不可区分（两者都是同一个 404——防枚举）。
+
+| Method | Path | 谁能调 | 说明 |
+| --- | --- | --- | --- |
+| `GET` | `/api/snapshots` | any user | 快照分页列表，只可见自己的。过滤：`slotId`（精确）、`q`、`page`/`size`/`sort` 同上。 |
+| `POST` | `/api/snapshots/{snapshotId}/restore` | owner 或 ROOT | 把快照的**源 slot** 回滚到快照时的数据（slot 级检查点）。该 slot 必须还存在。要从快照**生成新 slot**，不要用这个——acquire 时带 `snapshotId`（见[快照概念页](concepts/snapshots.zh.md)）。 |
+| `DELETE` | `/api/snapshots/{snapshotId}` | owner 或 ROOT | 删快照（连同 payload）。 |
+
+## 资源类型 { #categories }
+
+category 发现对所有用户开放；enable/disable 热开关仅 ROOT（[实例与开关](administration/instances-and-enablement.zh.md#category-enablement-the-hot-switch)）。disabled 的 category 仍然可见、实例照常注册——`enabled` 只门控 acquire。
+
+| Method | Path | 谁能调 | 说明 |
+| --- | --- | --- | --- |
+| `GET` | `/api/categories` | any user | 列全部 category，含 `enabled`、`supportedVersions`、`sdkVersion` 与实例健康计数。**多租户口径**：`instanceCount`/`healthyCount`/`totalCapacity` 按「请求者可见实例」计数（USER 看本租户；ROOT 与无租户 AGENT 账号看全量）；`totalUsed` 维持全局口径（跨租户聚合的 slot 计数）。 |
+| `GET` | `/api/categories/{category}` | any user | 单个 category 详情：运行态 + spec/seed 字段内省。未知 category → 404。 |
+| `POST` | `/api/categories/{category}/enable` | ROOT | 把 `enabled` 翻为 true。幂等；未知 → 404（`SLOT-1009`）。 |
+| `POST` | `/api/categories/{category}/disable` | ROOT | 把 `enabled` 翻为 false。幂等；未知 → 404；仍有活跃 slot → 409（`SLOT-1002`）。 |
+
+## 实例 { #instances }
+
+实例注册是算力进池的方式——通常由栈的 init 容器代办，栈外资源手动注册（[实例与开关](administration/instances-and-enablement.zh.md)）。列表里的凭证是脱敏的。
+
+| Method | Path | 谁能调 | 说明 |
+| --- | --- | --- | --- |
+| `PUT` | `/api/categories/{category}/instances/{name}` | ROOT | 注册实例，同名即覆盖重注册（upsert）。返回脱敏 descriptor；校验失败（endpoint 不可达、版本不支持）为 400。 |
+| `DELETE` | `/api/categories/{category}/instances/{name}` | ROOT | 摘除。未知 → 404；实例仍有活跃 slot 或在途 acquire → 409。 |
+| `GET` | `/api/categories/{category}/instances` | any user | 列该 category 的已注册实例，带实时 `healthy` 与活跃 slot 计数。**多租户过滤**：USER 只见本租户实例；ROOT 与无租户 AGENT 账号（平台基础设施）见全量；带租户的 AGENT 见本租户。每条带 `origin`（`LOCAL` = 控制面直连，`AGENT` = BYOC 数据面 agent 执行）、`agentId`（归属 agent 账号；LOCAL 为 null），以及只读归属字段 `tenantId`/`site`。本列表在多租户放置上线前是全量口径；单租户部署行为零变化。 |
+
+## 认证 { #auth }
+
+Bearer 通道的 token 兑换。完整认证模型——Basic vs Bearer、`?token=` 回退、external IAM 模式——见[认证与归属](concepts/auth-ownership.zh.md)。
+
+`?token=<bearer>` 查询参数**只在 CDP 面路径**受理（WebSocket 升级 `/api/slots/{slotId}/cdp` 与 `/api/slots/{slotId}/cdp/json/version|list`）——给无法设置请求头的 CDP 生态客户端兜底；其余 REST 端点一律要求 `Authorization` 头，缺头即 401。
+
+| Method | Path | 谁能调 | 说明 |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/login` | anonymous | 验密并返回 Bearer token。token TTL 缺省 12h（`kailash.auth.token-ttl`）。有限流：同一 IP + 用户名下 5 次失败锁定 5 分钟，Basic 通道的失败计入同一窗口。external 认证模式下该端点答 501（`AUTH-1011`）——token 从你的 IAM 拿。 |
+| `POST` | `/api/auth/logout` | authenticated | 吊销本请求所用的 Bearer token（幂等）。Basic 通道调用 → 400。 |
+
+## 数据面内部端点（dataplane） { #data-plane-internal-endpoints }
+
+这些端点是标了 `@Hidden` 的内部服务间契约，**不进入公开 OpenAPI 文档，也不进入六语言生成 client**；但它们仍位于 `/api/*` 下，必须认证。共两族：CDP relay 的握手/存活对（独立 relay 与 agent 内嵌 relay 消费），以及 BYOC agent 的注册/指令对（`kailash-agent` 进程消费——部署侧见 [Compose 栈参考](administration/compose-stack.zh.md#byoc-agentprofile-byoc)）。
+
+### CDP relay
+
+| Method | Path | 谁能调 | 说明 |
+| --- | --- | --- | --- |
+| `POST` | `/api/internal/dataplane/cdp-relay/authorize` | 已认证即可 | 放行一条 CDP 连接，并返回 slot 连接视图与认证主体。relay 透传最终用户凭证；slot 归属与状态检查照常执行。 |
+| `POST` | `/api/internal/dataplane/cdp-relay/alive` | AGENT 或 ROOT | 输入一组 slotId，返回其中仍存在且不处于过渡态的子集。relay 据此在 slot release 后断开桥接。 |
+
+### BYOC agent
+
+agent 进程用自己的专属 AGENT 服务账号认证（一 agent 一账号——agentId 即 username）。register 是全量申报清单对账：报文未申报的实例退役，admin 凭证不出 agent（控制面对 AGENT 实例不存任何实例凭证）。
+
+| Method | Path | 谁能调 | 说明 |
+| --- | --- | --- | --- |
+| `POST` | `/api/internal/dataplane/agents/register` | AGENT 或 ROOT | 启动注册：全量申报清单 upsert（覆盖活值、不动 slot 绑定；未申报实例退役）。返回 `agentId` / `heartbeatIntervalSeconds` / `sdkVersion`——major 不一致 agent 拒启动。 |
+| `POST` | `/api/internal/dataplane/agents/heartbeat` | AGENT 或 ROOT | 周期心跳：逐实例健康上报 + `last_heartbeat_at` 刷新。超过 `kailash.agent.heartbeat-timeout`（缺省 30s）无心跳 → 健康清扫器判 agent DOWN，名下实例不再接受放置。 |
+| `POST` | `/api/internal/dataplane/agents/operations:poll` | AGENT 或 ROOT | 长轮询领取：属当前 agent 的最早 PENDING 指令翻 DISPATCHED 一次返回；窗口内无指令空手 200（`operation=null`）。 |
+| `POST` | `/api/internal/dataplane/agents/operations/{operationId}/result` | AGENT 或 ROOT | 终态回报——幂等（重复回报 200）、须先领取（未领取 409）、校验归属（非属主 404，不泄露存在性）。 |
+| `GET` | `/api/internal/dataplane/agents/snapshots` | AGENT 或 ROOT | 快照对账清单：调用方 agent 名下已完成快照的 ref 清单（PENDING 创建中天然排除）。agent 比对本 agent 本地 payload 目录、删除清单外孤儿文件。 |
+
+## 用户 { #users }
+
+用户管理仅 ROOT；`/me` 端点面向调用者本人。external 认证模式下，写端点（`POST`、`DELETE`、ROOT 改密）与三个 `/me` 端点答 501（`AUTH-1011`）——用户管理在你的 IAM；`GET /api/users` 照常可用，改列 IAM 目录。密码哈希永不出 API。
+
+| Method | Path | 谁能调 | 说明 |
+| --- | --- | --- | --- |
+| `POST` | `/api/users` | ROOT | 建用户（`role` 取 `ROOT`、`USER` 或 `AGENT`，大小写不敏感）。AGENT 用于数据面服务账号。 |
+| `GET` | `/api/users` | ROOT | 列全部用户。external 认证模式下改列 IAM 目录。 |
+| `DELETE` | `/api/users/{id}` | ROOT | 删用户。名下仍有活跃 slot → 409（`AUTH-1007`）；名下仍有快照 → 409（`AUTH-1012`）。 |
+| `PATCH` | `/api/users/{id}/password` | ROOT | 重置任意用户密码；不验旧密。 |
+| `GET` | `/api/users/me` | any user | 调用者本人资料（id、username、nickName、role）。 |
+| `PATCH` | `/api/users/me` | any user | 改本人 username 和/或 nickName（至少一个字段；角色不可自改）。 |
+| `PATCH` | `/api/users/me/password` | any user | 改本人密码；验旧密。 |
+
+## 租户 { #tenants }
+
+租户配置仅 ROOT。租户把用户与实例归到一起参与放置（`sitePriority`/`providerFallback`/`providerSlotQuota` 怎么驱动放置流水线见[实例池与放置](concepts/instances-placement.zh.md)）；调用方的租户从哪来见[认证与归属](concepts/auth-ownership.zh.md#租户)。策略变更落审计（`TENANT_POLICY_CHANGE`）。
+
+| Method | Path | 谁能调 | 说明 |
+| --- | --- | --- | --- |
+| `GET` | `/api/tenants` | ROOT | 列全部已注册租户及其策略。 |
+| `POST` | `/api/tenants` | ROOT | 注册租户：`tenantId`（必填，≤64 字符）加可选 `sitePriority`（有序站点清单）、`providerFallback`（`ENABLED`/`DISABLED`）、`providerSlotQuota`（PROVIDER 池活跃 slot 上限；`null` = 不限）。撞已注册 id → 409（`KAILASH-4005`）；quota 负数 / `sitePriority` 元素空白或重复 → 400。 |
+| `PUT` | `/api/tenants/{tenantId}` | ROOT | 整替一个已注册租户的策略（整对象更新；未注册租户 → 404 `KAILASH-4002`）。校验同 `POST`；变更审计携带旧值快照。 |
+
+## 审计 { #audit }
+
+审计端点仅 ROOT，单 slot 轨迹例外——slot 的 owner 也可读。记录了什么、留存规则见 [Meta 与快照存储](administration/meta-and-snapshot-stores.zh.md)。
+
+| Method | Path | 谁能调 | 说明 |
+| --- | --- | --- | --- |
+| `GET` | `/api/audit/events` | ROOT | 审计事件分页查询。过滤：`slotId`、`callerApp`、`callerRun`、`category`、`operator`、`eventType`、`outcome`（`SUCCESS`/`FAILURE`）、`triggerSource`、`from`/`to`（ISO-8601，`from > to` 是 400）、`page`、`size`（缺省 50、上限 200）、`sort`（缺省 `occurredAt,desc`）。 |
+| `GET` | `/api/audit/events/export` | ROOT | 过滤参数同上，不分页：流式 `application/x-ndjson` 导出，一行一事件，`occurredAt` 升序。 |
+| `GET` | `/api/audit/stats` | ROOT | 用量统计；`groupBy` 必填（`category`、`callerApp`、`callerRun` 或 `operator`），`from`/`to` 与 `granularity`（`HOUR`/`DAY`）可选。 |
+| `DELETE` | `/api/audit/events?before=` | ROOT | 清掉必填 ISO-8601 `before` 时间点之前的全部事件；返回删除条数。purge 操作自身也落审计。 |
+
+## 其余端点 { #everything-else }
+
+| Method | Path | 谁能调 | 说明 |
+| --- | --- | --- | --- |
+| `GET` | `/v3/api-docs` | anonymous | 本实例的 OpenAPI 3 文档（JSON），覆盖全部已注册 category——第一方第三方都在，disabled 的也在。 |
+| `GET` | `/actuator/health` · `/metrics` · `/prometheus` | anonymous | 健康、指标与 Prometheus 抓取端点。`/actuator/health` 是最快的存活检查。 |
+
+没有交互式 Swagger UI：服务端装的是 springdoc 的 *api* starter——只伺服 OpenAPI 文档，不带 UI。改从 spec 生成 client（[REST API](clients/rest-api.zh.md#generating-your-own-client)）。
+
+## 错误码 { #error-codes }
+
+code 是稳定的 `PREFIX-NNNN` 标识；每个 code 的 HTTP 状态固定。`409 SLOT-1017`（过渡态）按稍后重试对待，其余 4xx 一律「修请求或修前置条件」。
+
+**slot（`SLOT-…`）**
+
+| Code | HTTP | 含义 |
+| --- | --- | --- |
+| `SLOT-1001` | 404 | slot 不存在（或不属于你——防枚举）。 |
+| `SLOT-1002` | 409 | slot 状态不满足操作前置。**不会**自愈（如对已 `PROVISIONED` 的 slot 再 provision、disable 仍有活跃 slot 的 category）。 |
+| `SLOT-1003` | 400 | 未知 category——spec 的 `category` 没有对应 driver（拼错，或插件没挂载）。 |
+| `SLOT-1004` | 500 | provision 失败（driver 建资源时异常）。 |
+| `SLOT-1005` | 500 | deprovision 失败（driver 清资源时异常）。 |
+| `SLOT-1006` | 500 | snapshot 失败。 |
+| `SLOT-1007` | 500 | restore 失败。 |
+| `SLOT-1008` | 400 | category 被禁用——先 enable。 |
+| `SLOT-1009` | 404 | category 不存在（enable/disable 打在未知 category 上）。 |
+| `SLOT-1010` | 503 | 该 category（及请求的 version）没有健康的已注册实例。 |
+| `SLOT-1011` | 400 | 实例版本不被该资源类别支持。 |
+| `SLOT-1012` | 400 | 注册校验链的连通性探测失败——实例 endpoint 不可达。 |
+| `SLOT-1013` | 409 | 实例仍有活跃 slot——摘除被拒。 |
+| `SLOT-1014` | 404 | 实例不存在。 |
+| `SLOT-1015` | 503 | 有健康实例但候选全部满容。 |
+| `SLOT-1016` | 410 | slot TTL 已过（Chrome CDP relay 握手路径）。sweeper 很快会回收它。 |
+| `SLOT-1017` | 409 | slot 处于过渡态（`ALLOCATING`/`PROVISIONING`/`RELEASING`/`SNAPSHOTTING`/`RESTORING`）——另一操作的 IO 在途。稍后重试；自愈。 |
+| `SLOT-1018` | 404 | 快照不存在（或不属于你）。 |
+| `SLOT-1019` | 400 | 快照配额超限（per-owner 数量/字节或全局字节）。删旧快照；没有任何自动淘汰。 |
+| `SLOT-1020` | 501 | 该资源类别不支持快照模板分发（acquire 携带 `snapshotId`）——Chrome 与 Hatchet 在设计上声明不支持；其余类别均已支持。 |
+| `SLOT-1021` | 409 | 快照归属侧无可用实例——acquire-with-snapshot 宁拒不换台（不跨归属侧重放）。 |
+| `SLOT-1022` | 409 | 放置冲突——放置流水线拒绝（租户站点耗尽且 PROVIDER 兜底禁用 / 凭证组绑定实例不可用 / PROVIDER 配额耗尽 / PROVIDER 快照 × 兜底禁用）。响应体 `message` 是逐字诊断文案（实例名、租户、配额数字），**不是 i18n 摘要**：客户端按 `messageKey` + `message` 组合消费——`messageKey` 稳定可做本地化复刻，`message` 给出具体原因。 |
+
+**认证（`AUTH-…`）**
+
+| Code | HTTP | 含义 |
+| --- | --- | --- |
+| `AUTH-1001` | 401 | 请求上没有可识别的凭证。 |
+| `AUTH-1002` | 401 | 凭证错误（用户不存在与密码错误同话术——防枚举）。 |
+| `AUTH-1003` | 401 | token 已过期或已吊销。 |
+| `AUTH-1004` | 403 | 已认证但无权限：别人的 slot，或 ROOT 专属端点。（别人的快照回的是 404——防枚举。） |
+| `AUTH-1005` | 404 | 用户不存在。 |
+| `AUTH-1006` | 409 | 用户名已存在。 |
+| `AUTH-1007` | 409 | 用户名下仍有活跃 slot——删除被拒。 |
+| `AUTH-1012` | 409 | 用户名下仍有快照——删除被拒（孤儿快照会绕过配额检查）。 |
+| `AUTH-1009` | 400 | 旧密码不匹配（本人改密）。 |
+| `AUTH-1010` | 409 | nickName 已被占用（全库唯一）。 |
+| `AUTH-1011` | 501 | 端点在 external 认证模式下禁用——该功能在你的 IAM。 |
+
+（`AUTH-1008` 刻意留空未用。）
+
+**通用（`KAILASH-…`）**
+
+| Code | HTTP | 含义 |
+| --- | --- | --- |
+| `KAILASH-4001` | 400 | 参数非法——枚举值、page/size 边界或时间窗校验未过。 |
+| `KAILASH-4002` | 404 | 租户不存在（租户注册表查无——如 `PUT /api/tenants/{tenantId}` 打在未注册 id 上）。 |
+| `KAILASH-4003` | 503 | 服务不可用——如外部用户目录不可达。 |
+| `KAILASH-4004` | 500 | 内部错误。 |
+| `KAILASH-4005` | 409 | 租户 id 已注册（`POST /api/tenants` 撞已存在 id）。 |
+
+## OpenAPI spec { #the-openapi-spec }
+
+唯一来源，细节都在 [REST API](clients/rest-api.zh.md#getting-the-openapi-spec)：
+
+- **从在跑实例拿**——`GET /v3/api-docs`；不需要凭证。它如实反映你实例上注册了什么，第三方插件也在：
+
+  ```bash
+  curl -sS http://<your-host>:18080/v3/api-docs -o kailash-api.json
+  ```
+
+如果本页与你的实例有出入，以实例的 `/v3/api-docs` 为准并提 issue。

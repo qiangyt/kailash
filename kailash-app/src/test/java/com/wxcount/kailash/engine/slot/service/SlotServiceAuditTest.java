@@ -1,0 +1,618 @@
+/*
+ * Copyright (c) 2026 Yiting Qiang
+ * SPDX-License-Identifier: BUSL-1.1
+ */
+package com.wxcount.kailash.engine.slot.service;
+
+import com.wxcount.common.exception.BadRequestException;
+import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
+import com.wxcount.kailash.engine.agent.service.AgentOperationService;
+import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
+import com.wxcount.kailash.engine.audit.service.AuditService;
+import com.wxcount.kailash.engine.config.KailashMetaJson;
+import com.wxcount.kailash.engine.config.SlotDriverRegistry;
+import com.wxcount.kailash.engine.config.SpecModuleRegistry;
+import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
+import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
+import com.wxcount.kailash.engine.slot.EngineTestSeedSpec;
+import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
+import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
+import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
+import com.wxcount.kailash.engine.slot.pool.InstanceService;
+import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
+import com.wxcount.kailash.engine.slot.repository.SlotEntity;
+import com.wxcount.kailash.engine.slot.repository.SlotRepository;
+import com.wxcount.kailash.engine.slot.repository.SnapshotEntity;
+import com.wxcount.kailash.engine.slot.repository.SnapshotRepository;
+import com.wxcount.kailash.sdk.audit.AuditEventType;
+import com.wxcount.kailash.sdk.audit.TriggerSource;
+import com.wxcount.kailash.sdk.auth.AuthContext;
+import com.wxcount.kailash.sdk.auth.UserRole;
+import com.wxcount.kailash.sdk.driver.AcquireResult;
+import com.wxcount.kailash.sdk.driver.SlotDriver;
+import com.wxcount.kailash.sdk.dto.AcquireRequest;
+import com.wxcount.kailash.sdk.dto.ProvisionRequest;
+import com.wxcount.kailash.sdk.dto.SeedRequest;
+import com.wxcount.kailash.sdk.dto.SeedSpec;
+import com.wxcount.kailash.sdk.dto.ShellRequest;
+import com.wxcount.kailash.sdk.dto.SlotStatus;
+import com.wxcount.kailash.sdk.dto.WhenFull;
+import com.wxcount.kailash.sdk.error.KailashErrorCode;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
+import com.wxcount.kailash.sdk.spi.SnapshotStore;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.core.env.Environment;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class SlotServiceAuditTest {
+
+  private static final String CATEGORY = "engine-test";
+
+  @Mock SlotDriverRegistry registry;
+  @Mock SlotRepository slotRepository;
+  @Mock SnapshotRepository snapshotRepository;
+  @Mock CategoryEnablement enablement;
+  @Mock SlotTimeoutProperties timeoutProperties;
+  @Mock InstanceService instanceService;
+  @Mock InstanceRepository instanceRepository;
+  @Mock Environment environment;
+  @Mock AuditService auditService;
+  @Mock ObjectProvider<RelayLifecycle> relayLifecycleProvider;
+  @Mock SlotDriver driver;
+
+  private SlotService service;
+
+  @BeforeAll
+  static void installMapper() {
+
+    KailashMetaJson.install(
+        JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
+  }
+
+  @BeforeEach
+  void setUp() {
+    AuthContext.set("7", "it-runner", UserRole.USER);
+    lenient().when(registry.get(CATEGORY)).thenReturn(driver);
+    lenient().when(driver.supportedVersions()).thenReturn(List.of());
+    lenient().when(timeoutProperties.getMaxTimeout()).thenReturn(Duration.ofHours(24));
+
+    lenient().when(enablement.isEnabled(CATEGORY)).thenReturn(true);
+
+    lenient()
+        .when(slotRepository.claimTransition(anyString(), any(), any(), any(Instant.class)))
+        .thenReturn(1);
+
+    lenient()
+        .when(slotRepository.claimRelease(anyString(), any(), any(), any(Instant.class)))
+        .thenReturn(1);
+    service =
+        new SlotService(
+            registry,
+            engineTestSpecModules(),
+            slotRepository,
+            snapshotRepository,
+            mock(SnapshotStore.class),
+            enablement,
+            timeoutProperties,
+            instanceService,
+            instanceRepository,
+            environment,
+            auditService,
+            mock(AgentOperationService.class),
+            relayLifecycleProvider,
+            mock(SnapshotQuotaGuard.class),
+            StubPlacementInputs.affinityService());
+  }
+
+  private static SpecModuleRegistry engineTestSpecModules() {
+    return new SpecModuleRegistry(List.of(new EngineTestSpecModule()));
+  }
+
+  @AfterEach
+  void tearDown() {
+    AuthContext.clear();
+  }
+
+  @Test
+  void acquire_success_recordsAcquireEvent() {
+    when(driver.acquire(any(ShellRequest.class)))
+        .thenAnswer(
+            inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
+
+    AtomicReference<SlotEntity> persisted = new AtomicReference<>();
+    when(slotRepository.save(any(SlotEntity.class)))
+        .thenAnswer(
+            inv -> {
+              persisted.set(inv.getArgument(0));
+              return inv.getArgument(0);
+            });
+    when(slotRepository.findBySlotIdForUpdate(anyString()))
+        .thenAnswer(inv -> Optional.ofNullable(persisted.get()));
+    EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
+    spec.setTimeoutSeconds(3600);
+
+    SlotEntity result = acquire(new AcquireRequest(spec), "u7");
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.ACQUIRE);
+    assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_SUCCESS);
+    assertThat(rec.slotId()).isEqualTo(result.getSlotId());
+    assertThat(rec.category()).isEqualTo(CATEGORY);
+    assertThat(rec.operator()).isEqualTo("it-runner");
+    assertThat(rec.triggerSource()).isEqualTo(TriggerSource.API);
+    assertDurationBounded(rec);
+    assertThat(rec.resourceName()).isEqualTo("idx-1");
+
+    assertThat(rec.callerApp()).isNull();
+    assertThat(rec.callerRun()).isNull();
+    assertThat(rec.detailJson())
+        .contains("\"category\":\"engine-test\"")
+        .contains("\"timeoutSeconds\":3600")
+        .contains("\"expiresAt\":")
+        .doesNotContain("resultingStatus");
+  }
+
+  @Test
+  void acquire_success_passesCallerColumnsFromSpec() {
+    when(driver.acquire(any(ShellRequest.class)))
+        .thenAnswer(
+            inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
+    AtomicReference<SlotEntity> persisted = new AtomicReference<>();
+    when(slotRepository.save(any(SlotEntity.class)))
+        .thenAnswer(
+            inv -> {
+              persisted.set(inv.getArgument(0));
+              return inv.getArgument(0);
+            });
+    when(slotRepository.findBySlotIdForUpdate(anyString()))
+        .thenAnswer(inv -> Optional.ofNullable(persisted.get()));
+    EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-caller", null);
+    spec.setTimeoutSeconds(3600);
+    spec.setCallerApp("qc-e2e");
+    spec.setCallerRun("run-42");
+
+    SlotEntity result = acquire(new AcquireRequest(spec), "u7");
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.slotId()).isEqualTo(result.getSlotId());
+    assertThat(rec.callerApp()).isEqualTo("qc-e2e");
+    assertThat(rec.callerRun()).isEqualTo("run-42");
+  }
+
+  @Test
+  void acquire_withSnapshot_recordsSnapshotIdInDetail() {
+    when(driver.acquireWithSnapshot(any(ShellRequest.class), any(), eq("snap-ref-x")))
+        .thenAnswer(
+            inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
+    AtomicReference<SlotEntity> persisted = new AtomicReference<>();
+    when(slotRepository.save(any(SlotEntity.class)))
+        .thenAnswer(
+            inv -> {
+              persisted.set(inv.getArgument(0));
+              return inv.getArgument(0);
+            });
+    when(slotRepository.findBySlotIdForUpdate(anyString()))
+        .thenAnswer(inv -> Optional.ofNullable(persisted.get()));
+    EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
+    spec.setTimeoutSeconds(3600);
+
+    SlotEntity slot =
+        service.assembleAndPersistAllocating(
+            new AcquireRequest(spec, "snap-1", WhenFull.FAIL_FAST),
+            "u7",
+            null,
+            PlacementIdentity.PLATFORM);
+    AcquireResult out = service.driverAcquire(slot, "snap-ref-x");
+    service.finalizeAcquire(
+        slot.getSlotId(),
+        out,
+        true,
+        "snap-1",
+        System.currentTimeMillis(),
+        PlacementIdentity.PLATFORM);
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.ACQUIRE);
+    assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_SUCCESS);
+    assertThat(rec.detailJson()).contains("\"snapshotId\":\"snap-1\"");
+  }
+
+  @Test
+  void acquire_driverRuntimeException_recordsFailureWithResultingStatus() {
+    when(driver.acquire(any(ShellRequest.class))).thenThrow(new RuntimeException("boom"));
+    EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
+    spec.setTimeoutSeconds(600);
+
+    assertThatThrownBy(() -> acquire(new AcquireRequest(spec), "u7"))
+        .isInstanceOf(RuntimeException.class)
+        .hasMessage("boom");
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.ACQUIRE);
+    assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_FAILURE);
+    assertThat(rec.slotId()).isNotNull();
+    assertThat(rec.category()).isEqualTo(CATEGORY);
+    assertThat(rec.operator()).isEqualTo("it-runner");
+    assertThat(rec.failureReason()).contains("boom");
+    assertDurationBounded(rec);
+
+    assertThat(rec.detailJson()).doesNotContain("resultingStatus");
+
+    verify(slotRepository, never()).save(argThat(s -> s.getStatus() == SlotStatus.FAILED));
+  }
+
+  @Test
+  void acquire_driverBadRequest_recordsFailureWithoutSlotRow() {
+    when(driver.acquire(any(ShellRequest.class)))
+        .thenThrow(new BadRequestException(KailashErrorCode.INVALID_ARGUMENT, "bad spec"));
+    EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
+    spec.setTimeoutSeconds(600);
+
+    assertThatThrownBy(() -> acquire(new AcquireRequest(spec), "u7"))
+        .isInstanceOf(BadRequestException.class);
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.ACQUIRE);
+    assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_FAILURE);
+    assertThat(rec.slotId()).isNotNull();
+    assertThat(rec.failureReason()).contains("bad spec");
+    assertDurationBounded(rec);
+    assertThat(rec.detailJson()).doesNotContain("resultingStatus");
+
+    verify(slotRepository).deleteById(anyString());
+    verify(slotRepository, never()).save(argThat(s -> s.getStatus() == SlotStatus.FAILED));
+  }
+
+  @Test
+  void acquire_unknownCategoryBadRequest_notRecorded() {
+    when(registry.get(CATEGORY)).thenThrow(new BadRequestException(SlotErrorCode.UNKNOWN_CATEGORY));
+    EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
+    spec.setTimeoutSeconds(600);
+
+    assertThatThrownBy(() -> acquire(new AcquireRequest(spec), "u7"))
+        .isInstanceOf(BadRequestException.class);
+
+    verify(auditService, never()).record(any());
+  }
+
+  @Test
+  void provision_success_recordsProvisionEvent() {
+    SlotEntity slot = allocatedSlot("slot-1");
+
+    provision(slot, new ProvisionRequest(new EngineTestSeedSpec(false)));
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.PROVISION);
+    assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_SUCCESS);
+    assertThat(rec.slotId()).isEqualTo("slot-1");
+    assertThat(rec.category()).isEqualTo(CATEGORY);
+    assertThat(rec.operator()).isEqualTo("it-runner");
+    assertThat(rec.triggerSource()).isEqualTo(TriggerSource.API);
+    assertDurationBounded(rec);
+    assertThat(rec.detailJson())
+        .contains("\"seedCategory\":\"engine-test\"")
+        .contains("\"empty\":false")
+        .doesNotContain("resultingStatus");
+  }
+
+  @Test
+  void provision_detailJson_emptyFlagMatrix() {
+    provision(allocatedSlot("slot-seed-null"), null);
+    provision(allocatedSlot("slot-seed-empty"), new ProvisionRequest(new EngineTestSeedSpec(true)));
+    provision(
+        allocatedSlot("slot-seed-nonempty"), new ProvisionRequest(new EngineTestSeedSpec(false)));
+
+    ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
+    verify(auditService, times(3)).record(captor.capture());
+    List<AuditEventRecord> recs = captor.getAllValues();
+
+    assertThat(recs.get(0).detailJson()).contains("\"empty\":true");
+
+    assertThat(recs.get(1).detailJson()).contains("\"empty\":true");
+    assertThat(recs.get(2).detailJson()).contains("\"empty\":false");
+  }
+
+  @Test
+  void provision_driverFailure_recordsFailureWithResultingStatus() {
+    SlotEntity slot = allocatedSlot("slot-1");
+    RuntimeException seedBoom = new RuntimeException("seed-boom");
+    doThrow(seedBoom).when(driver).provision(any(SeedRequest.class), any());
+
+    assertThatThrownBy(() -> provision(slot, new ProvisionRequest(new EngineTestSeedSpec(false))))
+        .isSameAs(seedBoom);
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.PROVISION);
+    assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_FAILURE);
+    assertThat(rec.failureReason()).contains("seed-boom");
+    assertDurationBounded(rec);
+
+    assertThat(rec.detailJson()).contains("\"resultingStatus\":\"FAILED\"");
+  }
+
+  @Test
+  void release_success_recordsReleaseWithLifetime() {
+    SlotEntity slot = allocatedSlot("slot-1");
+    slot.setStatus(SlotStatus.PROVISIONED);
+    slot.setCreatedAt(Instant.now().minus(Duration.ofHours(1)));
+    slot.setExpiresAt(slot.getCreatedAt().plus(Duration.ofHours(2)));
+    when(slotRepository.findBySlotIdForUpdate("slot-1")).thenReturn(Optional.of(slot));
+
+    releaseForceDrop("slot-1", TriggerSource.SWEEPER);
+
+    verify(snapshotRepository).findBySlotId("slot-1");
+    verify(snapshotRepository, never()).deleteById(anyString());
+    verify(slotRepository).deleteById("slot-1");
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.RELEASE);
+    assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_SUCCESS);
+    assertThat(rec.slotId()).isEqualTo("slot-1");
+    assertThat(rec.triggerSource()).isEqualTo(TriggerSource.SWEEPER);
+    assertThat(rec.operator()).isEqualTo("system");
+    assertDurationBounded(rec);
+    assertThat(rec.slotLifetimeMs()).isBetween(3_500_000L, 3_700_000L);
+    assertThat(rec.detailJson()).contains("\"forceDrop\":true").contains("\"expiresAt\":");
+  }
+
+  @Test
+  void release_deprovisionFailure_recordsFailureAndKeepsSlot() {
+    SlotEntity slot = allocatedSlot("slot-1");
+    slot.setStatus(SlotStatus.FAILED);
+    doThrow(new RuntimeException("cleanup-failed"))
+        .when(driver)
+        .deprovision(any(ShellRequest.class));
+    when(slotRepository.findBySlotIdForUpdate("slot-1")).thenReturn(Optional.of(slot));
+
+    assertThatThrownBy(() -> releaseForceDrop("slot-1", TriggerSource.API))
+        .isInstanceOf(RuntimeException.class)
+        .hasMessage("cleanup-failed");
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.RELEASE);
+    assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_FAILURE);
+    assertThat(rec.operator()).isEqualTo("it-runner");
+    assertThat(rec.triggerSource()).isEqualTo(TriggerSource.API);
+    assertThat(rec.failureReason()).contains("cleanup-failed");
+    assertDurationBounded(rec);
+
+    verify(slotRepository, never()).deleteById(anyString());
+  }
+
+  @Test
+  void snapshot_success_recordsSnapshotCreate() {
+    SlotEntity slot = allocatedSlot("slot-1");
+    when(driver.snapshot(any(ShellRequest.class))).thenReturn("s3://ref-1");
+
+    SnapshotEntity snap = snapshot(slot);
+
+    verify(snapshotRepository, times(2)).save(any(SnapshotEntity.class));
+
+    assertThat(snap.getSnapshotId()).startsWith("snap-");
+    assertThat(snap.getSlotId()).isEqualTo("slot-1");
+    assertThat(snap.getSnapshotRef()).isEqualTo("s3://ref-1");
+    assertThat(snap.getCreatedAt()).isNotNull();
+
+    assertThat(slot.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
+    assertThat(slot.getPrevStatus()).isNull();
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.SNAPSHOT_CREATE);
+    assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_SUCCESS);
+    assertThat(rec.slotId()).isEqualTo("slot-1");
+    assertThat(rec.snapshotId()).isEqualTo(snap.getSnapshotId());
+    assertThat(rec.operator()).isEqualTo("it-runner");
+    assertThat(rec.triggerSource()).isEqualTo(TriggerSource.API);
+    assertDurationBounded(rec);
+    assertThat(rec.detailJson()).contains("s3://ref-1");
+  }
+
+  @Test
+  void snapshot_driverFailure_recordsFailure() {
+    SlotEntity slot = allocatedSlot("slot-1");
+    when(driver.snapshot(any(ShellRequest.class))).thenThrow(new RuntimeException("snap-boom"));
+
+    assertThatThrownBy(() -> snapshot(slot))
+        .isInstanceOf(RuntimeException.class)
+        .hasMessage("snap-boom");
+
+    ArgumentCaptor<SnapshotEntity> saved = ArgumentCaptor.forClass(SnapshotEntity.class);
+    verify(snapshotRepository).save(saved.capture());
+    assertThat(saved.getValue().getSnapshotRef()).isNull();
+    verify(snapshotRepository).deleteById(saved.getValue().getSnapshotId());
+
+    assertThat(slot.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
+    assertThat(slot.getPrevStatus()).isNull();
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.SNAPSHOT_CREATE);
+    assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_FAILURE);
+    assertThat(rec.failureReason()).contains("snap-boom");
+    assertDurationBounded(rec);
+  }
+
+  @Test
+  void restore_success_recordsSnapshotRestore() {
+    SlotEntity slot = allocatedSlot("slot-1");
+    SnapshotEntity snap = new SnapshotEntity();
+    snap.setSnapshotId("snap-1");
+    snap.setSlotId("slot-1");
+    snap.setSnapshotRef("s3://ref-1");
+
+    restore(slot, snap);
+
+    verify(driver).restoreSameNamespace(any(ShellRequest.class), eq("s3://ref-1"));
+    verify(driver).restoreSameNamespace(any(SeedRequest.class), eq("s3://ref-1"));
+
+    assertThat(slot.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
+    assertThat(slot.getPrevStatus()).isNull();
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.SNAPSHOT_RESTORE);
+    assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_SUCCESS);
+    assertThat(rec.snapshotId()).isEqualTo("snap-1");
+    assertThat(rec.slotId()).isEqualTo("slot-1");
+    assertDurationBounded(rec);
+    assertThat(rec.detailJson()).contains("s3://ref-1");
+  }
+
+  @Test
+  void restore_driverFailure_recordsFailure() {
+    SlotEntity slot = allocatedSlot("slot-1");
+    SnapshotEntity snap = new SnapshotEntity();
+    snap.setSnapshotId("snap-1");
+    snap.setSlotId("slot-1");
+    snap.setSnapshotRef("s3://ref-1");
+
+    doThrow(new RuntimeException("restore-boom"))
+        .when(driver)
+        .restoreSameNamespace(any(ShellRequest.class), any());
+
+    assertThatThrownBy(() -> restore(slot, snap))
+        .isInstanceOf(RuntimeException.class)
+        .hasMessage("restore-boom");
+
+    assertThat(slot.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
+    assertThat(slot.getPrevStatus()).isNull();
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.SNAPSHOT_RESTORE);
+    assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_FAILURE);
+    assertThat(rec.snapshotId()).isEqualTo("snap-1");
+    assertThat(rec.failureReason()).contains("restore-boom");
+    assertDurationBounded(rec);
+  }
+
+  private AuditEventRecord captureSingleRecord() {
+    ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
+    verify(auditService).record(captor.capture());
+    return captor.getValue();
+  }
+
+  private SlotEntity acquire(AcquireRequest request, String owner) {
+    SlotEntity slot =
+        service.assembleAndPersistAllocating(request, owner, null, PlacementIdentity.PLATFORM);
+    try {
+      AcquireResult out = service.driverAcquire(slot, null);
+      SeedSpec seed = request.spec().seed();
+      return service.finalizeAcquire(
+          slot.getSlotId(),
+          out,
+          seed != null && !seed.isEmpty(),
+          null,
+          System.currentTimeMillis(),
+          PlacementIdentity.PLATFORM);
+    } catch (RuntimeException e) {
+      service.abortAcquire(slot, e, System.currentTimeMillis());
+      throw e;
+    }
+  }
+
+  private void provision(SlotEntity slot, ProvisionRequest request) {
+    long startMillis = System.currentTimeMillis();
+    service.claimProvisioning(slot, request);
+    slot.setStatus(SlotStatus.PROVISIONING);
+    when(slotRepository.findBySlotIdForUpdate(slot.getSlotId())).thenReturn(Optional.of(slot));
+    SeedSpec seed = request == null ? null : request.spec();
+    try {
+      service.driverProvision(slot, seed);
+    } catch (RuntimeException e) {
+      service.failProvision(slot, seed, e, startMillis);
+      throw e;
+    }
+    service.finalizeProvision(slot.getSlotId(), seed, startMillis);
+  }
+
+  private void releaseForceDrop(String slotId, TriggerSource triggerSource) {
+    long startMillis = System.currentTimeMillis();
+    SlotEntity slot = slotRepository.findBySlotIdForUpdate(slotId).orElseThrow();
+    service.claimRelease(slot);
+    slot.setPrevStatus(slot.getStatus());
+    slot.setStatus(SlotStatus.RELEASING);
+    service.closeRelayBridge(slotId, triggerSource);
+    try {
+      service.driverDeprovision(slot);
+    } catch (RuntimeException e) {
+      service.revertRelease(slotId, e, triggerSource, startMillis);
+      throw e;
+    }
+    service.finalizeRelease(slotId, triggerSource, startMillis);
+  }
+
+  private SnapshotEntity snapshot(SlotEntity slot) {
+    long startMillis = System.currentTimeMillis();
+    SnapshotEntity pending = service.claimSnapshotting(slot, true);
+    slot.setPrevStatus(slot.getStatus());
+    slot.setStatus(SlotStatus.SNAPSHOTTING);
+    when(slotRepository.findBySlotIdForUpdate(slot.getSlotId())).thenReturn(Optional.of(slot));
+
+    lenient()
+        .when(snapshotRepository.findById(pending.getSnapshotId()))
+        .thenReturn(Optional.of(pending));
+    SlotService.SnapshotOutcome outcome;
+    try {
+      outcome = service.driverSnapshot(slot);
+    } catch (RuntimeException e) {
+      service.abortSnapshot(slot.getSlotId(), pending.getSnapshotId(), e, startMillis);
+      throw e;
+    }
+    return service.finalizeSnapshot(
+        slot.getSlotId(), pending.getSnapshotId(), outcome.ref(), outcome.sizeBytes(), startMillis);
+  }
+
+  private void restore(SlotEntity slot, SnapshotEntity snap) {
+    long startMillis = System.currentTimeMillis();
+    service.claimRestoring(slot);
+    slot.setPrevStatus(slot.getStatus());
+    slot.setStatus(SlotStatus.RESTORING);
+    when(slotRepository.findBySlotIdForUpdate(slot.getSlotId())).thenReturn(Optional.of(slot));
+
+    lenient().when(snapshotRepository.findById(snap.getSnapshotId())).thenReturn(Optional.of(snap));
+    try {
+      service.driverRestore(slot, snap.getSnapshotRef());
+    } catch (RuntimeException e) {
+      service.revertRestore(slot.getSlotId(), snap.getSnapshotId(), e, startMillis);
+      throw e;
+    }
+    service.finalizeRestore(slot.getSlotId(), snap.getSnapshotId(), startMillis);
+  }
+
+  private static void assertDurationBounded(AuditEventRecord rec) {
+    assertThat(rec.durationMs()).isBetween(0L, 60_000L);
+  }
+
+  private SlotEntity allocatedSlot(String slotId) {
+    SlotEntity slot = new SlotEntity();
+    slot.setSlotId(slotId);
+    slot.setCategory(CATEGORY);
+    slot.setResourceName("idx-1");
+    slot.setSpec(new EngineTestSlotSpec("idx-1", null));
+    slot.setStatus(SlotStatus.ALLOCATED);
+    slot.setCreatedAt(Instant.now());
+    slot.setOwner("u7");
+    return slot;
+  }
+}

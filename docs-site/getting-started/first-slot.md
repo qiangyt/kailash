@@ -1,0 +1,164 @@
+# Your First Slot
+
+This page walks through the complete slot lifecycle — acquire, seed, use,
+snapshot, re-acquire from the snapshot, release — using PostgreSQL, the
+category that exercises every stage. It is for readers who want to understand
+what is actually happening behind the [Quickstart](quickstart.md) calls. All
+examples assume the stack from [Deploy Your Own](deploy-your-own.md) at
+`http://<your-host>:18080` and HTTP Basic auth (`-u <user>:<password>`).
+
+## 1. Acquire
+
+```bash
+curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+  -H 'Content-Type: application/json' \
+  -d '{"spec":{"category":"postgresql","schemaSuffix":"demo","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}'
+```
+
+The `spec` fields, line by line:
+
+| Field | Meaning |
+| --- | --- |
+| `category` | Which resource type to allocate — `postgresql` here. The valid values are listed by `GET /api/categories`. |
+| `callerApp` | Required audit attribution: which suite is using the slot (max 64 chars). |
+| `callerRun` | Required audit attribution: which run of that suite (max 64 chars). |
+| `timeoutSeconds` | Required TTL in seconds. On expiry the slot is reclaimed automatically. Omitting it is a 400; the cap is the server-side `kailash.slot.max-timeout` (default 1h). |
+| `schemaSuffix` | PostgreSQL-specific: a suffix for the schema name. The driver derives the real name — `kg_<8hex>_<suffix>` — so parallel slots never collide. |
+| `seed` | Optional (omitted above): initial data, applied at provision. |
+
+Response `200` (values abbreviated):
+
+```json
+{
+  "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
+  "category": "postgresql",
+  "resourceName": "kg_a1b2c3d4_demo",
+  "endpoint": "jdbc:postgresql://<your-host>:15432/kailash",
+  "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
+  "status": "ALLOCATED",
+  "expiresAt": "2026-01-01T12:15:00Z"
+}
+```
+
+- `resourceName` — the schema actually created for you.
+- `endpoint` — the JDBC URL of the instance your schema landed on.
+- `credentials` — a per-slot database role, not the instance admin.
+- `status: ALLOCATED` — the shell exists but nothing has been seeded.
+- `expiresAt` — the hard deadline (acquire time + `timeoutSeconds`).
+
+## 2. Seed (provision)
+
+```bash
+curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/provision \
+  -H 'Content-Type: application/json' \
+  --data @- <<'JSON'
+{"spec":{"category":"postgresql","seedSql":[
+  "CREATE TABLE t (id INT PRIMARY KEY, name VARCHAR(50))",
+  "INSERT INTO t VALUES (1, 'alpha'), (2, 'beta')"
+]}}
+JSON
+```
+
+The statements run in order, inside your schema, as your slot role — each
+statement commits independently (arbitrary SQL cannot be wrapped in one
+transaction), so a failing statement leaves the earlier ones in place and the
+slot marked `FAILED`; clean up with `release`. The slot is now `PROVISIONED`.
+
+Shortcut: passing the same `seed` object inline in the acquire `spec` lands you
+at `PROVISIONED` in one step. Two paths, same destination.
+
+## 3. Use it
+
+`endpoint` is JDBC-shaped; strip the `jdbc:` prefix and hand it to `psql`
+directly. Qualify the table with your schema (`resourceName`):
+
+```bash
+psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash" \
+  -c 'SELECT * FROM kg_a1b2c3d4_demo.t;'
+```
+
+```text
+ id | name
+----+-------
+  1 | alpha
+  2 | beta
+(2 rows)
+```
+
+## 4. Snapshot
+
+```bash
+curl -sS -u <user>:<password> -X POST \
+  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot \
+  -H 'Content-Type: application/json' \
+  -d '{"autoDeleteOnRelease": false}'
+```
+
+Response `200`:
+
+```json
+{ "snapshotId": "snap-k7Fj3KcYx0mQ9pL2wN8aB", "slotId": "slot-V1StGXR8-Z5jdHi6B-myT", "createdAt": "2026-01-01T12:10:00Z", "autoDeleteOnRelease": false }
+```
+
+A PostgreSQL snapshot captures the schema's table definitions and row data
+into a server-side store. The `autoDeleteOnRelease: false` flag makes it an
+independent, long-lived template that survives the release of its source slot
+— this walkthrough depends on that in step 6. (The default is `true`: a
+snapshot created without the flag is a release-scoped baseline, deleted
+automatically when the slot is released — handy for per-test reset baselines,
+useless as a template. Templates are opt-in.) Snapshots are also private —
+only the owner (or ROOT) can see or use them.
+
+## 5. Release the source slot
+
+```bash
+curl -sS -u <user>:<password> -X DELETE \
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+```
+
+The schema `kg_a1b2c3d4_demo` is dropped with the slot; the snapshot is
+untouched — because it was created with `autoDeleteOnRelease: false`.
+
+## 6. Acquire from the snapshot
+
+Add the top-level `snapshotId` to a normal acquire:
+
+```bash
+curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+  -H 'Content-Type: application/json' \
+  --data @- <<'JSON'
+{"spec":{"category":"postgresql","schemaSuffix":"replay","callerApp":"my-suite","callerRun":"run-002","timeoutSeconds":900},
+ "snapshotId":"snap-k7Fj3KcYx0mQ9pL2wN8aB"}
+JSON
+```
+
+The response is a **new** slot — new `slotId`, new schema `kg_<8hex>_replay` —
+already at `status: PROVISIONED`, with the snapshot's tables and rows in it:
+
+```bash
+psql "postgresql://ku_e5f6a7b8:<password>@<your-host>:15432/kailash" \
+  -c 'SELECT * FROM kg_e5f6a7b8_replay.t;'
+```
+
+Same two rows as step 3. This is the standard way to give every test run an
+identical, pre-seeded database in one call. (You can also roll a slot back to
+its own snapshot in place via `POST /api/snapshots/{snapshotId}/restore`.)
+
+## 7. Clean up
+
+Release the second slot, then delete the snapshot — explicit deletion is the
+only way snapshots are reclaimed:
+
+```bash
+curl -sS -u <user>:<password> -X DELETE \
+  'http://<your-host>:18080/api/slots/<secondSlotId>?forceDrop=true'
+curl -sS -u <user>:<password> -X DELETE \
+  'http://<your-host>:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB'
+```
+
+## What's next
+
+The mechanics behind each stage — the eight slot states and the sweeper,
+credential groups, snapshot quotas and visibility — will be covered in the
+upcoming Concepts chapter; per-category spec fields will get their own
+Categories pages.

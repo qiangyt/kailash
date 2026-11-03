@@ -1,0 +1,75 @@
+---
+tags: [client]
+---
+
+# JavaScript
+
+JavaScript（ESM）client 面向「不需要 TypeScript 类型的纯 Node 脚本和 bundler 应用」：包里是生成层（openapi-generator 的 `javascript` 生成器：superagent 系 api 类 + model）加一个手写的薄门面 `KailashClient`（推荐入口）。
+
+## 安装 { #installation }
+
+```bash
+npm install @kailash/kailash-client-js
+```
+
+client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本。当前版本发布到哪里，见 client README。
+
+**Node 与 bundler 的消费差别**：生成的 api 层用的是不带扩展名的 ESM import（为 bundler 解析而设计）。从 bundler（webpack/vite 等）消费，主入口开箱即用；纯 Node 直跑请用深层 wrapper 入口 `@kailash/kailash-client-js/wrapper`（如下例），并为不带扩展名的 import 注册一个 resolve hook——仓里的 `test/extensionless-loader.mjs` 就是最小示例。
+
+## 最小例子 { #minimal-example }
+
+acquire 一个 `redis` slot、打印 endpoint、在 `finally` 里以 `forceDrop: true` release（这种形态会把底层资源一起清掉）。生成的 api 方法是回调风格——要 `await` 就自己包一层 Promise：
+
+```js
+import { KailashClient } from "@kailash/kailash-client-js/wrapper";
+
+const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
+
+const slot = await new Promise((resolve, reject) => {
+  client.slots.acquire(
+    { spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 } },
+    (err, data) => (err ? reject(err) : resolve(data)),
+  );
+});
+try {
+  console.log(slot.slotId, slot.endpoint);
+} finally {
+  await new Promise((resolve, reject) => {
+    client.slots.release(slot.slotId, { forceDrop: true }, (err) =>
+      err ? reject(err) : resolve(),
+    );
+  });
+}
+```
+
+`spec` 对象是以 `category` 为鉴别键的多态负载——每个 category 有自己的形态，见 [Categories 章](../categories/redis.zh.md)。
+
+## `KailashClient` 门面 { #the-kailashclient-facade }
+
+门面构造一个生成层 `ApiClient`、设好 `basePath`，并把每个生成 api 挂成属性：`client.slots`、`client.snapshots`、`client.categories`、`client.instances`、`client.users`、`client.auth`、`client.slotList`、`client.probe`、`client.audit`、`client.cdp`、`client.hatchetAdmin`。不传 `baseUrl` 时缺省 `http://localhost:18080`。`login` / `logout` 已由门面包成 Promise。
+
+## 认证 { #authentication }
+
+所有 `/api/*` 端点都要认证（Basic 或 Bearer）：
+
+- `new KailashClient(baseUrl, [username, password])` 每请求带 HTTP Basic。
+- `await client.login(username, password)` 用凭证换 Bearer token（服务端 TTL 12h）并用于后续请求；`await client.logout()` 吊销并回落 Basic（构造时没给 Basic 凭证则清掉认证头）。
+
+完整模型——ROOT/USER 两级角色、slot ownership、external 认证模式——见[认证与归属](../concepts/auth-ownership.zh.md)。
+
+## 错误与超时 { #errors-and-timeouts }
+
+服务端错误归一成 `status` / `message` / `messageKey` 三件套：
+
+```js
+import { KailashApiError } from "@kailash/kailash-client-js/wrapper";
+
+try {
+  await client.login("<user>", "<wrong-password>");
+} catch (e) {
+  const err = KailashApiError.fromUnknown(e);
+  console.log(err.status, err.message, err.messageKey);
+}
+```
+
+client 不托管超时与重试——在传给门面的生成层 `ApiClient` 上设 `apiClient.timeout`（superagent，缺省 60s）。

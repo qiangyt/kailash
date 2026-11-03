@@ -1,0 +1,189 @@
+import ApiClient from '../ApiClient';
+import SlotCredentials from './SlotCredentials';
+
+class SlotView {
+
+    constructor() {
+
+        SlotView.initialize(this);
+    }
+
+    static initialize(obj) {
+    }
+
+    static constructFromObject(data, obj) {
+        if (data) {
+            obj = obj || new SlotView();
+
+            if (data.hasOwnProperty('callerApp')) {
+                obj['callerApp'] = ApiClient.convertToType(data['callerApp'], 'String');
+            }
+            if (data.hasOwnProperty('callerRun')) {
+                obj['callerRun'] = ApiClient.convertToType(data['callerRun'], 'String');
+            }
+            if (data.hasOwnProperty('category')) {
+                obj['category'] = ApiClient.convertToType(data['category'], 'String');
+            }
+            if (data.hasOwnProperty('channelPrefix')) {
+                obj['channelPrefix'] = ApiClient.convertToType(data['channelPrefix'], 'String');
+            }
+            if (data.hasOwnProperty('createdAt')) {
+                obj['createdAt'] = ApiClient.convertToType(data['createdAt'], 'Date');
+            }
+            if (data.hasOwnProperty('credentials')) {
+                obj['credentials'] = SlotCredentials.constructFromObject(data['credentials']);
+            }
+            if (data.hasOwnProperty('endpoint')) {
+                obj['endpoint'] = ApiClient.convertToType(data['endpoint'], 'String');
+            }
+            if (data.hasOwnProperty('expiresAt')) {
+                obj['expiresAt'] = ApiClient.convertToType(data['expiresAt'], 'Date');
+            }
+            if (data.hasOwnProperty('managementUrl')) {
+                obj['managementUrl'] = ApiClient.convertToType(data['managementUrl'], 'String');
+            }
+            if (data.hasOwnProperty('ownerNickName')) {
+                obj['ownerNickName'] = ApiClient.convertToType(data['ownerNickName'], 'String');
+            }
+            if (data.hasOwnProperty('ownerUsername')) {
+                obj['ownerUsername'] = ApiClient.convertToType(data['ownerUsername'], 'String');
+            }
+            if (data.hasOwnProperty('provider')) {
+                obj['provider'] = ApiClient.convertToType(data['provider'], 'Boolean');
+            }
+            if (data.hasOwnProperty('resourceName')) {
+                obj['resourceName'] = ApiClient.convertToType(data['resourceName'], 'String');
+            }
+            if (data.hasOwnProperty('site')) {
+                obj['site'] = ApiClient.convertToType(data['site'], 'String');
+            }
+            if (data.hasOwnProperty('slotId')) {
+                obj['slotId'] = ApiClient.convertToType(data['slotId'], 'String');
+            }
+            if (data.hasOwnProperty('status')) {
+                obj['status'] = ApiClient.convertToType(data['status'], 'String');
+            }
+            if (data.hasOwnProperty('tenantId')) {
+                obj['tenantId'] = ApiClient.convertToType(data['tenantId'], 'String');
+            }
+        }
+        return obj;
+    }
+
+    static validateJSON(data) {
+
+        if (data['callerApp'] && !(typeof data['callerApp'] === 'string' || data['callerApp'] instanceof String)) {
+            throw new Error("Expected the field `callerApp` to be a primitive type in the JSON string but got " + data['callerApp']);
+        }
+
+        if (data['callerRun'] && !(typeof data['callerRun'] === 'string' || data['callerRun'] instanceof String)) {
+            throw new Error("Expected the field `callerRun` to be a primitive type in the JSON string but got " + data['callerRun']);
+        }
+
+        if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
+            throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
+        }
+
+        if (data['channelPrefix'] && !(typeof data['channelPrefix'] === 'string' || data['channelPrefix'] instanceof String)) {
+            throw new Error("Expected the field `channelPrefix` to be a primitive type in the JSON string but got " + data['channelPrefix']);
+        }
+
+        if (data['credentials']) {
+          SlotCredentials.validateJSON(data['credentials']);
+        }
+
+        if (data['endpoint'] && !(typeof data['endpoint'] === 'string' || data['endpoint'] instanceof String)) {
+            throw new Error("Expected the field `endpoint` to be a primitive type in the JSON string but got " + data['endpoint']);
+        }
+
+        if (data['managementUrl'] && !(typeof data['managementUrl'] === 'string' || data['managementUrl'] instanceof String)) {
+            throw new Error("Expected the field `managementUrl` to be a primitive type in the JSON string but got " + data['managementUrl']);
+        }
+
+        if (data['ownerNickName'] && !(typeof data['ownerNickName'] === 'string' || data['ownerNickName'] instanceof String)) {
+            throw new Error("Expected the field `ownerNickName` to be a primitive type in the JSON string but got " + data['ownerNickName']);
+        }
+
+        if (data['ownerUsername'] && !(typeof data['ownerUsername'] === 'string' || data['ownerUsername'] instanceof String)) {
+            throw new Error("Expected the field `ownerUsername` to be a primitive type in the JSON string but got " + data['ownerUsername']);
+        }
+
+        if (data['resourceName'] && !(typeof data['resourceName'] === 'string' || data['resourceName'] instanceof String)) {
+            throw new Error("Expected the field `resourceName` to be a primitive type in the JSON string but got " + data['resourceName']);
+        }
+
+        if (data['site'] && !(typeof data['site'] === 'string' || data['site'] instanceof String)) {
+            throw new Error("Expected the field `site` to be a primitive type in the JSON string but got " + data['site']);
+        }
+
+        if (data['slotId'] && !(typeof data['slotId'] === 'string' || data['slotId'] instanceof String)) {
+            throw new Error("Expected the field `slotId` to be a primitive type in the JSON string but got " + data['slotId']);
+        }
+
+        if (data['status'] && !(typeof data['status'] === 'string' || data['status'] instanceof String)) {
+            throw new Error("Expected the field `status` to be a primitive type in the JSON string but got " + data['status']);
+        }
+
+        if (data['tenantId'] && !(typeof data['tenantId'] === 'string' || data['tenantId'] instanceof String)) {
+            throw new Error("Expected the field `tenantId` to be a primitive type in the JSON string but got " + data['tenantId']);
+        }
+
+        return true;
+    }
+
+}
+
+SlotView.prototype['callerApp'] = undefined;
+
+SlotView.prototype['callerRun'] = undefined;
+
+SlotView.prototype['category'] = undefined;
+
+SlotView.prototype['channelPrefix'] = undefined;
+
+SlotView.prototype['createdAt'] = undefined;
+
+SlotView.prototype['credentials'] = undefined;
+
+SlotView.prototype['endpoint'] = undefined;
+
+SlotView.prototype['expiresAt'] = undefined;
+
+SlotView.prototype['managementUrl'] = undefined;
+
+SlotView.prototype['ownerNickName'] = undefined;
+
+SlotView.prototype['ownerUsername'] = undefined;
+
+SlotView.prototype['provider'] = undefined;
+
+SlotView.prototype['resourceName'] = undefined;
+
+SlotView.prototype['site'] = undefined;
+
+SlotView.prototype['slotId'] = undefined;
+
+SlotView.prototype['status'] = undefined;
+
+SlotView.prototype['tenantId'] = undefined;
+
+SlotView['StatusEnum'] = {
+
+    "ALLOCATING": "ALLOCATING",
+
+    "ALLOCATED": "ALLOCATED",
+
+    "PROVISIONING": "PROVISIONING",
+
+    "PROVISIONED": "PROVISIONED",
+
+    "FAILED": "FAILED",
+
+    "RELEASING": "RELEASING",
+
+    "SNAPSHOTTING": "SNAPSHOTTING",
+
+    "RESTORING": "RESTORING"
+};
+
+export default SlotView;

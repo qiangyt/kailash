@@ -1,0 +1,182 @@
+# 客户端
+
+kailash 就是一个 REST API，但你不必裸调它。六门语言的 client 全部从服务端的 OpenAPI spec 生成、随仓入库，各自带一个手写的薄门面（推荐的入口）。本页把同一个「acquire → 用 → release」回合用六门语言并排摆出来，再指你去各语言专页。你的语言不在列？看 [REST API](rest-api.zh.md) 页——怎么直接驱动 API、怎么从 spec 自己生成 client 都在那里。
+
+下面的例子都是：acquire 一个 `redis` slot、打印 endpoint、在 `finally`（或该语言的等价物）里以 `forceDrop=true` release——这种形态会把底层资源一起清掉。把 `http://<your-host>:18080` 换成你的服务器地址，`<user>` / `<password>` 换成你的账号。
+
+## 同一个调用，六门语言 { #the-same-call-in-six-languages }
+
+=== "Java"
+
+    ```java
+    import com.wxcount.common.rest.ApiClient;
+    import com.wxcount.kailash.client.api.SlotControllerApi;
+    import com.wxcount.kailash.plugin.redis.RedisSlotSpec;
+    import com.wxcount.kailash.sdk.dto.AcquireRequest;
+    import com.wxcount.kailash.sdk.dto.Slot;
+
+    ApiClient apiClient = ApiClient.builder()
+        .baseUrl("http://<your-host>:18080")
+        .basicAuth("<user>", "<password>")
+        .build();
+    SlotControllerApi slots = new SlotControllerApi(apiClient);
+
+    RedisSlotSpec spec = new RedisSlotSpec(null);
+    spec.setCallerApp("my-app");
+    spec.setCallerRun("run-1");
+    spec.setTimeoutSeconds(600);
+
+    Slot slot = slots.acquire(new AcquireRequest(spec));
+    try {
+        System.out.println(slot.slotId() + " -> " + slot.endpoint());
+    } finally {
+        slots.release(slot.slotId(), true);
+    }
+    ```
+
+=== "Python"
+
+    ```python
+    from kailash_client import AcquireRequest, KailashClient, RedisSlotSpec, Slot, SlotSpec
+
+    client = KailashClient("http://<your-host>:18080", auth=("<user>", "<password>"))
+
+    slot: Slot = client.slots.acquire(
+        AcquireRequest(
+            spec=SlotSpec(
+                RedisSlotSpec(caller_app="my-app", caller_run="run-1", timeout_seconds=600)
+            )
+        )
+    )
+    try:
+        print(slot.slot_id, slot.endpoint)
+    finally:
+        client.slots.release(slot.slot_id, force_drop=True)
+    ```
+
+=== "TypeScript"
+
+    ```ts
+    import { KailashClient } from "@kailash/kailash-client-ts";
+
+    const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
+
+    const slot = await client.slots.acquire({
+      acquireRequest: {
+        spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 },
+      },
+    });
+    try {
+      console.log(slot.slotId, slot.endpoint);
+    } finally {
+      await client.slots.release({ slotId: slot.slotId!, forceDrop: true });
+    }
+    ```
+
+=== "JavaScript"
+
+    ```js
+    import { KailashClient } from "@kailash/kailash-client-js/wrapper";
+
+    const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
+
+    const slot = await new Promise((resolve, reject) => {
+      client.slots.acquire(
+        { spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 } },
+        (err, data) => (err ? reject(err) : resolve(data)),
+      );
+    });
+    try {
+      console.log(slot.slotId, slot.endpoint);
+    } finally {
+      await new Promise((resolve, reject) => {
+        client.slots.release(slot.slotId, { forceDrop: true }, (err) =>
+          err ? reject(err) : resolve(),
+        );
+      });
+    }
+    ```
+
+=== "Go"
+
+    ```go
+    package main
+
+    import (
+        "context"
+        "fmt"
+        "log"
+
+        kailashclient "github.com/qiangyt/kailash/clients/kailash-client-go"
+    )
+
+    func main() {
+        ctx := context.Background()
+        client := kailashclient.NewKailashClient("http://<your-host>:18080", "<user>", "<password>")
+
+        request := kailashclient.AcquireRequest{
+            Spec: kailashclient.RedisSlotSpecAsSlotSpec(
+                kailashclient.NewRedisSlotSpec("my-app", "run-1", 600),
+            ),
+        }
+        slot, _, err := client.SlotControllerAPI.Acquire(ctx).AcquireRequest(request).Execute()
+        if err != nil {
+            log.Fatal(err)
+        }
+        defer func() {
+            if _, err := client.SlotControllerAPI.Release(ctx, slot.GetSlotId()).
+                ForceDrop(true).Execute(); err != nil {
+                log.Print(err)
+            }
+        }()
+        fmt.Println(slot.GetSlotId(), slot.GetEndpoint())
+    }
+    ```
+
+=== "Rust"
+
+    ```rust
+    use kailash_client::apis::slot_controller_api;
+    use kailash_client::models::{AcquireRequest, RedisSlotSpec, SlotSpec};
+
+    #[tokio::main]
+    async fn main() -> Result<(), Box<dyn std::error::Error>> {
+        let client = kailash_client::KailashClient::new(
+            "http://<your-host>:18080",
+            Some(("<user>", "<password>")),
+        );
+
+        let request = AcquireRequest::new(SlotSpec::Redis(Box::new(RedisSlotSpec::new(
+            "my-app".to_string(),
+            "run-1".to_string(),
+            600,
+        ))));
+        let slot = slot_controller_api::acquire(&client.configuration, request).await?;
+        println!("{:?} {:?}", slot.slot_id, slot.endpoint);
+
+        let slot_id = slot.slot_id.clone().unwrap_or_default();
+        slot_controller_api::release(&client.configuration, &slot_id, Some(true)).await?;
+        Ok(())
+    }
+    ```
+
+## 选你的 client { #pick-your-client }
+
+| 语言 | 包 | 门面入口 | 专页 |
+| --- | --- | --- | --- |
+| Java | `com.wxcount:kailash-client-java`（Maven） | 生成的 `SlotControllerApi` + `KailashSlot` / `KailashSlotExtension` 测试设施 | [Java](java.zh.md) |
+| Python | `kailash-client`（pip） | `KailashClient` | [Python](python.zh.md) |
+| TypeScript | `@kailash/kailash-client-ts`（npm） | `KailashClient` | [TypeScript](typescript.zh.md) |
+| JavaScript | `@kailash/kailash-client-js`（npm） | `KailashClient` | [JavaScript](javascript.zh.md) |
+| Go | `github.com/qiangyt/kailash/clients/kailash-client-go`（go get） | `NewKailashClient` / `KailashFacade` | [Go](go.zh.md) |
+| Rust | `kailash-client`（cargo） | `KailashClient` | [Rust](rust.zh.md) |
+
+client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本。上表坐标以各 client README 的表述为准；当前版本发布到哪里，见各 README。
+
+## 每个 client 都一样的地方 { #what-every-client-shares }
+
+- **全量生成 + 门面**：api、model、runtime 全部从 OpenAPI spec 生成入库；手写门面只负责把生成件组装起来、管好 `Authorization` 头。
+- **同一认证模型**：构造时传用户名/密码即每请求 HTTP Basic；或调 `login()` 换 Bearer token（服务端 TTL 12h）、`logout()` 吊销。细节见[认证与归属](../concepts/auth-ownership.zh.md)。
+- **同一错误形态**：服务端错误统一归一成 `status` / `message` / `messageKey` 三件套——按 `messageKey` 分支或喂给 i18n。
+- **不托管超时与重试**：各语言专页写明注入点（调用级参数、自定义 HTTP client、context deadline 等）。
+- **同一多态 spec**：acquire 的 `spec` 以 `category` 为鉴别字段——各 category 的字段形态见 [Categories 章](../categories/redis.zh.md)。

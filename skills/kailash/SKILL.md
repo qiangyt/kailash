@@ -1,0 +1,345 @@
+---
+name: kailash
+description: kailash test-resource manager — manage test resources: acquire/use/release isolated slots (pg/es/redis/hatchet/minio/mysql/chrome/demo/rabbitmq), seed/snapshot test data, share one login across slots, clean up leftovers; drive kailash from your code with the official clients (java/python/ts/js/go/rust); troubleshoot failures (slot leaks, instance DOWN, category disabled, acquire errors); diagnose via MCP tools or direct REST
+---
+
+# kailash
+
+kailash is a long-running test-resource manager. It hands out isolated, time-boxed test resources as **slots**
+(a postgresql schema, an elasticsearch index, a redis db, a hatchet tenant, a minio bucket, a mysql database,
+a chrome browser context, a rabbitmq vhost). The stack is started/stopped manually by whoever operates the
+deployment.
+
+Two things you do with it: **manage test resources** (when your work needs real infrastructure, acquire
+a slot, use it, give it back — the full loop is under Managing test resources below) and **drive it
+from your code** through the official client for your language (under Using the kailash clients below).
+
+Full documentation (English + 简体中文): **https://wxcount.github.io/kailash/** — this skill is the fast
+path, the docs site is the authoritative reference.
+
+## When to use
+
+- **Your work needs real test infrastructure** — writing or running IT/e2e, reproducing an issue, experimenting against a real resource. This is the core scenario: acquire a slot, use it, release it (full loop below).
+- **Writing test code or tooling that acquires slots itself** — pick the client for your language (see Using the kailash clients in your code).
+- Troubleshooting e2e/IT failures: list slots, inspect slot health/logs/stats, check instance health, search audit
+- Cleaning up leftover slots (resources abandoned by interrupted test runs)
+- Answering "which resources does kailash support, and how do I acquire one"
+- Understanding or changing how a kailash category behaves (plugin authoring — see the kailash-plugin-dev skill)
+
+## Connect & configure your account (works with any MCP client)
+
+kailash embeds an MCP server (streamable HTTP, started with the kailash service — no separate process):
+
+- **URL**: `http://<kailash-host>:<port>/api/mcp` (e.g. `http://127.0.0.1:18080/api/mcp` for a local stack —
+  use the address your operator gives you)
+- **Auth**: HTTP **Basic** — the username + password of **your own kailash account** (request one from your
+  admin/operator; there is no shared account).
+
+**You must configure your own account** (not optional): tools run as *you*, and kailash's ownership rule is
+"only the owner (or root) may release a slot" — without your own account you'd be acting under someone else's
+identity and slot cleanup/ownership lookups will be wrong.
+
+**Any MCP client that supports streamable HTTP can connect** — ZCode, Claude (Code/Desktop), Codex, OpenClaw,
+Gemini, etc. Write the same "URL + Basic header" into your client's MCP config (config file location/format
+differs per client — e.g. Claude Code uses an `mcpServers` block, Codex uses a `[mcp_servers.<name>]` section;
+the shape is universal, only the carrier differs).
+
+**Setup (once per user/machine)**:
+
+1. Get your kailash account (username + password).
+2. Generate the Basic header: `printf '%s' "<username>:<password>" | base64`
+3. Put the URL + `Authorization: Basic <result-from-step-2>` into your client's MCP config.
+4. Restart the client session and confirm you can see kailash's tools (`list_categories`, ...).
+
+## Managing test resources — the core workflow
+
+Whenever your work needs real infrastructure — an IT that talks to postgres, an e2e run that needs
+redis, a reproduction that needs a real mysql — you get it from kailash as an isolated **slot** and
+give it back when done. The whole job is one loop:
+
+```text
+need infra → describe_category (fields + copy-paste example) → acquire
+           → use endpoint + credentials → snapshot / restore when a known state is needed
+           → release (forceDrop)
+```
+
+The acquire response carries everything the later steps need: `slotId` (the handle for every
+subsequent call), `resourceName` (the actual schema/index/bucket created for you), `endpoint` +
+`credentials` (how to connect — a dedicated per-slot account, never the instance admin), `status`
+(`ALLOCATED` = shell only, `PROVISIONED` = seeded and ready, `FAILED` = terminal, release it) and
+`expiresAt` (the hard deadline).
+
+Every acquire spec must carry three engine-level fields: `callerApp` (which suite), `callerRun`
+(which run), `timeoutSeconds` (the TTL — omit → 400; cap `kailash.slot.max-timeout`, default 1h).
+Everything else is category-specific: get the field list from `describe_category`, never from
+memory. Two optional fields decide most acquires:
+
+- **`precreateResource`** (tri-state) — omit for the driver default, or `true`/`false` to override
+  (minio buckets are not created by default; redis has no resource entity at all; an override the
+  driver cannot honor is a 400, never a silent ignore).
+- **`version`** — pick a resource version (e.g. mysql `8.4`); validated against the driver's
+  `supportedVersions()` and used to place the slot on a matching healthy instance.
+
+Seeding rides in the same spec (`seed` inline → the slot lands at `PROVISIONED` in one step) or runs
+right after via `provision_slot` — same destination, two paths.
+
+### The four management patterns
+
+**1 — One-shot experiment or reproducing an issue.** acquire → use → release. Size the TTL to the
+experiment, not to the 1h cap.
+
+**2 — Every test starts from the same data.** Seed once, then stamp out slots: acquire with an
+inline `seed` → `snapshot_slot` with `autoDeleteOnRelease: false` (a long-lived template) → release
+the source slot → from then on `acquire_slot` with `snapshotId` returns a brand-new slot already at
+`PROVISIONED`. `snapshotId` + inline `seed` in one acquire is allowed too — the snapshot is the
+base, the seed applies on top. To reset one slot in place between tests instead of stamping new
+ones, roll it back to its own snapshot (`restore_snapshot`). Snapshots have no TTL and nothing
+auto-deletes them — delete the ones you no longer stamp from via REST `DELETE /api/snapshots/{id}`
+(no MCP tool for it; per-owner quota, default 20).
+
+**3 — Several resources, one login.** Pass `requestedCredentials {username, password}` on each
+spec: all slots in the group share one account on the infrastructure — the classic case being an
+app under test that holds a single configured pair for postgres + minio. The first acquire with a
+username creates the group and sets its password (later acquires must repeat it exactly); groups
+are keyed per category *and* per instance and pin their slots to that instance; `redis`, `hatchet`,
+`chrome` and `demo` reject the field with 400. Teardown is automatic when the last member slot is
+released.
+
+**4 — Cleaning up after a crashed run.** `list_slots` filtered by your `callerApp` / `callerRun` →
+`release_slot` each. Only clean your own app's slots or batches confirmed dead; never touch slots a
+running test suite is using.
+
+### TTL discipline
+
+`timeoutSeconds` is a backstop, not a plan. Size each acquire to what that specific test needs, and
+release proactively the moment the test is done — the sweeper reclaiming a slot mid-test is the
+classic "it worked a minute ago" failure (see Diagnosing problems below).
+
+### When the deliverable is test code
+
+Put the slot lifecycle inside the test, not in your shell: the Java client's `KailashSlotExtension`
+does acquire + baseline snapshot in `beforeAll`, restore-to-baseline in `beforeEach` and force-drop
+release in `afterAll` (or `KailashSlot` for manual control); the Python client ships no plugin, so
+wrap `KailashClient` in your own fixture. Details under Using the kailash clients below.
+
+## Using the kailash clients in your code
+
+When the slot lifecycle belongs inside a test suite or a tool — not in your shell — use the official
+client for your language. All six do the same round trip: construct with the server URL + Basic
+credentials → acquire a spec carrying `callerApp` / `callerRun` / `timeoutSeconds` → connect with the
+returned `endpoint` + `credentials` → release with force-drop on every exit path.
+
+| Language | Install | Construct | Release with force-drop |
+|---|---|---|---|
+| Java | `com.wxcount:kailash-client-java` (Maven) | `new SlotControllerApi(ApiClient.builder().baseUrl(url).basicAuth(u, p).build())` | `slots.release(slotId, true)` in `finally` |
+| Python | `pip install kailash-client` | `KailashClient(url, auth=(u, p))` | `client.slots.release(id, force_drop=True)` in `finally` |
+| TypeScript | `npm i @kailash/kailash-client-ts` | `new KailashClient(url, [u, p])` | `await client.slots.release({slotId, forceDrop: true})` |
+| JavaScript | `npm i @kailash/kailash-client-js` | same facade; from plain Node use the deep import `@kailash/kailash-client-js/wrapper` | callback-style — wrap in a Promise, same shape |
+| Go | `go get github.com/qiangyt/kailash/kailash-client-go` | `NewKailashClient(url, u, p)` | `client.SlotControllerAPI.Release(ctx, id).ForceDrop(true).Execute()` in `defer` |
+| Rust | `kailash-client = "X.Y.Z"` (cargo) | `KailashClient::new(url, Some((u, p)))` | `slot_controller_api::release(&cfg, &id, Some(true))` — no `finally`, call on every exit path |
+
+The round trip end to end (redis as the example; swap in your category's spec — the field shapes come
+from `describe_category`):
+
+```java
+// Java — models are not generated: DTOs come from kailash-sdk + the category's plugin sdk artifact
+ApiClient apiClient = ApiClient.builder().baseUrl(url).basicAuth(u, p).build();
+SlotControllerApi slots = new SlotControllerApi(apiClient);
+RedisSlotSpec spec = new RedisSlotSpec(null);   // PgSlotSpec takes schemaSuffix in its constructor
+spec.setCallerApp("my-app"); spec.setCallerRun("run-1"); spec.setTimeoutSeconds(600);
+Slot slot = slots.acquire(new AcquireRequest(spec));
+try { /* connect with slot.endpoint() + slot.credentials() */ }
+finally { slots.release(slot.slotId(), true); }
+```
+
+```python
+# Python — the concrete spec models ship inside the client package
+from kailash_client import AcquireRequest, KailashClient, RedisSlotSpec, SlotSpec
+
+client = KailashClient(url, auth=(u, p))
+slot = client.slots.acquire(AcquireRequest(spec=SlotSpec(RedisSlotSpec(
+    caller_app="my-app", caller_run="run-1", timeout_seconds=600))))
+try:
+    print(slot.slot_id, slot.endpoint)
+finally:
+    client.slots.release(slot.slot_id, force_drop=True)
+```
+
+TypeScript, JavaScript, Go and Rust follow the same shape — construct, acquire, use, force-drop
+release — with the constructor forms in the table above; the docs site
+[clients overview](https://wxcount.github.io/kailash/clients/) has all six side by side, end to end.
+
+**Test suites**: the Java client ships the JUnit 5 fixtures that run the whole lifecycle for you —
+`KailashSlot` (manual, `AutoCloseable`: one call acquires and snapshots, `restore()` rolls back before
+each test, `close()` releases) and `KailashSlotExtension` (declarative:
+`forSpec(url, spec, u, p)` wires acquire+snapshot → restore → release into
+`beforeAll`/`beforeEach`/`afterAll`; `forSpecWithoutSnapshot` when you only need the endpoint).
+Python ships no plugin — wrap `KailashClient` in your own fixture (function-scoped acquire, release
+in teardown); the docs site has the pattern.
+
+What every client shares:
+
+- **Version tracks the release** — use the client version that matches your kailash server.
+- **Auth**: Basic at construction (sent on every request), or `login()` → Bearer token (12h TTL
+  server-side), `logout()` to revoke. Java: `AuthControllerApi.login(...)`, then
+  `ApiClient.builder().bearerToken(token)`.
+- **Errors** normalize to a `status` / `message` / `messageKey` triple (Java: exceptions carrying a
+  `RemoteErrorCode`) — branch on `messageKey`, never on message text.
+- **No built-in timeouts or retries** — inject your own (per-call option, custom HTTP client /
+  `fetch`, or context deadline).
+- **Polymorphic spec** keyed by `category`. Where the concrete spec DTOs live: Java — reuse
+  `kailash-sdk` DTOs plus each category's plugin sdk artifact (`kailash-plugin-pg-sdk` for
+  `PgSlotSpec`); Python/TypeScript/JavaScript/Go/Rust — generated models inside the client package.
+
+**Language not listed?** Drive the REST API directly (next section), or generate your own client
+from the server's OpenAPI spec — the docs site REST API page shows both. (The MCP tools are the
+same API's AI-callable face; tool semantics mirror REST one-to-one.)
+
+## Driving kailash over plain REST
+
+For shell scripts, CI one-liners, languages without a client, and the admin operations MCP does not
+cover (category enable/disable, instance registration) — call the API directly. Every `/api/*`
+endpoint takes HTTP Basic (`curl -u <user>:<password>`); `/actuator/health` is anonymous.
+
+Core endpoints:
+
+- `POST /api/slots` — acquire (spec JSON below; optional top-level `snapshotId` stamps from a template)
+- `POST /api/slots/{id}/provision` — seed an ALLOCATED slot
+- `POST /api/slots/{id}/snapshot` — snapshot (`{"autoDeleteOnRelease": false}` keeps a reusable template)
+- `POST /api/snapshots/{snapshotId}/restore` — roll a slot back to its own snapshot
+- `DELETE /api/slots/{id}?forceDrop=true` — release (drops the underlying resource too)
+- `GET /api/slots?callerApp=...&callerRun=...` — list/filter for cleanup
+- `GET /api/categories` · `GET /api/categories/{cat}/instances` — discovery and instance health
+- ROOT admin: `POST /api/categories/{cat}/enable` · `PUT /api/categories/{cat}/instances/{name}`
+
+The one shape you cannot guess is the acquire spec — polymorphic, keyed by `category`:
+
+```bash
+curl -sS -u <user>:<password> -X POST http://<host>:18080/api/slots \
+  -H 'Content-Type: application/json' \
+  -d '{"spec":{"category":"postgresql","schemaSuffix":"demo","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}'
+```
+
+Per-category fields come from `describe_category` or the docs site category pages. Full endpoint
+reference: [api-reference](https://wxcount.github.io/kailash/api-reference/). Driving the API
+without any client, and generating your own client from the OpenAPI spec:
+[rest-api](https://wxcount.github.io/kailash/clients/rest-api/).
+
+## MCP tools — mapping intent to tools
+
+The server exposes 15 self-describing tools whose schemas explain their own parameters: discovery
+(`list_categories`, `describe_category`, `list_instances`), slot lifecycle (`acquire_slot`,
+`release_slot`, `provision_slot`, `snapshot_slot`, `restore_snapshot`), query (`list_slots`,
+`list_snapshots`, `get_slot_health`, `get_slot_logs`, `get_slot_stats`), audit (`get_slot_history`,
+`search_audit_events`). `describe_category` is the authoritative per-resource doc — field list with
+constraints, copy-paste acquire example, credential usage. What a schema cannot tell you is which
+tool a sentence needs:
+
+- "clean up yesterday's leftover postgresql slots" → `list_slots {category: "postgresql", callerRun: "<yesterday>"}` → `release_slot` each
+- "give me a MySQL 8.4 to experiment with" → `describe_category {category: "mysql"}` → `acquire_slot {category: "mysql", timeoutSeconds: 900, specJson: "{\"version\": \"8.4\"}"}`
+- "reset this slot to how it started" → `restore_snapshot {snapshotId}` (rolls its own source slot back); a *new* slot from that snapshot → `acquire_slot` with `snapshotId`
+- "who created this slot" → `get_slot_history {slotId}` or `search_audit_events {slotId}`
+
+Slots acquired via MCP carry `callerApp=kailash-mcp` (`callerRun` defaults to today's date) —
+filter on these when cleaning up so you never touch slots owned by a running test batch.
+
+## Which resources exist
+
+Nine categories ship out of the box: postgresql, elasticsearch, redis, hatchet, minio, mysql,
+chrome, demo (in-memory, zero containers — for integration/learning), rabbitmq. Do not memorize
+their spec fields: `list_categories` shows what is enabled at runtime (versions, instance counts,
+capacity), and `describe_category {category}` returns the authoritative doc for one — generated
+from each plugin's self-description, so it never drifts from the code. The docs site category pages
+carry the long-form detail.
+
+## Plugin SDK — teaching kailash a new category
+
+A plugin adds one resource category with **zero changes to the kailash core**: one Maven aggregator
+with two nested modules producing two jars — an **sdk jar** (contract: `SlotSpec`/`SeedSpec` DTOs +
+`SpecModule` report) and a **driver jar** (runtime: the `SlotDriver` implementation + Spring
+auto-configuration). Discovery uses two standard mechanisms and nothing else: `SpecModule` via
+`ServiceLoader` (`META-INF/services/...` in the sdk jar), the driver bean via Spring Boot
+auto-configuration (`AutoConfiguration.imports` in the driver jar). Third-party jars mount read-only
+at `/plugins`; the nine first-party plugins are built into the image at `/plugins-builtin`. Both load
+on restart only — no hot reload.
+
+Drivers never start or manage containers: infrastructure instances are registered by the deployment
+side and resolved by name at runtime. New categories start disabled
+(`kailash.plugin.<cat>.enabled` defaults to false) — enable before the first acquire.
+
+Authoring a plugin is its own workflow: use the **`kailash-plugin-dev` skill** for the full SPI
+contract, packaging rules and test setup; the authoritative reference is the docs site
+[Plugin Development](https://wxcount.github.io/kailash/plugin-development/anatomy/) section, and
+`kailash-plugin-demo` (in-memory, zero containers) is the template to copy from.
+
+## Diagnosing problems
+
+Two ways in, same API: the MCP tools above, or direct REST with curl (`http://<kailash-host>:<port>`,
+Basic auth) when no MCP client is at hand. Work the questions in order:
+
+1. **Is the server up?** `curl -s http://<host>:<port>/actuator/health` (anonymous). Connection refused
+   → the stack is down; ask the operator to start it. Nothing client-side fixes a down server.
+2. **Which layer failed?** MCP connectivity (below), an API error code (table), or the resource behind
+   the slot (slot health/logs/stats, or its history trail).
+3. **What does the slot say?** `get_slot_health` / `get_slot_logs` / `get_slot_stats` (MCP) or the probe
+   endpoints (REST) tell you whether the *resource* behind the slot is healthy, separately from kailash
+   itself. `get_slot_history` / `GET /api/slots/{id}/history` reconstructs the full trail.
+
+### API error signatures
+
+| You see | It means | Do |
+|---|---|---|
+| `400 wxcount.validation.failed` | spec missing a required field / illegal value (`timeoutSeconds` absent, `callerApp`/`callerRun` over 64 chars) | cross-check the field list with `describe_category`; the message names the rejected field |
+| `400 kailash.invalid_argument` | bound check failed (TTL 0 / negative / above the cap) | fix the value; cap = `kailash.slot.max-timeout` (default 1h) |
+| `400 SLOT-1008 CATEGORY_DISABLED` | category exists but is disabled (demo/mysql/chrome out of the box) | a ROOT user enables it (`POST /api/categories/{cat}/enable`) — outside MCP's scope |
+| `409 SLOT-1002` | a state conflict that will not heal by itself (e.g. disable with active slots) | resolve the conflict; do not blind-retry |
+| `409 SLOT-1017 SLOT_TRANSITIONAL` | another operation is in flight on the slot (allocating/provisioning/releasing/...) | back off and retry the same request — it heals itself |
+| `503 SLOT-1010 NO_AVAILABLE_INSTANCE` | no healthy registered instance (for the requested version) | `GET /api/categories/{cat}/instances`; a DOWN instance recovers via probing, a moved/rotated one needs re-registration (PUT upserts) |
+| `503 SLOT-1015 NO_CAPACITY` | healthy instances exist but all are full | release leaked slots, or register more instances |
+| `404` on a slot that worked minutes ago | its TTL expired and the sweeper reclaimed it (or someone released it) | size `timeoutSeconds` to the real need; release proactively |
+| `410 SLOT-1016` on the Chrome relay | the slot behind the relay expired | same as above — re-acquire |
+| `403` on release | the slot belongs to someone else (ownership isolation) | ask the owner to release it, or a ROOT user |
+| `501 SLOT-1020` | the category deliberately does not support that operation (e.g. chrome snapshots) | by design — not a bug |
+
+### MCP connectivity
+
+- **All MCP tools unreachable**: the kailash stack is down → confirm with the health curl above; the MCP
+  server is embedded, so a fully down stack takes it with you — fall back to container logs + curl and
+  ask the operator.
+- **MCP connects but returns 401**: wrong/stale credentials — regenerate the base64 header
+  (`printf '%s' "<username>:<password>" | base64`), replace `Authorization` in your MCP config, restart
+  the agent session.
+- **MCP unreachable after the stack switches to external auth mode**: external mode only accepts Bearer
+  JWT — Basic headers don't work. This guide assumes local mode (the deployment default); switching to
+  external requires a different config shape.
+
+### Instance health, explained
+
+The pool probes instances every `kailash.pool.probe-interval` (default 10s) and marks one DOWN only
+after `kailash.pool.probe-failure-threshold` **consecutive** failures (default 3) — a single blip does
+not evict it, and recovery is automatic on the first successful probe. So "instance DOWN" means ~30s of
+consecutive failures: check the resource itself (reachable at its registered endpoint? credentials
+rotated?) and re-register if the address or credentials changed permanently.
+
+### Cleaning leftover slots
+
+`list_slots` (filter by callerApp/callerRun/createdAt) → `release_slot` each. Only clean
+`callerApp=kailash-mcp` slots or batches confirmed dead (old `callerRun` dates); **never touch slots
+acquired by a running test suite**. Release force-drops by default, which also deprovisions the
+underlying resource.
+
+## Docs & references
+
+- **Official docs site (English + 简体中文)**: https://wxcount.github.io/kailash/ — quickstart,
+  concepts, one page per category, clients, guides (JUnit IT / pytest fixtures / credential groups /
+  seeds & snapshots / chrome tunnel), administration, plugin development, API reference, and a
+  symptom-first FAQ. When this skill and the docs site disagree, the docs site wins.
+- **`describe_category` is the never-drifting per-resource doc** — generated from each plugin's
+  self-description, so prefer it over any memorized field list.
+- **Docs site source**: `kailash/docs-site/` in the kailash repo (MkDocs Material) — preview
+  `python3 docs.py serve`, gate `python3 docs.py check`.
+
+## Boundaries (do NOT do)
+
+- Admin operations are not in MCP: category enable/disable, instance register/deregister, user management, deleting hatchet tenants — point the user to the curl/docs path instead of working around it.
+- Slots have a TTL (max 1h) and are auto-reclaimed — but release proactively after use; don't treat TTL as the default cleanup.

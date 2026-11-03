@@ -1,0 +1,96 @@
+---
+tags: [category]
+---
+
+# Demo
+
+`demo` slot = kailash 自己内存里的几条字符串——没有容器、没有网络资源、没有凭证。它存在有两个理由：① 引擎的**零容器回归器**（完整 slot 生命周期——acquire、provision、快照、restore、release——对着一台内存状态机跑）；② **第三方插件开发的参照模板**：`SlotDriver` SPI 的每个方法在这里都有最小正确实现。想学插件开发，先读这个插件的源码；Plugin Development 章会带着你走一遍。
+
+## spec 字段
+
+`DemoSlotSpec` 的 category 专属字段：
+
+| 字段 | 类型 | 必填 | 默认 | 含义 |
+| --- | --- | --- | --- | --- |
+| `label` | string | 否 | `null` | 随 spec 携带的自由标签。driver 不对它做任何动作——它的存在是为了示范「category 专属的透传字段」长什么样。 |
+| `seed` | object | 否 | 空 | provision 时追加进 slot 内存列表的字符串条目，见下方 [seed 字段](#seed-fields)。 |
+
+基类 spec 字段同样适用：`callerApp`、`callerRun`、`timeoutSeconds` 是所有 category 必填——见 [spec 与凭证](../concepts/specs-credentials.zh.md)。三个可选引擎级字段在这里刻意受限：
+
+- `requestedCredentials`——**不支持**：任何非 null 值直接 `400`。内存列表没有凭证，不存在共享模型。
+- `precreateResource`——**不支持**：没有资源实体可建（「资源」就是内存里的几条 entry），所以任何非 null 值（`true` 或 `false`）都是 `400`。只有缺省（`null`）被接受。
+- `version`——driver 没有声明任何版本模式，所以 `version` 必须是 `null`；传任何值都是 `400`。
+
+## seed 字段 { #seed-fields }
+
+`DemoSeedSpec`——`seed` 对象：
+
+| 字段 | 类型 | 必填 | 默认 | 含义 |
+| --- | --- | --- | --- | --- |
+| `entries` | string[] | 否 | `[]` | 按顺序追加进 slot 内存列表的字符串条目。`null` 元素被拒，报错带下标。 |
+
+## 凭证与连接
+
+acquire 响应里有：
+
+- `resourceName`——`demo-<slotId>`——占位名；没有真实资源可命名。
+- `endpoint`——固定串 `demo://in-memory`。
+- `credentials`——`null`。
+- `status`、`expiresAt`——常规的 slot 账目字段；TTL 和超时清扫的行为与任何其他 category 完全一致。
+
+没有东西可连——demo 的意义就是生命周期 API 本身：acquire、灌 seed、快照、restore、探测、release。
+
+## 最小例子
+
+带 label 和内联 seed acquire——一次调用直接到 `PROVISIONED`：
+
+```bash
+curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+  -H 'Content-Type: application/json' \
+  --data @- <<'JSON'
+{"spec":{"category":"demo","label":"hello","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
+ "seed":{"entries":["alpha","beta"]}}}
+JSON
+```
+
+响应 `200`（值有省略）：
+
+```json
+{
+  "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
+  "category": "demo",
+  "resourceName": "demo-slot-V1StGXR8-Z5jdHi6B-myT",
+  "endpoint": "demo://in-memory",
+  "credentials": null,
+  "status": "PROVISIONED",
+  "expiresAt": "2026-01-01T12:15:00Z"
+}
+```
+
+把生命周期走一遍——快照、restore、删除、释放：
+
+```bash
+# 抓当前 entries
+curl -sS -u <user>:<password> -X POST \
+  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot
+
+# 把 entries 回滚到快照时刻
+curl -sS -u <user>:<password> -X POST \
+  http://<your-host>:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB/restore
+
+# 删除快照（快照比源 slot 活得久——显式删除是唯一回收路径）
+curl -sS -u <user>:<password> -X DELETE \
+  http://<your-host>:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB
+
+# 释放 slot
+curl -sS -u <user>:<password> -X DELETE \
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+```
+
+## 注意事项 { #notes }
+
+- **默认无实例**：零注册实例也能 acquire——driver 被豁免实例放置。把 `kailash.plugin.demo.instance-mode` 设为 `true` 则切为实例池 backed（放置与容量复核全链生效；配合 driver 的 `maxCapacity()=1`，一台已注册 demo 实例就是独占语义）。这个开关的意义是让引擎的容量控制可以零容器验证。
+- **出盒默认关闭**：自带栈里 demo 初始是 disabled 状态。部署时用配置开启（`kailash.plugin.demo.enabled=true`），或运行期热切换 `POST /api/categories/demo/enable`（ROOT 权限——见[认证与归属](../concepts/auth-ownership.zh.md)）；disabled 时 acquire 报 `400 SLOT-1008`（`CATEGORY_DISABLED`）。
+- **快照也在内存里**：snapshot 把 slot 的 entries 深拷进 driver 侧的 map（引用 `demo-snapshot-<slotId>`）。与 payload 落盘的数据插件不同，demo 快照**挺不过 kailash 重启**——restore 一个 driver 已不持有的引用会以 `400`（`snapshot does not exist`）失败。通用模型见[快照](../concepts/snapshots.zh.md)。
+- **探测诚实得无聊**：健康恒 `UP`（没有可坏的东西），日志返回空页，统计报当前条目数。
+- **release 清空 entries**——内存壳的清理是幂等的，所以 TTL 清扫和 `forceDrop` 的行为与真实 category 完全一致。
