@@ -266,6 +266,7 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
   }
 
   @Override
+
   @SuppressWarnings("PMD.UseDiamondOperator")
   public List<com.wxcount.kailash.sdk.dto.audit.AuditEventView> auditSlotHistory(String slotId) {
     String path =
