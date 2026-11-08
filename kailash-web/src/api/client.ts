@@ -41,7 +41,10 @@ const authLocaleMiddleware: Middleware = {
       if (auth.isLoggedIn) {
 
         auth.clearAuth().catch((e) => {
-          console.warn("[client] 401 清态时 oidc 会话清理失败（本地态已清，不影响跳登录）", e);
+          console.warn(
+            "[client] oidc session cleanup failed during 401 state clear (local state already cleared; login redirect unaffected)",
+            e,
+          );
         });
         void router.push({ name: "login" });
       }

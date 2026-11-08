@@ -12,7 +12,7 @@ tags: [category]
 
 | 字段 | 类型 | 必填 | 默认 | 含义 |
 | --- | --- | --- | --- | --- |
-| `indexSuffix` | string | 否 | `null` | 索引名后缀，全名 = `kg-<8hex>-<后缀>`（连字符版）。**`null` = 纯命名空间 slot**：只建凭证、不建任何索引，`resourceName` 返回裸前缀 `kg-<8hex>-`。命名与物化是两个正交的轴——后缀只是命名锚点，建不建由 `precreateResource` 决定。非空值走白名单校验：小写字母/数字/连字符/下划线，1–243 字符，不许以 `-`/`_` 开头。 |
+| `indexSuffix` | string | 否 | `null` | 索引名后缀，全名 = `kg-<8hex>-<后缀>`（连字符版；`<8hex>` = kailash 随机派生的 8 个十六进制字符）。**`null` = 纯命名空间 slot**：只建凭证、不建任何索引，`resourceName` 返回裸前缀 `kg-<8hex>-`。命名与物化是两个正交的轴——后缀只是命名锚点，建不建由 `precreateResource` 决定。非空值走白名单校验：小写字母/数字/连字符/下划线，1–243 字符，不许以 `-`/`_` 开头。 |
 | `indexConfig` | object | 否 | `null` | 内联的 create-index body（任意 JSON：`settings` / `mappings` / `aliases`；`{}` 表示用服务端默认值）。要求 `indexSuffix` 非空——否则 `400`。缺省物化判定 = **有这个字段才建索引**。`null` + 显式 `precreateResource: true` 会建**裸索引**（动态映射——通常是坑，见[注意事项](#notes)）。 |
 | `seed` | object | 否 | 空 | provision 时灌入的文档，见下方 [seed 字段](#seed-fields)。 |
 | `templates` | object[] | 否 | `null`（=不声明） | 声明式 index template，由 **kailash 代装**——每项 `{name, body}`：`name` 是后缀（走与 `indexSuffix` 同款白名单），最终模板名 = `kg-<8hex>-<name>`（kailash 拼组前缀）；`body` 是 index template 的 JSON 字符串，必须含非空 `index_patterns` 数组且每条以 `kg-<8hex>-` 开头。校验 fail-fast——name 非法、body 非 JSON、越组前缀都是 `400`。组 hex 是 acquire 时随机派生的，`body` 里任意位置都可以写字面量占位符 `{GROUP_PREFIX}`——kailash 在校验前把它替换成真实组前缀、安装的也是替换后的 body（不含占位符时则必须字面以 `kg-<8hex>-` 开头）。slot user **零集群权限**（拿 slot 凭证直装模板是 `403`）；组归零时组前缀下已装的模板被自动清扫。见[注意事项](#notes)。 |
@@ -29,13 +29,13 @@ tags: [category]
 
 | # | `precreateResource` | `indexSuffix` | `indexConfig` | `seed` | acquire 行为 | 返回的 `resourceName` |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `null` | 有 | 有 | 任意 | DELETE + CREATE，带 `indexConfig` | `kg-<hex>-<suffix>` |
+| 1 | `null` | 有 | 有 | 任意 | 建，带 `indexConfig`（不存在才建） | `kg-<hex>-<suffix>` |
 | 2 | `null` | 有 | 无 | 空 | **不建**（要裸索引须显式 `true`） | `kg-<hex>-<suffix>`（命名锚点） |
 | 3 | `null` | 无 | 无 | 无 | **不建**（纯命名空间） | `kg-<hex>-`（前缀本身，含尾连字符） |
-| 4 | `true` | 有 | 有 | 任意 | DELETE + CREATE，带 `indexConfig` | `kg-<hex>-<suffix>` |
-| 5 | `true` | 有 | 无 | 任意 | DELETE + CREATE **裸索引**（见[注意事项](#notes)） | `kg-<hex>-<suffix>` |
+| 4 | `true` | 有 | 有 | 任意 | 建，带 `indexConfig`（不存在才建） | `kg-<hex>-<suffix>` |
+| 5 | `true` | 有 | 无 | 任意 | 建**裸索引**（见[注意事项](#notes)） | `kg-<hex>-<suffix>` |
 | 6 | `true` | 无 | — | — | **400**（不能建无名资源） | — |
-| 7 | `false` | 有 | 任意 | 空/有 | **不建**；provision 灌非空 seed 时幂等物化 | `kg-<hex>-<suffix>`（命名锚点） |
+| 7 | `false` | 有 | 任意 | 空/有 | `false` 只压制裸建：给了 `indexConfig` 或非空 `seed` 时索引照样建（不存在才建），与行 1/4 相同；两者都没有才**不建** | `kg-<hex>-<suffix>`（命名锚点） |
 | 8 | `false` | 无 | 无 | 无 | **不建**（纯命名空间） | `kg-<hex>-` |
 | 9 | 任意 | 无 | 有 | — | **400**（结构属于具名索引） | — |
 | 10 | 任意 | 无 | — | 非空 | **400**（种子属于具名索引） | — |
@@ -92,7 +92,7 @@ JSON
   "endpoint": "http://<your-host>:19200",
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 

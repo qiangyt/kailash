@@ -104,9 +104,9 @@ All `/api/*` endpoints require authentication (Basic or Bearer):
   every request.
 - `new AuthControllerApi(apiClient).login(new LoginRequest(username, password))`
   returns a Bearer token (12h TTL on the server) — apply it with
-  `ApiClient.builder().bearerToken(token)`; `logout(...)` revokes it.
+  `ApiClient.builder().bearerToken(token)`; `logout()` revokes it.
 
-The full model — ROOT/USER roles, slot ownership, the external auth mode — is
+The full model — ROOT/USER/AGENT roles, slot ownership, the external auth mode — is
 in [Auth & Ownership](../concepts/auth-ownership.md).
 
 ## Errors and timeouts

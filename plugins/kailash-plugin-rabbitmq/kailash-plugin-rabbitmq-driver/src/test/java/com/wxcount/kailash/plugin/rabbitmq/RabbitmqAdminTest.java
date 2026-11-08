@@ -24,6 +24,7 @@ import org.mockito.ArgumentCaptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -127,7 +128,7 @@ class RabbitmqAdminTest {
     InstanceHandle handle =
         new InstanceHandle(
             "it", "rabbitmq", null, "amqp://ut:5672", "http://ut-rabbitmq:15672/", ADMIN, Map.of());
-    new RabbitmqAdmin(handle);
+    assertDoesNotThrow(() -> new RabbitmqAdmin(handle));
   }
 
   @Test
@@ -141,6 +142,8 @@ class RabbitmqAdminTest {
   void deleteVhostIfExists_tolerates404() {
     doThrow(new HttpClientException(404, "Not Found")).when(client).deleteVhost(VHOST);
     admin.deleteVhostIfExists(VHOST);
+
+    verify(client).deleteVhost(VHOST);
   }
 
   @Test
@@ -158,6 +161,8 @@ class RabbitmqAdminTest {
   void deleteUserIfExists_tolerates404() {
     doThrow(new HttpClientException(404, "Not Found")).when(client).deleteUser("ku_aaaabbbb");
     admin.deleteUserIfExists("ku_aaaabbbb");
+
+    verify(client).deleteUser("ku_aaaabbbb");
   }
 
   @Test

@@ -42,8 +42,8 @@ endpoint）、过滤（category / 状态 / owner / caller app / caller run）、
 ![acquire 弹窗](../assets/images/ui-acquire.png)
 
 **+ Acquire Slot** 打开一个与 acquire API 对应的表单：`callerApp` 和 `callerRun`
-（必填的审计归属）、category（只列出已启用的）、category 专属字段（如 PostgreSQL 的
-`schemaSuffix`、Elasticsearch 的 `indexSuffix`/`indexConfig`）、`timeoutSeconds`
+（必填的审计归属）、category（只列出已启用的，且不含 `demo`）、category 专属字段（如 PostgreSQL 的
+`schemaSuffix`、Elasticsearch 的 `indexSuffix`/`indexConfig`/`templates`）、`timeoutSeconds`
 （1–3600 秒），以及高级字段——`precreateResource`、`version`、
 `requestedCredentials` 和内联 JSON `seed`。校验（必填、JSON 合法性）在发送前就地
 完成。

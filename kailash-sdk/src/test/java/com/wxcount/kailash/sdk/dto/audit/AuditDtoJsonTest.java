@@ -84,7 +84,7 @@ class AuditDtoJsonTest {
 
     AuditStatsGroup group = new AuditStatsGroup("redis", 4, 1, 3, 1000L, 2000L, 3000L, null);
     JsonNode groupTree = mapper.readTree(mapper.writeValueAsString(group));
-    assertFalse(groupTree.has("buckets"), "buckets=null (全时段聚合) must be omitted");
+    assertFalse(groupTree.has("buckets"), "buckets=null (all-time aggregate) must be omitted");
   }
 
   @Test

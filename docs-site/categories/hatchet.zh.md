@@ -52,7 +52,7 @@ JSON
   "managementUrl": "http://<your-host>:18888",
   "credentials": { "token": "..." },
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
@@ -79,6 +79,6 @@ hatchet 的快照是**回滚重置**，不是数据拷贝。`POST /api/slots/{sl
 
 ## 注意事项 { #notes }
 
-- **deprovision 只有一条路径**：release 先吊销该租户铸过的全部 token，再经引擎的 `DELETE /api/v1/tenants/{tenant}` API 软删租户——引擎打上 `deletedAt` 标记并释放 slug，宽限期后删行。你手里的 token 立刻失效。
-- **首任务延迟已预付**：建完租户后 acquire 直接给它指派 scheduler 分区，所以首个 workflow 一般几秒内起跑，而不是几十秒。
+- **deprovision 只有一条路径**：release 先吊销该租户铸过的全部 token，再经引擎的 `DELETE /api/v1/tenants/{tenant}` API 删除租户——slug 随之释放可复用。你手里的 token 立刻失效。
+- **首任务延迟已预付**：建完租户后调度侧在 acquire 阶段就完成预置，所以首个 workflow 一般几秒内起跑，而不是几十秒。
 - **容量**：单实例租户上限缺省 20（driver 护栏 `kailash.plugin.hatchet.max-capacity`）。

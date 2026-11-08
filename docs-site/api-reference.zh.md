@@ -66,7 +66,7 @@ category 发现对所有用户开放；enable/disable 热开关仅 ROOT（[实�
 | --- | --- | --- | --- |
 | `PUT` | `/api/categories/{category}/instances/{name}` | ROOT | 注册实例，同名即覆盖重注册（upsert）。返回脱敏 descriptor；校验失败（endpoint 不可达、版本不支持）为 400。 |
 | `DELETE` | `/api/categories/{category}/instances/{name}` | ROOT | 摘除。未知 → 404；实例仍有活跃 slot 或在途 acquire → 409。 |
-| `GET` | `/api/categories/{category}/instances` | any user | 列该 category 的已注册实例，带实时 `healthy` 与活跃 slot 计数。**多租户过滤**：USER 只见本租户实例；ROOT 与无租户 AGENT 账号（平台基础设施）见全量；带租户的 AGENT 见本租户。每条带 `origin`（`LOCAL` = 控制面直连，`AGENT` = BYOC 数据面 agent 执行）、`agentId`（归属 agent 账号；LOCAL 为 null），以及只读归属字段 `tenantId`/`site`。本列表在多租户放置上线前是全量口径；单租户部署行为零变化。 |
+| `GET` | `/api/categories/{category}/instances` | any user | 列该 category 的已注册实例，带实时 `healthy` 与活跃 slot 计数。**多租户过滤**：USER 只见本租户实例；ROOT 与无租户 AGENT 账号（平台基础设施）见全量；带租户的 AGENT 见本租户。每条带 `origin`（`LOCAL` = 控制面直连，`AGENT` = BYOC（bring-your-own-compute，数据面跑在你自己的机器上）数据面 agent 执行）、`agentId`（归属 agent 账号；LOCAL 为 null），以及只读归属字段 `tenantId`/`site`。本列表在多租户放置上线前是全量口径；单租户部署行为零变化。 |
 
 ## 认证 { #auth }
 
@@ -176,6 +176,7 @@ code 是稳定的 `PREFIX-NNNN` 标识；每个 code 的 HTTP 状态固定。`40
 | `SLOT-1020` | 501 | 该资源类别不支持快照模板分发（acquire 携带 `snapshotId`）——Chrome 与 Hatchet 在设计上声明不支持；其余类别均已支持。 |
 | `SLOT-1021` | 409 | 快照归属侧无可用实例——acquire-with-snapshot 宁拒不换台（不跨归属侧重放）。 |
 | `SLOT-1022` | 409 | 放置冲突——放置流水线拒绝（租户站点耗尽且 PROVIDER 兜底禁用 / 凭证组绑定实例不可用 / PROVIDER 配额耗尽 / PROVIDER 快照 × 兜底禁用）。响应体 `message` 是逐字诊断文案（实例名、租户、配额数字），**不是 i18n 摘要**：客户端按 `messageKey` + `message` 组合消费——`messageKey` 稳定可做本地化复刻，`message` 给出具体原因。 |
+| `SLOT-1023` | 501 | 该资源类别不支持日志探测（如 chrome——浏览器 context 没有日志语义；driver 的设计性不支持回答，与 SLOT-1020 同款转译）。 |
 
 **认证（`AUTH-…`）**
 
@@ -204,6 +205,13 @@ code 是稳定的 `PREFIX-NNNN` 标识；每个 code 的 HTTP 状态固定。`40
 | `KAILASH-4003` | 503 | 服务不可用——如外部用户目录不可达。 |
 | `KAILASH-4004` | 500 | 内部错误。 |
 | `KAILASH-4005` | 409 | 租户 id 已注册（`POST /api/tenants` 撞已存在 id）。 |
+
+**数据面 agent（`AGENT-…`）**——由上方「数据面内部端点」返回、`kailash-agent` 进程消费：
+
+| 错误码 | HTTP | 含义 |
+| --- | --- | --- |
+| `AGENT-1001` | 503 | 指令结果上报超时——服务端已按超时收口。 |
+| `AGENT-1002` | 409 | 指令结果已被领取——重复上报不再是第一份。 |
 
 ## OpenAPI spec { #the-openapi-spec }
 

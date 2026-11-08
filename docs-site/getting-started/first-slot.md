@@ -36,7 +36,7 @@ Response `200` (values abbreviated):
   "endpoint": "jdbc:postgresql://<your-host>:15432/kailash",
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "ALLOCATED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
@@ -97,7 +97,7 @@ curl -sS -u <user>:<password> -X POST \
 Response `200`:
 
 ```json
-{ "snapshotId": "snap-k7Fj3KcYx0mQ9pL2wN8aB", "slotId": "slot-V1StGXR8-Z5jdHi6B-myT", "createdAt": "2026-01-01T12:10:00Z", "autoDeleteOnRelease": false }
+{ "snapshotId": "snap-k7Fj3KcYx0mQ9pL2wN8aB", "slotId": "slot-V1StGXR8-Z5jdHi6B-myT", "createdAt": "2027-01-01T12:10:00Z", "autoDeleteOnRelease": false }
 ```
 
 A PostgreSQL snapshot captures the schema's table definitions and row data
@@ -158,7 +158,9 @@ curl -sS -u <user>:<password> -X DELETE \
 
 ## What's next
 
-The mechanics behind each stage — the eight slot states and the sweeper,
-credential groups, snapshot quotas and visibility — will be covered in the
-upcoming Concepts chapter; per-category spec fields will get their own
-Categories pages.
+The mechanics behind each stage: [Slots & lifecycle](../concepts/slots-lifecycle.md)
+(the eight slot states and the sweeper), [Specs & credentials](../concepts/specs-credentials.md)
+(credential groups), [Snapshots](../concepts/snapshots.md) (quotas and
+visibility). The full PostgreSQL spec field table is on its [category
+page](../categories/postgresql.md); each of the other eight categories has
+one too.

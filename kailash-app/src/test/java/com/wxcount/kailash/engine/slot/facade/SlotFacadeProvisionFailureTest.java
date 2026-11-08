@@ -184,7 +184,7 @@ class SlotFacadeProvisionFailureTest {
         .isInstanceOf(ForbiddenException.class);
 
     assertThat(slotStore.findById(slotId).orElseThrow().getStatus())
-        .as("前置校验失败不经 FAILED 链")
+        .as("a failed precondition does not go through the FAILED chain")
         .isEqualTo(SlotStatus.ALLOCATED);
     verify(driver, never()).provision(any(), any());
   }
@@ -222,7 +222,7 @@ class SlotFacadeProvisionFailureTest {
         .isSameAs(seedBoom);
 
     verify(driver).deprovision(any(ShellRequest.class));
-    assertThat(slotStore.findById("x1")).as("abort 删 ALLOCATING 行").isEmpty();
+    assertThat(slotStore.findById("x1")).as("abort removes the ALLOCATING row").isEmpty();
   }
 
   @SuppressWarnings("unchecked")

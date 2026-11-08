@@ -15,7 +15,7 @@ schema、一个 elasticsearch index、一个 redis db、一个 hatchet tenant、
 见下面的「管理测试资源」），以及**在代码里驱动它**（用你所用语言的官方 client——见下面的「在代码里
 用各语言的 kailash client」）。
 
-完整文档（English + 简体中文）：**https://wxcount.github.io/kailash/** —— 本 skill 是快速通道，docs
+完整文档（English + 简体中文）：**https://qiangyt.github.io/kailash/** —— 本 skill 是快速通道，docs
 site 才是权威参考。
 
 ## 适用场景
@@ -123,7 +123,7 @@ sweeper 在测试中途回收 slot 就是经典的"一分钟前还好用"事故�
 | Python | `pip install kailash-client` | `KailashClient(url, auth=(u, p))` | `finally` 里 `client.slots.release(id, force_drop=True)` |
 | TypeScript | `npm i @kailash/kailash-client-ts` | `new KailashClient(url, [u, p])` | `await client.slots.release({slotId, forceDrop: true})` |
 | JavaScript | `npm i @kailash/kailash-client-js` | 同一个 facade；纯 Node 用深层导入 `@kailash/kailash-client-js/wrapper` | 回调式——包一层 Promise，形状相同 |
-| Go | `go get github.com/qiangyt/kailash/kailash-client-go` | `NewKailashClient(url, u, p)` | `defer` 里 `client.SlotControllerAPI.Release(ctx, id).ForceDrop(true).Execute()` |
+| Go | `go get github.com/qiangyt/kailash/clients/kailash-client-go` | `NewKailashClient(url, u, p)` | `defer` 里 `client.SlotControllerAPI.Release(ctx, id).ForceDrop(true).Execute()` |
 | Rust | `kailash-client = "X.Y.Z"`（cargo） | `KailashClient::new(url, Some((u, p)))` | `slot_controller_api::release(&cfg, &id, Some(true))`——没有 `finally`，每条退出路径都要调 |
 
 端到端的往返（以 redis 为例；换成你的 category 的 spec——字段形状以 `describe_category` 为准）：
@@ -153,7 +153,7 @@ finally:
 ```
 
 TypeScript、JavaScript、Go、Rust 是同一个形状——构造、acquire、用、force-drop 释放——构造函数形式见上
-表；docs site 的 [clients 总览](https://wxcount.github.io/kailash/clients/) 有六种语言并排的端到端例子。
+表；docs site 的 [clients 总览](https://qiangyt.github.io/kailash/clients/) 有六种语言并排的端到端例子。
 
 **测试套件**：Java client 自带替你把整套生命周期跑起来的 JUnit 5 fixtures——`KailashSlot`（手动式，
 `AutoCloseable`：一次调用完成 acquire + 打快照，`restore()` 在每个测试前滚回，`close()` 释放）和
@@ -205,8 +205,8 @@ curl -sS -u <user>:<password> -X POST http://<host>:18080/api/slots \
 ```
 
 各 category 的字段从 `describe_category` 或 docs site 的 category 页拿。完整端点参考：
-[api-reference](https://wxcount.github.io/kailash/api-reference/)。不依赖任何 client 直接驱动 API、
-以及从 OpenAPI spec 生成自己的 client：[rest-api](https://wxcount.github.io/kailash/clients/rest-api/)。
+[api-reference](https://qiangyt.github.io/kailash/api-reference/)。不依赖任何 client 直接驱动 API、
+以及从 OpenAPI spec 生成自己的 client：[rest-api](https://qiangyt.github.io/kailash/clients/rest-api/)。
 
 ## MCP 工具——意图到工具的映射
 
@@ -227,7 +227,7 @@ curl -sS -u <user>:<password> -X POST http://<host>:18080/api/slots \
 
 ## 有哪些资源
 
-出盒自带九个 category：postgresql、elasticsearch、redis、hatchet、minio、mysql、chrome、demo（内存态、
+开箱自带九个 category：postgresql、elasticsearch、redis、hatchet、minio、mysql、chrome、demo（内存态、
 零容器——供集成/学习用）、rabbitmq。不要背它们的 spec 字段：`list_categories` 看运行时启用状态（版本、
 实例数、容量），`describe_category {category}` 拿单资源的权威文档——由每个插件的自我描述生成，永不与
 代码漂移。长篇细节在 docs site 的各 category 页面。
@@ -245,7 +245,7 @@ Driver 从不起容器、不管容器：基础设施实例由部署方注册、�
 （`kailash.plugin.<cat>.enabled` 缺省 false）——第一次 acquire 前先 enable。
 
 写插件是独立的工作流：完整 SPI 契约、打包规则和测试搭建用 **`kailash-plugin-dev` skill**；权威参考是
-docs site 的 [Plugin Development](https://wxcount.github.io/kailash/plugin-development/anatomy/) 章节，
+docs site 的 [Plugin Development](https://qiangyt.github.io/kailash/plugin-development/anatomy/) 章节，
 `kailash-plugin-demo`（内存态、零容器）是照抄的模板。
 
 ## 诊断问题
@@ -267,15 +267,18 @@ docs site 的 [Plugin Development](https://wxcount.github.io/kailash/plugin-deve
 |---|---|---|
 | `400 wxcount.validation.failed` | spec 缺必填字段 / 值非法（`timeoutSeconds` 没传、`callerApp`/`callerRun` 超 64 字符） | 对照 `describe_category` 的字段清单核一遍；消息里点名了被拒的字段 |
 | `400 kailash.invalid_argument` | 边界检查失败（TTL 传 0 / 负数 / 超上限） | 改值；上限 = `kailash.slot.max-timeout`（默认 1h） |
-| `400 SLOT-1008 CATEGORY_DISABLED` | category 存在但被禁用（demo/mysql/chrome 出盒即禁） | ROOT 用户 enable 它（`POST /api/categories/{cat}/enable`）——不在 MCP 职责内 |
+| `400 SLOT-1008 CATEGORY_DISABLED` | category 存在但被禁用（插件缺省一律 disabled；参考栈起栈即全量启用） | ROOT 用户 enable 它（`POST /api/categories/{cat}/enable`）——不在 MCP 职责内 |
 | `409 SLOT-1002` | 不会自愈的状态冲突（例如带着活跃 slot 去 disable） | 解决冲突；别无脑重试 |
 | `409 SLOT-1017 SLOT_TRANSITIONAL` | slot 上有另一个操作在飞（allocating/provisioning/releasing/...） | 退避后重试同一个请求——它会自愈 |
+| `409 SLOT-1021` | acquire-with-snapshot 在快照归属侧找不到可用实例 | 宁拒不换台；查实例健康或放宽来源 slot 的约束 |
+| `409 SLOT-1022` | 放置冲突（租户站点耗尽 / 凭证组钉住的实例不可用 / 配额耗尽） | 响应 `message` 写明了具体原因——先读它再重试 |
 | `503 SLOT-1010 NO_AVAILABLE_INSTANCE` | 没有健康的已注册实例（含所求版本） | `GET /api/categories/{cat}/instances`；DOWN 的实例靠探测恢复，地址/凭证变了的要重新注册（PUT 即 upsert） |
 | `503 SLOT-1015 NO_CAPACITY` | 有健康实例但全满了 | 释放泄露的 slot，或注册更多实例 |
 | 几分钟前还好用的 slot 现在 `404` | 它的 TTL 到期被 sweeper 回收了（或有人释放了） | 按真实需要定 `timeoutSeconds`；用完主动释放 |
 | Chrome relay 上 `410 SLOT-1016` | relay 背后的 slot 过期了 | 同上——重新 acquire |
 | release 报 `403` | slot 属于别人（归属隔离） | 让 owner 自己释放，或找 ROOT |
 | `501 SLOT-1020` | 该 category 故意不支持这个操作（如 chrome 快照） | 设计如此——不是 bug |
+| `501 SLOT-1023` | 该 category 不支持日志探测（如 chrome slot） | 设计如此——不是 bug |
 
 ### MCP 连通性
 
@@ -302,8 +305,8 @@ acquire 的 slot**。release 默认 force-drop，连底层资源一起 deprovisi
 
 ## 文档与参考
 
-- **官方 docs site（English + 简体中文）**：https://wxcount.github.io/kailash/ —— 快速开始、概念、每个
-  category 一个页面、clients、指南（JUnit IT / pytest fixtures / 凭证组 / seed 与快照 / chrome 隧道）、
+- **官方 docs site（English + 简体中文）**：https://qiangyt.github.io/kailash/ —— 快速开始、概念、每个
+  category 一个页面、clients、指南（JUnit IT / pytest fixtures / 凭证组 / seed 与快照 / chrome 隧道 / Web UI）、
   运维管理、插件开发、API 参考，以及一个按症状组织的 FAQ。本 skill 与 docs site 冲突时，以 docs site
   为准。
 - **`describe_category` 是永不漂移的单资源文档**——由每个插件的自我描述生成，优先于任何背下来的字段

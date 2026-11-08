@@ -51,13 +51,13 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
   "channelPrefix": "kg_a1b2c3d4",
   "status": "ALLOCATED",
-  "expiresAt": "2026-01-01T12:10:00Z"
+  "expiresAt": "2027-01-01T12:10:00Z"
 }
 ```
 
 `spec` 对象是以 `category` 为鉴别键的多态结构——各 category 的字段见 [Categories 章](../categories/redis.zh.md)；acquire 的完整生命周期（seed、快照、过渡态）见[第一个 slot](../getting-started/first-slot.zh.md) 和 [slot 与生命周期](../concepts/slots-lifecycle.zh.md)。本例没带内联 seed，所以 slot 停在 `ALLOCATED`；内联一个 `seed` 对象则同一次调用直达 `PROVISIONED`。
 
-**release**——`DELETE /api/slots/{slotId}?forceDrop=true`。`forceDrop=true`（也是服务端省略该参数时的缺省值）会把底层资源连同 slot 行一起清掉：
+**release**——`DELETE /api/slots/{slotId}?forceDrop=true`。`forceDrop=true`（也是服务端省略该参数时的缺省值）会把底层资源连同 slot 记录一起清掉：
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
@@ -68,7 +68,7 @@ curl -sS -u <user>:<password> -X DELETE \
 
 client 就是从服务端自己的 OpenAPI 文档生成的。从在跑实例拿：
 
-- **从在跑实例拿**——`GET /v3/api-docs`。该端点不在认证 filter 的拦截范围（filter 只拦 `/api/*`），不需要凭证；文档覆盖该实例上注册的全部 category——第一方第三方都在，disabled 的也在：
+- `GET /v3/api-docs`——该端点不需要凭证；文档覆盖该实例上注册的全部 category——第一方第三方都在，disabled 的也在：
 
   ```bash
   curl -sS http://<your-host>:18080/v3/api-docs -o kailash-api.json

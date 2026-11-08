@@ -205,11 +205,6 @@ class MysqlSlotDriverTest {
   }
 
   @Test
-  void acquire_rejectsNonMysqlSpec() {
-
-  }
-
-  @Test
   void acquire_existingGroupPasswordMismatch_throwsBadRequest() {
     Slot slot1 = newSlot(SLOT_ID, "placeholder");
     MysqlSlotSpec spec1 = new MysqlSlotSpec("it_x", null, null);

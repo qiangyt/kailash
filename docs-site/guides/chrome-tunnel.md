@@ -6,7 +6,7 @@ tags: [guide]
 
 This page explains how a `chrome` slot reaches services running on **your**
 machine — the mechanism behind the spec's `proxyPort` field. The chrome
-category itself (acquire, the CDP relay, connecting) is documented in
+category itself (acquire, the CDP (Chrome DevTools Protocol) relay, connecting) is documented in
 [Chrome](../categories/chrome.md); this page is the tunnel end-to-end.
 
 ## The problem

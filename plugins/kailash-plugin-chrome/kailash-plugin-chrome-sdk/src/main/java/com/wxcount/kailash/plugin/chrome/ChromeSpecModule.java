@@ -54,8 +54,8 @@ public class ChromeSpecModule implements SpecModule {
   public String usage() {
     return """
         Acquire example: {"spec": {"category": "chrome", "timeoutSeconds": 900, "callerApp": "my-suite", "callerRun": "run-1"}}
-        Returns: credentials = null (CDP has no credential semantics); the deliverable is endpoint = <kailash-base>/api/slots/{slotId}/cdp - connect to CDP through the relay with a Bearer token (?token= query channel).
+        Returns: credentials = null (CDP has no credential semantics); the deliverable is endpoint = <kailash-base>/api/slots/{slotId}/cdp - connect to CDP through the relay with a Bearer token (Authorization header, or ?token= query as fallback).
         Usage: point a CDP client (e.g. agent-browser/playwright) at the relay address given by endpoint.
-        Notes: proxyPort optional - when set, this context reaches the network through the tunnel socks5 proxy; precreateResource not applicable (the context is created on acquire; true/false neither errors nor changes behavior); no seed.""";
+        Notes: proxyPort optional - when set, this context reaches the network through the tunnel socks5 proxy; precreateResource/version/requestedCredentials not applicable (any non-null value -> 400; the context is created on acquire); no seed.""";
   }
 }

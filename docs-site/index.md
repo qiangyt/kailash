@@ -32,7 +32,7 @@ Nine resource types out of the box, each with its own page under
 | [MinIO](categories/minio.md) | Exactly one bucket on a shared instance, guarded by credential-group keys. |
 | [MySQL](categories/mysql.md) | A private database on a shared instance, with its own user; versions 8.4 and 9.x. |
 | [RabbitMQ](categories/rabbitmq.md) | A private vhost on a shared instance, with a group AMQP account. |
-| [Chrome](categories/chrome.md) | A browser context on a shared headless Chrome, driven over CDP. |
+| [Chrome](categories/chrome.md) | A browser context on a shared headless Chrome, driven over CDP (Chrome DevTools Protocol). |
 | [Demo](categories/demo.md) | An in-memory toy slot — zero containers — for trying the API and learning the lifecycle. |
 
 New resource types are plugins: a category is one Maven module implementing

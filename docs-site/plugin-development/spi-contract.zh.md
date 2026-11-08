@@ -5,7 +5,7 @@ tags: [plugin-dev]
 # SPI 契约 { #spi-contract }
 
 你的两个 jar 要实现的契约，逐方法讲清：sdk jar 里的 `SpecModule`
-报到单与翻译器、driver jar 里的 `SlotDriver`、以及消费注册实例的约定。模块布局见
+报到单（sdk jar 里声明 spec 类与翻译入口的注册文件，经 ServiceLoader 发现）与翻译器、driver jar 里的 `SlotDriver`、以及消费注册实例的约定。模块布局见
 [插件解剖](anatomy.zh.md)；jar 的治理与加载见 [打包与挂载](packaging-loading.zh.md)。
 
 两个 SPI 面、两条发现通道——刻意不同：
@@ -25,7 +25,7 @@ engine 从不把消费方原始 spec 直接交给 driver。它把每个操作拆
   字段只装壳参数（`precreateResource`/`requestedCredentials`/`version`/category 专属选项）——不存在能装
   SQL、JSON 文档等消费方内容的字段。
 - `SeedRequest` + `SeedPayload` = **slot 凭证 + 消费方内容**——阶段二工作用：`provision(SeedRequest, SeedPayload)`
-  与 `restoreSameNamespace(SeedRequest, ref)`。没有 admin 凭证、没有 `InstanceHandle`。
+  与 `restoreSameNamespace(SeedRequest, ref)`。内容以 slot 凭证执行。请求里另带 `instance`——engine 回填的完整实例句柄；它是给「代消费方装集群全局对象」的 driver 用的（如 Elasticsearch 的 index template，经 admin 通道代装）。没有这类步骤的 driver 不得触碰它。
 
 命名规则：方法收 `ShellRequest` 就是以实例 admin 身份执行；收 `SeedRequest` 就是以 slot
 自己的用户身份执行。
@@ -61,7 +61,7 @@ public class YourSeedSpec extends SeedSpec {   //（defaultImpl 对齐）
 - `precreateResource`——三态（`null` = driver 缺省，`true`/`false` = 消费方覆盖）；只有可物化主资源的 driver 有意义。
 - `version`——期望的资源版本，按 `supportedVersions()` 校验并作放置过滤
   （[版本](#capability-declarations)）。
-- `timeoutSeconds`（必填）、`callerApp`、`callerRun`——engine 层元数据；driver 里永远不读它们。
+- `timeoutSeconds`（必填）、`callerApp`、`callerRun`——消费方必填的审计元数据；driver 里永远不读它们。
 - `seed()`——seed 子规格；`null` 表示该 category 无 seed。
 
 ## `SpecModule` 报到单 { #the-specmodule-report }
@@ -153,7 +153,7 @@ public class YourSlotDriver implements SlotDriver {
 }
 ```
 
-这就是全部契约面：20 个方法，**无 default**。SPI
+这就是全部契约面：19 个方法，**无 default**。SPI
 全抽象——「本 category 无此步」用带注释的显式空方法体声明，不再有静默继承的
 no-op。逐方法见下。
 
@@ -163,7 +163,7 @@ no-op。逐方法见下。
   （[对账](packaging-loading.zh.md#startup-reconciliation)）。
 - **`maxCapacity()`** 是每台实例注册时申报 `capacity` 的天花板（`1 ≤ capacity ≤ maxCapacity()`，engine
   校验）。不同实例可申报不同值（pg-1 报 50、pg-2 报 20），放置按各自行内申报值计数。第一方 driver
-  把它做成插件属性（env `KAILASH_PLUGIN_<CAT>_MAX_CAPACITY`，缺省 = 原硬编码值）；redis 恒为 16（数据库数）。
+  把它做成插件属性（env `KAILASH_PLUGIN_<CAT>_MAX_CAPACITY`，缺省 = 原硬编码值）；redis 恒为 16（数据库数）、demo 恒为 1——两者都不可配。
 
 ### `acquire(ShellRequest)`——建壳 { #acquire-shellrequest-create-the-shell }
 
@@ -224,7 +224,7 @@ AcquireResult acquireWithSnapshot(ShellRequest req, SeedPayload payload, String 
 ### `deprovision(ShellRequest)`——拆除，必须幂等 { #deprovision-shellrequest-teardown-must-be-idempotent }
 
 release、超时回收、sweeper 对账、provision 失败清理都会调用。清掉 slot 占用的东西：多数 category
-删资源本体（schema/database/index/bucket/tenant/browser context）；位化 category 只清数据、资源位留待复用（redis
+删资源本体（schema/database/index/bucket/tenant/browser context）；位化（资源按编号位分配、位可复用）category 只清数据、资源位留待复用（redis
 `FLUSHDB`）。
 
 **幂等契约**：对已拆除/从未创建的资源重复调用必须成功返回（no-op）——engine 的失败重试与 sweeper 对账循环会对卡死在
@@ -315,21 +315,22 @@ driver 侧约定：
    从 slot 绑定实例解析出的全量 `InstanceHandle`
    （name/category/version/endpoint/managementUrl/**adminCredentials**/attributes）。用 `endpoint` +
    `adminCredentials` 建客户端；句柄只存在于 server 进程内、永不进对外报文。
-2. **`slot.instance()` 是脱敏描述，不是连接目标。** `InstanceDescriptor` 八个字段
-   （name/category/version/endpoint/managementUrl/healthy/activeSlots/capacity），
+2. **`slot.instance()` 是脱敏描述，不是连接目标。** `InstanceDescriptor` 十二个字段
+   （name/category/version/endpoint/managementUrl/healthy/activeSlots/capacity，加只读归属四字段
+   origin/agentId/tenantId/site），
    **无凭证**——只用于取名字和展示。slot 出口视图里 `healthy` 是固定占位 `true`、`activeSlots`
-   固定 `0`；实时值归 instances 列表端点。
+   固定 `0`、归属四字段为 `null`；实时值归 instances 列表端点。
 3. **slot 级探测经 `InstanceCatalog` 解析。** `probeHealth(Slot)` 与 `probeStats(Slot)` 收到的是脱敏
    `Slot`，要自己解析真实句柄：`catalog.require(category, slot.instance().name())`。`InstanceCatalog` bean 由
-   engine 提供——在你的 auto-configuration 里注入。**no fallback**：实例未注册（注册被删）时 `require` 抛
+   engine 提供——在你的 auto-configuration 里注入。**不静默兜底**：实例未注册（注册被删）时 `require` 抛
    `IllegalStateException`，engine 把 slot 置 `FAILED` 供人工重试，不静默跳过。`find` 是 `Optional`
    形态；`list(category)` 枚举某 category 全部注册（「按唯一实例解析管理面」类场景用，如 hatchet 管理端点）。
 4. **凭证组是三维键空间。** `CredentialGroupStore` 的键是 `(category, instanceName, username)`
    三列——同组名在不同实例上是**不同**组。要 per-instance 构造 registry：`new
    CredentialGroupRegistry(category, instanceName, store)`（store 生产注入 engine 的生产实现，
-   UT 传 `InMemoryCredentialGroupStore`）。不要建单例 registry——组亲和放置按三维键查询「组名当前在哪些实例」，单例会把跨实例组混在一起。`join`
-   创建或复用组凭证、`confirmJoin` 在 driver 真正建好账号后落章（两段式）、`leave` 计数归零移除、
-   `abandon` 回滚失败的创建。语义见
+   UT 传 `InMemoryCredentialGroupStore`）。不要建单例 registry——组亲和放置按三维键查询「组名当前在哪些实例」，单例会把跨实例组混在一起。`joinGroup`
+   创建或复用组凭证、`confirmJoin` 在 driver 真正建好账号后确认敲定（两段式）、`leaveGroup` 计数归零移除、
+   `abandonGroup` 回滚失败的创建。语义见
    [凭证组](../guides/credential-groups.zh.md)。
 5. **客户端缓存键用 `InstanceHandle` record 本身**，不要用实例名。record 全字段等值（紧凑构造器把 `attributes =
    null` 归一为空 map），全链路构造的句柄等值。同名重注册换 endpoint/凭证 → 新句柄 → 新键 → 缓存自动重建。若按名缓存，重注册后旧客户端继续被用——健康探测失真、存量 slot

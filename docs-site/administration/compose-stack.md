@@ -19,7 +19,7 @@ One Compose project, five groups of services:
 | --- | --- | --- |
 | `kailash` | core | The kailash control plane — REST API + embedded web UI |
 | `kailash-cdp-relay` | data plane | Standalone CDP relay on port 18081; enabled by default and healthy-gated before the stack is declared ready |
-| `kailash-agent` | data plane | BYOC data-plane agent on port 18082 (host) — behind the `byoc` profile, **not started by default**; for local bring-up and demos only |
+| `kailash-agent` | data plane | BYOC (bring-your-own-compute) data-plane agent on port 18082 (host) — behind the `byoc` profile, **not started by default**; for local bring-up and demos only |
 | `kailash-init` | core | One-shot container: seeds the client user, registers instances, verifies readiness, exits |
 | `pg-1` | slot resource | PostgreSQL |
 | `es-1` | slot resource | Elasticsearch |
@@ -70,9 +70,11 @@ are host-published except where noted:
 | 15432 | PostgreSQL |
 | 15433 | Hatchet's own meta PostgreSQL |
 | 16379 | Redis |
+| 19200 | Elasticsearch |
 | 19000 / 19001 | MinIO API / console |
 | 17077 / 18888 | Hatchet gRPC / REST |
 | 13306 / 13307 | MySQL 8.4 / 9.x |
+| 15672 / 19672 | RabbitMQ AMQP / management UI |
 
 `chrome-1` publishes **no** host port — it is reachable only inside the stack
 network. The tunnel client publishes none either: it dials out to the server's
@@ -96,7 +98,7 @@ for the first, and the second you create yourself.
 | `KAILASH_ROOT_PASSWORD` | ROOT account seed password (kailash refuses to start when it is missing OR shorter than 12 characters — the root account is the single highest-privilege account, so the floor is stricter than the 8 required for user-created accounts) |
 | `KAILASH_CDP_RELAY_AGENT_PASSWORD` | Password of the relay AGENT account. In local mode, `kailash-init` creates this account and the relay logs in with the same credentials, caching the token and logging in again after a 401; no manual token is needed. In external mode during this phase, additionally set `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` to an IAM ROOT service token |
 | `KAILASH_CLIENT_PASSWORD` | Password of the client user `kailash-init` seeds (`KAILASH_CLIENT_USER` overrides the default username) — use it for slot traffic and keep `root` for administration |
-| `MINIO_ROOT_PASSWORD` / `MYSQL_ROOT_PASSWORD` / `RABBITMQ_DEFAULT_PASSWORD` / `REDIS_ADMIN_PASSWORD` / `HATCHET_ADMIN_PASSWORD` | Infra admin credentials — the same values `kailash-init` registers as each instance's `adminCredentials`, so they must match the service configuration in `docker-compose.yml` |
+| `MINIO_ROOT_USER` / `RABBITMQ_DEFAULT_USER` / `MINIO_ROOT_PASSWORD` / `MYSQL_ROOT_PASSWORD` / `RABBITMQ_DEFAULT_PASSWORD` / `REDIS_ADMIN_PASSWORD` / `HATCHET_ADMIN_PASSWORD` | Infra admin usernames and credentials — the same values `kailash-init` registers as each instance's `adminCredentials`, so they must match the service configuration in `docker-compose.yml` |
 | `HATCHET_META_PG_PASSWORD` | Password of hatchet's own meta database |
 | `INFRA_HOST_ADDR` | The address consumers dial; registered verbatim in instance endpoints and used by the engine's health probes, so it must be reachable from both your machine and the stack's containers |
 
@@ -129,9 +131,7 @@ credentials locally, declares the instance inventory to the control plane on
 startup, executes slot driver operations delivered through the operation
 queue, and reports health by heartbeat. In a real BYOC deployment the agent
 runs **in your own environment** next to the resources it manages — it is not
-part of this stack. See the BYOC guide in the repository docs
-(`docs/51-BYOC-agent-部署指南.md`) for the full deployment, `agent.yml`
-reference and troubleshooting.
+part of this stack.
 
 The stack ships an agent service section behind the `byoc` profile purely for
 local bring-up and demos:

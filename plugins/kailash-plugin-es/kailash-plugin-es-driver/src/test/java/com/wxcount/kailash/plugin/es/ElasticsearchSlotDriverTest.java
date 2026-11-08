@@ -633,8 +633,8 @@ class ElasticsearchSlotDriverTest {
 
     List<String> consumerCreated =
         List.of(
-            "kg-" + DERIVED_HEX + "-tenant_guolian_knowledge",
-            "kg-" + DERIVED_HEX + "-tenant_guolian_archive");
+            "kg-" + DERIVED_HEX + "-tenant_yuncui_knowledge",
+            "kg-" + DERIVED_HEX + "-tenant_yuncui_archive");
     when(indicesClient.get(any(java.util.function.Function.class)))
         .thenAnswer(
             inv ->
@@ -749,7 +749,7 @@ class ElasticsearchSlotDriverTest {
                 GetIndexResponse.of(
                     b ->
                         b.indices(
-                                "kg-" + DERIVED_HEX + "-tenant_guolian_knowledge",
+                                "kg-" + DERIVED_HEX + "-tenant_yuncui_knowledge",
                                 IndexState.of(i -> i))
                             .indices("kg-99999999-rogue", IndexState.of(i -> i))));
     when(indicesClient.delete(any(java.util.function.Function.class)))
@@ -768,7 +768,7 @@ class ElasticsearchSlotDriverTest {
 
     driver.deprovision(shell(recoverySlot("kg-" + DERIVED_HEX + "-it_x")));
 
-    assertThat(deleted).contains("kg-" + DERIVED_HEX + "-tenant_guolian_knowledge");
+    assertThat(deleted).contains("kg-" + DERIVED_HEX + "-tenant_yuncui_knowledge");
     assertThat(deleted).doesNotContain("kg-99999999-rogue");
   }
 
@@ -880,14 +880,25 @@ class ElasticsearchSlotDriverTest {
             b ->
                 b.error(e -> e.type("index_not_found_exception").reason("no such index"))
                     .status(404));
+    List<String> deletedIndexes = new CopyOnWriteArrayList<>();
     doAnswer(
             invocation -> {
+              DeleteIndexRequest built =
+                  ((java.util.function.Function<
+                              DeleteIndexRequest.Builder,
+                              co.elastic.clients.util.ObjectBuilder<DeleteIndexRequest>>)
+                          invocation.getArgument(0))
+                      .apply(new DeleteIndexRequest.Builder())
+                      .build();
+              deletedIndexes.addAll(built.index());
               throw new ElasticsearchException("/test", errResp);
             })
         .when(indicesClient)
         .delete(any(java.util.function.Function.class));
 
     driver.deprovision(shell(slot));
+
+    assertThat(deletedIndexes).containsExactly("kg-" + DERIVED_HEX + "-it_x");
   }
 
   @Test

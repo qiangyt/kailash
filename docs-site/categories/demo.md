@@ -83,7 +83,7 @@ Response `200` (values abbreviated):
   "endpoint": "demo://in-memory",
   "credentials": null,
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
@@ -116,18 +116,20 @@ curl -sS -u <user>:<password> -X DELETE \
   one registered demo instance means exclusive-mode semantics). This switch
   exists so the engine's capacity control can be verified without any
   container.
-- **Disabled out of the box**: the bundled stack starts with demo disabled.
-  Enable it at deploy time (`kailash.plugin.demo.enabled=true`) or
+- **Disabled by default**: the product ships demo disabled
+  (`kailash.plugin.demo.enabled` defaults to `false`); the repository's
+  reference Compose stack explicitly enables it. For your own deployment,
+  enable it at deploy time (`kailash.plugin.demo.enabled=true`) or
   hot-switch it with `POST /api/categories/demo/enable` (ROOT — see
   [Auth & Ownership](../concepts/auth-ownership.md)); acquiring while
   disabled fails with `400 SLOT-1008` (`CATEGORY_DISABLED`).
 - **Snapshots are in-memory too**: snapshot deep-copies the slot's entries
-  into a driver-side map (ref `demo-snapshot-<slotId>`). Unlike the data
+  into a driver-side in-memory map. Unlike the data
   plugins, whose payloads are file-backed, demo snapshots **do not survive a
   kailash restart** — restoring a ref the driver no longer holds fails with
   `400` (`snapshot does not exist`). See [Snapshots](../concepts/snapshots.md)
   for the general model.
-- **Probes are trivially honest**: health is always `UP` (there is nothing to
+- **Probes are constant**: health is always `UP` (there is nothing to
   fail), logs return an empty page, and stats report the current entry count.
 - **Release clears the entries** — the in-memory shell is idempotent to
   clean, so TTL sweeping and `forceDrop` behave exactly like on a real

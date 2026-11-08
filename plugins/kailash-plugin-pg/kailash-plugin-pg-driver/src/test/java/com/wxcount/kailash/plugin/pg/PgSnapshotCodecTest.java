@@ -42,7 +42,7 @@ class PgSnapshotCodecTest {
 
   @Test
   void roundtrip_multilineCsvPreserved() {
-    String csv = "1\t\"line1\nline2\"\t\\N\n2\t简单中文\t\\\\path\n";
+    String csv = "1\t\"line1\nline2\"\t\\N\n2\ttexte-café\t\\\\path\n";
     PgSnapshot snap =
         new PgSnapshot("s", "kg_x", Map.of("t", csv), Map.of(), List.of("t"), "-- ddl");
     assertThat(PgSnapshotCodec.decode(PgSnapshotCodec.encode(snap)).tableDumps().get("t"))
@@ -90,7 +90,7 @@ class PgSnapshotCodecTest {
     assertThat(decoded.tableDumps()).containsEntry("t", "id,name\n1,alpha\n");
     assertThat(decoded.sequences()).containsEntry("s", new PgSequenceState(42L, true));
     assertThat(decoded.insertOrder()).containsExactly("t");
-    assertThat(decoded.schemaDdl()).as("旧格式无 schemaDdl").isNull();
+    assertThat(decoded.schemaDdl()).as("legacy format has no schemaDdl").isNull();
     assertThat(decoded.cycleBatches()).isNull();
   }
 

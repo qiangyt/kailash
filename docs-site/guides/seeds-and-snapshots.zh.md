@@ -5,10 +5,10 @@ tags: [guide]
 # Seed 与快照
 
 本页是「让每次测试运行一次调用就拿到同一份预置数据」的实操流程：**灌一次种子、把灌好的
-slot 拍成快照、之后永远从快照 acquire**。背后的概念——可见性规则、DDL 载荷、快照为什么
+slot 拍成快照、之后永远从快照复制出新 slot**。背后的概念——可见性规则、DDL 载荷、快照为什么
 比源 slot 活得久——在[快照](../concepts/snapshots.zh.md)里；本页只讲怎么做。
 
-## 主线：seed → snapshot → 批量冲压 { #the-main-line-seed-snapshot-stamp-out }
+## 主线：seed → snapshot → 批量生成 { #the-main-line-seed-snapshot-stamp-out }
 
 **第 1 步——acquire 时内联 seed。** seed 随 spec 一起走，slot 落地就是灌好数据的
 `PROVISIONED`：
@@ -34,7 +34,7 @@ curl -sS -u <user>:<password> -X POST \
 ```
 
 ```json
-{ "snapshotId": "snap-k7Fj3KcYx0mQ9pL2wN8aB", "slotId": "slot-V1StGXR8-Z5jdHi6B-myT", "createdAt": "2026-01-01T12:10:00Z", "autoDeleteOnRelease": false }
+{ "snapshotId": "snap-k7Fj3KcYx0mQ9pL2wN8aB", "slotId": "slot-V1StGXR8-Z5jdHi6B-myT", "createdAt": "2027-01-01T12:10:00Z", "autoDeleteOnRelease": false }
 ```
 
 **第 3 步——释放源 slot。** 带 `autoDeleteOnRelease: false` 建的快照是独立对象：release 不会级联，快照留在原地。
@@ -83,11 +83,11 @@ curl -sS -u <user>:<password> -X DELETE \
 `kailash.snapshot.max-total-bytes`（缺省 **20 GB**）。三个键都不设**不等于**不限——个数和全局字节的缺省值照样生效；要放开就显式配更大的值。配额只拒绝新快照，从不
 淘汰已有的。
 
-所以保洁纪律归你：把快照当容器镜像 tag 对待——留几个冲压用的，其余删掉。
+所以保洁纪律归你：把快照当容器镜像 tag 对待——留几个做模板用的，其余删掉。
 
 ## 逐 category 说明 { #category-notes }
 
-除 `chrome` 外所有 category 都支持快照（浏览器 context 没有快照语义——设计如此）。
+除 `chrome` 外所有 category 都支持快照（浏览器 context 没有快照语义——设计如此）。一个例外限定：`hatchet` 支持快照与原地滚回，但**不支持**从快照批量开新 slot——acquire 带 hatchet 的 `snapshotId` 会按设计返回 `501 SLOT-1020`。
 `demo` 的快照存在 driver 内存里，kailash 重启即丢；数据面各家把载荷存在服务端，重启
 不丢。逐 category 细节见[资源类型](../categories/postgresql.zh.md)各页。
 

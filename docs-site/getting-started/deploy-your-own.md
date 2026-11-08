@@ -70,6 +70,7 @@ host-published except where noted:
 | 15432 | PostgreSQL |
 | 15433 | Hatchet's own meta PostgreSQL |
 | 16379 | Redis |
+| 19200 | Elasticsearch |
 | 19000 / 19001 | MinIO API / console |
 | 17077 / 18888 | Hatchet gRPC / REST |
 | 13306 / 13307 | MySQL 8.4 / 9.x |
@@ -107,8 +108,9 @@ Two behaviors worth knowing:
   stack the base is `http://kailash-cdp-relay:18081`; set
   `KAILASH_CHROME_PUBLIC_BASE_URL` to the host-and-port your consumers can
   actually dial (host port `18081` in the default port map).
-- The slot TTL cap defaults to 1h; the reference compose raises it via
-  `KAILASH_SLOT_MAX_TIMEOUT` in `docker-compose.yml`.
+- The slot TTL cap defaults to 1h; the reference compose explicitly pins it
+  to the same 1h via `KAILASH_SLOT_MAX_TIMEOUT` in `docker-compose.yml` —
+  change that value if you want a different cap.
 
 ## Backing up
 

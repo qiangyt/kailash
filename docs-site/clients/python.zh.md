@@ -49,11 +49,11 @@ finally:
 - `KailashClient(base_url, auth=(username, password))` 每请求带 HTTP Basic。
 - `client.login(username, password)` 用凭证换 Bearer token（服务端 TTL 12h）并用于后续请求；`client.logout()` 吊销并回落 Basic（构造时没给 Basic 凭证则清掉认证头）。
 
-完整模型——ROOT/USER 两级角色、slot ownership、external 认证模式——见[认证与归属](../concepts/auth-ownership.zh.md)。
+完整模型——ROOT/USER/AGENT 三级角色、slot ownership、external 认证模式——见[认证与归属](../concepts/auth-ownership.zh.md)。
 
 ## 错误与超时 { #errors-and-timeouts }
 
-服务端错误归一成 `status` / `message` / `message_key` 三件套：
+服务端错误归一成 `status` / `message` / `message_key` 三个字段：
 
 ```python
 from kailash_client import KailashApiError

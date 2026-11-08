@@ -32,6 +32,11 @@ plugin):
   <artifactId>spring-boot-starter-test</artifactId>
   <scope>test</scope>
 </dependency>
+<dependency>
+  <groupId>org.testcontainers</groupId>
+  <artifactId>testcontainers-junit-jupiter</artifactId>
+  <scope>test</scope>
+</dependency>
 ```
 
 `kailash-app` at test scope puts the engine on the test classpath, which makes
@@ -94,7 +99,8 @@ What the base class does for you:
 - **`enableAllCategories()`** (`@BeforeEach`) — flips every category to enabled
   so lifecycle tests don't fight the disabled-by-default baseline.
 - **`resetMetaDb()`** (`@AfterEach`) — clears the meta tables between tests
-  (slots, tokens, non-root users, audit events; the root user and instance
+  (slots, snapshots, enablement overrides, credential groups, tokens,
+  non-root users, audit events; the root user and instance
   registrations survive).
 - Meta DB is a real SQLite file with Flyway + JPA — the full persistence path
   runs, not an in-memory fake.
@@ -147,18 +153,18 @@ exercise placement, capacity, and health gating without any real infrastructure.
 ## Level 3: black-box e2e
 
 A black-box e2e suite is optional infrastructure for plugin authors (not part
-of the Maven build): every first-party plugin ships one that drives a
-containerized kailash stack over plain HTTP. Copy it when you want a
+of the Maven build): every first-party plugin except `hatchet` ships one that
+drives a containerized kailash stack over plain HTTP. Copy it when you want a
 deployment-shaped check on top of the ITs.
 
 ## Command cheat sheet
 
 ```bash
 # unit tests (driver + sdk modules)
-./mvnw test -pl kailash-plugin-yourcat/kailash-plugin-yourcat-driver,kailash-plugin-yourcat/kailash-plugin-yourcat-sdk
+./mvnw test -pl plugins/kailash-plugin-yourcat/kailash-plugin-yourcat-driver,plugins/kailash-plugin-yourcat/kailash-plugin-yourcat-sdk
 
 # integration tests (always test-compile first — failsafe does not recompile)
-./mvnw test-compile failsafe:integration-test -pl kailash-plugin-yourcat/kailash-plugin-yourcat-driver \
+./mvnw test-compile failsafe:integration-test -pl plugins/kailash-plugin-yourcat/kailash-plugin-yourcat-driver \
   -Dit.test=YourSlotLifecycleIT failsafe:verify
 ```
 

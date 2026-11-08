@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, NoReturn, cast
 
-GITHUB_REPO = "wxcount/kailash"
+GITHUB_REPO = "qiangyt/kailash"
 SKILL_NAME = "kailash"
 ASSET_RE = re.compile(r"^kailash-skill-(.+)\.zip$")
 

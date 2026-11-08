@@ -119,7 +119,7 @@ Listed credentials are redacted.
 | --- | --- | --- | --- |
 | `PUT` | `/api/categories/{category}/instances/{name}` | ROOT | Register an instance, or overwrite an existing registration with the same name (upsert). Returns the redacted descriptor; validation failures (unreachable endpoint, unsupported version) are 400. |
 | `DELETE` | `/api/categories/{category}/instances/{name}` | ROOT | Deregister. Unknown → 404; instance still has active slots or in-flight acquires → 409. |
-| `GET` | `/api/categories/{category}/instances` | any user | List the category's registered instances with live `healthy` and active-slot counts. **Multi-tenant scope**: a USER sees only own-tenant instances; ROOT and tenant-less AGENT accounts (platform infrastructure) see all; AGENT accounts with a tenant see their own tenant's. Each entry carries `origin` (`LOCAL` = control-plane direct, `AGENT` = BYOC data-plane agent), `agentId` (owning agent account; `null` for LOCAL), plus the read-only `tenantId`/`site` ownership fields. This list was unfiltered before multi-tenant placement; single-tenant deployments see no difference. |
+| `GET` | `/api/categories/{category}/instances` | any user | List the category's registered instances with live `healthy` and active-slot counts. **Multi-tenant scope**: a USER sees only own-tenant instances; ROOT and tenant-less AGENT accounts (platform infrastructure) see all; AGENT accounts with a tenant see their own tenant's. Each entry carries `origin` (`LOCAL` = control-plane direct, `AGENT` = BYOC (bring-your-own-compute) data-plane agent), `agentId` (owning agent account; `null` for LOCAL), plus the read-only `tenantId`/`site` ownership fields. This list was unfiltered before multi-tenant placement; single-tenant deployments see no difference. |
 
 ## Auth
 
@@ -134,7 +134,7 @@ requires the `Authorization` header and answers 401 without it.
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
-| `POST` | `/api/auth/login` | anonymous | Validate credentials and return a Bearer token. The token TTL defaults to 12h (`kailash.auth.token-ttl`). Rate-limited: 5 failed attempts per IP + username lock for 5 minutes, and failures on the Basic channel count into the same window. In external auth mode this endpoint answers 501 (`AUTH-1011`) — tokens come from your IAM. |
+| `POST` | `/api/auth/login` | anonymous | Validate credentials and return a Bearer token. The token TTL defaults to 12h (`kailash.auth.token-ttl`). Rate-limited: 5 failed attempts lock that IP + username pair for 5 minutes, and failures on the Basic channel count into the same window. In external auth mode this endpoint answers 501 (`AUTH-1011`) — tokens come from your IAM. |
 | `POST` | `/api/auth/logout` | authenticated | Revoke the Bearer token used for this request (idempotent). Calling it over Basic → 400. |
 
 ## Data-plane internal endpoints
@@ -260,6 +260,7 @@ Treat `409 SLOT-1017` (transitional) as retry-later, and everything else in the
 | `SLOT-1020` | 501 | This category does not support snapshot template distribution (`acquire` with `snapshotId`) — Chrome and Hatchet declare it unsupported by design; all other categories support it. |
 | `SLOT-1021` | 409 | Snapshot placement has no candidate on the owning side — acquire-with-snapshot refuses rather than re-homing across owners. |
 | `SLOT-1022` | 409 | Placement conflict — the placement pipeline refuses (tenant sites exhausted with provider fallback disabled / credential-group pinned instance unavailable / provider-pool quota exhausted / provider snapshot with fallback disabled). The response `message` is the verbatim diagnostic sentence (instance name, tenant, quota numbers), not an i18n summary: consume it as `messageKey` + `message` together — the `messageKey` is stable for localization, the `message` names the concrete cause. |
+| `SLOT-1023` | 501 | The category does not support the logs probe (e.g. chrome — browser contexts carry no log semantics; the driver's design-unsupported answer, translated like SLOT-1020). |
 
 **Auth (`AUTH-…`)**
 
@@ -288,6 +289,14 @@ Treat `409 SLOT-1017` (transitional) as retry-later, and everything else in the
 | `KAILASH-4003` | 503 | Service unavailable — e.g. the external user directory is unreachable. |
 | `KAILASH-4004` | 500 | Internal error. |
 | `KAILASH-4005` | 409 | Tenant id already registered (`POST /api/tenants` on an existing id). |
+
+**Data-plane agent (`AGENT-…`)** — returned by the internal endpoints above
+(`## Data-plane internal endpoints`), consumed by the `kailash-agent` process:
+
+| Code | HTTP | Meaning |
+| --- | --- | --- |
+| `AGENT-1001` | 503 | Operation result was not reported in time — the operation timed out server-side. |
+| `AGENT-1002` | 409 | Operation result already claimed — a repeat report that is no longer the first. |
 
 ## The OpenAPI spec
 

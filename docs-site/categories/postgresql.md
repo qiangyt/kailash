@@ -5,7 +5,7 @@ tags: [category]
 # PostgreSQL
 
 A `postgresql` slot is a private schema on a shared PostgreSQL instance, with
-its own database role: acquire returns a schema named `kg_<8hex>_<suffix>`,
+its own database role: acquire returns a schema named `kg_<8hex>_<suffix>` (the `<8hex>` part is 8 random hexadecimal characters, derived by kailash),
 plus a per-slot role that owns it. This page is the reference for the
 category — spec fields, seed shape, what the acquire response carries, and
 the behaviors specific to this plugin. The full lifecycle walk-through uses
@@ -91,7 +91,7 @@ Response `200` (values abbreviated):
   "endpoint": "jdbc:postgresql://<your-host>:15432/kailash",
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 

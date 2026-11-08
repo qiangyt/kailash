@@ -38,14 +38,12 @@ class {{classname}}:
 {{#vendorExtensions.x-kailash-stream-response}}
         if not 200 <= response_data.status <= 299:
             response_data.read()
-            # 非 2xx：读全量错误体走统一 ApiException 映射（response_deserialize 的 finally 子句抛出）
+
             self.api_client.response_deserialize(
                 response_data=response_data,
                 response_types_map=_response_types_map,
             )
-        # 流式响应（x-kailash-stream-response，spec format: byte）：不预读响应体，分块迭代底层
-        # urllib3 HTTPResponse（64 KiB/块）。消费方逐块处理（NDJSON 逐行），迭代耗尽自动释放连接；
-        # 提前放弃消费时应对底层响应调用 close()。
+
         return response_data.response.stream(65536)
 {{/vendorExtensions.x-kailash-stream-response}}
 {{^vendorExtensions.x-kailash-stream-response}}
@@ -118,12 +116,11 @@ class {{classname}}:
         ] = {}
         _body_params: Optional[bytes] = None
 
-        # process the path parameters
 {{#pathParams}}
         if {{paramName}} is not None:
             _path_params['{{baseName}}'] = {{paramName}}{{#isEnumRef}}.value{{/isEnumRef}}
 {{/pathParams}}
-        # process the query parameters
+
 {{#queryParams}}
         if {{paramName}} is not None:
             {{#isDateTime}}
@@ -156,12 +153,12 @@ class {{classname}}:
             _query_params.append(('{{baseName}}', {{paramName}}{{#isEnumRef}}.value{{/isEnumRef}}))
             {{/isDate}}{{/isDateTime}}
 {{/queryParams}}
-        # process the header parameters
+
 {{#headerParams}}
         if {{paramName}} is not None:
             _header_params['{{baseName}}'] = {{paramName}}
 {{/headerParams}}
-        # process the form parameters
+
 {{#formParams}}
         if {{paramName}} is not None:
             {{#isFile}}
@@ -171,16 +168,16 @@ class {{classname}}:
             _form_params.append(('{{{baseName}}}', {{paramName}}))
             {{/isFile}}
 {{/formParams}}
-        # process the body parameter
+
 {{#bodyParam}}
         if {{paramName}} is not None:
             {{#isBinary}}
-            # convert to byte array if the input is a file name (str)
+
             if isinstance({{paramName}}, str):
                 with open({{paramName}}, "rb") as _fp:
                     _body_params = _fp.read()
             elif isinstance({{paramName}}, tuple):
-                # drop the filename from the tuple
+
                 _body_params = {{paramName}}[1]
             else:
                 _body_params = {{paramName}}
@@ -192,17 +189,17 @@ class {{classname}}:
 
         {{#constantParams}}
         {{#isQueryParam}}
-        # Set client side default value of Query Param "{{baseName}}".
+
         _query_params.append(('{{baseName}}', {{#_enum}}'{{{.}}}'{{/_enum}}))
         {{/isQueryParam}}
         {{#isHeaderParam}}
-        # Set client side default value of Header Param "{{baseName}}".
+
         _header_params['{{baseName}}'] = {{#_enum}}'{{{.}}}'{{/_enum}}
         {{/isHeaderParam}}
         {{/constantParams}}
 
         {{#hasProduces}}
-        # set the HTTP header `Accept`
+
         if 'Accept' not in _header_params:
             _header_params['Accept'] = self.api_client.select_header_accept(
                 [{{#produces}}
@@ -212,7 +209,7 @@ class {{classname}}:
         {{/hasProduces}}
 
         {{#hasConsumes}}
-        # set the HTTP header `Content-Type`
+
         if _content_type:
             _header_params['Content-Type'] = _content_type
         else:
@@ -227,7 +224,6 @@ class {{classname}}:
                 _header_params['Content-Type'] = _default_content_type
         {{/hasConsumes}}
 
-        # authentication setting
         _auth_settings: List[str] = [{{#authMethods}}
             '{{name}}'{{^-last}}, {{/-last}}{{/authMethods}}
         ]

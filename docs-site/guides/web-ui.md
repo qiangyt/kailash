@@ -52,8 +52,8 @@ per row, and pagination. Per-row actions, left to right:
 
 **+ Acquire Slot** opens a form that mirrors the acquire API: `callerApp` and
 `callerRun` (required audit attribution), the category (only enabled ones are
-offered), the category-specific fields (e.g. PostgreSQL's `schemaSuffix`,
-Elasticsearch's `indexSuffix`/`indexConfig`), `timeoutSeconds` (1–3600
+offered, and `demo` is excluded), the category-specific fields (e.g. PostgreSQL's `schemaSuffix`,
+Elasticsearch's `indexSuffix`/`indexConfig`/`templates`), `timeoutSeconds` (1–3600
 seconds), and the advanced fields — `precreateResource`, `version`,
 `requestedCredentials` and an inline JSON `seed`. Validation happens inline
 (required fields, JSON well-formedness) before the request is sent.

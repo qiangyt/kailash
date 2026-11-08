@@ -4,7 +4,7 @@ tags: [category]
 
 # PostgreSQL
 
-`postgresql` slot = 共享 PostgreSQL 实例上的一个私有 schema，配一个专属数据库角色：acquire 返回名为 `kg_<8hex>_<后缀>` 的 schema，加上一个拥有它的 slot 专属角色。本页是该 category 的手册——spec 字段、seed 形态、acquire 响应里有什么、以及本插件特有的行为。完整的生命周期走一遍用的是这个 category，见[第一个 slot](../getting-started/first-slot.zh.md)。
+`postgresql` slot = 共享 PostgreSQL 实例上的一个私有 schema，配一个专属数据库角色：acquire 返回名为 `kg_<8hex>_<后缀>` 的 schema（其中 `<8hex>` 是 kailash 随机派生的 8 个十六进制字符），加上一个拥有它的 slot 专属角色。本页是该 category 的手册——spec 字段、seed 形态、acquire 响应里有什么、以及本插件特有的行为。完整的生命周期走一遍用的是这个 category，见[第一个 slot](../getting-started/first-slot.zh.md)。
 
 ## spec 字段
 
@@ -68,7 +68,7 @@ JSON
   "endpoint": "jdbc:postgresql://<your-host>:15432/kailash",
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 

@@ -71,7 +71,7 @@ All `/api/*` endpoints require authentication (Basic or Bearer):
   `await client.logout()` revokes it and falls back to Basic (or clears the
   header if no Basic credentials were given).
 
-The full model — ROOT/USER roles, slot ownership, the external auth mode — is
+The full model — ROOT/USER/AGENT roles, slot ownership, the external auth mode — is
 in [Auth & Ownership](../concepts/auth-ownership.md).
 
 ## Errors and timeouts

@@ -58,11 +58,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `KailashClient::new(base_url, Some((username, password)))` 每请求带 HTTP Basic。
 - `client.login(username, password).await?` 用凭证换 Bearer token（服务端 TTL 12h）并用于后续请求；`client.logout().await?` 吊销并回落 Basic（构造时没给 Basic 凭证则清掉认证头）。
 
-完整模型——ROOT/USER 两级角色、slot ownership、external 认证模式——见[认证与归属](../concepts/auth-ownership.zh.md)。
+完整模型——ROOT/USER/AGENT 三级角色、slot ownership、external 认证模式——见[认证与归属](../concepts/auth-ownership.zh.md)。
 
 ## 错误与超时 { #errors-and-timeouts }
 
-服务端错误归一成 `status` / `message` / `message_key` 三件套；网络层失败（reqwest/serde/io）返回 `None`，归调用方处理：
+服务端错误归一成 `status` / `message` / `message_key` 三个字段；网络层失败（reqwest/serde/io）返回 `None`，归调用方处理：
 
 ```rust
 use kailash_client::KailashApiError;

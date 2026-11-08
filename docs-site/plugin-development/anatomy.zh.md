@@ -26,7 +26,7 @@ kailash 的插件是**同进程 jar 插件**——第三方插件 jar 挂载到�
 ```text
 your-plugin/                              # 聚合 pom（packaging=pom，不产 jar）
 ├── pom.xml                               # modules = sdk + driver
-├── your-plugin-sdk/                      # 契约 jar：DTO + SpecModule 报到单
+├── your-plugin-sdk/                      # 契约 jar：DTO + SpecModule 报到单（sdk jar 里声明 spec 类与翻译入口的注册文件，经 ServiceLoader 发现）
 │   └── src/main/
 │       ├── java/.../YourSlotSpec.java        # @JsonTypeName("yourcat") extends SlotSpec
 │       ├── java/.../YourSeedSpec.java        # @JsonTypeName("yourcat") extends SeedSpec
@@ -70,7 +70,7 @@ engine 只经两个通道发现你的插件，都是标准 Java / Spring 发现�
 （[启动对账](packaging-loading.zh.md#startup-reconciliation)）。两个文件齐全且一致，插件加载；不齐，server
 拒启动而非静默降级。
 
-第一方插件的同款双 jar 在构建期收进镜像（`/plugins-builtin`），打包栈无需运行期挂载。第三方走
+第一方插件的同款双 jar 在构建期收进镜像（`/plugins-builtin`），自带栈无需运行期挂载。第三方走
 `/plugins` 挂载——两个目录同在一条 classpath 上，engine 视角无差别。
 
 ## 包与命名约定 { #package-and-naming-conventions }
@@ -89,7 +89,7 @@ engine 只经两个通道发现你的插件，都是标准 Java / Spring 发现�
 ## 参考实现 { #reference-implementations }
 
 - **`kailash-plugin-demo`**——instanceless 最小模板：内存状态机、零容器、`requiresInstances()`
-  覆写 `false`、endpoint 自写。写新插件从它起步；同时兼任 engine 通用生命周期的零容器回归器
+  覆写 `false`、endpoint 自写。写新插件从它起步；同时兼任 engine 通用生命周期的零容器回归测试载体
   （[Demo](../categories/demo.zh.md)）。
 - **`kailash-plugin-pg` / `kailash-plugin-es`**——完整实例池范式：`InstanceHandle`
   为键的客户端缓存、凭证组、权限级隔离、`supportedVersions()` 与协议级健康探测

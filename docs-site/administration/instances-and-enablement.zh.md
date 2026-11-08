@@ -25,8 +25,8 @@ category 的热开关行为。池子的概念——健康探测、放置、多�
 
 - **退出码 0 = 全栈就绪。** 非零说明某个具体实例失败——用 `docker logs kailash-init`
   排查。
-- **配置没变时重复 `up` 不重跑 init**——已退出的一次性容器不会被重建。要重新注册（实例
-  换了地址、轮换了凭证），走一轮 `down` / `up`；注册是 upsert，覆盖旧行并重新探测。
+- **重复 `up` 会重跑 init**——init 各步全幂等，重跑安全且秒级完成；注册是 upsert，覆盖旧行并重新探测。走一轮
+  `down` / `up` 也行，与运维约定一致。
 - 注册/就绪逻辑装在 init 镜像里——要和 app 镜像一起升（见 [Compose 栈参考](compose-stack.zh.md)）。
 
 ## 外部实例：栈外的资源 { #external-instances-resources-outside-the-stack }
@@ -39,8 +39,6 @@ curl -sS -u root:<password> -X PUT \
   http://<your-host>:18080/api/categories/postgresql/instances/pg-remote-1 \
   -H 'Content-Type: application/json' \
   -d '{
-    "category": "postgresql",
-    "name": "pg-remote-1",
     "version": "18",
     "endpoint": "jdbc:postgresql://<your-host>:15432/kailash",
     "adminCredentials": {"username": "kailash", "password": "<password>"},
@@ -58,10 +56,10 @@ curl -sS -u root:<password> -X DELETE \
   直接拒（`400 SLOT-1012`），不会把坏实例停在池里。
 - 实例上还挂着活跃 slot 时拒绝注销（`409 SLOT-1013`）。
 - 每个实例申报的 `capacity` 受插件内建上限（`maxCapacity`：pg / es / mysql / rabbitmq /
-  chrome 缺省 **50**，hatchet **20**，minio **100**；可经
+  chrome 缺省 **50**，hatchet **20**，minio **100**——可经
   `KAILASH_PLUGIN_<PREFIX>_MAX_CAPACITY` 按插件配置——`<PREFIX>` 是插件的属性前缀，不总等于
   category 名：PostgreSQL 是 `PG`（`KAILASH_PLUGIN_PG_MAX_CAPACITY`），Elasticsearch 恰好
-  同名（`ELASTICSEARCH`））约束。申报超出会在注册时被
+  同名（`ELASTICSEARCH`）；redis 固定 16（数据库编号数，不可配），demo 固定 1）约束。申报超出会在注册时被
   `400 KAILASH-4001` 拒掉。
 
 ## category 启用开关：热切换 { #category-enablement-the-hot-switch }

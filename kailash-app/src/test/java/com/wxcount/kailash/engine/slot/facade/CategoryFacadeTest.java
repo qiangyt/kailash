@@ -88,7 +88,7 @@ class CategoryFacadeTest {
   }
 
   @Test
-  @DisplayName("getCategoryDetail: passes requester tenant scope（USER 可读，无 requireRoot）")
+  @DisplayName("getCategoryDetail: passes requester tenant scope (USER may read, no requireRoot)")
   void getCategoryDetail_delegates() {
     var expected =
         new com.wxcount.kailash.sdk.dto.CategoryDetail(

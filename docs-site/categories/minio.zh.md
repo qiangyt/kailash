@@ -12,8 +12,8 @@ tags: [category]
 
 | 字段 | 类型 | 必填 | 默认 | 含义 |
 | --- | --- | --- | --- | --- |
-| `bucket` | string | 是 | — | 桶名后缀；全桶名为 `kg-<组hex>-<bucket>`。构造即校验：只允许小写字母/数字/连字符，长度 1–51（`kg-<8hex>-` 前缀占掉 S3 63 字符上限里的 12 个），不以连字符开头/结尾。 |
-| `seed` | object | 否 | 空 | provision 时灌进本 slot 桶的对象，见下方 [seed 字段](#seed-fields)。 |
+| `bucket` | string | 是 | — | 桶名后缀；全桶名为 `kg-<组hex>-<bucket>`（`<组hex>` = 该凭证组随机派生的 8 个十六进制字符）。构造即校验：只允许小写字母/数字/连字符，长度 1–51（`kg-<8hex>-` 前缀占掉 S3 63 字符上限里的 12 个），不以连字符开头/结尾。 |
+| `seed` | object | 否 | `null` | provision 时灌进本 slot 桶的对象，见下方 [seed 字段](#seed-fields)。 |
 
 基类 spec 字段同样适用：`callerApp`、`callerRun`、`timeoutSeconds` 是所有 category 必填；可选的引擎级字段 `requestedCredentials`、`precreateResource`、`version` 的通用语义见 [spec 与凭证](../concepts/specs-credentials.zh.md)。这三个字段在 MinIO 下的具体行为：
 
@@ -79,7 +79,7 @@ JSON
   "endpoint": "http://<your-host>:19000",
   "credentials": { "username": "ku-a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 

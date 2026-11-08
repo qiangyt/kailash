@@ -15,7 +15,7 @@ tags: [administration]
 | --- | --- | --- |
 | `kailash` | 核心 | kailash 控制面——REST API + 内嵌管理 UI |
 | `kailash-cdp-relay` | 数据面 | 独立 CDP relay，端口 18081；默认启用，并通过健康检查后才算全栈就绪 |
-| `kailash-agent` | 数据面 | BYOC 数据面 agent，宿主端口 18082——挂 `byoc` profile，**默认不起**；只用于本机联调与演示 |
+| `kailash-agent` | 数据面 | BYOC（bring-your-own-compute，数据面跑在你自己的机器上）数据面 agent，宿主端口 18082——挂 `byoc` profile，**默认不起**；只用于本机联调与演示 |
 | `kailash-init` | 核心 | 一次性容器：建消费方用户、注册实例、就绪校验，跑完即退出 |
 | `pg-1` | slot 资源 | PostgreSQL |
 | `es-1` | slot 资源 | Elasticsearch |
@@ -27,7 +27,7 @@ tags: [administration]
 | `chrome-1` | slot 资源 | 无头 Chrome——**零宿主端口**，栈网络内直连 |
 | `hatchet-meta-pg` | 内部 infra | Hatchet 自己的 meta 数据库（引擎的，不是 kailash 的） |
 | `kailash-tunnel` | 隧道 | chisel server，承载 chrome slot 出口（仅控制口） |
-| `kailash-tunnel-client` | 隧道 | chisel client——凭证未配置时干净自跳过 |
+| `kailash-tunnel-client` | 隧道 | chisel client——凭证未配置时自动跳过、不报错 |
 
 几条值得知道的约定：
 
@@ -58,9 +58,11 @@ tags: [administration]
 | 15432 | PostgreSQL |
 | 15433 | Hatchet 自己的 meta PostgreSQL |
 | 16379 | Redis |
+| 19200 | Elasticsearch |
 | 19000 / 19001 | MinIO API / 控制台 |
 | 17077 / 18888 | Hatchet gRPC / REST |
 | 13306 / 13307 | MySQL 8.4 / 9.x |
+| 15672 / 19672 | RabbitMQ AMQP / 管理 UI |
 
 `chrome-1` **不发布**任何宿主端口——只在栈网络内可达。隧道 client 同样不发布端口：它往
 server 的回环控制口拨出，SOCKS 口由 client 反向注册在栈网络内。
@@ -80,7 +82,7 @@ server 的回环控制口拨出，SOCKS 口由 client 反向注册在栈网络�
 | `KAILASH_ROOT_PASSWORD` | ROOT 账号 seed 密码（缺了、或短于 12 字符，kailash 都拒绝启动——root 是单账号最高权，下限严于普通用户建号的 8） |
 | `KAILASH_CDP_RELAY_AGENT_PASSWORD` | relay 的 AGENT 账号密码。local 模式由 init 自动建号，relay 用同一账号密码 login 并缓存 token，401 后自动重 login，不需要手工准备 token；本阶段 external 模式还要把 `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` 配成 IAM 签发的 ROOT 服务 token |
 | `KAILASH_CLIENT_PASSWORD` | `kailash-init` 建的消费方用户的口令（`KAILASH_CLIENT_USER` 可覆盖缺省用户名）——slot 流量用它，`root` 留给管理面 |
-| `MINIO_ROOT_PASSWORD` / `MYSQL_ROOT_PASSWORD` / `RABBITMQ_DEFAULT_PASSWORD` / `REDIS_ADMIN_PASSWORD` / `HATCHET_ADMIN_PASSWORD` | infra 管理员凭证——`kailash-init` 用同一批值注册各实例的 `adminCredentials`，所以必须和 `docker-compose.yml` 里的服务配置一致 |
+| `MINIO_ROOT_USER` / `RABBITMQ_DEFAULT_USER` / `MINIO_ROOT_PASSWORD` / `MYSQL_ROOT_PASSWORD` / `RABBITMQ_DEFAULT_PASSWORD` / `REDIS_ADMIN_PASSWORD` / `HATCHET_ADMIN_PASSWORD` | infra 管理员用户名与凭证——`kailash-init` 用同一批值注册各实例的 `adminCredentials`，所以必须和 `docker-compose.yml` 里的服务配置一致 |
 | `HATCHET_META_PG_PASSWORD` | Hatchet 自己的 meta 数据库口令 |
 | `INFRA_HOST_ADDR` | 消费方拨号用的地址；原样注册进实例 endpoint，引擎健康探测也用同一地址，所以必须两边（你的机器和栈内容器）都可达 |
 
@@ -105,8 +107,7 @@ server 的回环控制口拨出，SOCKS 口由 client 反向注册在栈网络�
 
 `kailash-agent` 是 BYOC 数据面执行器：资源凭证只留在本地，启动时向控制面申报实例清单，
 经指令队列执行 slot 的 driver IO，并以心跳上报健康。真实 BYOC 部署中 agent 跑在**你自己的
-环境**里、紧挨它管的资源——不是本栈的一部分。完整部署步骤、`agent.yml` 字段参考与故障
-排查见仓内文档 `docs/51-BYOC-agent-部署指南.md`。
+环境**里、紧挨它管的资源——不是本栈的一部分。
 
 本栈为 `kailash-agent` 保留了挂 `byoc` profile 的服务段，只用于本机联调与演示：
 

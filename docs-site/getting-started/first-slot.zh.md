@@ -31,7 +31,7 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
   "endpoint": "jdbc:postgresql://<your-host>:15432/kailash",
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "ALLOCATED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
@@ -87,7 +87,7 @@ curl -sS -u <user>:<password> -X POST \
 响应 `200`：
 
 ```json
-{ "snapshotId": "snap-k7Fj3KcYx0mQ9pL2wN8aB", "slotId": "slot-V1StGXR8-Z5jdHi6B-myT", "createdAt": "2026-01-01T12:10:00Z", "autoDeleteOnRelease": false }
+{ "snapshotId": "snap-k7Fj3KcYx0mQ9pL2wN8aB", "slotId": "slot-V1StGXR8-Z5jdHi6B-myT", "createdAt": "2027-01-01T12:10:00Z", "autoDeleteOnRelease": false }
 ```
 
 PostgreSQL 快照把 schema 里的建表定义和行数据抓到服务端存储。`autoDeleteOnRelease: false` 让它成为独立的长期模板——源 slot 释放后它依然存在（本教程第 6 步就靠这一点）。（缺省是 `true`：不传旗标打的快照是随 release 消亡的基线，slot 释放时自动删除——适合做逐测重置基线，做不了模板。模板要显式 opt-in。）快照也严格私有——只有 owner（或 ROOT）能看到、能使用。

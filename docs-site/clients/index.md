@@ -1,3 +1,7 @@
+---
+tags: [client]
+---
+
 # Clients
 
 Kailash is one REST API; you never have to talk to it raw. Six language
@@ -181,14 +185,18 @@ with your server's address and `<user>` / `<password>` with your account.
 | Rust | `kailash-client` (cargo) | `KailashClient` | [Rust](rust.md) |
 
 The client version tracks the kailash release version — use the release that
-matches your server. Package coordinates above are the ones stated in each
-client's README; see those READMEs for where the current release is published.
+matches your server; every published client is released in lockstep with the
+server (the Go module is consumed from a repository checkout). Package
+coordinates above are the ones stated in each client's README; see those
+READMEs for where the current release is published.
 
 ## What every client shares
 
 - **Full codegen plus a facade**: apis, models and runtime are generated from
   the OpenAPI spec and checked in; the hand-written facade only assembles the
-  generated pieces and manages the `Authorization` header.
+  generated pieces and manages the `Authorization` header. (Java excepted: its
+  api classes are generated, but the DTOs are reused from `kailash-sdk`
+  instead of generated — see the Java page.)
 - **The same auth model**: pass username/password at construction for HTTP
   Basic on every request, or call `login()` to exchange them for a Bearer
   token (12h TTL on the server) and `logout()` to revoke it. Details in

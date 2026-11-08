@@ -16,9 +16,10 @@ generator: typed api services + models) plus a thin hand-written facade,
 go get github.com/qiangyt/kailash/clients/kailash-client-go
 ```
 
-Releases are Go module tags on the repository: this submodule is tagged as
-`clients/kailash-client-go/vX.Y.Z` (e.g. `clients/kailash-client-go/v0.2.1`), so you can pin a
-version with `go get github.com/qiangyt/kailash/clients/kailash-client-go@v0.2.1`.
+The repository publishes plain `vX.Y.Z` release tags; per-module Go tags of
+the form `clients/kailash-client-go/vX.Y.Z` are not published, so consume the
+module from a cloned checkout — e.g. a `replace` directive pinning a release
+tag — and match the checkout to your kailash server version.
 
 ## Quickstart
 

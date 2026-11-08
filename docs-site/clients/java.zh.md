@@ -80,12 +80,12 @@ static KailashSlotExtension kailash =
 所有 `/api/*` 端点都要认证（Basic 或 Bearer）：
 
 - `ApiClient.builder().basicAuth(username, password)` 每请求带 HTTP Basic。
-- `new AuthControllerApi(apiClient).login(new LoginRequest(username, password))` 换 Bearer token（服务端 TTL 12h）——用 `ApiClient.builder().bearerToken(token)` 应用；`logout(...)` 吊销。
+- `new AuthControllerApi(apiClient).login(new LoginRequest(username, password))` 换 Bearer token（服务端 TTL 12h）——用 `ApiClient.builder().bearerToken(token)` 应用；`logout()` 吊销。
 
-完整模型——ROOT/USER 两级角色、slot ownership、external 认证模式——见[认证与归属](../concepts/auth-ownership.zh.md)。
+完整模型——ROOT/USER/AGENT 三级角色、slot ownership、external 认证模式——见[认证与归属](../concepts/auth-ownership.zh.md)。
 
 ## 错误与超时 { #errors-and-timeouts }
 
-4xx/5xx 响应被映射成异常类型（`UnauthorizedException`、`ForbiddenException` 等），携带 `RemoteErrorCode`（code、messageKey、httpStatus）：catch `BaseException` 后读 `getErrorCode().messageKey()` 做分支或 i18n——与其他 client 归一出的 `status` / `message` / `messageKey` 三件套相同。
+4xx/5xx 响应被映射成异常类型（`UnauthorizedException`、`ForbiddenException` 等），携带 `RemoteErrorCode`（code、messageKey、httpStatus）：catch `BaseException` 后读 `getErrorCode().messageKey()` 做分支或 i18n——与其他 client 归一出的 `status` / `message` / `messageKey` 三个字段相同。
 
 client 不托管超时与重试；在传输层上设：`ApiClient.builder().timeout(...)`。

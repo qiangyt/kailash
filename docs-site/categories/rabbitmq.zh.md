@@ -4,7 +4,7 @@ tags: [category]
 
 # RabbitMQ
 
-`rabbitmq` slot = 共享 RabbitMQ 实例上的一个私有 vhost（virtual host），配一个凭证组共享的 AMQP 用户：acquire 建一个名为 `kg-<8hex>[-<后缀>]` 的 vhost，建（或复用）本 slot 所属组的用户，并给该用户在这个 vhost 上授满 `.*` 权限——除此之外没有任何权限。本页是该 category 的手册——spec 字段、seed 形态、acquire 响应里有什么、以及本插件特有的行为。
+`rabbitmq` slot = 共享 RabbitMQ 实例上的一个私有 vhost（virtual host），配一个凭证组共享的 AMQP 用户：acquire 建一个名为 `kg-<8hex>[-<后缀>]` 的 vhost（其中 `<8hex>` 是 kailash 随机派生的 8 个十六进制字符），建（或复用）本 slot 所属组的用户，并给该用户在这个 vhost 上授满 `.*` 权限——除此之外没有任何权限。本页是该 category 的手册——spec 字段、seed 形态、acquire 响应里有什么、以及本插件特有的行为。
 
 ## spec 字段
 
@@ -109,7 +109,7 @@ JSON
   "managementUrl": "http://<your-host>:19672",
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 

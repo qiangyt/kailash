@@ -59,7 +59,7 @@ The acquire response carries:
   `slot-V1StGXR8-Z5jdHi6B-myT` the username is
   `slot-slot-V1StGXR8-Z5jdHi6B-myT` (yes, doubled prefix). The password comes
   from Redis's own `ACL GENPASS`.
-- `channelPrefix` — a random `kg_<8hex>` prefix; pub/sub channels are
+- `channelPrefix` — a random `kg_<8hex>` prefix (the `<8hex>` part is 8 random hexadecimal characters, derived by kailash); pub/sub channels are
   restricted server-side to patterns derived from it (see [Notes](#notes)).
 - `status`, `expiresAt` — the usual slot bookkeeping.
 
@@ -98,7 +98,7 @@ Response `200` (values abbreviated):
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
   "channelPrefix": "kg_a1b2c3d4",
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 

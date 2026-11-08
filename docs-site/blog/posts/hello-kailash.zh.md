@@ -46,5 +46,5 @@ MySQL 库、RabbitMQ vhost 或无头 Chrome，各自带专属凭证和死期。�
 - **内链只链真实存在的页。** 改名或挪动页面时，连同指向它的链接一起改。
 
 勘误、补题、新指南都欢迎提 PR。站点地址：
-<https://wxcount.github.io/kailash/>——最快的入口是
+<https://qiangyt.github.io/kailash/>——最快的入口是
 [快速开始](../../getting-started/quickstart.zh.md)。

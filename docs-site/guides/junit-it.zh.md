@@ -55,7 +55,7 @@ class OrdersRepositoryIT {
 
 在你自己的 `@BeforeAll` 里用的访问器：`endpoint()`（集群 URL / JDBC URL）、
 `resourceName()`（schema / index / tenant 名）、`credentials()`（username+password，
-hatchet 是 token）、`managementUrl()`（仅 hatchet）、以及拿原始 DTO 的 `slot()`。
+hatchet 是 token）、`managementUrl()`（仅 hatchet）、以及拿底层 `KailashSlot` fixture 的 `slot()`（fixture 自己的 `slot()` 才返回原始 DTO）。
 其中 `endpoint()`、`credentials()`、`managementUrl()` 在 acquire 还没发生（一般是
 `beforeAll`）之前返回 `null`。
 
@@ -69,7 +69,7 @@ hatchet 是 token）、`managementUrl()`（仅 hatchet）、以及拿原始 DTO 
 
 值得知道的行为：
 
-- **失败是响的。** 服务端响应缺 `endpoint`/`snapshotId` 是 `AssertionError`；release
+- **失败会直接抛出来。** 服务端响应缺 `endpoint`/`snapshotId` 是 `AssertionError`；release
   失败会从 `afterAll` 抛出来。不会在背后吞掉或偷偷重试。
 - **`@Nested` 内部类共享外层 slot。** static `@RegisterExtension` 会被嵌套测试类继承，
   extension 只在最外层容器结束时才 release——内部类永远不会撞上一个关了一半的

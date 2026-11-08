@@ -41,7 +41,7 @@ curl -sS -u <user>:<password> -X POST \
 ```
 
 ```json
-{ "snapshotId": "snap-k7Fj3KcYx0mQ9pL2wN8aB", "slotId": "slot-V1StGXR8-Z5jdHi6B-myT", "createdAt": "2026-01-01T12:10:00Z", "autoDeleteOnRelease": false }
+{ "snapshotId": "snap-k7Fj3KcYx0mQ9pL2wN8aB", "slotId": "slot-V1StGXR8-Z5jdHi6B-myT", "createdAt": "2027-01-01T12:10:00Z", "autoDeleteOnRelease": false }
 ```
 
 **Step 3 — release the source slot.** Snapshots created with
@@ -106,7 +106,10 @@ tags — keep the few you stamp out from, delete the rest.
 ## Category notes
 
 Every category except `chrome` supports snapshots (a browser context has no
-snapshot semantics — by design). `demo` snapshots live in driver memory, so
+snapshot semantics — by design). One qualifier: `hatchet` supports snapshot
+and in-place rollback, but **not** stamping new slots from a snapshot —
+`acquire` with a hatchet `snapshotId` answers `501 SLOT-1020` by design. And
+`demo` snapshots live in driver memory, so
 they do not survive a kailash restart; the data-plane categories store their
 payloads server-side and do. Per-category details are on the
 [Categories](../categories/postgresql.md) pages.

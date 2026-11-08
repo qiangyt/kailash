@@ -12,8 +12,8 @@ Go client 面向「用代码驱动 kailash 的 Go 测试套件与工具」：模
 go get github.com/qiangyt/kailash/clients/kailash-client-go
 ```
 
-发版形态是仓上的 Go module tag：该子模块以 `clients/kailash-client-go/vX.Y.Z` 打 tag，钉版本用
-`go get github.com/qiangyt/kailash/clients/kailash-client-go@vX.Y.Z`。client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本。
+Go client 是 `clients/kailash-client-go` 下的嵌套 module。仓上发的是裸 `vX.Y.Z` tag；形如
+`clients/kailash-client-go/vX.Y.Z` 的子模块 tag 并未发布，所以要从克隆的 checkout 消费——例如用 `replace` 指令钉住某个 release tag——并让 checkout 版本与你服务器一致。
 
 ## 最小例子 { #minimal-example }
 
@@ -57,20 +57,20 @@ func main() {
 
 ## `KailashFacade` 门面 { #the-kailashfacade }
 
-`NewKailashClient(baseURL, username, password)` 返回的 `KailashFacade` 内嵌生成的 `*APIClient`，所以每个生成 api service 都可直达：`client.SlotControllerAPI`、`client.SnapshotControllerAPI`、`client.CategoryControllerAPI`、`client.InstanceControllerAPI`、`client.AuthControllerAPI`、`client.UserControllerAPI` 等。
+`NewKailashClient(baseURL, auth...)` 返回的 `KailashFacade`（凭证是可选变长参数） 内嵌生成的 `*APIClient`，所以每个生成 api service 都可直达：`client.SlotControllerAPI`、`client.SnapshotControllerAPI`、`client.CategoryControllerAPI`、`client.InstanceControllerAPI`、`client.AuthControllerAPI`、`client.UserControllerAPI` 等。
 
 ## 认证 { #authentication }
 
 所有 `/api/*` 端点都要认证（Basic 或 Bearer）：
 
-- `NewKailashClient(baseURL, username, password)` 每请求带 HTTP Basic。
+- `NewKailashClient(baseURL, auth...)` 每请求带 HTTP Basic。
 - `client.Login(ctx, username, password)` 用凭证换 Bearer token（服务端 TTL 12h）并用于后续请求；`client.Logout(ctx)` 吊销并回落 Basic（构造时没给 Basic 凭证则清掉认证头）。
 
-完整模型——ROOT/USER 两级角色、slot ownership、external 认证模式——见[认证与归属](../concepts/auth-ownership.zh.md)。
+完整模型——ROOT/USER/AGENT 三级角色、slot ownership、external 认证模式——见[认证与归属](../concepts/auth-ownership.zh.md)。
 
 ## 错误与超时 { #errors-and-timeouts }
 
-生成的 api 调用返回 `(result, *http.Response, error)`。把错误归一成 `Status` / `Message` / `MessageKey` 三件套：
+生成的 api 调用返回 `(result, *http.Response, error)`。把错误归一成 `Status` / `Message` / `MessageKey` 三个字段：
 
 ```go
 slot, resp, err := client.SlotControllerAPI.Acquire(ctx).AcquireRequest(request).Execute()

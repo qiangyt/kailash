@@ -19,7 +19,8 @@ cd kailash/e2e/stack
 `e2e/stack/` ships the whole stack as one Compose project: the kailash server,
 instances for every resource category (PostgreSQL, Elasticsearch, Redis,
 MinIO, Hatchet, MySQL 8.4 + 9.x, RabbitMQ, headless Chrome), the standalone
-CDP relay, and a one-shot `kailash-init` container that creates the local
+CDP (Chrome DevTools Protocol) relay, the reverse tunnel server for chrome slots, and a one-shot
+`kailash-init` container that creates the local
 accounts, registers those instances and checks relay readiness.
 
 ## 2. Configure
@@ -90,7 +91,7 @@ Response `200` (values abbreviated):
   "endpoint": "redis://<your-host>:16379",
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
   "status": "ALLOCATED",
-  "expiresAt": "2026-01-01T12:05:00Z"
+  "expiresAt": "2027-01-01T12:05:00Z"
 }
 ```
 

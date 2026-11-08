@@ -33,7 +33,7 @@ revoked, or unknown Bearer token all return the identical
 `401 AUTH-1003`.
 
 There is also a narrow query fallback: `?token=<bearer>` is accepted **only on
-the CDP paths** — the WebSocket upgrade `/api/slots/{slotId}/cdp` and the
+the CDP (Chrome DevTools Protocol) paths** — the WebSocket upgrade `/api/slots/{slotId}/cdp` and the
 `/cdp/json/version|list` discovery endpoints — because stock CDP clients
 cannot attach headers to a WebSocket upgrade.
 Every other REST endpoint requires the `Authorization` header and answers 401
@@ -53,7 +53,7 @@ a half-configured external mode rather than accepting unverifiable tokens.
 ## ROOT, USER and AGENT
 
 There are three roles. AGENT is a machine account for a data-plane process —
-the standalone CDP relay or a BYOC `kailash-agent` (one account per agent
+the standalone CDP relay or a BYOC (bring-your-own-compute — running the data plane on your own machines) `kailash-agent` (one account per agent
 process, never shared: the instance ownership, operation claim isolation and
 heartbeat attribution all key on the username); it is not a third kind of human
 slot user.

@@ -34,8 +34,12 @@ error, not a review finding:
   consumer content.
 - `SeedRequest` + `SeedPayload` = **slot credentials + consumer content** —
   used by phase-two work: `provision(SeedRequest, SeedPayload)` and
-  `restoreSameNamespace(SeedRequest, ref)`. No admin credentials, no
-  `InstanceHandle`.
+  `restoreSameNamespace(SeedRequest, ref)`. Content runs as the slot
+  credentials. The request also carries `instance` — the full instance handle
+  the engine backfills; it exists so drivers that install cluster-global
+  objects on the consumer's behalf (e.g. the Elasticsearch index templates)
+  can do so over the admin channel. Drivers with no such step must not touch
+  it.
 
 The naming rule: if a method takes `ShellRequest`, it runs as the instance
 admin; if it takes `SeedRequest`, it runs as the slot's own user.
@@ -76,8 +80,8 @@ non-null values must fail fast with 400, never be silently ignored**):
 - `version` — requested resource version, validated against
   `supportedVersions()` and used as a placement filter
   ([versions](#capability-declarations)).
-- `timeoutSeconds` (required), `callerApp`, `callerRun` — engine-level
-  metadata; you never read them in the driver.
+- `timeoutSeconds` (required), `callerApp`, `callerRun` — audit metadata the
+  consumer must fill in; you never read them in the driver.
 - `seed()` — the seed sub-spec; `null` means the category has no seed.
 
 ## The `SpecModule` report
@@ -178,7 +182,7 @@ public class YourSlotDriver implements SlotDriver {
 }
 ```
 
-That is the full contract surface: 20 methods, **no defaults**. Every method is
+That is the full contract surface: 19 methods, **no defaults**. Every method is
 abstract — "this category has no such step" is
 declared with an explicit empty method body (plus a comment saying so), never
 a silent inherited no-op. Each method is covered below.
@@ -194,7 +198,7 @@ a silent inherited no-op. Each method is covered below.
   placement counts against each instance's own declaration. First-party drivers
   expose it as a plugin property (env `KAILASH_PLUGIN_<CAT>_MAX_CAPACITY`,
   default = the original hard-coded value); redis is fixed at 16 (the database
-  count).
+  count) and demo at 1 — neither is configurable.
 
 ### `acquire(ShellRequest)` — create the shell
 
@@ -422,10 +426,12 @@ Driver-side conventions:
    client from `endpoint` + `adminCredentials`; the handle exists only inside
    the server process and never enters outbound payloads.
 2. **`slot.instance()` is the sanitized descriptor, not a connection target.**
-   `InstanceDescriptor` has eight fields (name/category/version/endpoint/
-   managementUrl/healthy/activeSlots/capacity) and **no credentials** — use it
+   `InstanceDescriptor` has twelve fields (name/category/version/endpoint/
+   managementUrl/healthy/activeSlots/capacity plus the read-only ownership
+   fields origin/agentId/tenantId/site) and **no credentials** — use it
    for names and display only. In the slot's outbound view `healthy` is a
-   fixed placeholder `true` and `activeSlots` a fixed `0`; live values belong
+   fixed placeholder `true`, `activeSlots` a fixed `0`, and the four
+   ownership fields are `null`; live values belong
    to the instances list endpoint.
 3. **Slot-level probes resolve through `InstanceCatalog`.** `probeHealth(Slot)`
    and `probeStats(Slot)` receive the sanitized `Slot`, so they resolve the
@@ -445,10 +451,10 @@ Driver-side conventions:
    `InMemoryCredentialGroupStore` in unit tests). Never build a singleton
    registry — group-affinity placement queries "which instances currently hold
    this group name" across all three dimensions, and a singleton would mix
-   groups across instances. `join` creates or reuses the group's credentials,
+   groups across instances. `joinGroup` creates or reuses the group's credentials,
    `confirmJoin` seals the join once your driver has actually created the
-   account (two-phase), `leave` removes when the member count reaches zero,
-   `abandon` rolls back a failed creation. Semantics: [Credential Groups](../guides/credential-groups.md).
+   account (two-phase), `leaveGroup` removes when the member count reaches
+   zero, and `abandonGroup` rolls back a failed creation. Semantics: [Credential Groups](../guides/credential-groups.md).
 5. **Cache clients by the `InstanceHandle` record itself**, not by name. The
    record is a value type over all fields (its compact constructor normalizes
    `attributes = null` to an empty map), so handles built anywhere are equal.

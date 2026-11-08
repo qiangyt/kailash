@@ -5,7 +5,8 @@ tags: [category]
 # Chrome
 
 A `chrome` slot is a browser context on a shared headless Chrome instance:
-acquire issues `Target.createBrowserContext` over CDP and opens an
+acquire issues `Target.createBrowserContext` over CDP (Chrome DevTools
+Protocol — Chrome's remote-control API) and opens an
 `about:blank` page in it, so the context is ready the moment you connect. You
 never talk to the chrome instance directly — your client connects to a
 kailash **CDP relay**, which authenticates you and rewrites the traffic so only
@@ -90,7 +91,7 @@ Response `200` (values abbreviated):
   "endpoint": "http://<your-host>:18081/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp",
   "credentials": null,
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
@@ -122,12 +123,13 @@ curl -sS -u <user>:<password> -X DELETE \
 
 ## Notes
 
-- **Snapshots and logs are unsupported by design** — a browser context has no
-  snapshot or log semantics. The snapshot, restore and logs endpoints fail
-  for chrome slots: the driver raises `UnsupportedOperationException`, which
-  the engine translates into `501 SLOT-1020`
-  (`kailash.snapshot.template_distribution_unsupported` on the
-  acquire-with-snapshot path).
+- **Snapshots and logs are unsupported by design** — a browser context has
+  no snapshot or log semantics. The snapshot and restore endpoints fail for
+  chrome slots with `501 SLOT-1020` (the driver raises `UnsupportedOperationException`,
+  which the engine translates; `kailash.snapshot.template_distribution_unsupported`
+  on the acquire-with-snapshot path). The logs endpoint fails with
+  `501 SLOT-1023` (`kailash.slot.probe_logs_unsupported`) — the same
+  translation under its own error code.
 - **A chrome restart wipes every context.** Browser contexts live in chrome's
   memory, so after an instance restart the slots stay in the ledger but probe
   `DOWN` (their contexts are gone). Release still works — a "context not
@@ -141,8 +143,10 @@ curl -sS -u <user>:<password> -X DELETE \
   `Target.createBrowserContext` coming from your client, so a per-context
   proxy can only enter through the spec field — not by asking chrome
   directly.
-- **Disabled out of the box**: the bundled stack starts with chrome disabled.
-  Enable it at deploy time (`kailash.plugin.chrome.enabled=true`) or
+- **Disabled by default**: the product ships chrome disabled
+  (`kailash.plugin.chrome.enabled` defaults to `false`); the repository's
+  reference Compose stack explicitly enables it. For your own deployment,
+  enable it at deploy time (`kailash.plugin.chrome.enabled=true`) or
   hot-switch it with `POST /api/categories/chrome/enable` (ROOT — see
   [Auth & Ownership](../concepts/auth-ownership.md)); acquiring while
   disabled fails with `400 SLOT-1008` (`CATEGORY_DISABLED`).

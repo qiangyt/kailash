@@ -15,11 +15,11 @@ typed api services + models) plus a thin hand-written facade,
 go get github.com/qiangyt/kailash/clients/kailash-client-go
 ```
 
-Releases are Go module tags on the repository: this submodule is tagged as
-`clients/kailash-client-go/vX.Y.Z`, so pin a version with
-`go get github.com/qiangyt/kailash/clients/kailash-client-go@vX.Y.Z`. The client
-version tracks the kailash release version — use the release that matches
-your server.
+The Go client is a nested module under `clients/kailash-client-go`. The
+repository publishes plain `vX.Y.Z` release tags; per-module Go tags of the
+form `clients/kailash-client-go/vX.Y.Z` are not published, so consume the
+module from a cloned checkout — e.g. a `replace` directive pinning a release
+tag — and match the checkout to your kailash server version.
 
 ## Minimal example
 
@@ -67,7 +67,7 @@ under [Categories](../categories/redis.md).
 
 ## The `KailashFacade`
 
-`NewKailashClient(baseURL, username, password)` returns a `KailashFacade`
+`NewKailashClient(baseURL, auth...)` returns a `KailashFacade` (the credentials are an optional variadic argument)
 that embeds the generated `*APIClient`, so every generated api service is
 reachable directly: `client.SlotControllerAPI`,
 `client.SnapshotControllerAPI`, `client.CategoryControllerAPI`,
@@ -78,14 +78,14 @@ reachable directly: `client.SlotControllerAPI`,
 
 All `/api/*` endpoints require authentication (Basic or Bearer):
 
-- `NewKailashClient(baseURL, username, password)` sends HTTP Basic on every
+- `NewKailashClient(baseURL, auth...)` sends HTTP Basic on every
   request.
 - `client.Login(ctx, username, password)` exchanges the credentials for a
   Bearer token (12h TTL on the server) and uses it for subsequent requests;
   `client.Logout(ctx)` revokes it and falls back to Basic (or clears the
   header if no Basic credentials were given).
 
-The full model — ROOT/USER roles, slot ownership, the external auth mode — is
+The full model — ROOT/USER/AGENT roles, slot ownership, the external auth mode — is
 in [Auth & Ownership](../concepts/auth-ownership.md).
 
 ## Errors and timeouts

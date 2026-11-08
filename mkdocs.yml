@@ -5,7 +5,7 @@
 
 site_name: Kailash Docs
 site_description: Ephemeral test infrastructure, on demand.
-site_url: https://wxcount.github.io/kailash/
+site_url: https://qiangyt.github.io/kailash/
 repo_url: https://github.com/qiangyt/kailash
 docs_dir: docs-site
 site_dir: docs-site-dist

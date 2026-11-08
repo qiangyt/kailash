@@ -14,7 +14,7 @@ git clone https://github.com/qiangyt/kailash.git
 cd kailash/e2e/stack
 ```
 
-`e2e/stack/` 目录自带整套 Compose 栈：kailash 本体、覆盖全部资源 category 的实例（PostgreSQL、Elasticsearch、Redis、MinIO、Hatchet、MySQL 8.4 + 9.x、RabbitMQ、无头 Chrome）、独立 CDP relay、chrome slot 用的反向隧道 server，以及负责建本地账号、注册实例并检查 relay 就绪的一次性容器 `kailash-init`。
+`e2e/stack/` 目录自带整套 Compose 栈：kailash 本体、覆盖全部资源 category 的实例（PostgreSQL、Elasticsearch、Redis、MinIO、Hatchet、MySQL 8.4 + 9.x、RabbitMQ、无头 Chrome）、独立 CDP（Chrome DevTools Protocol，Chrome 的远程控制协议）relay、chrome slot 用的反向隧道 server，以及负责建本地账号、注册实例并检查 relay 就绪的一次性容器 `kailash-init`。
 
 ## 2. 配置
 
@@ -76,7 +76,7 @@ curl -sS -u root:<password> -X POST http://<your-host>:18080/api/slots \
   "endpoint": "redis://<your-host>:16379",
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
   "status": "ALLOCATED",
-  "expiresAt": "2026-01-01T12:05:00Z"
+  "expiresAt": "2027-01-01T12:05:00Z"
 }
 ```
 

@@ -17,8 +17,8 @@ Category-specific fields of `MinioSlotSpec`:
 
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `bucket` | string | yes | — | Bucket name suffix; the full bucket name is `kg-<grouphex>-<bucket>`. Validated at construction: lowercase letters/digits/hyphens only, 1–51 chars (the `kg-<8hex>-` prefix takes 12 of S3's 63-char limit), not starting or ending with a hyphen. |
-| `seed` | object | no | empty | Objects put into this slot's bucket at provision; see [Seed fields](#seed-fields). |
+| `bucket` | string | yes | — | Bucket name suffix; the full bucket name is `kg-<grouphex>-<bucket>` (`<grouphex>` = the group's 8 random hexadecimal characters, derived by kailash). Validated at construction: lowercase letters/digits/hyphens only, 1–51 chars (the `kg-<8hex>-` prefix takes 12 of S3's 63-char limit), not starting or ending with a hyphen. |
+| `seed` | object | no | `null` | Objects put into this slot's bucket at provision; see [Seed fields](#seed-fields). |
 
 The base spec fields apply as well: `callerApp`, `callerRun` and
 `timeoutSeconds` are required everywhere; the optional engine-wide fields
@@ -34,7 +34,7 @@ those three:
   acquires with the same `requestedCredentials`.** A group username that
   already exists on the instance as a foreign account is rejected with `400`.
 - `precreateResource` — with the default (`null`) the bucket is **not** created: acquire
-  delivers credentials only, and your application creates the bucket itself
+  delivers credentials only, and your application creates the bucket itself.
   Explicit `true` creates the bucket at
   acquire; explicit `false` behaves like the default. A seed applied at
   provision re-creates a missing bucket idempotently first.
@@ -105,7 +105,7 @@ Response `200` (values abbreviated):
   "endpoint": "http://<your-host>:19000",
   "credentials": { "username": "ku-a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
@@ -121,7 +121,7 @@ curl -sS -u <user>:<password> -X DELETE \
 - **Strictly one bucket per slot.** Need five buckets with one login? Acquire
   five slots with the same `requestedCredentials` — the shared policy's ARN
   list grows with each acquire and shrinks on each release.
-- **No credential, no bucket needed**: with the default
+- **Bucket never created? Snapshots still work**: with the default
   `precreateResource`, a slot whose bucket was never created snapshots as an
   **empty snapshot** (a valid reference, zero objects, no error).
 - **Snapshots** capture every object's current version — bytes, content type,

@@ -122,7 +122,7 @@ def prepare_environment() -> tuple[dict[str, str], str]:
     source_values = read_env(REPO_ROOT / "e2e" / "stack" / ".env")
     missing = [key for key in IMAGE_ENV_KEYS if not source_values.get(key)]
     if missing:
-        raise RuntimeError(f"e2e/stack/.env 缺镜像键: {', '.join(missing)}")
+        raise RuntimeError(f"e2e/stack/.env is missing image keys: {', '.join(missing)}")
 
     RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
     write_private(RUNTIME_DIR / ".env.runtime", private_env_text(values))
@@ -250,7 +250,7 @@ class Topology:
         )
         if check and result.returncode != 0:
             raise RuntimeError(
-                f"docker compose {' '.join(args)} 失败(exit={result.returncode}): "
+                f"docker compose {' '.join(args)} failed (exit={result.returncode}): "
                 f"{result.stderr[-2000:]}"
             )
         return result

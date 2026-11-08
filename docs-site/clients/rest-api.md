@@ -60,7 +60,7 @@ Response `200` (values abbreviated):
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
   "channelPrefix": "kg_a1b2c3d4",
   "status": "ALLOCATED",
-  "expiresAt": "2026-01-01T12:10:00Z"
+  "expiresAt": "2027-01-01T12:10:00Z"
 }
 ```
 
@@ -74,7 +74,7 @@ the slot lands at `ALLOCATED`; an inline `seed` object would reach
 
 **Release** — `DELETE /api/slots/{slotId}?forceDrop=true`. `forceDrop=true`
 (also the server default when the parameter is omitted) deprovisions the
-underlying resource together with the slot row:
+underlying resource together with the slot record:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
@@ -86,9 +86,8 @@ curl -sS -u <user>:<password> -X DELETE \
 The clients are generated from the server's own OpenAPI document. Get it from
 a running instance:
 
-- **From a running instance** — `GET /v3/api-docs`. This endpoint is not
-  behind the auth filter (which only intercepts `/api/*`), so no credentials
-  are needed, and the document covers every category registered on that
+- `GET /v3/api-docs` — this endpoint requires no credentials, and the
+  document covers every category registered on that
   instance — first-party and third-party, enabled and disabled alike:
 
   ```bash

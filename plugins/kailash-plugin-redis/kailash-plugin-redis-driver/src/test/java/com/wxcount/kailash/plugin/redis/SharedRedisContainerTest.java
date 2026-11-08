@@ -39,7 +39,8 @@ class SharedRedisContainerTest {
   }
 
   @Test
-  void start_isIdempotent() {
+  @SuppressWarnings("PMD.AvoidAccessibilityChange")
+  void start_isIdempotent() throws Exception {
     SharedRedisContainer container = SharedRedisContainer.getInstance();
 
     container.start();
@@ -47,6 +48,11 @@ class SharedRedisContainerTest {
     container.start();
 
     container.start();
+
+    Field containerField = SharedRedisContainer.class.getDeclaredField("container");
+    containerField.setAccessible(true);
+    GenericContainer<?> redisContainer = (GenericContainer<?>) containerField.get(container);
+    assertThat(redisContainer.isRunning()).isTrue();
   }
 
   @Test

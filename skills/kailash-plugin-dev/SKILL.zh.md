@@ -9,7 +9,7 @@ description: 编写或修改 kailash 插件（新增一种资源 category）—�
 
 如何教 kailash 一种新资源 category（或改一个既有插件的行为）。插件是一对进程内 jar，引擎通过两个标准
 注册机制发现它——kailash core 永远不变。本 skill 是工作契约；权威参考是 docs site 的
-[Plugin Development](https://wxcount.github.io/kailash/plugin-development/anatomy/) 章节（解剖 → SPI 契约
+[Plugin Development](https://qiangyt.github.io/kailash/plugin-development/anatomy/) 章节（解剖 → SPI 契约
 → 打包与挂载 → 测试）和第一方源码，尤其是 `plugins/kailash-plugin-demo`（内存态、零容器——照抄的模板）。
 
 ## 你要建的东西
@@ -85,7 +85,7 @@ fail-fast 报 400，绝不静默忽略：
 永远到不了 driver）、`description()` / `usage()`——这两个喂给 `GET /api/categories/{cat}` 和
 `describe_category` MCP 工具，所以是写给消费方看的。
 
-## SlotDriver——契约（20 个方法，无默认值）
+## SlotDriver——契约（19 个方法，无默认值）
 
 每个方法都是抽象的；"这个 category 没有这一步"要用带注释的空方法体显式声明，绝不是静默继承的空操作。
 
@@ -103,8 +103,9 @@ fail-fast 报 400，绝不静默忽略：
 - `requiresAdminCredentials()`——仅接受无认证实例时返回 false（driver 把 null 当无认证）
 - `pickResourceSlot(Collection<String>)`——纯函数，在引擎事务内调用，传入该实例上已被占用的资源名；
   `OptionalInt` = 要分配的空闲槽位（redis：db 序号），空 = 资源名随机派生
-- `cdpRelayHooks()`——null = 无 CDP 能力（relay websocket 端点对该 category 答 501）；只有 chrome
-  driver 实现它
+- CDP 能力**不再是** `SlotDriver` 的方法——relay 改写钩子由 driver jar 里经
+  `META-INF/services`（ServiceLoader）注册的 `CdpRelayHooksProvider` 提供；没有 provider 时
+  relay websocket 端点对该 category 答 501。chrome 插件是唯一的第一方实现
 - `probeInstanceHealth(InstanceHandle)`——实例级探测，供注册校验链和实例列表消费（Elasticsearch
   `GET _cluster/health`、PostgreSQL `SELECT 1`、redis `PING`，或普通端口用 sdk 助手
   `InstanceTcpProbe.probe(endpoint, 2000)`）。复用按实例缓存的连接——每次探测新建连接是连接泄露的成因。
@@ -161,8 +162,8 @@ fail-fast 报 400，绝不静默忽略：
   最少。没有健康的合格实例 → 503 `NO_AVAILABLE_INSTANCE`，不留 slot 行。
 - 凭证组按 `(category, instanceName, username)` 三维键——同名组在不同实例上是*不同*的组。建按实例的
   注册表 `new CredentialGroupRegistry(category, instanceName, store)`（测试用
-  `InMemoryCredentialGroupStore`）；绝不要单例。两阶段 join：`join` 创建/复用，`confirmJoin` 在账号
-  真的建好后封口，成员归零时 `leave`，创建失败 `abandon` 回滚。
+  `InMemoryCredentialGroupStore`）；绝不要单例。两阶段 join：`joinGroup` 创建/复用，`confirmJoin` 在账号
+  真的建好后封口，成员归零时 `leaveGroup`，创建失败 `abandonGroup` 回滚。
 - client 缓存按 `InstanceHandle` 记录本身键（它是全字段值类型——用新 endpoint/凭证重新注册会产生新
   handle → 缓存自愈）。按名字缓存会在重新注册后继续用旧 client：健康探测撒谎、活 slot 一直打旧连接直到
   重启。连接池 `minimumIdle = 0` + 短 `idleTimeout`（第一方插件用 60s），让被换出的条目真释放连接。

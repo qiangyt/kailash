@@ -18,7 +18,7 @@ refuses to start on a different **major** version
 2.x engine".
 
 The first-party repository injects it once, in the root pom's
-`pluginManagement` (third parties copy this verbatim):
+`pluginManagement`:
 
 ```xml
 <plugin>
@@ -34,9 +34,21 @@ The first-party repository injects it once, in the root pom's
 </plugin>
 ```
 
-Version semantics: inside your reactor the sdk and driver submodules share one
-version, so the driver's `${project.version}` *is* "the kailash-sdk version
-compiled against". The categories endpoint surfaces this manifest value as the
+Version semantics: in the first-party reactor the sdk and driver submodules
+share one version, so the driver's `${project.version}` *is* "the kailash-sdk
+version compiled against". **A third-party reactor has its own project
+version** — do not copy `${project.version}` verbatim; declare the sdk
+version you depend on and use that property instead:
+
+```xml
+<properties>
+  <kailash.sdk.version>0.5.10</kailash.sdk.version>
+</properties>
+
+<Kailash-Sdk-Version>${kailash.sdk.version}</Kailash-Sdk-Version>
+```
+
+The categories endpoint surfaces this manifest value as the
 `sdkVersion` field.
 
 ## Thin jars and dependency rules
@@ -95,11 +107,10 @@ namespace (a different package name = a different artifact):
 </plugin>
 ```
 
-Two gates enforce the same rule from both sides: at **startup** a classpath
+A startup gate enforces the rule: a classpath
 scan looks for the same artifact at
-multiple versions → fail-fast; at **image build time** the same check is
-applied to the built-in `plugins-builtin` directory (the third-party
-mount directory is covered by the startup check).
+multiple versions → fail-fast (this covers both `/plugins-builtin` and the
+third-party `/plugins` mount).
 
 ## Deployment: mounting `/plugins`
 
@@ -151,9 +162,8 @@ three-phase reconciliation; any failure → fail-fast, refusing to start:
 | 3 classpath version conflict detection | the same artifact at multiple versions on the same classpath | refuses to start |
 
 Tolerance paths (environment facts, not contract violations — warn and skip,
-never hide): phase 2 skips entirely when the engine's own kailash-sdk is not a
-jar (exploded classpaths in IT environments), and skips a single plugin whose
-jar carries no manifest entry.
+never hide): the version check skips a plugin jar that carries no manifest
+entry (warn, not refuse).
 
 Design philosophy — **early discovery, no fallback**: broken contracts, version
 skews, and duplicate ids are all rejected explicitly at startup rather than

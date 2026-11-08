@@ -48,7 +48,7 @@ public class MysqlSpecModule implements SpecModule {
   public String usage() {
     return """
         Acquire example: {"spec": {"category": "mysql", "databaseName": "mydb", "version": "8.4", "timeoutSeconds": 900, "callerApp": "my-suite", "callerRun": "run-1"}}
-        Returns: endpoint = the MySQL address (host:port), resourceName = the database name (kg-<8hex>-mydb), credentials.username/password = the dedicated account (GRANT ALL).
+        Returns: endpoint = a JDBC URL (jdbc:mysql://host:port/, no default database segment), resourceName = the database name (kg-<8hex>-mydb), credentials.username/password = the dedicated account (GRANT ALL).
         Usage: connect any MySQL client to endpoint with the returned credentials and use it directly.
         Notes: databaseName optional (empty = purely random name); version optional (empty = the plugin's default version; see describe_category's supportedVersions for legal values); explicit precreateResource false -> 400; createSchemaPrivilege: true grants wildcard create-database privilege (not granted by default); seed can carry create-table SQL.""";
   }

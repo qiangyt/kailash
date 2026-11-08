@@ -5,7 +5,7 @@ tags: [category]
 # MySQL
 
 A `mysql` slot is a private database on a shared MySQL instance, with its own
-user: acquire drops and recreates a database named `kg-<8hex>[-<suffix>]`,
+user: acquire drops and recreates a database named `kg-<8hex>[-<suffix>]` (the `<8hex>` part is 8 random hexadecimal characters, derived by kailash),
 creates (or reuses) the slot's user, and grants it `ALL` on that database and
 nothing else. The headline feature is **dual-version routing**: register an
 8.4 and a 9.x instance side by side, and the `version` field decides which
@@ -99,7 +99,7 @@ Response `200` (values abbreviated):
   "endpoint": "jdbc:mysql://<your-host>:13306/",
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 

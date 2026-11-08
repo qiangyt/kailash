@@ -43,7 +43,7 @@ acquire 响应里有：
 - `resourceName`——db index 的十进制字符串，如 `"3"`。
 - `endpoint`——实例 URL，如 `redis://<your-host>:16379`。
 - `credentials`——per-slot ACL 用户的 `username` + `password`。用户名是 `slot-<slotId>`——slotId 为 `slot-V1StGXR8-Z5jdHi6B-myT` 时，用户名就是 `slot-slot-V1StGXR8-Z5jdHi6B-myT`（没看错，双前缀）。密码来自 Redis 自己的 `ACL GENPASS`。
-- `channelPrefix`——随机派生的 `kg_<8hex>` 前缀；pub/sub channel 在服务端被限制在由它派生的 pattern 内（见[注意事项](#notes)）。
+- `channelPrefix`——随机派生的 `kg_<8hex>` 前缀（其中 `<8hex>` 是 kailash 随机派生的 8 个十六进制字符）；pub/sub channel 在服务端被限制在由它派生的 pattern 内（见[注意事项](#notes)）。
 - `status`、`expiresAt`——常规的 slot 账目字段。
 
 两条不注意就会踩的连接规则：
@@ -75,7 +75,7 @@ JSON
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
   "channelPrefix": "kg_a1b2c3d4",
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 

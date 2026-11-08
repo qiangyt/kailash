@@ -8,7 +8,7 @@ description: Write or modify a kailash plugin (add a resource category) — the 
 How to teach kailash one new resource category (or change an existing plugin's behavior). A plugin is an
 in-process jar pair that the engine discovers through two standard registration mechanisms — the kailash
 core never changes. This skill is the working contract; the authoritative reference is the docs site
-[Plugin Development](https://wxcount.github.io/kailash/plugin-development/anatomy/) section (anatomy →
+[Plugin Development](https://qiangyt.github.io/kailash/plugin-development/anatomy/) section (anatomy →
 SPI contract → packaging & loading → testing) and the first-party sources, especially
 `plugins/kailash-plugin-demo` (in-memory, zero containers — the template to copy).
 
@@ -87,7 +87,7 @@ Pure metadata, zero container dependencies: `slotSpecType()` / `seedSpecType()` 
 translation time — they never reach the driver), and `description()` / `usage()` — these two feed
 `GET /api/categories/{cat}` and the `describe_category` MCP tool, so write them for consumers.
 
-## SlotDriver — the contract (20 methods, no defaults)
+## SlotDriver — the contract (19 methods, no defaults)
 
 Every method is abstract; "this category has no such step" is an explicit empty body with a comment,
 never a silent inherited no-op.
@@ -108,8 +108,10 @@ Capability declarations (all abstract):
 - `pickResourceSlot(Collection<String>)` — pure function, called inside the engine transaction with the
   names already taken on that instance; `OptionalInt` = the free slot to allocate (redis: db index),
   empty = names are derived randomly
-- `cdpRelayHooks()` — null = no CDP capability (the relay websocket endpoint answers 501); only the
-  chrome driver implements it
+- CDP capability is **not** a `SlotDriver` method anymore — relay rewrite hooks are provided by a
+  `CdpRelayHooksProvider` registered through `META-INF/services` (ServiceLoader) in the driver jar;
+  without a provider the relay websocket endpoint answers 501. The chrome plugin is the only
+  first-party implementer
 - `probeInstanceHealth(InstanceHandle)` — instance-level probe for the registration chain and the
   instances list (Elasticsearch `GET _cluster/health`, PostgreSQL `SELECT 1`, redis `PING`, or the sdk helper
   `InstanceTcpProbe.probe(endpoint, 2000)` for plain ports). Reuse a per-instance cached connection —
@@ -180,8 +182,9 @@ contains no container lifecycle code at all.
 - Credential groups key on `(category, instanceName, username)` — the same group name on a different
   instance is a *different* group. Build a per-instance registry
   `new CredentialGroupRegistry(category, instanceName, store)` (`InMemoryCredentialGroupStore` in
-  tests); never a singleton. Two-phase join: `join` creates/reuses, `confirmJoin` seals once the account
-  really exists, `leave` at zero members, `abandon` rolls back a failed creation.
+  tests); never a singleton. Two-phase join: `joinGroup` creates/reuses, `confirmJoin` seals once the
+  account really exists, `leaveGroup` at zero members, `abandonGroup` rolls
+  back a failed creation.
 - Cache clients by the `InstanceHandle` record itself (a value type over all fields — re-registration
   with a new endpoint/credential produces a new handle → the cache rebuilds). Caching by name keeps a
   stale client serving after re-registration: health probes lie and live slots hit the old connection

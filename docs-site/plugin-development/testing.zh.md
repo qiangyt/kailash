@@ -5,7 +5,7 @@ tags: [plugin-dev]
 # 测试你的插件 { #testing-your-plugin }
 
 两个层级测插件：driver 类的普通单测，以及经 `kailash-test` fixture 设施起真 engine + 你的插件的完整 REST
-集成测试。运行中的 `demo` 插件是要照抄的参照套件——它的 IT 源码在
+集成测试（integration test，下文简称 IT）。运行中的 `demo` 插件是要照抄的参照套件——它的 IT 源码在
 `plugins/kailash-plugin-demo/kailash-plugin-demo-driver/src/it/java`（sdk 的 spec/mapper 测试在其旁）。
 
 ## 测试依赖集 { #the-test-dependency-set }
@@ -26,6 +26,11 @@ driver pom 带这些测试依赖（与所有第一方插件同一套）：
 <dependency>
   <groupId>org.springframework.boot</groupId>
   <artifactId>spring-boot-starter-test</artifactId>
+  <scope>test</scope>
+</dependency>
+<dependency>
+  <groupId>org.testcontainers</groupId>
+  <artifactId>testcontainers-junit-jupiter</artifactId>
   <scope>test</scope>
 </dependency>
 ```
@@ -81,8 +86,8 @@ class YourSlotLifecycleIT extends AbstractKailashRestIT {
   专属端点（实例注册、enable/disable、用户管理）用 `rootRest()`。
 - **`enableAllCategories()`**（`@BeforeEach`）——把全部 category 翻成
   enabled，生命周期测试不用跟 disabled 缺省基线较劲。
-- **`resetMetaDb()`**（`@AfterEach`）——用例间清 meta 表（slot、token、非 root
-  用户、审计事件；root 用户与实例注册保留）。
+- **`resetMetaDb()`**（`@AfterEach`）——用例间清 meta 表（slot、快照、启用覆盖行、凭证组、
+  token、非 root 用户、审计事件；root 用户与实例注册保留）。
 - meta DB 是真 SQLite 文件 + Flyway + JPA——跑的是完整持久化路径，不是内存假件。
 
 照 demo driver 的 `src/it/java` 套件搭你自己的——它覆盖了插件该钉住的行为面：
@@ -125,17 +130,17 @@ void registerInstance() {
 
 ## 层级 3：黑盒 e2e { #level-3-black-box-e2e }
 
-黑盒 e2e 套件对插件作者是可选设施（不进 Maven 构建）：每个第一方插件都带一份，经纯 HTTP
+黑盒 e2e 套件对插件作者是可选设施（不进 Maven 构建）：除 hatchet 外的每个第一方插件都带一份，经纯 HTTP
 驱动容器化的 kailash 栈。想在 IT 之上再加部署形态校验时照抄。
 
 ## 命令速查 { #command-cheat-sheet }
 
 ```bash
 # 单测（driver + sdk 两模块）
-./mvnw test -pl kailash-plugin-yourcat/kailash-plugin-yourcat-driver,kailash-plugin-yourcat/kailash-plugin-yourcat-sdk
+./mvnw test -pl plugins/kailash-plugin-yourcat/kailash-plugin-yourcat-driver,plugins/kailash-plugin-yourcat/kailash-plugin-yourcat-sdk
 
 # 集成测试（必须先 test-compile——failsafe 不重编译）
-./mvnw test-compile failsafe:integration-test -pl kailash-plugin-yourcat/kailash-plugin-yourcat-driver \
+./mvnw test-compile failsafe:integration-test -pl plugins/kailash-plugin-yourcat/kailash-plugin-yourcat-driver \
   -Dit.test=YourSlotLifecycleIT failsafe:verify
 ```
 

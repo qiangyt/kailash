@@ -39,7 +39,7 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
 
 **你看到：** `400` + code `SLOT-1008`（`kailash.slot.category_disabled`），而 `GET /api/categories` 里明明列着这个 category。
 
-**原因：** category 存在但被禁用。所有 category 出盒都是 disabled；常见部署会显式启用其中大多数，但有几个（如 `demo`、`mysql`、`chrome`）不开热开关就一直关着。disabled 的 category 仍然可见、实例照常注册——只有 acquire 被门控。
+**原因：** category 存在但被禁用。所有 category 缺省都是 disabled；部署时启用需要的那几个（仓库自带的参考栈起栈即全量启用）。disabled 的 category 仍然可见、实例照常注册——只有 acquire 被门控。
 
 **处置：** 先 enable（要 ROOT）再 acquire：
 
@@ -48,7 +48,7 @@ curl -sS -u <user>:<password> -X POST \
   http://<your-host>:18080/api/categories/mysql/enable
 ```
 
-开关语义与栈的出盒默认值：[实例与开关](administration/instances-and-enablement.zh.md#category-enablement-the-hot-switch)。
+开关语义与栈的缺省状态：[实例与开关](administration/instances-and-enablement.zh.md#category-enablement-the-hot-switch)。
 
 ## acquire 报 503：实例 DOWN 或满容 { #acquire-fails-with-503-instance-down-or-out-of-capacity }
 
@@ -101,7 +101,7 @@ curl -sS -u <user>:<password> -X DELETE \
 
    答 `{"status":"UP",...}` 说明 API 活着，是你 client 配置错了；同样 refused 说明栈没起。
 
-2. 核对你的消费方配置——仓里 `.env` / `.env.local` 的 `KAILASH_HOST` 与 `KAILASH_API_PORT`——是否与实例运维方发布的值一致。缺省端口布局见[部署自己的实例](getting-started/deploy-your-own.zh.md#ports)。
+2. 核对你的客户端配置——代码里连接用的 host 和端口——是否与实例运维方发布的值一致。缺省端口布局见[部署自己的实例](getting-started/deploy-your-own.zh.md#ports)。
 3. 栈没起 → 找运维方启动（compose up；见[部署自己的实例](getting-started/deploy-your-own.zh.md)）。服务端没起这件事，client 侧无解。
 
 ## slot 用到一半消失了（TTL 与 sweeper） { #your-slot-vanished-mid-test-ttl-and-the-sweeper }

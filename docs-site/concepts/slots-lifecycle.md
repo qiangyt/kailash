@@ -85,14 +85,12 @@ will *never* heal by waiting.
 
 ## Why a slow driver does not block the API
 
-Every write operation follows the same short-transaction pattern: a small
-transaction flips the row into its transitional state and commits; the
-driver's IO — creating schemas, applying seeds, dropping resources — runs
-**outside** any database transaction, holding no connection and no row lock; a
-second small transaction then settles the final state. So an acquire whose
-driver takes 20 seconds never holds a database lock for 20 seconds, and other
-API calls on other slots are unaffected. The transitional states above are
-exactly the visible trace of that pattern.
+Each write runs in three steps: the slot is flipped into its transitional
+state, the driver's IO runs (creating schemas, applying seeds, dropping
+resources), then the final state is settled. The driver's IO holds no
+database locks, so an acquire whose driver takes 20 seconds never blocks API
+calls on other slots. The transitional states above are exactly the visible
+trace of a step being in flight.
 
 ## What's next
 

@@ -20,7 +20,7 @@ validate 模式）。
 
 - **`sqlite`（默认）**——容器内单个嵌入式文件 `/data/kailash.db`
   （`KAILASH_META_DB_PATH` 可覆盖路径）。参考栈把 `./data` bind mount 到
-  `/data`，文件随数据树其余部分一起落在宿主机。零配置——出盒即用的选择。
+  `/data`，文件随数据树其余部分一起落在宿主机。零配置——开箱即用的选择。
 - **`mysql`**——编辑 compose 服务 environment 把 kailash 指向外部 MySQL 服务器：
   `KAILASH_META_STORE: mysql` 加 `SPRING_DATASOURCE_URL` /
   `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD` 三键（参考 compose 里以

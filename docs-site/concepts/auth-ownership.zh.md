@@ -13,13 +13,13 @@
 
 两条通道都防枚举：密码错和用户不存在返回同一个 `401 AUTH-1002`，耗时也拉平；token 过期、被吊销、查无此 token 一律返回同一个 `401 AUTH-1003`。
 
-另有一条窄口回退：`?token=<bearer>` **只在 CDP 面路径**受理——WebSocket 升级 `/api/slots/{slotId}/cdp` 与 `/cdp/json/version|list` 发现端点——因为 CDP 生态的 stock 客户端没法给 WebSocket 升级请求带头。其余 REST 端点一律要求 `Authorization` 头、缺头即 401——token 不必出现在普通 API 面的 URL 里。
+另有一条窄口回退：`?token=<bearer>` **只在 CDP（Chrome DevTools Protocol）面路径**受理——WebSocket 升级 `/api/slots/{slotId}/cdp` 与 `/cdp/json/version|list` 发现端点——因为 CDP 生态的 stock 客户端没法给 WebSocket 升级请求带头。其余 REST 端点一律要求 `Authorization` 头、缺头即 401——token 不必出现在普通 API 面的 URL 里。
 
 **`external`**——kailash 改为信任外部 IAM 提供方（任何兼容 OIDC / JWKS 的身份提供方）。经该提供方的 JWKS 端点验签的 Bearer JWT 是**唯一**通道：Basic 和登录端点关闭，本地用户管理端点一律答 `501 AUTH-1011`——用户管理归该 IAM，`GET /api/users` 也改为列它的用户目录。token 的 roles 里带配置的 root 角色码（默认 `KAILASH_ROOT`）即为 ROOT。external 模式要求 issuer/JWKS/目录等配置齐全；配了一半的 external 模式 kailash 拒绝启动，而不是收下无法验签的 token 带病运行。
 
 ## ROOT、USER 与 AGENT { #root-user-and-agent }
 
-角色共三级。AGENT 是给数据面进程用的机器账号——独立 CDP relay 或 BYOC 的 `kailash-agent`（一 agent 进程一账号、不共享：实例归属、指令领取隔离、心跳归属都以 username 为共同键）；它不是第三类给人用的 slot 用户。
+角色共三级。AGENT 是给数据面进程用的机器账号——独立 CDP relay 或 BYOC（bring-your-own-compute——数据面跑在你自己的机器上）的 `kailash-agent`（一 agent 进程一账号、不共享：实例归属、指令领取隔离、心跳归属都以 username 为共同键）；它不是第三类给人用的 slot 用户。
 
 | API 面 | USER | AGENT | ROOT |
 | --- | --- | --- | --- |

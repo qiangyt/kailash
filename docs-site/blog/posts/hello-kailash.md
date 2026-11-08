@@ -55,5 +55,5 @@ conventions to know before you change a page:
   so renaming or moving a page includes updating the links to it.
 
 Fixes, missing topics and new guides are welcome as pull requests. The site
-lives at <https://wxcount.github.io/kailash/> — the fastest way in is the
+lives at <https://qiangyt.github.io/kailash/> — the fastest way in is the
 [Quickstart](../../getting-started/quickstart.md).

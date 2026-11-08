@@ -1,0 +1,36 @@
+/*
+ * Copyright (c) 2026 Yiting Qiang
+ * SPDX-License-Identifier: BUSL-1.1
+ */
+package com.wxcount.kailash.sdk.spi;
+
+import com.wxcount.kailash.sdk.dto.SlotSpec;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+class SpecModuleDefaultTest {
+
+  @Test
+  void seedSpecType_defaultIsNull() {
+    SpecModule module =
+        new SpecModule() {
+          @Override
+          public Class<? extends SlotSpec> slotSpecType() {
+            return null;
+          }
+
+          @Override
+          public String description() {
+            return "Test stub module: pins the seedSpecType null default, no real resource"
+                + " semantics.";
+          }
+
+          @Override
+          public String usage() {
+            return "Only for unit-testing this interface's default methods; never acquirable.";
+          }
+        };
+    assertNull(module.seedSpecType());
+  }
+}

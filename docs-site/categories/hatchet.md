@@ -78,7 +78,7 @@ Response `200` (values abbreviated):
   "managementUrl": "http://<your-host>:18888",
   "credentials": { "token": "..." },
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
@@ -118,12 +118,11 @@ direction, not a current capability.
 ## Notes
 
 - **Deprovision is a single path**: release revokes every token minted for
-  the tenant, then soft-deletes the tenant through the engine's
-  `DELETE /api/v1/tenants/{tenant}` API — the engine marks it `deletedAt`
-  and frees the slug, and removes the rows after a grace
-  period. The token you held stops working immediately.
-- **First-task latency is pre-paid**: right after creating the tenant,
-  acquire assigns it a scheduler partition directly, so the first workflow
+  the tenant, then deletes the tenant through the engine's
+  `DELETE /api/v1/tenants/{tenant}` API — the slug is freed for reuse. The
+  token you held stops working immediately.
+- **First-task latency is pre-paid**: scheduling is already set up for the
+  tenant at acquire time, so the first workflow
   typically starts in seconds, not tens of seconds.
 - **Capacity**: the per-instance tenant ceiling defaults to 20 (driver
   guardrail `kailash.plugin.hatchet.max-capacity`).

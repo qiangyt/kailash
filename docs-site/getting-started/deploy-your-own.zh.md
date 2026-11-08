@@ -44,6 +44,7 @@
 | 15432 | PostgreSQL |
 | 15433 | Hatchet 自己的 meta PostgreSQL |
 | 16379 | Redis |
+| 19200 | Elasticsearch |
 | 19000 / 19001 | MinIO API / 控制台 |
 | 17077 / 18888 | Hatchet gRPC / REST |
 | 13306 / 13307 | MySQL 8.4 / 9.x |
@@ -72,7 +73,7 @@ docker compose --env-file .env --env-file .env.secrets logs -f <service>
 - API 地址是 `http://<your-host>:18080`。用 `.env.secrets` 里设的 `KAILASH_ROOT_PASSWORD` 以 `root` 登录；按人建号走 Web UI 的用户管理（或用户管理端点）——不用共享账号；slot 归属按账号判定。
 - slot endpoint 按实例注册时所用的地址下发（即 `INFRA_HOST_ADDR`）——把它配成消费方确实能拨通的地址。
 - Chrome slot endpoint 默认指向独立 relay。栈内基址是 `http://kailash-cdp-relay:18081`；用 `KAILASH_CHROME_PUBLIC_BASE_URL` 改成消费方实际能拨的宿主地址和端口（默认端口表中的宿主端口是 `18081`）。
-- slot TTL 上限默认 1h；参考 compose 里用 `KAILASH_SLOT_MAX_TIMEOUT`（`docker-compose.yml`）调大了它。
+- slot TTL 上限默认 1h；参考 compose 里用 `KAILASH_SLOT_MAX_TIMEOUT`（`docker-compose.yml`）显式钉成同样的 1h——要不同的上限就改这个值。
 
 ## 备份
 

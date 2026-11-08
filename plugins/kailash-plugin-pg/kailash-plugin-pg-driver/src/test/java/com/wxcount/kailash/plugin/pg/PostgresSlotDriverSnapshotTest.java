@@ -458,7 +458,7 @@ class PostgresSlotDriverSnapshotTest {
     PgSnapshot snap = PgSnapshotCodec.decode(snapshotStore.load(ref));
 
     assertThat(snap.sequences())
-        .as("identity 序列进 payload（缺口 A——pg_sequences 采集）")
+        .as("identity sequences are captured into the payload (gap A - pg_sequences collection)")
         .containsKey("orders_id_seq");
   }
 
@@ -480,7 +480,9 @@ class PostgresSlotDriverSnapshotTest {
 
     jdbc.update("INSERT INTO " + schema + ".orders VALUES (DEFAULT)");
     Long nextId = jdbc.queryForObject("SELECT max(id) FROM " + schema + ".orders", Long.class);
-    assertThat(nextId).as("回滚后 identity 位点 = 快照时点（3），新 INSERT 拿 4").isEqualTo(4L);
+    assertThat(nextId)
+        .as("after rollback the identity position = snapshot point (3), new INSERT gets 4")
+        .isEqualTo(4L);
   }
 
   @Test

@@ -4,7 +4,7 @@ tags: [category]
 
 # MySQL
 
-`mysql` slot = 共享 MySQL 实例上的一个私有 database，配一个专属 user：acquire 先 DROP 再 CREATE 一个名为 `kg-<8hex>[-<后缀>]` 的库，建好（或复用）slot 的 user，授它对这一个库的 `ALL`、除此之外零权限。招牌能力是**双版本路由**：8.4 和 9.x 两台实例并排注册，`version` 字段决定 slot 落在哪条线上。本页是该 category 的手册。
+`mysql` slot = 共享 MySQL 实例上的一个私有 database，配一个专属 user：acquire 先 DROP 再 CREATE 一个名为 `kg-<8hex>[-<后缀>]` 的库（其中 `<8hex>` 是 kailash 随机派生的 8 个十六进制字符），建好（或复用）slot 的 user，授它对这一个库的 `ALL`、除此之外零权限。招牌能力是**双版本路由**：8.4 和 9.x 两台实例并排注册，`version` 字段决定 slot 落在哪条线上。本页是该 category 的手册。
 
 ## spec 字段
 
@@ -70,7 +70,7 @@ JSON
   "endpoint": "jdbc:mysql://<your-host>:13306/",
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 

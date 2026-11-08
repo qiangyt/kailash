@@ -43,7 +43,7 @@ public final class ExternalAuthTestSupport {
       "["
           + "{\"id\":\""
           + USER_SUB
-          + "\",\"username\":\"zhangsan\",\"displayName\":\"张三\","
+          + "\",\"username\":\"zhangsan\",\"displayName\":\"Zhang San\","
           + "\"primaryEmail\":\"zhangsan@example.com\",\"status\":\"active\","
           + "\"roles\":[\"KB_VIEWER\"],\"teams\":[{\"teamId\":\"team-1\",\"teamCode\":\"dev\","
           + "\"isPrimary\":true,\"positionCode\":\"eng\"}]},"
@@ -77,7 +77,7 @@ public final class ExternalAuthTestSupport {
   private ExternalAuthTestSupport() {}
 
   public static String userToken() {
-    return signToken(USER_SUB, "张三", List.of("KB_VIEWER"));
+    return signToken(USER_SUB, "Zhang San", List.of("KB_VIEWER"));
   }
 
   public static String rootToken() {

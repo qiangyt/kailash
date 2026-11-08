@@ -23,7 +23,7 @@ class UserResponseTest {
     assertEquals("root", resp.username());
     assertEquals("Root Admin", resp.nickName());
     assertEquals("ROOT", resp.role());
-    assertNull(resp.tenantId(), "ROOT 平台级，tenantId 为 null");
+    assertNull(resp.tenantId(), "ROOT is platform level, tenantId is null");
     assertNull(resp.agentPool());
     assertEquals(created, resp.createdAt());
   }

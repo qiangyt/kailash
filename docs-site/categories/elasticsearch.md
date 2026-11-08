@@ -17,8 +17,8 @@ Category-specific fields of `EsSlotSpec`:
 
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `indexSuffix` | string | no | `null` | Suffix for the index name; the full name is `kg-<8hex>-<suffix>` (hyphen variant). **`null` means a namespace-only slot**: credentials are created but no index at all, and `resourceName` returns the bare prefix `kg-<8hex>-`. Naming and materialization are orthogonal — a suffix is a naming anchor, `precreateResource` decides creation. Non-blank values are whitelist-validated: lowercase letters/digits/hyphens/underscores, 1–243 chars, not starting with `-`/`_`. |
-| `indexConfig` | object | no | `null` | Inline create-index body (any JSON: `settings` / `mappings` / `aliases`; `{}` means server defaults). Requires `indexSuffix` — `400` otherwise. The default materialization rule is "create the index iff this field is present". `null` + explicit `precreateResource: true` creates a **bare index** (dynamic mapping — usually a footgun, see [Notes](#notes)). |
+| `indexSuffix` | string | no | `null` | Suffix for the index name; the full name is `kg-<8hex>-<suffix>` (hyphen variant; `<8hex>` = 8 random hexadecimal characters, derived by kailash). **`null` means a namespace-only slot**: credentials are created but no index at all, and `resourceName` returns the bare prefix `kg-<8hex>-`. Naming and materialization are orthogonal — a suffix is a naming anchor, `precreateResource` decides creation. Non-blank values are whitelist-validated: lowercase letters/digits/hyphens/underscores, 1–243 chars, not starting with `-`/`_`. |
+| `indexConfig` | object | no | `null` | Inline create-index body (any JSON: `settings` / `mappings` / `aliases`; `{}` means server defaults). Requires `indexSuffix` — `400` otherwise. The default materialization rule is "create the index iff this field is present". `null` + explicit `precreateResource: true` creates a **bare index** (dynamic mapping — usually a pitfall, see [Notes](#notes)). |
 | `seed` | object | no | empty | Documents indexed at provision; see [Seed fields](#seed-fields). |
 | `templates` | object[] | no | `null` (= none) | Declarative index templates, installed **by kailash on your behalf** — each item is `{name, body}`: `name` is a suffix (same whitelist as `indexSuffix`) and the final template name is `kg-<8hex>-<name>` (kailash prepends the group prefix); `body` is the index-template JSON string and must contain a non-empty `index_patterns` array whose every entry starts with `kg-<8hex>-`. Validation is fail-fast — invalid name, non-JSON body or a cross-group pattern is a `400`. The group hex is random at acquire time, so `body` may contain the literal placeholder `{GROUP_PREFIX}` anywhere — kailash replaces it with the real group prefix before validation and installs the replaced body (a body without the placeholder must start its entries literally with `kg-<8hex>-`). The slot user gets **no cluster privileges at all** (a direct template `PUT` with slot credentials is `403`); templates installed under the group prefix are swept automatically when the group empties. See [Notes](#notes). |
 
@@ -43,13 +43,13 @@ rejection, never silently ignored:
 
 | # | `precreateResource` | `indexSuffix` | `indexConfig` | `seed` | Acquire behavior | `resourceName` returned |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `null` | given | given | any | DELETE + CREATE with `indexConfig` | `kg-<hex>-<suffix>` |
+| 1 | `null` | given | given | any | created with `indexConfig` (create-if-absent) | `kg-<hex>-<suffix>` |
 | 2 | `null` | given | absent | empty | **not created** (use explicit `true` for a bare index) | `kg-<hex>-<suffix>` (naming anchor) |
 | 3 | `null` | absent | absent | absent | **not created** (pure namespace) | `kg-<hex>-` (the prefix itself, trailing hyphen included) |
-| 4 | `true` | given | given | any | DELETE + CREATE with `indexConfig` | `kg-<hex>-<suffix>` |
-| 5 | `true` | given | absent | any | DELETE + CREATE a **bare index** (see [Notes](#notes)) | `kg-<hex>-<suffix>` |
+| 4 | `true` | given | given | any | created with `indexConfig` (create-if-absent) | `kg-<hex>-<suffix>` |
+| 5 | `true` | given | absent | any | creates a **bare index** (see [Notes](#notes)) | `kg-<hex>-<suffix>` |
 | 6 | `true` | absent | — | — | **400** (cannot create a nameless resource) | — |
-| 7 | `false` | given | any | empty / given | **not created**; a non-empty seed materializes idempotently at provision | `kg-<hex>-<suffix>` (naming anchor) |
+| 7 | `false` | given | any | empty / given | `false` suppresses only the bare creation: with `indexConfig` given or a non-empty `seed` the index is still created (create-if-absent), exactly like rows 1/4; with neither, **not created** | `kg-<hex>-<suffix>` (naming anchor) |
 | 8 | `false` | absent | absent | absent | **not created** (pure namespace) | `kg-<hex>-` |
 | 9 | any | absent | given | — | **400** (a structure belongs to a named index) | — |
 | 10 | any | absent | — | non-empty | **400** (a seed belongs to a named index) | — |
@@ -121,7 +121,7 @@ Response `200` (values abbreviated):
   "endpoint": "http://<your-host>:19200",
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
@@ -140,7 +140,7 @@ A namespace-only slot (create your own indices under the prefix later):
 
 ## Notes
 
-- **Bare-index footgun** (matrix row 5, and the provision-time
+- **Bare-index pitfall** (matrix row 5, and the provision-time
   materialization of a seed without `indexConfig`): the index is created with
   dynamic mapping, so field types are guessed from the first document — a
   `status` field becomes `text`, and a `term status=PUBLISHED` filter then

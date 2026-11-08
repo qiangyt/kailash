@@ -158,19 +158,20 @@ export class {{classname}} extends runtime.BaseAPI {
         {{#isApiKey}}
         {{#isKeyInHeader}}
         if (this.configuration && this.configuration.apiKey) {
-            headerParameters["{{keyParamName}}"] = await this.configuration.apiKey("{{keyParamName}}"); // {{name}} authentication
+            headerParameters["{{keyParamName}}"] = await this.configuration.apiKey("{{keyParamName}}");
         }
 
         {{/isKeyInHeader}}
         {{#isKeyInQuery}}
         if (this.configuration && this.configuration.apiKey) {
-            queryParameters["{{keyParamName}}"] = await this.configuration.apiKey("{{keyParamName}}"); // {{name}} authentication
+            queryParameters["{{keyParamName}}"] = await this.configuration.apiKey("{{keyParamName}}");
         }
 
         {{/isKeyInQuery}}
         {{/isApiKey}}
         {{#isOAuth}}
         if (this.configuration && this.configuration.accessToken) {
+
             headerParameters["Authorization"] = await this.configuration.accessToken("{{name}}", [{{#scopes}}"{{{scope}}}"{{^-last}}, {{/-last}}{{/scopes}}]);
         }
 
@@ -182,12 +183,14 @@ export class {{classname}} extends runtime.BaseAPI {
             { contentType: '{{{mediaType}}}' },
             {{/consumes}}
         ];
+
         const canConsumeForm = runtime.canConsumeForm(consumes);
 
         let formParams: { append(param: string, value: any): any };
         let useForm = false;
         {{#formParams}}
         {{#isFile}}
+
         useForm = canConsumeForm;
         {{/isFile}}
         {{/formParams}}
@@ -308,6 +311,7 @@ export class {{classname}} extends runtime.BaseAPI {
         const response = await this.request(requestOptions, initOverrides);
 
         {{#vendorExtensions.x-kailash-stream-response}}
+
         return new runtime.StreamApiResponse(response);
         {{/vendorExtensions.x-kailash-stream-response}}
         {{^vendorExtensions.x-kailash-stream-response}}

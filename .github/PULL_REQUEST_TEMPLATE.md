@@ -13,3 +13,5 @@ Fixes # (issue)
       in this description if not applicable
 - [ ] Documentation (README / plugin guide / module docs) updated for behavior changes
 - [ ] Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/)
+- [ ] I have read and agree to the [Contributor License Agreement](../CLA.md)
+      (贡献者许可协议，工程草案)

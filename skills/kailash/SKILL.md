@@ -14,7 +14,7 @@ Two things you do with it: **manage test resources** (when your work needs real 
 a slot, use it, give it back — the full loop is under Managing test resources below) and **drive it
 from your code** through the official client for your language (under Using the kailash clients below).
 
-Full documentation (English + 简体中文): **https://wxcount.github.io/kailash/** — this skill is the fast
+Full documentation (English + Simplified Chinese): **https://qiangyt.github.io/kailash/** — this skill is the fast
 path, the docs site is the authoritative reference.
 
 ## When to use
@@ -135,7 +135,7 @@ returned `endpoint` + `credentials` → release with force-drop on every exit pa
 | Python | `pip install kailash-client` | `KailashClient(url, auth=(u, p))` | `client.slots.release(id, force_drop=True)` in `finally` |
 | TypeScript | `npm i @kailash/kailash-client-ts` | `new KailashClient(url, [u, p])` | `await client.slots.release({slotId, forceDrop: true})` |
 | JavaScript | `npm i @kailash/kailash-client-js` | same facade; from plain Node use the deep import `@kailash/kailash-client-js/wrapper` | callback-style — wrap in a Promise, same shape |
-| Go | `go get github.com/qiangyt/kailash/kailash-client-go` | `NewKailashClient(url, u, p)` | `client.SlotControllerAPI.Release(ctx, id).ForceDrop(true).Execute()` in `defer` |
+| Go | `go get github.com/qiangyt/kailash/clients/kailash-client-go` | `NewKailashClient(url, u, p)` | `client.SlotControllerAPI.Release(ctx, id).ForceDrop(true).Execute()` in `defer` |
 | Rust | `kailash-client = "X.Y.Z"` (cargo) | `KailashClient::new(url, Some((u, p)))` | `slot_controller_api::release(&cfg, &id, Some(true))` — no `finally`, call on every exit path |
 
 The round trip end to end (redis as the example; swap in your category's spec — the field shapes come
@@ -167,7 +167,7 @@ finally:
 
 TypeScript, JavaScript, Go and Rust follow the same shape — construct, acquire, use, force-drop
 release — with the constructor forms in the table above; the docs site
-[clients overview](https://wxcount.github.io/kailash/clients/) has all six side by side, end to end.
+[clients overview](https://qiangyt.github.io/kailash/clients/) has all six side by side, end to end.
 
 **Test suites**: the Java client ships the JUnit 5 fixtures that run the whole lifecycle for you —
 `KailashSlot` (manual, `AutoCloseable`: one call acquires and snapshots, `restore()` rolls back before
@@ -221,9 +221,9 @@ curl -sS -u <user>:<password> -X POST http://<host>:18080/api/slots \
 ```
 
 Per-category fields come from `describe_category` or the docs site category pages. Full endpoint
-reference: [api-reference](https://wxcount.github.io/kailash/api-reference/). Driving the API
+reference: [api-reference](https://qiangyt.github.io/kailash/api-reference/). Driving the API
 without any client, and generating your own client from the OpenAPI spec:
-[rest-api](https://wxcount.github.io/kailash/clients/rest-api/).
+[rest-api](https://qiangyt.github.io/kailash/clients/rest-api/).
 
 ## MCP tools — mapping intent to tools
 
@@ -269,7 +269,7 @@ side and resolved by name at runtime. New categories start disabled
 
 Authoring a plugin is its own workflow: use the **`kailash-plugin-dev` skill** for the full SPI
 contract, packaging rules and test setup; the authoritative reference is the docs site
-[Plugin Development](https://wxcount.github.io/kailash/plugin-development/anatomy/) section, and
+[Plugin Development](https://qiangyt.github.io/kailash/plugin-development/anatomy/) section, and
 `kailash-plugin-demo` (in-memory, zero containers) is the template to copy from.
 
 ## Diagnosing problems
@@ -291,15 +291,18 @@ Basic auth) when no MCP client is at hand. Work the questions in order:
 |---|---|---|
 | `400 wxcount.validation.failed` | spec missing a required field / illegal value (`timeoutSeconds` absent, `callerApp`/`callerRun` over 64 chars) | cross-check the field list with `describe_category`; the message names the rejected field |
 | `400 kailash.invalid_argument` | bound check failed (TTL 0 / negative / above the cap) | fix the value; cap = `kailash.slot.max-timeout` (default 1h) |
-| `400 SLOT-1008 CATEGORY_DISABLED` | category exists but is disabled (demo/mysql/chrome out of the box) | a ROOT user enables it (`POST /api/categories/{cat}/enable`) — outside MCP's scope |
+| `400 SLOT-1008 CATEGORY_DISABLED` | category exists but is disabled (plugins start disabled by default; the reference stack enables them) | a ROOT user enables it (`POST /api/categories/{cat}/enable`) — outside MCP's scope |
 | `409 SLOT-1002` | a state conflict that will not heal by itself (e.g. disable with active slots) | resolve the conflict; do not blind-retry |
 | `409 SLOT-1017 SLOT_TRANSITIONAL` | another operation is in flight on the slot (allocating/provisioning/releasing/...) | back off and retry the same request — it heals itself |
+| `409 SLOT-1021` | acquire-with-snapshot found no candidate on the snapshot's owning side | it refuses rather than re-home; check instance health or release the source slot's constraints |
+| `409 SLOT-1022` | placement conflict (tenant sites exhausted / group-pinned instance unavailable / provider quota) | the response `message` names the concrete cause — read it before retrying |
 | `503 SLOT-1010 NO_AVAILABLE_INSTANCE` | no healthy registered instance (for the requested version) | `GET /api/categories/{cat}/instances`; a DOWN instance recovers via probing, a moved/rotated one needs re-registration (PUT upserts) |
 | `503 SLOT-1015 NO_CAPACITY` | healthy instances exist but all are full | release leaked slots, or register more instances |
 | `404` on a slot that worked minutes ago | its TTL expired and the sweeper reclaimed it (or someone released it) | size `timeoutSeconds` to the real need; release proactively |
 | `410 SLOT-1016` on the Chrome relay | the slot behind the relay expired | same as above — re-acquire |
 | `403` on release | the slot belongs to someone else (ownership isolation) | ask the owner to release it, or a ROOT user |
 | `501 SLOT-1020` | the category deliberately does not support that operation (e.g. chrome snapshots) | by design — not a bug |
+| `501 SLOT-1023` | the category does not support the logs probe (e.g. chrome slots) | by design — not a bug |
 
 ### MCP connectivity
 
@@ -330,9 +333,9 @@ underlying resource.
 
 ## Docs & references
 
-- **Official docs site (English + 简体中文)**: https://wxcount.github.io/kailash/ — quickstart,
+- **Official docs site (English + Simplified Chinese)**: https://qiangyt.github.io/kailash/ — quickstart,
   concepts, one page per category, clients, guides (JUnit IT / pytest fixtures / credential groups /
-  seeds & snapshots / chrome tunnel), administration, plugin development, API reference, and a
+  seeds & snapshots / chrome tunnel / web UI), administration, plugin development, API reference, and a
   symptom-first FAQ. When this skill and the docs site disagree, the docs site wins.
 - **`describe_category` is the never-drifting per-resource doc** — generated from each plugin's
   self-description, so prefer it over any memorized field list.

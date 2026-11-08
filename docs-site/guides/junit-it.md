@@ -60,7 +60,8 @@ What the callbacks do, in order:
 Accessors you use in your own `@BeforeAll`: `endpoint()` (cluster URL / JDBC
 URL), `resourceName()` (schema / index / tenant name), `credentials()`
 (username+password, or token for hatchet), `managementUrl()` (hatchet only),
-and `slot()` for the raw DTO. `endpoint()`, `credentials()` and
+and `slot()` for the underlying `KailashSlot` fixture (whose own `slot()`
+returns the raw DTO). `endpoint()`, `credentials()` and
 `managementUrl()` return `null` before the acquire happens — which is normally
 `beforeAll`.
 

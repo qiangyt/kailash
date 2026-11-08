@@ -6,7 +6,7 @@ tags: [category]
 
 A `rabbitmq` slot is a private virtual host (vhost) on a shared RabbitMQ
 instance, backed by a credential-group AMQP user: acquire creates a vhost
-named `kg-<8hex>[-<suffix>]`, creates (or reuses) the slot's group user, and
+named `kg-<8hex>[-<suffix>]` (the `<8hex>` part is 8 random hexadecimal characters, derived by kailash), creates (or reuses) the slot's group user, and
 grants that user full `.*` permissions on the vhost — and nothing anywhere
 else. This page is the reference for the category — spec fields, seed shape,
 what the acquire response carries, and the behaviors specific to this plugin.
@@ -142,7 +142,7 @@ Response `200` (values abbreviated):
   "managementUrl": "http://<your-host>:19672",
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 

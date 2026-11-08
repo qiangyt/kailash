@@ -13,7 +13,7 @@ MySQL 库、RabbitMQ vhost 或无头 Chrome——各自带专属凭证和死期�
 
 ## 你能拿到什么
 
-出盒九类资源，每类在 [Categories 章](categories/postgresql.zh.md)下有专属页：
+开箱自带九类资源，每类在 [Categories 章](categories/postgresql.zh.md)下有专属页：
 
 | Category | 一个 slot 是什么 |
 | --- | --- |
@@ -24,7 +24,7 @@ MySQL 库、RabbitMQ vhost 或无头 Chrome——各自带专属凭证和死期�
 | [MinIO](categories/minio.zh.md) | 共享实例上恰好一个桶，由凭证组密钥守护。 |
 | [MySQL](categories/mysql.zh.md) | 共享实例上的私有数据库，带专属用户；8.4 与 9.x 双版本。 |
 | [RabbitMQ](categories/rabbitmq.zh.md) | 共享实例上的私有 vhost，带组 AMQP 账号。 |
-| [Chrome](categories/chrome.zh.md) | 共享无头 Chrome 上的一个浏览器上下文，走 CDP 驱动。 |
+| [Chrome](categories/chrome.zh.md) | 共享无头 Chrome 上的一个浏览器上下文，走 CDP（Chrome DevTools Protocol，Chrome 的远程控制协议）驱动。 |
 | [Demo](categories/demo.zh.md) | 纯内存的玩具 slot——零容器——用来试 API、学生命周期。 |
 
 新的资源类型就是插件：一个 category = 一个实现 SDK 小 SPI 的 Maven 模块，核心零改动。

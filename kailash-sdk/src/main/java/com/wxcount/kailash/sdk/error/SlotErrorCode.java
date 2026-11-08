@@ -57,7 +57,9 @@ public enum SlotErrorCode implements StandardErrorCode {
     public boolean preserveRawMessage() {
       return true;
     }
-  };
+  },
+
+  PROBE_LOGS_UNSUPPORTED("SLOT", 1023, "kailash.slot.probe_logs_unsupported", 501);
 
   private final String modulePrefix;
   private final int sequence;

@@ -145,7 +145,9 @@ class AgentOperationExecutorTest {
     assertThat(resultJson.get("snapshotRef").asString()).isEqualTo("test-snap-ref");
 
     snapshotStore.save("test-snap-ref", new byte[] {1, 2, 3});
-    assertThat(resultJson.has("sizeBytes")).as("store 无该 ref 时省略 sizeBytes 键").isFalse();
+    assertThat(resultJson.has("sizeBytes"))
+        .as("sizeBytes key omitted when the store lacks the ref")
+        .isFalse();
   }
 
   @Test

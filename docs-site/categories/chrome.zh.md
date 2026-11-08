@@ -4,7 +4,7 @@ tags: [category]
 
 # Chrome
 
-`chrome` slot = 共享无头 Chrome 实例上的一个浏览器 context：acquire 经 CDP 发出 `Target.createBrowserContext` 并在其中打开一个 `about:blank` 页面，你连上时 context 已就绪。你永远不直连 chrome 实例——客户端连的是 kailash 的 **CDP relay**，由它认证你、改写流量，让你只能触达自己的 context。自带 Compose 栈默认把 relay 作为独立 `kailash-cdp-relay` 服务运行；内嵌 relay 保留给开发与回滚形态。本页是该 category 的手册。
+`chrome` slot = 共享无头 Chrome 实例上的一个浏览器 context：acquire 经 CDP（Chrome DevTools Protocol——Chrome 的远程控制协议）发出 `Target.createBrowserContext` 并在其中打开一个 `about:blank` 页面，你连上时 context 已就绪。你永远不直连 chrome 实例——客户端连的是 kailash 的 **CDP relay**，由它认证你、改写流量，让你只能触达自己的 context。自带 Compose 栈默认把 relay 作为独立 `kailash-cdp-relay` 服务运行；内嵌 relay 保留给开发与回滚形态。本页是该 category 的手册。
 
 ## spec 字段
 
@@ -26,7 +26,7 @@ tags: [category]
 
 acquire 响应里有：
 
-- `resourceName`——chrome 分配的浏览器 contextId（32 位十六进制字符串）。
+- `resourceName`——chrome 分配的浏览器 contextId（32 个十六进制字符）。
 - `endpoint`——**独立 CDP relay** 上的 `http(s)` URL，如 `http://<your-host>:18081/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp`。它指向 relay，不是 chrome 自己的端口。回滚到内嵌 relay 的部署则使用控制面的 18080 地址。
 - `credentials`——`null`。CDP 没有凭证语义；认证改在 relay 上做，用你的 kailash 账号（见下）。
 - `status`、`expiresAt`——常规的 slot 账目字段。
@@ -59,7 +59,7 @@ JSON
   "endpoint": "http://<your-host>:18081/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp",
   "credentials": null,
   "status": "PROVISIONED",
-  "expiresAt": "2026-01-01T12:15:00Z"
+  "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
@@ -91,9 +91,9 @@ curl -sS -u <user>:<password> -X DELETE \
 
 ## 注意事项 { #notes }
 
-- **快照和日志是设计性不支持**——浏览器 context 没有快照和日志语义。对 chrome slot 调快照、restore、日志端点会失败：driver 抛 `UnsupportedOperationException`，由 engine 转译为 `501 SLOT-1020`（acquire-with-snapshot 路径为 `kailash.snapshot.template_distribution_unsupported`）。
+- **快照和日志是设计性不支持**——浏览器 context 没有快照和日志语义。对 chrome slot 调快照、restore 端点会失败，返回 `501 SLOT-1020`（driver 抛 `UnsupportedOperationException`，由 engine 转译；acquire-with-snapshot 路径为 `kailash.snapshot.template_distribution_unsupported`）。日志端点返回 `501 SLOT-1023`（`kailash.slot.probe_logs_unsupported`）——同款转译，独立错误码。
 - **chrome 重启会清空所有 context。** 浏览器 context 存在 chrome 内存里，实例重启后 slot 账目还在，但探测为 `DOWN`（context 已没了）。release 照常可用——deprovision 遇到「context 不存在」族错误视为目标态已达成。
 - **`proxyPort` 是隧道钩子**：设了它，这个 context 的流量就经 kailash 隧道的 SOCKS5 出口出去——共享无头 chrome 正是靠这个访问你自己机器上的服务，loopback 也不例外（driver 强制 loopback 走代理）。端到端搭建见 Guides 章的 chrome 隧道指南。
 - **客户端侧注入代理被拦住**：relay 会拦截来自你客户端的 `Target.createBrowserContext`，所以 per-context 代理只能经 spec 字段进——不能绕过 relay 直接让 chrome 建。
-- **出盒默认关闭**：自带栈里 chrome 初始是 disabled 状态。部署时用配置开启（`kailash.plugin.chrome.enabled=true`），或运行期热切换 `POST /api/categories/chrome/enable`（ROOT 权限——见[认证与归属](../concepts/auth-ownership.zh.md)）；disabled 时 acquire 报 `400 SLOT-1008`（`CATEGORY_DISABLED`）。
+- **默认关闭**：产品出厂时 chrome 是 disabled（`kailash.plugin.chrome.enabled` 缺省 `false`）；仓库自带的参考 Compose 栈在编排层显式开启了它。你自己的部署里，可部署时用配置开启（`kailash.plugin.chrome.enabled=true`），或运行期热切换 `POST /api/categories/chrome/enable`（ROOT 权限——见[认证与归属](../concepts/auth-ownership.zh.md)）；disabled 时 acquire 报 `400 SLOT-1008`（`CATEGORY_DISABLED`）。
 - **容量**：单实例并发 context 上限缺省 50（driver 护栏 `kailash.plugin.chrome.max-capacity`）；自带栈注册的 `chrome-1` 容量是 20。chrome 实例注册不需要 admin 凭证——CDP 发现端点是匿名可达的。

@@ -5,7 +5,7 @@ tags: [guide]
 # Chrome 隧道
 
 本页讲 `chrome` slot 怎么访问跑在**你自己**机器上的服务——也就是 spec 里
-`proxyPort` 字段背后的机制。chrome category 本身（acquire、CDP relay、怎么连）在
+`proxyPort` 字段背后的机制。chrome category 本身（acquire、CDP（Chrome DevTools Protocol）relay、怎么连）在
 [Chrome](../categories/chrome.zh.md) 页；本页把隧道从头到尾讲通。
 
 ## 问题 { #the-problem }

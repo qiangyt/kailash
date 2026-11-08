@@ -1,6 +1,10 @@
+---
+tags: [client]
+---
+
 # 客户端
 
-kailash 就是一个 REST API，但你不必裸调它。六门语言的 client 全部从服务端的 OpenAPI spec 生成、随仓入库，各自带一个手写的薄门面（推荐的入口）。本页把同一个「acquire → 用 → release」回合用六门语言并排摆出来，再指你去各语言专页。你的语言不在列？看 [REST API](rest-api.zh.md) 页——怎么直接驱动 API、怎么从 spec 自己生成 client 都在那里。
+kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语言的 client 全部从服务端的 OpenAPI spec 生成、随仓入库，各自带一个手写的薄门面（推荐的入口）。本页把同一个「acquire → 用 → release」回合用六门语言并排摆出来，再指你去各语言专页。你的语言不在列？看 [REST API](rest-api.zh.md) 页——怎么直接驱动 API、怎么从 spec 自己生成 client 都在那里。
 
 下面的例子都是：acquire 一个 `redis` slot、打印 endpoint、在 `finally`（或该语言的等价物）里以 `forceDrop=true` release——这种形态会把底层资源一起清掉。把 `http://<your-host>:18080` 换成你的服务器地址，`<user>` / `<password>` 换成你的账号。
 
@@ -171,12 +175,12 @@ kailash 就是一个 REST API，但你不必裸调它。六门语言的 client �
 | Go | `github.com/qiangyt/kailash/clients/kailash-client-go`（go get） | `NewKailashClient` / `KailashFacade` | [Go](go.zh.md) |
 | Rust | `kailash-client`（cargo） | `KailashClient` | [Rust](rust.zh.md) |
 
-client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本。上表坐标以各 client README 的表述为准；当前版本发布到哪里，见各 README。
+client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本；已发布的 client 包全部随服务端发版同步定版（Go module 从仓 checkout 消费）。上表坐标以各 client README 的表述为准；当前版本发布到哪里，见各 README。
 
 ## 每个 client 都一样的地方 { #what-every-client-shares }
 
-- **全量生成 + 门面**：api、model、runtime 全部从 OpenAPI spec 生成入库；手写门面只负责把生成件组装起来、管好 `Authorization` 头。
+- **全量生成 + 门面**：api、model、runtime 全部从 OpenAPI spec 生成入库；手写门面只负责把生成件组装起来、管好 `Authorization` 头。（Java 例外：api 类为生成物，DTO 直接复用 `kailash-sdk`，见 Java 页。）
 - **同一认证模型**：构造时传用户名/密码即每请求 HTTP Basic；或调 `login()` 换 Bearer token（服务端 TTL 12h）、`logout()` 吊销。细节见[认证与归属](../concepts/auth-ownership.zh.md)。
-- **同一错误形态**：服务端错误统一归一成 `status` / `message` / `messageKey` 三件套——按 `messageKey` 分支或喂给 i18n。
+- **同一错误形态**：服务端错误统一归一成 `status` / `message` / `messageKey` 三个字段——按 `messageKey` 分支或喂给 i18n。
 - **不托管超时与重试**：各语言专页写明注入点（调用级参数、自定义 HTTP client、context deadline 等）。
 - **同一多态 spec**：acquire 的 `spec` 以 `category` 为鉴别字段——各 category 的字段形态见 [Categories 章](../categories/redis.zh.md)。

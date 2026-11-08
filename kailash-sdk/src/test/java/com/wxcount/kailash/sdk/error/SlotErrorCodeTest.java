@@ -76,4 +76,12 @@ class SlotErrorCodeTest {
             SlotErrorCode.SLOT_PLACEMENT_CONFLICT.preserveRawMessage())
         .isTrue();
   }
+
+  @Test
+  void probeLogsUnsupported_codeAndHttpStatus() {
+    assertEquals("SLOT-1023", SlotErrorCode.PROBE_LOGS_UNSUPPORTED.code());
+    assertEquals(501, SlotErrorCode.PROBE_LOGS_UNSUPPORTED.httpStatus());
+    assertEquals(
+        "kailash.slot.probe_logs_unsupported", SlotErrorCode.PROBE_LOGS_UNSUPPORTED.messageKey());
+  }
 }

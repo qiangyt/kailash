@@ -20,6 +20,7 @@ type {{classname}} interface {
 	{{{nickname}}}(ctx context.Context{{#pathParams}}, {{paramName}} {{{dataType}}}{{/pathParams}}) {{#structPrefix}}{{&classname}}{{/structPrefix}}{{^structPrefix}}Api{{/structPrefix}}{{operationId}}Request
 
 	{{#isDeprecated}}
+
 	{{/isDeprecated}}
 	{{nickname}}Execute(r {{#structPrefix}}{{&classname}}{{/structPrefix}}{{^structPrefix}}Api{{/structPrefix}}{{operationId}}Request) ({{#returnType}}{{^isArray}}{{^returnTypeIsPrimitive}}{{^isResponseFile}}*{{/isResponseFile}}{{/returnTypeIsPrimitive}}{{/isArray}}{{{.}}}, {{/returnType}}*http.Response, error)
 	{{/operation}}
@@ -43,8 +44,10 @@ type {{#structPrefix}}{{&classname}}{{/structPrefix}}{{^structPrefix}}Api{{/stru
 {{#allParams}}
 {{^isPathParam}}
 {{#description}}
+
 {{/description}}
 {{#isDeprecated}}
+
 {{/isDeprecated}}
 func (r {{#structPrefix}}{{&classname}}{{/structPrefix}}{{^structPrefix}}Api{{/structPrefix}}{{operationId}}Request) {{vendorExtensions.x-export-param-name}}({{paramName}} {{{dataType}}}) {{#structPrefix}}{{&classname}}{{/structPrefix}}{{^structPrefix}}Api{{/structPrefix}}{{operationId}}Request {
 	r.{{paramName}} = {{^isFile}}&{{/isFile}}{{paramName}}
@@ -68,6 +71,7 @@ func (a *{{{classname}}}Service) {{{nickname}}}(ctx context.Context{{#pathParams
 }
 
 {{#isDeprecated}}
+
 {{/isDeprecated}}
 func (a *{{{classname}}}Service) {{nickname}}Execute(r {{#structPrefix}}{{&classname}}{{/structPrefix}}{{^structPrefix}}Api{{/structPrefix}}{{operationId}}Request) ({{#vendorExtensions.x-kailash-stream-response}}io.ReadCloser, {{/vendorExtensions.x-kailash-stream-response}}{{^vendorExtensions.x-kailash-stream-response}}{{#returnType}}{{^isArray}}{{^returnTypeIsPrimitive}}{{^isResponseFile}}*{{/isResponseFile}}{{/returnTypeIsPrimitive}}{{/isArray}}{{{.}}}, {{/returnType}}{{/vendorExtensions.x-kailash-stream-response}}*http.Response, error) {
 	var (
@@ -196,6 +200,7 @@ func (a *{{{classname}}}Service) {{nickname}}Execute(r {{#structPrefix}}{{&class
 	{{/defaultValue}}}
 	{{/required}}
 	{{/queryParams}}
+
 {{=<% %>=}}
 	localVarHTTPContentTypes := []string{<%#consumes%>"<%&mediaType%>"<%^-last%>, <%/-last%><%/consumes%>}
 <%={{ }}=%>
@@ -234,6 +239,7 @@ func (a *{{{classname}}}Service) {{nickname}}Execute(r {{#structPrefix}}{{&class
 	{{paramName}}LocalVarFile := r.{{paramName}}
 
 	if {{paramName}}LocalVarFile != nil {
+
 		for _, {{paramName}}LocalVarFileValue := range {{paramName}}LocalVarFile {
 			fbs, _ := io.ReadAll({{paramName}}LocalVarFileValue)
 
@@ -285,12 +291,14 @@ func (a *{{{classname}}}Service) {{nickname}}Execute(r {{#structPrefix}}{{&class
 {{/isFile}}
 {{/formParams}}
 {{#bodyParams}}
+
 	localVarPostBody = r.{{paramName}}
 {{/bodyParams}}
 {{#authMethods}}
 {{#isApiKey}}
 {{^isKeyInCookie}}
 	if r.ctx != nil {
+
 		if auth, ok := r.ctx.Value(ContextAPIKeys).(map[string]APIKey); ok {
 			{{#vendorExtensions.x-auth-id-alias}}
 			if apiKey, ok := auth["{{.}}"]; ok {
@@ -333,6 +341,7 @@ func (a *{{{classname}}}Service) {{nickname}}Execute(r {{#structPrefix}}{{&class
 	}
 
 {{#vendorExtensions.x-kailash-stream-response}}
+
 	var localVarBody []byte
 	if localVarHTTPResponse.StatusCode >= 300 {
 		localVarBody, err = io.ReadAll(localVarHTTPResponse.Body)
@@ -408,6 +417,7 @@ func (a *{{{classname}}}Service) {{nickname}}Execute(r {{#structPrefix}}{{&class
 	}
 
 {{#vendorExtensions.x-kailash-stream-response}}
+
 	return localVarHTTPResponse.Body, localVarHTTPResponse, nil
 {{/vendorExtensions.x-kailash-stream-response}}
 {{^vendorExtensions.x-kailash-stream-response}}

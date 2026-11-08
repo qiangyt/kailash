@@ -64,9 +64,9 @@ window is genuinely stuck — check `GET /api/slots/{id}` and the server logs.
 **You see:** `400` with code `SLOT-1008` (`kailash.slot.category_disabled`),
 possibly for a category that `GET /api/categories` clearly lists.
 
-**Why:** the category exists but is disabled. Every category ships disabled by
-default; the common stack configuration enables most of them, but some (for
-example `demo`, `mysql`, `chrome`) stay disabled unless switched on. Disabled
+**Why:** the category exists but is disabled. Every category ships disabled
+by default; a deployment enables the ones it needs (the repository's
+reference stack enables all nine at startup). Disabled
 categories remain visible and their instances keep registering — only acquire
 is gated.
 
@@ -77,7 +77,7 @@ curl -sS -u <user>:<password> -X POST \
   http://<your-host>:18080/api/categories/mysql/enable
 ```
 
-Enablement semantics and the stack's out-of-the-box defaults:
+Enablement semantics and the stack's default state:
 [Instances & Enablement](administration/instances-and-enablement.md#category-enablement-the-hot-switch).
 
 ## Acquire fails with 503: instance DOWN or out of capacity
@@ -155,8 +155,8 @@ host/port. This is a network-level refusal — the request never reached the API
    If this answers `{"status":"UP",...}`, the API is up and your client is
    configured wrong. If this also refuses, the stack is down.
 
-2. Check your consumer configuration — `KAILASH_HOST` and `KAILASH_API_PORT`
-   in your repo's `.env` / `.env.local` — against the values the operator of
+2. Check your client configuration — the host and port your code connects
+   with — against the values the operator of
    your instance published. The default port layout is in
    [Deploy Your Own](getting-started/deploy-your-own.md#ports).
 3. Stack is down → whoever operates it must start it (compose up; see

@@ -48,7 +48,7 @@ public class PgSpecModule implements SpecModule {
   public String usage() {
     return """
         Acquire example: {"spec": {"category": "postgresql", "schemaSuffix": "mytest", "timeoutSeconds": 900, "callerApp": "my-suite", "callerRun": "run-1"}}
-        Returns: endpoint = the PG address (host:port), resourceName = the schema name (kg-<8hex>-mytest), credentials.username/password = the dedicated account.
+        Returns: endpoint = the PG address (host:port), resourceName = the schema name (kg_<8hex>_mytest), credentials.username/password = the dedicated account.
         Usage: connect to the PG at endpoint with the returned credentials - you land directly in your own schema; create tables and go.
         Notes: schemaSuffix is required; precreateResource omitted/true creates the schema (explicit false -> 400); pass createSchemaPrivilege: true to also get schema-create privilege (not granted by default); seed can carry create-table SQL, executed inside the schema on provision.""";
   }

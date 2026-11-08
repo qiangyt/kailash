@@ -1,6 +1,7 @@
 <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-  <!-- Kailash favicon——全色版（kailash-logo-color.svg）同色值派生：线条 #3aa3ff + 雪顶 #ffffff + 云朵 #e3eefb。
-       浏览器标签页无 UI 主题上下文，恒用 dark 语境实色。 -->
+  <!-- Kailash favicon — derived from the full-color variant (kailash-logo-color.svg) with the same color values:
+       line #3aa3ff + snow cap #ffffff + clouds #e3eefb.
+       Browser tabs have no UI theme context, so solid dark-context colors are always used. -->
   <path d="M4.0 20 H20.2 Q21.4 20 20.7 18.9 Q16.9 11.2 10.3 4.1 Q9.5 2.9 8.9 4.2
            Q4.9 11.0 3.3 19.0 Q2.6 20 4.0 20 Z"
         fill="none" stroke="#3aa3ff" stroke-width="1.5" stroke-linejoin="round"/>
