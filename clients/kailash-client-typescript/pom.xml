@@ -99,8 +99,8 @@
                             <generateApiDocumentation>false</generateApiDocumentation>
                             <generateModelDocumentation>false</generateModelDocumentation>
                             <configOptions>
-                                <npmName>@kailash/kailash-client-ts</npmName>
-                                <npmVersion>0.2.1</npmVersion>
+                                <npmName>kailash-client-ts</npmName>
+                                <npmVersion>0.5.18</npmVersion>
                             </configOptions>
                         </configuration>
                     </execution>
