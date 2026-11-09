@@ -108,7 +108,7 @@ import { useI18n } from "vue-i18n";
 import { IconRefresh } from "@arco-design/web-vue/es/icon";
 import type { TableColumnData } from "@arco-design/web-vue";
 import { api, notifyApiError } from "../api/client";
-import type { AuditStatsGroup, AuditStatsResult } from "@kailash/kailash-client-ts";
+import type { AuditStatsGroup, AuditStatsResult } from "kailash-client-ts";
 
 const { t } = useI18n();
 

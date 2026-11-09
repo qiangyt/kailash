@@ -9,19 +9,19 @@ JavaScript（ESM）client 面向「不需要 TypeScript 类型的纯 Node 脚本
 ## 安装 { #installation }
 
 ```bash
-npm install @kailash/kailash-client-js
+npm install kailash-client-js
 ```
 
 client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本。当前版本发布到哪里，见 client README。
 
-**Node 与 bundler 的消费差别**：生成的 api 层用的是不带扩展名的 ESM import（为 bundler 解析而设计）。从 bundler（webpack/vite 等）消费，主入口开箱即用；纯 Node 直跑请用深层 wrapper 入口 `@kailash/kailash-client-js/wrapper`（如下例），并为不带扩展名的 import 注册一个 resolve hook（Node 的 module customization hooks），把这些 import 映射到对应 `.js` 文件。
+**Node 与 bundler 的消费差别**：生成的 api 层用的是不带扩展名的 ESM import（为 bundler 解析而设计）。从 bundler（webpack/vite 等）消费，主入口开箱即用；纯 Node 直跑请用深层 wrapper 入口 `kailash-client-js/wrapper`（如下例），并为不带扩展名的 import 注册一个 resolve hook（Node 的 module customization hooks），把这些 import 映射到对应 `.js` 文件。
 
 ## 最小例子 { #minimal-example }
 
 acquire 一个 `redis` slot、打印 endpoint、在 `finally` 里以 `forceDrop: true` release（这种形态会把底层资源一起清掉）。生成的 api 方法是回调风格——要 `await` 就自己包一层 Promise：
 
 ```js
-import { KailashClient } from "@kailash/kailash-client-js/wrapper";
+import { KailashClient } from "kailash-client-js/wrapper";
 
 const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
 
@@ -62,7 +62,7 @@ try {
 服务端错误归一成 `status` / `message` / `messageKey` 三个字段：
 
 ```js
-import { KailashApiError } from "@kailash/kailash-client-js/wrapper";
+import { KailashApiError } from "kailash-client-js/wrapper";
 
 try {
   await client.login("<user>", "<wrong-password>");

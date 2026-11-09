@@ -121,8 +121,8 @@ sweeper 在测试中途回收 slot 就是经典的"一分钟前还好用"事故�
 |---|---|---|---|
 | Java | `com.wxcount:kailash-client-java`（Maven） | `new SlotControllerApi(ApiClient.builder().baseUrl(url).basicAuth(u, p).build())` | `finally` 里 `slots.release(slotId, true)` |
 | Python | `pip install kailash-client` | `KailashClient(url, auth=(u, p))` | `finally` 里 `client.slots.release(id, force_drop=True)` |
-| TypeScript | `npm i @kailash/kailash-client-ts` | `new KailashClient(url, [u, p])` | `await client.slots.release({slotId, forceDrop: true})` |
-| JavaScript | `npm i @kailash/kailash-client-js` | 同一个 facade；纯 Node 用深层导入 `@kailash/kailash-client-js/wrapper` | 回调式——包一层 Promise，形状相同 |
+| TypeScript | `npm i kailash-client-ts` | `new KailashClient(url, [u, p])` | `await client.slots.release({slotId, forceDrop: true})` |
+| JavaScript | `npm i kailash-client-js` | 同一个 facade；纯 Node 用深层导入 `kailash-client-js/wrapper` | 回调式——包一层 Promise，形状相同 |
 | Go | `go get github.com/qiangyt/kailash/clients/kailash-client-go` | `NewKailashClient(url, u, p)` | `defer` 里 `client.SlotControllerAPI.Release(ctx, id).ForceDrop(true).Execute()` |
 | Rust | `kailash-client = "X.Y.Z"`（cargo） | `KailashClient::new(url, Some((u, p)))` | `slot_controller_api::release(&cfg, &id, Some(true))`——没有 `finally`，每条退出路径都要调 |
 

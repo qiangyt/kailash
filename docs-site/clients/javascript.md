@@ -13,7 +13,7 @@ recommended entry point.
 ## Installation
 
 ```bash
-npm install @kailash/kailash-client-js
+npm install kailash-client-js
 ```
 
 The client version tracks the kailash release version — use the release that
@@ -23,7 +23,7 @@ published.
 **Consuming from Node vs a bundler**: the generated api layer uses
 extensionless ESM imports (designed for bundler resolution). From a bundler
 (webpack/vite/…) the main entry works out of the box; from plain Node use the
-deep wrapper import `@kailash/kailash-client-js/wrapper` (shown below) and
+deep wrapper import `kailash-client-js/wrapper` (shown below) and
 register a resolve hook (Node module customization hooks) that maps the
 extensionless imports to the corresponding `.js` files.
 
@@ -35,7 +35,7 @@ The generated api methods are callback-style; wrap them in a Promise for
 `await`:
 
 ```js
-import { KailashClient } from "@kailash/kailash-client-js/wrapper";
+import { KailashClient } from "kailash-client-js/wrapper";
 
 const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
 
@@ -89,7 +89,7 @@ in [Auth & Ownership](../concepts/auth-ownership.md).
 Server errors normalize to the `status` / `message` / `messageKey` triple:
 
 ```js
-import { KailashApiError } from "@kailash/kailash-client-js/wrapper";
+import { KailashApiError } from "kailash-client-js/wrapper";
 
 try {
   await client.login("<user>", "<wrong-password>");

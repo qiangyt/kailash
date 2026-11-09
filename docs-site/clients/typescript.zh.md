@@ -9,7 +9,7 @@ TypeScript client 面向「要全类型 kailash client 的 Node 与浏览器测�
 ## 安装 { #installation }
 
 ```bash
-npm install @kailash/kailash-client-ts
+npm install kailash-client-ts
 ```
 
 client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本。当前版本发布到哪里，见 client README。
@@ -19,7 +19,7 @@ client 版本跟随 kailash 发版版本——用与你服务器一致的那个�
 acquire 一个 `redis` slot、打印 endpoint、在 `finally` 里以 `forceDrop: true` release（这种形态会把底层资源一起清掉）：
 
 ```ts
-import { KailashClient } from "@kailash/kailash-client-ts";
+import { KailashClient } from "kailash-client-ts";
 
 const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
 
@@ -57,7 +57,7 @@ try {
 服务端错误归一成 `status` / `message` / `messageKey` 三个字段：
 
 ```ts
-import { KailashApiError } from "@kailash/kailash-client-ts";
+import { KailashApiError } from "kailash-client-ts";
 
 try {
   await client.slots.acquire(request);

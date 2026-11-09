@@ -13,7 +13,7 @@ itself consumes this client.
 ## Installation
 
 ```bash
-npm install @kailash/kailash-client-ts
+npm install kailash-client-ts
 ```
 
 The client version tracks the kailash release version — use the release that
@@ -26,7 +26,7 @@ Acquire a `redis` slot, print its endpoint, release in `finally` with
 `forceDrop: true` (the form that also deprovisions the underlying resource):
 
 ```ts
-import { KailashClient } from "@kailash/kailash-client-ts";
+import { KailashClient } from "kailash-client-ts";
 
 const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
 
@@ -79,7 +79,7 @@ in [Auth & Ownership](../concepts/auth-ownership.md).
 Server errors normalize to the `status` / `message` / `messageKey` triple:
 
 ```ts
-import { KailashApiError } from "@kailash/kailash-client-ts";
+import { KailashApiError } from "kailash-client-ts";
 
 try {
   await client.slots.acquire(request);

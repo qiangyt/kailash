@@ -1,4 +1,4 @@
-# @kailash/kailash-client-js
+# kailash-client-js
 
 JavaScript (ESM) client for [kailash](https://github.com/qiangyt/kailash) — a
 test-resource control plane that hands out isolated, short-lived infrastructure
@@ -13,7 +13,7 @@ hand-written facade, `KailashClient`, which is the recommended entry point.
 ## Installation
 
 ```bash
-npm install @kailash/kailash-client-js
+npm install kailash-client-js
 ```
 
 ## Quickstart
@@ -24,7 +24,7 @@ default) and acquire a slot from the zero-dependency in-memory `demo` category
 enable it via `POST /api/categories/demo/enable`):
 
 ```js
-import { KailashClient } from "@kailash/kailash-client-js/wrapper";
+import { KailashClient } from "kailash-client-js/wrapper";
 
 const client = new KailashClient("http://localhost:18080", ["user", "password"]);
 
@@ -56,7 +56,7 @@ every category has its own shape.
 **Consuming from Node vs a bundler**: the generated api layer uses
 extensionless ESM imports (designed for bundler resolution). From a bundler
 (webpack/vite/...) the main entry works out of the box; from plain Node use
-the deep wrapper import `@kailash/kailash-client-js/wrapper` and register a
+the deep wrapper import `kailash-client-js/wrapper` and register a
 resolve hook for extensionless imports (see the repository's
 `test/extensionless-loader.mjs` for a minimal example).
 
@@ -77,7 +77,7 @@ Server errors can be normalized to a structured triple (`status`, `message`,
 `messageKey`) for i18n/branching:
 
 ```js
-import { KailashApiError } from "@kailash/kailash-client-js/wrapper";
+import { KailashApiError } from "kailash-client-js/wrapper";
 
 try {
   await client.login("user", "wrong-password");

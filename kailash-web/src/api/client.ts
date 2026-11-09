@@ -10,7 +10,7 @@ import {
   ResponseError,
   type FetchAPI,
   type Middleware,
-} from "@kailash/kailash-client-ts";
+} from "kailash-client-ts";
 import {
   AuditControllerApi,
   AuthControllerApi,
@@ -20,7 +20,7 @@ import {
   SlotListControllerApi,
   SnapshotControllerApi,
   UserControllerApi,
-} from "@kailash/kailash-client-ts";
+} from "kailash-client-ts";
 import { getLocale, i18n } from "../i18n";
 import router from "../router";
 import { useAuthStore } from "../stores/auth";

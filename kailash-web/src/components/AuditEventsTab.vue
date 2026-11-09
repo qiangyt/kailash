@@ -156,7 +156,7 @@ import type { TableColumnData } from "@arco-design/web-vue";
 import FilterTagGroup, { type FilterOption } from "../components/FilterTagGroup.vue";
 import { api, notifyApiError } from "../api/client";
 import { toViewCategory } from "../api/mappers";
-import type { AuditEventView } from "@kailash/kailash-client-ts";
+import type { AuditEventView } from "kailash-client-ts";
 import type { CategoryView, PageView } from "../lib/types";
 import { debounce } from "../lib/debounce";
 

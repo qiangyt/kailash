@@ -133,8 +133,8 @@ returned `endpoint` + `credentials` → release with force-drop on every exit pa
 |---|---|---|---|
 | Java | `com.wxcount:kailash-client-java` (Maven) | `new SlotControllerApi(ApiClient.builder().baseUrl(url).basicAuth(u, p).build())` | `slots.release(slotId, true)` in `finally` |
 | Python | `pip install kailash-client` | `KailashClient(url, auth=(u, p))` | `client.slots.release(id, force_drop=True)` in `finally` |
-| TypeScript | `npm i @kailash/kailash-client-ts` | `new KailashClient(url, [u, p])` | `await client.slots.release({slotId, forceDrop: true})` |
-| JavaScript | `npm i @kailash/kailash-client-js` | same facade; from plain Node use the deep import `@kailash/kailash-client-js/wrapper` | callback-style — wrap in a Promise, same shape |
+| TypeScript | `npm i kailash-client-ts` | `new KailashClient(url, [u, p])` | `await client.slots.release({slotId, forceDrop: true})` |
+| JavaScript | `npm i kailash-client-js` | same facade; from plain Node use the deep import `kailash-client-js/wrapper` | callback-style — wrap in a Promise, same shape |
 | Go | `go get github.com/qiangyt/kailash/clients/kailash-client-go` | `NewKailashClient(url, u, p)` | `client.SlotControllerAPI.Release(ctx, id).ForceDrop(true).Execute()` in `defer` |
 | Rust | `kailash-client = "X.Y.Z"` (cargo) | `KailashClient::new(url, Some((u, p)))` | `slot_controller_api::release(&cfg, &id, Some(true))` — no `finally`, call on every exit path |
 

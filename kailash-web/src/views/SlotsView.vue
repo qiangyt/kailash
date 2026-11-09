@@ -181,7 +181,7 @@ import ConnectivityTest from "../components/ConnectivityTest.vue";
 import { useAuthStore } from "../stores/auth";
 import { api, notifyApiError } from "../api/client";
 import { toSlotsPage, toViewCategory } from "../api/mappers";
-import type { AcquireRequest } from "@kailash/kailash-client-ts";
+import type { AcquireRequest } from "kailash-client-ts";
 import { formatTtl, type TtlResult } from "../lib/ttl";
 import { statusBg, statusFg } from "../lib/statusColor";
 import { useUrlState } from "../lib/urlState";

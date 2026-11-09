@@ -11,7 +11,7 @@ import type {
   SlotView as GenSlotView,
   Snapshot as GenSnapshot,
   UserResponse,
-} from "@kailash/kailash-client-ts";
+} from "kailash-client-ts";
 import type {
   CategoryView,
   PageView,

@@ -1,13 +1,13 @@
 {
-  "name": "@kailash/web",
+  "name": "kailash-web",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.17.0",
   "scripts": {
     "dev": "vite",
-    "build": "pnpm --filter @kailash/kailash-client-ts run build && vue-tsc --noEmit && vite build",
+    "build": "pnpm --filter kailash-client-ts run build && vue-tsc --noEmit && vite build",
     "lint": "eslint .",
-    "test:unit": "pnpm --filter @kailash/kailash-client-ts run build && vitest run --coverage"
+    "test:unit": "pnpm --filter kailash-client-ts run build && vitest run --coverage"
   },
   "dependencies": {
     "@arco-design/web-vue": "2.58.0",
@@ -16,7 +16,7 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.14",
-    "@kailash/kailash-client-ts": "workspace:*",
+    "kailash-client-ts": "workspace:*",
     "@lezer/highlight": "^1.2.5",
     "codemirror": "^6.0.2",
     "oidc-client-ts": "3.5.0",

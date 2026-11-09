@@ -64,7 +64,7 @@ import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { TableColumnData } from "@arco-design/web-vue";
 import { api, notifyApiError } from "../api/client";
-import type { AuditEventView } from "@kailash/kailash-client-ts";
+import type { AuditEventView } from "kailash-client-ts";
 import type { SlotView } from "../lib/types";
 
 const props = defineProps<{ visible: boolean; slot: SlotView | null }>();

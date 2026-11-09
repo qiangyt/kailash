@@ -81,7 +81,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import type { SlotView } from "../lib/types";
-import type { HealthProbe, StatsProbe } from "@kailash/kailash-client-ts";
+import type { HealthProbe, StatsProbe } from "kailash-client-ts";
 import { api, notifyApiError } from "../api/client";
 import { statusBg, statusFg } from "../lib/statusColor";
 import { debounce } from "../lib/debounce";

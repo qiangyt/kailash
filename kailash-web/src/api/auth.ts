@@ -3,9 +3,9 @@
 /// SPDX-License-Identifier: BUSL-1.1
 ///
 
-import { ResponseError } from "@kailash/kailash-client-ts";
+import { ResponseError } from "kailash-client-ts";
 import { api, apiErrorMessage } from "./client";
-import type { UserResponse } from "@kailash/kailash-client-ts";
+import type { UserResponse } from "kailash-client-ts";
 
 export type UserRole = "ROOT" | "USER";
 

@@ -19,7 +19,7 @@
     <artifactId>kailash-web</artifactId>
     <packaging>pom</packaging>
     <name>kailash-web</name>
-    <description>Kailash Web - embedded admin UI build-chain module (pom packaging): pnpm install/build/lint/vitest produce the dist zip (classifier=dist) attached as an artifact; kailash-app depends on the zip and unpacks it into BOOT-INF/classes/static/ (pure maven chain); TS client consumed from the workspace @kailash/client-ts, no codegen in this module</description>
+    <description>Kailash Web - embedded admin UI build-chain module (pom packaging): pnpm install/build/lint/vitest produce the dist zip (classifier=dist) attached as an artifact; kailash-app depends on the zip and unpacks it into BOOT-INF/classes/static/ (pure maven chain); TS client consumed from the workspace kailash-client-ts, no codegen in this module</description>
 
     <properties>
 

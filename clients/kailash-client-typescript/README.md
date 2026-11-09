@@ -1,4 +1,4 @@
-# @kailash/kailash-client-ts
+# kailash-client-ts
 
 TypeScript client for [kailash](https://github.com/qiangyt/kailash) — a
 test-resource control plane that hands out isolated, short-lived infrastructure
@@ -13,7 +13,7 @@ the recommended entry point.
 ## Installation
 
 ```bash
-npm install @kailash/kailash-client-ts
+npm install kailash-client-ts
 ```
 
 ## Quickstart
@@ -24,7 +24,7 @@ default) and acquire a slot from the zero-dependency in-memory `demo` category
 enable it via `POST /api/categories/demo/enable`):
 
 ```ts
-import { KailashClient } from "@kailash/kailash-client-ts";
+import { KailashClient } from "kailash-client-ts";
 
 const client = new KailashClient("http://localhost:18080", ["user", "password"]);
 
@@ -68,7 +68,7 @@ Server errors can be normalized to a structured triple (`status`, `message`,
 `messageKey`) for i18n/branching:
 
 ```ts
-import { KailashApiError } from "@kailash/kailash-client-ts";
+import { KailashApiError } from "kailash-client-ts";
 
 try {
   await client.slots.acquire(request);

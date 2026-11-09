@@ -61,7 +61,7 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
 === "TypeScript"
 
     ```ts
-    import { KailashClient } from "@kailash/kailash-client-ts";
+    import { KailashClient } from "kailash-client-ts";
 
     const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
 
@@ -80,7 +80,7 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
 === "JavaScript"
 
     ```js
-    import { KailashClient } from "@kailash/kailash-client-js/wrapper";
+    import { KailashClient } from "kailash-client-js/wrapper";
 
     const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
 
@@ -170,8 +170,8 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
 | --- | --- | --- | --- |
 | Java | `com.wxcount:kailash-client-java`（Maven） | 生成的 `SlotControllerApi` + `KailashSlot` / `KailashSlotExtension` 测试设施 | [Java](java.zh.md) |
 | Python | `kailash-client`（pip） | `KailashClient` | [Python](python.zh.md) |
-| TypeScript | `@kailash/kailash-client-ts`（npm） | `KailashClient` | [TypeScript](typescript.zh.md) |
-| JavaScript | `@kailash/kailash-client-js`（npm） | `KailashClient` | [JavaScript](javascript.zh.md) |
+| TypeScript | `kailash-client-ts`（npm） | `KailashClient` | [TypeScript](typescript.zh.md) |
+| JavaScript | `kailash-client-js`（npm） | `KailashClient` | [JavaScript](javascript.zh.md) |
 | Go | `github.com/qiangyt/kailash/clients/kailash-client-go`（go get） | `NewKailashClient` / `KailashFacade` | [Go](go.zh.md) |
 | Rust | `kailash-client`（cargo） | `KailashClient` | [Rust](rust.zh.md) |
 

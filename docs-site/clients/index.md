@@ -70,7 +70,7 @@ with your server's address and `<user>` / `<password>` with your account.
 === "TypeScript"
 
     ```ts
-    import { KailashClient } from "@kailash/kailash-client-ts";
+    import { KailashClient } from "kailash-client-ts";
 
     const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
 
@@ -89,7 +89,7 @@ with your server's address and `<user>` / `<password>` with your account.
 === "JavaScript"
 
     ```js
-    import { KailashClient } from "@kailash/kailash-client-js/wrapper";
+    import { KailashClient } from "kailash-client-js/wrapper";
 
     const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
 
@@ -179,8 +179,8 @@ with your server's address and `<user>` / `<password>` with your account.
 | --- | --- | --- | --- |
 | Java | `com.wxcount:kailash-client-java` (Maven) | generated `SlotControllerApi` + `KailashSlot` / `KailashSlotExtension` test fixtures | [Java](java.md) |
 | Python | `kailash-client` (pip) | `KailashClient` | [Python](python.md) |
-| TypeScript | `@kailash/kailash-client-ts` (npm) | `KailashClient` | [TypeScript](typescript.md) |
-| JavaScript | `@kailash/kailash-client-js` (npm) | `KailashClient` | [JavaScript](javascript.md) |
+| TypeScript | `kailash-client-ts` (npm) | `KailashClient` | [TypeScript](typescript.md) |
+| JavaScript | `kailash-client-js` (npm) | `KailashClient` | [JavaScript](javascript.md) |
 | Go | `github.com/qiangyt/kailash/clients/kailash-client-go` (go get) | `NewKailashClient` / `KailashFacade` | [Go](go.md) |
 | Rust | `kailash-client` (cargo) | `KailashClient` | [Rust](rust.md) |
 
