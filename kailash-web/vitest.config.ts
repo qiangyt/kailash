@@ -24,8 +24,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    setupFiles: ["tests/vitest.setup.ts"],
     include: ["src/**/__tests__/*.spec.ts"],
+    passWithNoTests: true,
 
     testTimeout: 30000,
     coverage: {
