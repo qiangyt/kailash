@@ -133,6 +133,8 @@
                             <goal>exec</goal>
                         </goals>
                         <configuration>
+
+                            <skip>${skipTests}</skip>
                             <executable>pnpm</executable>
                             <arguments>
                                 <argument>test</argument>

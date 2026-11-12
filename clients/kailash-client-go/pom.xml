@@ -120,6 +120,8 @@
                             <goal>exec</goal>
                         </goals>
                         <configuration>
+
+                            <skip>${skipTests}</skip>
                             <executable>go</executable>
                             <arguments>
                                 <argument>test</argument>
