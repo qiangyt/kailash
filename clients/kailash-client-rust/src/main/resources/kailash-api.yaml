@@ -1296,7 +1296,7 @@ info:
     name: "Business Source License 1.1"
     url: "https://spdx.org/licenses/BUSL-1.1.html"
   title: "Kailash API"
-  version: "0.5.20"
+  version: "0.5.21"
 openapi: "3.1.0"
 paths:
   "/api/admin/hatchet/tenants/{slug}":
