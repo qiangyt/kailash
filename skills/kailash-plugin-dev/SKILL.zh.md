@@ -2,7 +2,7 @@
 
 ---
 name: kailash-plugin-dev
-description: 编写或修改 kailash 插件（新增一种资源 category）——sdk+driver 两个 jar、SpecModule/SlotDriver 注册、20 方法两阶段 driver 契约（ShellRequest 管理员凭证 vs SeedRequest slot 凭证）、打包与 /plugins 加载（Kailash-Sdk-Version manifest、启动对账）、三级测试。新增 kailash category 或修改插件的 acquire/provision/snapshot/restore/probe 行为时使用。
+description: 编写或修改 kailash 插件（新增一种资源 category）——sdk+driver 两个 jar、SpecModule/SlotDriver 注册、19 方法两阶段 driver 契约（ShellRequest 管理员凭证 vs SeedRequest slot 凭证）、打包与 /plugins 加载（Kailash-Sdk-Version manifest、启动对账）、四级测试。新增 kailash category 或修改插件的 acquire/provision/snapshot/restore/probe 行为时使用。
 ---
 
 # kailash-plugin-dev
@@ -214,35 +214,54 @@ public class YourPluginAutoConfiguration {
 
 把"启动即绿"当交付门禁；拒启动会点名抓住问题的那条规则。
 
-## 测试（三级）
+## 测试（四级）
 
 **第一级——driver 单元测试。** driver 就是普通类：`new YourSlotDriver(...)` 配 Mockito 的
 `InstanceCatalog`（或一个小小的固定 handle 实现）+ `new InMemoryCredentialGroupStore()`。照抄
 `DemoSlotDriverTest` 和 sdk 模块的 `DemoSlotSpecJsonTest`（`@JsonTypeName` 过 mapper 的往返）。
 
-**第二级——用 `kailash-test` 的 REST IT。** 继承 `AbstractKailashRestIT`：随机端口起全引擎、你的插件被
-自动发现（与生产同一套 classpath 自动配置）、`rest` `TestRestTemplate` 以每套件用户认证（ROOT 专用端点
-用 `rootRest()`）、`@BeforeEach` 里 `enableAllCategories()`、`@AfterEach` 里 `resetMetaDb()`、真 SQLite
-meta DB（Flyway + JPA——完整持久化路径，不是假货）。池支持的 category 用
+**第二级——sdk harness 的 driver 契约 IT。** 纯 JUnit 5 + 真 Testcontainers，零 Spring 注解：
+`DriverContractHarness.builder()...build().run()` 按引擎真实两阶段调用序（11 步：元数据 → acquire
+→ provision → 探针 → 快照 → 回滚两步 → 分发 → 幂等 deprovision → 毒 seed 的 abort 腿）驱动你的
+driver，每步之后做通用契约断言；类目专属的数据面检查放进 `onProvisioned` / `onRestored` /
+`onDeprovisioned` 钩子（签名 `(slotId, AcquireResult)`——数据面连接由你自己打开）。harness 在
+`kailash-sdk` 的 test jar 里（`<classifier>tests</classifier>`，包
+`com.wxcount.kailash.sdk.test.harness`）；完整用法见 docs-site 的 testing 页；pg 插件的
+`PgDriverContractIT` 是参考实现。无引擎、无 Spring context、无 meta DB、无 REST——这是 driver
+作者的快速反馈环。
+
+**第三级——引擎集成 smoke。** 每 driver 恰一个 smoke 类：`<Cat>SlotLifecycleIT` 继承
+`AbstractKailashRestIT`——随机端口起全引擎、你的插件被自动发现（与生产同一套 classpath
+自动配置）、`rest` `TestRestTemplate` 以每套件用户认证（ROOT 专用端点用 `rootRest()`）、
+`@BeforeEach` 里 `enableAllCategories()`、`@AfterEach` 里 `resetMetaDb()`、真 SQLite
+meta DB（Flyway + JPA——完整持久化路径，不是假货）。只钉第二级看不到的东西：装配/发现、引擎对
+driver 返回值的处理（资源名写回、endpoint 兜底、状态机、REST 状态码）、acquire-abort 失败腿
+（零 meta 行 + 零基础设施残骸）、sweeper/超时清扫时序、引擎侧持久化与日志脱敏。用
+`@Import(RecordingDriverConfiguration.class)` 钉引擎调用序（把每个 driver bean 包成记录代理——
+driver 必须按**接口**注入，代理只实现 `SlotDriver`），按 slot id 过滤记录，与 harness 用的同一组
+`TwoPhaseSequence` 常量比对。池支持的 category 用
 `KailashInstanceFixtures.register(rootRest(), cat, name, registration(version, endpoint, credentials,
 capacity))` 注册实例（幂等 upsert；注册信息在 `resetMetaDb()` 后存活）；真实基础设施是 IT fixture 的
 事——第一方插件在 `src/it` 里起一次性 Testcontainers。想零容器起步，demo 的 instance-mode 在测试里把
-无实例 driver 翻成池支持模式，练放置、容量和健康门控。整套测试照 demo driver 的 `src/it` 集建模：完整
-生命周期、release 语义、并发、归属隔离、TTL 清理、热切换、spec 列冲刷。
+无实例 driver 翻成池支持模式，练放置、容量和健康门控。
 
-**第三级——黑盒 e2e**（可选）：每个第一方插件都带一套，用纯 HTTP 打容器化栈。
+**第四级——黑盒 e2e**（可选）：每个第一方插件都带一套，用纯 HTTP 打容器化栈。
 
 ```bash
 # 单元测试（driver + sdk 模块）——:artifactId 坐标形态不受目录位置影响
 ./mvnw test -pl :kailash-plugin-yourcat-driver,:kailash-plugin-yourcat-sdk
 
-# 集成测试——必须 test-compile 先行（failsafe 不重编译；旧 class 会给出假绿）
+# driver 契约 IT（第二级——经 harness 直调 driver，无引擎）
+./mvnw test-compile failsafe:integration-test -pl :kailash-plugin-yourcat-driver \
+  -Dit.test=YourCatDriverContractIT failsafe:verify
+
+# 引擎集成 smoke（第三级——必须 test-compile 先行；failsafe 不重编译，旧 class 会给出假绿）
 ./mvnw test-compile failsafe:integration-test -pl :kailash-plugin-yourcat-driver \
   -Dit.test=YourSlotLifecycleIT failsafe:verify
 ```
 
-IT 需要本地 Maven 仓库里有 `kailash-app` / `kailash-test`：clone 后对这些模块跑一次
-`./mvnw install -DskipTests`。
+IT 需要本地 Maven 仓库里有 `kailash-app` / `kailash-test`（harness 还需要 `kailash-sdk` 的 test
+jar）：clone 后对这些模块跑一次 `./mvnw install -DskipTests`。
 
 ## 边界
 

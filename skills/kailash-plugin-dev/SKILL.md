@@ -1,6 +1,6 @@
 ---
 name: kailash-plugin-dev
-description: Write or modify a kailash plugin (add a resource category) — the sdk+driver jar pair, SpecModule/SlotDriver registration, the 20-method two-phase driver contract (ShellRequest admin credentials vs SeedRequest slot credentials), packaging and /plugins loading (Kailash-Sdk-Version manifest, startup reconciliation), and the three test levels. Use when adding a category to kailash or changing a plugin's acquire/provision/snapshot/restore/probe behavior.
+description: Write or modify a kailash plugin (add a resource category) — the sdk+driver jar pair, SpecModule/SlotDriver registration, the 19-method two-phase driver contract (ShellRequest admin credentials vs SeedRequest slot credentials), packaging and /plugins loading (Kailash-Sdk-Version manifest, startup reconciliation), and the four test levels. Use when adding a category to kailash or changing a plugin's acquire/provision/snapshot/restore/probe behavior.
 ---
 
 # kailash-plugin-dev
@@ -243,40 +243,60 @@ engine when it is present — no extra wiring.
 Treat "green at startup" as the delivery gate; a refusal to boot names the exact rule that caught the
 problem.
 
-## Testing (three levels)
+## Testing (four levels)
 
 **Level 1 — driver unit tests.** A driver is a plain class: `new YourSlotDriver(...)` with a Mockito
 `InstanceCatalog` (or a tiny fixed-handle implementation) + `new InMemoryCredentialGroupStore()`. Copy
 `DemoSlotDriverTest` and the sdk-module `DemoSlotSpecJsonTest` (the `@JsonTypeName` round-trip through
 the mapper).
 
-**Level 2 — REST ITs with `kailash-test`.** Extend `AbstractKailashRestIT`: full engine on a random
-port with your plugin auto-discovered (same classpath auto-configuration as production), a `rest`
-`TestRestTemplate` authenticated as a per-suite user (`rootRest()` for ROOT-only endpoints),
-`enableAllCategories()` in `@BeforeEach`, `resetMetaDb()` in `@AfterEach`, and a real SQLite meta DB
-(Flyway + JPA — the full persistence path, not a fake). Pool-backed categories register instances via
-`KailashInstanceFixtures.register(rootRest(), cat, name, registration(version, endpoint, credentials,
-capacity))` (idempotent upsert; registrations survive `resetMetaDb`); the real infrastructure is an
-IT-fixture concern — first-party plugins start throwaway Testcontainers in `src/it`. For a
-zero-container first cut, demo's instance-mode flips an instanceless driver into pool-backed mode in
-tests to exercise placement, capacity and health gating. Model the suite on the demo driver's `src/it`
-set: full lifecycle, release semantics, concurrency, ownership isolation, TTL cleanup, hot-switch,
-spec column flush.
+**Level 2 — driver contract ITs with the sdk harness.** Plain JUnit 5 + real Testcontainers, zero
+Spring annotations: `DriverContractHarness.builder()...build().run()` drives your driver through the
+engine's exact two-phase call sequence (11 steps: metadata → acquire → provision → probes → snapshot
+→ restore pair → distribution → idempotent deprovision → poison-seed abort leg) with a generic
+contract assertion after each step; category-specific data-plane checks go in the `onProvisioned` /
+`onRestored` / `onDeprovisioned` hooks (signature `(slotId, AcquireResult)` — the data-plane
+connection is yours to open). The harness ships in `kailash-sdk`'s test jar (`<classifier>tests</classifier>`,
+package `com.wxcount.kailash.sdk.test.harness`); full usage is on the docs-site testing page;
+the pg plugin's `PgDriverContractIT` is the reference implementation. No engine, no Spring context,
+no meta DB, no REST — this is the driver author's fast feedback loop.
 
-**Level 3 — black-box e2e** (optional): every first-party plugin ships one driving a containerized
+**Level 3 — engine integration smoke.** Exactly one smoke class per driver: `<Cat>SlotLifecycleIT`
+extends `AbstractKailashRestIT` — full engine on a random port with your plugin auto-discovered (same
+classpath auto-configuration as production), a `rest` `TestRestTemplate` authenticated as a per-suite
+user (`rootRest()` for ROOT-only endpoints), `enableAllCategories()` in `@BeforeEach`, `resetMetaDb()`
+in `@AfterEach`, and a real SQLite meta DB (Flyway + JPA — the full persistence path, not a fake). It
+pins only what Level 2 cannot see: wiring/discovery, engine handling of driver return values
+(resource-name write-back, endpoint fallback, state machine, REST status codes), the acquire-abort
+failure leg (zero meta rows + zero infrastructure residue), sweeper/timeout cleanup timing,
+engine-side persistence and log redaction. Pin the engine's call order with
+`@Import(RecordingDriverConfiguration.class)` (wraps every driver bean in a recording proxy — inject
+the driver **by interface**, the proxy only implements `SlotDriver`), filter the recording by slot id,
+and compare against the same `TwoPhaseSequence` constants the harness uses. Pool-backed categories
+register instances via `KailashInstanceFixtures.register(rootRest(), cat, name, registration(version,
+endpoint, credentials, capacity))` (idempotent upsert; registrations survive `resetMetaDb`); the real
+infrastructure is an IT-fixture concern — first-party plugins start throwaway Testcontainers in
+`src/it`. For a zero-container first cut, demo's instance-mode flips an instanceless driver into
+pool-backed mode in tests to exercise placement, capacity and health gating.
+
+**Level 4 — black-box e2e** (optional): every first-party plugin ships one driving a containerized
 stack over plain HTTP.
 
 ```bash
 # unit tests (driver + sdk modules) — :artifactId coordinate form works regardless of directory layout
 ./mvnw test -pl :kailash-plugin-yourcat-driver,:kailash-plugin-yourcat-sdk
 
-# integration tests — always test-compile first (failsafe does not recompile; stale classes give false green)
+# driver contract IT (Level 2 — direct driver calls through the harness, no engine)
+./mvnw test-compile failsafe:integration-test -pl :kailash-plugin-yourcat-driver \
+  -Dit.test=YourCatDriverContractIT failsafe:verify
+
+# engine integration smoke (Level 3 — always test-compile first; failsafe does not recompile, stale classes give false green)
 ./mvnw test-compile failsafe:integration-test -pl :kailash-plugin-yourcat-driver \
   -Dit.test=YourSlotLifecycleIT failsafe:verify
 ```
 
-ITs need `kailash-app` / `kailash-test` in the local Maven repository: run `./mvnw install
--DskipTests` for those modules once after cloning.
+ITs need `kailash-app` / `kailash-test` (and `kailash-sdk`'s test jar for the harness) in the local
+Maven repository: run `./mvnw install -DskipTests` for those modules once after cloning.
 
 ## Boundaries
 

@@ -24,6 +24,14 @@
 
         <dependency>
             <groupId>com.wxcount</groupId>
+            <artifactId>kailash-sdk</artifactId>
+            <version>${project.version}</version>
+            <classifier>tests</classifier>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>com.wxcount</groupId>
             <artifactId>kailash-plugin-hatchet-sdk</artifactId>
             <version>${project.version}</version>
         </dependency>
