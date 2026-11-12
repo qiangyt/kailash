@@ -83,6 +83,8 @@
         <ut.forkCount>1</ut.forkCount>
         <it.forkCount>1</it.forkCount>
 
+        <it.reuseForks>false</it.reuseForks>
+
         <wxcount.version>0.3.19</wxcount.version>
 
         <springdoc.version>3.0.3</springdoc.version>
