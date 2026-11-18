@@ -92,6 +92,14 @@ class EndpointGuardTest {
   }
 
   @Test
+  void stubSchemeSkipsDnsFastPath() {
+
+    assertDoesNotThrow(
+        () -> EndpointGuard.check("stub://it-stub-mysql-race"),
+        "stub:// endpoint is a non-network address, passes without DNS resolution");
+  }
+
+  @Test
   void schemelessHostPortHandled() {
 
     assertDoesNotThrow(

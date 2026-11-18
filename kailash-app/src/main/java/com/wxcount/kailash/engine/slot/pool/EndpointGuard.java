@@ -19,6 +19,10 @@ public final class EndpointGuard {
     if (endpointOrUrl == null || endpointOrUrl.isBlank()) {
       return;
     }
+
+    if (endpointOrUrl.startsWith("stub://")) {
+      return;
+    }
     String url = endpointOrUrl;
     if (url.startsWith("jdbc:")) {
       url = url.substring(5);

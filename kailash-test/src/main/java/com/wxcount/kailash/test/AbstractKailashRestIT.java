@@ -6,6 +6,8 @@ package com.wxcount.kailash.test;
 
 import com.wxcount.kailash.sdk.dto.CategoryInfo;
 import com.wxcount.kailash.sdk.dto.CreateUserRequest;
+import com.wxcount.kailash.sdk.dto.LoginRequest;
+import com.wxcount.kailash.sdk.dto.LoginResult;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.List;
 import javax.sql.DataSource;
@@ -167,8 +169,9 @@ public abstract class AbstractKailashRestIT {
 
   @BeforeEach
   protected void enableAllCategories() {
+    TestRestTemplate admin = externalAuth() ? rootRest() : localRootBearerRest();
     List<CategoryInfo> categories =
-        rootRest()
+        admin
             .exchange("/api/categories", HttpMethod.GET, HttpEntity.EMPTY, CATEGORY_LIST_TYPE)
             .getBody();
     if (categories == null) {
@@ -177,9 +180,8 @@ public abstract class AbstractKailashRestIT {
     }
     for (CategoryInfo category : categories) {
       ResponseEntity<Void> resp =
-          rootRest()
-              .postForEntity(
-                  "/api/categories/" + category.category() + "/enable", null, Void.class);
+          admin.postForEntity(
+              "/api/categories/" + category.category() + "/enable", null, Void.class);
       if (!resp.getStatusCode().is2xxSuccessful()) {
         throw new IllegalStateException(
             "[kailash-test] failed to enable category: "
@@ -190,6 +192,16 @@ public abstract class AbstractKailashRestIT {
     }
   }
 
+  private TestRestTemplate localRootBearerRest() {
+    ResponseEntity<LoginResult> login =
+        anonRest.postForEntity(
+            "/api/auth/login", new LoginRequest("root", IT_ROOT_PASSWORD), LoginResult.class);
+    if (!login.getStatusCode().is2xxSuccessful() || login.getBody() == null) {
+      throw new IllegalStateException("[kailash-test] root login failed: " + login.getStatusCode());
+    }
+    return bearerRest(login.getBody().token());
+  }
+
   @AfterEach
   protected void resetMetaDb() {
     metaJdbc.update("DELETE FROM ka_audit_event");
@@ -198,6 +210,8 @@ public abstract class AbstractKailashRestIT {
     metaJdbc.update("DELETE FROM ka_category_enablement");
     metaJdbc.update("DELETE FROM ka_credential_group");
     metaJdbc.update("DELETE FROM ka_token");
-    metaJdbc.update("DELETE FROM ka_user WHERE username <> 'root'");
+    metaJdbc.update("DELETE FROM ka_token");
+
+    metaJdbc.update("DELETE FROM ka_user WHERE username NOT IN ('root', 'it-runner')");
   }
 }
