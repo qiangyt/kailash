@@ -434,6 +434,8 @@
                             <param>com.wxcount.kailash.engine.EngineContextLoadsTest</param>
                         </excludedTestClasses>
                         <timestampedReports>false</timestampedReports>
+
+                        <threads>4</threads>
                         <outputFormats>
                             <param>XML</param>
                             <param>HTML</param>
