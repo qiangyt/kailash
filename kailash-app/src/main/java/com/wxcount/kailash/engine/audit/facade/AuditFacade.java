@@ -241,8 +241,11 @@ public class AuditFacade implements AuditApi {
       return;
     }
     SlotEntity slot = slotService.findSlot(slotId).orElse(null);
-    if (slot == null || !current.userId().equals(slot.getOwner())) {
-      throw new ForbiddenException(AuthErrorCode.FORBIDDEN, "slot not found or not owned");
+    if (slot == null
+        ? queryService.acquiredBy(slotId, current.username())
+        : current.userId().equals(slot.getOwner())) {
+      return;
     }
+    throw new ForbiddenException(AuthErrorCode.FORBIDDEN, "slot not found or not owned");
   }
 }

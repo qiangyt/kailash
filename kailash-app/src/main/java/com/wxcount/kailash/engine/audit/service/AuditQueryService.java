@@ -290,6 +290,11 @@ public class AuditQueryService {
     return history;
   }
 
+  public boolean acquiredBy(String slotId, String operator) {
+    return repository.existsBySlotIdAndEventTypeAndOperatorAndOutcome(
+        slotId, AuditEventType.ACQUIRE.name(), operator, AuditEventRecord.OUTCOME_SUCCESS);
+  }
+
   public long purge(Instant before) {
 
     Instant minRetentionCutoff = Instant.now().minus(MIN_RETENTION);
