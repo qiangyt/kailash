@@ -435,7 +435,7 @@
                         </excludedTestClasses>
                         <timestampedReports>false</timestampedReports>
 
-                        <threads>4</threads>
+                        <threads>8</threads>
                         <outputFormats>
                             <param>XML</param>
                             <param>HTML</param>
