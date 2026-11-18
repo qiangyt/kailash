@@ -10,7 +10,9 @@ import java.nio.file.Path;
 
 public final class KailashItMetaDb {
 
-  private static final Path DB_FILE = Path.of("target/kailash-it/kailash.db");
+  private static final Path DB_FILE =
+      Path.of(
+          "target/kailash-it/kailash-" + System.getProperty("surefire.forkNumber", "1") + ".db");
 
   public static void deleteDatabaseFiles() {
     for (String suffix : new String[] {"", "-wal", "-shm"}) {
