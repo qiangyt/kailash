@@ -79,7 +79,6 @@ public abstract class AbstractKailashRestIT {
   @SuppressFBWarnings("URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD")
   protected TestRestTemplate rest;
 
-  @SuppressFBWarnings("UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR")
   private TestRestTemplate anonRest;
 
   protected static final String IT_ROOT_PASSWORD = "it-root-pwd-012";
