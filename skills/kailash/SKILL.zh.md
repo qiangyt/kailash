@@ -2,7 +2,7 @@
 
 ---
 name: kailash
-description: kailash 测试资源管理面——管理测试资源：acquire/使用/释放隔离的 slot（pg/es/redis/hatchet/minio/mysql/chrome/demo/rabbitmq）、seed/快照测试数据、多 slot 共享一套登录、清理残留；用官方 client（java/python/ts/js/go/rust）在代码里驱动 kailash；排查失败（slot 泄露、实例 DOWN、category 被禁用、acquire 报错）；经 MCP 工具或直连 REST 诊断
+description: "kailash 测试资源管理面——管理测试资源：acquire/使用/释放隔离的 slot（pg/es/redis/hatchet/minio/mysql/chrome/demo/rabbitmq）、seed/快照测试数据、多 slot 共享一套登录、清理残留；用官方 client（java/python/ts/js/go/rust）在代码里驱动 kailash；排查失败（slot 泄露、实例 DOWN、category 被禁用、acquire 报错）；经 MCP 工具或直连 REST 诊断"
 ---
 
 # kailash
@@ -214,8 +214,13 @@ curl -sS -u <user>:<password> -X POST http://<host>:18080/api/slots \
 `list_instances`）、slot 生命周期（`acquire_slot`、`release_slot`、`provision_slot`、`snapshot_slot`、
 `restore_snapshot`）、查询（`list_slots`、`list_snapshots`、`get_slot_health`、`get_slot_logs`、
 `get_slot_stats`）、审计（`get_slot_history`、`search_audit_events`）。`describe_category` 是单资源的
-权威文档——带约束的字段清单、可复制的 acquire 示例、凭证用法。schema 告诉不了你的是：一句话该用哪个
-工具：
+权威文档——带约束的字段清单、可复制的 acquire 示例、凭证用法。
+
+> 客户端注记（2026-11-17，ZCode 修复后移除）：ZCode（0.16.x）注入模型的可能只有 15 个工具中的 14
+> 个——丢的是字母序最后的 `snapshot_slot`；服务端本身始终暴露全部 15 个。工具清单里没有
+> `snapshot_slot` 时，改走 REST 打快照：`POST /api/slots/{id}/snapshot`。
+
+schema 告诉不了你的是：一句话该用哪个工具：
 
 - "清理昨天残留的 postgresql slot" → `list_slots {category: "postgresql", callerRun: "<昨天>"}` → 逐个 `release_slot`
 - "给我一个 MySQL 8.4 做实验" → `describe_category {category: "mysql"}` → `acquire_slot {category: "mysql", timeoutSeconds: 900, specJson: "{\"version\": \"8.4\"}"}`

@@ -1,6 +1,6 @@
 ---
 name: kailash
-description: kailash test-resource manager — manage test resources: acquire/use/release isolated slots (pg/es/redis/hatchet/minio/mysql/chrome/demo/rabbitmq), seed/snapshot test data, share one login across slots, clean up leftovers; drive kailash from your code with the official clients (java/python/ts/js/go/rust); troubleshoot failures (slot leaks, instance DOWN, category disabled, acquire errors); diagnose via MCP tools or direct REST
+description: "kailash test-resource manager — manage test resources: acquire/use/release isolated slots (pg/es/redis/hatchet/minio/mysql/chrome/demo/rabbitmq), seed/snapshot test data, share one login across slots, clean up leftovers; drive kailash from your code with the official clients (java/python/ts/js/go/rust); troubleshoot failures (slot leaks, instance DOWN, category disabled, acquire errors); diagnose via MCP tools or direct REST"
 ---
 
 # kailash
@@ -232,8 +232,14 @@ The server exposes 15 self-describing tools whose schemas explain their own para
 `release_slot`, `provision_slot`, `snapshot_slot`, `restore_snapshot`), query (`list_slots`,
 `list_snapshots`, `get_slot_health`, `get_slot_logs`, `get_slot_stats`), audit (`get_slot_history`,
 `search_audit_events`). `describe_category` is the authoritative per-resource doc — field list with
-constraints, copy-paste acquire example, credential usage. What a schema cannot tell you is which
-tool a sentence needs:
+constraints, copy-paste acquire example, credential usage.
+
+> Client note (2026-11-17, remove once ZCode fixes it): ZCode (0.16.x) may inject only 14 of the 15
+> tools — `snapshot_slot` (alphabetically last) is the one dropped; the server itself always exposes
+> all 15. If `snapshot_slot` is missing from your toolset, snapshot over REST instead:
+> `POST /api/slots/{id}/snapshot`.
+
+What a schema cannot tell you is which tool a sentence needs:
 
 - "clean up yesterday's leftover postgresql slots" → `list_slots {category: "postgresql", callerRun: "<yesterday>"}` → `release_slot` each
 - "give me a MySQL 8.4 to experiment with" → `describe_category {category: "mysql"}` → `acquire_slot {category: "mysql", timeoutSeconds: 900, specJson: "{\"version\": \"8.4\"}"}`
