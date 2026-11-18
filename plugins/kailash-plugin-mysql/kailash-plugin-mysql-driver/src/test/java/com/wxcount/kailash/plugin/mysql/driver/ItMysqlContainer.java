@@ -42,6 +42,8 @@ public final class ItMysqlContainer {
 
             .withImagePullPolicy(PullPolicy.defaultPolicy())
 
+            .withTmpFs(java.util.Map.of("/var/lib/mysql", "rw,size=512m"))
+
             .withUsername(ROOT_USER)
             .withPassword(ROOT_PASSWORD)
 

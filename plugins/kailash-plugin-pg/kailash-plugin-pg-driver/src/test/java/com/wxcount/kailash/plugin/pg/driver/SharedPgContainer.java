@@ -45,6 +45,8 @@ public final class SharedPgContainer {
                 DockerImageName.parse(image).asCompatibleSubstituteFor(PG_OFFICIAL_REPO))
 
             .withImagePullPolicy(PullPolicy.defaultPolicy())
+
+            .withTmpFs(java.util.Map.of("/var/lib/postgresql/data", "rw,size=256m"))
             .withDatabaseName(DATABASE_NAME)
             .withUsername(DATABASE_USER)
             .withPassword(DATABASE_PASSWORD)
