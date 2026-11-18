@@ -10,7 +10,7 @@ class ApiClient {
         }
 
         this.defaultHeaders = {
-            'User-Agent': 'OpenAPI-Generator/0.5.24/Javascript'
+            'User-Agent': 'OpenAPI-Generator/0.5.25/Javascript'
         };
 
         this.timeout = 60000;
