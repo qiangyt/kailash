@@ -46,7 +46,7 @@ public final class SharedPgContainer {
 
             .withImagePullPolicy(PullPolicy.defaultPolicy())
 
-            .withTmpFs(java.util.Map.of("/var/lib/postgresql/data", "rw,size=256m"))
+            .withTmpFs(java.util.Map.of("/var/lib/postgresql", "rw,size=512m"))
             .withDatabaseName(DATABASE_NAME)
             .withUsername(DATABASE_USER)
             .withPassword(DATABASE_PASSWORD)
