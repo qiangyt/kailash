@@ -44,6 +44,12 @@ Gemini, etc. Write the same "URL + Basic header" into your client's MCP config (
 differs per client — e.g. Claude Code uses an `mcpServers` block, Codex uses a `[mcp_servers.<name>]` section;
 the shape is universal, only the carrier differs).
 
+**Session-less by design**: the MCP endpoint keeps no server-side session state. It never issues an
+`Mcp-Session-Id`, ignores any stale one your client may still send, and a kailash restart is
+transparent to already-connected clients — no re-handshake, no "Session not found". One client
+requirement from the MCP streamable-HTTP spec: every request must carry
+`Accept: application/json, text/event-stream` (all mainstream MCP clients do this by default).
+
 **Setup (once per user/machine)**:
 
 1. Get your kailash account (username + password).
@@ -315,6 +321,9 @@ Basic auth) when no MCP client is at hand. Work the questions in order:
 - **All MCP tools unreachable**: the kailash stack is down → confirm with the health curl above; the MCP
   server is embedded, so a fully down stack takes it with you — fall back to container logs + curl and
   ask the operator.
+- **Errors mentioning session / "Session not found"**: not possible anymore — the endpoint is
+  stateless (see above). A kailash restart never invalidates your connection; if tools are
+  unreachable after a restart, treat it as the stack being down (health curl above).
 - **MCP connects but returns 401**: wrong/stale credentials — regenerate the base64 header
   (`printf '%s' "<username>:<password>" | base64`), replace `Authorization` in your MCP config, restart
   the agent session.

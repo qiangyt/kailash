@@ -44,6 +44,11 @@ root）能释放 slot"——没有自己的账号，你就会以别人的身份�
 Gemini 等。把同样的"URL + Basic 头"写进你客户端的 MCP 配置即可（各客户端的配置文件位置/格式不同——
 例如 Claude Code 用 `mcpServers` 块，Codex 用 `[mcp_servers.<name>]` 段；形状是通用的，只是载体不同）。
 
+**无会话设计**：MCP 端点不在服务端保存任何会话状态——不签发 `Mcp-Session-Id`，客户端带旧头也
+一律照常处理，kailash 重启对已连接的客户端完全透明（不需要重新握手，也不会出现 Session not
+found）。对客户端的唯一要求来自 MCP streamable HTTP 规范：每个请求的 `Accept` 需同时带
+`application/json, text/event-stream`（主流 MCP 客户端默认都满足）。
+
 **设置（每用户/每机器一次）**：
 
 1. 拿到你的 kailash 账号（用户名 + 密码）。
@@ -289,6 +294,8 @@ docs site 的 [Plugin Development](https://qiangyt.github.io/kailash/plugin-deve
 
 - **所有 MCP 工具都连不上**：kailash 栈没起 → 用上面的 health curl 确认；MCP server 是内嵌的，栈全死它
   也跟着没——退回到容器日志 + curl，并找运维人员。
+- **报错带 session / "Session not found"**：已不可能出现——端点是无会话的（见上）。kailash 重启
+  不会让连接失效；若重启后工具不可达，按「栈没起来」排查（上面的 health curl）。
 - **MCP 能连但返回 401**：凭证错误/过期——重新生成 base64 头
   （`printf '%s' "<username>:<password>" | base64`），替换 MCP 配置里的 `Authorization`，重启 agent
   会话。
