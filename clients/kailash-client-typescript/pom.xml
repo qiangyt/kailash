@@ -100,7 +100,7 @@
                             <generateModelDocumentation>false</generateModelDocumentation>
                             <configOptions>
                                 <npmName>kailash-client-ts</npmName>
-                                <npmVersion>0.5.26</npmVersion>
+                                <npmVersion>0.5.27</npmVersion>
                             </configOptions>
                         </configuration>
                     </execution>
