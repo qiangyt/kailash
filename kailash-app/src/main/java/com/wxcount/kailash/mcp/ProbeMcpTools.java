@@ -7,7 +7,7 @@ package com.wxcount.kailash.mcp;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.api.ProbeApi;
 import com.wxcount.kailash.sdk.error.KailashErrorCode;
-import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.HashMap;
 import java.util.List;
@@ -47,9 +47,9 @@ public class ProbeMcpTools implements McpToolProvider {
     return SyncToolSpecification.builder()
         .tool(tool)
         .callHandler(
-            (exchange, request) ->
+            (context, request) ->
                 McpToolSupport.invoke(
-                    exchange,
+                    context,
                     () ->
                         McpToolSupport.ok(
                             mapper, probeApi.health((String) request.arguments().get("slotId")))))
@@ -69,9 +69,9 @@ public class ProbeMcpTools implements McpToolProvider {
     return SyncToolSpecification.builder()
         .tool(tool)
         .callHandler(
-            (exchange, request) ->
+            (context, request) ->
                 McpToolSupport.invoke(
-                    exchange,
+                    context,
                     () -> {
                       Map<String, Object> args = request.arguments();
                       int page = SlotReadMcpTools.intArg(args, "page", 0);
@@ -95,9 +95,9 @@ public class ProbeMcpTools implements McpToolProvider {
     return SyncToolSpecification.builder()
         .tool(tool)
         .callHandler(
-            (exchange, request) ->
+            (context, request) ->
                 McpToolSupport.invoke(
-                    exchange,
+                    context,
                     () ->
                         McpToolSupport.ok(
                             mapper, probeApi.stats((String) request.arguments().get("slotId")))))

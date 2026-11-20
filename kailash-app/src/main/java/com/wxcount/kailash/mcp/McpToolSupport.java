@@ -11,7 +11,7 @@ import com.wxcount.framework.web.ValidationErrorCode;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.auth.AuthContext.CurrentUser;
 import com.wxcount.kailash.sdk.error.AuthErrorCode;
-import io.modelcontextprotocol.server.McpSyncServerExchange;
+import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
@@ -32,14 +32,13 @@ public final class McpToolSupport {
 
   private McpToolSupport() {}
 
-  public static CallToolResult invoke(
-      McpSyncServerExchange exchange, Supplier<CallToolResult> body) {
+  public static CallToolResult invoke(McpTransportContext context, Supplier<CallToolResult> body) {
     boolean setHere = false;
     try {
       try {
         AuthContext.get();
       } catch (UnauthorizedException e) {
-        CurrentUser user = (CurrentUser) exchange.transportContext().get(CONTEXT_KEY);
+        CurrentUser user = (CurrentUser) context.get(CONTEXT_KEY);
         if (user == null) {
 
           throw new UnauthorizedException(AuthErrorCode.UNAUTHENTICATED);

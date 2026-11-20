@@ -5,7 +5,7 @@
 package com.wxcount.kailash.mcp;
 
 import com.wxcount.kailash.sdk.api.InstancesApi;
-import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.List;
 import java.util.Map;
@@ -44,9 +44,9 @@ public class InstanceMcpTools implements McpToolProvider {
     return SyncToolSpecification.builder()
         .tool(tool)
         .callHandler(
-            (exchange, request) ->
+            (context, request) ->
                 McpToolSupport.invoke(
-                    exchange,
+                    context,
                     () ->
                         McpToolSupport.ok(
                             mapper,

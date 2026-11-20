@@ -8,8 +8,8 @@ import com.wxcount.kailash.sdk.api.ProbeApi;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.auth.UserRole;
 import com.wxcount.kailash.sdk.dto.ProbeResult.LogsProbe;
-import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
-import io.modelcontextprotocol.server.McpSyncServerExchange;
+import io.modelcontextprotocol.common.McpTransportContext;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.TextContent;
@@ -31,14 +31,14 @@ import static org.mockito.Mockito.when;
 class ProbeMcpToolsTest {
 
   private ProbeApi probeApi;
-  private McpSyncServerExchange exchange;
+  private McpTransportContext context;
 
   private final ObjectMapper mapper = JsonMapper.builder().build();
 
   @BeforeEach
   void setUp() {
     probeApi = mock(ProbeApi.class);
-    exchange = mock(McpSyncServerExchange.class);
+    context = mock(McpTransportContext.class);
 
     AuthContext.set("user-1", "tester", UserRole.USER);
   }
@@ -60,8 +60,7 @@ class ProbeMcpToolsTest {
     CallToolResult result =
         logs.callHandler()
             .apply(
-                exchange,
-                new CallToolRequest("get_slot_logs", Map.of("slotId", "s1", "size", 201)));
+                context, new CallToolRequest("get_slot_logs", Map.of("slotId", "s1", "size", 201)));
 
     assertThat(result.isError()).isTrue();
     String text = ((TextContent) result.content().get(0)).text();
@@ -79,7 +78,7 @@ class ProbeMcpToolsTest {
     CallToolResult result =
         logsHandler(tools)
             .apply(
-                exchange, new CallToolRequest("get_slot_logs", Map.of("slotId", "s1", "size", 0)));
+                context, new CallToolRequest("get_slot_logs", Map.of("slotId", "s1", "size", 0)));
 
     assertThat(result.isError()).isTrue();
     assertThat(((TextContent) result.content().get(0)).text())
@@ -95,7 +94,7 @@ class ProbeMcpToolsTest {
     CallToolResult result =
         logsHandler(tools)
             .apply(
-                exchange,
+                context,
                 new CallToolRequest(
                     "get_slot_logs", Map.of("slotId", "s1", "page", -1, "size", 20)));
 
@@ -113,7 +112,7 @@ class ProbeMcpToolsTest {
     CallToolResult result =
         logsHandler(tools)
             .apply(
-                exchange,
+                context,
                 new CallToolRequest(
                     "get_slot_logs",
                     Map.of("slotId", "s1", "page", 0, "size", 200, "query", "err")));
@@ -129,13 +128,13 @@ class ProbeMcpToolsTest {
 
     CallToolResult result =
         logsHandler(tools)
-            .apply(exchange, new CallToolRequest("get_slot_logs", Map.of("slotId", "s1")));
+            .apply(context, new CallToolRequest("get_slot_logs", Map.of("slotId", "s1")));
 
     assertThat(result.isError()).isFalse();
     verify(probeApi).logs("s1", 0, 20, null);
   }
 
-  private static BiFunction<McpSyncServerExchange, CallToolRequest, CallToolResult> logsHandler(
+  private static BiFunction<McpTransportContext, CallToolRequest, CallToolResult> logsHandler(
       ProbeMcpTools tools) {
     SyncToolSpecification logs =
         tools.tools().stream()

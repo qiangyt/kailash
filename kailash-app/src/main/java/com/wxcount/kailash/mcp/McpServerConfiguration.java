@@ -8,9 +8,9 @@ import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.auth.AuthContext.CurrentUser;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.server.McpServer;
-import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
-import io.modelcontextprotocol.server.McpSyncServer;
-import io.modelcontextprotocol.server.transport.HttpServletStreamableServerTransportProvider;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
+import io.modelcontextprotocol.server.McpStatelessSyncServer;
+import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransport;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -26,9 +26,9 @@ public class McpServerConfiguration {
   private static final String MCP_ENDPOINT = "/api/mcp";
 
   @Bean
-  HttpServletStreamableServerTransportProvider mcpTransportProvider() {
-    return HttpServletStreamableServerTransportProvider.builder()
-        .mcpEndpoint(MCP_ENDPOINT)
+  HttpServletStatelessServerTransport mcpTransport() {
+    return HttpServletStatelessServerTransport.builder()
+        .messageEndpoint(MCP_ENDPOINT)
         .contextExtractor(
             request -> {
 
@@ -39,8 +39,8 @@ public class McpServerConfiguration {
   }
 
   @Bean
-  McpSyncServer mcpSyncServer(
-      HttpServletStreamableServerTransportProvider transport,
+  McpStatelessSyncServer mcpStatelessServer(
+      HttpServletStatelessServerTransport transport,
       List<McpToolProvider> providers,
       ObjectProvider<BuildProperties> buildProperties) {
     List<SyncToolSpecification> specs = new ArrayList<>();
@@ -59,10 +59,10 @@ public class McpServerConfiguration {
   }
 
   @Bean
-  ServletRegistrationBean<HttpServletStreamableServerTransportProvider> mcpServlet(
-      HttpServletStreamableServerTransportProvider transport, McpSyncServer mcpSyncServer) {
+  ServletRegistrationBean<HttpServletStatelessServerTransport> mcpServlet(
+      HttpServletStatelessServerTransport transport, McpStatelessSyncServer mcpStatelessServer) {
 
-    ServletRegistrationBean<HttpServletStreamableServerTransportProvider> registration =
+    ServletRegistrationBean<HttpServletStatelessServerTransport> registration =
         new ServletRegistrationBean<>(transport, MCP_ENDPOINT);
     registration.setAsyncSupported(true);
     return registration;

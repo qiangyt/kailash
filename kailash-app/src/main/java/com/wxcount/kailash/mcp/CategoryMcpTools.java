@@ -5,7 +5,7 @@
 package com.wxcount.kailash.mcp;
 
 import com.wxcount.kailash.sdk.api.CategoriesApi;
-import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.List;
 import java.util.Map;
@@ -40,9 +40,9 @@ public class CategoryMcpTools implements McpToolProvider {
     return SyncToolSpecification.builder()
         .tool(tool)
         .callHandler(
-            (exchange, request) ->
+            (context, request) ->
                 McpToolSupport.invoke(
-                    exchange, () -> McpToolSupport.ok(mapper, categoriesApi.listCategories())))
+                    context, () -> McpToolSupport.ok(mapper, categoriesApi.listCategories())))
         .build();
   }
 
@@ -65,9 +65,9 @@ public class CategoryMcpTools implements McpToolProvider {
     return SyncToolSpecification.builder()
         .tool(tool)
         .callHandler(
-            (exchange, request) ->
+            (context, request) ->
                 McpToolSupport.invoke(
-                    exchange,
+                    context,
                     () -> {
                       String category = (String) request.arguments().get("category");
                       return McpToolSupport.ok(mapper, categoriesApi.getCategoryDetail(category));

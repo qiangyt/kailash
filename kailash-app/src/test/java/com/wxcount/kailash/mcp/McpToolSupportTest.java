@@ -8,7 +8,7 @@ import com.wxcount.common.exception.UnauthorizedException;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.auth.UserRole;
 import com.wxcount.kailash.sdk.error.AuthErrorCode;
-import io.modelcontextprotocol.server.McpSyncServerExchange;
+import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.TextContent;
 import org.junit.jupiter.api.AfterEach;
@@ -20,11 +20,11 @@ import static org.mockito.Mockito.mock;
 
 class McpToolSupportTest {
 
-  private McpSyncServerExchange exchange;
+  private McpTransportContext context;
 
   @BeforeEach
   void setUp() {
-    exchange = mock(McpSyncServerExchange.class);
+    context = mock(McpTransportContext.class);
 
     AuthContext.set("user-1", "tester", UserRole.USER);
   }
@@ -38,7 +38,7 @@ class McpToolSupportTest {
   void unexpectedException_maskedToFixedText() {
     CallToolResult result =
         McpToolSupport.invoke(
-            exchange,
+            context,
             () -> {
               throw new IllegalStateException("/data/snapshots/x.snap locked");
             });
@@ -56,7 +56,7 @@ class McpToolSupportTest {
   void baseException_keepsErrorCodeContract() {
     CallToolResult result =
         McpToolSupport.invoke(
-            exchange,
+            context,
             () -> {
               throw new UnauthorizedException(AuthErrorCode.UNAUTHENTICATED, "token expired");
             });

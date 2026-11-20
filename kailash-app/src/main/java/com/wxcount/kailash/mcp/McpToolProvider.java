@@ -4,7 +4,7 @@
  */
 package com.wxcount.kailash.mcp;
 
-import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import java.util.List;
 
 public interface McpToolProvider {

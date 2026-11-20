@@ -14,7 +14,7 @@ import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.dto.SnapshotCreateRequest;
 import com.wxcount.kailash.sdk.dto.WhenFull;
-import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpSchema;
 import jakarta.validation.Validator;
 import java.time.LocalDate;
@@ -103,9 +103,9 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
     return SyncToolSpecification.builder()
         .tool(tool)
         .callHandler(
-            (exchange, request) ->
+            (context, request) ->
                 McpToolSupport.invoke(
-                    exchange,
+                    context,
                     () -> {
                       Map<String, Object> args = request.arguments();
                       SlotSpec spec = buildSpec(args);
@@ -183,9 +183,9 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
     return SyncToolSpecification.builder()
         .tool(tool)
         .callHandler(
-            (exchange, request) ->
+            (context, request) ->
                 McpToolSupport.invoke(
-                    exchange,
+                    context,
                     () -> {
                       Map<String, Object> args = request.arguments();
 
@@ -216,9 +216,9 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
     return SyncToolSpecification.builder()
         .tool(tool)
         .callHandler(
-            (exchange, request) ->
+            (context, request) ->
                 McpToolSupport.invoke(
-                    exchange,
+                    context,
                     () -> {
                       Map<String, Object> args = request.arguments();
                       SeedSpec seed;
@@ -264,9 +264,9 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
     return SyncToolSpecification.builder()
         .tool(tool)
         .callHandler(
-            (exchange, request) ->
+            (context, request) ->
                 McpToolSupport.invoke(
-                    exchange,
+                    context,
                     () ->
                         McpToolSupport.ok(
                             mapper,
@@ -296,9 +296,9 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
     return SyncToolSpecification.builder()
         .tool(tool)
         .callHandler(
-            (exchange, request) ->
+            (context, request) ->
                 McpToolSupport.invoke(
-                    exchange,
+                    context,
                     () -> {
                       String snapshotId = (String) request.arguments().get("snapshotId");
                       snapshotApi.restore(snapshotId);

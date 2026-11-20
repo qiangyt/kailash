@@ -7,7 +7,7 @@ package com.wxcount.kailash.mcp;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.api.AuditApi;
 import com.wxcount.kailash.sdk.error.KailashErrorCode;
-import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -51,9 +51,9 @@ public class AuditMcpTools implements McpToolProvider {
     return SyncToolSpecification.builder()
         .tool(tool)
         .callHandler(
-            (exchange, request) ->
+            (context, request) ->
                 McpToolSupport.invoke(
-                    exchange,
+                    context,
                     () ->
                         McpToolSupport.ok(
                             mapper,
@@ -86,9 +86,9 @@ public class AuditMcpTools implements McpToolProvider {
     return SyncToolSpecification.builder()
         .tool(tool)
         .callHandler(
-            (exchange, request) ->
+            (context, request) ->
                 McpToolSupport.invoke(
-                    exchange,
+                    context,
                     () -> {
                       Map<String, Object> args = request.arguments();
                       int page = SlotReadMcpTools.intArg(args, "page", 0);
