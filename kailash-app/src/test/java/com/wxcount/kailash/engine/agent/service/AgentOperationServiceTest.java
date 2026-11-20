@@ -39,6 +39,7 @@ import static com.wxcount.kailash.engine.agent.repository.OperationEntity.Operat
 import static com.wxcount.kailash.engine.agent.repository.OperationEntity.OperationType;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -160,11 +161,8 @@ class AgentOperationServiceTest {
             exception ->
                 assertThat(((ServiceUnavailableException) exception).getErrorCode())
                     .isEqualTo(AgentErrorCode.AGENT_OPERATION_TIMEOUT));
-    try {
-      cancelWhenSaved.get(1, TimeUnit.SECONDS);
-    } catch (Exception ignored) {
 
-    }
+    assertDoesNotThrow(() -> cancelWhenSaved.get(1, TimeUnit.SECONDS));
   }
 
   @Test
@@ -214,11 +212,8 @@ class AgentOperationServiceTest {
                     "acquire", SLOT_ID, AGENT_A, INSTANCE, acquirePayload(null)))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("disappeared");
-    try {
-      deleteWhenSaved.get(1, TimeUnit.SECONDS);
-    } catch (Exception ignored) {
 
-    }
+    assertDoesNotThrow(() -> deleteWhenSaved.get(1, TimeUnit.SECONDS));
   }
 
   @Test
@@ -433,7 +428,9 @@ class AgentOperationServiceTest {
         AGENT_A, deprovision.getId(), "FAILED", "{\"error\":{\"httpStatus\":500}}");
 
     assertThat(deprovision.getStatus()).isEqualTo(OperationStatus.FAILED);
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -445,7 +442,9 @@ class AgentOperationServiceTest {
     service.recordResult(AGENT_A, compensation.getId(), "SUCCEEDED", "{}");
 
     assertThat(compensation.getStatus()).isEqualTo(OperationStatus.SUCCEEDED);
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -469,7 +468,9 @@ class AgentOperationServiceTest {
 
     assertThat(operation.getStatus()).isEqualTo(OperationStatus.CANCELLED);
     assertThat(operation.getResult()).isEqualTo("{\"done\":true}");
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -538,7 +539,9 @@ class AgentOperationServiceTest {
 
     assertThat(flagged).isEqualTo(0);
     assertThat(deprovision.getStatus()).isEqualTo(OperationStatus.DISPATCHED);
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -555,7 +558,9 @@ class AgentOperationServiceTest {
 
     assertThat(flagged).isEqualTo(0);
     assertThat(compensation.getStatus()).isEqualTo(OperationStatus.DISPATCHED);
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -574,7 +579,9 @@ class AgentOperationServiceTest {
 
     assertThat(flagged).isEqualTo(0);
     assertThat(compensation.getStatus()).isEqualTo(OperationStatus.DISPATCHED);
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   private void newService() {

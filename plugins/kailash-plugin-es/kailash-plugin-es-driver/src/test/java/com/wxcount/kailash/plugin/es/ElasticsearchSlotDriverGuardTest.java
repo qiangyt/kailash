@@ -306,7 +306,9 @@ class ElasticsearchSlotDriverGuardTest {
     driver.provision(seedReq(slot), null);
 
     verify(esClient, times(0)).bulk(any(BulkRequest.class));
+
     verify(indicesClient, times(0)).refresh(any(Function.class));
+
     assertThat(requests).isEmpty();
   }
 

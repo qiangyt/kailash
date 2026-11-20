@@ -43,6 +43,7 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -112,7 +113,7 @@ class SlotServiceVersionTest {
 
     acquire(new AcquireRequest(spec), OWNER_ID);
 
-    verify(driver).acquire(any(ShellRequest.class));
+    verify(driver).acquire(argThat(s -> s != null && "idx-1".equals(s.resourceName())));
   }
 
   @Test
@@ -131,7 +132,9 @@ class SlotServiceVersionTest {
                 assertThat(((BadRequestException) t).getErrorCode())
                     .isEqualTo(KailashErrorCode.INVALID_ARGUMENT))
         .hasMessageContaining("does not support version selection");
-    verify(driver, never()).acquire(any(ShellRequest.class));
+
+    verify(driver, never()).acquire( any( ShellRequest.class));
+
     assertThat(slotStore.findAll()).isEmpty();
   }
 
@@ -145,7 +148,7 @@ class SlotServiceVersionTest {
 
     acquire(new AcquireRequest(spec), OWNER_ID);
 
-    verify(driver).acquire(any(ShellRequest.class));
+    verify(driver).acquire(argThat(s -> s != null && "idx-1".equals(s.resourceName())));
   }
 
   @Test
@@ -158,7 +161,7 @@ class SlotServiceVersionTest {
 
     acquire(new AcquireRequest(spec), OWNER_ID);
 
-    verify(driver).acquire(any(ShellRequest.class));
+    verify(driver).acquire(argThat(s -> s != null && "idx-1".equals(s.resourceName())));
   }
 
   @Test
@@ -172,7 +175,7 @@ class SlotServiceVersionTest {
 
     acquire(new AcquireRequest(spec), OWNER_ID);
 
-    verify(driver).acquire(any(ShellRequest.class));
+    verify(driver).acquire(argThat(s -> s != null && "idx-1".equals(s.resourceName())));
   }
 
   @Test
@@ -192,7 +195,9 @@ class SlotServiceVersionTest {
                     .isEqualTo(KailashErrorCode.INVALID_ARGUMENT))
         .hasMessageContaining("[8.*, 9.*]")
         .hasMessageContaining("5.7");
-    verify(driver, never()).acquire(any(ShellRequest.class));
+
+    verify(driver, never()).acquire( any( ShellRequest.class));
+
     assertThat(slotStore.findAll()).isEmpty();
   }
 

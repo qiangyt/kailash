@@ -16,7 +16,9 @@ import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import java.util.Map;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -99,6 +101,11 @@ class HatchetSlotDriverSpiExplicitTest {
 
     assertThatThrownBy(() -> spyDriver.acquireWithSnapshot(SHELL, null, "ref"))
         .isInstanceOf(UnsupportedOperationException.class);
-    verify(spyDriver).deprovision(any());
+    ArgumentCaptor<ShellRequest> torn = ArgumentCaptor.forClass(ShellRequest.class);
+    verify(spyDriver).deprovision(torn.capture());
+
+    assertThat(torn.getValue().slotId()).isEqualTo("slot-1");
+    assertThat(torn.getValue().resourceName()).isEqualTo("kg-abcdef01-x");
+    assertThat(torn.getValue().slotUsername()).isEqualTo("u");
   }
 }

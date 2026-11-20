@@ -167,7 +167,7 @@ class SlotServiceTest {
 
     SlotEntity result = acquire(request, OWNER_ID);
 
-    verify(driver, times(1)).acquire(any(ShellRequest.class));
+    verify(driver, times(1)).acquire(argThat(s -> s != null && "idx-1".equals(s.resourceName())));
     verify(driver, times(1))
         .provision(
             any(SeedRequest.class),
@@ -189,7 +189,8 @@ class SlotServiceTest {
 
     SlotEntity result = acquire(request, OWNER_ID);
 
-    verify(driver, never()).provision(any(), any());
+    verify(driver, never()).provision( any(), any());
+
     assertThat(result.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
   }
 
@@ -205,7 +206,9 @@ class SlotServiceTest {
     verify(driver)
         .acquire(
             argThat((ShellRequest r) -> r != null && "idx-allocated".equals(r.resourceName())));
-    verify(driver, never()).provision(any(), any());
+
+    verify(driver, never()).provision( any(), any());
+
     assertThat(result.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
     assertThat(result.getResourceName()).isEqualTo("idx-allocated");
   }
@@ -216,10 +219,10 @@ class SlotServiceTest {
   void acquire_driverAcquireThrows_propagatesNoResidue() {
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
     spec.setTimeoutSeconds(600);
-    doThrow(new RuntimeException("infra-down")).when(driver).acquire(any(ShellRequest.class));
+    doThrow(new IllegalStateException("infra-down")).when(driver).acquire(any(ShellRequest.class));
 
     assertThatThrownBy(() -> acquire(new AcquireRequest(spec), OWNER_ID))
-        .isInstanceOf(RuntimeException.class)
+        .isInstanceOf(IllegalStateException.class)
         .hasMessage("infra-down");
 
     assertThat(slotStore.findAll())
@@ -297,7 +300,9 @@ class SlotServiceTest {
             t ->
                 assertThat(((BadRequestException) t).getErrorCode())
                     .isEqualTo(KailashErrorCode.INVALID_ARGUMENT));
-    verify(driver, never()).provision(any(), any());
+
+    verify(driver, never()).provision( any(), any());
+
     assertThat(slotStore.findById(allocated.getSlotId()).get().getStatus())
         .isEqualTo(SlotStatus.ALLOCATED);
   }
@@ -342,12 +347,12 @@ class SlotServiceTest {
   void return_failedSlot_withForceDropTrue_cleansResource_butKeepsSlotIfCleanupFails() {
     String slotId = persistFailedSlot();
 
-    doThrow(new RuntimeException("cleanup-failed"))
+    doThrow(new IllegalStateException("cleanup-failed"))
         .when(driver)
         .deprovision(any(ShellRequest.class));
 
     assertThatThrownBy(() -> release(slotId, true, TriggerSource.API))
-        .isInstanceOf(RuntimeException.class)
+        .isInstanceOf(IllegalStateException.class)
         .hasMessage("cleanup-failed");
 
     assertThat(slotStore.findById(slotId))
@@ -492,11 +497,13 @@ class SlotServiceTest {
 
     InOrder inOrder = inOrder(relayLifecycle, driver, slotMeta);
     inOrder.verify(relayLifecycle).closeSlot("order-relay", "slot returned");
-    inOrder.verify(driver).deprovision(any(ShellRequest.class));
+    inOrder.verify(driver).deprovision(argThat(s -> s != null && "order-relay".equals(s.slotId())));
     inOrder.verify(slotMeta).deleteById("order-relay");
 
     verify(snapshotMeta).findBySlotId("order-relay");
-    verify(snapshotMeta, never()).deleteById(anyString());
+
+    verify(snapshotMeta, never()).deleteById( anyString());
+
   }
 
   @Test
@@ -595,7 +602,9 @@ class SlotServiceTest {
     assertThatThrownBy(() -> acquire(new AcquireRequest(spec), OWNER_ID))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("timeoutSeconds");
-    verify(driver, never()).acquire(any(ShellRequest.class));
+
+    verify(driver, never()).acquire( any( ShellRequest.class));
+
   }
 
   @Test
@@ -828,7 +837,9 @@ class SlotServiceTest {
       "dataplane alive: an empty input short-circuits to an empty set and does not query the repository")
   void findAliveSlotIds_emptyInputReturnsEmpty() {
     assertThat(service.findAliveSlotIds(List.of())).isEmpty();
-    verify(slotStore, never()).findBySlotIdIn(any());
+
+    verify(slotStore, never()).findBySlotIdIn( any());
+
   }
 
   private static SlotEntity savedRow(String slotId, SlotStatus status) {

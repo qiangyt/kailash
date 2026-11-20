@@ -178,7 +178,9 @@ class PostgresSlotDriverGuardTest {
                         null)))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("has no bound instance");
-    verify(jdbc, never()).execute(anyString());
+
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -197,7 +199,9 @@ class PostgresSlotDriverGuardTest {
                         null)))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("has no bound instance");
-    verify(jdbc, never()).execute(anyString());
+
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -1043,7 +1047,8 @@ class PostgresSlotDriverGuardTest {
 
     driver.provision(seedReq(slot), new PgSeedPayload(List.of()));
 
-    verify(jdbc, never()).execute(anyString());
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test

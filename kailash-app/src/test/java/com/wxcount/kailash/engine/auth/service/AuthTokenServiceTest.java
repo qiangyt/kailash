@@ -162,7 +162,9 @@ class AuthTokenServiceTest {
       assertNotNull(service.authenticateBasic("root", "pw123456"));
       verify(loginRateLimiter).check("10.2.2.2", "root");
       verify(loginRateLimiter).clear("10.2.2.2", "root");
-      verify(loginRateLimiter, never()).recordFailure(anyString(), anyString());
+
+      verify(loginRateLimiter, never()).recordFailure( anyString(), anyString());
+
     } finally {
       ClientIpContext.clear();
     }
@@ -177,7 +179,9 @@ class AuthTokenServiceTest {
       assertThrows(UnauthorizedException.class, () -> service.authenticateBasic("root", "wrong"));
       verify(loginRateLimiter).check("10.3.3.3", "root");
       verify(loginRateLimiter).recordFailure("10.3.3.3", "root");
-      verify(loginRateLimiter, never()).clear(anyString(), anyString());
+
+      verify(loginRateLimiter, never()).clear( anyString(), anyString());
+
     } finally {
       ClientIpContext.clear();
     }
@@ -192,7 +196,9 @@ class AuthTokenServiceTest {
           UnauthorizedException.class, () -> service.authenticateBasic("nobody", "whatever"));
       verify(loginRateLimiter).check("10.4.4.4", "nobody");
       verify(loginRateLimiter).recordFailure("10.4.4.4", "nobody");
-      verify(loginRateLimiter, never()).clear(anyString(), anyString());
+
+      verify(loginRateLimiter, never()).clear( anyString(), anyString());
+
     } finally {
       ClientIpContext.clear();
     }
@@ -338,7 +344,9 @@ class AuthTokenServiceTest {
     when(tokenRepository.findByTokenHash(sha256(token))).thenReturn(Optional.empty());
 
     service.logout(token);
-    verify(tokenRepository, never()).save(any(TokenEntity.class));
+
+    verify(tokenRepository, never()).save( any( TokenEntity.class));
+
   }
 
   private static String sha256(String raw) {

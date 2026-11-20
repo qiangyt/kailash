@@ -211,7 +211,8 @@ class HatchetSlotDriverTest {
     assertThat(out.credentials().username()).isNull();
     assertThat(out.credentials().password()).isNull();
 
-    verify(admin, never()).revokeToken(anyString());
+    verify(admin, never()).revokeToken( anyString());
+
   }
 
   @Test
@@ -433,7 +434,9 @@ class HatchetSlotDriverTest {
         .isInstanceOf(InternalErrorException.class)
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.DEPROVISION_FAILED);
-    verify(admin, never()).revokeToken(anyString());
+
+    verify(admin, never()).revokeToken( anyString());
+
     verifyNoInteractions(metaPg);
   }
 
@@ -451,7 +454,9 @@ class HatchetSlotDriverTest {
         .hasRootCauseMessage("readJson: unexpected response body")
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.DEPROVISION_FAILED);
-    verify(admin, never()).revokeToken(anyString());
+
+    verify(admin, never()).revokeToken( anyString());
+
     verifyNoInteractions(metaPg);
   }
 
@@ -501,7 +506,8 @@ class HatchetSlotDriverTest {
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.PROVISION_FAILED);
 
-    verify(admin, never()).listTokens(anyString());
+    verify(admin, never()).listTokens( anyString());
+
     verifyNoInteractions(metaPg);
   }
 
@@ -515,7 +521,9 @@ class HatchetSlotDriverTest {
         .isInstanceOf(InternalErrorException.class)
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.PROVISION_FAILED);
-    verify(admin, never()).listTokens(anyString());
+
+    verify(admin, never()).listTokens( anyString());
+
   }
 
   @Test

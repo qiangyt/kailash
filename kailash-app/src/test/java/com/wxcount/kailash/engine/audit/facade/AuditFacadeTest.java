@@ -164,7 +164,20 @@ class AuditFacadeTest {
     facade.exportEach(exportFilter(), sinked::add);
 
     assertThat(sinked).hasSize(1000);
-    verify(queryService, times(3)).events(any());
+
+    ArgumentCaptor<AuditEventQuery> pages = ArgumentCaptor.forClass(AuditEventQuery.class);
+    verify(queryService, times(3)).events(pages.capture());
+    assertThat(pages.getAllValues())
+        .satisfiesExactly(
+            q -> assertThat(q.page()).isZero(),
+            q -> assertThat(q.page()).isEqualTo(1),
+            q -> assertThat(q.page()).isEqualTo(2));
+    assertThat(pages.getAllValues())
+        .allSatisfy(
+            q -> {
+              assertThat(q.size()).isEqualTo(500);
+              assertThat(q.sort()).isEqualTo("occurredAt,asc");
+            });
     verify(queryService).recordExport(exportFilter(), 1000L);
   }
 
@@ -192,7 +205,8 @@ class AuditFacadeTest {
         .isInstanceOf(IOException.class)
         .hasMessageContaining("client gone");
 
-    verify(queryService, never()).recordExport(any(), anyLong());
+    verify(queryService, never()).recordExport( any(), anyLong());
+
   }
 
   @Test
@@ -262,10 +276,11 @@ class AuditFacadeTest {
   @Test
   void auditPurge_rootPassesDeleteCountThrough() {
     AuthContext.set("u1", "root", UserRole.ROOT);
+    Instant cutoff = Instant.now().minusSeconds(48 * 3600);
     when(queryService.purge(any())).thenReturn(12L);
 
-    assertThat(facade.auditPurge(Instant.now().minusSeconds(48 * 3600))).isEqualTo(12L);
-    verify(queryService).purge(any());
+    assertThat(facade.auditPurge(cutoff)).isEqualTo(12L);
+    verify(queryService).purge(cutoff);
   }
 
   @Test

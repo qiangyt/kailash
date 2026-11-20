@@ -43,10 +43,14 @@ class DriverContractHarnessSelfTest {
             .poisonSeed(n -> new InMemoryContractDriver.FakeSeedSpec(List.of("append:poison-now")))
             .onProvisioned(
                 (slotId, out) -> {
-                  provisioned.incrementAndGet();
+                  int round = provisioned.incrementAndGet();
 
-                  if (provisioned.get() == 1) {
+                  if (round == 1) {
                     assertThat(driver.rowsOf(slotId)).containsExactly("append:row-1");
+                  } else {
+
+                    assertThat(driver.rowsOf(slotId))
+                        .containsExactly("append:row-1", "append:row-2");
                   }
                 })
             .onRestored(

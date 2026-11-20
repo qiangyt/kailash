@@ -264,7 +264,9 @@ class HatchetSlotDriverProbeTest {
       assertThat(health.up()).isTrue();
 
       verify(probeFactory).apply(HANDLE);
-      verify(verbFactory, never()).apply(any());
+
+      verify(verbFactory, never()).apply( any());
+
     }
   }
 

@@ -83,7 +83,9 @@ class PgSnapshotDataLoaderTest {
     assertThat(copySql).containsExactly(COPY_SQL.formatted("t_b"), COPY_SQL.formatted("t_a"));
     assertThat(copyCsv).containsExactly("id\n2\n", "id\n1\n");
     verify(conn, never()).createStatement();
-    verify(conn, never()).prepareStatement(anyString());
+
+    verify(conn, never()).prepareStatement( anyString());
+
   }
 
   @Test
@@ -119,7 +121,9 @@ class PgSnapshotDataLoaderTest {
 
     verify(stmt, never()).execute(contains("DROP CONSTRAINT"));
     verify(stmt, never()).execute(contains("ADD CONSTRAINT"));
-    verify(conn, never()).prepareStatement(anyString());
+
+    verify(conn, never()).prepareStatement( anyString());
+
   }
 
   @Test
@@ -222,7 +226,8 @@ class PgSnapshotDataLoaderTest {
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.RESTORE_FAILED);
 
-    verify(copyManager, never()).copyIn(anyString(), any(Reader.class));
+    verify(copyManager, never()).copyIn( anyString(), any(Reader.class));
+
   }
 
   private static String readAll(Reader reader) throws IOException {

@@ -271,7 +271,8 @@ class SlotFacadeTransitionTest {
 
     assertThat(slotStore.findById("rel-f6a")).isEmpty();
     assertThat(slotStore.findById("rel-f6b")).isEmpty();
-    verify(driver, times(1)).deprovision(any(ShellRequest.class));
+
+    verify(driver, times(1)).deprovision(argThat(s -> s != null && "rel-f6b".equals(s.slotId())));
   }
 
   @Test
@@ -301,7 +302,9 @@ class SlotFacadeTransitionTest {
     assertThatThrownBy(() -> facade.snapshot("snap-f8", null))
         .isInstanceOf(ForbiddenException.class)
         .hasMessageContaining("belongs to another user");
-    verify(driver, never()).snapshot(any(ShellRequest.class));
+
+    verify(driver, never()).snapshot( any( ShellRequest.class));
+
     assertThat(slotStore.findById("snap-f8").orElseThrow().getStatus())
         .isEqualTo(SlotStatus.PROVISIONED);
   }
@@ -332,7 +335,7 @@ class SlotFacadeTransitionTest {
 
     facade.reconcileStuckSlot(stuck);
 
-    verify(driver, times(1)).deprovision(any(ShellRequest.class));
+    verify(driver, times(1)).deprovision(argThat(s -> s != null && "stuck-f10".equals(s.slotId())));
     assertThat(slotStore.findById("stuck-f10")).isEmpty();
   }
 
@@ -344,7 +347,7 @@ class SlotFacadeTransitionTest {
 
     facade.reconcileStuckSlot(stuck);
 
-    verify(driver, times(1)).deprovision(any(ShellRequest.class));
+    verify(driver, times(1)).deprovision(argThat(s -> s != null && "stuck-f11".equals(s.slotId())));
     assertThat(slotStore.findById("stuck-f11")).isEmpty();
   }
 
@@ -355,7 +358,8 @@ class SlotFacadeTransitionTest {
 
     facade.reconcileStuckSlot(stuck);
 
-    verify(driver, never()).deprovision(any(ShellRequest.class));
+    verify(driver, never()).deprovision( any( ShellRequest.class));
+
     assertThat(slotStore.findById("stuck-f12").orElseThrow().getStatus())
         .isEqualTo(SlotStatus.FAILED);
   }
@@ -384,7 +388,8 @@ class SlotFacadeTransitionTest {
 
     facade.reconcileStuckSlot(stuck);
 
-    verify(driver, never()).deprovision(any(ShellRequest.class));
+    verify(driver, never()).deprovision( any( ShellRequest.class));
+
     SlotEntity row = slotStore.findById("stuck-f14").orElseThrow();
     assertThat(row.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
     assertThat(row.getPrevStatus()).isNull();
@@ -398,7 +403,8 @@ class SlotFacadeTransitionTest {
 
     facade.reconcileStuckSlot(fresh);
 
-    verify(driver, never()).deprovision(any(ShellRequest.class));
+    verify(driver, never()).deprovision( any( ShellRequest.class));
+
     assertThat(slotStore.findById("stuck-f15").orElseThrow().getStatus())
         .isEqualTo(SlotStatus.ALLOCATING);
   }

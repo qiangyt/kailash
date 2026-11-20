@@ -143,7 +143,7 @@ class SlotFacadeReleaseTest {
     InOrder inOrder = inOrder(relayLifecycle, driver);
     inOrder.verify(relayLifecycle).closeSlot(slotId, "slot returned");
     inOrder.verify(driver).deprovision(argThat(s -> s != null && slotId.equals(s.slotId())));
-    verify(driver, times(1)).deprovision(any(ShellRequest.class));
+    verify(driver, times(1)).deprovision(argThat(s -> s != null && slotId.equals(s.slotId())));
     assertThat(slotStore.findById(slotId)).isEmpty();
   }
 
@@ -192,7 +192,9 @@ class SlotFacadeReleaseTest {
     assertThat(row.getPrevStatus())
         .as("always-null invariant for non-transitional status")
         .isNull();
-    verify(driver, never()).deprovision(any(ShellRequest.class));
+
+    verify(driver, never()).deprovision( any( ShellRequest.class));
+
   }
 
   @Test
@@ -211,7 +213,9 @@ class SlotFacadeReleaseTest {
 
     assertThat(slotStore.findById(trueSlotId)).isPresent();
     assertThat(slotStore.findById(falseSlotId)).isPresent();
-    verify(driver, never()).deprovision(any(ShellRequest.class));
+
+    verify(driver, never()).deprovision( any( ShellRequest.class));
+
   }
 
   @Test
@@ -239,7 +243,9 @@ class SlotFacadeReleaseTest {
     SlotEntity row = slotStore.findById(slotId).orElseThrow();
     assertThat(row.getStatus()).isEqualTo(SlotStatus.PROVISIONING);
     assertThat(row.getPrevStatus()).isEqualTo(SlotStatus.ALLOCATED);
-    verify(driver, never()).deprovision(any(ShellRequest.class));
+
+    verify(driver, never()).deprovision( any( ShellRequest.class));
+
   }
 
   @Test
@@ -261,7 +267,7 @@ class SlotFacadeReleaseTest {
 
     retrying.release(slotId, true);
 
-    verify(driver, times(1)).deprovision(any(ShellRequest.class));
+    verify(driver, times(1)).deprovision(argThat(s -> s != null && slotId.equals(s.slotId())));
     assertThat(slotStore.findById(slotId)).as("row deleted after healed retry").isEmpty();
   }
 
@@ -284,7 +290,9 @@ class SlotFacadeReleaseTest {
     assertThat(Thread.interrupted()).as("interrupt flag restored for caller").isTrue();
     assertThat(slotStore.findById(slotId).orElseThrow().getStatus())
         .isEqualTo(SlotStatus.RELEASING);
-    verify(driver, never()).deprovision(any(ShellRequest.class));
+
+    verify(driver, never()).deprovision( any( ShellRequest.class));
+
   }
 
   @Test
@@ -311,7 +319,8 @@ class SlotFacadeReleaseTest {
 
     facade.release(slotId, false);
 
-    verify(driver, never()).deprovision(any(ShellRequest.class));
+    verify(driver, never()).deprovision( any( ShellRequest.class));
+
     verify(relayLifecycle).closeSlot(slotId, "slot returned");
     assertThat(slotStore.findById(slotId)).isEmpty();
   }

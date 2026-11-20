@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
@@ -77,9 +78,11 @@ class RedisSlotDriverSpiExplicitTest {
 
     assertThat(result).isSameAs(out);
     InOrder order = inOrder(spyDriver);
-    order.verify(spyDriver).acquire(any());
+    order.verify(spyDriver).acquire(same(SHELL));
     order.verify(spyDriver).restoreCrossNamespace(any(ShellRequest.class), eq("ref-1"));
     order.verify(spyDriver).restoreCrossNamespace(any(SeedRequest.class), eq("ref-1"));
-    verify(spyDriver, never()).provision(any(), any());
+
+    verify(spyDriver, never()).provision( any(), any());
+
   }
 }

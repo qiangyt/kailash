@@ -304,7 +304,10 @@ class KailashSlotTest {
     assertThat(kailashSlot.endpoint()).isEqualTo("jdbc:postgresql://pg:5432/tenant_demo_kb");
     kailashSlot.close();
 
-    verify(slotApi).acquire(any(AcquireRequest.class));
+    ArgumentCaptor<AcquireRequest> acquired = ArgumentCaptor.forClass(AcquireRequest.class);
+    verify(slotApi).acquire(acquired.capture());
+
+    assertThat(acquired.getValue().spec().category()).isEqualTo(KailashSlot.CATEGORY_POSTGRESQL);
     verify(slotApi).release("slot-pg-1", true);
   }
 
@@ -485,7 +488,7 @@ class KailashSlotTest {
     KailashSlot kailashSlot =
         KailashSlot.forTestingWithoutSnapshot(apiClient, slotApi, snapshotApi, hatchetSpec());
 
-    verify(slotApi, org.mockito.Mockito.never()).snapshot(any(), any());
+    verify(slotApi, org.mockito.Mockito.never()).snapshot( any(), any());
 
     assertThat(kailashSlot.endpoint()).isEqualTo("172.17.0.1:47434");
     assertThat(kailashSlot.managementUrl()).isEqualTo("http://172.17.0.1:47435");

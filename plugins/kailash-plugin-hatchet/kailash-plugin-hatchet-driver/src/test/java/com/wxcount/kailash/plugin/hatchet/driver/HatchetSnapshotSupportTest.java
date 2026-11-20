@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -200,7 +201,9 @@ class HatchetSnapshotSupportTest {
     verify(crons).delete("c2");
     verify(crons).delete("c3");
     verify(schedules).bulkDelete(List.of("s2"));
-    verify(schedules, never()).delete(anyString());
+
+    verify(schedules, never()).delete( anyString());
+
     verify(session).deleteRateLimit(TENANT_ID, "r2");
 
     verify(crons, never()).delete("c1");
@@ -218,8 +221,10 @@ class HatchetSnapshotSupportTest {
 
     support.restoreSame(shell(slot), ref);
 
-    verify(schedules, never()).bulkDelete(anyList());
-    verify(schedules, never()).delete(anyString());
+    verify(schedules, never()).bulkDelete( anyList());
+
+    verify(schedules, never()).delete( anyString());
+
   }
 
   @Test
@@ -251,9 +256,12 @@ class HatchetSnapshotSupportTest {
 
     support.restoreSame(shell(slot), ref);
 
-    verify(schedules).bulkDelete(outside.subList(0, 500));
-    verify(schedules).bulkDelete(outside.subList(500, 501));
-    verify(schedules, times(2)).bulkDelete(anyList());
+    @SuppressWarnings("unchecked")
+    ArgumentCaptor<List<String>> batches =
+        (ArgumentCaptor<List<String>>) (ArgumentCaptor<?>) ArgumentCaptor.forClass(List.class);
+    verify(schedules, times(2)).bulkDelete(batches.capture());
+    assertThat(batches.getAllValues())
+        .containsExactly(outside.subList(0, 500), outside.subList(500, 501));
   }
 
   @Test
@@ -278,7 +286,9 @@ class HatchetSnapshotSupportTest {
         .isEqualTo(SlotErrorCode.RESTORE_FAILED);
 
     verify(schedules, times(1)).bulkDelete(List.of("s2", "s3"));
-    verify(schedules, never()).delete(anyString());
+
+    verify(schedules, never()).delete( anyString());
+
   }
 
   @Test
@@ -294,7 +304,8 @@ class HatchetSnapshotSupportTest {
 
     verify(session, times(1)).cancelInFlightRuns(TENANT_ID);
 
-    verify(session, never()).deleteRateLimit(anyString(), anyString());
+    verify(session, never()).deleteRateLimit( anyString(), anyString());
+
   }
 
   @Test
@@ -363,8 +374,10 @@ class HatchetSnapshotSupportTest {
     verify(crons).delete("c2");
     verify(crons).delete("c3");
 
-    verify(schedules, never()).bulkDelete(anyList());
-    verify(session, never()).deleteRateLimit(anyString(), anyString());
+    verify(schedules, never()).bulkDelete( anyList());
+
+    verify(session, never()).deleteRateLimit( anyString(), anyString());
+
   }
 
   @Test

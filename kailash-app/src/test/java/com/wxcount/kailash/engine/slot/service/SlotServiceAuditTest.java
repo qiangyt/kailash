@@ -42,6 +42,7 @@ import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -247,12 +248,12 @@ class SlotServiceAuditTest {
 
   @Test
   void acquire_driverRuntimeException_recordsFailureWithResultingStatus() {
-    when(driver.acquire(any(ShellRequest.class))).thenThrow(new RuntimeException("boom"));
+    when(driver.acquire(any(ShellRequest.class))).thenThrow(new IllegalStateException("boom"));
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
     spec.setTimeoutSeconds(600);
 
     assertThatThrownBy(() -> acquire(new AcquireRequest(spec), "u7"))
-        .isInstanceOf(RuntimeException.class)
+        .isInstanceOf(IllegalStateException.class)
         .hasMessage("boom");
 
     AuditEventRecord rec = captureSingleRecord();
@@ -287,7 +288,9 @@ class SlotServiceAuditTest {
     assertDurationBounded(rec);
     assertThat(rec.detailJson()).doesNotContain("resultingStatus");
 
-    verify(slotRepository).deleteById(anyString());
+    ArgumentCaptor<String> deleted = ArgumentCaptor.forClass(String.class);
+    verify(slotRepository).deleteById(deleted.capture());
+    assertThat(deleted.getValue()).isEqualTo(rec.slotId());
     verify(slotRepository, never()).save(argThat(s -> s.getStatus() == SlotStatus.FAILED));
   }
 
@@ -300,7 +303,8 @@ class SlotServiceAuditTest {
     assertThatThrownBy(() -> acquire(new AcquireRequest(spec), "u7"))
         .isInstanceOf(BadRequestException.class);
 
-    verify(auditService, never()).record(any());
+    verify(auditService, never()).record( any());
+
   }
 
   @Test
@@ -369,7 +373,9 @@ class SlotServiceAuditTest {
     releaseForceDrop("slot-1", TriggerSource.SWEEPER);
 
     verify(snapshotRepository).findBySlotId("slot-1");
-    verify(snapshotRepository, never()).deleteById(anyString());
+
+    verify(snapshotRepository, never()).deleteById( anyString());
+
     verify(slotRepository).deleteById("slot-1");
     AuditEventRecord rec = captureSingleRecord();
     assertThat(rec.eventType()).isEqualTo(AuditEventType.RELEASE);
@@ -386,13 +392,13 @@ class SlotServiceAuditTest {
   void release_deprovisionFailure_recordsFailureAndKeepsSlot() {
     SlotEntity slot = allocatedSlot("slot-1");
     slot.setStatus(SlotStatus.FAILED);
-    doThrow(new RuntimeException("cleanup-failed"))
+    doThrow(new IllegalStateException("cleanup-failed"))
         .when(driver)
         .deprovision(any(ShellRequest.class));
     when(slotRepository.findBySlotIdForUpdate("slot-1")).thenReturn(Optional.of(slot));
 
     assertThatThrownBy(() -> releaseForceDrop("slot-1", TriggerSource.API))
-        .isInstanceOf(RuntimeException.class)
+        .isInstanceOf(IllegalStateException.class)
         .hasMessage("cleanup-failed");
 
     AuditEventRecord rec = captureSingleRecord();
@@ -403,7 +409,8 @@ class SlotServiceAuditTest {
     assertThat(rec.failureReason()).contains("cleanup-failed");
     assertDurationBounded(rec);
 
-    verify(slotRepository, never()).deleteById(anyString());
+    verify(slotRepository, never()).deleteById( anyString());
+
   }
 
   @Test
@@ -411,9 +418,25 @@ class SlotServiceAuditTest {
     SlotEntity slot = allocatedSlot("slot-1");
     when(driver.snapshot(any(ShellRequest.class))).thenReturn("s3://ref-1");
 
+    List<String> savedRefs = new ArrayList<>();
+    when(snapshotRepository.save(any(SnapshotEntity.class)))
+        .thenAnswer(
+            invocation -> {
+              savedRefs.add(((SnapshotEntity) invocation.getArgument(0)).getSnapshotRef());
+              return invocation.getArgument(0);
+            });
+
     SnapshotEntity snap = snapshot(slot);
 
-    verify(snapshotRepository, times(2)).save(any(SnapshotEntity.class));
+    verify(snapshotRepository, times(2))
+        .save(
+            argThat(
+                (SnapshotEntity s) ->
+                    "slot-1".equals(s.getSlotId())
+                        && s.getSnapshotId() != null
+                        && s.getSnapshotId().startsWith("snap-")));
+
+    assertThat(savedRefs).containsExactly(null, "s3://ref-1");
 
     assertThat(snap.getSnapshotId()).startsWith("snap-");
     assertThat(snap.getSlotId()).isEqualTo("slot-1");
@@ -436,10 +459,11 @@ class SlotServiceAuditTest {
   @Test
   void snapshot_driverFailure_recordsFailure() {
     SlotEntity slot = allocatedSlot("slot-1");
-    when(driver.snapshot(any(ShellRequest.class))).thenThrow(new RuntimeException("snap-boom"));
+    when(driver.snapshot(any(ShellRequest.class)))
+        .thenThrow(new IllegalStateException("snap-boom"));
 
     assertThatThrownBy(() -> snapshot(slot))
-        .isInstanceOf(RuntimeException.class)
+        .isInstanceOf(IllegalStateException.class)
         .hasMessage("snap-boom");
 
     ArgumentCaptor<SnapshotEntity> saved = ArgumentCaptor.forClass(SnapshotEntity.class);
@@ -488,12 +512,12 @@ class SlotServiceAuditTest {
     snap.setSlotId("slot-1");
     snap.setSnapshotRef("s3://ref-1");
 
-    doThrow(new RuntimeException("restore-boom"))
+    doThrow(new IllegalStateException("restore-boom"))
         .when(driver)
         .restoreSameNamespace(any(ShellRequest.class), any());
 
     assertThatThrownBy(() -> restore(slot, snap))
-        .isInstanceOf(RuntimeException.class)
+        .isInstanceOf(IllegalStateException.class)
         .hasMessage("restore-boom");
 
     assertThat(slot.getStatus()).isEqualTo(SlotStatus.ALLOCATED);

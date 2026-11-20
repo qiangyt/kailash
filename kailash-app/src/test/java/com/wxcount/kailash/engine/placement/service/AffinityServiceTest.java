@@ -57,7 +57,9 @@ class AffinityServiceTest {
       "platform-level (tenantId=null) skips the lookup: always returns null and never touches the repository (§6 platform-level affinity skip)")
   void lookupSkipsPlatformRequest() {
     assertThat(service.lookup(null, CLIENT, CATEGORY)).isNull();
-    verify(affinityRepository, never()).findByTenantIdAndClientIdAndCategory(any(), any(), any());
+
+    verify(affinityRepository, never()).findByTenantIdAndClientIdAndCategory( any(), any(), any());
+
   }
 
   @Test
@@ -65,7 +67,9 @@ class AffinityServiceTest {
       "no clientId: always returns null and never touches the repository (no affinity by default)")
   void lookupSkipsMissingClientId() {
     assertThat(service.lookup(TENANT, null, CATEGORY)).isNull();
-    verify(affinityRepository, never()).findByTenantIdAndClientIdAndCategory(any(), any(), any());
+
+    verify(affinityRepository, never()).findByTenantIdAndClientIdAndCategory( any(), any(), any());
+
   }
 
   @Test
@@ -89,7 +93,9 @@ class AffinityServiceTest {
     when(affinityRepository.findByTenantIdAndClientIdAndCategory(TENANT, CLIENT, CATEGORY))
         .thenReturn(Optional.of(stale));
     assertThat(service.lookup(TENANT, CLIENT, CATEGORY)).isNull();
-    verify(affinityRepository, never()).deleteByUpdatedAtBefore(any());
+
+    verify(affinityRepository, never()).deleteByUpdatedAtBefore( any());
+
   }
 
   @Test
@@ -108,7 +114,9 @@ class AffinityServiceTest {
   void rememberSkipsPlatformAndMissingClient() {
     service.remember(null, CLIENT, CATEGORY, "inst-a", OPERATOR);
     service.remember(TENANT, null, CATEGORY, "inst-a", OPERATOR);
+
     verify(affinityRepository, never()).save(any());
+
   }
 
   @Test
@@ -131,7 +139,9 @@ class AffinityServiceTest {
     assertThat(saved.getValue().getInstanceName()).isEqualTo("inst-a");
     assertThat(saved.getValue().getSite()).isEqualTo("site-main");
     assertThat(saved.getValue().getUpdatedAt()).isNotNull();
-    verify(auditService, never()).record(any());
+
+    verify(auditService, never()).record( any());
+
   }
 
   @Test
@@ -148,7 +158,9 @@ class AffinityServiceTest {
 
     verify(affinityRepository).save(existing);
     assertThat(existing.getInstanceName()).isEqualTo("inst-a");
-    verify(auditService, never()).record(any());
+
+    verify(auditService, never()).record( any());
+
   }
 
   @Test
@@ -207,8 +219,16 @@ class AffinityServiceTest {
 
     service.remember(TENANT, CLIENT, CATEGORY, "inst-b", OPERATOR);
 
-    verify(affinityRepository).save(any(AffinityEntity.class));
-    verify(auditService, never()).record(any());
+    ArgumentCaptor<AffinityEntity> saved = ArgumentCaptor.forClass(AffinityEntity.class);
+    verify(affinityRepository).save(saved.capture());
+
+    assertThat(saved.getValue().getTenantId()).isEqualTo(TENANT);
+    assertThat(saved.getValue().getClientId()).isEqualTo(CLIENT);
+    assertThat(saved.getValue().getCategory()).isEqualTo(CATEGORY);
+    assertThat(saved.getValue().getInstanceName()).isEqualTo("inst-b");
+
+    verify(auditService, never()).record( any());
+
   }
 
   @Test

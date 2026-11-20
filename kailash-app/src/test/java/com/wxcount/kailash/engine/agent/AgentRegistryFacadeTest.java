@@ -107,7 +107,8 @@ class AgentRegistryFacadeTest {
     Instant now = Instant.now();
     facade.applyStaleAgent("agent-a", now, now.minusSeconds(30));
 
-    verify(instanceService, never()).listAgentInstances(anyString());
+    verify(instanceService, never()).listAgentInstances( anyString());
+
   }
 
   @Test
@@ -122,7 +123,8 @@ class AgentRegistryFacadeTest {
     Instant now = Instant.now();
     facade.applyStaleAgent("agent-a", now, now.minusSeconds(30));
 
-    verify(auditService, never()).record(any());
+    verify(auditService, never()).record( any());
+
   }
 
   @Test

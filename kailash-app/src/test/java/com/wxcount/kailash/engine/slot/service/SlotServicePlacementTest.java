@@ -341,10 +341,10 @@ class SlotServicePlacementTest {
   @DisplayName("driver.acquire throws: exception propagates, no residue (rollback = zero writes)")
   void acquireDriverFailureRollsBackNoResidue() {
     registerInstance("pg-a", 10);
-    doThrow(new RuntimeException("infra-down")).when(driver).acquire(any(ShellRequest.class));
+    doThrow(new IllegalStateException("infra-down")).when(driver).acquire(any(ShellRequest.class));
 
     assertThatThrownBy(() -> acquire(service, new AcquireRequest(spec("idx-1")), OWNER_ID))
-        .isInstanceOf(RuntimeException.class)
+        .isInstanceOf(IllegalStateException.class)
         .hasMessage("infra-down");
     assertThat(slotStore.findAll())
         .as("driver failure must not persist any slot (no FAILED residue)")

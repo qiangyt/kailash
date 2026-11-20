@@ -45,6 +45,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mock.env.MockEnvironment;
 import tools.jackson.databind.json.JsonMapper;
@@ -52,6 +53,7 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -140,7 +142,7 @@ class SlotFacadeProvisionFailureTest {
         .isPresent()
         .satisfies(slot -> assertThat(slot.get().getStatus()).isEqualTo(SlotStatus.FAILED));
 
-    verify(driver).deprovision(any(ShellRequest.class));
+    verify(driver).deprovision(argThat(s -> s != null && slotId.equals(s.slotId())));
   }
 
   @Test
@@ -186,7 +188,9 @@ class SlotFacadeProvisionFailureTest {
     assertThat(slotStore.findById(slotId).orElseThrow().getStatus())
         .as("a failed precondition does not go through the FAILED chain")
         .isEqualTo(SlotStatus.ALLOCATED);
-    verify(driver, never()).provision(any(), any());
+
+    verify(driver, never()).provision( any(), any());
+
   }
 
   private String seedAllocatedSlot(String slotId) {
@@ -221,8 +225,11 @@ class SlotFacadeProvisionFailureTest {
         .isInstanceOf(IllegalStateException.class)
         .isSameAs(seedBoom);
 
-    verify(driver).deprovision(any(ShellRequest.class));
-    assertThat(slotStore.findById("x1")).as("abort removes the ALLOCATING row").isEmpty();
+    ArgumentCaptor<ShellRequest> abort = ArgumentCaptor.forClass(ShellRequest.class);
+    verify(driver).deprovision(abort.capture());
+    assertThat(slotStore.findById(abort.getValue().slotId()))
+        .as("abort removes the ALLOCATING row (engine-generated slot id)")
+        .isEmpty();
   }
 
   @SuppressWarnings("unchecked")

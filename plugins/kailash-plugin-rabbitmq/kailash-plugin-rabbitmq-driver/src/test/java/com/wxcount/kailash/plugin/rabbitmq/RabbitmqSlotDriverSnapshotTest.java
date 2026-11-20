@@ -151,8 +151,11 @@ class RabbitmqSlotDriverSnapshotTest {
 
     assertThatThrownBy(() -> driver.provision(seedReq(slot), seed))
         .isInstanceOf(InternalErrorException.class);
-    verify(admin, never()).deleteVhostIfExists(anyString());
-    verify(admin, never()).deleteUserIfExists(anyString());
+
+    verify(admin, never()).deleteVhostIfExists( anyString());
+
+    verify(admin, never()).deleteUserIfExists( anyString());
+
   }
 
   @Test
@@ -217,8 +220,10 @@ class RabbitmqSlotDriverSnapshotTest {
 
     driver.restoreCrossNamespace(shell(slot), ref);
 
-    verify(admin, never()).deleteQueue(anyString(), anyString());
-    verify(admin, never()).deleteExchange(anyString(), anyString());
+    verify(admin, never()).deleteQueue( anyString(), anyString());
+
+    verify(admin, never()).deleteExchange( anyString(), anyString());
+
   }
 
   @Test

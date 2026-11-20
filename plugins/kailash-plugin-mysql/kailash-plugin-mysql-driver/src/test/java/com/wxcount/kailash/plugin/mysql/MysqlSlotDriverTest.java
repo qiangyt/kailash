@@ -44,6 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -140,7 +141,9 @@ class MysqlSlotDriverTest {
                         null)))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("has no bound instance");
-    verify(jdbc, never()).execute(anyString());
+
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -219,7 +222,14 @@ class MysqlSlotDriverTest {
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("password");
 
-    verify(jdbc, times(4)).execute(anyString());
+    ArgumentCaptor<String> ddl = ArgumentCaptor.forClass(String.class);
+    verify(jdbc, times(4)).execute(ddl.capture());
+    assertThat(ddl.getAllValues())
+        .containsExactly(
+            "DROP DATABASE IF EXISTS `kg-aaaabbbb-it_x`",
+            "CREATE DATABASE `kg-aaaabbbb-it_x`",
+            "CREATE USER 'u1'@'%' IDENTIFIED BY 'p1'",
+            "GRANT ALL ON `kg-aaaabbbb-it_x`.* TO 'u1'@'%'");
   }
 
   @Test
@@ -231,7 +241,9 @@ class MysqlSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("precreateResource");
-    verify(jdbc, never()).execute(anyString());
+
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -241,7 +253,9 @@ class MysqlSlotDriverTest {
 
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class);
-    verify(jdbc, never()).execute(anyString());
+
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -420,7 +434,8 @@ class MysqlSlotDriverTest {
 
     driver.provision(seedReq(slot), null);
 
-    verify(jdbc, never()).execute(anyString());
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -429,7 +444,8 @@ class MysqlSlotDriverTest {
 
     driver.provision(seedReq(slot), null);
 
-    verify(jdbc, never()).execute(anyString());
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -1312,7 +1328,8 @@ class MysqlSlotDriverTest {
 
     noConnectionDriver.provision(seedReq(slot), new MysqlSeedPayload(List.of()));
 
-    verify(jdbc, never()).execute(anyString());
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test

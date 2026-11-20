@@ -17,6 +17,7 @@ import java.lang.reflect.Field;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtensionContext;
+import org.mockito.ArgumentCaptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -119,7 +120,9 @@ class KailashSlotExtensionTest {
 
     extension.beforeAll(mock(ExtensionContext.class));
 
-    verify(slotApi).acquire(any(AcquireRequest.class));
+    ArgumentCaptor<AcquireRequest> acquired = ArgumentCaptor.forClass(AcquireRequest.class);
+    verify(slotApi).acquire(acquired.capture());
+    assertThat(acquired.getValue().spec().category()).isEqualTo(KailashSlot.CATEGORY_ELASTICSEARCH);
     assertThat(extension.endpoint()).isEqualTo("http://es:9200");
   }
 

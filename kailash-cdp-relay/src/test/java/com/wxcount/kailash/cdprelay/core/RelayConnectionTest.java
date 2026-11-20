@@ -6,6 +6,7 @@ package com.wxcount.kailash.cdprelay.core;
 
 import com.wxcount.kailash.sdk.relay.CdpRelayHooks;
 import com.wxcount.kailash.sdk.relay.CommandDecision;
+import com.wxcount.kailash.sdk.relay.SlotRewriteContext;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -50,11 +50,14 @@ class RelayConnectionTest {
     connection.onFrame(foreignAttach, null);
 
     verify(session, never()).sendMessage(any());
+
     assertThat(connection.slotId()).isEqualTo("slot-1");
 
     connection.closeBoth(1011, "test done");
-    verify(session).close(any(CloseStatus.class));
-    verify(hooks).onClose(any());
+    verify(session).close(eq(new CloseStatus(1011, "test done")));
+    ArgumentCaptor<SlotRewriteContext> closed = ArgumentCaptor.forClass(SlotRewriteContext.class);
+    verify(hooks).onClose(closed.capture());
+    assertThat(closed.getValue().slotId()).isEqualTo("slot-1");
   }
 
   @Test
@@ -74,14 +77,18 @@ class RelayConnectionTest {
     connection.upstreamReady(upstream);
 
     verify(upstream).close(1000, "bridge closed before upstream ready");
-    verify(upstream, never())
-        .sendOwn(any(), any());
-    verify(upstream, never()).sendCommand(anyLong(), any());
-    verify(session).close(any(CloseStatus.class));
-    verify(hooks).onClose(any());
+
+    verify( upstream, never()).sendOwn(any(), any());
+
+    verify(upstream, never()).sendCommand( anyLong(), any());
+
+    verify(session).close(eq(new CloseStatus(1000, "slot returned")));
+    ArgumentCaptor<SlotRewriteContext> closed = ArgumentCaptor.forClass(SlotRewriteContext.class);
+    verify(hooks).onClose(closed.capture());
+    assertThat(closed.getValue().slotId()).isEqualTo("slot-1");
 
     connection.closeBoth(1000, "idempotent re-close");
-    verify(upstream, times(1)).close(anyInt(), any());
+    verify(upstream, times(1)).close(eq(1000), eq("bridge closed before upstream ready"));
   }
 
   @Test
@@ -102,7 +109,9 @@ class RelayConnectionTest {
     assertThat(Json.MAPPER.readTree(sent.getValue().getPayload()))
         .isEqualTo(Json.MAPPER.readTree("{\"id\":9,\"result\":{}}"));
     verify(session).close(eq(new CloseStatus(1000, "browser closed by client")));
-    verify(hooks).onClose(any());
+    ArgumentCaptor<SlotRewriteContext> closed = ArgumentCaptor.forClass(SlotRewriteContext.class);
+    verify(hooks).onClose(closed.capture());
+    assertThat(closed.getValue().slotId()).isEqualTo("slot-1");
 
     WebSocketSession session2 = mock(WebSocketSession.class);
     CdpRelayHooks hooks2 = mock(CdpRelayHooks.class);
@@ -110,8 +119,13 @@ class RelayConnectionTest {
         .thenReturn(CommandDecision.synthesize(Json.MAPPER.createObjectNode()));
     RelayConnection connection2 = new RelayConnection(session2, hooks2, "slot-1", "ctx-own");
     connection2.onDownstreamText("{\"id\":10,\"method\":\"Target.getBrowserContexts\"}");
-    verify(session2).sendMessage(any(TextMessage.class));
-    verify(session2, never()).close(any(CloseStatus.class));
+    ArgumentCaptor<TextMessage> sent2 = ArgumentCaptor.forClass(TextMessage.class);
+    verify(session2).sendMessage(sent2.capture());
+    assertThat(Json.MAPPER.readTree(sent2.getValue().getPayload()))
+        .isEqualTo(Json.MAPPER.readTree("{\"id\":10,\"result\":{}}"));
+
+    verify(session2, never()).close( any( CloseStatus.class));
+
     connection2.closeBoth(1000, "test done");
   }
 
@@ -125,8 +139,12 @@ class RelayConnectionTest {
     connection.onDownstreamText("{not-json");
 
     verify(session).close(eq(new CloseStatus(1007, "invalid JSON frame")));
-    verify(hooks).onClose(any());
-    verify(hooks, never()).rewriteCommand(any(), any());
+    ArgumentCaptor<SlotRewriteContext> closed = ArgumentCaptor.forClass(SlotRewriteContext.class);
+    verify(hooks).onClose(closed.capture());
+    assertThat(closed.getValue().slotId()).isEqualTo("slot-1");
+
+    verify(hooks, never()).rewriteCommand( any(), any());
+
   }
 
   @Test
@@ -159,7 +177,8 @@ class RelayConnectionTest {
     connection.upstreamReady(upstream);
     connection.onOwnResponse(42L, Json.MAPPER.readTree("{\"error\":{\"message\":\"boom\"}}"));
 
-    verify(session, never()).close(any(CloseStatus.class));
+    verify(session, never()).close( any( CloseStatus.class));
+
     connection.closeBoth(1000, "test done");
   }
 
@@ -176,7 +195,9 @@ class RelayConnectionTest {
     connection.onOwnResponse(7L, Json.MAPPER.readTree("{\"error\":{\"message\":\"no target\"}}"));
 
     verify(session).close(eq(new CloseStatus(1011, "auto-attach setup failed")));
-    verify(hooks).onClose(any());
+    ArgumentCaptor<SlotRewriteContext> closed = ArgumentCaptor.forClass(SlotRewriteContext.class);
+    verify(hooks).onClose(closed.capture());
+    assertThat(closed.getValue().slotId()).isEqualTo("slot-1");
   }
 
   @Test
@@ -197,7 +218,9 @@ class RelayConnectionTest {
     connection.onDownstreamText("{\"id\":1,\"method\":\"Target.getBrowserContexts\"}");
 
     verify(session).close(eq(new CloseStatus(1011, "downstream send failed")));
-    verify(hooks).onClose(any());
+    ArgumentCaptor<SlotRewriteContext> closed = ArgumentCaptor.forClass(SlotRewriteContext.class);
+    verify(hooks).onClose(closed.capture());
+    assertThat(closed.getValue().slotId()).isEqualTo("slot-1");
   }
 
   @Test
@@ -210,7 +233,9 @@ class RelayConnectionTest {
 
     assertThatCode(() -> connection.closeBoth(1000, "slot returned")).doesNotThrowAnyException();
 
-    verify(hooks).onClose(any());
+    ArgumentCaptor<SlotRewriteContext> closed = ArgumentCaptor.forClass(SlotRewriteContext.class);
+    verify(hooks).onClose(closed.capture());
+    assertThat(closed.getValue().slotId()).isEqualTo("slot-1");
   }
 
   @Test

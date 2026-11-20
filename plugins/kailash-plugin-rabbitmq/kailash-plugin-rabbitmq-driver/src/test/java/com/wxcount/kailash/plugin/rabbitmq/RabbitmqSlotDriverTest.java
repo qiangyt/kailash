@@ -128,12 +128,16 @@ class RabbitmqSlotDriverTest {
                         null)))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("has no bound instance");
-    verify(admin, never()).createVhost(anyString());
+
+    verify(admin, never()).createVhost( anyString());
+
   }
 
   @Test
   void acquire_wrongSpecType_guardRemoved() {
-    verify(admin, never()).createVhost(anyString());
+
+    verify(admin, never()).createVhost( anyString());
+
   }
 
   @Test
@@ -142,7 +146,9 @@ class RabbitmqSlotDriverTest {
     spec.setPrecreateResource(false);
     assertThatThrownBy(() -> driver.acquire(shell(newSlot(SLOT_ID, "placeholder"), spec)))
         .isInstanceOf(BadRequestException.class);
-    verify(admin, never()).createVhost(anyString());
+
+    verify(admin, never()).createVhost( anyString());
+
   }
 
   @Test
@@ -153,7 +159,9 @@ class RabbitmqSlotDriverTest {
                     shell(
                         newSlot(SLOT_ID, "placeholder"), new RabbitmqSlotSpec("BAD/SUFFIX", null))))
         .isInstanceOf(BadRequestException.class);
-    verify(admin, never()).createVhost(anyString());
+
+    verify(admin, never()).createVhost( anyString());
+
   }
 
   @Test
@@ -224,9 +232,11 @@ class RabbitmqSlotDriverTest {
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("already exists");
 
-    verify(admin, never()).createVhost(anyString());
-    verify(admin, never()).createUser(anyString(), any(char[].class));
-    verify(admin, never()).deleteUserIfExists(anyString());
+    verify(admin, never()).createVhost( anyString());
+
+    verify(admin, never()).createUser( anyString(), any(char[].class));
+
+    verify(admin, never()).deleteUserIfExists( anyString());
 
     assertThat(groupStore.list("rabbitmq", INSTANCE_NAME))
         .as("rejected acquire must abandon the count=0 group row")
@@ -279,8 +289,11 @@ class RabbitmqSlotDriverTest {
                 driver.acquire(
                     shell(newSlot(SLOT_ID, "placeholder"), new RabbitmqSlotSpec(null, null))))
         .isInstanceOf(InternalErrorException.class);
-    verify(admin, never()).createVhost(anyString());
-    verify(admin, never()).deleteVhostIfExists(anyString());
+
+    verify(admin, never()).createVhost( anyString());
+
+    verify(admin, never()).deleteVhostIfExists( anyString());
+
     verify(admin).deleteUserIfExists("ku_" + DERIVED_HEX);
     assertThat(groupStore.list("rabbitmq", INSTANCE_NAME))
         .as("new group row must be rolled back when vhost name derivation fails")
@@ -338,7 +351,9 @@ class RabbitmqSlotDriverTest {
 
     assertThatThrownBy(() -> driver.deprovision(shell(persistedSlot(SLOT_ID, result))))
         .isInstanceOf(InternalErrorException.class);
-    verify(admin, never()).deleteUserIfExists(anyString());
+
+    verify(admin, never()).deleteUserIfExists( anyString());
+
   }
 
   @Test

@@ -150,7 +150,9 @@ class CategoryFacadeTest {
 
     verify(instanceService).lockAllForCategory("fake-cat");
     verify(categoryService).countActiveSlots("fake-cat");
-    verify(enablement, never()).setEnabled(any(), anyBoolean());
+
+    verify(enablement, never()).setEnabled( any(), anyBoolean());
+
   }
 
   @Test
@@ -188,8 +190,10 @@ class CategoryFacadeTest {
 
     assertThatThrownBy(() -> facade.disable("fake-cat")).isInstanceOf(ConflictException.class);
 
-    verify(categoryService, never()).countActiveSlots(any());
-    verify(enablement, never()).setEnabled(any(), anyBoolean());
+    verify(categoryService, never()).countActiveSlots( any());
+
+    verify(enablement, never()).setEnabled( any(), anyBoolean());
+
   }
 
   @Test

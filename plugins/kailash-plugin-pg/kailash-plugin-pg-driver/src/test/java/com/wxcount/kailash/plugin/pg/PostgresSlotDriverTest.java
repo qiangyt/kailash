@@ -32,6 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.postgresql.PGConnection;
 import org.postgresql.copy.CopyManager;
@@ -157,7 +158,9 @@ class PostgresSlotDriverTest {
                         null)))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("has no bound instance");
-    verify(jdbc, never()).execute(anyString());
+
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -225,7 +228,8 @@ class PostgresSlotDriverTest {
   void acquire_rejectsNonPgSpec() {
     Slot slot = newSlot(SLOT_ID, "placeholder");
 
-    verify(jdbc, never()).execute(anyString());
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -237,7 +241,9 @@ class PostgresSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("precreateResource");
-    verify(jdbc, never()).execute(anyString());
+
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -247,7 +253,9 @@ class PostgresSlotDriverTest {
 
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class);
-    verify(jdbc, never()).execute(anyString());
+
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -411,7 +419,7 @@ class PostgresSlotDriverTest {
     Slot slot1 = newSlot(SLOT_ID, "placeholder");
     PgSlotSpec spec1 = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
     spec1.setRequestedCredentials(new SlotCredentials("u1", "p1", null));
-    driver.acquire(shell(slot1, spec1));
+    AcquireResult out1 = driver.acquire(shell(slot1, spec1));
 
     Slot slot2 = newSlot("slot-bbbbccccddddeeeeffff00001111aaaabbbb", "placeholder");
     PgSlotSpec spec2 = new PgSlotSpec("it_y", new PgSeedSpec(List.of()), null);
@@ -421,7 +429,22 @@ class PostgresSlotDriverTest {
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("password");
 
-    verify(jdbc, times(9)).execute(anyString());
+    String schema = out1.resourceName();
+    ArgumentCaptor<String> ddl = ArgumentCaptor.forClass(String.class);
+    verify(jdbc, times(9)).execute(ddl.capture());
+    assertThat(ddl.getAllValues())
+        .containsExactly(
+            "DROP SCHEMA IF EXISTS \"" + schema + "\" CASCADE",
+            "CREATE SCHEMA \"" + schema + "\"",
+            "CREATE EXTENSION IF NOT EXISTS \"ltree\" WITH SCHEMA public",
+            "CREATE EXTENSION IF NOT EXISTS \"pg_trgm\" WITH SCHEMA public",
+            "CREATE ROLE \"u1\" LOGIN PASSWORD E'p1'",
+            "GRANT \"u1\" TO CURRENT_USER WITH SET TRUE",
+            "GRANT USAGE, CREATE ON SCHEMA \"" + schema + "\" TO \"u1\"",
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA \"" + schema + "\" GRANT ALL ON TABLES TO \"u1\"",
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA \""
+                + schema
+                + "\" GRANT ALL ON SEQUENCES TO \"u1\"");
   }
 
   @Test
@@ -465,7 +488,8 @@ class PostgresSlotDriverTest {
 
     driver.provision(seedReq(slot), null);
 
-    verify(jdbc, never()).execute(anyString());
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -474,7 +498,8 @@ class PostgresSlotDriverTest {
 
     driver.provision(seedReq(slot), null);
 
-    verify(jdbc, never()).execute(anyString());
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -528,7 +553,9 @@ class PostgresSlotDriverTest {
 
     assertThatThrownBy(() -> driver.provision(seedReq(slot), nonPgPayload))
         .isInstanceOf(InternalErrorException.class);
-    verify(jdbc, never()).execute(anyString());
+
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -564,7 +591,16 @@ class PostgresSlotDriverTest {
                 + "\" FROM \"ku_"
                 + DERIVED_HEX
                 + "\"");
-    ordered.verify(jdbc).execute(any(ConnectionCallback.class));
+    org.mockito.ArgumentCaptor<ConnectionCallback<?>> cb =
+        ArgumentCaptor.forClass(ConnectionCallback.class);
+    ordered.verify(jdbc).execute(cb.capture());
+
+    assertThat(runConnectionCallback(cb.getValue()))
+        .containsExactly(
+            "GRANT \"ku_" + DERIVED_HEX + "\" TO CURRENT_USER WITH SET TRUE",
+            "SET ROLE \"ku_" + DERIVED_HEX + "\"",
+            "DROP OWNED BY \"ku_" + DERIVED_HEX + "\" CASCADE",
+            "RESET ROLE");
     ordered.verify(jdbc).execute("DROP ROLE IF EXISTS \"ku_" + DERIVED_HEX + "\"");
   }
 
@@ -597,7 +633,7 @@ class PostgresSlotDriverTest {
     verify(jdbc, times(2)).execute("DROP SCHEMA IF EXISTS \"" + out1.resourceName() + "\" CASCADE");
     verify(jdbc, never()).execute(startsWith("DROP ROLE"));
 
-    verify(jdbc, never()).execute(any(ConnectionCallback.class));
+    verify(jdbc, never()).execute( any( ConnectionCallback.class));
 
     stubRoleExists();
     driver.deprovision(
@@ -612,7 +648,15 @@ class PostgresSlotDriverTest {
                 null,
                 null,
                 INSTANCE)));
-    verify(jdbc).execute(any(ConnectionCallback.class));
+    org.mockito.ArgumentCaptor<ConnectionCallback<?>> cb =
+        ArgumentCaptor.forClass(ConnectionCallback.class);
+    verify(jdbc).execute(cb.capture());
+    assertThat(runConnectionCallback(cb.getValue()))
+        .containsExactly(
+            "GRANT \"u1\" TO CURRENT_USER WITH SET TRUE",
+            "SET ROLE \"u1\"",
+            "DROP OWNED BY \"u1\" CASCADE",
+            "RESET ROLE");
     verify(jdbc).execute("DROP ROLE IF EXISTS \"u1\"");
   }
 
@@ -723,7 +767,15 @@ class PostgresSlotDriverTest {
                 + "\" FROM \"ku_"
                 + DERIVED_HEX
                 + "\"");
-    ordered.verify(jdbc).execute(any(ConnectionCallback.class));
+    org.mockito.ArgumentCaptor<ConnectionCallback<?>> cb2 =
+        ArgumentCaptor.forClass(ConnectionCallback.class);
+    ordered.verify(jdbc).execute(cb2.capture());
+    assertThat(runConnectionCallback(cb2.getValue()))
+        .containsExactly(
+            "GRANT \"ku_" + DERIVED_HEX + "\" TO CURRENT_USER WITH SET TRUE",
+            "SET ROLE \"ku_" + DERIVED_HEX + "\"",
+            "DROP OWNED BY \"ku_" + DERIVED_HEX + "\" CASCADE",
+            "RESET ROLE");
     ordered.verify(jdbc).execute("DROP ROLE IF EXISTS \"ku_" + DERIVED_HEX + "\"");
   }
 
@@ -733,7 +785,8 @@ class PostgresSlotDriverTest {
 
     assertThatThrownBy(() -> driver.deprovision(shell(slot))).isInstanceOf(SystemException.class);
 
-    verify(jdbc, never()).execute(anyString());
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -752,7 +805,9 @@ class PostgresSlotDriverTest {
 
     assertThatThrownBy(() -> driver.deprovision(shell(slot)))
         .isInstanceOf(BadRequestException.class);
-    verify(jdbc, never()).execute(anyString());
+
+    verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -989,6 +1044,26 @@ class PostgresSlotDriverTest {
                     PgSpecTranslator.toSeedPayload(new PgSeedSpec(List.of("SELEC 1")))))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageNotContaining("KAILASH_PLUGIN_PG_EXTENSIONS");
+  }
+
+  private static java.util.List<String> runConnectionCallback(ConnectionCallback<?> callback) {
+    java.sql.Connection connection = mock(java.sql.Connection.class);
+    java.sql.Statement statement = mock(java.sql.Statement.class);
+    java.util.List<String> sqls = new java.util.concurrent.CopyOnWriteArrayList<>();
+    try {
+      when(connection.createStatement()).thenReturn(statement);
+      when(statement.execute(anyString()))
+          .thenAnswer(
+              inv -> {
+                sqls.add(inv.getArgument(0, String.class));
+                return true;
+              });
+      callback.doInConnection(connection);
+    } catch (java.sql.SQLException e) {
+
+      throw new IllegalStateException("connection callback run failed", e);
+    }
+    return sqls;
   }
 
   private Slot newSlot(String id, String resourceName) {

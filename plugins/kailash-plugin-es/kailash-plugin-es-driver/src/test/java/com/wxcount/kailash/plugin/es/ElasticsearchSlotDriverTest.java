@@ -270,7 +270,9 @@ class ElasticsearchSlotDriverTest {
                         null)))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("has no bound instance");
-    verify(indicesClient, never()).delete(any(java.util.function.Function.class));
+
+    verify(indicesClient, never()).delete( any( java.util.function.Function.class));
+
     assertThat(requests).isEmpty();
   }
 
@@ -337,7 +339,9 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void acquire_rejectsNonEsSpec() throws Exception {
-    verify(indicesClient, never()).delete(any(java.util.function.Function.class));
+
+    verify(indicesClient, never()).delete( any( java.util.function.Function.class));
+
     assertThat(requests).isEmpty();
   }
 
@@ -402,7 +406,9 @@ class ElasticsearchSlotDriverTest {
 
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class);
-    verify(indicesClient, never()).delete(any(java.util.function.Function.class));
+
+    verify(indicesClient, never()).delete( any( java.util.function.Function.class));
+
     assertThat(requests).isEmpty();
   }
 
@@ -712,7 +718,14 @@ class ElasticsearchSlotDriverTest {
     Slot slot = recoverySlot("kg-" + DERIVED_HEX + "-it_x");
     driver.deprovision(shell(slot));
 
-    verify(indicesClient, times(1)).delete(any(java.util.function.Function.class));
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    org.mockito.ArgumentCaptor<java.util.function.Function> delCaptor =
+        (org.mockito.ArgumentCaptor)
+            org.mockito.ArgumentCaptor.forClass(java.util.function.Function.class);
+    verify(indicesClient, times(1)).delete(delCaptor.capture());
+
+    assertThat(buildDeleteIndexRequest(delCaptor.getValue()).index())
+        .containsExactly("kg-" + DERIVED_HEX + "-it_x");
     assertThat(requests).contains("DELETE /_security/user/ku_" + DERIVED_HEX);
   }
 
@@ -854,10 +867,10 @@ class ElasticsearchSlotDriverTest {
 
     driver.acquire(shell(slot, new EsSlotSpec("it_x", null, null)));
 
-    verify(indicesClient, never()).putIndexTemplate(any(java.util.function.Function.class));
-    verify(indicesClient, never())
-        .putIndexTemplate(
-            any(co.elastic.clients.elasticsearch.indices.PutIndexTemplateRequest.class));
+    verify(indicesClient, never()).putIndexTemplate( any( java.util.function.Function.class));
+
+    verify( indicesClient, never()).putIndexTemplate( any(co.elastic.clients.elasticsearch.indices.PutIndexTemplateRequest.class));
+
   }
 
   @Test
@@ -916,10 +929,10 @@ class ElasticsearchSlotDriverTest {
     String ref = driver.snapshot(shell(slot));
 
     assertThat(ref).startsWith("es-snap-");
+
     verify(esExecutor, atLeastOnce()).submit(any(Callable.class));
 
-    verify(esClient).openPointInTime(any(java.util.function.Function.class));
-    verify(esClient).closePointInTime(any(java.util.function.Function.class));
+    verifyPitLifecycle("kg-" + DERIVED_HEX + "-it_x");
   }
 
   @Test
@@ -951,7 +964,8 @@ class ElasticsearchSlotDriverTest {
     assertThatThrownBy(() -> driver.snapshot(shell(slot)))
         .isInstanceOf(InternalErrorException.class);
 
-    verify(esClient, never()).closePointInTime(any(java.util.function.Function.class));
+    verify(esClient, never()).closePointInTime( any( java.util.function.Function.class));
+
   }
 
   @Test
@@ -1006,7 +1020,7 @@ class ElasticsearchSlotDriverTest {
 
     assertThat(secondRequest.searchAfter().get(0)._get()).isEqualTo(9_999L);
 
-    verify(esClient).closePointInTime(any(java.util.function.Function.class));
+    verifyClosePitTargetsOpenedId();
   }
 
   @Test
@@ -1047,7 +1061,7 @@ class ElasticsearchSlotDriverTest {
         .as("fail-fast must not leave a payload in the store")
         .isInstanceOf(com.wxcount.kailash.sdk.spi.SnapshotNotFoundException.class);
 
-    verify(esClient).closePointInTime(any(java.util.function.Function.class));
+    verifyClosePitTargetsOpenedId();
   }
 
   @Test
@@ -1127,8 +1141,7 @@ class ElasticsearchSlotDriverTest {
         .as("structure capture failure must tolerate to bare-create null config")
         .isNull();
 
-    verify(esClient).openPointInTime(any(java.util.function.Function.class));
-    verify(esClient).closePointInTime(any(java.util.function.Function.class));
+    verifyPitLifecycle("kg-" + DERIVED_HEX + "-it_x");
   }
 
   @Test
@@ -1224,7 +1237,7 @@ class ElasticsearchSlotDriverTest {
     String ref = driver.snapshot(shell(slot));
 
     assertThat(ref).startsWith("es-snap-");
-    verify(esClient).closePointInTime(any(java.util.function.Function.class));
+    verifyClosePitTargetsOpenedId();
     assertThat(EsSnapshotCodec.decode(snapshotStore.load(ref)).docs()).isEmpty();
   }
 
@@ -1276,6 +1289,61 @@ class ElasticsearchSlotDriverTest {
     return fn.apply(new co.elastic.clients.elasticsearch.core.SearchRequest.Builder()).build();
   }
 
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private static co.elastic.clients.elasticsearch.indices.DeleteIndexRequest
+      buildDeleteIndexRequest(java.util.function.Function fn) {
+    return ((java.util.function.Function<
+                co.elastic.clients.elasticsearch.indices.DeleteIndexRequest.Builder,
+                co.elastic.clients.util.ObjectBuilder<
+                    co.elastic.clients.elasticsearch.indices.DeleteIndexRequest>>)
+            fn)
+        .apply(new co.elastic.clients.elasticsearch.indices.DeleteIndexRequest.Builder())
+        .build();
+  }
+
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private static co.elastic.clients.elasticsearch.core.OpenPointInTimeRequest buildOpenPitRequest(
+      java.util.function.Function fn) {
+    return ((java.util.function.Function<
+                co.elastic.clients.elasticsearch.core.OpenPointInTimeRequest.Builder,
+                co.elastic.clients.util.ObjectBuilder<
+                    co.elastic.clients.elasticsearch.core.OpenPointInTimeRequest>>)
+            fn)
+        .apply(new co.elastic.clients.elasticsearch.core.OpenPointInTimeRequest.Builder())
+        .build();
+  }
+
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private static co.elastic.clients.elasticsearch.core.ClosePointInTimeRequest buildClosePitRequest(
+      java.util.function.Function fn) {
+    return ((java.util.function.Function<
+                co.elastic.clients.elasticsearch.core.ClosePointInTimeRequest.Builder,
+                co.elastic.clients.util.ObjectBuilder<
+                    co.elastic.clients.elasticsearch.core.ClosePointInTimeRequest>>)
+            fn)
+        .apply(new co.elastic.clients.elasticsearch.core.ClosePointInTimeRequest.Builder())
+        .build();
+  }
+
+  private void verifyPitLifecycle(String expectedIndex) throws java.io.IOException {
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    org.mockito.ArgumentCaptor<java.util.function.Function> openCaptor =
+        (org.mockito.ArgumentCaptor)
+            org.mockito.ArgumentCaptor.forClass(java.util.function.Function.class);
+    verify(esClient).openPointInTime(openCaptor.capture());
+    assertThat(buildOpenPitRequest(openCaptor.getValue()).index()).containsExactly(expectedIndex);
+    verifyClosePitTargetsOpenedId();
+  }
+
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private void verifyClosePitTargetsOpenedId() throws java.io.IOException {
+    org.mockito.ArgumentCaptor<java.util.function.Function> closeCaptor =
+        (org.mockito.ArgumentCaptor)
+            org.mockito.ArgumentCaptor.forClass(java.util.function.Function.class);
+    verify(esClient).closePointInTime(closeCaptor.capture());
+    assertThat(buildClosePitRequest(closeCaptor.getValue()).id()).isEqualTo("pit-ut");
+  }
+
   @SuppressWarnings("unchecked")
   private static co.elastic.clients.elasticsearch.core.SearchResponse<Map> searchResponseOf(
       List<Hit<Map>> hits) throws Exception {
@@ -1296,8 +1364,10 @@ class ElasticsearchSlotDriverTest {
 
     assertThat(requests).isEmpty();
 
-    verify(indicesClient, never()).delete(any(java.util.function.Function.class));
-    verify(esClient, never()).bulk(any(BulkRequest.class));
+    verify(indicesClient, never()).delete( any( java.util.function.Function.class));
+
+    verify(esClient, never()).bulk( any( BulkRequest.class));
+
   }
 
   @Test
@@ -1635,7 +1705,8 @@ class ElasticsearchSlotDriverTest {
 
     driver.deprovision(shell(recoverySlot("kg-" + DERIVED_HEX + "-it_x")));
 
-    verify(indicesClient, never()).deleteIndexTemplate(any(java.util.function.Function.class));
+    verify(indicesClient, never()).deleteIndexTemplate( any( java.util.function.Function.class));
+
     assertThat(requests).contains("DELETE /_security/user/ku_" + DERIVED_HEX);
   }
 
@@ -1666,12 +1737,31 @@ class ElasticsearchSlotDriverTest {
   @Test
   void deprovision_groupTemplateSweep_delete404_idempotentSkip() throws Exception {
     stubTwoGroupTemplates();
+
+    List<String> deletedTemplates = new java.util.concurrent.CopyOnWriteArrayList<>();
     when(indicesClient.deleteIndexTemplate(any(java.util.function.Function.class)))
-        .thenThrow(new ElasticsearchException("/test", notFoundResponse()));
+        .thenAnswer(
+            inv -> {
+              co.elastic.clients.elasticsearch.indices.DeleteIndexTemplateRequest built =
+                  ((java.util.function.Function<
+                              co.elastic.clients.elasticsearch.indices.DeleteIndexTemplateRequest
+                                  .Builder,
+                              co.elastic.clients.util.ObjectBuilder<
+                                  co.elastic.clients.elasticsearch.indices
+                                      .DeleteIndexTemplateRequest>>)
+                          inv.getArgument(0))
+                      .apply(
+                          new co.elastic.clients.elasticsearch.indices.DeleteIndexTemplateRequest
+                              .Builder())
+                      .build();
+              deletedTemplates.addAll(built.name());
+              throw new ElasticsearchException("/test", notFoundResponse());
+            });
 
     driver.deprovision(shell(recoverySlot("kg-" + DERIVED_HEX + "-it_x")));
 
-    verify(indicesClient, times(2)).deleteIndexTemplate(any(java.util.function.Function.class));
+    assertThat(deletedTemplates)
+        .containsExactly("kg-" + DERIVED_HEX + "-t1", "kg-" + DERIVED_HEX + "-t2");
   }
 
   @Test
@@ -1775,8 +1865,10 @@ class ElasticsearchSlotDriverTest {
                 null,
                 instance)));
 
-    verify(indicesClient, never()).getIndexTemplate(any(java.util.function.Function.class));
-    verify(indicesClient, never()).deleteIndexTemplate(any(java.util.function.Function.class));
+    verify(indicesClient, never()).getIndexTemplate( any( java.util.function.Function.class));
+
+    verify(indicesClient, never()).deleteIndexTemplate( any( java.util.function.Function.class));
+
   }
 
   @Test

@@ -23,6 +23,7 @@ import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -135,6 +136,9 @@ class SlotFacadeAcquireWaitTest {
         .hasMessageContaining("capacity full");
     assertThat(Thread.currentThread().isInterrupted()).isTrue();
     Thread.interrupted();
-    verify(sleeper).sleep(any(Duration.class));
+
+    ArgumentCaptor<Duration> slept = ArgumentCaptor.forClass(Duration.class);
+    verify(sleeper).sleep(slept.capture());
+    assertThat(slept.getValue()).isEqualTo(Duration.ofMillis(5));
   }
 }

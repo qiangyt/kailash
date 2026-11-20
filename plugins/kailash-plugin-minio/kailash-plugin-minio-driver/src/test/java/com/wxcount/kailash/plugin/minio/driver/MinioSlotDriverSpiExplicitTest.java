@@ -22,7 +22,9 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
@@ -108,7 +110,9 @@ class MinioSlotDriverSpiExplicitTest {
 
     driver.restoreCrossNamespace(SHELL, REF);
 
-    verify(dataClient).removeObjects(any(RemoveObjectsArgs.class));
+    ArgumentCaptor<RemoveObjectsArgs> cleared = ArgumentCaptor.forClass(RemoveObjectsArgs.class);
+    verify(dataClient).removeObjects(cleared.capture());
+    assertThat(cleared.getValue().bucket()).isEqualTo(SHELL.resourceName());
   }
 
   @Test
@@ -132,6 +136,11 @@ class MinioSlotDriverSpiExplicitTest {
 
     assertThatThrownBy(() -> spyDriver.acquireWithSnapshot(SHELL, null, REF))
         .isInstanceOf(com.wxcount.common.exception.InternalErrorException.class);
-    verify(spyDriver).deprovision(any());
+    ArgumentCaptor<ShellRequest> torn = ArgumentCaptor.forClass(ShellRequest.class);
+    verify(spyDriver).deprovision(torn.capture());
+
+    assertThat(torn.getValue().slotId()).isEqualTo("slot-1");
+    assertThat(torn.getValue().resourceName()).isEqualTo("kg-abcdef01-x");
+    assertThat(torn.getValue().slotUsername()).isEqualTo("u");
   }
 }

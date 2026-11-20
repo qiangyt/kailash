@@ -103,7 +103,7 @@ class UpstreamConnectionTest {
     CompletionStage<?> stage = wire.onText(webSocket, bigFrame.toString(), true);
     assertThat(stage).isNull();
 
-    verify(listener, never()).onFrame(any(), any());
+    verify(listener, never()).onFrame( any(), any());
 
     verify(webSocket).sendClose(eq(1011), eq("frame too large"));
     verify(webSocket, times(1)).request(1);
@@ -115,7 +115,7 @@ class UpstreamConnectionTest {
     CompletionStage<?> stage = wire.onText(webSocket, "{invalid json}", true);
     assertThat(stage).isNull();
 
-    verify(listener, never()).onFrame(any(), any());
+    verify(listener, never()).onFrame( any(), any());
 
     verify(webSocket).sendClose(eq(1011), eq("invalid JSON frame"));
     verify(webSocket, times(1)).request(1);
@@ -130,7 +130,8 @@ class UpstreamConnectionTest {
     CompletionStage<?> stage = wire.onText(webSocket, "{\"method\":\"Test\"}", true);
     assertThat(stage).isNull();
 
-    verify(listener, never()).onFrame(any(), any());
+    verify(listener, never()).onFrame( any(), any());
+
     verify(webSocket, times(2)).request(1);
   }
 
@@ -140,7 +141,7 @@ class UpstreamConnectionTest {
     CompletionStage<?> stage = wire.onBinary(webSocket, ByteBuffer.allocate(4), true);
     assertThat(stage).isNull();
 
-    verify(listener, never()).onFrame(any(), any());
+    verify(listener, never()).onFrame( any(), any());
 
     verify(webSocket).sendClose(eq(1011), eq("binary frames not supported"));
     verify(webSocket, times(1)).request(1);
@@ -159,10 +160,11 @@ class UpstreamConnectionTest {
   @Test
   @DisplayName("onError: client still released when the listener throws")
   void onError_listenerThrowsStillClosesClient() {
-    doThrow(new RuntimeException("listener failed")).when(listener).onClosed(anyInt(), any());
+    doThrow(new IllegalStateException("listener failed")).when(listener).onClosed(anyInt(), any());
 
     assertThatThrownBy(() -> wire.onError(webSocket, new RuntimeException("boom")))
-        .isInstanceOf(RuntimeException.class);
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("listener failed");
 
     verify(client).close();
   }
@@ -201,8 +203,10 @@ class UpstreamConnectionTest {
 
     wire.dispatch(response);
 
-    verify(listener, never()).onOwnResponse(anyLong(), any());
-    verify(listener, never()).onFrame(any(), any());
+    verify(listener, never()).onOwnResponse( anyLong(), any());
+
+    verify(listener, never()).onFrame( any(), any());
+
   }
 
   @Test
@@ -213,7 +217,8 @@ class UpstreamConnectionTest {
 
     wire.dispatch(response);
 
-    verify(listener, never()).onFrame(any(), any());
+    verify(listener, never()).onFrame( any(), any());
+
   }
 
   @Test
@@ -244,7 +249,7 @@ class UpstreamConnectionTest {
     verify(webSocket, times(1)).request(1);
 
     wire.onBinary(webSocket, ByteBuffer.allocate(0), true);
-    verify(webSocket, times(1)).sendClose(anyInt(), any());
+    verify(webSocket, times(1)).sendClose(eq(1011), eq("binary frames not supported"));
     verify(webSocket, times(2)).request(1);
   }
 
@@ -351,10 +356,11 @@ class UpstreamConnectionTest {
   @Test
   @DisplayName("onClose: client still released when the listener throws")
   void onClose_listenerThrowsStillClosesClient() {
-    doThrow(new RuntimeException("listener failed")).when(listener).onClosed(anyInt(), any());
+    doThrow(new IllegalStateException("listener failed")).when(listener).onClosed(anyInt(), any());
 
     assertThatThrownBy(() -> wire.onClose(webSocket, 1000, "normal"))
-        .isInstanceOf(RuntimeException.class);
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("listener failed");
 
     verify(client).close();
   }

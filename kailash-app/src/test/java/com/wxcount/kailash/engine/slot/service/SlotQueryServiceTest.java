@@ -309,8 +309,11 @@ class SlotQueryServiceTest {
         root.get("owner");
 
     verify(cb).equal(ownerPath, USER.userId());
-    verify(cb, never()).isNull(any());
-    verify(cb, never()).or(any(), any());
+
+    verify(cb, never()).isNull( any());
+
+    verify(cb, never()).or( any(), any());
+
     verify(cq, never()).subquery(String.class);
   }
 
@@ -342,7 +345,8 @@ class SlotQueryServiceTest {
     CriteriaBuilder cb = mock(CriteriaBuilder.class, Answers.RETURNS_DEEP_STUBS);
     spec.getValue().toPredicate(root, cq, cb);
 
-    verify(cb, never()).equal(any(), any());
+    verify(cb, never()).equal( any(), any());
+
     verify(cq, never()).subquery(String.class);
   }
 
@@ -378,7 +382,9 @@ class SlotQueryServiceTest {
 
     assertThat(page.getContent().get(0).ownerUsername()).isEqualTo("dev-1");
     assertThat(page.getContent().get(0).ownerNickName()).isEqualTo("Dev One");
-    verify(userRepository, never()).findAllById(any());
+
+    verify(userRepository, never()).findAllById( any());
+
   }
 
   @Test
@@ -481,7 +487,8 @@ class SlotQueryServiceTest {
 
     verify(root.get("owner")).in(Set.of("u5"));
 
-    verify(userRepository, never()).findByUsername(any());
+    verify(userRepository, never()).findByUsername( any());
+
   }
 
   private Page<SlotView> pageSlotsAsUser() {

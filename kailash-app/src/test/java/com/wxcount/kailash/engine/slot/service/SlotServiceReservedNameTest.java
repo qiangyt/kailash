@@ -136,8 +136,9 @@ class SlotServiceReservedNameTest {
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("reserved")
         .hasMessageContaining("admin");
-    org.mockito.Mockito.verify(driver, org.mockito.Mockito.never())
-        .acquire(org.mockito.ArgumentMatchers.any());
+
+    org.mockito.Mockito.verify( driver, org.mockito.Mockito.never()).acquire(org.mockito.ArgumentMatchers.any());
+
     org.assertj.core.api.Assertions.assertThat(slotStore.count()).isZero();
   }
 

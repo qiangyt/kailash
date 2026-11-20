@@ -71,7 +71,9 @@ class TenantRegistryServiceTest {
     assertThatThrownBy(() -> service.create("   ", null, true, null))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("blank");
-    verify(tenantRepository, never()).existsByTenantId(any());
+
+    verify(tenantRepository, never()).existsByTenantId( any());
+
   }
 
   @Test
@@ -86,7 +88,9 @@ class TenantRegistryServiceTest {
             e ->
                 assertThat(((ConflictException) e).getErrorCode())
                     .isEqualTo(KailashErrorCode.TENANT_ALREADY_EXISTS));
+
     verify(tenantRepository, never()).save(any());
+
   }
 
   @Test
@@ -176,7 +180,9 @@ class TenantRegistryServiceTest {
     assertThatThrownBy(() -> service.updatePolicy(TENANT, List.of(" "), true, null))
         .as("a 400 parameter error takes precedence over 404")
         .isInstanceOf(BadRequestException.class);
-    verify(tenantRepository, never()).findByTenantId(any());
+
+    verify(tenantRepository, never()).findByTenantId( any());
+
   }
 
   @Test

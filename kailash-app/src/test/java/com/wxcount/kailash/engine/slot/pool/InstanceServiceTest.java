@@ -1506,9 +1506,10 @@ class InstanceServiceTest {
   void reconcileHeartbeatContexts_nullAndEmptySkip_nonEmptyReconciles() {
     service.reconcileHeartbeatContexts(CATEGORY, "pg-1", null);
     service.reconcileHeartbeatContexts(CATEGORY, "pg-1", Set.of());
-    verify(instanceStore, never()).findByCategoryAndNameForUpdate(anyString(), anyString());
-    verify(slotRepository, never())
-        .existsByCategoryAndInstanceNameAndStatusIn(anyString(), anyString(), any());
+
+    verify(instanceStore, never()).findByCategoryAndNameForUpdate( anyString(), anyString());
+
+    verify( slotRepository, never()).existsByCategoryAndInstanceNameAndStatusIn(anyString(), anyString(), any());
 
     directRow(CATEGORY, "pg-1");
     service.reconcileHeartbeatContexts(CATEGORY, "pg-1", Set.of("CTX-ORPHAN"));

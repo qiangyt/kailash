@@ -126,11 +126,12 @@ class RedisSlotDriverTest {
 
     AcquireResult out = driver.acquire(shell(slot, spec));
 
-    verify(jedis).select(anyInt());
+    verify(jedis).select(Integer.parseInt(slot.resourceName()));
     verify(jedis).flushDB();
 
-    verify(jedis, never()).set(any(byte[].class), any(byte[].class));
-    verify(jedis, never()).expire(any(byte[].class), anyLong());
+    verify(jedis, never()).set( any(byte[].class), any(byte[].class));
+
+    verify(jedis, never()).expire( any(byte[].class), anyLong());
 
     assertThat(out.credentials()).isNotNull();
     assertThat(out.credentials().username()).isEqualTo("slot-" + slot.slotId());
@@ -145,11 +146,13 @@ class RedisSlotDriverTest {
 
     driver.acquire(shell(slot, spec));
 
-    verify(jedis).select(anyInt());
+    verify(jedis).select(Integer.parseInt(slot.resourceName()));
     verify(jedis).flushDB();
 
-    verify(jedis, never()).set(any(byte[].class), any(byte[].class));
-    verify(jedis, never()).expire(any(byte[].class), anyLong());
+    verify(jedis, never()).set( any(byte[].class), any(byte[].class));
+
+    verify(jedis, never()).expire( any(byte[].class), anyLong());
+
   }
 
   @Test
@@ -159,9 +162,11 @@ class RedisSlotDriverTest {
 
     driver.acquire(shell(slot, spec));
 
-    verify(jedis).select(anyInt());
+    verify(jedis).select(Integer.parseInt(slot.resourceName()));
     verify(jedis).flushDB();
-    verify(jedis, never()).set(any(byte[].class), any(byte[].class));
+
+    verify(jedis, never()).set( any(byte[].class), any(byte[].class));
+
   }
 
   @Test
@@ -335,7 +340,9 @@ class RedisSlotDriverTest {
                         null)))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("has no bound instance");
+
     verify(jedis, never()).select(anyInt());
+
   }
 
   @Test
@@ -355,7 +362,9 @@ class RedisSlotDriverTest {
                         null)))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("has no bound instance");
+
     verify(jedis, never()).select(anyInt());
+
   }
 
   @Test
@@ -366,7 +375,9 @@ class RedisSlotDriverTest {
     RedisSlotSpec spec = new RedisSlotSpec(new RedisSeedSpec(List.of()));
 
     driver.acquire(shell(slot, spec));
-    verify(catalog, never()).require(anyString(), anyString());
+
+    verify(catalog, never()).require( anyString(), anyString());
+
   }
 
   @Test
@@ -387,7 +398,9 @@ class RedisSlotDriverTest {
         .isInstanceOf(InternalErrorException.class);
 
     verify(jedis, times(1)).flushDB();
-    verify(jedis, never()).set(any(byte[].class), any(byte[].class));
+
+    verify(jedis, never()).set( any(byte[].class), any(byte[].class));
+
   }
 
   @Test
@@ -397,7 +410,9 @@ class RedisSlotDriverTest {
     driver.provision(seedReq(slot), null);
 
     verify(jedis, never()).select(anyInt());
-    verify(jedis, never()).set(anyString(), any());
+
+    verify(jedis, never()).set( anyString(), any());
+
   }
 
   @Test
@@ -408,7 +423,9 @@ class RedisSlotDriverTest {
     driver.provision(seedReq(slot), RedisSpecTranslator.toSeedPayload(emptySeeds));
 
     verify(jedis, never()).select(anyInt());
-    verify(jedis, never()).set(anyString(), any());
+
+    verify(jedis, never()).set( anyString(), any());
+
   }
 
   @Test
@@ -418,7 +435,9 @@ class RedisSlotDriverTest {
 
     assertThatThrownBy(() -> driver.provision(seedReq(slot), nonRedisPayload))
         .isInstanceOf(InternalErrorException.class);
+
     verify(jedis, never()).select(anyInt());
+
   }
 
   @Test
@@ -427,7 +446,7 @@ class RedisSlotDriverTest {
 
     driver.deprovision(shell(slot));
 
-    verify(jedis, atLeastOnce()).select(anyInt());
+    verify(jedis, atLeastOnce()).select(Integer.parseInt(slot.resourceName()));
     verify(jedis, atLeastOnce()).flushDB();
   }
 
@@ -463,7 +482,8 @@ class RedisSlotDriverTest {
     String ref = driver.snapshot(shell(slot));
 
     assertThat(ref).isNotBlank();
-    verify(jedis, atLeastOnce()).select(anyInt());
+
+    verify(jedis, atLeastOnce()).select(Integer.parseInt(slot.resourceName()));
     verify(jedis).scan(eq(ScanParams.SCAN_POINTER_START), any(ScanParams.class));
     verify(jedis).dump("snap:key1");
     verify(jedis).dump("snap:key2");
@@ -493,7 +513,8 @@ class RedisSlotDriverTest {
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.SNAPSHOT_FAILED);
 
-    verify(jedis, times(1)).dump(anyString());
+    verify(jedis, times(1)).dump("big:key1");
+    verify(jedis, never()).dump("small:key2");
   }
 
   @Test
@@ -587,7 +608,7 @@ class RedisSlotDriverTest {
 
     driver.restoreSameNamespace(shell(slot), ref);
 
-    verify(jedis, atLeastOnce()).select(anyInt());
+    verify(jedis, atLeastOnce()).select(Integer.parseInt(slot.resourceName()));
     verify(jedis, atLeastOnce()).flushDB();
     ArgumentCaptor<RestoreParams> paramsCaptor = ArgumentCaptor.forClass(RestoreParams.class);
     verify(jedis).restore(eq("rest:key1"), eq(0L), eq(dumped), paramsCaptor.capture());
@@ -783,7 +804,9 @@ class RedisSlotDriverTest {
             () -> driver.acquire(shell(corrupted, new RedisSlotSpec(new RedisSeedSpec(List.of())))))
         .isInstanceOf(SystemException.class)
         .hasMessageContaining("parse failed");
+
     verify(jedis, never()).select(anyInt());
+
   }
 
   @Test
@@ -795,7 +818,7 @@ class RedisSlotDriverTest {
 
     driver.acquire(shell(slot, spec));
 
-    verify(jedis, times(1)).select(anyInt());
+    verify(jedis, times(1)).select(Integer.parseInt(slot.resourceName()));
     verify(jedis, times(1)).flushDB();
   }
 
@@ -824,9 +847,13 @@ class RedisSlotDriverTest {
 
     String ref = driver.snapshot(shell(slot));
 
-    verify(jedis, atLeastOnce()).scan(anyString(), any(ScanParams.class));
+    ArgumentCaptor<String> cursors = ArgumentCaptor.forClass(String.class);
+    verify(jedis, times(2)).scan(cursors.capture(), any(ScanParams.class));
+    assertThat(cursors.getAllValues()).containsExactly("0", "42");
 
-    verify(jedis, times(3)).dump(anyString());
+    ArgumentCaptor<String> dumpedKeys = ArgumentCaptor.forClass(String.class);
+    verify(jedis, times(3)).dump(dumpedKeys.capture());
+    assertThat(dumpedKeys.getAllValues()).containsExactly("k1", "k2", "k3");
     assertThat(ref).startsWith("redis-snap-");
   }
 
@@ -845,6 +872,7 @@ class RedisSlotDriverTest {
     driver.restoreSameNamespace(shell(slot), ref);
 
     verify(jedis).dump("k1");
+
     verify(jedis, never()).get(any(byte[].class));
 
     ArgumentCaptor<RestoreParams> paramsCaptor = ArgumentCaptor.forClass(RestoreParams.class);
@@ -900,6 +928,7 @@ class RedisSlotDriverTest {
         .hasMessageContaining("requestedCredentials");
 
     verify(jedis, never()).select(anyInt());
+
   }
 
   @Test
@@ -911,7 +940,9 @@ class RedisSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("precreateResource");
+
     verify(jedis, never()).select(anyInt());
+
   }
 
   @Test

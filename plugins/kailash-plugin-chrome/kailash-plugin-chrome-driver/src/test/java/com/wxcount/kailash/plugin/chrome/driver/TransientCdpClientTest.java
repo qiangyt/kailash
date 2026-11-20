@@ -84,7 +84,7 @@ class TransientCdpClientTest {
       try (TransientCdpClient client = open(server)) {
 
         assertThatThrownBy(() -> client.send("Target.getTargets", null, JsonNode.class))
-            .isInstanceOf(RuntimeException.class);
+            .isInstanceOf(IllegalStateException.class);
       }
     }
   }
@@ -210,6 +210,7 @@ class TransientCdpClientTest {
             closeQuietly(socket);
           }
         }
+
       } catch (IOException e) {
 
       }
@@ -297,6 +298,7 @@ class TransientCdpClientTest {
             return;
           }
         }
+
       } catch (IOException e) {
 
       } finally {
@@ -433,6 +435,7 @@ class TransientCdpClientTest {
     private static void closeQuietly(Socket socket) {
       try {
         socket.close();
+
       } catch (IOException e) {
 
       }

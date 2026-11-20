@@ -100,7 +100,9 @@ class EngineRelayAuthorizerTest {
     verify(slotFacade)
         .relayCheckConnect(
             SLOT_ID, new AuthContext.CurrentUser("7", "user-7", UserRole.USER, null));
-    verify(slotFacade, never()).relaySlotView(any(SlotEntity.class));
+
+    verify(slotFacade, never()).relaySlotView( any( SlotEntity.class));
+
     verifyNoMoreInteractions(slotFacade);
   }
 }

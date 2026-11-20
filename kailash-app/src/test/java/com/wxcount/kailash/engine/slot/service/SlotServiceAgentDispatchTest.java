@@ -205,7 +205,7 @@ class SlotServiceAgentDispatchTest {
     assertThat(slot.getEndpoint()).isEqualTo("http://agent-ep");
     assertThat(slot.getManagementUrl()).isEqualTo("http://agent-mgmt");
 
-    verify(driver, never()).acquire(any(ShellRequest.class));
+    verify(driver, never()).acquire( any( ShellRequest.class));
 
     JsonNode payload = capturedPayload();
     assertThat(payload.get("category").asString()).isEqualTo(CATEGORY);
@@ -294,7 +294,9 @@ class SlotServiceAgentDispatchTest {
     assertThat(payload.get("seed").get("empty").asBoolean()).isFalse();
     assertThat(payload.get("slotPassword").asString()).isEqualTo("slot-p");
     assertThat(payload.has("slotToken")).as("the password group writes no slotToken").isFalse();
-    verify(driver, never()).provision(any(SeedRequest.class), any());
+
+    verify(driver, never()).provision( any(SeedRequest.class), any());
+
   }
 
   @Test
@@ -305,8 +307,8 @@ class SlotServiceAgentDispatchTest {
 
     service.driverProvision(slot, null);
 
-    verify(agentOperationService, never())
-        .executeAndAwait(anyString(), anyString(), anyString(), anyString(), anyString());
+    verify( agentOperationService, never()).executeAndAwait(anyString(), anyString(), anyString(), anyString(), anyString());
+
   }
 
   @Test
@@ -350,7 +352,9 @@ class SlotServiceAgentDispatchTest {
     JsonNode payload = capturedPayload();
     assertThat(payload.get("resourceName").asString()).isEqualTo("idx-agent");
     assertThat(payload.get("slotUsername").asString()).isEqualTo("slot-u");
-    verify(driver, never()).deprovision(any(ShellRequest.class));
+
+    verify(driver, never()).deprovision( any( ShellRequest.class));
+
   }
 
   @Test
@@ -364,8 +368,8 @@ class SlotServiceAgentDispatchTest {
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("has no agentId")
         .hasMessageContaining("DEPROVISION");
-    verify(agentOperationService, never())
-        .executeAndAwait(anyString(), anyString(), anyString(), anyString(), anyString());
+
+    verify( agentOperationService, never()).executeAndAwait(anyString(), anyString(), anyString(), anyString(), anyString());
 
     when(instanceService.findOrigin(CATEGORY, INSTANCE_NAME))
         .thenReturn(Optional.of(new InstanceOrigin("AGENT", "  ")));
@@ -389,7 +393,9 @@ class SlotServiceAgentDispatchTest {
     assertThat(outcome.sizeBytes())
         .as("an old report without a sizeBytes key -> NULL semantics")
         .isNull();
-    verify(driver, never()).snapshot(any(ShellRequest.class));
+
+    verify(driver, never()).snapshot( any( ShellRequest.class));
+
   }
 
   @Test
@@ -431,8 +437,11 @@ class SlotServiceAgentDispatchTest {
     JsonNode payload = capturedPayload();
     assertThat(payload.get("snapshotRef").asString()).isEqualTo("snap-ref-7");
     assertThat(payload.get("slotPassword").asString()).isEqualTo("slot-p");
-    verify(driver, never()).restoreSameNamespace(any(ShellRequest.class), anyString());
-    verify(driver, never()).restoreSameNamespace(any(SeedRequest.class), anyString());
+
+    verify(driver, never()).restoreSameNamespace( any(ShellRequest.class), anyString());
+
+    verify(driver, never()).restoreSameNamespace( any(SeedRequest.class), anyString());
+
   }
 
   @Test
@@ -463,8 +472,8 @@ class SlotServiceAgentDispatchTest {
     verify(driver)
         .provision(any(SeedRequest.class), argThat(p -> p instanceof EngineTestSeedPayload));
 
-    verify(agentOperationService, never())
-        .executeAndAwait(anyString(), anyString(), anyString(), anyString(), anyString());
+    verify( agentOperationService, never()).executeAndAwait(anyString(), anyString(), anyString(), anyString(), anyString());
+
   }
 
   @Test
@@ -647,7 +656,9 @@ class SlotServiceAgentDispatchTest {
     service.deleteSnapshot(snap);
 
     assertThat(snapshotStore.findById("snap-del-2")).isEmpty();
-    verify(payloadStore, never()).delete(anyString());
+
+    verify(payloadStore, never()).delete( anyString());
+
   }
 
   @Test
