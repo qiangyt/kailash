@@ -6,17 +6,22 @@ package com.wxcount.kailash.mcp;
 
 import com.wxcount.common.exception.UnauthorizedException;
 import com.wxcount.kailash.sdk.auth.AuthContext;
+import com.wxcount.kailash.sdk.auth.AuthContext.CurrentUser;
 import com.wxcount.kailash.sdk.auth.UserRole;
 import com.wxcount.kailash.sdk.error.AuthErrorCode;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.TextContent;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class McpToolSupportTest {
 
@@ -65,5 +70,48 @@ class McpToolSupportTest {
     String text = ((TextContent) result.content().get(0)).text();
 
     assertThat(text).isEqualTo("ERROR AUTH-1001 (kailash.auth.unauthenticated): token expired");
+  }
+
+  @Test
+  void identityPropagatedFromTransportContextWhenThreadLocalEmpty() {
+
+    AuthContext.clear();
+    CurrentUser user = new CurrentUser("u-77", "mcp-caller", UserRole.USER, "tenant-9");
+    when(context.get(McpToolSupport.CONTEXT_KEY)).thenReturn(user);
+    AtomicReference<CurrentUser> seen = new AtomicReference<>();
+
+    McpToolSupport.invoke(
+        context,
+        () -> {
+          seen.set(AuthContext.get());
+          return CallToolResult.builder().build();
+        });
+
+    assertThat(seen.get()).isEqualTo(user);
+
+    assertThatThrownBy(AuthContext::get).isInstanceOf(UnauthorizedException.class);
+  }
+
+  @Test
+  void missingIdentityInContextYieldsUnauthenticated() {
+
+    AuthContext.clear();
+    when(context.get(McpToolSupport.CONTEXT_KEY)).thenReturn(null);
+    AtomicBoolean executed = new AtomicBoolean(false);
+
+    CallToolResult result =
+        McpToolSupport.invoke(
+            context,
+            () -> {
+              executed.set(true);
+              return CallToolResult.builder().build();
+            });
+
+    assertThat(result.isError()).isTrue();
+    String text = ((TextContent) result.content().get(0)).text();
+
+    assertThat(text)
+        .isEqualTo("ERROR AUTH-1001 (kailash.auth.unauthenticated): kailash.auth.unauthenticated");
+    assertThat(executed).isFalse();
   }
 }
