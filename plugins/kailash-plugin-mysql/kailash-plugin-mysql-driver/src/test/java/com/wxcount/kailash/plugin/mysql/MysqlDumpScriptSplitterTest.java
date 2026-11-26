@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.mysql;
 
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.plugin.mysql.driver.MysqlDumpScriptSplitter;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -93,14 +94,14 @@ class MysqlDumpScriptSplitterTest {
   @Test
   void split_delimiterMidStatement_failsFast() {
     assertThatThrownBy(() -> MysqlDumpScriptSplitter.split("SET @x = 1\nDELIMITER ;;\n"))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("mid-statement");
   }
 
   @Test
   void split_delimiterWithoutToken_failsFast() {
     assertThatThrownBy(() -> MysqlDumpScriptSplitter.split("DELIMITER \nSET @x = 1;\n"))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("without a token");
   }
 

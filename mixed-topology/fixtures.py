@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
@@ -12,6 +13,7 @@ import logging
 import os
 import secrets
 import shutil
+import socket
 import sqlite3
 import stat
 import subprocess
@@ -19,6 +21,7 @@ import time
 import uuid
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import pytest
 import requests
@@ -87,6 +90,101 @@ def response_summary(response: requests.Response) -> str:
 def derived_secret(seed: str, run_id: str, purpose: str) -> str:
 
     return hmac.new(seed.encode("utf-8"), f"{run_id}:{purpose}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+_WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+def _ws_connect(host: str, port: int, path: str, username: str, password: str) -> socket.socket:
+
+    connection = socket.create_connection((host, port), timeout=5)
+    key = base64.b64encode(secrets.token_bytes(16)).decode("ascii")
+    auth = base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
+    request = (
+        f"GET {path} HTTP/1.1\r\n"
+        f"Host: {host}:{port}\r\n"
+        "Upgrade: websocket\r\n"
+        "Connection: Upgrade\r\n"
+        f"Sec-WebSocket-Key: {key}\r\n"
+        "Sec-WebSocket-Version: 13\r\n"
+        f"Authorization: Basic {auth}\r\n"
+        "\r\n"
+    )
+    connection.sendall(request.encode("ascii"))
+    raw = b""
+    while b"\r\n\r\n" not in raw:
+        chunk = connection.recv(4096)
+        if not chunk:
+            raise AssertionError(f"agent-ws handshake closed early: {raw[:200]!r}")
+        raw += chunk
+    head, _, _ = raw.partition(b"\r\n\r\n")
+    if b" 101 " not in head.split(b"\r\n", 1)[0]:
+        raise AssertionError(f"agent-ws handshake rejected: {head[:300]!r}")
+    expected = base64.b64encode(hashlib.sha1(f"{key}{_WS_GUID}".encode("ascii")).digest()).decode()
+    if f"Sec-WebSocket-Accept: {expected}".encode("ascii") not in head:
+        raise AssertionError(f"agent-ws handshake accept mismatch: {head[:300]!r}")
+    return connection
+
+def _ws_send_notify(connection: socket.socket, method: str, params: dict[str, Any]) -> None:
+
+    payload = json.dumps({"jsonrpc": "2.0", "method": method, "params": params}).encode("utf-8")
+    mask = secrets.token_bytes(4)
+    frame = bytearray([0x81])
+    length = len(payload)
+    if length < 126:
+        frame.append(0x80 | length)
+    elif length < 65536:
+        frame.append(0x80 | 126)
+        frame += length.to_bytes(2, "big")
+    else:
+        frame.append(0x80 | 127)
+        frame += length.to_bytes(8, "big")
+    frame += mask
+    frame += bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
+    connection.sendall(bytes(frame))
+
+def _ws_expect_close(connection: socket.socket, timeout: float) -> tuple[int, str] | None:
+
+    deadline = time.monotonic() + timeout
+    buffer = b""
+    while time.monotonic() < deadline:
+        connection.settimeout(max(0.5, deadline - time.monotonic()))
+        try:
+            chunk = connection.recv(4096)
+        except TimeoutError:
+            return None
+        if not chunk:
+            raise AssertionError("agent-ws TCP closed without a close frame")
+        buffer += chunk
+        while len(buffer) >= 2:
+            opcode = buffer[0] & 0x0F
+            masked = bool(buffer[1] & 0x80)
+            length = buffer[1] & 0x7F
+            offset = 2
+            if length == 126:
+                if len(buffer) < offset + 2:
+                    break
+                length = int.from_bytes(buffer[offset : offset + 2], "big")
+                offset += 2
+            elif length == 127:
+                if len(buffer) < offset + 8:
+                    break
+                length = int.from_bytes(buffer[offset : offset + 8], "big")
+                offset += 8
+            mask_key = b""
+            if masked:
+                if len(buffer) < offset + 4:
+                    break
+                mask_key = buffer[offset : offset + 4]
+                offset += 4
+            if len(buffer) < offset + length:
+                break
+            payload = buffer[offset : offset + length]
+            buffer = buffer[offset + length :]
+            if mask_key:
+                payload = bytes(byte ^ mask_key[index % 4] for index, byte in enumerate(payload))
+            if opcode == 0x8:
+                code = int.from_bytes(payload[:2], "big") if len(payload) >= 2 else 0
+                return code, payload[2:].decode("utf-8", errors="replace")
+    return None
 
 def prepare_environment() -> tuple[dict[str, str], str]:
 
@@ -197,7 +295,6 @@ def write_agent_configs() -> None:
                 "password": "${MIXED_AGENT_" + str(account) + "_PASSWORD}",
                 "public-base-url": f"http://agent-{label}:18081",
                 "heartbeat-interval": "1s",
-                "poll-wait-seconds": 1,
                 "control-plane-timeout": "45s",
                 "snapshot": {"dir": f"/tmp/mixed-{label}-snapshots"},
                 "instances": item["instances"],
@@ -393,6 +490,24 @@ class Topology:
             except requests.RequestException:
                 logging.warning("mixed slot cleanup request failed", exc_info=True)
 
+    def agent_register_notify(
+        self, username: str, password: str, instances: list[dict[str, Any]]
+    ) -> tuple[int, str] | None:
+
+        parsed = urlparse(self.base_url)
+        connection = _ws_connect(
+            parsed.hostname or "127.0.0.1",
+            parsed.port or 80,
+            "/api/internal/dataplane/agent-ws",
+            username,
+            password,
+        )
+        try:
+            _ws_send_notify(connection, "agent.register", {"instances": instances})
+            return _ws_expect_close(connection, timeout=15)
+        finally:
+            connection.close()
+
     def instance(self, category: str, name: str) -> dict[str, Any]:
         response = self.root.get(f"{self.base_url}/api/categories/{category}/instances", timeout=30)
         assert response.status_code == 200, response_summary(response)
@@ -430,8 +545,6 @@ class Topology:
 
     def cut_proxy(self) -> None:
 
-        self.proxy_control(0, False, True)
-        time.sleep(1.2)
         self.proxy_control(0, True, True)
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:
@@ -475,15 +588,15 @@ class Topology:
         )
         return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
-    def acquire_operation_statuses(self, suffix: str) -> list[str]:
+    def acquire_operation_statuses(self, suffix: str, op: str = "ACQUIRE") -> list[str]:
 
         assert suffix.isalnum(), "operation suffix must be alphanumeric"
         database = RUNTIME_DIR / "data" / "kailash.db"
         with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as connection:
             rows = connection.execute(
-                "SELECT status FROM ka_operation WHERE op = 'ACQUIRE' AND payload LIKE ?"
+                "SELECT status FROM ka_operation WHERE op = ? AND payload LIKE ?"
                 " ORDER BY created_at",
-                (f"%{suffix}%",),
+                (op, f"%{suffix}%"),
             ).fetchall()
         return [str(row[0]) for row in rows]
 

@@ -23,24 +23,60 @@ public class AgentOperationProperties {
 
   private Map<String, Duration> operationTimeouts = new ConcurrentHashMap<>();
 
-  private Duration pollInterval = Duration.ofMillis(200);
-
-  @DurationUnit(ChronoUnit.SECONDS)
-  private Duration heartbeatTimeout = Duration.ofSeconds(30);
-
   @DurationUnit(ChronoUnit.SECONDS)
   private Duration downAlertThreshold = Duration.ofMinutes(15);
 
   @DurationUnit(ChronoUnit.SECONDS)
   private Duration healthScanInterval = Duration.ofSeconds(10);
 
-  private int heartbeatIntervalSeconds = 10;
-
   @DurationUnit(ChronoUnit.HOURS)
   private Duration operationRetention = Duration.ofHours(24);
 
   @DurationUnit(ChronoUnit.SECONDS)
   private Duration operationRetentionScanInterval = Duration.ofSeconds(60);
+
+  @DurationUnit(ChronoUnit.SECONDS)
+  private Duration reconcileTimeout = Duration.ofSeconds(30);
+
+  @DurationUnit(ChronoUnit.SECONDS)
+  private Duration pingSilence = Duration.ofSeconds(30);
+
+  @DurationUnit(ChronoUnit.SECONDS)
+  private Duration probeTimeout = Duration.ofSeconds(10);
+
+  private int heartbeatUnhealthyStrikes = 3;
+
+  public Duration getReconcileTimeout() {
+    return reconcileTimeout;
+  }
+
+  public void setReconcileTimeout(Duration reconcileTimeout) {
+    this.reconcileTimeout = reconcileTimeout;
+  }
+
+  public Duration getPingSilence() {
+    return pingSilence;
+  }
+
+  public void setPingSilence(Duration pingSilence) {
+    this.pingSilence = pingSilence;
+  }
+
+  public Duration getProbeTimeout() {
+    return probeTimeout;
+  }
+
+  public void setProbeTimeout(Duration probeTimeout) {
+    this.probeTimeout = probeTimeout;
+  }
+
+  public int getHeartbeatUnhealthyStrikes() {
+    return heartbeatUnhealthyStrikes;
+  }
+
+  public void setHeartbeatUnhealthyStrikes(int heartbeatUnhealthyStrikes) {
+    this.heartbeatUnhealthyStrikes = heartbeatUnhealthyStrikes;
+  }
 
   public Duration getOperationTimeout() {
     return operationTimeout;
@@ -58,36 +94,12 @@ public class AgentOperationProperties {
     this.operationTimeouts = new ConcurrentHashMap<>(operationTimeouts);
   }
 
-  public Duration getPollInterval() {
-    return pollInterval;
-  }
-
-  public void setPollInterval(Duration pollInterval) {
-    this.pollInterval = pollInterval;
-  }
-
-  public Duration getHeartbeatTimeout() {
-    return heartbeatTimeout;
-  }
-
-  public void setHeartbeatTimeout(Duration heartbeatTimeout) {
-    this.heartbeatTimeout = heartbeatTimeout;
-  }
-
   public Duration getDownAlertThreshold() {
     return downAlertThreshold;
   }
 
   public void setDownAlertThreshold(Duration downAlertThreshold) {
     this.downAlertThreshold = downAlertThreshold;
-  }
-
-  public int getHeartbeatIntervalSeconds() {
-    return heartbeatIntervalSeconds;
-  }
-
-  public void setHeartbeatIntervalSeconds(int heartbeatIntervalSeconds) {
-    this.heartbeatIntervalSeconds = heartbeatIntervalSeconds;
   }
 
   public Duration getHealthScanInterval() {
@@ -128,26 +140,21 @@ public class AgentOperationProperties {
       return operationTimeout;
     }
     return switch (effectiveType) {
-      case ACQUIRE, DEPROVISION -> Duration.ofSeconds(60);
+      case ACQUIRE, DEPROVISION, RECONCILE -> Duration.ofSeconds(60);
       case PROVISION -> Duration.ofSeconds(600);
       case SNAPSHOT, RESTORE -> Duration.ofSeconds(1800);
+      case PROBE_HEALTH, PROBE_LOGS, PROBE_STATS -> probeTimeout;
     };
   }
 
   @PostConstruct
   public void validate() {
-    requirePositive("kailash.agent.poll-interval", pollInterval);
     if (operationTimeout != null) {
       requirePositive("kailash.agent.operation-timeout", operationTimeout);
     }
     operationTimeouts.forEach(
         (operation, timeout) -> {
 
-          if (operation == null) {
-            throw new InternalErrorException(
-                SystemErrorCode.CONFIGURATION_ERROR,
-                "kailash.agent.operation-timeouts has unknown operation: null");
-          }
           try {
             OperationType.valueOf(operation.toUpperCase(Locale.ROOT));
           } catch (IllegalArgumentException exception) {
@@ -164,33 +171,18 @@ public class AgentOperationProperties {
           }
           requirePositive("kailash.agent.operation-timeouts." + operation, timeout);
         });
-    requirePositive("kailash.agent.heartbeat-timeout", heartbeatTimeout);
     requirePositive("kailash.agent.health-scan-interval", healthScanInterval);
-    if (heartbeatIntervalSeconds < 1) {
-      throw new InternalErrorException(
-          SystemErrorCode.CONFIGURATION_ERROR,
-          "kailash.agent.heartbeat-interval-seconds must be >= 1, got: "
-              + heartbeatIntervalSeconds);
-    }
-    if (heartbeatTimeout.toSeconds() <= heartbeatIntervalSeconds) {
-      throw new InternalErrorException(
-          SystemErrorCode.CONFIGURATION_ERROR,
-          "kailash.agent.heartbeat-timeout must be > kailash.agent.heartbeat-interval-seconds"
-              + " (timeout must tolerate one missed beat), got: "
-              + heartbeatTimeout
-              + " <= "
-              + heartbeatIntervalSeconds
-              + "s");
-    }
+    requirePositive("kailash.agent.down-alert-threshold", downAlertThreshold);
     requirePositive(
         "kailash.agent.operation-retention-scan-interval", operationRetentionScanInterval);
-    if (downAlertThreshold.compareTo(heartbeatTimeout) <= 0) {
+    requirePositive("kailash.agent.reconcile-timeout", reconcileTimeout);
+    requirePositive("kailash.agent.ping-silence", pingSilence);
+    requirePositive("kailash.agent.probe-timeout", probeTimeout);
+    if (heartbeatUnhealthyStrikes < 1) {
       throw new InternalErrorException(
           SystemErrorCode.CONFIGURATION_ERROR,
-          "kailash.agent.down-alert-threshold must be > kailash.agent.heartbeat-timeout, got: "
-              + downAlertThreshold
-              + " <= "
-              + heartbeatTimeout);
+          "kailash.agent.heartbeat-unhealthy-strikes must be >= 1, got: "
+              + heartbeatUnhealthyStrikes);
     }
 
   }

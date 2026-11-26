@@ -20,8 +20,12 @@ agent:
 
   control-plane-url: ${AGENT_CONTROL_PLANE_URL:http://kailash:18080}
   control-plane-timeout: 45s
-  poll-wait-seconds: 30
   heartbeat-interval: 10s
+
+  reconnect-min-backoff: 1s
+  reconnect-max-backoff: 5s
+  ping-interval: 10s
+  pong-timeout: 30s
   snapshot:
     dir: ${AGENT_SNAPSHOT_DIR:/data/agent-snapshots}
     max-bytes: 536870912

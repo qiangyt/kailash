@@ -11,14 +11,13 @@ import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
-import com.wxcount.kailash.engine.config.SlotDriverRegistry;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
-import com.wxcount.kailash.engine.slot.InstancePoolProperties;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
+import com.wxcount.kailash.engine.slot.SnapshotStoreProviders;
 import com.wxcount.kailash.engine.slot.facade.CategoryFacade;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.InstanceEntity;
@@ -35,7 +34,6 @@ import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
-import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 import java.time.Instant;
 import java.util.List;
@@ -68,7 +66,6 @@ class CategoryAdmissionConcurrencyTest {
   private SlotRepository slotStore;
   private InstanceRepository instanceStore;
   private SlotDriver driver;
-  private SlotDriverRegistry registry;
   private SlotService service;
   private CategoryFacade facade;
 
@@ -89,8 +86,6 @@ class CategoryAdmissionConcurrencyTest {
             LoopbackRepositories.categoryEnablementRepository());
     slotStore = LoopbackRepositories.slotRepository();
     driver = mock(SlotDriver.class);
-    registry = mock(SlotDriverRegistry.class);
-    when(registry.get(CATEGORY)).thenReturn(driver);
     when(driver.categoryId()).thenReturn(CATEGORY);
     when(driver.acquire(any(ShellRequest.class)))
         .thenAnswer(
@@ -99,19 +94,17 @@ class CategoryAdmissionConcurrencyTest {
     InstanceService instanceService =
         new InstanceService(
             instanceStore,
-            registry,
+            engineTestSpecModules(),
             slotStore,
             new InMemoryCredentialGroupStore(),
             enablement,
-            new InstancePoolProperties(),
             StubPlacementInputs.over(slotStore));
     service =
         new SlotService(
-            registry,
             engineTestSpecModules(),
             slotStore,
             LoopbackRepositories.snapshotRepository(),
-            mock(SnapshotStore.class),
+            SnapshotStoreProviders.empty(),
             enablement,
             new SlotTimeoutProperties(),
             instanceService,
@@ -121,7 +114,8 @@ class CategoryAdmissionConcurrencyTest {
             mock(AgentOperationService.class),
             noRelay(),
             mock(SnapshotQuotaGuard.class),
-            StubPlacementInputs.affinityService());
+            StubPlacementInputs.affinityService(),
+            slot -> driver);
 
     SpecModuleRegistry specModules = mock(SpecModuleRegistry.class);
     SpecModule module = mock(SpecModule.class);
@@ -129,7 +123,7 @@ class CategoryAdmissionConcurrencyTest {
 
     facade =
         new CategoryFacade(
-            new CategoryService(specModules, registry, enablement, instanceService, slotStore),
+            new CategoryService(specModules, instanceService, enablement, slotStore),
             instanceService,
             enablement,
             mock(AuditService.class));
@@ -178,10 +172,8 @@ class CategoryAdmissionConcurrencyTest {
 
   @Test
   @DisplayName(
-      "after disable returns 200, instanceless acquire -> 400 CATEGORY_DISABLED, no slot persisted")
+      "after disable returns 200, acquire with no registered instance -> 400 CATEGORY_DISABLED (pre-placement check), no slot persisted")
   void acquireAfterDisable_instanceless_returns400() {
-    when(driver.requiresInstances()).thenReturn(false);
-
     facade.disable(CATEGORY);
     assertThat(enablement.isEnabled(CATEGORY)).isFalse();
 
@@ -305,20 +297,18 @@ class CategoryAdmissionConcurrencyTest {
 
   private SlotService slotServiceOver(InstanceRepository store, CategoryEnablement enablement) {
     return new SlotService(
-        registry,
         engineTestSpecModules(),
         slotStore,
         LoopbackRepositories.snapshotRepository(),
-        mock(SnapshotStore.class),
+        SnapshotStoreProviders.empty(),
         enablement,
         new SlotTimeoutProperties(),
         new InstanceService(
             store,
-            registry,
+            engineTestSpecModules(),
             slotStore,
             new InMemoryCredentialGroupStore(),
             enablement,
-            new InstancePoolProperties(),
             StubPlacementInputs.over(slotStore)),
         store,
         new MockEnvironment(),
@@ -326,7 +316,8 @@ class CategoryAdmissionConcurrencyTest {
         mock(AgentOperationService.class),
         noRelay(),
         mock(SnapshotQuotaGuard.class),
-        StubPlacementInputs.affinityService());
+        StubPlacementInputs.affinityService(),
+        slot -> driver);
   }
 
   private static SpecModuleRegistry engineTestSpecModules() {

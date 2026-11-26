@@ -59,4 +59,13 @@ class EsSpecModuleTest {
             new EsSpecModule().toSeedPayload(persisted, new EsSeedSpec(List.of())))
         .isNull();
   }
+
+  @Test
+  void payloadType_isEsSeedPayload() {
+
+    org.assertj.core.api.Assertions.assertThat(module.payloadType()).isEqualTo(EsSeedPayload.class);
+    org.assertj.core.api.Assertions.assertThat(
+            com.wxcount.kailash.sdk.dto.SeedPayload.class.isAssignableFrom(module.payloadType()))
+        .isTrue();
+  }
 }

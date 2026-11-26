@@ -46,7 +46,7 @@ categories 端点把这个 manifest 值作为 `sdkVersion` 字段展示。
 ## thin jar 与依赖规则 { #thin-jars-and-dependency-rules }
 
 插件 jar 是 **thin jar**——第三方运行时依赖经插件目录上 classpath（`LOADER_PATH`
-整目录加载）。镜像里已有的 jar（`BOOT-INF/lib` 与 `/plugins-builtin`：engine/sdk/wxcount/spring/jackson
+整目录加载）。agent 镜像里已有的 jar（`BOOT-INF/lib`：sdk/wxcount/spring/jackson
 等）按文件名去重——**不要重复打包**。
 
 - **与 kailash 同源的依赖**（spring/jackson/wxcount 等）：用 `provided` scope，或从 `kailash-sdk`
@@ -92,19 +92,20 @@ categories 端点把这个 manifest 值作为 `sdkVersion` 字段展示。
 ```
 
 启动期守门：扫描 classpath 上同 artifact
-多版本共存 → fail-fast（内置 `/plugins-builtin` 与第三方 `/plugins` 挂载目录都盖住）。
+多版本共存 → fail-fast（agent 的 `/plugins` 挂载目录盖住）。
 
 ## 部署：挂载 `/plugins` { #deployment-mounting-plugins }
 
 1. **打 jar**——`mvn package` 产出 sdk jar + driver jar（+ 插件专属 runtime 依赖 jar）。
 2. **丢进插件目录**——全部放进 compose 文件旁的插件目录（目录需自建；自带栈里就是
    `e2e/stack/plugins/`；九个第一方插件已内置镜像
-   `/plugins-builtin`，不与此目录混放）。
-3. **解开挂载**——栈的 `docker-compose.yml` 内 kailash 服务的 `#- ./plugins:/plugins:ro`
-   注释行解开（部署文件即配置；compose 把该目录只读挂到容器 `/plugins`；无 CLI 开关）。
+   `kailash-agent` 镜像，不与此目录混放）。
+3. **解开挂载**——栈的 `docker-compose.yml` 内 **kailash-agent** 服务的 `#- ./plugins:/plugins:ro`
+   注释行解开（部署文件即配置；compose 把该目录只读挂到 agent 容器的 `/plugins`；无 CLI 开关）。driver 在
+   agent 里执行——挂到引擎服务上没有效果。
 4. **重启 kailash**——重启 compose 栈（down + up，见
    [Compose 栈参考](../administration/compose-stack.zh.md)）。`PropertiesLauncher` 经
-   `LOADER_PATH=/plugins-builtin,/plugins`（内置在前）加载两个目录。
+   `LOADER_PATH=/plugins` 加载目录。
    **重启才加载——不支持热插拔、热卸载。**
 5. **启用你的 category**——新 category 缺省即 **disabled**（`kailash.plugin.<cat>.enabled`
    基线缺省 `false`）：在 compose 文件里设 env 基线，或运行期经 enable 端点打开
@@ -112,24 +113,28 @@ categories 端点把这个 manifest 值作为 `sdkVersion` 字段展示。
    期间 category 可见但 acquire 报 400。
 6. **验证插件加载**——`GET /api/categories` 应列出你的 category（含 `supportedVersions`、`sdkVersion`、`enabled`
    字段）；出现即启动对账通过（见下）。
-7. **注册实例**（instanceless category 跳过）——实例池 category 需至少一个健康实例才能服务 acquire：ROOT 凭证
-   `PUT /api/categories/<cat>/instances/<name>`（body：endpoint/managementUrl/adminCredentials/capacity/version/attributes），栈外资源走同一个
-   API。`GET /api/categories/<cat>/instances` 出现且 `healthy=true` 即就绪。
+7. **申报实例**——每个 category 都需至少一个健康申报实例才能服务 acquire（没有 instanceless 路径、也没有
+   注册 REST）：把实例加进 agent 的 `agent.yml`
+   （name/category/version/endpoint/admin 凭证/capacity——schema 见
+   [实例与开关](../administration/instances-and-enablement.zh.md)），重启 agent，由它的 register 上报。
+   `GET /api/categories/<cat>/instances` 出现且 `healthy=true` 即就绪。
 
-**不要**往 `/plugins-builtin` 上挂任何东西——docker 挂载会遮蔽镜像内置插件。
+`/plugins` 挂载属于 **agent** 服务（driver 在那里执行）；引擎镜像不含 driver、没有插件目录。
 
 ## 启动对账 { #startup-reconciliation }
 
-全部单例就绪后、对外服务前，engine 跑三阶段对账；任一不过 → fail-fast 拒启动：
+全部单例就绪后、对外服务前，各进程跑各自的对账；任一不过 → fail-fast 拒启动。引擎镜像去
+driver 后，检查按宿主拆分：
 
-| 阶段 | 规则 | 后果 |
+| 宿主 | 规则 | 后果 |
 |---|---|---|
-| 1 契约对账 | 撞号（两个 driver 或两个 SpecModule 同 id）/ 契约残缺（有 driver 无 SpecModule 报到单）/ 名实不符（`categoryId()` ≠ `@JsonTypeName`） | 拒启动 |
-| 1（降级侧） | 有 SpecModule 报到单**但无** driver bean（如只挂了 sdk jar） | warn——category 保持可见但 acquire 报错 |
-| 2 manifest 版本对账 | driver jar manifest `Kailash-Sdk-Version` 的 major ≠ engine 当前 sdk major | 拒启动 |
-| 3 classpath 版本分歧检测 | 同 classpath 上同 artifact 多版本共存 | 拒启动 |
+| engine——spec 报到撞号 | 两个 spec 报到（sdk jar）声明同 category id | 拒启动 |
+| engine——classpath 版本分歧 | engine classpath 上同 artifact 多版本共存 | 拒启动 |
+| agent——driver 撞号 | 两个 driver bean 注册同一 `categoryId()` | 拒启动 |
+| agent——spec/driver 一致性 | 有 spec 报到但本地无 driver bean（如只挂了 sdk jar） | agent 不带版本清单申报实例；该 category 的操作报明确错误 |
 
-宽容路径（环境事实、非契约违例——warn 跳过，绝不吞错）：单个插件 jar 缺 manifest 条目时跳过该插件。
+engine↔agent 的 sdk 一致性是发版纪律而非运行期检查：两镜像同仓同版本构建，配对升级是运维规则
+（升级控制面前先停 agent、升完再起新 agent）。
 
 设计哲学——**早发现、不静默兜底**：契约残缺、版本分歧、撞号都在启动期显性拒绝，而非运行期才暴露。把「启动即绿」当作交付门槛：`GET /api/categories`
 列出你的 category = 全部对账通过；拒启动时会点名命中的具体规则。

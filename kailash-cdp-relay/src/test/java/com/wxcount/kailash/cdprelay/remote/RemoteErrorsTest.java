@@ -5,6 +5,7 @@
 package com.wxcount.kailash.cdprelay.remote;
 
 import com.wxcount.common.error.ErrorCode;
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.BaseException;
 import com.wxcount.common.exception.BusinessException;
 import com.wxcount.common.exception.ConflictException;
@@ -20,6 +21,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -59,6 +62,17 @@ class RemoteErrorsTest {
   }
 
   @Test
+  void fromExceptionExtractsParameterizedArgs() {
+    RemoteErrors.ErrorPayload payload =
+        RemoteErrors.fromException(
+            new BadRequestException(KailashErrorCode.INVALID_ARGUMENT, new Object[] {"chrome"}));
+
+    assertThat(payload.httpStatus()).isEqualTo(400);
+    assertThat(payload.messageKey()).isEqualTo("kailash.invalid_argument");
+    assertThat(payload.args()).containsExactly("chrome");
+  }
+
+  @Test
   void fromExceptionDescribesUnexpectedThrowable() {
     RemoteErrors.ErrorPayload payload =
         RemoteErrors.fromException(new RuntimeException("unexpected failure"));
@@ -66,5 +80,24 @@ class RemoteErrorsTest {
     assertThat(payload.httpStatus()).isEqualTo(500);
     assertThat(payload.messageKey()).isEqualTo("java.lang.RuntimeException");
     assertThat(payload.message()).isEqualTo("unexpected failure");
+
+    assertThat(payload.args()).isNull();
+  }
+
+  @Test
+  void errorPayloadSerializationOmitsNullArgsAndWritesPresentArgs() {
+    JsonMapper mapper = JsonMapper.builder().build();
+
+    RemoteErrors.ErrorPayload withArgs =
+        RemoteErrors.fromException(
+            new BadRequestException(KailashErrorCode.INVALID_ARGUMENT, new Object[] {"chrome"}));
+    JsonNode withArgsNode = mapper.readTree(mapper.writeValueAsString(withArgs));
+    assertThat(withArgsNode.get("args").isArray()).isTrue();
+    assertThat(withArgsNode.get("args").get(0).asString()).isEqualTo("chrome");
+
+    RemoteErrors.ErrorPayload withoutArgs =
+        RemoteErrors.fromException(new BusinessException(SlotErrorCode.SLOT_TTL_EXPIRED, "gone"));
+    JsonNode withoutArgsNode = mapper.readTree(mapper.writeValueAsString(withoutArgs));
+    assertThat(withoutArgsNode.has("args")).as("args 为 null 时 JSON 省略该字段").isFalse();
   }
 }

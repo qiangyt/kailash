@@ -4,7 +4,9 @@
  */
 package com.wxcount.kailash.engine.audit.service;
 
+import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.audit.repository.AuditEventEntity;
 import com.wxcount.kailash.engine.audit.repository.AuditEventRepository;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
@@ -169,7 +171,9 @@ public class AuditQueryService {
           case "callerApp" -> entity.getCallerApp();
           case "callerRun" -> entity.getCallerRun();
           case "operator" -> entity.getOperator();
-          default -> throw new IllegalArgumentException("Invalid groupBy: " + groupBy);
+          default ->
+              throw new BadRequestException(
+                  SystemErrorCode.INVALID_ARGUMENT, "Invalid groupBy: " + groupBy);
         };
     return value == null ? "null" : value;
   }
@@ -399,8 +403,10 @@ public class AuditQueryService {
       try {
         detail = KailashMetaJson.mapper().readTree(entity.getDetailJson());
       } catch (JacksonException e) {
-        throw new IllegalStateException(
-            "corrupt detail json in ka_audit_event, id=" + entity.getId(), e);
+        throw new InternalErrorException(
+            SystemErrorCode.JSON_PARSE_ERROR,
+            "corrupt detail json in ka_audit_event, id=" + entity.getId(),
+            e);
       }
     }
     return new AuditEventView(

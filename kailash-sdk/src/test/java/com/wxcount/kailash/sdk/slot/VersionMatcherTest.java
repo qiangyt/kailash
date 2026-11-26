@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.sdk.slot;
 
+import com.wxcount.common.exception.BadRequestException;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -41,9 +42,9 @@ class VersionMatcherTest {
   @Test
   void blankPatternRejected() {
     assertThatThrownBy(() -> VersionMatcher.matches(List.of("  "), "8"))
-        .isInstanceOf(IllegalArgumentException.class);
+        .isInstanceOf(BadRequestException.class);
 
     assertThatThrownBy(() -> VersionMatcher.matches(Arrays.asList((String) null), "8"))
-        .isInstanceOf(IllegalArgumentException.class);
+        .isInstanceOf(BadRequestException.class);
   }
 }

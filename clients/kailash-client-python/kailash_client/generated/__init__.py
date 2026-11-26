@@ -5,7 +5,6 @@ __all__ = [
     "AuthControllerApi",
     "CategoryControllerApi",
     "CdpDiscoveryControllerApi",
-    "HatchetAdminApi",
     "InstanceControllerApi",
     "ProbeControllerApi",
     "SlotControllerApi",
@@ -46,7 +45,6 @@ __all__ = [
     "HatchetSlotSpec",
     "HealthProbe",
     "InstanceDescriptor",
-    "InstanceRegistration",
     "JsonNode",
     "LoginRequest",
     "LoginResult",
@@ -64,6 +62,10 @@ __all__ = [
     "QueueDecl",
     "RabbitmqSeedSpec",
     "RabbitmqSlotSpec",
+    "RedisNsSeedSpec",
+    "RedisNsSlotSpec",
+    "RedisPinnedSeedSpec",
+    "RedisPinnedSlotSpec",
     "RedisSeedSpec",
     "RedisSlotSpec",
     "SeedEntry",
@@ -86,7 +88,6 @@ from kailash_client.generated.api.audit_controller_api import AuditControllerApi
 from kailash_client.generated.api.auth_controller_api import AuthControllerApi as AuthControllerApi
 from kailash_client.generated.api.category_controller_api import CategoryControllerApi as CategoryControllerApi
 from kailash_client.generated.api.cdp_discovery_controller_api import CdpDiscoveryControllerApi as CdpDiscoveryControllerApi
-from kailash_client.generated.api.hatchet_admin_api import HatchetAdminApi as HatchetAdminApi
 from kailash_client.generated.api.instance_controller_api import InstanceControllerApi as InstanceControllerApi
 from kailash_client.generated.api.probe_controller_api import ProbeControllerApi as ProbeControllerApi
 from kailash_client.generated.api.slot_controller_api import SlotControllerApi as SlotControllerApi
@@ -129,7 +130,6 @@ from kailash_client.generated.models.exchange_decl import ExchangeDecl as Exchan
 from kailash_client.generated.models.hatchet_slot_spec import HatchetSlotSpec as HatchetSlotSpec
 from kailash_client.generated.models.health_probe import HealthProbe as HealthProbe
 from kailash_client.generated.models.instance_descriptor import InstanceDescriptor as InstanceDescriptor
-from kailash_client.generated.models.instance_registration import InstanceRegistration as InstanceRegistration
 from kailash_client.generated.models.json_node import JsonNode as JsonNode
 from kailash_client.generated.models.login_request import LoginRequest as LoginRequest
 from kailash_client.generated.models.login_result import LoginResult as LoginResult
@@ -147,6 +147,10 @@ from kailash_client.generated.models.provision_request import ProvisionRequest a
 from kailash_client.generated.models.queue_decl import QueueDecl as QueueDecl
 from kailash_client.generated.models.rabbitmq_seed_spec import RabbitmqSeedSpec as RabbitmqSeedSpec
 from kailash_client.generated.models.rabbitmq_slot_spec import RabbitmqSlotSpec as RabbitmqSlotSpec
+from kailash_client.generated.models.redis_ns_seed_spec import RedisNsSeedSpec as RedisNsSeedSpec
+from kailash_client.generated.models.redis_ns_slot_spec import RedisNsSlotSpec as RedisNsSlotSpec
+from kailash_client.generated.models.redis_pinned_seed_spec import RedisPinnedSeedSpec as RedisPinnedSeedSpec
+from kailash_client.generated.models.redis_pinned_slot_spec import RedisPinnedSlotSpec as RedisPinnedSlotSpec
 from kailash_client.generated.models.redis_seed_spec import RedisSeedSpec as RedisSeedSpec
 from kailash_client.generated.models.redis_slot_spec import RedisSlotSpec as RedisSlotSpec
 from kailash_client.generated.models.seed_entry import SeedEntry as SeedEntry

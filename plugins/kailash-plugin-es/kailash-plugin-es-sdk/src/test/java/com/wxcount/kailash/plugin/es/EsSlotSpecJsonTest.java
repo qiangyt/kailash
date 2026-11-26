@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.es;
 
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import java.util.Arrays;
 import java.util.List;
@@ -159,7 +160,7 @@ class EsSlotSpecJsonTest {
             () ->
                 new EsSlotSpec(
                     "tenant_kb", null, null, Arrays.asList((EsTemplateDeclaration) null)))
-        .isInstanceOf(IllegalArgumentException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("null elements");
   }
 

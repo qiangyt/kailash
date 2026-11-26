@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.engine.placement;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import jakarta.annotation.PostConstruct;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -34,13 +36,15 @@ public class PlacementProperties {
   @PostConstruct
   void validate() {
     if (affinityTtl == null || affinityTtl.isZero() || affinityTtl.isNegative()) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.CONFIGURATION_ERROR,
           "kailash.placement.affinity-ttl must be a positive duration, got: " + affinityTtl);
     }
     if (affinityScanInterval == null
         || affinityScanInterval.isZero()
         || affinityScanInterval.isNegative()) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.CONFIGURATION_ERROR,
           "kailash.placement.affinity-scan-interval must be a positive duration, got: "
               + affinityScanInterval);
     }

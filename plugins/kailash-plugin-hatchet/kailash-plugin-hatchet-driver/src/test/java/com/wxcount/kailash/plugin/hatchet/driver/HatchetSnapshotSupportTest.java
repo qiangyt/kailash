@@ -114,8 +114,7 @@ class HatchetSnapshotSupportTest {
         SlotStatus.ALLOCATED,
         null,
         null,
-        new InstanceDescriptor(
-            INSTANCE_NAME, "hatchet", null, null, null, true, 0, 1, "LOCAL", null));
+        new InstanceDescriptor(INSTANCE_NAME, "hatchet", null, null, null, true, 0, 1, null));
   }
 
   private static ShellRequest shell(Slot slot) {

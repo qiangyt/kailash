@@ -6,6 +6,7 @@ package com.wxcount.kailash.plugin.chrome.driver;
 
 import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.driver.SlotDrivers;
@@ -83,18 +84,36 @@ public class ChromeSlotDriver implements SlotDriver {
       statusCode = admin.fetchVersionStatusCode(instance.endpoint());
     } catch (ChromeCdpAdmin.ChromeCdpAdminException e) {
 
+      log.warn(
+          "[chrome-driver] instance probe failed: instance={}, reason={}",
+          instance.name(),
+          e.getMessage(),
+          e);
       return InstanceHealth.down(e.getMessage());
     } catch (InterruptedException e) {
 
       Thread.currentThread().interrupt();
+      log.warn(
+          "[chrome-driver] instance probe failed: instance={}, reason={}",
+          instance.name(),
+          "interrupted",
+          e);
       return InstanceHealth.down("/json/version probe interrupted");
     }
     try {
       List<String> ids = admin.listBrowserContextIds(instance.endpoint());
       return InstanceHealth.up(
           "/json/version HTTP " + statusCode + ", browserContexts=" + ids.size(), Set.copyOf(ids));
+    } catch (BadRequestException e) {
+
+      throw e;
     } catch (RuntimeException e) {
 
+      log.warn(
+          "[chrome-driver] instance probe failed: instance={}, reason={}",
+          instance.name(),
+          e.getMessage(),
+          e);
       return InstanceHealth.down(
           "/json/version HTTP " + statusCode + " but getBrowserContexts failed: " + e);
     }
@@ -132,7 +151,7 @@ public class ChromeSlotDriver implements SlotDriver {
     } catch (ChromeCdpAdmin.ShellBuildException e) {
 
       disposeHalfBuiltContext(req, instance, e.contextId(), e.cause());
-      throw e.cause();
+      throw unwrappedCause(e);
     }
   }
 
@@ -147,7 +166,7 @@ public class ChromeSlotDriver implements SlotDriver {
     if (payload == null) {
       return;
     }
-    throw new UnsupportedOperationException(
+    throw unsupported(
         "chrome slots do not support seed (ChromeSlotSpec carries no seed field; a browser context"
             + " takes no initialization data)");
   }
@@ -176,32 +195,32 @@ public class ChromeSlotDriver implements SlotDriver {
 
   @Override
   public String snapshot(ShellRequest req) {
-    throw new UnsupportedOperationException(
+    throw unsupported(
         "chrome slots do not support snapshot (browser contexts carry no snapshot semantics)");
   }
 
   @Override
   public void restoreSameNamespace(ShellRequest req, String snapshotRef) {
-    throw new UnsupportedOperationException(
+    throw unsupported(
         "chrome slots do not support restore (browser contexts carry no snapshot semantics)");
   }
 
   @Override
   public void restoreSameNamespace(SeedRequest req, String snapshotRef) {
-    throw new UnsupportedOperationException(
+    throw unsupported(
         "chrome slots do not support restore (browser contexts carry no snapshot semantics)");
   }
 
   @Override
   public void restoreCrossNamespace(ShellRequest req, String snapshotRef) {
-    throw new UnsupportedOperationException(
+    throw unsupported(
         "chrome slots do not support snapshot template distribution (browser contexts carry no"
             + " snapshot semantics)");
   }
 
   @Override
   public void restoreCrossNamespace(SeedRequest req, String snapshotRef) {
-    throw new UnsupportedOperationException(
+    throw unsupported(
         "chrome slots do not support snapshot template distribution (browser contexts carry no"
             + " snapshot semantics)");
   }
@@ -238,8 +257,7 @@ public class ChromeSlotDriver implements SlotDriver {
 
   @Override
   public ProbeResult.LogsProbe probeLogs(ShellRequest req, int page, int size, String query) {
-    throw new UnsupportedOperationException(
-        "chrome slots do not support logs (browser contexts carry no log semantics)");
+    throw unsupported("chrome slots do not support logs (browser contexts carry no log semantics)");
   }
 
   @Override
@@ -265,7 +283,8 @@ public class ChromeSlotDriver implements SlotDriver {
 
   private static InstanceHandle requireShellInstance(ShellRequest req) {
     if (req.instance() == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot " + req.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return req.instance();
@@ -274,7 +293,8 @@ public class ChromeSlotDriver implements SlotDriver {
   private InstanceHandle requireInstance(Slot slot) {
     InstanceDescriptor instance = slot.instance();
     if (instance == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot " + slot.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return catalog.require(CATEGORY_ID, instance.name());
@@ -299,5 +319,13 @@ public class ChromeSlotDriver implements SlotDriver {
           contextId,
           cleanupFailure);
     }
+  }
+
+  private static RuntimeException unwrappedCause(ChromeCdpAdmin.ShellBuildException shellBuild) {
+    return shellBuild.cause();
+  }
+
+  private static UnsupportedOperationException unsupported(String message) {
+    return new UnsupportedOperationException(message);
   }
 }

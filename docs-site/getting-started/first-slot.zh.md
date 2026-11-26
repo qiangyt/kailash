@@ -28,7 +28,7 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "postgresql",
   "resourceName": "kg_a1b2c3d4_demo",
-  "endpoint": "jdbc:postgresql://<your-host>:15432/kailash",
+  "endpoint": "jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "ALLOCATED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -36,7 +36,7 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
 ```
 
 - `resourceName`——实际为你建好的 schema。
-- `endpoint`——你的 schema 落在哪个实例上（JDBC URL）。
+- `endpoint`——你的 schema 落在哪个实例上（JDBC URL）。URL 已把 `search_path` 钉在你的 schema，裸 SQL 直接落进去。
 - `credentials`——slot 专属的数据库角色，不是实例管理员。
 - `status: ALLOCATED`——壳已建好，还没灌任何数据。
 - `expiresAt`——死期（acquire 受理时刻 + `timeoutSeconds`）。
@@ -60,10 +60,10 @@ JSON
 
 ## 3. 用一下
 
-`endpoint` 是 JDBC 形态；去掉 `jdbc:` 前缀直接喂给 `psql`。表名带上你的 schema（`resourceName`）限定：
+`endpoint` 是 JDBC 形态；去掉 `jdbc:` 前缀直接喂给 `psql`。URL 已把 `search_path` 钉在你的 schema——裸 SQL 默认直接落进去；下面的例子还是把表名带上 schema（`resourceName`）限定，两种写法等效：
 
 ```bash
-psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash" \
+psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
   -c 'SELECT * FROM kg_a1b2c3d4_demo.t;'
 ```
 
@@ -117,7 +117,7 @@ JSON
 响应是一个**新** slot——新 `slotId`、新 schema `kg_<8hex>_replay`——状态直接就是 `PROVISIONED`，快照里的表和数据已经在里面：
 
 ```bash
-psql "postgresql://ku_e5f6a7b8:<password>@<your-host>:15432/kailash" \
+psql "postgresql://ku_e5f6a7b8:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_e5f6a7b8_replay%2Cpublic" \
   -c 'SELECT * FROM kg_e5f6a7b8_replay.t;'
 ```
 

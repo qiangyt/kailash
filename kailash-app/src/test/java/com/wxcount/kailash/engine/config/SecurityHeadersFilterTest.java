@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.engine.config;
 
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.auth.AuthProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -92,12 +93,12 @@ class SecurityHeadersFilterTest {
 
   @Test
   @DisplayName(
-      "external + web-authority invalid URL -> filter-construction IllegalStateException"
+      "external + web-authority invalid URL -> filter-construction InternalErrorException"
           + " (defensive fail-fast -- the bind phase already intercepts)")
   void externalWithInvalidWebAuthority_failsFastAtConstruction() {
 
     assertThatThrownBy(() -> new SecurityHeadersFilter(props("external", "localhost:28080")))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("kailash.auth.external.web-authority");
   }
 
@@ -108,7 +109,7 @@ class SecurityHeadersFilterTest {
   void externalWithWebAuthorityMissingHost_failsFast() {
 
     assertThatThrownBy(() -> new SecurityHeadersFilter(props("external", "http:///base/path")))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("missing host")
         .hasMessageContaining("kailash.auth.external.web-authority");
   }
@@ -120,7 +121,7 @@ class SecurityHeadersFilterTest {
   void externalWithRelativeWebAuthority_failsFast() {
 
     assertThatThrownBy(() -> new SecurityHeadersFilter(props("external", "/base/path")))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("kailash.auth.external.web-authority");
   }
 }

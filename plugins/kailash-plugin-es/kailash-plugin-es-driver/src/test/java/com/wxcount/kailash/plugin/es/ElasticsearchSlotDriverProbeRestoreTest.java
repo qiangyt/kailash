@@ -29,6 +29,7 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
+import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import java.net.InetSocketAddress;
@@ -127,16 +128,7 @@ class ElasticsearchSlotDriverProbeRestoreTest {
             null);
     instance =
         new InstanceDescriptor(
-            INSTANCE_NAME,
-            "elasticsearch",
-            "9.4.2",
-            mockEsEndpoint,
-            null,
-            true,
-            0L,
-            1,
-            "LOCAL",
-            null);
+            INSTANCE_NAME, "elasticsearch", "9.4.2", mockEsEndpoint, null, true, 0L, 1, null);
     catalog = mock(InstanceCatalog.class);
     when(catalog.require("elasticsearch", INSTANCE_NAME)).thenReturn(instanceHandle);
 
@@ -371,6 +363,40 @@ class ElasticsearchSlotDriverProbeRestoreTest {
 
     assertThat(probe.docCount()).isEqualTo(-1L);
     assertThat(probe.sizeBytes()).isEqualTo("unknown");
+  }
+
+  @Test
+  void probeHealth_instanceNotRegistered_propagates() {
+    Slot slot = newSlot(SLOT_ID, "kg-" + DERIVED_HEX + "-it_x");
+    when(catalog.require("elasticsearch", INSTANCE_NAME))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance elasticsearch/"
+                    + INSTANCE_NAME
+                    + " is not declared in this agent's"
+                    + " configuration"));
+
+    assertThatThrownBy(() -> driver.probeHealth(slot))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("not declared");
+  }
+
+  @Test
+  void probeStats_instanceNotRegistered_propagates() {
+    Slot slot = newSlot(SLOT_ID, "kg-" + DERIVED_HEX + "-it_x");
+    when(catalog.require("elasticsearch", INSTANCE_NAME))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance elasticsearch/"
+                    + INSTANCE_NAME
+                    + " is not declared in this agent's"
+                    + " configuration"));
+
+    assertThatThrownBy(() -> driver.probeStats(slot))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("not declared");
   }
 
   @Test

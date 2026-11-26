@@ -29,10 +29,8 @@ COPY target/docker/app.jar /app/app.jar
 
 COPY target/docker/LICENSE /licenses/LICENSE
 
-COPY target/plugins-builtin/ /plugins-builtin/
-
 RUN mkdir -p /plugins
-ENV LOADER_PATH=/plugins-builtin,/plugins
+ENV LOADER_PATH=/plugins
 
 RUN groupadd --gid 1000 kailash \
     && useradd --uid 1000 --gid kailash --create-home --shell /usr/sbin/nologin kailash \

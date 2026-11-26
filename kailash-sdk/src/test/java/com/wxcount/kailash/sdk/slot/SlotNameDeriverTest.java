@@ -5,6 +5,7 @@
 package com.wxcount.kailash.sdk.slot;
 
 import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.SystemException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -64,7 +65,7 @@ class SlotNameDeriverTest {
   @DisplayName("hexOf: wrong prefix throws IllegalArgumentException carrying the actual value")
   void hexOf_wrongPrefix() {
     assertThatThrownBy(() -> SlotNameDeriver.hexOf("xx-1a2b3c4d"))
-        .isInstanceOf(IllegalArgumentException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("xx-1a2b3c4d");
   }
 
@@ -72,7 +73,7 @@ class SlotNameDeriverTest {
   @DisplayName("hexOf: shorter than prefix + 8hex throws IllegalArgumentException")
   void hexOf_tooShort() {
     assertThatThrownBy(() -> SlotNameDeriver.hexOf("kg-1a2b"))
-        .isInstanceOf(IllegalArgumentException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("kg-1a2b");
   }
 
@@ -80,7 +81,7 @@ class SlotNameDeriverTest {
   @DisplayName("hexOf: null input throws IllegalArgumentException")
   void hexOf_null() {
     assertThatThrownBy(() -> SlotNameDeriver.hexOf(null))
-        .isInstanceOf(IllegalArgumentException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("null");
   }
 

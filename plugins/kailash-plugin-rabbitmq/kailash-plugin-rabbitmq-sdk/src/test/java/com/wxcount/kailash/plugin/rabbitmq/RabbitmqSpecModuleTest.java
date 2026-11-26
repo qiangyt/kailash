@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.rabbitmq;
 
+import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 import java.util.List;
 import java.util.ServiceLoader;
@@ -82,5 +83,12 @@ class RabbitmqSpecModuleTest {
                         List.<RabbitmqSeedSpec.QueueDecl>of(),
                         List.<RabbitmqSeedSpec.BindingDecl>of())))
         .isNull();
+  }
+
+  @Test
+  void payloadType_isRabbitmqSeedPayload() {
+
+    assertThat(module.payloadType()).isEqualTo(RabbitmqSeedPayload.class);
+    assertThat(SeedPayload.class.isAssignableFrom(module.payloadType())).isTrue();
   }
 }

@@ -10,6 +10,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.ConflictException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
@@ -17,13 +18,13 @@ import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
-import com.wxcount.kailash.engine.config.SlotDriverRegistry;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
+import com.wxcount.kailash.engine.slot.SnapshotStoreProviders;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.pool.PlacedInstance;
 import com.wxcount.kailash.engine.slot.repository.InstanceEntity;
@@ -51,7 +52,6 @@ import com.wxcount.kailash.sdk.spi.SnapshotStoreException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalInt;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,6 +64,7 @@ import org.springframework.mock.env.MockEnvironment;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -81,7 +82,6 @@ class SlotServiceTransitionTest {
   private static final String CATEGORY = "engine-test";
   private static final String OWNER_ID = "u2";
 
-  private SlotDriverRegistry registry;
   private SlotRepository slotStore;
   private SnapshotRepository snapshotStore;
   private SnapshotStore snapshotPayloadStore;
@@ -105,25 +105,29 @@ class SlotServiceTransitionTest {
   @BeforeEach
   void setUp() {
     AuthContext.set(String.valueOf(OWNER_ID), "it-runner", UserRole.USER);
-    registry = mock(SlotDriverRegistry.class);
     slotStore = LoopbackRepositories.slotRepository();
     snapshotStore = LoopbackRepositories.snapshotRepository();
+    snapshotPayloadStore = mock(SnapshotStore.class);
     instanceService = mock(InstanceService.class);
+
+    org.mockito.Mockito.lenient()
+        .when(instanceService.selectAndLock(any(), any(), any(), any(), any()))
+        .thenReturn(ServiceTestStubs.placedOn(CATEGORY, "engine-1"));
+    org.mockito.Mockito.lenient()
+        .when(instanceService.findInstance(CATEGORY, "engine-1"))
+        .thenReturn(Optional.of(ServiceTestStubs.instanceRow(CATEGORY, "engine-1")));
     auditService = mock(AuditService.class);
     driver = mock(SlotDriver.class);
     when(driver.categoryId()).thenReturn(CATEGORY);
-    when(registry.get(CATEGORY)).thenReturn(driver);
     service = newService(enabledEnablement());
   }
 
   private SlotService newService(CategoryEnablement enablement) {
-    snapshotPayloadStore = mock(SnapshotStore.class);
     return new SlotService(
-        registry,
         engineTestSpecModules(),
         slotStore,
         snapshotStore,
-        snapshotPayloadStore,
+        SnapshotStoreProviders.of(snapshotPayloadStore),
         enablement,
         new SlotTimeoutProperties(),
         instanceService,
@@ -133,7 +137,8 @@ class SlotServiceTransitionTest {
         mock(AgentOperationService.class),
         absentRelayProvider(),
         mock(SnapshotQuotaGuard.class),
-        StubPlacementInputs.affinityService());
+        StubPlacementInputs.affinityService(),
+        slot -> driver);
   }
 
   private static CategoryEnablement enabledEnablement() {
@@ -213,10 +218,25 @@ class SlotServiceTransitionTest {
 
   @Test
   @DisplayName(
-      "assembleAndPersistAllocating with placed instance: pickResourceSlot overrides resourceName")
+      "assembleAndPersistAllocating with placed instance: reported slot domain overrides resourceName")
   void assembleAndPersistAllocating_pickResourceSlotPresent_overridesResourceName() {
-    when(driver.requiresInstances()).thenReturn(true);
-    when(driver.pickResourceSlot(any())).thenReturn(OptionalInt.of(2));
+    SlotService slottedService =
+        new SlotService(
+            new SpecModuleRegistry(List.of(new SlottedEngineTestSpecModule())),
+            slotStore,
+            snapshotStore,
+            SnapshotStoreProviders.of(snapshotPayloadStore),
+            enabledEnablement(),
+            new SlotTimeoutProperties(),
+            instanceService,
+            mock(InstanceRepository.class),
+            new MockEnvironment(),
+            auditService,
+            mock(AgentOperationService.class),
+            absentRelayProvider(),
+            mock(SnapshotQuotaGuard.class),
+            StubPlacementInputs.affinityService(),
+            slot -> driver);
     InstanceEntity instance = new InstanceEntity();
     instance.setCategory(CATEGORY);
     instance.setName("engine-1");
@@ -228,13 +248,20 @@ class SlotServiceTransitionTest {
     spec.setTimeoutSeconds(600);
 
     SlotEntity slot =
-        service.assembleAndPersistAllocating(
+        slottedService.assembleAndPersistAllocating(
             new AcquireRequest(spec), OWNER_ID, null, PlacementIdentity.PLATFORM);
 
     assertThat(slot.getInstanceName()).isEqualTo("engine-1");
     assertThat(slot.getResourceName())
         .as("the positional resource slot overrides the random name")
         .isEqualTo("2");
+  }
+
+  static final class SlottedEngineTestSpecModule extends EngineTestSpecModule {
+    @Override
+    public int resourceSlotCount() {
+      return 16;
+    }
   }
 
   @Test
@@ -273,7 +300,7 @@ class SlotServiceTransitionTest {
         .thenReturn(new AcquireResult(null, "real-name", null, null));
 
     assertThatThrownBy(() -> service.driverAcquire(slot, null))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("bound instance row missing");
   }
 
@@ -294,6 +321,7 @@ class SlotServiceTransitionTest {
             "acq-5", out, false, null, System.currentTimeMillis(), PlacementIdentity.PLATFORM);
 
     assertThat(finalized.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
+    assertThat(finalized.getResourceGeneration()).as("acquire 成功落库必须把资源代际从 0 推进到 1").isEqualTo(1);
     assertThat(finalized.getCredentials()).isNotNull();
     assertThat(finalized.getResourceName()).isEqualTo("real-name");
     assertThat(finalized.getEndpoint()).isEqualTo("http://ep:1");
@@ -330,7 +358,7 @@ class SlotServiceTransitionTest {
                     null,
                     System.currentTimeMillis(),
                     PlacementIdentity.PLATFORM))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("expected ALLOCATING at finalize");
   }
 
@@ -410,6 +438,30 @@ class SlotServiceTransitionTest {
     slotStore.deleteById("prov-10b");
     service.failProvision(
         ghost, null, new IllegalStateException("boom2"), System.currentTimeMillis());
+  }
+
+  @Test
+  @DisplayName("guardDeprovision: same generation and legacy zero pass; stale generation gets 404")
+  void guardDeprovision_sameGenerationPasses_staleGetsNotFound() {
+    SlotEntity current = seedSlot("rel-guard-current", SlotStatus.RELEASING, SlotStatus.ALLOCATED);
+    current.setResourceGeneration(4);
+    when(slotStore.guardResourceGeneration("rel-guard-current", 4)).thenReturn(1);
+    assertThatCode(() -> service.guardDeprovision(current)).doesNotThrowAnyException();
+
+    SlotEntity legacy = seedSlot("rel-guard-legacy", SlotStatus.ALLOCATING, null);
+    when(slotStore.guardResourceGeneration("rel-guard-legacy", 0)).thenReturn(1);
+    assertThatCode(() -> service.guardDeprovision(legacy)).doesNotThrowAnyException();
+
+    SlotEntity stale = seedSlot("rel-guard-stale", SlotStatus.RELEASING, SlotStatus.ALLOCATED);
+    stale.setResourceGeneration(4);
+    when(slotStore.guardResourceGeneration("rel-guard-stale", 4)).thenReturn(0);
+    assertThatThrownBy(() -> service.guardDeprovision(stale))
+        .isInstanceOfSatisfying(
+            NotFoundException.class,
+            e -> {
+              assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.SLOT_NOT_FOUND);
+              assertThat(e.getMessage()).contains("refuse stale deprovision");
+            });
   }
 
   @Test
@@ -590,8 +642,8 @@ class SlotServiceTransitionTest {
   }
 
   @Test
-  @DisplayName("deleteSnapshot: row deleted, payload delete issued immediately (no-tx branch)")
-  void deleteSnapshot_deletesRowAndPayload() {
+  @DisplayName("deleteSnapshot: row deleted, engine issues zero local payload ops")
+  void deleteSnapshot_deletesRowWithoutLocalPayloadOps() {
     SnapshotEntity snap = new SnapshotEntity();
     snap.setSnapshotId("snap-del-1");
     snap.setSnapshotRef("del-ref-1");
@@ -599,19 +651,6 @@ class SlotServiceTransitionTest {
     service.deleteSnapshot(snap);
 
     assertThat(snapshotStore.findById("snap-del-1")).as("the snapshot row is deleted").isEmpty();
-    verify(snapshotPayloadStore).delete("del-ref-1");
-  }
-
-  @Test
-  @DisplayName("deleteSnapshot: PENDING row (ref null) deleted with zero file ops")
-  void deleteSnapshot_pendingRow_skipsPayloadDelete() {
-    SnapshotEntity pending = new SnapshotEntity();
-    pending.setSnapshotId("snap-del-2");
-    pending.setSnapshotRef(null);
-
-    service.deleteSnapshot(pending);
-
-    assertThat(snapshotStore.findById("snap-del-2")).as("the PENDING row is deleted").isEmpty();
     verifyNoInteractions(snapshotPayloadStore);
   }
 
@@ -624,7 +663,7 @@ class SlotServiceTransitionTest {
             () ->
                 service.finalizeSnapshot(
                     "snap-19", "ghost-snap", "ref-1", null, System.currentTimeMillis()))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("PENDING snapshot row missing");
   }
 
@@ -672,7 +711,7 @@ class SlotServiceTransitionTest {
     seedSlot("snap-21b", SlotStatus.RESTORING, SlotStatus.ALLOCATED);
     assertThatThrownBy(
             () -> service.finalizeRestore("snap-21b", "ghost", System.currentTimeMillis()))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("snapshot row vanished during restore");
   }
 
@@ -723,7 +762,7 @@ class SlotServiceTransitionTest {
 
     seedSlot("rec-24b", SlotStatus.ALLOCATED, null);
     assertThatThrownBy(() -> service.reconcileAllocating("rec-24b"))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("expected ALLOCATING at reconcile");
   }
 
@@ -783,7 +822,7 @@ class SlotServiceTransitionTest {
 
     seedSlot("rec-27b", SlotStatus.PROVISIONED, null);
     assertThatThrownBy(() -> service.reconcileRestoring("rec-27b"))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("expected RESTORING at reconcile");
   }
 
@@ -908,11 +947,10 @@ class SlotServiceTransitionTest {
         new MockEnvironment().withProperty("kailash.slot." + CATEGORY + ".max-total", "1");
     SlotService capped =
         new SlotService(
-            registry,
             engineTestSpecModules(),
             slotStore,
             snapshotStore,
-            mock(SnapshotStore.class),
+            SnapshotStoreProviders.of(snapshotPayloadStore),
             enabledEnablement(),
             new SlotTimeoutProperties(),
             instanceService,
@@ -922,7 +960,8 @@ class SlotServiceTransitionTest {
             mock(AgentOperationService.class),
             absentRelayProvider(),
             mock(SnapshotQuotaGuard.class),
-            StubPlacementInputs.affinityService());
+            StubPlacementInputs.affinityService(),
+            slot -> driver);
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-cap", null);
     spec.setTimeoutSeconds(600);
 
@@ -983,32 +1022,32 @@ class SlotServiceTransitionTest {
   void finalizeLegs_unexpectedStatus_failFast() {
     seedSlot("fin-p", SlotStatus.ALLOCATED, null);
     assertThatThrownBy(() -> service.finalizeProvision("fin-p", null, 0L))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("expected PROVISIONING");
 
     seedSlot("fin-r", SlotStatus.ALLOCATED, null);
     assertThatThrownBy(() -> service.finalizeRelease("fin-r", TriggerSource.API, 0L))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("expected RELEASING");
 
     seedSlot("fin-s", SlotStatus.ALLOCATED, null);
     assertThatThrownBy(() -> service.finalizeSnapshot("fin-s", "snap-x", "ref", null, 0L))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("expected SNAPSHOTTING");
 
     seedSlot("fin-rr", SlotStatus.ALLOCATED, null);
     assertThatThrownBy(() -> service.finalizeRestore("fin-rr", "snap-x", 0L))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("expected RESTORING");
 
     seedSlot("rec-p", SlotStatus.ALLOCATED, null);
     assertThatThrownBy(() -> service.reconcileProvisioning("rec-p"))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("expected PROVISIONING");
 
     seedSlot("rec-s", SlotStatus.ALLOCATED, null);
     assertThatThrownBy(() -> service.reconcileSnapshotting("rec-s"))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("expected SNAPSHOTTING");
   }
 }

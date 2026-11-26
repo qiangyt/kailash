@@ -8,7 +8,6 @@ import AuditControllerApi from "./api/AuditControllerApi.js";
 import AuthControllerApi from "./api/AuthControllerApi.js";
 import CategoryControllerApi from "./api/CategoryControllerApi.js";
 import CdpDiscoveryControllerApi from "./api/CdpDiscoveryControllerApi.js";
-import HatchetAdminApi from "./api/HatchetAdminApi.js";
 import InstanceControllerApi from "./api/InstanceControllerApi.js";
 import ProbeControllerApi from "./api/ProbeControllerApi.js";
 import SlotControllerApi from "./api/SlotControllerApi.js";
@@ -34,7 +33,6 @@ export class KailashClient {
     this.audit = new AuditControllerApi(this.apiClient);
     this.categories = new CategoryControllerApi(this.apiClient);
     this.cdp = new CdpDiscoveryControllerApi(this.apiClient);
-    this.hatchetAdmin = new HatchetAdminApi(this.apiClient);
     this.instances = new InstanceControllerApi(this.apiClient);
     this.probe = new ProbeControllerApi(this.apiClient);
     this.slots = new SlotControllerApi(this.apiClient);

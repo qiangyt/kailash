@@ -61,16 +61,7 @@ class RabbitmqSlotDriverTest {
 
   private static final InstanceDescriptor INSTANCE =
       new InstanceDescriptor(
-          INSTANCE_NAME,
-          "rabbitmq",
-          null,
-          "amqp://ut:5672",
-          "http://ut:15672",
-          true,
-          0L,
-          1,
-          "LOCAL",
-          null);
+          INSTANCE_NAME, "rabbitmq", null, "amqp://ut:5672", "http://ut:15672", true, 0L, 1, null);
 
   private RabbitmqAdmin admin;
 
@@ -114,7 +105,7 @@ class RabbitmqSlotDriverTest {
   }
 
   @Test
-  void acquire_instanceNotRegistered_propagatesIllegalState() {
+  void acquire_slotWithoutBoundInstance_throwsInternalError() {
     Slot slot = newSlot(SLOT_ID, "placeholder");
 
     assertThatThrownBy(
@@ -126,7 +117,7 @@ class RabbitmqSlotDriverTest {
                         null,
                         RabbitmqSpecTranslator.toShellSpec(new RabbitmqSlotSpec(null, null)),
                         null)))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
 
     verify(admin, never()).createVhost( anyString());

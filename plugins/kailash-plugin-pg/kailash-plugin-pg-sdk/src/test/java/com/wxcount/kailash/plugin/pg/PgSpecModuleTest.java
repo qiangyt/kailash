@@ -4,12 +4,14 @@
  */
 package com.wxcount.kailash.plugin.pg;
 
+import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PgSpecModuleTest {
@@ -39,6 +41,20 @@ class PgSpecModuleTest {
   }
 
   @Test
+  void usage_describesEndpointAsJdbcUrl() {
+    String usage = module.usage();
+    assertTrue(usage.contains("endpoint = the PG instance JDBC URL"), usage);
+    assertFalse(usage.contains("(host:port)"), usage);
+  }
+
+  @Test
+  void usage_documentsSearchPathInjection() {
+    String usage = module.usage();
+    assertTrue(usage.contains("search_path"), usage);
+    assertTrue(usage.contains("decompose"), usage);
+  }
+
+  @Test
   void module_toShellSpec_delegatesToTranslator() {
     PgSlotSpec spec = new PgSlotSpec("logs", new PgSeedSpec(List.of()), null);
     org.assertj.core.api.Assertions.assertThat(new PgSpecModule().toShellSpec(spec).suffix())
@@ -59,5 +75,12 @@ class PgSpecModuleTest {
     org.assertj.core.api.Assertions.assertThat(
             new PgSpecModule().toSeedPayload(persisted, new PgSeedSpec(List.of())))
         .isNull();
+  }
+
+  @Test
+  void payloadType_isPgSeedPayload() {
+
+    assertEquals(PgSeedPayload.class, module.payloadType());
+    assertTrue(SeedPayload.class.isAssignableFrom(module.payloadType()));
   }
 }

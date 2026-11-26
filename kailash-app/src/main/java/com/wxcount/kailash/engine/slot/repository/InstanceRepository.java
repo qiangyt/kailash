@@ -35,51 +35,38 @@ public interface InstanceRepository extends JpaRepository<InstanceEntity, Long> 
   Optional<InstanceEntity> findByCategoryAndNameForUpdate(
       @Param("category") String category, @Param("name") String name);
 
+  List<InstanceEntity> findByAgentId(String agentId);
+
+  List<InstanceEntity> findByHealthyFalseAndLastProbeDetailStartingWith(String prefix);
+
   @Modifying
   @Query(
       "update InstanceEntity e set e.healthy = :healthy, e.lastProbeAt = :at,"
           + " e.lastProbeDetail = :detail, e.probeFailures = :failures"
-          + " where e.category = :category and e.name = :name")
-  int updateHealth(
+          + " where e.category = :category and e.name = :name and e.agentId = :agentId")
+  int updateAgentHealth(
       @Param("category") String category,
       @Param("name") String name,
+      @Param("agentId") String agentId,
       @Param("healthy") boolean healthy,
       @Param("at") Instant at,
       @Param("detail") String detail,
       @Param("failures") int failures);
 
-  List<InstanceEntity> findByOriginAndAgentId(String origin, String agentId);
-
-  List<InstanceEntity> findByOriginAndHealthyFalseAndLastProbeDetailStartingWith(
-      String origin, String prefix);
-
   @Modifying
   @Query(
       "update InstanceEntity e set e.healthy = :healthy, e.lastProbeAt = :at,"
-          + " e.lastProbeDetail = :detail"
-          + " where e.category = :category and e.name = :name and e.origin = 'AGENT'"
-          + " and e.agentId = :agentId")
-  int updateAgentHealth(
-      @Param("category") String category,
-      @Param("name") String name,
-      @Param("agentId") String agentId,
-      @Param("healthy") boolean healthy,
-      @Param("at") Instant at,
-      @Param("detail") String detail);
-
-  @Modifying
-  @Query(
-      "update InstanceEntity e set e.healthy = :healthy, e.lastProbeAt = :at,"
-          + " e.lastProbeDetail = :detail"
-          + " where e.category = :category and e.name = :name and e.origin = 'AGENT'"
-          + " and e.agentId = :agentId"
-          + " and e.lastProbeDetail like concat(:stalePrefix, '%')")
-  int updateAgentHealth(
+          + " e.lastProbeDetail = :detail, e.probeFailures = :failures"
+          + " where e.category = :category and e.name = :name and e.agentId = :agentId"
+          + " and e.healthy = :wasHealthy and e.probeFailures = :wasFailures")
+  int updateAgentHealthGuarded(
       @Param("category") String category,
       @Param("name") String name,
       @Param("agentId") String agentId,
       @Param("healthy") boolean healthy,
       @Param("at") Instant at,
       @Param("detail") String detail,
-      @Param("stalePrefix") String stalePrefix);
+      @Param("failures") int failures,
+      @Param("wasHealthy") boolean wasHealthy,
+      @Param("wasFailures") int wasFailures);
 }

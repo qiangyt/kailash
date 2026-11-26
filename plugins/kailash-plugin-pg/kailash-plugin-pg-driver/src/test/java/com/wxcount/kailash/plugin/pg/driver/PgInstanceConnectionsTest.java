@@ -10,6 +10,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
+import com.zaxxer.hikari.HikariConfig;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
@@ -53,7 +54,8 @@ class PgInstanceConnectionsTest {
             h -> {
               factoryCalls.incrementAndGet();
               return mock(JdbcTemplate.class);
-            });
+            },
+            h -> mock(JdbcTemplate.class));
 
     JdbcTemplate jdbc = connections.forInstance(handle);
 
@@ -78,7 +80,8 @@ class PgInstanceConnectionsTest {
             h -> {
               factoryCalls.incrementAndGet();
               return mock(JdbcTemplate.class);
-            });
+            },
+            h -> mock(JdbcTemplate.class));
 
     connections.forInstance(handle);
     connections.forInstance(handle);
@@ -89,9 +92,51 @@ class PgInstanceConnectionsTest {
 
   @Test
   void constructor_nullJdbcFactory_throwsNpeNamingJdbcFactory() {
-    assertThatThrownBy(() -> new PgInstanceConnections(null))
+    assertThatThrownBy(() -> new PgInstanceConnections(null, null))
         .isInstanceOf(NullPointerException.class)
         .hasMessage("jdbcFactory");
+  }
+
+  @Test
+  void constructor_nullProbeJdbcFactory_throwsNpeNamingProbeJdbcFactory() {
+    assertThatThrownBy(() -> new PgInstanceConnections(h -> mock(JdbcTemplate.class), null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessage("probeJdbcFactory");
+  }
+
+  @Test
+  void probeJdbcTemplate_singleConnectionPoolParams() {
+    InstanceHandle handle = handle(INSTANCE_NAME);
+    HikariConfig config = PgInstanceConnections.probePoolConfig(handle);
+
+    assertThat(config.getMaximumPoolSize()).isEqualTo(1);
+    assertThat(config.getMinimumIdle()).isEqualTo(0);
+    assertThat(config.getIdleTimeout()).isEqualTo(60_000L);
+    assertThat(config.getPoolName()).isEqualTo("pg-" + INSTANCE_NAME + "-probe");
+
+    assertThat(config.getJdbcUrl()).isEqualTo(handle.endpoint());
+    assertThat(config.getUsername()).isEqualTo("kailash");
+    assertThat(config.getConnectionTimeout()).isEqualTo(5_000L);
+    assertThat(config.getDataSourceProperties())
+        .containsEntry("connectTimeout", "5")
+        .containsEntry("socketTimeout", "10");
+  }
+
+  @Test
+  void probeAndAdminPools_differOnlyInSize() {
+    InstanceHandle handle = handle(INSTANCE_NAME);
+    HikariConfig probe = PgInstanceConnections.probePoolConfig(handle);
+    HikariConfig admin = PgInstanceConnections.adminPoolConfig(handle);
+
+    assertThat(probe.getMaximumPoolSize()).isEqualTo(1);
+    assertThat(admin.getMaximumPoolSize()).isEqualTo(4);
+
+    assertThat(probe.getJdbcUrl()).isEqualTo(admin.getJdbcUrl());
+    assertThat(probe.getUsername()).isEqualTo(admin.getUsername());
+    assertThat(probe.getConnectionTimeout()).isEqualTo(admin.getConnectionTimeout());
+    assertThat(probe.getIdleTimeout()).isEqualTo(admin.getIdleTimeout());
+    assertThat(probe.getMinimumIdle()).isEqualTo(admin.getMinimumIdle());
+    assertThat(probe.getDataSourceProperties()).isEqualTo(admin.getDataSourceProperties());
   }
 
   private static InstanceHandle handle(String name) {

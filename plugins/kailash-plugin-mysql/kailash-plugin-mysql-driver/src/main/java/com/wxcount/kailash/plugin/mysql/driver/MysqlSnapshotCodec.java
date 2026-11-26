@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.plugin.mysql.driver;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.Time;
@@ -129,7 +131,8 @@ public final class MysqlSnapshotCodec {
       case LocalTime t -> new TypedValue(TAG_LOCALTIME, t.toString());
       case LocalDateTime t -> new TypedValue(TAG_LOCALDATETIME, t.toString());
       default ->
-          throw new IllegalStateException(
+          throw new InternalErrorException(
+              SystemErrorCode.ILLEGAL_STATE,
               "unsupported JDBC type in snapshot: " + v.getClass().getName());
     };
   }
@@ -153,7 +156,8 @@ public final class MysqlSnapshotCodec {
       case TAG_LOCALTIME -> LocalTime.parse(tv.value());
       case TAG_LOCALDATETIME -> LocalDateTime.parse(tv.value());
       default ->
-          throw new IllegalStateException("unknown type tag in snapshot payload: " + tv.type());
+          throw new InternalErrorException(
+              SystemErrorCode.ILLEGAL_STATE, "unknown type tag in snapshot payload: " + tv.type());
     };
   }
 }

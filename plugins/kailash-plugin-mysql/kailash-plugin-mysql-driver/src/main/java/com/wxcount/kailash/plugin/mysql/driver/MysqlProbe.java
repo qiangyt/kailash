@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.plugin.mysql.driver;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.InstanceHealth;
 import com.wxcount.kailash.sdk.dto.ProbeResult;
@@ -37,16 +39,22 @@ final class MysqlProbe {
 
   public InstanceHealth probeInstanceHealth(InstanceHandle instance) {
     try {
-      connections.jdbcFor(instance).queryForObject("SELECT 1", Integer.class);
+      connections.forProbe(instance).queryForObject("SELECT 1", Integer.class);
       return InstanceHealth.up("SELECT 1 ok");
     } catch (DataAccessException e) {
+      log.warn(
+          "[mysql-driver] instance probe failed: instance={}, reason={}",
+          instance.name(),
+          e.getMessage(),
+          e);
       return InstanceHealth.down("SELECT 1 failed: " + e.getMessage());
     }
   }
 
   private JdbcTemplate probeJdbc(Slot slot) {
     if (slot.instance() == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot " + slot.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return connections.jdbcFor(

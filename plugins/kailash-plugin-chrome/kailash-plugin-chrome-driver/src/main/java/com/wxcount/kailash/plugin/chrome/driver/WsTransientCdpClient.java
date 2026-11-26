@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.plugin.chrome.driver;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -73,12 +75,16 @@ final class WsTransientCdpClient implements TransientCdpClient {
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       httpClient.close();
-      throw new IllegalStateException(
-          "interrupted while opening transient CDP connection to " + chromeHttpBase, e);
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
+          "interrupted while opening transient CDP connection to " + chromeHttpBase,
+          e);
     } catch (Exception e) {
       httpClient.close();
-      throw new IllegalStateException(
-          "failed to open transient CDP connection to " + chromeHttpBase + ": " + e, e);
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
+          "failed to open transient CDP connection to " + chromeHttpBase + ": " + e,
+          e);
     }
   }
 
@@ -100,8 +106,7 @@ final class WsTransientCdpClient implements TransientCdpClient {
       JsonNode reply = response.get(responseTimeout.toMillis(), TimeUnit.MILLISECONDS);
       JsonNode error = reply.get("error");
       if (error != null) {
-        throw new TransientCdpClient.CdpCommandException(
-            method, error.path("message").asText(error.toString()));
+        throw new CdpCommandException(method, error.path("message").asText(error.toString()));
       }
       return MAPPER.treeToValue(reply.path("result"), resultType);
     } catch (ExecutionException e) {
@@ -110,12 +115,17 @@ final class WsTransientCdpClient implements TransientCdpClient {
       if (cause instanceof RuntimeException runtime) {
         throw runtime;
       }
-      throw new IllegalStateException("CDP command " + method + " failed: " + cause, cause);
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE, "CDP command " + method + " failed: " + cause, cause);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-      throw new IllegalStateException("interrupted while awaiting CDP response for " + method, e);
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
+          "interrupted while awaiting CDP response for " + method,
+          e);
     } catch (TimeoutException e) {
-      throw new IllegalStateException("timed out awaiting CDP response for " + method, e);
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE, "timed out awaiting CDP response for " + method, e);
     } finally {
       pending.remove(id);
     }
@@ -155,11 +165,14 @@ final class WsTransientCdpClient implements TransientCdpClient {
       throws IOException, InterruptedException {
     HttpResponse<String> response = fetchVersionResponse(httpClient, chromeHttpBase, timeout);
     if (response.statusCode() != 200) {
-      throw new IOException("/json/version HTTP " + response.statusCode() + ": " + response.body());
+      throw new InternalErrorException(
+          SystemErrorCode.IO_ERROR,
+          "/json/version HTTP " + response.statusCode() + ": " + response.body());
     }
     String wsUrl = MAPPER.readTree(response.body()).path("webSocketDebuggerUrl").asText(null);
     if (wsUrl == null || wsUrl.isBlank()) {
-      throw new IOException(
+      throw new InternalErrorException(
+          SystemErrorCode.IO_ERROR,
           "/json/version response carries no webSocketDebuggerUrl: " + response.body());
     }
     return wsUrl;
@@ -201,7 +214,8 @@ final class WsTransientCdpClient implements TransientCdpClient {
     @Override
     public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
       failPending(
-          new IllegalStateException(
+          new InternalErrorException(
+              SystemErrorCode.ILLEGAL_STATE,
               "CDP connection closed by peer: "
                   + statusCode
                   + (reason.isEmpty() ? "" : " " + reason)));
@@ -211,7 +225,9 @@ final class WsTransientCdpClient implements TransientCdpClient {
     @Override
     public void onError(WebSocket webSocket, Throwable error) {
       failPending(
-          error instanceof RuntimeException runtime ? runtime : new IllegalStateException(error));
+          error instanceof RuntimeException runtime
+              ? runtime
+              : new InternalErrorException(SystemErrorCode.ILLEGAL_STATE, error));
     }
 
     private void failPending(Throwable error) {

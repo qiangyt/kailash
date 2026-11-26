@@ -5,6 +5,7 @@
 package com.wxcount.kailash.engine.auth.external;
 
 import com.sun.net.httpserver.HttpServer;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.auth.AuthProperties;
 import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory.DirectorySnapshot;
 import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory.DirectoryUser;
@@ -228,11 +229,11 @@ class RemoteUserDirectoryTest {
 
   @Test
   @DisplayName(
-      "invalid iam-base-url URL -> construction-time fail-fast (IllegalStateException with the"
+      "invalid iam-base-url URL -> construction-time fail-fast (InternalErrorException with the"
           + " key name -- not deferred to the first request)")
   void malformedBaseUrl_failsFastAtConstruction() {
     assertThrows(
-        IllegalStateException.class,
+        InternalErrorException.class,
         () -> directory(propsFor("not a url ://"), new MutableClock()),
         "a broken URL must be rejected at construction (aligned with the JwksVerifier jwks-url validation precedent)");
   }
@@ -242,9 +243,9 @@ class RemoteUserDirectoryTest {
       "iam-base-url without a scheme (localhost:28080, which URI.create accepts) ->"
           + " construction-time fail-fast; the http:// prefix control passes")
   void schemeLessBaseUrl_failsFastAtConstruction() {
-    IllegalStateException ex =
+    InternalErrorException ex =
         assertThrows(
-            IllegalStateException.class,
+            InternalErrorException.class,
             () -> directory(propsFor("localhost:28080"), new MutableClock()),
             "the missing-http:// typo shape (scheme=localhost is not a known protocol) must be"
                 + " intercepted at construction -- not deferred to runtime"

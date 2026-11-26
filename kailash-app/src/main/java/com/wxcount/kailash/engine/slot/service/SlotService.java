@@ -4,8 +4,10 @@
  */
 package com.wxcount.kailash.engine.slot.service;
 
+import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.ConflictException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.common.misc.NanoIdGenerator;
@@ -14,7 +16,6 @@ import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
-import com.wxcount.kailash.engine.config.SlotDriverRegistry;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.AffinityService;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
@@ -32,6 +33,7 @@ import com.wxcount.kailash.sdk.audit.TriggerSource;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.driver.SlotDriver;
+import com.wxcount.kailash.sdk.driver.SlotDrivers;
 import com.wxcount.kailash.sdk.dto.AcquireRequest;
 import com.wxcount.kailash.sdk.dto.ProbeResult;
 import com.wxcount.kailash.sdk.dto.ProvisionRequest;
@@ -47,6 +49,7 @@ import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.VersionMatcher;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import com.wxcount.kailash.sdk.spi.SnapshotStoreException;
+import com.wxcount.kailash.sdk.spi.SpecModule;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
@@ -64,9 +67,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
 
 @Service
 @Slf4j
@@ -74,20 +75,14 @@ import tools.jackson.databind.node.ObjectNode;
 @SuppressWarnings({"PMD.CouplingBetweenObjects", "PMD.ExcessivePublicCount"})
 public class SlotService {
 
-  private static final String OP_ACQUIRE = "ACQUIRE";
+  private final SpecModuleRegistry specModules;
 
-  private static final String OP_PROVISION = "PROVISION";
+  private static final Set<SlotStatus> RECONCILE_FAILED_ELIGIBLE =
+      EnumSet.of(SlotStatus.ALLOCATED, SlotStatus.PROVISIONED);
 
-  private static final String OP_DEPROVISION = "DEPROVISION";
-
-  private static final String OP_SNAPSHOT = "SNAPSHOT";
-
-  private static final String OP_RESTORE = "RESTORE";
-
-  private final SlotDriverRegistry registry;
   private final SlotRepository slotRepository;
   private final SnapshotRepository snapshotRepository;
-  private final SnapshotStore snapshotStore;
+  private final ObjectProvider<SnapshotStore> snapshotStoreProvider;
   private final CategoryEnablement enablement;
   private final SlotTimeoutProperties timeoutProperties;
   private final InstanceService instanceService;
@@ -99,14 +94,14 @@ public class SlotService {
   private final AgentOperationService agentOperationService;
   private final InstanceRepository instanceRepository;
   private final AffinityService affinityService;
+  private final SlotDriverResolver driverResolver;
 
   @SuppressWarnings("PMD.ExcessiveParameterList")
   public SlotService(
-      SlotDriverRegistry registry,
       SpecModuleRegistry specModules,
       SlotRepository slotRepository,
       SnapshotRepository snapshotRepository,
-      SnapshotStore snapshotStore,
+      ObjectProvider<SnapshotStore> snapshotStoreProvider,
       CategoryEnablement enablement,
       SlotTimeoutProperties timeoutProperties,
       InstanceService instanceService,
@@ -116,11 +111,12 @@ public class SlotService {
       AgentOperationService agentOperationService,
       ObjectProvider<RelayLifecycle> relayLifecycleProvider,
       SnapshotQuotaGuard snapshotQuotaGuard,
-      AffinityService affinityService) {
-    this.registry = registry;
+      AffinityService affinityService,
+      SlotDriverResolver driverResolver) {
+    this.specModules = specModules;
     this.slotRepository = slotRepository;
     this.snapshotRepository = snapshotRepository;
-    this.snapshotStore = snapshotStore;
+    this.snapshotStoreProvider = snapshotStoreProvider;
     this.enablement = enablement;
     this.timeoutProperties = timeoutProperties;
     this.instanceService = instanceService;
@@ -131,6 +127,7 @@ public class SlotService {
     this.snapshotQuotaGuard = snapshotQuotaGuard;
     this.affinityService = affinityService;
     this.instanceRepository = instanceRepository;
+    this.driverResolver = driverResolver;
     this.assembler = new SlotRequestAssembler(specModules, instanceRepository, instanceService);
   }
 
@@ -160,23 +157,20 @@ public class SlotService {
 
     String category = spec.category();
     validateTimeout(spec);
-    SlotDriver driver = registry.get(category);
-    validateVersion(spec, category, driver);
+    requireKnownCategory(
+        category);
+    validateVersion(spec, category);
     checkTotalCapacity(category);
 
-    PlacedInstance placed = null;
-    if (driver.requiresInstances()) {
-      String groupUsername =
-          spec.requestedCredentials() == null ? null : spec.requestedCredentials().username();
-      placed =
-          instanceService.selectAndLock(
-              category, spec.version(), groupUsername, snapshotAffinity, identity);
-    } else {
-      checkEnabled(category);
-    }
+    checkEnabled(category);
+    String groupUsername =
+        spec.requestedCredentials() == null ? null : spec.requestedCredentials().username();
+    PlacedInstance placed =
+        instanceService.selectAndLock(
+            category, spec.version(), groupUsername, snapshotAffinity, identity);
 
     SlotCredentials requested = spec.requestedCredentials();
-    SlotCredentials instanceAdmin = placed == null ? null : placed.entity().getAdminCredentials();
+    SlotCredentials instanceAdmin = placed.entity().getAdminCredentials();
     if (requested != null
         && requested.username() != null
         && instanceAdmin != null
@@ -185,11 +179,11 @@ public class SlotService {
           KailashErrorCode.INVALID_ARGUMENT,
           "requestedCredentials.username is reserved (instance admin account)");
     }
-    SlotEntity slot = assembleSlot(spec, placed, driver, owner, identity);
+    SlotEntity slot = assembleSlot(spec, placed, owner, identity);
     slot.setStatus(SlotStatus.ALLOCATING);
     slot.setStateChangedAt(Instant.now());
     slotRepository.save(slot);
-    if (placed != null && placed.providerFallback() && !identity.platform()) {
+    if (placed.providerFallback() && !identity.platform()) {
 
       auditService.record(
           AuditEventRecord.builder()
@@ -218,22 +212,7 @@ public class SlotService {
   }
 
   public AcquireResult driverAcquire(SlotEntity slot, String snapshotRef) {
-    InstanceOrigin origin = originOf(slot);
-    if (origin != null && origin.isAgent()) {
-      ObjectNode payload = agentPayload(slot);
-      if (snapshotRef != null) {
-        payload.put("snapshotRef", snapshotRef);
-      }
-      String resultJson = dispatchToAgent(OP_ACQUIRE, slot, origin, payload);
-      AcquireResult out = agentJson(resultJson, AcquireResult.class);
-
-      slot.setCredentials(out.credentials());
-      slot.setResourceName(out.resourceName());
-      slot.setChannelPrefix(out.channelPrefix());
-      assembler.applyEndpoints(slot, out);
-      return out;
-    }
-    SlotDriver driver = registry.get(slot.getCategory());
+    SlotDriver driver = driverResolver.resolve(slot);
 
     SeedPayload payload = assembler.payloadOf(slot.getSpec());
     ShellRequest shellReq = assembler.shellRequestOf(slot);
@@ -252,7 +231,7 @@ public class SlotService {
     slot.setChannelPrefix(out.channelPrefix());
     assembler.applyEndpoints(slot, out);
 
-    if (snapshotRef == null && payload != null) {
+    if (snapshotRef == null && payload != null && !driver.performsInlineSeedProvision()) {
       log.info(
           "[slot-service] driver provision slotId={}, category={}, resource={}, identity=slot",
           slot.getSlotId(),
@@ -279,6 +258,8 @@ public class SlotService {
     slot.setStatus(seeded ? SlotStatus.PROVISIONED : SlotStatus.ALLOCATED);
     slot.setPrevStatus(null);
     slot.setStateChangedAt(Instant.now());
+
+    slot.setResourceGeneration(slot.getResourceGeneration() + 1);
     slotRepository.save(slot);
 
     auditService.record(
@@ -336,8 +317,19 @@ public class SlotService {
     }
   }
 
-  private void validateVersion(SlotSpec spec, String category, SlotDriver driver) {
-    List<String> supported = driver.supportedVersions();
+  private void requireKnownCategory(String category) {
+    if (specModules.byCategory(category).isEmpty()) {
+      throw new BadRequestException(
+          SlotErrorCode.UNKNOWN_CATEGORY, "unknown category: " + category);
+    }
+  }
+
+  private void validateVersion(SlotSpec spec, String category) {
+    Optional<List<String>> supportedOpt = instanceService.supportedVersionsOf(category);
+    if (supportedOpt.isEmpty()) {
+      return;
+    }
+    List<String> supported = supportedOpt.get();
     if (supported.isEmpty()) {
       if (spec.version() != null) {
         throw new BadRequestException(
@@ -380,11 +372,7 @@ public class SlotService {
   }
 
   private SlotEntity assembleSlot(
-      SlotSpec spec,
-      PlacedInstance placed,
-      SlotDriver driver,
-      String owner,
-      PlacementIdentity identity) {
+      SlotSpec spec, PlacedInstance placed, String owner, PlacementIdentity identity) {
     String slotId = NanoIdGenerator.next("slot-");
     SlotEntity slot = new SlotEntity();
     slot.setSlotId(slotId);
@@ -408,9 +396,14 @@ public class SlotService {
     if (placed != null) {
       slot.setInstanceName(placed.entity().getName());
 
-      OptionalInt slotPos = driver.pickResourceSlot(placed.existingResourceNames());
-      if (slotPos.isPresent()) {
-        slot.setResourceName(String.valueOf(slotPos.getAsInt()));
+      int slotCount =
+          specModules.byCategory(spec.category()).map(SpecModule::resourceSlotCount).orElse(0);
+      if (slotCount > 0) {
+        OptionalInt slotPos =
+            SlotDrivers.pickResourceSlot(placed.existingResourceNames(), slotCount);
+        if (slotPos.isPresent()) {
+          slot.setResourceName(String.valueOf(slotPos.getAsInt()));
+        }
       }
     }
     return slot;
@@ -438,27 +431,18 @@ public class SlotService {
   }
 
   public void driverProvision(SlotEntity slot, SeedSpec seed) {
-    InstanceOrigin origin = originOf(slot);
-    if (origin != null && origin.isAgent()) {
-      if (seed == null) {
-        return;
-      }
-      ObjectNode payload = agentPayloadWithSlotSecrets(slot);
-      payload.set("seed", polymorphicTree(seed, SeedSpec.class));
-      dispatchToAgent(OP_PROVISION, slot, origin, payload);
-      return;
-    }
 
     SeedPayload payload = assembler.payloadOf(slot, seed);
     if (payload == null) {
       return;
     }
+    SlotDriver driver = driverResolver.resolve(slot);
     log.info(
         "[slot-service] driver provision slotId={}, category={}, resource={}, identity=slot",
         slot.getSlotId(),
         slot.getCategory(),
         slot.getResourceName());
-    registry.get(slot.getCategory()).provision(assembler.seedRequestOf(slot), payload);
+    driver.provision(assembler.seedRequestOf(slot), payload);
   }
 
   public void finalizeProvision(String slotId, SeedSpec seed, long startMillis) {
@@ -508,6 +492,27 @@ public class SlotService {
             .build());
   }
 
+  public boolean markMissingResourceFailed(String slotId) {
+    long startMillis = System.currentTimeMillis();
+    boolean updated =
+        slotRepository.markFailedIfStatusIn(slotId, RECONCILE_FAILED_ELIGIBLE, Instant.now()) > 0;
+    if (updated) {
+      log.warn(
+          "[slot-service] reconcile marked slot {} FAILED (resource missing on the instance,"
+              + " reported by driver reconcile)",
+          slotId);
+      slotRepository
+          .findById(slotId)
+          .ifPresent(row -> auditService.record(reconcileFailedAudit(row, startMillis)));
+      return true;
+    }
+    log.debug(
+        "[slot-service] reconcile skipped FAILED marking for slot {} (row vanished or status"
+            + " changed concurrently)",
+        slotId);
+    return false;
+  }
+
   public void claimRelease(SlotEntity slot) {
     checkEnabled(slot.getCategory());
     logIfFailedRelease(slot);
@@ -527,12 +532,23 @@ public class SlotService {
   }
 
   public void driverDeprovision(SlotEntity slot) {
-    InstanceOrigin origin = originOf(slot);
-    if (origin != null && origin.isAgent()) {
-      dispatchToAgent(OP_DEPROVISION, slot, origin, agentPayload(slot));
-      return;
+    driverResolver.resolve(slot).deprovision(assembler.shellRequestOf(slot));
+  }
+
+  public void guardDeprovision(SlotEntity slot) {
+    long generation = slot.getResourceGeneration();
+    if (slotRepository.guardResourceGeneration(slot.getSlotId(), generation) == 0) {
+      log.warn(
+          "[slot-service] refuse stale deprovision: slotId={}, expectedGeneration={}",
+          slot.getSlotId(),
+          generation);
+      throw new NotFoundException(
+          SlotErrorCode.SLOT_NOT_FOUND,
+          "slot "
+              + slot.getSlotId()
+              + " vanished or resource generation changed; refuse stale deprovision at generation "
+              + generation);
     }
-    registry.get(slot.getCategory()).deprovision(assembler.shellRequestOf(slot));
   }
 
   public void revertRelease(
@@ -592,40 +608,29 @@ public class SlotService {
 
   public void deleteSnapshot(SnapshotEntity snap) {
     snapshotRepository.deleteById(snap.getSnapshotId());
-    if (snap.getSnapshotRef() != null) {
-      deleteSnapshotPayloadsAfterCommit(List.of(snap.getSnapshotRef()));
+    if (snap.getAgentId() != null) {
+      pushAgentSnapshotRefsAfterCommit(snap.getAgentId());
     }
   }
 
-  private void deleteSnapshotPayloadsAfterCommit(List<String> refs) {
-    if (refs.isEmpty()) {
-      return;
-    }
+  private void pushAgentSnapshotRefsAfterCommit(String agentId) {
     if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-
-      log.warn("[snapshot-payload] no tx active, deleting payloads immediately: {}", refs);
-      refs.forEach(this::deletePayloadQuietly);
+      log.warn(
+          "[slot-service] no tx active, pushing agent snapshot refs immediately, agentId={}",
+          agentId);
+      agentOperationService.pushSnapshotRefs(agentId);
       return;
     }
     TransactionSynchronizationManager.registerSynchronization(
         new TransactionSynchronization() {
           @Override
           public void afterCommit() {
-            refs.forEach(SlotService.this::deletePayloadQuietly);
+            log.debug(
+                "[slot-service] snapshot delete committed, pushing agent refs list, agentId={}",
+                agentId);
+            agentOperationService.pushSnapshotRefs(agentId);
           }
         });
-  }
-
-  private void deletePayloadQuietly(String ref) {
-    try {
-      snapshotStore.delete(ref);
-    } catch (SnapshotStoreException e) {
-
-      log.error(
-          "[snapshot-payload] delete failed (orphan file left, startup reconcile will clean): ref={}",
-          ref,
-          e);
-    }
   }
 
   private void recordReleaseSuccess(
@@ -652,7 +657,8 @@ public class SlotService {
   private SlotEntity requireStatus(String slotId, SlotStatus expected, String phase) {
     SlotEntity slot = lockSlotOrThrow(slotId);
     if (slot.getStatus() != expected) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot "
               + slotId
               + " expected "
@@ -729,25 +735,8 @@ public class SlotService {
   }
 
   public SnapshotOutcome driverSnapshot(SlotEntity slot) {
-    InstanceOrigin origin = originOf(slot);
-    if (origin != null && origin.isAgent()) {
-      String resultJson = dispatchToAgent(OP_SNAPSHOT, slot, origin, agentPayload(slot));
-      JsonNode result = KailashMetaJson.mapper().readTree(resultJson);
-      JsonNode ref = result.get("snapshotRef");
-      if (ref == null || !ref.isString()) {
-
-        throw new IllegalStateException(
-            "agent SNAPSHOT result missing string snapshotRef, slotId=" + slot.getSlotId());
-      }
-
-      JsonNode sizeBytes = result.get("sizeBytes");
-      log.info(
-          "[DEBUG-size] driverSnapshot resultJson={}, sizeBytes node={}", resultJson, sizeBytes);
-      return new SnapshotOutcome(
-          ref.asString(), sizeBytes != null && sizeBytes.isNumber() ? sizeBytes.longValue() : null);
-    }
-    return new SnapshotOutcome(
-        registry.get(slot.getCategory()).snapshot(assembler.shellRequestOf(slot)), null);
+    String ref = driverResolver.resolve(slot).snapshot(assembler.shellRequestOf(slot));
+    return new SnapshotOutcome(ref, agentOperationService.snapshotSizeBytes(slot.getSlotId(), ref));
   }
 
   public record SnapshotOutcome(String ref, Long sizeBytes) {}
@@ -762,7 +751,8 @@ public class SlotService {
             .findById(snapId)
             .orElseThrow(
                 () ->
-                    new IllegalStateException(
+                    new InternalErrorException(
+                        SystemErrorCode.ILLEGAL_STATE,
                         "PENDING snapshot row missing at finalize (manually deleted from DB?): "
                             + snapId));
     snap.setSnapshotRef(ref);
@@ -771,9 +761,11 @@ public class SlotService {
     if (agentSizeBytes != null) {
 
       snap.setSizeBytes(agentSizeBytes);
-    } else {
+    } else if (snapshotStoreProvider.getIfAvailable() != null) {
+
       try {
-        snap.setSizeBytes(snapshotStore.size(ref));
+        snap.setSizeBytes(
+            snapshotStoreProvider.getIfAvailable().size(ref));
       } catch (SnapshotStoreException e) {
 
         log.warn(
@@ -824,87 +816,20 @@ public class SlotService {
   }
 
   public void driverRestore(SlotEntity slot, String ref) {
-    InstanceOrigin origin = originOf(slot);
-    if (origin != null && origin.isAgent()) {
-      ObjectNode payload = agentPayloadWithSlotSecrets(slot);
-      payload.put("snapshotRef", ref);
-      dispatchToAgent(OP_RESTORE, slot, origin, payload);
-      return;
-    }
-    SlotDriver driver = registry.get(slot.getCategory());
+    SlotDriver driver = driverResolver.resolve(slot);
 
     driver.restoreSameNamespace(assembler.shellRequestOf(slot), ref);
     driver.restoreSameNamespace(assembler.seedRequestOf(slot), ref);
   }
 
-  private InstanceOrigin originOf(SlotEntity slot) {
-    return instanceService.findOrigin(slot.getCategory(), slot.getInstanceName()).orElse(null);
-  }
-
   public String agentIdOf(SlotEntity slot) {
-    InstanceOrigin origin = originOf(slot);
-    return origin != null && origin.isAgent() ? origin.agentId() : null;
-  }
-
-  private ObjectNode agentPayload(SlotEntity slot) {
-    ObjectMapper mapper = KailashMetaJson.mapper();
-    ObjectNode payload = mapper.createObjectNode();
-    payload.put("category", slot.getCategory());
-    if (slot.getSpec() != null) {
-      payload.set("spec", polymorphicTree(slot.getSpec(), SlotSpec.class));
+    if (slot.getInstanceName() == null) {
+      return null;
     }
-    payload.put("resourceName", slot.getResourceName());
-    if (slot.getCredentials() != null) {
-      payload.put("slotUsername", slot.getCredentials().username());
-    }
-    return payload;
-  }
-
-  private ObjectNode agentPayloadWithSlotSecrets(SlotEntity slot) {
-    ObjectNode payload = agentPayload(slot);
-    SlotCredentials credentials = slot.getCredentials();
-    if (credentials != null) {
-      if (credentials.password() != null) {
-        payload.put("slotPassword", credentials.password());
-      } else if (credentials.token() != null) {
-        payload.put("slotToken", credentials.token());
-      }
-    }
-    return payload;
-  }
-
-  private String dispatchToAgent(
-      String op, SlotEntity slot, InstanceOrigin origin, ObjectNode payload) {
-    if (origin.agentId() == null || origin.agentId().isBlank()) {
-      throw new IllegalStateException(
-          "AGENT instance "
-              + slot.getCategory()
-              + "/"
-              + slot.getInstanceName()
-              + " has no agentId (row corruption or manual edit); cannot dispatch "
-              + op
-              + " for slot "
-              + slot.getSlotId());
-    }
-    String payloadJson = KailashMetaJson.mapper().writeValueAsString(payload);
-    log.info(
-        "[slot-service] dispatch to agent op={}, slotId={}, category={}, instance={}, agentId={}",
-        op,
-        slot.getSlotId(),
-        slot.getCategory(),
-        slot.getInstanceName(),
-        origin.agentId());
-    return agentOperationService.executeAndAwait(
-        op, slot.getSlotId(), origin.agentId(), slot.getInstanceName(), payloadJson);
-  }
-
-  private <T> T agentJson(String resultJson, Class<T> type) {
-    return KailashMetaJson.mapper().readValue(resultJson, type);
-  }
-
-  private <T> JsonNode polymorphicTree(T value, Class<T> declaredType) {
-    ObjectMapper mapper = KailashMetaJson.mapper();
-    return mapper.readTree(mapper.writerFor(declaredType).writeValueAsString(value));
+    return instanceService
+        .findOrigin(slot.getCategory(), slot.getInstanceName())
+        .map(InstanceOrigin::agentId)
+        .orElse(null);
   }
 
   public void finalizeRestore(String slotId, String snapshotId, long startMillis) {
@@ -914,7 +839,8 @@ public class SlotService {
             .findById(snapshotId)
             .orElseThrow(
                 () ->
-                    new IllegalStateException(
+                    new InternalErrorException(
+                        SystemErrorCode.ILLEGAL_STATE,
                         "snapshot row vanished during restore (manually deleted from DB?): "
                             + snapshotId));
     reinstatePrevStatus(slot);
@@ -962,19 +888,19 @@ public class SlotService {
 
   public ProbeResult.HealthProbe probeHealth(SlotEntity slot) {
     checkEnabled(slot.getCategory());
-    return registry.get(slot.getCategory()).probeHealth(toSlot(slot));
+    return driverResolver.resolve(slot).probeHealth(toSlot(slot));
   }
 
   public ProbeResult.LogsProbe probeLogs(SlotEntity slot, int page, int size, String query) {
     checkEnabled(slot.getCategory());
-    return registry
-        .get(slot.getCategory())
+    return driverResolver
+        .resolve(slot)
         .probeLogs(assembler.shellRequestOf(slot), page, size, query);
   }
 
   public ProbeResult.StatsProbe probeStats(SlotEntity slot) {
     checkEnabled(slot.getCategory());
-    return registry.get(slot.getCategory()).probeStats(toSlot(slot));
+    return driverResolver.resolve(slot).probeStats(toSlot(slot));
   }
 
   public Optional<SlotEntity> findSlot(String slotId) {
@@ -1001,10 +927,6 @@ public class SlotService {
     return snapshotRepository
         .findById(snapshotId)
         .orElseThrow(() -> new NotFoundException(SlotErrorCode.SNAPSHOT_NOT_FOUND));
-  }
-
-  public List<String> findCompletedSnapshotRefsByAgent(String agentId) {
-    return snapshotRepository.findRefsByAgentId(agentId);
   }
 
   public SlotEntity lockSlotOrThrow(String slotId) {
@@ -1039,6 +961,10 @@ public class SlotService {
 
   public List<SlotEntity> listExpiredSlots() {
     return slotRepository.findByExpiresAtLessThanOrderByExpiresAtAsc(Instant.now());
+  }
+
+  public List<SlotEntity> listSlotsForReconcile(String category, String instanceName) {
+    return slotRepository.findByCategoryAndInstanceName(category, instanceName);
   }
 
   public List<SlotEntity> listStuckTransitional(Duration threshold) {
@@ -1109,6 +1035,27 @@ public class SlotService {
     return KailashMetaJson.mapper().writeValueAsString(detail);
   }
 
+  private AuditEventRecord reconcileFailedAudit(SlotEntity row, long startMillis) {
+    return auditRecord(
+            AuditEventType.PROVISION,
+            AuditEventRecord.OUTCOME_FAILURE,
+            row,
+            TriggerSource.SWEEPER,
+            startMillis)
+        .failureReason("resource missing on the instance, reported by driver reconcile")
+        .detailJson(reconcileFailedDetailJson())
+        .build();
+  }
+
+  @SuppressWarnings("PMD.UseConcurrentHashMap")
+  private String reconcileFailedDetailJson() {
+    Map<String, Object> detail = new LinkedHashMap<>();
+    detail.put("source", "route-reconcile");
+    detail.put("reason", "missing resource");
+    detail.put("resultingStatus", SlotStatus.FAILED.name());
+    return KailashMetaJson.mapper().writeValueAsString(detail);
+  }
+
   @SuppressWarnings("PMD.UseConcurrentHashMap")
   private String releaseDetailJson(SlotEntity slot, boolean forceDrop) {
     Map<String, Object> detail = new LinkedHashMap<>();
@@ -1126,5 +1073,9 @@ public class SlotService {
 
   public Slot toSlot(SlotEntity entity) {
     return assembler.toSlot(entity);
+  }
+
+  public SlotDriver resolveInstanceDriver(String category, String instanceName) {
+    return driverResolver.resolve(category, instanceName);
   }
 }

@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.cdprelay.core;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.relay.CdpFrame;
 import com.wxcount.kailash.sdk.relay.CdpRelayHooks;
 import com.wxcount.kailash.sdk.relay.CommandDecision;
@@ -161,7 +163,9 @@ public final class RewritePipeline {
 
   private JsonNode rewrittenCommand(CdpFrame frame, CommandDecision decision) {
     if (!(frame.raw() instanceof ObjectNode object)) {
-      throw new IllegalArgumentException("CDP command frame must be a JSON object: " + frame.raw());
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT,
+          "CDP command frame must be a JSON object: " + frame.raw());
     }
     ObjectNode rewritten = object.deepCopy();
     rewritten.set("params", decision.rewrittenParams().deepCopy());
@@ -170,7 +174,8 @@ public final class RewritePipeline {
 
   private JsonNode rewrittenEvent(JsonNode frame, EventDecision decision) {
     if (!(frame instanceof ObjectNode object)) {
-      throw new IllegalArgumentException("CDP event frame must be a JSON object: " + frame);
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT, "CDP event frame must be a JSON object: " + frame);
     }
     ObjectNode rewritten = object.deepCopy();
     rewritten.set("params", decision.rewrittenParams().deepCopy());

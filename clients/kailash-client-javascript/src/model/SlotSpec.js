@@ -9,7 +9,9 @@ import MinioSlotSpec from './MinioSlotSpec';
 import MysqlSlotSpec from './MysqlSlotSpec';
 import PgSlotSpec from './PgSlotSpec';
 import RabbitmqSlotSpec from './RabbitmqSlotSpec';
-import RedisSeedSpec from './RedisSeedSpec';
+import RedisNsSlotSpec from './RedisNsSlotSpec';
+import RedisPinnedSeedSpec from './RedisPinnedSeedSpec';
+import RedisPinnedSlotSpec from './RedisPinnedSlotSpec';
 import RedisSlotSpec from './RedisSlotSpec';
 import SlotCredentials from './SlotCredentials';
 
@@ -98,8 +100,24 @@ class SlotSpec {
                     } catch(err) {
                         throw new Error("Failed to construct RedisSlotSpec using discriminator value 'redis': " + err);
                     }
+                case 'redis-ns':
+                    try {
+                        RedisNsSlotSpec.validateJSON(instance);
+                        this.actualInstance = RedisNsSlotSpec.constructFromObject(instance);
+                        return;
+                    } catch(err) {
+                        throw new Error("Failed to construct RedisNsSlotSpec using discriminator value 'redis-ns': " + err);
+                    }
+                case 'redis-pinned':
+                    try {
+                        RedisPinnedSlotSpec.validateJSON(instance);
+                        this.actualInstance = RedisPinnedSlotSpec.constructFromObject(instance);
+                        return;
+                    } catch(err) {
+                        throw new Error("Failed to construct RedisPinnedSlotSpec using discriminator value 'redis-pinned': " + err);
+                    }
                 default:
-                    throw new Error("Unrecognized discriminator value '" + discriminatorValue + "' constructing `SlotSpec`. Expected one of: chrome, demo, elasticsearch, hatchet, minio, mysql, postgresql, rabbitmq, redis.");
+                    throw new Error("Unrecognized discriminator value '" + discriminatorValue + "' constructing `SlotSpec`. Expected one of: chrome, demo, elasticsearch, hatchet, minio, mysql, postgresql, rabbitmq, redis, redis-ns, redis-pinned.");
             }
         }
 
@@ -238,11 +256,41 @@ class SlotSpec {
             errorMessages.push("Failed to construct RedisSlotSpec: " + err)
         }
 
+        try {
+            if (instance instanceof RedisNsSlotSpec) {
+                this.actualInstance = instance;
+            } else {
+
+                RedisNsSlotSpec.validateJSON(instance);
+
+                this.actualInstance = RedisNsSlotSpec.constructFromObject(instance);
+            }
+            match++;
+        } catch(err) {
+
+            errorMessages.push("Failed to construct RedisNsSlotSpec: " + err)
+        }
+
+        try {
+            if (instance instanceof RedisPinnedSlotSpec) {
+                this.actualInstance = instance;
+            } else {
+
+                RedisPinnedSlotSpec.validateJSON(instance);
+
+                this.actualInstance = RedisPinnedSlotSpec.constructFromObject(instance);
+            }
+            match++;
+        } catch(err) {
+
+            errorMessages.push("Failed to construct RedisPinnedSlotSpec: " + err)
+        }
+
         if (match > 1) {
-            throw new Error("Multiple matches found constructing `SlotSpec` with oneOf schemas ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisSlotSpec. Input: " + JSON.stringify(instance));
+            throw new Error("Multiple matches found constructing `SlotSpec` with oneOf schemas ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisNsSlotSpec, RedisPinnedSlotSpec, RedisSlotSpec. Input: " + JSON.stringify(instance));
         } else if (match === 0) {
             this.actualInstance = null;
-            throw new Error("No match found constructing `SlotSpec` with oneOf schemas ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisSlotSpec. Details: " +
+            throw new Error("No match found constructing `SlotSpec` with oneOf schemas ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisNsSlotSpec, RedisPinnedSlotSpec, RedisSlotSpec. Details: " +
                             errorMessages.join(", "));
         } else {
 
@@ -306,6 +354,6 @@ SlotSpec.prototype['schemaSuffix'] = undefined;
 
 SlotSpec.prototype['vhostName'] = undefined;
 
-SlotSpec.OneOf = ["ChromeSlotSpec", "DemoSlotSpec", "EsSlotSpec", "HatchetSlotSpec", "MinioSlotSpec", "MysqlSlotSpec", "PgSlotSpec", "RabbitmqSlotSpec", "RedisSlotSpec"];
+SlotSpec.OneOf = ["ChromeSlotSpec", "DemoSlotSpec", "EsSlotSpec", "HatchetSlotSpec", "MinioSlotSpec", "MysqlSlotSpec", "PgSlotSpec", "RabbitmqSlotSpec", "RedisNsSlotSpec", "RedisPinnedSlotSpec", "RedisSlotSpec"];
 
 export default SlotSpec;

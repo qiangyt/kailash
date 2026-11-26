@@ -9,13 +9,13 @@ import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
-import com.wxcount.kailash.engine.config.SlotDriverRegistry;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
+import com.wxcount.kailash.engine.slot.SnapshotStoreProviders;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
 import com.wxcount.kailash.engine.slot.repository.LoopbackRepositories;
@@ -29,7 +29,6 @@ import com.wxcount.kailash.sdk.dto.AcquireRequest;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.error.KailashErrorCode;
-import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -53,7 +52,7 @@ class SlotServiceVersionTest {
 
   private static final String OWNER_ID = "u1";
 
-  private SlotDriverRegistry registry;
+  private InstanceService instances;
   private SlotRepository slotStore;
   private SlotDriver driver;
   private SlotService service;
@@ -74,39 +73,44 @@ class SlotServiceVersionTest {
   void setUp() {
 
     AuthContext.set("7", "it-runner", UserRole.USER);
-    registry = mock(SlotDriverRegistry.class);
+    instances = mock(InstanceService.class);
+    when(instances.selectAndLock(any(), any(), any(), any(), any()))
+        .thenReturn(ServiceTestStubs.placedOn("engine-test", "it-instance"));
+    when(instances.findInstance("engine-test", "it-instance"))
+        .thenReturn(
+            java.util.Optional.of(ServiceTestStubs.instanceRow("engine-test", "it-instance")));
+    when(instances.supportedVersionsOf("engine-test")).thenReturn(java.util.Optional.of(List.of()));
     slotStore = LoopbackRepositories.slotRepository();
     driver = mock(SlotDriver.class);
     when(driver.categoryId()).thenReturn("engine-test");
     when(driver.acquire(any(ShellRequest.class)))
         .thenAnswer(
             inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
-    when(registry.get("engine-test")).thenReturn(driver);
     service =
         new SlotService(
-            registry,
             engineTestSpecModules(),
             slotStore,
             LoopbackRepositories.snapshotRepository(),
-            mock(SnapshotStore.class),
+            SnapshotStoreProviders.empty(),
             new CategoryEnablement(
                 new MockEnvironment().withProperty("kailash.plugin.engine-test.enabled", "true"),
                 LoopbackRepositories.categoryEnablementRepository()),
             new SlotTimeoutProperties(),
-            mock(InstanceService.class),
+            instances,
             mock(InstanceRepository.class),
             new MockEnvironment(),
             mock(AuditService.class),
             mock(AgentOperationService.class),
             noRelay(),
             mock(SnapshotQuotaGuard.class),
-            StubPlacementInputs.affinityService());
+            StubPlacementInputs.affinityService(),
+            slot -> driver);
   }
 
   @Test
   @DisplayName("empty list + version null: passes, driver.acquire is called")
   void acquire_emptySupported_nullVersion_passes() {
-    when(driver.supportedVersions()).thenReturn(List.of());
+    when(instances.supportedVersionsOf("engine-test")).thenReturn(java.util.Optional.of(List.of()));
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
     spec.setTimeoutSeconds(600);
     spec.setVersion(null);
@@ -120,7 +124,7 @@ class SlotServiceVersionTest {
   @DisplayName(
       "empty list + version non-null: 400 INVALID_ARGUMENT \"does not support version selection\", driver.acquire not called")
   void acquire_emptySupported_nonNullVersion_throwsBadRequest() {
-    when(driver.supportedVersions()).thenReturn(List.of());
+    when(instances.supportedVersionsOf("engine-test")).thenReturn(java.util.Optional.of(List.of()));
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
     spec.setTimeoutSeconds(600);
     spec.setVersion("8");
@@ -141,7 +145,8 @@ class SlotServiceVersionTest {
   @Test
   @DisplayName("list exact match (8 against 8): passes, driver.acquire is called")
   void acquire_exactMatch_passes() {
-    when(driver.supportedVersions()).thenReturn(List.of("8"));
+    when(instances.supportedVersionsOf("engine-test"))
+        .thenReturn(java.util.Optional.of(List.of("8")));
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
     spec.setTimeoutSeconds(600);
     spec.setVersion("8");
@@ -154,7 +159,8 @@ class SlotServiceVersionTest {
   @Test
   @DisplayName("list N.* prefix match (9.* against 9.4.2): passes, driver.acquire is called")
   void acquire_wildcardMatch_passes() {
-    when(driver.supportedVersions()).thenReturn(List.of("9.*"));
+    when(instances.supportedVersionsOf("engine-test"))
+        .thenReturn(java.util.Optional.of(List.of("9.*")));
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
     spec.setTimeoutSeconds(600);
     spec.setVersion("9.4.2");
@@ -168,7 +174,8 @@ class SlotServiceVersionTest {
   @DisplayName(
       "non-empty list + version null (plugin default version): passes, driver.acquire is called")
   void acquire_nonEmptySupported_nullVersion_passes() {
-    when(driver.supportedVersions()).thenReturn(List.of("8.*", "9.*"));
+    when(instances.supportedVersionsOf("engine-test"))
+        .thenReturn(java.util.Optional.of(List.of("8.*", "9.*")));
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
     spec.setTimeoutSeconds(600);
     spec.setVersion(null);
@@ -182,7 +189,8 @@ class SlotServiceVersionTest {
   @DisplayName(
       "list mismatch: 400 INVALID_ARGUMENT, message contains the supported list and the received value, driver.acquire not called")
   void acquire_versionMismatch_throwsBadRequest() {
-    when(driver.supportedVersions()).thenReturn(List.of("8.*", "9.*"));
+    when(instances.supportedVersionsOf("engine-test"))
+        .thenReturn(java.util.Optional.of(List.of("8.*", "9.*")));
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
     spec.setTimeoutSeconds(600);
     spec.setVersion("5.7");

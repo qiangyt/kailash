@@ -16,12 +16,13 @@ git clone https://github.com/qiangyt/kailash.git
 cd kailash/e2e/stack
 ```
 
-`e2e/stack/` ships the whole stack as one Compose project: the kailash server,
-instances for every resource category (PostgreSQL, Elasticsearch, Redis,
-MinIO, Hatchet, MySQL 8.4 + 9.x, RabbitMQ, headless Chrome), the standalone
-CDP (Chrome DevTools Protocol) relay, the reverse tunnel server for chrome slots, and a one-shot
-`kailash-init` container that creates the local
-accounts, registers those instances and checks relay readiness.
+`e2e/stack/` ships the whole stack as one Compose project: the kailash
+control plane, a data-plane agent that owns the driver work for every resource
+category (PostgreSQL, Elasticsearch, Redis, MinIO, Hatchet, MySQL 8.4 + 9.x,
+RabbitMQ, headless Chrome), the standalone CDP (Chrome DevTools Protocol)
+relay, the reverse tunnel server for chrome slots, and a one-shot
+`kailash-init` container that creates the local accounts and gates readiness
+(the agent registers the instances).
 
 ## 2. Configure
 
@@ -45,14 +46,21 @@ REDIS_ADMIN_PASSWORD=<pick a password>
 HATCHET_ADMIN_PASSWORD=<pick a password>
 HATCHET_META_PG_PASSWORD=<pick a password>
 KAILASH_CDP_RELAY_AGENT_PASSWORD=<pick a password>
+KAILASH_PUBLIC_AGENT_PASSWORD=<pick a password>
 EOF
 ```
 
-In local mode, `kailash-init` creates the relay AGENT account and the relay
-logs in with the same credentials; you do not need to create a token yourself.
+`KAILASH_PUBLIC_AGENT_USERNAME` (default `kailash-public-agent`) identifies the
+stack agent's account — the `kailash-init-accounts` one-shot container seeds
+it and the agent logs in with it.
+
+In local mode, `kailash-init-accounts` also seeds the relay AGENT account and
+the relay logs in with the same credentials; you do not need to create a
+token yourself.
 
 Finally export the address consumers will dial — it has to be reachable both
-from your machine and from inside the stack's containers:
+from your machine and from inside the stack's containers (it lands in the
+endpoints the agent registers):
 
 ```bash
 export INFRA_HOST_ADDR=<an address both sides can reach, e.g. your LAN IP>
@@ -60,15 +68,28 @@ export INFRA_HOST_ADDR=<an address both sides can reach, e.g. your LAN IP>
 
 ## 3. Start the stack
 
+The render step bakes your exported address into the agent's instance
+inventory (the template stays generic), then compose starts everything.
+`runtime/` is gitignored and absent from a fresh clone, so create it before
+redirecting into it:
+
 ```bash
+mkdir -p runtime
+sed "s/\${INFRA_HOST_ADDR}/$INFRA_HOST_ADDR/g" agent/agent.yml \
+  > runtime/agent-runtime.yml
 docker compose --env-file .env --env-file .env.secrets --profile mysql up -d
 docker wait kailash-init
 ```
 
-`kailash-init` is a one-shot container: it seeds the client user, registers the
-instances and verifies readiness, then exits. **Exit code 0 means the stack is
-ready.** If `docker wait` prints anything else, `docker logs kailash-init`
-shows which instance failed.
+(Repository developers with the repo venv can run `venv/bin/python
+e2e/stack/up.py` from the repo root instead — it probes the address, renders,
+and starts in one step.)
+
+`kailash-init` is a one-shot container: it seeds the accounts (client user,
+relay AGENT, public agent AGENT) and verifies readiness — instance counts
+reaching what the agent declared, relay healthy — then exits. **Exit code 0
+means the stack is ready.** If `docker wait` prints anything else,
+`docker logs kailash-init` shows which step failed.
 
 ## 4. Acquire your first slot (Redis)
 

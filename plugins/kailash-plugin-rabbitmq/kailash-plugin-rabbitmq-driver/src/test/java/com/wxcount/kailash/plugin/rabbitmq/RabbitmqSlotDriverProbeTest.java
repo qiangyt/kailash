@@ -5,6 +5,8 @@
 package com.wxcount.kailash.plugin.rabbitmq;
 
 import com.rabbitmq.http.client.domain.QueueInfo;
+import com.wxcount.common.exception.BadRequestException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.plugin.rabbitmq.driver.RabbitmqAdmin;
 import com.wxcount.kailash.plugin.rabbitmq.driver.RabbitmqPluginProperties;
 import com.wxcount.kailash.plugin.rabbitmq.driver.RabbitmqSlotDriver;
@@ -18,6 +20,7 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
+import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import java.util.List;
@@ -51,16 +54,7 @@ class RabbitmqSlotDriverProbeTest {
 
   private static final InstanceDescriptor INSTANCE =
       new InstanceDescriptor(
-          INSTANCE_NAME,
-          "rabbitmq",
-          null,
-          "amqp://ut:5672",
-          "http://ut:15672",
-          true,
-          0L,
-          1,
-          "LOCAL",
-          null);
+          INSTANCE_NAME, "rabbitmq", null, "amqp://ut:5672", "http://ut:15672", true, 0L, 1, null);
 
   private RabbitmqAdmin admin;
   private InstanceCatalog catalog;
@@ -132,12 +126,45 @@ class RabbitmqSlotDriverProbeTest {
   }
 
   @Test
-  void probeStats_nullBoundInstance_throwsIllegalState() {
+  void probeHealth_instanceNotRegistered_propagatesBadRequest() {
+    when(catalog.require("rabbitmq", INSTANCE_NAME))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance rabbitmq/"
+                    + INSTANCE_NAME
+                    + " is not declared in this agent's"
+                    + " configuration"));
+
+    assertThatThrownBy(() -> driver.probeHealth(slotWithVhost()))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("not declared");
+    assertThat(adminFactoryCalls.get()).isZero();
+  }
+
+  @Test
+  void probeStats_instanceNotRegistered_propagatesBadRequest() {
+    when(catalog.require("rabbitmq", INSTANCE_NAME))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance rabbitmq/"
+                    + INSTANCE_NAME
+                    + " is not declared in this agent's"
+                    + " configuration"));
+
+    assertThatThrownBy(() -> driver.probeStats(slotWithVhost()))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("not declared");
+  }
+
+  @Test
+  void probeStats_nullBoundInstance_throwsInternalError() {
     Slot slot =
         new Slot(SLOT_ID, "rabbitmq", VHOST, null, null, SlotStatus.PROVISIONED, null, null, null);
 
     assertThatThrownBy(() -> driver.probeStats(slot))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining(SLOT_ID)
         .hasMessageContaining("has no bound instance");
   }
@@ -162,6 +189,26 @@ class RabbitmqSlotDriverProbeTest {
     InstanceHealth down = driver.probeInstanceHealth(INSTANCE_HANDLE);
     assertThat(down.up()).isFalse();
     assertThat(down.detail()).contains("connection refused");
+  }
+
+  @Test
+  void probeInstanceHealth_badRequest_propagates() {
+    RabbitmqSlotDriver broken =
+        new RabbitmqSlotDriver(
+            catalog,
+            new InMemoryCredentialGroupStore(),
+            new RabbitmqPluginProperties(),
+            new InMemorySnapshotStore(),
+            h -> {
+              throw new BadRequestException(
+                  KailashErrorCode.INVALID_ARGUMENT,
+                  "rabbitmq instance registration data corrupted");
+            },
+            mock(RabbitmqTopologyApplier.class));
+
+    assertThatThrownBy(() -> broken.probeInstanceHealth(INSTANCE_HANDLE))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("registration data corrupted");
   }
 
   private static Slot slotWithVhost() {

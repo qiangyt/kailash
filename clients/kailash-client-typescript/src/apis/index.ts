@@ -2,7 +2,6 @@ export * from './AuditControllerApi';
 export * from './AuthControllerApi';
 export * from './CategoryControllerApi';
 export * from './CdpDiscoveryControllerApi';
-export * from './HatchetAdminApi';
 export * from './InstanceControllerApi';
 export * from './ProbeControllerApi';
 export * from './SlotControllerApi';

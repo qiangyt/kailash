@@ -53,10 +53,12 @@ a half-configured external mode rather than accepting unverifiable tokens.
 ## ROOT, USER and AGENT
 
 There are three roles. AGENT is a machine account for a data-plane process —
-the standalone CDP relay or a BYOC (bring-your-own-compute — running the data plane on your own machines) `kailash-agent` (one account per agent
+the standalone CDP relay or a `kailash-agent` (one account per agent
 process, never shared: the instance ownership, operation claim isolation and
-heartbeat attribution all key on the username); it is not a third kind of human
-slot user.
+heartbeat attribution all key on the username). Agents run wherever the
+resources live — the same host as the engine (embedded), the LAN, or your own
+machines in a BYOC (bring-your-own-compute) deployment; AGENT is not a third
+kind of human slot user.
 
 | API area | USER | AGENT | ROOT |
 | --- | --- | --- | --- |
@@ -65,15 +67,15 @@ slot user.
 | Other read-only views: slot lists (own), `/api/users/me` | yes | — | yes |
 | Dataplane `authorize` | yes, subject to slot ownership | yes, subject to the same checks | yes |
 | Dataplane `alive` | — | yes | yes |
-| Dataplane agent register / heartbeat / operations:poll / result / snapshots | — | yes | yes |
+| Agent WS channel (`agent-ws` handshake / notify / reverse RPC) | — | yes | yes |
 | Login/logout and token self-management | yes | yes | yes |
 | User management: create / list / delete users, reset passwords | — | — | yes |
 | Category enable/disable (`POST /api/categories/{cat}/enable\|disable`) | — | — | yes |
-| Instance register / deregister (`PUT`/`DELETE /api/categories/{cat}/instances/{name}`) | — | — | yes |
 | hatchet admin tenant delete, audit search/stats | — | — | yes |
 
-In `local` mode the reference stack's `kailash-init` creates an AGENT with
-`POST /api/users` using `role=AGENT`. The relay uses that account's
+In `local` mode the reference stack's `kailash-init` creates the AGENT
+accounts with `POST /api/users` using `role=AGENT` — one for the standalone
+CDP relay, one for the stack's data-plane agent. Each uses its account's
 username/password at `POST /api/auth/login`, caches the Bearer token, and logs
 in again once after a 401 before retrying the original request. A fail-closed
 allowlist rejects every other `/api/*` path for AGENT; it cannot acquire slots,

@@ -2,7 +2,7 @@
 
 ---
 name: kailash-plugin-dev
-description: 编写或修改 kailash 插件（新增一种资源 category）——sdk+driver 两个 jar、SpecModule/SlotDriver 注册、19 方法两阶段 driver 契约（ShellRequest 管理员凭证 vs SeedRequest slot 凭证）、打包与 /plugins 加载（Kailash-Sdk-Version manifest、启动对账）、四级测试。新增 kailash category 或修改插件的 acquire/provision/snapshot/restore/probe 行为时使用。
+description: 编写或修改 kailash 插件（新增一种资源 category）——sdk+driver 两个 jar、SpecModule/SlotDriver 注册、21 方法两阶段 driver 契约（19 个抽象方法 + supportsAgent/reconcile 两个能力 default；ShellRequest 管理员凭证 vs SeedRequest slot 凭证）、打包与 /plugins 加载（Kailash-Sdk-Version manifest、启动对账）、四级测试。新增 kailash category 或修改插件的 acquire/provision/snapshot/restore/probe/reconcile 行为时使用。
 ---
 
 # kailash-plugin-dev
@@ -85,9 +85,11 @@ fail-fast 报 400，绝不静默忽略：
 永远到不了 driver）、`description()` / `usage()`——这两个喂给 `GET /api/categories/{cat}` 和
 `describe_category` MCP 工具，所以是写给消费方看的。
 
-## SlotDriver——契约（19 个方法，无默认值）
+## SlotDriver——契约（21 个方法，两个能力 default）
 
-每个方法都是抽象的；"这个 category 没有这一步"要用带注释的空方法体显式声明，绝不是静默继承的空操作。
+19 个抽象方法 + 恰好两个接口 default（`supportsAgent()`、`reconcile()`），两个都是能力声明——default
+是一个明确的回答（接受 / 拒绝），绝不是静默的空操作。抽象方法那边，"这个 category 没有这一步"要用带注释的
+空方法体显式声明，绝不是静默继承的空操作。
 
 身份与容量：
 
@@ -109,6 +111,23 @@ fail-fast 报 400，绝不静默忽略：
 - `probeInstanceHealth(InstanceHandle)`——实例级探测，供注册校验链和实例列表消费（Elasticsearch
   `GET _cluster/health`、PostgreSQL `SELECT 1`、redis `PING`，或普通端口用 sdk 助手
   `InstanceTcpProbe.probe(endpoint, 2000)`）。复用按实例缓存的连接——每次探测新建连接是连接泄露的成因。
+
+两个接口 default（能力声明——default = 明确回答，绝不静默成功）：
+
+- `supportsAgent()`——default `true`（"欢迎 BYOC 实例"，既有 driver 零改动）。仅当 slot 交付在 agent
+  申报的裸实例上真的跑不通时才覆写为 `false`（redis-pinned/redis-ns 就是——它们的交付依赖栈内 proxy
+  及其管理面）。该覆写如今只是声明性的：注册闸门不再读它（agent-only 拓扑下 `agent.register` 是唯一
+  注册通道），注册照样成功——申报错的裸实例会在 acquire 时 fail-fast，因为 driver 在那里要求栈内
+  管理面属性（`CamelliaInstanceAttributes`），裸 agent 宿主给不出来。
+- `reconcile(InstanceHandle, Collection<Slot>)`——default 抛 `InternalErrorException`
+  （`sys.illegal_state`，"本 category 不支持对账"）。覆写它来实现实例级对账：引擎**启动时跑一次、
+  之后周期性跑**，把该实例全部未删的 slot 行交给你。你检查基础设施侧，把事实装进 `ReconcileResult`
+  返回（`missingResourceSlotIds` / `deletedRouteSlotIds` / `deletedAclUsernames` /
+  `helperUserRestored`）。规则：只报告——把上报的 slot 翻成 FAILED 的是**引擎**（条件更新，只动
+  ALLOCATED/PROVISIONED 行；缺失的凭证不重建），绝不是 driver；**幂等**（引擎会循环调用）；
+  **数据源 fail-closed**（任一数据源读不出来 → 抛异常中止本轮——残缺的存活清单会让引擎删掉活的基础
+  设施）；**单写者**（引擎保证该实例上没有 acquire/release 与之交错）；孤儿数据清理必须跳过活 slot
+  仍占用的资源。
 
 生命周期第一阶段（管理员，`ShellRequest`）：
 
@@ -140,7 +159,7 @@ fail-fast 报 400，绝不静默忽略：
 探测（只读、按需）：
 
 - `probeHealth(Slot)`——基础设施侧失败（不可达、命令报错）→ 返回**不健康结果，不要抛**；slot 的实例
-  解析不出来 → **必须传播 `IllegalStateException`**（吞掉它等于把运维损伤伪装成正常健康态）
+  解析不出来 → 让 `InstanceCatalog` 的 `BadRequestException` 原样传播（吞掉它等于把运维损伤伪装成正常健康态）
 - `probeLogs(ShellRequest, page, size, query)`——分页、可过滤；多数第一方 driver 返回空页或有限页；
   没有日志的 category（chrome）抛 `UnsupportedOperationException`
 - `probeStats(Slot)`——docCount/大小等；哨兵式（失败时 `docCount = -1`）或抛异常式；两种式子里解析
@@ -156,7 +175,7 @@ fail-fast 报 400，绝不静默忽略：
 - `slot.instance()` 是脱敏的 `InstanceDescriptor`（无凭证；出站视图里 `healthy`/`activeSlots` 是固定
   占位值）——只用于名字和展示。
 - slot 级探测自己解析真 handle：`catalog.require(category, slot.instance().name())`。无兜底——实例没
-  注册就抛 `IllegalStateException`，引擎把该 slot 标 FAILED 等人工重试。`find` 是 `Optional` 变体；
+  注册就抛 `BadRequestException`，引擎把该 slot 标 FAILED 等人工重试。`find` 是 `Optional` 变体；
   `list(category)` 枚举一个 category 的全部注册。
 - 放置（引擎侧，你的 `acquire` 之前跑）：快照源钉住 → 凭证组亲和 → 健康过滤 → 版本过滤 → 活跃 slot
   最少。没有健康的合格实例 → 503 `NO_AVAILABLE_INSTANCE`，不留 slot 行。

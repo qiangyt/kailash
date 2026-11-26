@@ -18,7 +18,7 @@ slot 生命周期写操作与列表。acquire 请求体是 `AcquireRequest`：`s
 | --- | --- | --- | --- |
 | `POST` | `/api/slots` | any user | acquire 一个 slot；body 携带 spec（及可选 `snapshotId`/`whenFull`/`clientId`）。调用方成为 slot 的 owner。 |
 | `GET` | `/api/slots` | any user | slot 分页列表，只可见自己的（ROOT 全见）。过滤：`category`、`status`、`ownerUsername`、`callerApp`、`callerRun`（逗号分隔多值、组内 OR）、`q`（大小写不敏感 contains）、`page`（0 起）、`size`（缺省 20、上限 100——越界 400）、`sort`（缺省 `createdAt,desc`，字段过白名单）。 |
-| `DELETE` | `/api/slots/{slotId}?forceDrop=` | owner 或 ROOT | release。`forceDrop` 缺省 `true`，连同底层资源一起 deprovision；`false` 只删行。 |
+| `DELETE` | `/api/slots/{slotId}?forceDrop=` | owner 或 ROOT | release。`forceDrop` 缺省 `true`，连同底层资源一起 deprovision；`false` 只删行——**但** `redis-pinned`/`redis-ns` 不支持 `false`，报 `400 SLOT-1024`（什么都不改；每次有效释放都是完整清理）。 |
 | `POST` | `/api/slots/{slotId}/provision` | owner 或 ROOT | 灌请求体里的 seed，把 slot 推到 `PROVISIONED`。 |
 | `POST` | `/api/slots/{slotId}/snapshot` | owner 或 ROOT | 给 slot 数据打快照；返回新建的快照对象。body 可选：`autoDeleteOnRelease`（缺省 `true`——快照随 slot release 自动删除，显式 release 与 slot TTL sweeper 回收都生效；传 `false` 保留为长期模板）。 |
 
@@ -44,29 +44,27 @@ slot 生命周期写操作与列表。acquire 请求体是 `AcquireRequest`：`s
 | Method | Path | 谁能调 | 说明 |
 | --- | --- | --- | --- |
 | `GET` | `/api/snapshots` | any user | 快照分页列表，只可见自己的。过滤：`slotId`（精确）、`q`、`page`/`size`/`sort` 同上。 |
-| `POST` | `/api/snapshots/{snapshotId}/restore` | owner 或 ROOT | 把快照的**源 slot** 回滚到快照时的数据（slot 级检查点）。该 slot 必须还存在。要从快照**生成新 slot**，不要用这个——acquire 时带 `snapshotId`（见[快照概念页](concepts/snapshots.zh.md)）。 |
+| `POST` | `/api/snapshots/{snapshotId}/restore` | owner 或 ROOT | 把快照的**源 slot** 回滚到快照时的数据（slot 级检查点）。该 slot 必须还存在。要从快照**生成新 slot**，不要用这个——acquire 时带 `snapshotId`（见[快照概念页](concepts/snapshots.zh.md)）。派发为两条按序指令（先 admin 步、后 slot 步），各带独立 1800 秒缺省预算——两条指令的标称等待预算合计 3600 秒，实际接近单步（详见[快照概念页](concepts/snapshots.zh.md)的超时预算节）。 |
 | `DELETE` | `/api/snapshots/{snapshotId}` | owner 或 ROOT | 删快照（连同 payload）。 |
 
 ## 资源类型 { #categories }
 
-category 发现对所有用户开放；enable/disable 热开关仅 ROOT（[实例与开关](administration/instances-and-enablement.zh.md#category-enablement-the-hot-switch)）。disabled 的 category 仍然可见、实例照常注册——`enabled` 只门控 acquire。
+category 发现对所有用户开放；enable/disable 热开关仅 ROOT（[实例与开关](administration/instances-and-enablement.zh.md#category-enablement-the-hot-switch)）。disabled 的 category 仍然可见、实例照常申报——`enabled` 只门控 acquire。
 
 | Method | Path | 谁能调 | 说明 |
 | --- | --- | --- | --- |
-| `GET` | `/api/categories` | any user | 列全部 category，含 `enabled`、`supportedVersions`、`sdkVersion` 与实例健康计数。**多租户口径**：`instanceCount`/`healthyCount`/`totalCapacity` 按「请求者可见实例」计数（USER 看本租户；ROOT 与无租户 AGENT 账号看全量）；`totalUsed` 维持全局口径（跨租户聚合的 slot 计数）。 |
+| `GET` | `/api/categories` | any user | 列全部 category，含 `enabled`、`supportedVersions`（从已注册实例上报的版本清单聚合）、`sdkVersion` 与实例健康计数。**多租户口径**：`instanceCount`/`healthyCount`/`totalCapacity` 按「请求者可见实例」计数（USER 看本租户；ROOT 与无租户 AGENT 账号看全量）；`totalUsed` 维持全局口径（跨租户聚合的 slot 计数）。 |
 | `GET` | `/api/categories/{category}` | any user | 单个 category 详情：运行态 + spec/seed 字段内省。未知 category → 404。 |
 | `POST` | `/api/categories/{category}/enable` | ROOT | 把 `enabled` 翻为 true。幂等；未知 → 404（`SLOT-1009`）。 |
 | `POST` | `/api/categories/{category}/disable` | ROOT | 把 `enabled` 翻为 false。幂等；未知 → 404；仍有活跃 slot → 409（`SLOT-1002`）。 |
 
 ## 实例 { #instances }
 
-实例注册是算力进池的方式——通常由栈的 init 容器代办，栈外资源手动注册（[实例与开关](administration/instances-and-enablement.zh.md)）。列表里的凭证是脱敏的。
+实例注册是算力进池的方式——实例在归属 agent 的 `agent.yml` 里声明，经 agent 注册通道到达控制面（[实例与开关](administration/instances-and-enablement.zh.md)）。列表里的凭证是脱敏的。
 
 | Method | Path | 谁能调 | 说明 |
 | --- | --- | --- | --- |
-| `PUT` | `/api/categories/{category}/instances/{name}` | ROOT | 注册实例，同名即覆盖重注册（upsert）。返回脱敏 descriptor；校验失败（endpoint 不可达、版本不支持）为 400。 |
-| `DELETE` | `/api/categories/{category}/instances/{name}` | ROOT | 摘除。未知 → 404；实例仍有活跃 slot 或在途 acquire → 409。 |
-| `GET` | `/api/categories/{category}/instances` | any user | 列该 category 的已注册实例，带实时 `healthy` 与活跃 slot 计数。**多租户过滤**：USER 只见本租户实例；ROOT 与无租户 AGENT 账号（平台基础设施）见全量；带租户的 AGENT 见本租户。每条带 `origin`（`LOCAL` = 控制面直连，`AGENT` = BYOC（bring-your-own-compute，数据面跑在你自己的机器上）数据面 agent 执行）、`agentId`（归属 agent 账号；LOCAL 为 null），以及只读归属字段 `tenantId`/`site`。本列表在多租户放置上线前是全量口径；单租户部署行为零变化。 |
+| `GET` | `/api/categories/{category}/instances` | any user | 列该 category 的已注册实例，带实时 `healthy` 与活跃 slot 计数。**多租户过滤**：USER 只见本租户实例；ROOT 与无租户 AGENT 账号（平台基础设施）见全量；带租户的 AGENT 见本租户。每条带 `agentId`（归属 agent 账号），以及只读归属字段 `tenantId`/`site`。实例注册/摘除的 REST 端点已退役——实例在归属 agent 的 `agent.yml` 里声明，经 agent 的注册通道（全量替换语义）到达控制面。 |
 
 ## 认证 { #auth }
 
@@ -81,7 +79,7 @@ Bearer 通道的 token 兑换。完整认证模型——Basic vs Bearer、`?toke
 
 ## 数据面内部端点（dataplane） { #data-plane-internal-endpoints }
 
-这些端点是标了 `@Hidden` 的内部服务间契约，**不进入公开 OpenAPI 文档，也不进入六语言生成 client**；但它们仍位于 `/api/*` 下，必须认证。共两族：CDP relay 的握手/存活对（独立 relay 与 agent 内嵌 relay 消费），以及 BYOC agent 的注册/指令对（`kailash-agent` 进程消费——部署侧见 [Compose 栈参考](administration/compose-stack.zh.md#byoc-agentprofile-byoc)）。
+这些端点是标了 `@Hidden` 的内部服务间契约，**不进入公开 OpenAPI 文档，也不进入六语言生成 client**；但它们仍位于 `/api/*` 下，必须认证。共两族：CDP relay 的握手/存活对（独立 relay 与 agent 内嵌 relay 消费），以及数据面 agent 的反向 JSON-RPC WebSocket（`kailash-agent` 进程消费，见下文 agent 通道节——部署侧见 [Compose 栈参考](administration/compose-stack.zh.md#byoc-agentprofile-byoc)）。
 
 ### CDP relay
 
@@ -90,17 +88,15 @@ Bearer 通道的 token 兑换。完整认证模型——Basic vs Bearer、`?toke
 | `POST` | `/api/internal/dataplane/cdp-relay/authorize` | 已认证即可 | 放行一条 CDP 连接，并返回 slot 连接视图与认证主体。relay 透传最终用户凭证；slot 归属与状态检查照常执行。 |
 | `POST` | `/api/internal/dataplane/cdp-relay/alive` | AGENT 或 ROOT | 输入一组 slotId，返回其中仍存在且不处于过渡态的子集。relay 据此在 slot release 后断开桥接。 |
 
-### BYOC agent
+### agent 通道 { #byoc-agent }
 
-agent 进程用自己的专属 AGENT 服务账号认证（一 agent 一账号——agentId 即 username）。register 是全量申报清单对账：报文未申报的实例退役，admin 凭证不出 agent（控制面对 AGENT 实例不存任何实例凭证）。
-
-| Method | Path | 谁能调 | 说明 |
-| --- | --- | --- | --- |
-| `POST` | `/api/internal/dataplane/agents/register` | AGENT 或 ROOT | 启动注册：全量申报清单 upsert（覆盖活值、不动 slot 绑定；未申报实例退役）。返回 `agentId` / `heartbeatIntervalSeconds` / `sdkVersion`——major 不一致 agent 拒启动。 |
-| `POST` | `/api/internal/dataplane/agents/heartbeat` | AGENT 或 ROOT | 周期心跳：逐实例健康上报 + `last_heartbeat_at` 刷新。超过 `kailash.agent.heartbeat-timeout`（缺省 30s）无心跳 → 健康清扫器判 agent DOWN，名下实例不再接受放置。 |
-| `POST` | `/api/internal/dataplane/agents/operations:poll` | AGENT 或 ROOT | 长轮询领取：属当前 agent 的最早 PENDING 指令翻 DISPATCHED 一次返回；窗口内无指令空手 200（`operation=null`）。 |
-| `POST` | `/api/internal/dataplane/agents/operations/{operationId}/result` | AGENT 或 ROOT | 终态回报——幂等（重复回报 200）、须先领取（未领取 409）、校验归属（非属主 404，不泄露存在性）。 |
-| `GET` | `/api/internal/dataplane/agents/snapshots` | AGENT 或 ROOT | 快照对账清单：调用方 agent 名下已完成快照的 ref 清单（PENDING 创建中天然排除）。agent 比对本 agent 本地 payload 目录、删除清单外孤儿文件。 |
+agent 进程用自己的专属 AGENT 服务账号（一 agent 一账号——agentId 即 username；一体式内嵌 agent 无账号，走进程内注册）经单条反向 JSON-RPC
+WebSocket（`/api/internal/dataplane/agent-ws`，Basic 或 Bearer 握手；仅 AGENT 或 ROOT）连控制面。register
+是全量申报清单对账，以该通道的 `agent.register` notify 承载：报文未申报的实例退役，admin 凭证不出
+agent（控制面不存任何实例凭证）。agent 存活 = 连接本身——断开即判 DOWN、名下实例翻不健康；`agent.heartbeat`
+notify 只承载逐实例健康实测值。引擎经同一通道反向派发 driver 指令，并经 `agent.reconcileSnapshots` invoke
+推送快照对账 ref 清单。agent 无 REST 端点——原 register / heartbeat / poll / result / snapshots 五端点的
+HTTP 面已随反向 JSON-RPC 改造删除（`kailash-agent` 只消费该 WebSocket）。
 
 ## 用户 { #users }
 
@@ -156,18 +152,18 @@ code 是稳定的 `PREFIX-NNNN` 标识；每个 code 的 HTTP 状态固定。`40
 | --- | --- | --- |
 | `SLOT-1001` | 404 | slot 不存在（或不属于你——防枚举）。 |
 | `SLOT-1002` | 409 | slot 状态不满足操作前置。**不会**自愈（如对已 `PROVISIONED` 的 slot 再 provision、disable 仍有活跃 slot 的 category）。 |
-| `SLOT-1003` | 400 | 未知 category——spec 的 `category` 没有对应 driver（拼错，或插件没挂载）。 |
+| `SLOT-1003` | 400 | 未知 category——spec 的 `category` 在 classpath 上没有 spec 报到（拼错，或插件的 sdk jar 没挂载）。 |
 | `SLOT-1004` | 500 | provision 失败（driver 建资源时异常）。 |
 | `SLOT-1005` | 500 | deprovision 失败（driver 清资源时异常）。 |
 | `SLOT-1006` | 500 | snapshot 失败。 |
 | `SLOT-1007` | 500 | restore 失败。 |
 | `SLOT-1008` | 400 | category 被禁用——先 enable。 |
 | `SLOT-1009` | 404 | category 不存在（enable/disable 打在未知 category 上）。 |
-| `SLOT-1010` | 503 | 该 category（及请求的 version）没有健康的已注册实例。 |
+| `SLOT-1010` | 503 | 该 category（及请求的 version）没有健康的已注册实例——一个实例都没申报时也是它（一切 category 都落在已注册实例上）。 |
 | `SLOT-1011` | 400 | 实例版本不被该资源类别支持。 |
-| `SLOT-1012` | 400 | 注册校验链的连通性探测失败——实例 endpoint 不可达。 |
-| `SLOT-1013` | 409 | 实例仍有活跃 slot——摘除被拒。 |
-| `SLOT-1014` | 404 | 实例不存在。 |
+| `SLOT-1012` | 400 | 快照来源实例当前不健康（acquire-with-snapshot 如实上报，不换台）。 |
+| `SLOT-1013` | 409 | 实例仍有活跃 slot——agent 的全量替换 register 拒绝将其退役。 |
+| `SLOT-1014` | 404 | 实例不存在（acquire-with-snapshot 钉住的来源实例已不在注册表）。 |
 | `SLOT-1015` | 503 | 有健康实例但候选全部满容。 |
 | `SLOT-1016` | 410 | slot TTL 已过（Chrome CDP relay 握手路径）。sweeper 很快会回收它。 |
 | `SLOT-1017` | 409 | slot 处于过渡态（`ALLOCATING`/`PROVISIONING`/`RELEASING`/`SNAPSHOTTING`/`RESTORING`）——另一操作的 IO 在途。稍后重试；自愈。 |
@@ -177,6 +173,7 @@ code 是稳定的 `PREFIX-NNNN` 标识；每个 code 的 HTTP 状态固定。`40
 | `SLOT-1021` | 409 | 快照归属侧无可用实例——acquire-with-snapshot 宁拒不换台（不跨归属侧重放）。 |
 | `SLOT-1022` | 409 | 放置冲突——放置流水线拒绝（租户站点耗尽且 PROVIDER 兜底禁用 / 凭证组绑定实例不可用 / PROVIDER 配额耗尽 / PROVIDER 快照 × 兜底禁用）。响应体 `message` 是逐字诊断文案（实例名、租户、配额数字），**不是 i18n 摘要**：客户端按 `messageKey` + `message` 组合消费——`messageKey` 稳定可做本地化复刻，`message` 给出具体原因。 |
 | `SLOT-1023` | 501 | 该资源类别不支持日志探测（如 chrome——浏览器 context 没有日志语义；driver 的设计性不支持回答，与 SLOT-1020 同款转译）。 |
+| `SLOT-1024` | 400 | 该资源类别不支持 `forceDrop=false` 的 release（redis-pinned / redis-ns）：只删行会留下无主数据。带 `forceDrop=true` 重新 release 即可；失败的那次尝试零改动。 |
 
 **认证（`AUTH-…`）**
 
@@ -206,12 +203,14 @@ code 是稳定的 `PREFIX-NNNN` 标识；每个 code 的 HTTP 状态固定。`40
 | `KAILASH-4004` | 500 | 内部错误。 |
 | `KAILASH-4005` | 409 | 租户 id 已注册（`POST /api/tenants` 撞已存在 id）。 |
 
-**数据面 agent（`AGENT-…`）**——由上方「数据面内部端点」返回、`kailash-agent` 进程消费：
+**数据面 agent（`AGENT-…`）**——反向 JSON-RPC 派发给 slot 的归属 agent 失败时返回给
+slot 调用方（分离式部署）：
 
 | 错误码 | HTTP | 含义 |
 | --- | --- | --- |
-| `AGENT-1001` | 503 | 指令结果上报超时——服务端已按超时收口。 |
-| `AGENT-1002` | 409 | 指令结果已被领取——重复上报不再是第一份。 |
+| `AGENT-1001` | 503 | 指令未在等待时限内完成——控制面已按超时收口。 |
+| `AGENT-1002` | 409 | 保留号，当前不返回——原承载它的 HTTP 结果上报端点已随反向 JSON-RPC 改造删除（新通道的重复上报是幂等，不再是冲突）。 |
+| `AGENT-1003` | 503 | agent 不在线（WS 未连接）——fail-fast：不缓冲、不等待。 |
 
 ## OpenAPI spec { #the-openapi-spec }
 

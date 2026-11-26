@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.chrome.driver;
 
+import com.wxcount.common.exception.InternalErrorException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -58,7 +59,7 @@ class TransientCdpClientTest {
     try (LoopbackWsServer server = LoopbackWsServer.scripted(LoopbackWsServer.Mode.SILENT)) {
       try (TransientCdpClient client = open(server)) {
         assertThatThrownBy(() -> client.send("Target.getTargets", null, JsonNode.class))
-            .isInstanceOf(IllegalStateException.class)
+            .isInstanceOf(InternalErrorException.class)
             .hasMessageContaining("timed out awaiting CDP response");
       }
     }
@@ -71,7 +72,7 @@ class TransientCdpClientTest {
       TransientCdpClient client = open(server);
 
       assertThatThrownBy(() -> client.send("Target.getTargets", null, JsonNode.class))
-          .isInstanceOf(IllegalStateException.class)
+          .isInstanceOf(InternalErrorException.class)
           .hasMessageContaining("closed by peer");
 
       client.close();
@@ -84,7 +85,7 @@ class TransientCdpClientTest {
       try (TransientCdpClient client = open(server)) {
 
         assertThatThrownBy(() -> client.send("Target.getTargets", null, JsonNode.class))
-            .isInstanceOf(IllegalStateException.class);
+            .isInstanceOf(InternalErrorException.class);
       }
     }
   }
@@ -97,7 +98,7 @@ class TransientCdpClientTest {
             () ->
                 TransientCdpClient.open(
                     "http://127.0.0.1:" + deadPort, CONNECT_TIMEOUT, FAST_RESPONSE))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("failed to open transient CDP connection");
   }
 
@@ -105,7 +106,7 @@ class TransientCdpClientTest {
   void openFailsOnNon200Discovery() throws Exception {
     try (LoopbackWsServer server = LoopbackWsServer.scripted(LoopbackWsServer.Mode.DISCOVERY_500)) {
       assertThatThrownBy(() -> open(server))
-          .isInstanceOf(IllegalStateException.class)
+          .isInstanceOf(InternalErrorException.class)
           .hasMessageContaining("failed to open transient CDP connection");
     }
   }
@@ -115,7 +116,7 @@ class TransientCdpClientTest {
     try (LoopbackWsServer server =
         LoopbackWsServer.scripted(LoopbackWsServer.Mode.DISCOVERY_NO_WS_URL)) {
       assertThatThrownBy(() -> open(server))
-          .isInstanceOf(IllegalStateException.class)
+          .isInstanceOf(InternalErrorException.class)
           .hasMessageContaining("failed to open transient CDP connection");
     }
   }
@@ -132,7 +133,7 @@ class TransientCdpClientTest {
                 () -> {
                   try {
                     client.send("Target.getTargets", null, JsonNode.class);
-                  } catch (IllegalStateException e) {
+                  } catch (InternalErrorException e) {
                     interrupted.set(
                         e.getMessage() != null && e.getMessage().contains("interrupted"));
                   }

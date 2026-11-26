@@ -5,6 +5,8 @@
 package com.wxcount.kailash.engine.auth.external;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.auth.AuthProperties;
 import com.wxcount.kailash.sdk.auth.UserRole;
 import java.io.IOException;
@@ -73,8 +75,10 @@ public class RemoteUserDirectory {
       URI.create(config.getIamBaseUrl()).toURL();
     } catch (IllegalArgumentException | MalformedURLException e) {
 
-      throw new IllegalStateException(
-          "kailash.auth.external.iam-base-url is not a valid URL: " + config.getIamBaseUrl(), e);
+      throw new InternalErrorException(
+          SystemErrorCode.CONFIGURATION_ERROR,
+          "kailash.auth.external.iam-base-url is not a valid URL: " + config.getIamBaseUrl(),
+          e);
     }
     this.httpClient =
         HttpClient.newBuilder()

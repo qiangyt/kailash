@@ -70,6 +70,9 @@ spring.ai:
     base-url: http://localhost:4000
     api-key: kailash-placeholder-key
 
+logging:
+  level:
+    org.hibernate.orm.core: info
 server:
   port: 18080
 ---

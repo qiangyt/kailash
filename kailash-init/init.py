@@ -24,41 +24,12 @@ from typing import Any, NamedTuple, NoReturn
 
 LOG: logging.Logger = logging.getLogger("kailash-init")
 
-_REGISTER_RETRY_DEADLINE_SECONDS: float = 120.0
-_REGISTER_RETRY_INTERVAL_SECONDS: float = 5.0
-
 _READY_DEADLINE_SECONDS: float = 180.0
 _READY_POLL_INTERVAL_SECONDS: float = 3.0
 
 _OPENER: urllib.request.OpenerDirector = urllib.request.build_opener(
     urllib.request.ProxyHandler({})
 )
-
-class InstanceSpec:
-
-    __slots__ = (
-        "category", "name", "capacity", "endpoint", "version",
-        "management_url", "admin_username", "admin_password", "attributes",
-    )
-
-    def __init__(
-        self, category: str, name: str, capacity: int, endpoint: str,
-        version: str | None = None, management_url: str | None = None,
-        admin_username: str | None = None, admin_password: str | None = None,
-        attributes: dict[str, str] | None = None,
-    ) -> None:
-        self.category = category
-        self.name = name
-        self.capacity = capacity
-        self.endpoint = endpoint
-        self.version = version
-        self.management_url = management_url
-        self.admin_username = admin_username
-        self.admin_password = admin_password
-        self.attributes = attributes if attributes is not None else {}
-
-    def __repr__(self) -> str:
-        return f"InstanceSpec({self.category}/{self.name})"
 
 def _fail(message: str) -> NoReturn:
     LOG.error("%s", message)
@@ -69,6 +40,34 @@ OPS_SCRIPT_DIR: Path = Path("/ops-accounts")
 _INSTANCE_NAME_RE: re.Pattern[str] = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 _PG_DB_RE: re.Pattern[str] = re.compile(r"^[A-Za-z0-9_]+$")
+
+def _prefix_of(service_name: str) -> str:
+
+    return service_name.upper().replace("-", "_")
+
+class OpsInstance(NamedTuple):
+
+    name: str
+    category: str
+    endpoint: str | None
+
+def parse_ops_instances(env: Mapping[str, str]) -> tuple[OpsInstance, ...]:
+
+    raw = env.get("INSTANCES", "").strip()
+    if not raw:
+        return ()
+    specs: list[OpsInstance] = []
+    for name in raw.split():
+        prefix = _prefix_of(name)
+        category = env.get(f"{prefix}_CATEGORY", "").strip()
+        if not category:
+            _fail(f"env {prefix}_CATEGORY 未设置（实例 {name} 必填键——ops 建号段的实例类别）")
+        specs.append(OpsInstance(
+            name=name,
+            category=category,
+            endpoint=env.get(f"{prefix}_ENDPOINT", "").strip() or None,
+        ))
+    return tuple(specs)
 
 class OpsTask(NamedTuple):
 
@@ -88,14 +87,19 @@ def _require_ops_env(env: Mapping[str, str], key: str, instance: str) -> str:
 
     value = env.get(key, "").strip()
     if not value:
-        _fail(f"实例 {instance} 声明了 ops 注册但缺 env {key}（compose kailash-init 段注入清单核对）")
+        _fail(f"实例 {instance} 声明了 ops 建号但缺 env {key}（compose kailash-init 段注入清单核对）")
     return value
 
-def _ops_plan_postgresql(env: Mapping[str, str], spec: "InstanceSpec") -> OpsTask:
+def _ops_plan_postgresql(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
     user = _require_ops_env(env, "OPS_PG_SUPERUSER_USER", spec.name)
     password = _require_ops_env(env, "OPS_PG_SUPERUSER_PASSWORD", spec.name)
     ops_password = _require_ops_env(env, "PG_OPS_PASSWORD", spec.name)
 
+    if not spec.endpoint:
+        _fail(
+            f"实例 {spec.name} 声明了 ops 建号但缺 env {_prefix_of(spec.name)}_ENDPOINT"
+            "（postgresql 建号从 endpoint 提取库名）"
+        )
     db = spec.endpoint.rsplit("/", 1)[-1].strip()
     if not _PG_DB_RE.fullmatch(db):
         _fail(f"实例 {spec.name} 的 PG endpoint 无法解析合法库名：{spec.endpoint}")
@@ -109,7 +113,7 @@ def _ops_plan_postgresql(env: Mapping[str, str], spec: "InstanceSpec") -> OpsTas
         {"PGPASSWORD": password, "PG_SUPER_USER": user, "PG_OPS_PASSWORD": ops_password},
     )
 
-def _ops_plan_mysql(env: Mapping[str, str], spec: "InstanceSpec") -> OpsTask:
+def _ops_plan_mysql(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
     super_pw = _require_ops_env(env, "OPS_MYSQL_SUPERUSER_PASSWORD", spec.name)
     ops_pw = _require_ops_env(env, "MYSQL_OPS_PASSWORD", spec.name)
     if not re.fullmatch(r"[A-Za-z0-9]+", ops_pw):
@@ -119,7 +123,7 @@ def _ops_plan_mysql(env: Mapping[str, str], spec: "InstanceSpec") -> OpsTask:
         {"MYSQL_SUPERUSER_PASSWORD": super_pw, "MYSQL_OPS_PASSWORD": ops_pw},
     )
 
-def _ops_plan_redis(env: Mapping[str, str], spec: "InstanceSpec") -> OpsTask:
+def _ops_plan_redis(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
     super_pw = _require_ops_env(env, "OPS_REDIS_SUPERUSER_PASSWORD", spec.name)
     ops_pw = _require_ops_env(env, "REDIS_OPS_PASSWORD", spec.name)
 
@@ -129,12 +133,13 @@ def _ops_plan_redis(env: Mapping[str, str], spec: "InstanceSpec") -> OpsTask:
         f"| grep -vE '^[[:space:]]*(#|$)' "
         f'| redis-cli --no-auth-warning -h {spec.name} -p 6379',
     )
+
     return OpsTask(
-        f"redis/{spec.name}", spec.name, argv, None,
+        f"{spec.category}/{spec.name}", spec.name, argv, None,
         {"REDISCLI_AUTH": super_pw, "REDIS_OPS_PASSWORD": ops_pw},
     )
 
-def _ops_plan_elasticsearch(env: Mapping[str, str], spec: "InstanceSpec") -> OpsTask:
+def _ops_plan_elasticsearch(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
     super_pw = _require_ops_env(env, "OPS_ES_SUPERUSER_PASSWORD", spec.name)
     ops_pw = _require_ops_env(env, "ES_OPS_PASSWORD", spec.name)
     argv = ("bash", str(OPS_SCRIPT_DIR / "es.sh"))
@@ -143,7 +148,7 @@ def _ops_plan_elasticsearch(env: Mapping[str, str], spec: "InstanceSpec") -> Ops
         {"ES_URL": f"http://{spec.name}:9200", "ELASTIC_PASSWORD": super_pw, "ES_OPS_PASSWORD": ops_pw},
     )
 
-def _ops_plan_minio(env: Mapping[str, str], spec: "InstanceSpec") -> OpsTask:
+def _ops_plan_minio(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
     user = _require_ops_env(env, "OPS_MINIO_SUPERUSER_USER", spec.name)
     password = _require_ops_env(env, "OPS_MINIO_SUPERUSER_PASSWORD", spec.name)
     ops_pw = _require_ops_env(env, "MINIO_OPS_PASSWORD", spec.name)
@@ -164,13 +169,14 @@ _OPS_BUILDERS = {
     "postgresql": _ops_plan_postgresql,
     "elasticsearch": _ops_plan_elasticsearch,
     "redis": _ops_plan_redis,
+
+    "redis-pinned": _ops_plan_redis,
+    "redis-ns": _ops_plan_redis,
     "minio": _ops_plan_minio,
     "mysql": _ops_plan_mysql,
 }
 
-def ops_bootstrap_plan(
-    env: Mapping[str, str], specs: Sequence["InstanceSpec"]
-) -> list[OpsTask]:
+def ops_bootstrap_plan(env: Mapping[str, str], specs: Sequence[OpsInstance]) -> list[OpsTask]:
 
     tasks: list[OpsTask] = []
     for spec in specs:
@@ -180,7 +186,7 @@ def ops_bootstrap_plan(
         if not env.get(f"{prefix}_OPS_USERNAME", "").strip():
             if spec.category in _OPS_BUILDERS:
                 LOG.info(
-                    "实例 %s（%s）未声明 %s_OPS_*——按 ADMIN_* 直连形态注册，不建 ops 账号",
+                    "实例 %s（%s）未声明 %s_OPS_*——按 admin 直连形态消费（凭证在 agent.yml），不建 ops 账号",
                     spec.name, spec.category, prefix,
                 )
             continue
@@ -190,11 +196,14 @@ def ops_bootstrap_plan(
         tasks.append(builder(env, spec))
     return tasks
 
-def _run_ops_bootstrap(env: Mapping[str, str], specs: Sequence["InstanceSpec"]) -> None:
+def _run_ops_bootstrap(env: Mapping[str, str], specs: Sequence[OpsInstance]) -> None:
 
+    if not specs:
+        LOG.info("INSTANCES 未设置——跳过 ops 建号（本地 e2e 栈形态：无 ops 建号输入）")
+        return
     tasks = ops_bootstrap_plan(env, specs)
     if not tasks:
-        LOG.info("ops 建号：无声明 OPS_* 的实例，跳过")
+        LOG.info("ops 建号：实例清单内无 <P>_OPS_USERNAME 声明，跳过（全部按 admin 直连形态）")
         return
     if not OPS_SCRIPT_DIR.is_dir():
         _fail(f"ops 脚本目录未挂载：{OPS_SCRIPT_DIR}（compose kailash-init 段 volumes 核对）")
@@ -225,10 +234,6 @@ def _run_mysql_task(task: OpsTask) -> None:
         conn.commit()
     finally:
         conn.close()
-
-def _prefix_of(service_name: str) -> str:
-
-    return service_name.upper().replace("-", "_")
 
 _IDP_SPA_CLIENT_ID: str = "tangka-user"
 _IDP_SPA_REDIRECT_URI: str = "http://127.0.0.1:5173/user/oidc/callback"
@@ -357,75 +362,23 @@ class _IamTokenSource:
         LOG.info("iam root token 已引导（剩余 %.0fs）", max(self._exp - time.time(), 0.0))
         return self._token
 
-def parse_instances(env: Mapping[str, str]) -> tuple[InstanceSpec, ...]:
+def parse_expected_instances(env: Mapping[str, str]) -> dict[str, int]:
 
-    raw = env.get("INSTANCES", "").strip()
+    raw = env.get("KAILASH_EXPECTED_INSTANCES", "").strip()
     if not raw:
-        _fail("env INSTANCES 未设置——kailash-init environment 契约缺失")
-    specs: list[InstanceSpec] = []
-    for service_name in raw.split():
-        prefix = _prefix_of(service_name)
-
-        def require(key: str) -> str:
-            value = env.get(key, "").strip()
-            if not value:
-                _fail(f"env {key} 未设置（实例 {service_name} 必填键）")
-            return value
-
-        category = require(f"{prefix}_CATEGORY")
-        capacity_raw = require(f"{prefix}_CAPACITY")
-        endpoint = require(f"{prefix}_ENDPOINT")
-        admin_user = env.get(f"{prefix}_ADMIN_USERNAME", "").strip() or None
-        admin_password = env.get(f"{prefix}_ADMIN_PASSWORD", "").strip() or None
-        ops_user = env.get(f"{prefix}_OPS_USERNAME", "").strip() or None
-        ops_password = env.get(f"{prefix}_OPS_PASSWORD", "").strip() or None
-        if admin_user is not None and ops_user is not None:
+        return {}
+    expected: dict[str, int] = {}
+    for token in raw.split():
+        if "=" not in token:
+            _fail(f"KAILASH_EXPECTED_INSTANCES 畸形 token（应为 category=count）：{token!r}")
+        category, _, count_raw = token.partition("=")
+        category = category.strip()
+        if not category or not count_raw.isdigit() or int(count_raw) < 1:
             _fail(
-                f"实例 {service_name} 管理凭证撞名：{prefix}_ADMIN_* 与 {prefix}_OPS_* "
-                f"两写法并存——同义两键，只留一对（ops 账号用 OPS_*，真 admin 用 ADMIN_*）"
+                f"KAILASH_EXPECTED_INSTANCES 畸形 token（category 非空 + count 正整数）：{token!r}"
             )
-        for tag, user, password in (("ADMIN", admin_user, admin_password), ("OPS", ops_user, ops_password)):
-            if (user is None) != (password is None):
-                _fail(
-                    f"实例 {service_name} 管理凭证半对：{prefix}_{tag}_USERNAME 与 "
-                    f"{prefix}_{tag}_PASSWORD 必须成对设置（或都不设）"
-                )
-        if ops_user is not None:
-            admin_user, admin_password = ops_user, ops_password
-        attributes = {
-            key[len(f"{prefix}_ATTR_"):]: value.strip()
-            for key, value in env.items()
-            if key.startswith(f"{prefix}_ATTR_")
-        }
-        specs.append(InstanceSpec(
-            category=category, name=service_name, capacity=int(capacity_raw),
-            endpoint=endpoint, version=env.get(f"{prefix}_VERSION", "").strip() or None,
-            management_url=env.get(f"{prefix}_MANAGEMENT_URL", "").strip() or None,
-            admin_username=admin_user, admin_password=admin_password,
-            attributes=attributes,
-        ))
-    return tuple(specs)
-
-def expected_counts(specs: Sequence[InstanceSpec]) -> dict[str, int]:
-
-    counts: dict[str, int] = {}
-    for spec in specs:
-        counts[spec.category] = counts.get(spec.category, 0) + 1
-    return counts
-
-def payload_of(spec: InstanceSpec) -> dict[str, Any]:
-
-    return {
-        "version": spec.version,
-        "endpoint": spec.endpoint,
-        "managementUrl": spec.management_url,
-        "adminCredentials": (
-            None if spec.admin_username is None or spec.admin_password is None
-            else {"username": spec.admin_username, "password": spec.admin_password}
-        ),
-        "capacity": spec.capacity,
-        "attributes": spec.attributes,
-    }
+        expected[category] = int(count_raw)
+    return expected
 
 def _request(
 
@@ -461,6 +414,7 @@ def _create_local_user(
     password: str,
     role: str,
     agent_pool: str | None = None,
+    tenant_id: str | None = None,
 ) -> None:
 
     status, body = _request(
@@ -480,6 +434,8 @@ def _create_local_user(
     }
     if agent_pool is not None:
         body_fields["agentPool"] = agent_pool
+    if tenant_id is not None:
+        body_fields["tenantId"] = tenant_id
     status, body = _request(
         "POST", f"{base_url}/api/users",
         body=body_fields,
@@ -492,30 +448,6 @@ def _create_local_user(
     else:
         LOG.info("%s 账号已创建: %s", role, user)
 
-def _register_instances(
-    base_url: str,
-    root_password: str,
-    specs: Sequence[InstanceSpec],
-    token_source: "_IamTokenSource | None" = None,
-) -> None:
-
-    for spec in specs:
-        url = f"{base_url}/api/categories/{spec.category}/instances/{spec.name}"
-        deadline = time.monotonic() + _REGISTER_RETRY_DEADLINE_SECONDS
-        while True:
-            auth: dict[str, Any] = (
-                {"bearer": token_source.token()} if token_source is not None else {"basic": ("root", root_password)}
-            )
-            status, body = _request("PUT", url, body=payload_of(spec), **auth)
-            if 200 <= status < 300:
-                LOG.info("已注册: %s/%s", spec.category, spec.name)
-                break
-            if status == 400 and "instance_unreachable" in body and time.monotonic() < deadline:
-                LOG.warning("实例未就绪，%.0fs 后重试: %s/%s", _REGISTER_RETRY_INTERVAL_SECONDS, spec.category, spec.name)
-                time.sleep(_REGISTER_RETRY_INTERVAL_SECONDS)
-                continue
-            _fail(f"注册失败 {spec.category}/{spec.name} HTTP {status}：{body[:300]}")
-
 def _wait_ready(
     base_url: str,
     expected: Mapping[str, int],
@@ -523,6 +455,9 @@ def _wait_ready(
     token_source: "_IamTokenSource | None" = None,
 ) -> None:
 
+    if not expected:
+        LOG.info("KAILASH_EXPECTED_INSTANCES 未设置——跳过实例就绪校验（无栈内 agent 的形态）")
+        return
     deadline = time.monotonic() + _READY_DEADLINE_SECONDS
     while True:
         auth: dict[str, Any] = {}
@@ -543,13 +478,16 @@ def _wait_ready(
                     if counts.get(cat, 0) < want
                 }
                 if not pending:
-                    LOG.info("全部实例到齐: %s", counts)
+                    LOG.info("agent 注册实例到齐: %s", counts)
                     return
                 LOG.info("实例未到齐（当前/预期）: %s", {
                     cat: f"{counts.get(cat, 0)}/{want}" for cat, want in pending.items()
                 })
         if time.monotonic() >= deadline:
-            _fail(f"就绪校验超时（{_READY_DEADLINE_SECONDS:.0f}s）——最近响应 HTTP {status}: {body[:200]}")
+            _fail(
+                f"就绪校验超时（{_READY_DEADLINE_SECONDS:.0f}s）——最近响应 HTTP {status}: {body[:200]}"
+                f"（核对 kailash-agent 容器日志：WS 连接/注册失败会让实例计数永不达标）"
+            )
         time.sleep(_READY_POLL_INTERVAL_SECONDS)
 
 def _wait_relay_ready(relay_url: str) -> None:
@@ -578,12 +516,70 @@ def _wait_relay_ready(relay_url: str) -> None:
             )
         time.sleep(_READY_POLL_INTERVAL_SECONDS)
 
+def _e2e_credentials() -> tuple[str, str] | None:
+
+    e2e_password = os.environ.get("KAILASH_CLIENT_PASSWORD", "").strip()
+    if not e2e_password:
+        return None
+    e2e_user = os.environ.get("KAILASH_CLIENT_USER", "e2e-runner").strip()
+    return (e2e_user, e2e_password)
+
+def _create_local_accounts(base_url: str, root_password: str) -> None:
+
+    e2e_creds = _e2e_credentials()
+    if e2e_creds is None:
+        LOG.info("KAILASH_CLIENT_PASSWORD 未设置——跳过 e2e 用户创建（用户经运维工具管理）")
+    else:
+        e2e_user, e2e_password = e2e_creds
+        _create_local_user(base_url, root_password, e2e_user, e2e_password, "USER")
+    relay_agent_password = _require_env("KAILASH_CDP_RELAY_AGENT_PASSWORD")
+    relay_agent_user = os.environ.get(
+        "KAILASH_CDP_RELAY_AGENT_USERNAME", "kailash-cdp-relay"
+    ).strip()
+
+    _create_local_user(
+        base_url,
+        root_password,
+        relay_agent_user,
+        relay_agent_password,
+        "AGENT",
+        agent_pool="PROVIDER",
+    )
+
+    public_agent_password = os.environ.get("KAILASH_PUBLIC_AGENT_PASSWORD", "").strip()
+    public_agent_user = os.environ.get("KAILASH_PUBLIC_AGENT_USERNAME", "").strip()
+    if public_agent_user and public_agent_password:
+        _create_local_user(
+            base_url,
+            root_password,
+            public_agent_user,
+            public_agent_password,
+            "AGENT",
+            agent_pool="TENANT",
+            tenant_id="tenant-default",
+        )
+    elif public_agent_user or public_agent_password:
+        _fail(
+            "KAILASH_PUBLIC_AGENT_USERNAME 与 KAILASH_PUBLIC_AGENT_PASSWORD 必须成对设置"
+            "（只设其一 = 配置漂移，fail-fast 而非半建号）"
+        )
+    else:
+        LOG.info("KAILASH_PUBLIC_AGENT_* 未设置——跳过公共 agent 建号（无栈内 agent 的形态）")
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [kailash-init] %(message)s")
     base_url = os.environ.get("KAILASH_URL", "http://kailash:18080").strip()
     root_password = _require_env("KAILASH_ROOT_PASSWORD")
-    specs = parse_instances(os.environ)
-    _run_ops_bootstrap(os.environ, specs)
+    expected = parse_expected_instances(os.environ)
+
+    if "--accounts-only" in sys.argv[1:]:
+        if os.environ.get("KAILASH_AUTH_MODE", "").strip() == "external":
+            LOG.info("accounts-only 模式 + external：无本地建号，直接退出")
+            return
+        LOG.info("accounts-only 模式：只跑建号段（就绪校验归 kailash-init 全量容器）")
+        _create_local_accounts(base_url, root_password)
+        LOG.info("accounts-only 模式：建号段完成，退出")
+        return
 
     token_source: _IamTokenSource | None = None
     ready_basic: tuple[str, str] | None = None
@@ -596,34 +592,19 @@ def main() -> None:
             _require_env("KAILASH_IAM_ROOT_PASSWORD"),
         )
         LOG.info(
-            "external 模式：跳过 e2e 用户创建（用户面归 wxcount-iam），注册/就绪校验用 iam root Bearer"
+            "external 模式：跳过本地建号（用户面归 wxcount-iam；公共 agent external 认证未实现），就绪校验用 iam root Bearer"
         )
     else:
 
-        e2e_password = os.environ.get("KAILASH_CLIENT_PASSWORD", "").strip()
-        if e2e_password:
-            e2e_user = os.environ.get("KAILASH_CLIENT_USER", "e2e-runner").strip()
-            _create_local_user(base_url, root_password, e2e_user, e2e_password, "USER")
-            ready_basic = (e2e_user, e2e_password)
+        e2e_creds = _e2e_credentials()
+        if e2e_creds is not None:
+            ready_basic = e2e_creds
         else:
-            LOG.info("KAILASH_CLIENT_PASSWORD 未设置——跳过 e2e 用户创建（用户经运维工具管理），就绪校验用 root")
+            LOG.info("KAILASH_CLIENT_PASSWORD 未设置——就绪校验用 root")
             ready_basic = ("root", root_password)
-        relay_agent_password = _require_env("KAILASH_CDP_RELAY_AGENT_PASSWORD")
-        relay_agent_user = os.environ.get(
-            "KAILASH_CDP_RELAY_AGENT_USERNAME", "kailash-cdp-relay"
-        ).strip()
 
-        _create_local_user(
-            base_url,
-            root_password,
-            relay_agent_user,
-            relay_agent_password,
-            "AGENT",
-            agent_pool="PROVIDER",
-        )
-    LOG.info("开始初始化：%d 实例（%s）", len(specs), ", ".join(s.name for s in specs))
-    _register_instances(base_url, root_password, specs, token_source=token_source)
-    _wait_ready(base_url, expected_counts(specs), basic=ready_basic, token_source=token_source)
+    _run_ops_bootstrap(os.environ, parse_ops_instances(os.environ))
+    _wait_ready(base_url, expected, basic=ready_basic, token_source=token_source)
     _wait_relay_ready(
         os.environ.get("KAILASH_CDP_RELAY_URL", "http://kailash-cdp-relay:18081").strip()
     )

@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.cdprelay.core;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BadRequestException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -49,7 +51,8 @@ public final class UpstreamConnection {
 
   public long sendCommand(long downstreamId, JsonNode frame) {
     if (!(frame instanceof ObjectNode command)) {
-      throw new IllegalArgumentException("CDP command frame must be a JSON object: " + frame);
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT, "CDP command frame must be a JSON object: " + frame);
     }
     long upstreamId =
         wire.idMap.registerCommand(downstreamId, command.path("method").asString(null));

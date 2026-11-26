@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.cdprelay.endpoint;
 
+import com.wxcount.common.exception.InternalErrorException;
 import jakarta.servlet.ServletContext;
 import jakarta.websocket.server.ServerContainer;
 import org.junit.jupiter.api.DisplayName;
@@ -53,7 +54,7 @@ class RelayWsContainerBuffersTest {
     RelayWsContainerBuffers buffers = new RelayWsContainerBuffers(MAX_BUFFER);
 
     assertThatThrownBy(buffers::afterPropertiesSet)
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("ServletContext");
   }
 }

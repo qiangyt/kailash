@@ -11,9 +11,29 @@ import java.util.List;
 import java.util.Map;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Translator from the consumer's {@link EsSlotSpec} to the engine↔driver contract parameters
+ * (2026-10-11 privileged-execution consolidation design §2.2/§2.3 - materialization moved to
+ * provision).
+ *
+ * <p>Shell parameters (indexSuffix/credential group/version) go into {@link ShellSpec} -
+ * indexSuffix is placed in only after passing {@link EsIndexSuffixValidator}; content (indexConfig
+ * + seedDocs + template declarations) goes into {@link EsSeedPayload} - index creation moves to
+ * provision and runs with the slot's own credentials, templates are installed by the driver with
+ * admin credentials on the slot's behalf (2026-10 m6: the cluster-level {@code templatePrivilege}
+ * grant is removed and installation is confined to the trusted path), and acquire no longer touches
+ * content.
+ */
 public final class EsSpecTranslator {
   private EsSpecTranslator() {}
 
+  /**
+   * Shell parameter translation: indexSuffix goes into {@code suffix} after validation (null/empty
+   * passed through as null); base-class shell fields are passed through field by field
+   * (createSchemaPrivilege has no ES semantics and is always null).
+   *
+   * @throws com.wxcount.common.exception.BadRequestException invalid indexSuffix
+   */
   public static ShellSpec toShellSpec(EsSlotSpec spec) {
     String suffix =
         spec.indexSuffix() == null || spec.indexSuffix().isEmpty()
@@ -29,6 +49,17 @@ public final class EsSpecTranslator {
         suffix, spec.precreateResource(), spec.requestedCredentials(), spec.version(), null, null);
   }
 
+  /**
+   * Content translation: indexConfig, seedDocs and template declarations all go into {@link
+   * EsSeedPayload} (structure + data + templates applied together in phase two); if all three are
+   * empty, returns {@code null}.
+   *
+   * <p>Template names pass the {@link EsIndexSuffixValidator} whitelist fail-fast in this step (an
+   * invalid identifier never reaches the driver, let alone the instance; same translation-time
+   * validation pattern as indexSuffix); the body's {@code index_patterns} prefix check belongs to
+   * the driver before installing (the group hex is not derived yet at this point, so the
+   * translation layer cannot check it).
+   */
   public static EsSeedPayload toSeedPayload(EsSlotSpec spec) {
 
     if (spec.indexSuffix() == null
@@ -53,6 +84,11 @@ public final class EsSpecTranslator {
     return new EsSeedPayload(spec.indexConfig(), seedDocs, templates);
   }
 
+  /**
+   * Direct content translation (low-level assembly of structure + data): produces a payload when
+   * either {@code indexConfig} or seedDocs is non-empty (carries no templates - templates follow
+   * the spec's declarations through the bulk translation).
+   */
   public static EsSeedPayload toSeedPayload(JsonNode indexConfig, EsSeedSpec seed) {
     List<Map<String, Object>> seedDocs =
         seed == null ? List.<Map<String, Object>>of() : seed.seedDocs();
@@ -62,6 +98,13 @@ public final class EsSpecTranslator {
     return new EsSeedPayload(indexConfig, seedDocs, List.of());
   }
 
+  /**
+   * Two-argument merge for the standalone provision channel: data = the request seed (empty → no-op
+   * null - verbatim equivalent of the old "empty seed = driver no-op"); the structural base = the
+   * slot row's finalized indexConfig (ka_slot.spec column). Carries no templates - templates belong
+   * to the declarative installation of the integrated acquire path; standalone provision only tops
+   * up data.
+   */
   public static EsSeedPayload toSeedPayload(EsSlotSpec persistedSpec, EsSeedSpec requestSeed) {
     if (requestSeed == null || requestSeed.isEmpty()) {
       return null;
@@ -69,6 +112,12 @@ public final class EsSpecTranslator {
     return toSeedPayload(persistedSpec.indexConfig(), requestSeed);
   }
 
+  /**
+   * Passes each template name through the {@link EsIndexSuffixValidator} whitelist (fail-fast at
+   * translation time - the name goes into the driver's URL path). A null/empty list is passed
+   * through as-is (not declared = no templates); null elements are already rejected by {@code
+   * EsSlotSpec}'s constructor normalization.
+   */
   private static List<EsTemplateDeclaration> validatedTemplates(
       List<EsTemplateDeclaration> templates) {
     if (templates == null) {

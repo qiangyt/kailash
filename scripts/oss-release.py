@@ -25,6 +25,14 @@ CHISEL_VERSION = "1.12.0"
 CHISEL_ARM64_SHA256 = "2ec6152cd2c74fe0146d4d79e4e7aa174521368c56e433d55e023a92ea404ec3"
 CHROME_ZIP_MIN_BYTES = 100 * 1024 * 1024
 
+CAMELLIA_CORE_JAR_RE = re.compile(r"^BOOT-INF/lib/camellia-redis-proxy-core-.+-wx\.\d+[^/]*\.jar$")
+CAMELLIA_NETTY_VERSION = "4.2.19.Final"
+CAMELLIA_NETTY_JAR_RE = re.compile(r"^BOOT-INF/lib/netty-[^/]+\.jar$")
+
+CAMELLIA_NETTY_PINNED_RE = re.compile(
+    rf"^BOOT-INF/lib/netty-.+?-{re.escape(CAMELLIA_NETTY_VERSION)}(?:-[^/]+)?\.jar$"
+)
+
 def _run(cmd: list[str], cwd: Path = ROOT) -> None:
     print(f"[oss-release] + {' '.join(cmd)}", flush=True)
     subprocess.run(cmd, cwd=str(cwd), check=True)
@@ -58,6 +66,42 @@ def _stage_license(context: str) -> None:
     dest = ROOT / context / "target" / "docker" / "LICENSE"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / "LICENSE", dest)
+
+def _stage_camellia_mit_license(context: str) -> None:
+
+    dest = ROOT / context / "target" / "docker" / "camellia-MIT"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / context / "camellia-MIT", dest)
+
+def assert_camellia_jar_contents(camellia_jar: Path) -> None:
+
+    with zipfile.ZipFile(camellia_jar) as zf:
+        entries = zf.namelist()
+    core_hits = [e for e in entries if CAMELLIA_CORE_JAR_RE.match(e)]
+    if not core_hits:
+        raise SystemExit(
+            f"[oss-release] ERROR: {camellia_jar} lacks the fork-coordinate jar — "
+            "BOOT-INF/lib/camellia-redis-proxy-core-*-wx.*.jar not found "
+            "(upstream original mixed in? dependencies must use the fork coordinates, "
+            "version carries the -wx. suffix)"
+        )
+    netty_jars = [e for e in entries if CAMELLIA_NETTY_JAR_RE.match(e)]
+    if not netty_jars:
+        raise SystemExit(
+            f"[oss-release] ERROR: {camellia_jar} has no netty jar under BOOT-INF/lib — "
+            "not a repackaged fat jar?"
+        )
+    bad_netty = [e for e in netty_jars if not CAMELLIA_NETTY_PINNED_RE.match(e)]
+    if bad_netty:
+        raise SystemExit(
+            f"[oss-release] ERROR: netty version drift in {camellia_jar} "
+            f"(expected {CAMELLIA_NETTY_VERSION} everywhere):\n  " + "\n  ".join(bad_netty)
+        )
+    print(
+        f"[oss-release] camellia jar content contract OK: {core_hits[0]} + "
+        f"netty {len(netty_jars)} jars all {CAMELLIA_NETTY_VERSION}",
+        flush=True,
+    )
 
 def _app_provided_jars(app_jar: Path) -> set[str]:
     provided: set[str] = set()
@@ -145,6 +189,10 @@ def stage_jars(version: str) -> None:
     for module in ("kailash-app", "kailash-cdp-relay-app", "kailash-agent"):
         _stage_jar(module, version)
         print(f"[oss-release] staged {module}/target/docker/app.jar", flush=True)
+
+    camellia_jar = _stage_jar("kailash-camellia", version)
+    assert_camellia_jar_contents(camellia_jar)
+    print("[oss-release] staged kailash-camellia/target/docker/app.jar", flush=True)
     for context in (
         "kailash-app",
         "kailash-cdp-relay-app",
@@ -152,8 +200,11 @@ def stage_jars(version: str) -> None:
         "kailash-chrome",
         "kailash-chisel",
         "kailash-init",
+        "kailash-camellia",
     ):
         _stage_license(context)
+
+    _stage_camellia_mit_license("kailash-camellia")
 
 def _download(url: str, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -238,7 +289,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=[
         "version", "check-versions", "stage-jars", "collect-plugins",
-        "download-chrome", "download-chisel",
+        "check-camellia-jar", "download-chrome", "download-chisel",
     ])
     args = parser.parse_args()
 
@@ -250,6 +301,9 @@ def main() -> int:
         return 0
     if args.command == "stage-jars":
         stage_jars(read_revision())
+        return 0
+    if args.command == "check-camellia-jar":
+        assert_camellia_jar_contents(_module_jar("kailash-camellia", read_revision()))
         return 0
     if args.command == "collect-plugins":
         collect_plugins(read_revision())

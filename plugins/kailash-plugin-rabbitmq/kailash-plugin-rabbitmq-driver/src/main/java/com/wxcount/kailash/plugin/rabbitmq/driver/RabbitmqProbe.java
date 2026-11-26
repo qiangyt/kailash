@@ -6,6 +6,7 @@ package com.wxcount.kailash.plugin.rabbitmq.driver;
 
 import com.rabbitmq.http.client.domain.QueueInfo;
 import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.SystemException;
 import com.wxcount.kailash.plugin.rabbitmq.RabbitmqIdentifierValidator;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
@@ -29,7 +30,15 @@ public final class RabbitmqProbe {
     try {
       adminFor.apply(instance).checkHealthy();
       return InstanceHealth.up("rabbitmq healthchecks ok");
+    } catch (BadRequestException e) {
+
+      throw e;
     } catch (RuntimeException e) {
+      log.warn(
+          "[rabbitmq-driver] instance probe failed: instance={}, reason={}",
+          instance.name(),
+          e.getMessage(),
+          e);
       return InstanceHealth.down("rabbitmq healthcheck failed: " + e.getMessage());
     }
   }
@@ -40,6 +49,9 @@ public final class RabbitmqProbe {
       boolean up = adminFor.apply(slot).vhostUp(lookupVhost(slot));
       return new ProbeResult.HealthProbe(
           slot.slotId(), slot.status(), up ? "UP" : "DOWN", Instant.now());
+    } catch (BadRequestException e) {
+
+      throw e;
     } catch (RuntimeException e) {
       log.warn("[rabbitmq-driver] probeHealth failed: slotId={}", slot.slotId(), e);
       return new ProbeResult.HealthProbe(slot.slotId(), slot.status(), "DOWN", Instant.now());

@@ -21,7 +21,7 @@ slot 就是引擎 meta 数据库里的一行，带一个 `status` 列。三个�
 
 - **acquire** → `ALLOCATING` → `ALLOCATED`（没给 seed）或 `PROVISIONED`（acquire 内联了 seed）
 - **provision** → `ALLOCATED` → `PROVISIONING` → `PROVISIONED`，driver 出错则 `FAILED`
-- **release** 带 `forceDrop=true` → 任意稳态 → `RELEASING` → 行被物理删除，底层资源一起拆掉；`forceDrop=false` 没有 driver IO，直接删行
+- **release** 带 `forceDrop=true` → 任意稳态 → `RELEASING` → 行被物理删除，底层资源一起拆掉；`forceDrop=false` 没有 driver IO，直接删行——例外：`redis-pinned` / `redis-ns` 直接以 `400 SLOT-1024` 拒绝 `forceDrop=false`，什么都不改（它们的数据不允许比拥有它的 slot 行活得更久）
 - **snapshot / restore** 是状态中性旁路：引擎记下前态，翻成 `SNAPSHOTTING` / `RESTORING`，做完回到前态——`ALLOCATED` 的 slot 不会因为一次失败的 restore 被"提升"成别的状态。
 
 ## TTL：每个 slot 都有死期 { #ttl-every-slot-has-a-deadline }
@@ -49,6 +49,15 @@ slot 元数据存在 meta 数据库里而不是内存里——kailash 重启什�
 ## 为什么 driver 慢不会卡住 API
 
 每个写操作分三步：slot 先翻进过渡态 → 执行 driver 的 IO（建 schema、灌 seed、拆资源）→ 落定终态。driver 的 IO 不占数据库锁，所以一个 driver 花 20 秒的 acquire，不会卡住其他 slot 上的 API 调用。上面那几个过渡态，正是「某一步在飞」的可见痕迹。
+
+## 指令通道统一：都在 agent 上执行
+
+driver IO 从不在引擎进程里跑。所有 slot 操作——acquire、provision、release、snapshot、restore、slot 级探测——都经同一个 resolver 派发给 slot 绑定实例的归属 agent，宿主形态只有两种：
+
+- **分离式 agent**（分离部署）：引擎把类型化参数序列化，经 agent 的反向 JSON-RPC WebSocket 下发指令；agent 对资源执行后经同一连接回传结果。指令在服务端落 journal，引擎崩溃重启后可对账在飞操作。
+- **一体式（内嵌 agent，`kailash.agent.embedded=true`）**：agent 内核跑在引擎自己的 JVM 里，派发是进程内方法直调——零序列化、零网络。
+
+两种形态下可观察的生命周期完全一致；一体式只是省掉了线上传输。一个运维差别：分离式部署里归属 agent 掉线（WebSocket 断开）时，其名下 slot 的任何写操作会以 `503 AGENT-1003`（`kailash.agent.disconnected`）fail-fast——不缓冲、不等待——agent 重连后自愈。
 
 ## 接下来
 

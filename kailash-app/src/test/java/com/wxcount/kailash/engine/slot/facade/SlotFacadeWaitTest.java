@@ -9,16 +9,15 @@ import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
-import com.wxcount.kailash.engine.config.SlotDriverRegistry;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.observability.KailashMetrics;
 import com.wxcount.kailash.engine.placement.service.ProviderSnapshotGuard;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
-import com.wxcount.kailash.engine.slot.InstancePoolProperties;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
 import com.wxcount.kailash.engine.slot.SlotWaitProperties;
+import com.wxcount.kailash.engine.slot.SnapshotStoreProviders;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.InstanceEntity;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
@@ -39,7 +38,6 @@ import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.dto.WhenFull;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
-import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -104,14 +102,12 @@ class SlotFacadeWaitTest {
   }
 
   private SlotFacade newFacade(Sleeper sleeper, boolean emptyPool) {
-    SlotDriverRegistry registry = mock(SlotDriverRegistry.class);
     SlotDriver driver = mock(SlotDriver.class);
     when(driver.categoryId()).thenReturn(CATEGORY);
     when(driver.requiresInstances()).thenReturn(true);
     when(driver.acquire(any(ShellRequest.class)))
         .thenAnswer(
             inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
-    when(registry.get(CATEGORY)).thenReturn(driver);
     InstanceRepository pool = emptyPool ? LoopbackRepositories.instanceRepository() : instanceStore;
     CategoryEnablement enablement =
         new CategoryEnablement(
@@ -121,19 +117,17 @@ class SlotFacadeWaitTest {
     InstanceService instanceService =
         new InstanceService(
             pool,
-            registry,
+            new SpecModuleRegistry(List.of(new EngineTestSpecModule())),
             slotStore,
             new InMemoryCredentialGroupStore(),
             enablement,
-            new InstancePoolProperties(),
             StubPlacementInputs.over(slotStore));
     SlotService service =
         new SlotService(
-            registry,
             new SpecModuleRegistry(List.of(new EngineTestSpecModule())),
             slotStore,
             LoopbackRepositories.snapshotRepository(),
-            mock(SnapshotStore.class),
+            SnapshotStoreProviders.empty(),
             enablement,
             new SlotTimeoutProperties(),
             instanceService,
@@ -143,7 +137,8 @@ class SlotFacadeWaitTest {
             mock(AgentOperationService.class),
             noRelay(),
             mock(SnapshotQuotaGuard.class),
-            StubPlacementInputs.affinityService());
+            StubPlacementInputs.affinityService(),
+            slot -> driver);
     AtomicReference<SlotFacade> self = new AtomicReference<>();
     metrics = mock(KailashMetrics.class);
     SlotFacade facade =

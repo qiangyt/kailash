@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.cdprelay.core;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -23,7 +25,8 @@ final class IdMap {
   long registerCommand(long downstreamId, String method) {
     long upstreamId = commandCounter.incrementAndGet();
     if (upstreamId >= OWN_ID_BASE) {
-      throw new IllegalStateException("upstream command id segment exhausted");
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE, "upstream command id segment exhausted");
     }
     Long previous = upstreamByDownstream.put(downstreamId, upstreamId);
     if (previous != null) {

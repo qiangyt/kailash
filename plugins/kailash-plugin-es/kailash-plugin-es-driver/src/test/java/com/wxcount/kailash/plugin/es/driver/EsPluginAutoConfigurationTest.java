@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.es.driver;
 
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.plugin.es.InMemorySnapshotStore;
 import com.wxcount.kailash.sdk.slot.CredentialGroupStore;
 import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
@@ -33,7 +34,7 @@ class EsPluginAutoConfigurationTest {
             () ->
                 config.esSlotDriver(
                     catalog, new EsPluginProperties(), groupStoreProvider, snapshotStoreProvider))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("CredentialGroupStore bean missing");
   }
 
@@ -51,7 +52,7 @@ class EsPluginAutoConfigurationTest {
             () ->
                 config.esSlotDriver(
                     catalog, new EsPluginProperties(), groupStoreProvider, snapshotStoreProvider))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("SnapshotStore bean missing");
   }
 

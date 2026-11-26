@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.minio.driver;
 
+import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.SystemException;
@@ -37,6 +38,11 @@ import io.minio.MinioClient;
 import io.minio.Result;
 import io.minio.admin.MinioAdminClient;
 import io.minio.messages.Item;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -136,11 +142,71 @@ public class MinioSlotDriver implements SlotDriver {
   @Override
   public InstanceHealth probeInstanceHealth(InstanceHandle instance) {
     try {
-      clients.dataClientFor(instance).listBuckets();
-      return InstanceHealth.up("listBuckets ok");
+      int statusCode = fetchLivenessStatusCode(instance);
+      if (statusCode == 200) {
+        return InstanceHealth.up("health/live ok");
+      }
+      return InstanceHealth.down("health/live HTTP " + statusCode);
+    } catch (BadRequestException e) {
+
+      throw e;
+    } catch (InterruptedException e) {
+
+      Thread.currentThread().interrupt();
+      log.warn(
+          "[minio-driver] instance probe failed: instance={}, reason={}",
+          instance.name(),
+          "interrupted",
+          e);
+      return InstanceHealth.down("health/live probe interrupted");
     } catch (Exception e) {
-      return InstanceHealth.down("listBuckets failed: " + e.getMessage());
+      log.warn(
+          "[minio-driver] instance probe failed: instance={}, reason={}",
+          instance.name(),
+          e.getMessage(),
+          e);
+      return InstanceHealth.down("health/live failed: " + e.getMessage());
     }
+  }
+
+  private static final Duration PROBE_TIMEOUT = Duration.ofSeconds(5);
+
+  private static final HttpClient PROBE_HTTP_CLIENT =
+      HttpClient.newBuilder()
+          .connectTimeout(PROBE_TIMEOUT)
+          .followRedirects(HttpClient.Redirect.NORMAL)
+          .build();
+
+  private static int fetchLivenessStatusCode(InstanceHandle instance)
+      throws java.io.IOException, InterruptedException {
+    String url = trimTrailingSlash(instance.endpoint()) + "/minio/health/live";
+    URI uri;
+    try {
+      uri = URI.create(url);
+    } catch (IllegalArgumentException e) {
+
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT,
+          "invalid minio endpoint: " + instance.endpoint() + " (instance=" + instance.name() + ")",
+          e);
+    }
+    String scheme = uri.getScheme();
+    if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT,
+          "invalid minio endpoint scheme (expected http/https): "
+              + instance.endpoint()
+              + " (instance="
+              + instance.name()
+              + ")");
+    }
+    HttpRequest request = HttpRequest.newBuilder(uri).timeout(PROBE_TIMEOUT).GET().build();
+    return PROBE_HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+  }
+
+  private static String trimTrailingSlash(String endpoint) {
+    return endpoint.endsWith("/") ? endpoint.substring(0, endpoint.length() - 1) : endpoint;
   }
 
   @SuppressWarnings("PMD.AvoidSynchronizedStatement")
@@ -488,7 +554,7 @@ public class MinioSlotDriver implements SlotDriver {
       }
       divisor *= 1024;
     }
-    throw new IllegalStateException("unreachable");
+    throw new InternalErrorException(SystemErrorCode.ILLEGAL_STATE, "unreachable");
   }
 
   @Override
@@ -498,7 +564,8 @@ public class MinioSlotDriver implements SlotDriver {
 
   private static InstanceHandle requireShellInstance(ShellRequest req) {
     if (req.instance() == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot " + req.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return req.instance();
@@ -511,7 +578,8 @@ public class MinioSlotDriver implements SlotDriver {
   private InstanceHandle requireInstance(Slot slot) {
     InstanceDescriptor instance = slot.instance();
     if (instance == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot " + slot.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return catalog.require(CATEGORY_ID, instance.name());

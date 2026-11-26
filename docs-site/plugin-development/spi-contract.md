@@ -155,6 +155,18 @@ public class YourSlotDriver implements SlotDriver {
     return InstanceTcpProbe.probe(h.endpoint(), 2000);   // plain TCP probe
   }
 
+  // --- capability declarations (the only two interface defaults) -----------
+  // supportsAgent: not overridden = "yes, BYOC instances welcome"; a category
+  //   whose delivery needs stack-local machinery returns false and the agent
+  //   registration endpoint answers 400 for it (redis-pinned / redis-ns do).
+  // reconcile: not overridden = "this category cannot reconcile" — the default
+  //   throws InternalErrorException / sys.illegal_state (500; see below).
+  @Override public boolean supportsAgent() { return true; }
+  @Override public ReconcileResult reconcile(InstanceHandle instance, Collection<Slot> slots) {
+    throw new InternalErrorException(SystemErrorCode.ILLEGAL_STATE, "driver of category '"
+        + categoryId() + "' does not support reconcile");
+  }
+
   // --- lifecycle (phase 1: admin) ------------------------------------------
   @Override public AcquireResult acquire(ShellRequest req) { ... }
   @Override public AcquireResult acquireWithSnapshot(
@@ -182,23 +194,34 @@ public class YourSlotDriver implements SlotDriver {
 }
 ```
 
-That is the full contract surface: 19 methods, **no defaults**. Every method is
-abstract — "this category has no such step" is
+That is the full contract surface: 21 methods, **19 abstract + exactly two
+capability-declaration defaults** (`supportsAgent()` and `reconcile()`).
+Every other method is abstract — "this category has no such step" is
 declared with an explicit empty method body (plus a comment saying so), never
-a silent inherited no-op. Each method is covered below.
+a silent inherited no-op. The two defaults are held to the same standard: an
+unoverridden default must itself be an **explicit answer** —
+`supportsAgent()` defaults to `true` (this category accepts agent-registered
+instances), while `reconcile()` defaults to throwing
+`InternalErrorException` (`sys.illegal_state`, 500 — this category declares no
+reconcile capability; reconcile has no client-facing surface, so a hit means
+the engine's reconcile category list was configured beyond driver capability)
+— neither is ever a silent success. Each method is
+covered below.
 
 ### `categoryId()` and `maxCapacity()`
 
 - **`categoryId()` must equal the DTO's `@JsonTypeName`** — otherwise startup
   reconciliation fails fast on the name mismatch
   ([reconciliation](packaging-loading.md#startup-reconciliation)).
-- **`maxCapacity()`** is the ceiling for the `capacity` each instance declares
-  at registration (`1 ≤ capacity ≤ maxCapacity()`, engine-validated). Different
-  instances may declare different values (pg-1 reports 50, pg-2 reports 20) and
-  placement counts against each instance's own declaration. First-party drivers
-  expose it as a plugin property (env `KAILASH_PLUGIN_<CAT>_MAX_CAPACITY`,
-  default = the original hard-coded value); redis is fixed at 16 (the database
-  count) and demo at 1 — neither is configurable.
+- **`maxCapacity()`** is the plugin's documented per-instance capacity ceiling.
+  The engine no longer caps declared capacity against it (the check retired
+  with the agent-only topology — `capacity ≥ 1` is validated, and capacity
+  discipline belongs to whoever writes the `agent.yml` declaration);
+  placement still counts against each instance's own declared value
+  (pg-1 declares 50, pg-2 may declare 20). First-party drivers
+  expose it as a plugin property (env `KAILASH_PLUGIN_<CAT>_MAX_CAPACITY`
+  on the agent, default = the original hard-coded value); redis is fixed at
+  16 (the database count) and demo at 1 — neither is configurable.
 
 ### `acquire(ShellRequest)` — create the shell
 
@@ -231,8 +254,11 @@ registered instance's values are used.**
   registration to fall back on: **you must self-write the endpoint**, e.g.
   demo's `demo://in-memory`) and drivers that derive endpoints beyond the
   registration.
-- `channelPrefix` — only redis-like drivers write it back (the relay channel
-  prefix); leave `null` otherwise.
+- `channelPrefix` — only the direct-connect redis driver writes it back (the
+  channel prefix the consumer must concatenate); leave `null` otherwise.
+  The proxy-backed redis tiers (`redis-pinned` / `redis-ns`) also leave it
+  `null`: their channels are rewritten by the proxy, not prefixed by the
+  consumer, so there is nothing to hand back.
 
 **Failure self-cleanup contract**: before throwing, tear down every
 half-built resource this call already created in the infrastructure. The
@@ -348,28 +374,36 @@ those values unless your category genuinely differs:
 
 - **`supportedVersions()`** — the resource version
   patterns you support, e.g. `List.of("8.*", "9.*")`. Empty list = the category
-  has no version concept (instances must register with a null version, specs
-  must not set one). Matching is exact or `N.*` prefix (`"8.*"` matches
-  `"8.4"` but not bare `"8"`). The engine validates every acquire's
-  `spec.version` against this list (400 on mismatch) and placement filters
-  candidate instances by it — one category can serve several versions through
-  the pool (mysql-8 / mysql-9) without the driver forking internally. An
-  acquire whose spec carries no `version` is eligible for every instance. The
-  categories endpoint exposes this list.
-- **`requiresInstances()`** — return `false` only for
-  instanceless categories. Purely in-memory categories (demo) return `false`:
-  the engine skips placement entirely (`slot.instance()` is always `null`) and
-  your `AcquireResult` **must self-write the endpoint**.
+  has no version concept (instances must be declared with a null version,
+  specs must not set one). Matching is exact or `N.*` prefix (`"8.*"` matches
+  `"8.4"` but not bare `"8"`). This is the reporting source for the registered
+  version lists: each agent reads its local driver's list and sends it with
+  every instance it declares; the engine validates each acquire's
+  `spec.version` against the registered list (400 on mismatch) and placement
+  filters candidate instances by it — one category can serve several versions
+  through the pool (mysql-8 / mysql-9) without the driver forking internally.
+  An acquire whose spec carries no `version` is eligible for every instance.
+  The categories endpoint exposes the aggregated list.
+- **`requiresInstances()`** — declares whether the category is inherently
+  instanceless (demo). Under the agent-only topology the engine no longer
+  offers an instanceless execution path — every acquire places on a registered
+  instance — so an instanceless-shaped category must run in instance mode
+  (demo's `kailash.plugin.demo.instance-mode=true`) with one declared anchor
+  instance. Keep the declaration truthful: it documents the category's shape.
 - **`requiresAdminCredentials()`** — return `false` only if you accept
   unauthenticated instances (redis without a
-  password, demo in instance-mode): registering with `adminCredentials = null`
-  becomes legal and your driver treats `null` as "no auth".
+  password, demo in instance-mode): declaring the instance without
+  admin credentials becomes legal and your driver treats `null` as "no auth".
 - **`pickResourceSlot(Collection<String> existingResourceNames)`** — pure
-  function, called inside the engine transaction with the
-  resource names already taken on that instance. Return an `OptionalInt`
-  naming the free slot to allocate (redis: the db index);
-  `OptionalInt.empty()` = your resources are not slotted and names are derived
-  randomly.
+  function, called with the resource names already taken on that instance.
+  Return an `OptionalInt` naming the free slot to allocate (redis: the db
+  index); `OptionalInt.empty()` = your resources are not slotted and names are
+  derived randomly. Slotted categories also declare the domain size on their
+  `SpecModule` (`resourceSlotCount()`, sdk report) — the engine's placement
+  picks the smallest free position via the shared sdk helper
+  `SlotDrivers.pickResourceSlot(existingResourceNames, resourceSlotCount)`,
+  and your driver's override should delegate to the same helper so both sides
+  run one algorithm (redis does).
 - **`probeInstanceHealth(InstanceHandle)`** — instance-level health, consumed
   by the registration validation chain and the instances list. Implement your
   driver's real connection path when the endpoint is a URL form (JDBC URL,
@@ -380,6 +414,56 @@ those values unless your category genuinely differs:
   `probeHealth(Slot)` — instance granularity, not resource granularity.
   Reuse a per-instance cached connection inside the probe rather than dialing
   fresh each time (rebuilding per probe is how connection leaks happen).
+
+### The two defaults: `supportsAgent()` and `reconcile()` { #the-two-defaults-supportsagent-and-reconcile }
+
+Everything above is abstract. The interface carries exactly two defaults,
+both capability declarations — the default is an explicit answer, never a
+silent no-op:
+
+- **`supportsAgent()`** (default `true`) — whether this category accepts
+  instances registered through a BYOC data-plane agent. "Not overridden"
+  means "yes", so existing drivers are untouched; only categories whose slot
+  delivery genuinely cannot work on agent-registered bare instances override
+  to `false`. The override is declarative only — the registration gate no
+  longer reads it (agent-only topology made `agent.register` the only
+  registration channel and the engine image carries no drivers; a `400` at
+  the gate would lock out the stack-local agent's legitimate declarations
+  too): registration succeeds, and the misdeclared bare instance instead
+  fails fast at acquire time, where the driver requires the stack-local
+  admin-plane attributes (`CamelliaInstanceAttributes`) a bare agent host
+  cannot provide. The proxy-backed redis
+  categories override to `false`: their delivery needs the proxy and its
+  admin plane, which live in the kailash stack, not on a bare agent host.
+- **`reconcile(InstanceHandle, Collection<Slot>)`** (default throws
+  `InternalErrorException`, `sys.illegal_state`, surfaced as a 500) —
+  instance-level reconciliation, run by
+  the engine **once at startup plus periodically** (the interval is
+  configured server-side). The engine hands you every non-deleted slot row
+  bound to that instance; you check the infrastructure side and return the
+  facts in a `ReconcileResult`:
+  - `missingResourceSlotIds` — live slots whose underlying resource is gone.
+    You **report** them; the engine — never the driver — flips those slots
+    to `FAILED` with a conditional update (only `ALLOCATED`/`PROVISIONED`
+    rows; zero rows affected means the state already changed and the update
+    is dropped). Missing credentials are not rebuilt: consumers re-acquire.
+  - `deletedRouteSlotIds` / `deletedAclUsernames` — the orphans you actually
+    cleaned this round (routes and ACL users that are not in the
+    anti-mistaken-delete set, i.e. not among the passed slot rows).
+  - `helperUserRestored` — whether you idempotently restored the restricted
+    helper account (if your category has one).
+
+  Contract rules: **idempotent** (the engine calls it in a loop — a repeat
+  run must find "nothing to do"); **fail-closed on data sources** (if any
+  source you reconcile against — a routing control plane, the backend ACL,
+  the DB — cannot be read, throw and abort the round; returning a partial
+  survivor list would make the engine delete live infrastructure);
+  **single-writer** (the engine guarantees reconcile does not interleave
+  with acquire/release on the same instance — you may assume exclusive
+  write access for the duration); and orphan data cleanup must not touch
+  resources a live slot still occupies (e.g. a re-used slot index is left
+  for the normal acquire path to clear). Multi-instance kailash ownership
+  of one infra is outside this SPI.
 
 CDP relay rewrite policy is no longer declared on `SlotDriver` —
 `SlotDriver#cdpRelayHooks()` has been removed. Browser-automation categories
@@ -398,14 +482,14 @@ consume them.** A plugin jar contains no container lifecycle code at all.
 
 Engine-side semantics you rely on (you don't implement them):
 
-- **Registration**: ROOT `PUT /api/categories/{cat}/instances/{name}` with
-  `{ "endpoint": "...", "managementUrl": "...", "adminCredentials": {...},
-  "capacity": 20, "version": "8.4", "attributes": {...} }` — same-name
-  re-registration upserts idempotently. Validation chain: category exists →
-  instanceless categories reject registration → admin-credential completeness
-  (`requiresAdminCredentials()`) → version matches `supportedVersions()` →
-  `1 ≤ capacity ≤ maxCapacity()` → version changes rejected while active slots
-  exist. See
+- **Declaration**: the owning agent's `agent.yml` lists the instance
+  (`name` / `category` / `version` / `endpoint` / `managementUrl` /
+  `admin-username`+`admin-password` / `capacity` / `site` / `attributes`) and
+  the agent reports it over its register channel with full-replacement
+  semantics. Validation chain (engine-side, connectivity-free): category
+  exists → version matches the `supportedVersions` list the agent reported →
+  `capacity ≥ 1` → endpoint SSRF guard. Credentials never leave the agent.
+  See
   [Instances & Enablement](../administration/instances-and-enablement.md).
 - **Placement** (on acquire, before your `acquire` runs): snapshot-source
   pinning first (an acquire carrying `snapshotId` places on the instance the
@@ -426,21 +510,22 @@ Driver-side conventions:
    client from `endpoint` + `adminCredentials`; the handle exists only inside
    the server process and never enters outbound payloads.
 2. **`slot.instance()` is the sanitized descriptor, not a connection target.**
-   `InstanceDescriptor` has twelve fields (name/category/version/endpoint/
+   `InstanceDescriptor` has eleven fields (name/category/version/endpoint/
    managementUrl/healthy/activeSlots/capacity plus the read-only ownership
-   fields origin/agentId/tenantId/site) and **no credentials** — use it
+   fields agentId/tenantId/site) and **no credentials** — use it
    for names and display only. In the slot's outbound view `healthy` is a
-   fixed placeholder `true`, `activeSlots` a fixed `0`, and the four
+   fixed placeholder `true`, `activeSlots` a fixed `0`, and the three
    ownership fields are `null`; live values belong
    to the instances list endpoint.
 3. **Slot-level probes resolve through `InstanceCatalog`.** `probeHealth(Slot)`
    and `probeStats(Slot)` receive the sanitized `Slot`, so they resolve the
    real handle themselves: `catalog.require(category, slot.instance().name())`.
-   The engine provides the `InstanceCatalog` bean — inject it in your
-   auto-configuration. **No fallback**: an unregistered instance (registration
-   deleted) makes `require` throw `IllegalStateException`, the engine marks the
+   The agent provides the `InstanceCatalog` bean (its local instance
+   catalog, fed by `agent.yml`) — inject it in your
+   auto-configuration. **No fallback**: an undeclared instance (declaration
+   removed) makes `require` throw `IllegalStateException`, the caller marks the
    slot `FAILED` for manual retry, nothing is silently skipped. `find` is the
-   `Optional` variant; `list(category)` enumerates all registrations of a
+   `Optional` variant; `list(category)` enumerates all declarations of a
    category (for "resolve the single management-plane instance" scenarios such
    as the hatchet admin endpoint).
 4. **Credential groups are keyed in three dimensions.** `CredentialGroupStore`

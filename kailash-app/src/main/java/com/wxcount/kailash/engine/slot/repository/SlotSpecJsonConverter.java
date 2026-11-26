@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.engine.slot.repository;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import jakarta.persistence.AttributeConverter;
@@ -27,8 +29,10 @@ public class SlotSpecJsonConverter implements AttributeConverter<SlotSpec, Strin
       return KailashMetaJson.mapper().readValue(json, SlotSpec.class);
     } catch (JacksonException e) {
 
-      throw new IllegalStateException(
-          "corrupt spec json in ka_slot (subtype unregistered?): " + json, e);
+      throw new InternalErrorException(
+          SystemErrorCode.JSON_PARSE_ERROR,
+          "corrupt spec json in ka_slot (subtype unregistered?): " + json,
+          e);
     }
   }
 }

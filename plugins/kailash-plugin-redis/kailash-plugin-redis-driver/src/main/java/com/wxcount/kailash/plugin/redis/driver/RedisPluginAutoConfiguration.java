@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.plugin.redis.driver;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import org.springframework.beans.factory.ObjectProvider;
@@ -24,7 +26,8 @@ public class RedisPluginAutoConfiguration {
       ObjectProvider<SnapshotStore> snapshotStoreProvider) {
     SnapshotStore snapshotStore = snapshotStoreProvider.getIfAvailable();
     if (snapshotStore == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "SnapshotStore bean missing — redis plugin requires kailash-app's "
               + "FileSystemSnapshotStore (driver UT: construct the driver manually with an in-memory "
               + "SnapshotStore stub)");

@@ -56,8 +56,6 @@ public class OperationEntity {
   @Column(nullable = false)
   private Instant createdAt;
 
-  private Instant dispatchedAt;
-
   private Instant finishedAt;
 
   public OperationEntity() {
@@ -136,14 +134,6 @@ public class OperationEntity {
     this.createdAt = createdAt;
   }
 
-  public Instant getDispatchedAt() {
-    return dispatchedAt;
-  }
-
-  public void setDispatchedAt(Instant dispatchedAt) {
-    this.dispatchedAt = dispatchedAt;
-  }
-
   public Instant getFinishedAt() {
     return finishedAt;
   }
@@ -162,14 +152,22 @@ public class OperationEntity {
 
     SNAPSHOT,
 
-    RESTORE
+    RESTORE,
+
+    PROBE_HEALTH,
+
+    PROBE_LOGS,
+
+    PROBE_STATS,
+
+    RECONCILE
   }
 
   public enum OperationStatus {
 
-    PENDING,
+    SENT,
 
-    DISPATCHED,
+    DISCONNECTED,
 
     SUCCEEDED,
 

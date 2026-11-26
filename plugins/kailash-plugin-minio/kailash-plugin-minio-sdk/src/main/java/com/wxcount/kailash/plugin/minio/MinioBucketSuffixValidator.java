@@ -8,8 +8,19 @@ import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import java.util.regex.Pattern;
 
+/**
+ * MinIO bucket suffix validator (fail-fast at the acquire boundary).
+ *
+ * <p>Rules: lowercase letters/digits/hyphens, length 1-51 ({@code kg-<8hex>-} takes 12 characters,
+ * the S3 limit is 63), and it must not start or end with a hyphen. Follows the {@code
+ * PgIdentifierValidator} pattern of a standalone validator class.
+ *
+ * @author kailash-app
+ * @since 1.0
+ */
 public final class MinioBucketSuffixValidator {
 
+  /** Maximum suffix length (63 - len("kg-") - 8 - len("-") = 51). */
   static final int MAX_SUFFIX_LENGTH = 51;
 
   private static final Pattern SUFFIX_PATTERN =
@@ -19,6 +30,14 @@ public final class MinioBucketSuffixValidator {
 
   }
 
+  /**
+   * Validates the bucket suffix.
+   *
+   * @param suffix the bucket suffix (relative to the group prefix)
+   * @return the original string (validation passed)
+   * @throws BadRequestException if invalid (null, empty, too long, illegal characters, or a
+   *     leading/trailing hyphen)
+   */
   public static String validate(String suffix) {
     if (suffix == null || suffix.isEmpty()) {
       throw new BadRequestException(

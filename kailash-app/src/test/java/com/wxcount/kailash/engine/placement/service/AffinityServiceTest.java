@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.engine.placement.service;
 
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.placement.PlacementProperties;
@@ -239,7 +240,7 @@ class AffinityServiceTest {
     when(instanceRepository.findByCategoryAndName(anyString(), anyString()))
         .thenReturn(Optional.empty());
     assertThatThrownBy(() -> service.remember(TENANT, CLIENT, CATEGORY, "ghost", OPERATOR))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("ghost");
   }
 

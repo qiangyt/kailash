@@ -60,6 +60,6 @@ clients/kailash-client-python/build/
 .m2check/
 /deploy/
 
-e2e/stack/agent/
+e2e/stack/runtime/
 
 mixed-topology/runtime/

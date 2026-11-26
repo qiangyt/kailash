@@ -4,63 +4,80 @@ tags: [administration]
 
 # 实例与开关
 
-本页是实例池的运维侧：栈启动时内置实例怎么注册进来，栈外的资源怎么手动注册，以及按
-category 的热开关行为。池子的概念——健康探测、放置、多版本路由——在[实例池与放置](../concepts/instances-placement.zh.md)。
+本页是实例池的运维侧：栈启动时内置实例怎么申报进来，栈外的资源怎么加进池子，以及按
+category 的热开关行为。池子的概念——健康上报、放置、多版本路由——在[实例池与放置](../concepts/instances-placement.zh.md)。
 
-## 栈启动注册：init 容器 { #stack-startup-registration-the-init-container }
+## 栈启动申报：agent.yml + init 容器 { #stack-startup-registration-the-init-container }
 
-`kailash-init` 是一次性容器：`up` 期间跑完即退出。按顺序做三件事：
+三个组件分摊这件事，缺一不可：
 
-1. **建消费方用户**——只在设了 `KAILASH_CLIENT_PASSWORD` 的时候（`KAILASH_CLIENT_USER`
-   用来覆盖默认用户名）。参考栈两个键都设，所以 slot 流量走消费方账号，`root` 留给管理面。
-2. **注册 `INSTANCES` env 列出的全部实例**。每个实例的设置以带前缀的 env 键传入——前缀
-   是实例名大写、`-` 换成 `_`——例如 `PG_1_CATEGORY`、`PG_1_ENDPOINT`，外加管理凭证对
-   （`PG_1_ADMIN_USERNAME` / `PG_1_ADMIN_PASSWORD`），映射注册 API 的
-   `adminCredentials`。额外的 driver 属性以 `..._ATTR_<key>` 键值对搭载。endpoint 的 host
-   用消费方拨号的地址（`INFRA_HOST_ADDR`）：引擎的健康探测和消费方都要能到达这个地址，
-   取值时要按此选。
-3. **就绪校验**——每个 category 都在、预期的实例都注册（注册动作本身已做连通探测），然后容器以退出码 0 退出。
+- **`kailash-agent`**（数据面）读自己的 `agent.yml`——agent 名下实例的声明式完整清单
+  （name、category、endpoint、capacity、site、admin 凭证）——用它的 AGENT 账号连控制面，
+  把整份清单以全量替换语义上报。这是**唯一**注册通道：没有实例注册 REST API、没有
+  CLI。改清单 = 改 `agent.yml` + 重启 agent。
+- **`kailash-init-accounts`**（一次性）只做账号建号，跑完即退：消费方用户（设了
+  `KAILASH_CLIENT_PASSWORD` 才建；`KAILASH_CLIENT_USER` 覆盖默认用户名）、relay 的
+  AGENT 账号、栈内 agent 的 AGENT 账号（`KAILASH_PUBLIC_AGENT_USERNAME` /
+  `KAILASH_PUBLIC_AGENT_PASSWORD`）——全部幂等。它只等控制面健康，账号秒级落地——
+  必须赶在 relay/agent 首次 login 之前（晚了会撞控制面登录限速器的锁定窗口）。
+- **`kailash-init`**（一次性）负责 ops 建号（条件触发）与就绪门。`up` 期间跑完即退出：
+
+  1. **ops 建号**（条件触发）——对声明了 `<P>_OPS_USERNAME` 的实例，用 superuser 凭证
+     建该实例声明的小权限 ops 账号（幂等）；没有任何实例声明时整段跳过。
+  2. **就绪校验**——轮询 `GET /api/categories` 直到各 category 实例计数达到
+     `KAILASH_EXPECTED_INSTANCES`（与 `agent.yml` 申报的清单同源维护；计数来自 agent 的
+     register），并等独立 relay 健康。然后以退出码 0 退出。
 
 运维语义：
 
-- **退出码 0 = 全栈就绪。** 非零说明某个具体实例失败——用 `docker logs kailash-init`
-  排查。
-- **重复 `up` 会重跑 init**——init 各步全幂等，重跑安全且秒级完成；注册是 upsert，覆盖旧行并重新探测。走一轮
-  `down` / `up` 也行，与运维约定一致。
-- 注册/就绪逻辑装在 init 镜像里——要和 app 镜像一起升（见 [Compose 栈参考](compose-stack.zh.md)）。
+- **退出码 0 = 全栈就绪。** 非零说明某个具体步骤失败——用 `docker logs kailash-init`
+  排查（账号建号失败查 `docker logs kailash-init-accounts`）。
+- 控制面健康后 agent 与 init 并行启动（账号已由 accounts 容器先行建好；agent 的首次
+  login 若撞上账号缺失，会由 restart 重试）；init 的就绪门把「全部注册完」串行化给
+  `docker wait kailash-init`。
+- **重复 `up` 会重跑 init**——init 各步全幂等，重跑安全且秒级完成。agent 每次
+  （重）连都重新注册；重注册 = upsert + 摘除不再申报的实例。
+- 实例搬家或凭证轮换后：改 `agent.yml` 并重启 agent（走一轮 `down` / `up` 也行，与
+  运维约定一致）。
+- 建号/就绪逻辑装在 init 镜像里——要和 app、agent 镜像一起升（见
+  [Compose 栈参考](compose-stack.zh.md)）。
 
 ## 外部实例：栈外的资源 { #external-instances-resources-outside-the-stack }
 
-凡是不是 compose 服务的资源——另一台机器上的数据库、托管的 Elasticsearch——经同一个注册
-API 入池（`PUT` / `DELETE /api/categories/{category}/instances/{name}`，ROOT 专属）：
+凡是不是 compose 服务的资源——另一台机器上的数据库、托管的 Elasticsearch——走同一条
+声明式路入池：在资源旁边跑一个 `kailash-agent`（一个环境一个 agent 是自然单位；agent
+必须能到达实例的 endpoint），在它的 `agent.yml` 里申报这份清单，指向你的控制面：
 
-```bash
-curl -sS -u root:<password> -X PUT \
-  http://<your-host>:18080/api/categories/postgresql/instances/pg-remote-1 \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "version": "18",
-    "endpoint": "jdbc:postgresql://<your-host>:15432/kailash",
-    "adminCredentials": {"username": "kailash", "password": "<password>"},
-    "capacity": 50,
-    "attributes": {}
-  }'
-
-curl -sS -u root:<password> -X DELETE \
-  http://<your-host>:18080/api/categories/postgresql/instances/pg-remote-1
+```yaml
+# agent.yml（节选）——完整样例见 kailash-agent/src/main/resources/agent-example.yml
+agent:
+  control-plane-url: http://<your-host>:18080
+  username: <agent账号>          # role=AGENT；agentId = username
+  password: <agent账号密码>
+  snapshot:
+    dir: /data/agent-snapshots
+  instances:
+    - name: pg-remote-1
+      category: postgresql
+      version: "18"
+      endpoint: jdbc:postgresql://<your-host>:15432/kailash
+      capacity: 50
+      site: site-a               # TENANT 池 agent 必须申报 site
+      admin-username: kailash
+      admin-password: <password>
 ```
 
 要知道的事实：
 
-- **服务端校验链才是真相**：引擎会拿着给的凭证真实探测 endpoint，连不通的实例
-  直接拒（`400 SLOT-1012`），不会把坏实例停在池里。
-- 实例上还挂着活跃 slot 时拒绝注销（`409 SLOT-1013`）。
-- 每个实例申报的 `capacity` 受插件内建上限（`maxCapacity`：pg / es / mysql / rabbitmq /
-  chrome 缺省 **50**，hatchet **20**，minio **100**——可经
-  `KAILASH_PLUGIN_<PREFIX>_MAX_CAPACITY` 按插件配置——`<PREFIX>` 是插件的属性前缀，不总等于
-  category 名：PostgreSQL 是 `PG`（`KAILASH_PLUGIN_PG_MAX_CAPACITY`），Elasticsearch 恰好
-  同名（`ELASTICSEARCH`）；redis 固定 16（数据库编号数，不可配），demo 固定 1）约束。申报超出会在注册时被
-  `400 KAILASH-4001` 拒掉。
+- 先建 agent 账号（ROOT，`POST /api/users`，`role=AGENT`）；一 agent 进程一账号，
+  `agentId` 就是 username。
+- 注册**刻意不探连通性**：引擎校验 category、版本清单与 capacity 下界、对 endpoint 跑
+  SSRF 防护，但从不去拨实例——凭证不出 agent，也只有 agent 够得着。连不通的实例不报
+  注册错误，而是以 `healthy=false` 出现在 agent 的心跳上报里。
+- 申报的 `capacity` 是你自己对该实例的容量纪律（`capacity ≥ 1`）；原先约束它的插件
+  上限现在是 agent 侧配置（`KAILASH_PLUGIN_<PREFIX>_MAX_CAPACITY` 配在 agent 上）。
+- 从 `agent.yml` 删掉实例后，下次注册会摘除它——该实例还挂着活跃 slot 时拒绝
+  （`409 SLOT-1013`）。
 
 ## category 启用开关：热切换 { #category-enablement-the-hot-switch }
 
@@ -77,8 +94,8 @@ curl -sS -u root:<password> -X POST \
 开关刻意很窄——enabled 只门控 **acquire**：
 
 - 从已禁用的 category acquire → `400 SLOT-1008`（`CATEGORY_DISABLED`）；
-- 其余一切照常：driver 照装、spec 照注册、实例照注册照探测、`GET /api/categories` 里
-  照样可见。禁用是「不再发新 slot」，不是「卸载」。
+- 其余一切照常：`GET /api/categories` 里照样可见（spec 内省也在——引擎读 spec 报到单，
+  不读 driver）、实例照注册、健康照上报。禁用是「不再发新 slot」，不是「卸载」。
 
 两条护栏：
 
@@ -90,5 +107,5 @@ Web 界面的 Categories 页有同一个开关——见 [Web 界面](../guides/w
 
 ## 接下来 { #whats-next }
 
-kailash 把这些注册与覆盖存到哪里、怎么备份：
+kailash 把实例注册表与 category 覆盖存到哪里、怎么备份：
 [Meta 与快照存储](meta-and-snapshot-stores.zh.md)。

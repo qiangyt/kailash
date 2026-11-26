@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.engine.slot.repository;
 
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
@@ -48,7 +49,7 @@ class SlotSpecJsonConverterTest {
     SlotSpecJsonConverter converter = new SlotSpecJsonConverter();
     assertThatThrownBy(
             () -> converter.convertToEntityAttribute("{\"category\":\"never-registered\"}"))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("corrupt spec json");
   }
 }

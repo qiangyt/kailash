@@ -24,7 +24,8 @@ import org.hibernate.annotations.Mutability;
 @SuppressWarnings({
   "PMD.UnnecessaryConstructor",
   "PMD.UncommentedEmptyConstructor",
-  "PMD.TooManyFields"
+  "PMD.TooManyFields",
+  "PMD.ExcessivePublicCount"
 })
 @Entity
 @Table(
@@ -55,6 +56,9 @@ public class SlotEntity {
 
   @Column(nullable = false)
   private String resourceName;
+
+  @Column(nullable = false)
+  private long resourceGeneration;
 
   @Column private String endpoint;
 
@@ -151,6 +155,14 @@ public class SlotEntity {
 
   public void setResourceName(String resourceName) {
     this.resourceName = resourceName;
+  }
+
+  public long getResourceGeneration() {
+    return resourceGeneration;
+  }
+
+  public void setResourceGeneration(long resourceGeneration) {
+    this.resourceGeneration = resourceGeneration;
   }
 
   public String getEndpoint() {

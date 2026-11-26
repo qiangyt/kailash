@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.client.test;
 
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.rest.ApiClient;
 import com.wxcount.kailash.client.api.SlotControllerApi;
 import com.wxcount.kailash.client.api.SnapshotControllerApi;
@@ -521,7 +522,7 @@ class KailashSlotTest {
         KailashSlot.forTestingWithoutSnapshot(apiClient, slotApi, snapshotApi, hatchetSpec());
 
     assertThatThrownBy(kailashSlot::restore)
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("acquireWithoutSnapshot");
   }
 }

@@ -18,6 +18,7 @@ import org.mockito.invocation.InvocationOnMock;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -145,6 +146,15 @@ public final class LoopbackRepositories {
               return 1;
             });
 
+    when(repository.guardResourceGeneration(anyString(), anyLong()))
+        .thenAnswer(
+            inv -> {
+              SlotEntity row = slots.get(inv.getArgument(0, String.class));
+              return row != null && row.getResourceGeneration() == inv.getArgument(1, Long.class)
+                  ? 1
+                  : 0;
+            });
+
     when(repository.claimStuck(anyString(), any(), any(Instant.class), any(Instant.class)))
         .thenAnswer(
             inv -> {
@@ -170,6 +180,22 @@ public final class LoopbackRepositories {
                   .filter(
                       e -> states.contains(e.getStatus()) && e.getStateChangedAt().isBefore(cutoff))
                   .toList();
+            });
+
+    when(repository.markFailedIfStatusIn(anyString(), any(), any(Instant.class)))
+        .thenAnswer(
+            inv -> {
+              SlotEntity row = slots.get(inv.getArgument(0, String.class));
+              @SuppressWarnings("unchecked")
+              java.util.Collection<SlotStatus> eligible =
+                  inv.getArgument(1, java.util.Collection.class);
+              if (row == null || !eligible.contains(row.getStatus())) {
+                return 0;
+              }
+              row.setStatus(SlotStatus.FAILED);
+              row.setPrevStatus(null);
+              row.setStateChangedAt(inv.getArgument(2, Instant.class));
+              return 1;
             });
     return repository;
   }
@@ -241,18 +267,51 @@ public final class LoopbackRepositories {
     when(repository.findByCategory(anyString())).thenAnswer(inv -> rowsOfCategory(rows, inv));
     when(repository.findByCategoryForUpdate(anyString()))
         .thenAnswer(inv -> rowsOfCategory(rows, inv));
-    when(repository.updateHealth(
-            anyString(), anyString(), anyBoolean(), any(Instant.class), any(), anyInt()))
+    when(repository.updateAgentHealth(
+            anyString(),
+            anyString(),
+            anyString(),
+            anyBoolean(),
+            any(Instant.class),
+            any(),
+            anyInt()))
         .thenAnswer(
             inv -> {
               InstanceEntity entity = rows.get(key(inv));
-              if (entity == null) {
+
+              if (entity == null || !inv.getArgument(2, String.class).equals(entity.getAgentId())) {
                 return 0;
               }
-              entity.setHealthy(inv.getArgument(2, Boolean.class));
-              entity.setLastProbeAt(inv.getArgument(3, Instant.class));
-              entity.setLastProbeDetail(inv.getArgument(4, String.class));
-              entity.setProbeFailures(inv.getArgument(5, Integer.class));
+              entity.setHealthy(inv.getArgument(3, Boolean.class));
+              entity.setLastProbeAt(inv.getArgument(4, Instant.class));
+              entity.setLastProbeDetail(inv.getArgument(5, String.class));
+              entity.setProbeFailures(inv.getArgument(6, Integer.class));
+              return 1;
+            });
+    when(repository.updateAgentHealthGuarded(
+            anyString(),
+            anyString(),
+            anyString(),
+            anyBoolean(),
+            any(Instant.class),
+            any(),
+            anyInt(),
+            anyBoolean(),
+            anyInt()))
+        .thenAnswer(
+            inv -> {
+              InstanceEntity entity = rows.get(key(inv));
+
+              if (entity == null
+                  || !inv.getArgument(2, String.class).equals(entity.getAgentId())
+                  || entity.isHealthy() != inv.getArgument(7, Boolean.class)
+                  || entity.getProbeFailures() != inv.getArgument(8, Integer.class)) {
+                return 0;
+              }
+              entity.setHealthy(inv.getArgument(3, Boolean.class));
+              entity.setLastProbeAt(inv.getArgument(4, Instant.class));
+              entity.setLastProbeDetail(inv.getArgument(5, String.class));
+              entity.setProbeFailures(inv.getArgument(6, Integer.class));
               return 1;
             });
     return repository;

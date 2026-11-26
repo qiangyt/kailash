@@ -4,6 +4,10 @@
  */
 package com.wxcount.kailash.plugin.pg;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.SystemException;
@@ -21,6 +25,7 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
+import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import java.sql.Connection;
@@ -30,12 +35,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.postgresql.PGConnection;
 import org.postgresql.copy.CopyManager;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -54,6 +61,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PostgresSlotDriverTest {
@@ -86,13 +94,26 @@ class PostgresSlotDriverTest {
           true,
           0L,
           1,
-          "LOCAL",
           null);
+
+  private static final InstanceHandle OPTIONS_INSTANCE_HANDLE =
+      new InstanceHandle(
+          INSTANCE_NAME,
+          "postgresql",
+          "18",
+          "jdbc:postgresql://ut:5432/" + DATABASE + "?options=-c%20geqo%3Doff",
+          null,
+          new SlotCredentials("kailash", "kailash", null),
+          Map.of());
 
   private JdbcTemplate jdbc;
   private InstanceCatalog catalog;
   private PgPluginProperties properties;
   private PostgresSlotDriver driver;
+
+  private ListAppender<ILoggingEvent> logEvents;
+
+  private Logger driverLogger;
 
   private void stubRoleExists() {
     when(jdbc.queryForList(
@@ -120,6 +141,15 @@ class PostgresSlotDriverTest {
             properties,
             new InMemorySnapshotStore(),
             handle -> jdbc);
+    driverLogger = (Logger) LoggerFactory.getLogger(PostgresSlotDriver.class);
+    logEvents = new ListAppender<>();
+    logEvents.start();
+    driverLogger.addAppender(logEvents);
+  }
+
+  @AfterEach
+  void tearDown() {
+    driverLogger.detachAppender(logEvents);
   }
 
   @Test
@@ -143,7 +173,7 @@ class PostgresSlotDriverTest {
   }
 
   @Test
-  void acquire_instanceNotRegistered_propagatesIllegalState() {
+  void acquire_slotWithoutBoundInstance_throwsInternalError() {
     Slot slot = newSlot(SLOT_ID, "placeholder");
     PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
 
@@ -156,7 +186,7 @@ class PostgresSlotDriverTest {
                         null,
                         PgSpecTranslator.toShellSpec(spec),
                         null)))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
 
     verify(jdbc, never()).execute( anyString());
@@ -179,6 +209,57 @@ class PostgresSlotDriverTest {
     assertThat(health.up()).isFalse();
 
     assertThat(health.detail()).contains("SELECT 1 failed").contains("connection refused");
+
+    List<ILoggingEvent> warns =
+        logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+    assertThat(warns).hasSize(1);
+    assertThat(warns.get(0).getFormattedMessage())
+        .contains("instance probe failed")
+        .contains(INSTANCE_NAME)
+        .contains("connection refused");
+    assertThat(warns.get(0).getThrowableProxy()).isNotNull();
+  }
+
+  @Test
+  void probeInstanceHealth_badRequest_propagates() {
+    PostgresSlotDriver broken =
+        new PostgresSlotDriver(
+            catalog,
+            new InMemoryCredentialGroupStore(),
+            properties,
+            new InMemorySnapshotStore(),
+            h -> {
+              throw new BadRequestException(
+                  KailashErrorCode.INVALID_ARGUMENT, "pg instance registration data corrupted");
+            });
+
+    assertThatThrownBy(() -> broken.probeInstanceHealth(INSTANCE_HANDLE))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("registration data corrupted");
+  }
+
+  @Test
+  void probeInstanceHealth_usesProbePool_notAdminPool() {
+    JdbcTemplate adminJdbc = mock(JdbcTemplate.class);
+    JdbcTemplate probeJdbc = mock(JdbcTemplate.class);
+    when(probeJdbc.queryForObject("SELECT 1", Integer.class)).thenReturn(1);
+    PostgresSlotDriver twoPoolDriver =
+        new PostgresSlotDriver(
+            catalog,
+            new InMemoryCredentialGroupStore(),
+            properties,
+            new InMemorySnapshotStore(),
+            handle -> adminJdbc,
+            handle -> probeJdbc,
+            req -> {
+              throw new IllegalStateException("seed connection not expected in this test");
+            },
+            (instance, schema, serverMajor) -> "-- stub pg_dump output for " + schema);
+
+    assertThat(twoPoolDriver.probeInstanceHealth(INSTANCE_HANDLE).up()).isTrue();
+
+    verify(probeJdbc).queryForObject("SELECT 1", Integer.class);
+    verifyNoInteractions(adminJdbc);
   }
 
   @Test
@@ -259,6 +340,57 @@ class PostgresSlotDriverTest {
   }
 
   @Test
+  void acquire_instanceUrlCarryingOptions_failFastBeforeAnyDdl() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+
+    assertThatThrownBy(() -> driver.acquire(shell(slot, spec, OPTIONS_INSTANCE_HANDLE)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("options");
+
+    verify(jdbc, never()).execute( anyString());
+
+  }
+
+  @Test
+  void acquire_optionsGuardRejected_groupRowCleaned_retryCreatesRole() {
+    SlotCredentials group = new SlotCredentials("u1", "p1", null);
+    PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+    spec.setRequestedCredentials(group);
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+
+    assertThatThrownBy(() -> driver.acquire(shell(slot, spec, OPTIONS_INSTANCE_HANDLE)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("options");
+
+    verify(jdbc, never()).execute(startsWith("CREATE ROLE"));
+
+    AcquireResult retry = driver.acquire(shell(slot, spec));
+    verify(jdbc).execute(startsWith("CREATE ROLE \"u1\" LOGIN PASSWORD E'p1'"));
+    assertThat(retry.credentials().username()).isEqualTo("u1");
+  }
+
+  @Test
+  void acquire_overlongSuffix_rejectedBeforeGroupRowLands_retryCreatesRole() {
+    SlotCredentials group = new SlotCredentials("u1", "p1", null);
+    PgSlotSpec overlong = new PgSlotSpec("s".repeat(63), new PgSeedSpec(List.of()), null);
+    overlong.setRequestedCredentials(group);
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+
+    assertThatThrownBy(() -> driver.acquire(shell(slot, overlong)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("invalid identifier");
+
+    verify(jdbc, never()).execute( anyString());
+
+    PgSlotSpec retry = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+    retry.setRequestedCredentials(group);
+    AcquireResult out = driver.acquire(shell(slot, retry));
+    verify(jdbc).execute("CREATE ROLE \"u1\" LOGIN PASSWORD E'p1'");
+    assertThat(out.credentials().username()).isEqualTo("u1");
+  }
+
+  @Test
   void acquire_success_executesDdlSequenceInOrder() {
     Slot slot = newSlot(SLOT_ID, "placeholder");
     PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
@@ -297,6 +429,14 @@ class PostgresSlotDriverTest {
     assertThat(out.credentials().username()).matches("ku_[0-9a-f]{8}");
     assertThat(out.credentials().password()).isNotBlank();
     assertThat(out.credentials().token()).isNull();
+
+    assertThat(out.endpoint())
+        .isEqualTo(
+            "jdbc:postgresql://ut:5432/"
+                + DATABASE
+                + "?options=-c%20search_path%3D"
+                + schema
+                + "%2Cpublic");
 
     verify(jdbc, never()).execute(startsWith("GRANT CREATE ON DATABASE"));
   }
@@ -541,7 +681,7 @@ class PostgresSlotDriverTest {
     org.assertj.core.api.Assertions.assertThat(captured.get(0).slotCredentials())
         .isEqualTo(slot.credentials());
     InOrder ordered = inOrder(stmt);
-    ordered.verify(stmt).execute("SET search_path TO \"kg_" + DERIVED_HEX + "_it_x\"");
+    ordered.verify(stmt).execute("SET search_path TO \"kg_" + DERIVED_HEX + "_it_x\", public");
     ordered.verify(stmt).execute("CREATE TABLE t1 (id int)");
     ordered.verify(stmt).execute("INSERT INTO t1 VALUES (1)");
   }
@@ -890,6 +1030,39 @@ class PostgresSlotDriverTest {
   }
 
   @Test
+  void probeHealth_instanceNotRegistered_propagatesBadRequest() {
+    when(catalog.require("postgresql", INSTANCE_NAME))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance postgresql/"
+                    + INSTANCE_NAME
+                    + " is not declared in this agent's"
+                    + " configuration"));
+
+    assertThatThrownBy(() -> driver.probeHealth(newSlot("s-probe-unreg", "tenant_unreg")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("not declared");
+    verify(jdbc, never()).queryForObject(anyString(), eq(Integer.class));
+  }
+
+  @Test
+  void probeStats_instanceNotRegistered_propagatesBadRequest() {
+    when(catalog.require("postgresql", INSTANCE_NAME))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance postgresql/"
+                    + INSTANCE_NAME
+                    + " is not declared in this agent's"
+                    + " configuration"));
+
+    assertThatThrownBy(() -> driver.probeStats(newSlot("s-probe-unreg", "tenant_unreg")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("not declared");
+  }
+
+  @Test
   void probeLogs_returnsEmptyEntries() {
     Slot slot = newSlot("s-probe-l", "tenant_probe_l");
 
@@ -1072,12 +1245,16 @@ class PostgresSlotDriverTest {
   }
 
   private static ShellRequest shell(Slot slot, PgSlotSpec spec) {
+    return shell(slot, spec, INSTANCE_HANDLE);
+  }
+
+  private static ShellRequest shell(Slot slot, PgSlotSpec spec, InstanceHandle instance) {
     return new ShellRequest(
         slot.slotId(),
         slot.resourceName(),
         slot.credentials() == null ? null : slot.credentials().username(),
         PgSpecTranslator.toShellSpec(spec),
-        INSTANCE_HANDLE);
+        instance);
   }
 
   private static ShellRequest shell(Slot slot) {
@@ -1099,12 +1276,12 @@ class PostgresSlotDriverTest {
   }
 
   @Test
-  void probeHealth_nullInstance_throwsIllegalState() {
+  void probeHealth_nullInstance_throwsInternalError() {
     Slot legacy =
         new Slot(
             "s-legacy", "postgresql", "kg_x", null, null, SlotStatus.PROVISIONED, null, null, null);
     assertThatThrownBy(() -> driver.probeHealth(legacy))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
   }
 }

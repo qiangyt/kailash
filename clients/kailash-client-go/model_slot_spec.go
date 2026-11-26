@@ -7,15 +7,17 @@ import (
 )
 
 type SlotSpec struct {
-	ChromeSlotSpec   *ChromeSlotSpec
-	DemoSlotSpec     *DemoSlotSpec
-	EsSlotSpec       *EsSlotSpec
-	HatchetSlotSpec  *HatchetSlotSpec
-	MinioSlotSpec    *MinioSlotSpec
-	MysqlSlotSpec    *MysqlSlotSpec
-	PgSlotSpec       *PgSlotSpec
-	RabbitmqSlotSpec *RabbitmqSlotSpec
-	RedisSlotSpec    *RedisSlotSpec
+	ChromeSlotSpec      *ChromeSlotSpec
+	DemoSlotSpec        *DemoSlotSpec
+	EsSlotSpec          *EsSlotSpec
+	HatchetSlotSpec     *HatchetSlotSpec
+	MinioSlotSpec       *MinioSlotSpec
+	MysqlSlotSpec       *MysqlSlotSpec
+	PgSlotSpec          *PgSlotSpec
+	RabbitmqSlotSpec    *RabbitmqSlotSpec
+	RedisNsSlotSpec     *RedisNsSlotSpec
+	RedisPinnedSlotSpec *RedisPinnedSlotSpec
+	RedisSlotSpec       *RedisSlotSpec
 }
 
 func ChromeSlotSpecAsSlotSpec(v *ChromeSlotSpec) SlotSpec {
@@ -63,6 +65,18 @@ func PgSlotSpecAsSlotSpec(v *PgSlotSpec) SlotSpec {
 func RabbitmqSlotSpecAsSlotSpec(v *RabbitmqSlotSpec) SlotSpec {
 	return SlotSpec{
 		RabbitmqSlotSpec: v,
+	}
+}
+
+func RedisNsSlotSpecAsSlotSpec(v *RedisNsSlotSpec) SlotSpec {
+	return SlotSpec{
+		RedisNsSlotSpec: v,
+	}
+}
+
+func RedisPinnedSlotSpecAsSlotSpec(v *RedisPinnedSlotSpec) SlotSpec {
+	return SlotSpec{
+		RedisPinnedSlotSpec: v,
 	}
 }
 
@@ -204,6 +218,38 @@ func (dst *SlotSpec) UnmarshalJSON(data []byte) error {
 		dst.RabbitmqSlotSpec = nil
 	}
 
+	err = newStrictDecoder(data).Decode(&dst.RedisNsSlotSpec)
+	if err == nil {
+		jsonRedisNsSlotSpec, _ := json.Marshal(dst.RedisNsSlotSpec)
+		if string(jsonRedisNsSlotSpec) == "{}" {
+			dst.RedisNsSlotSpec = nil
+		} else {
+			if err = validator.Validate(dst.RedisNsSlotSpec); err != nil {
+				dst.RedisNsSlotSpec = nil
+			} else {
+				match++
+			}
+		}
+	} else {
+		dst.RedisNsSlotSpec = nil
+	}
+
+	err = newStrictDecoder(data).Decode(&dst.RedisPinnedSlotSpec)
+	if err == nil {
+		jsonRedisPinnedSlotSpec, _ := json.Marshal(dst.RedisPinnedSlotSpec)
+		if string(jsonRedisPinnedSlotSpec) == "{}" {
+			dst.RedisPinnedSlotSpec = nil
+		} else {
+			if err = validator.Validate(dst.RedisPinnedSlotSpec); err != nil {
+				dst.RedisPinnedSlotSpec = nil
+			} else {
+				match++
+			}
+		}
+	} else {
+		dst.RedisPinnedSlotSpec = nil
+	}
+
 	err = newStrictDecoder(data).Decode(&dst.RedisSlotSpec)
 	if err == nil {
 		jsonRedisSlotSpec, _ := json.Marshal(dst.RedisSlotSpec)
@@ -230,6 +276,8 @@ func (dst *SlotSpec) UnmarshalJSON(data []byte) error {
 		dst.MysqlSlotSpec = nil
 		dst.PgSlotSpec = nil
 		dst.RabbitmqSlotSpec = nil
+		dst.RedisNsSlotSpec = nil
+		dst.RedisPinnedSlotSpec = nil
 		dst.RedisSlotSpec = nil
 
 		return fmt.Errorf("data matches more than one schema in oneOf(SlotSpec)")
@@ -271,6 +319,14 @@ func (src SlotSpec) MarshalJSON() ([]byte, error) {
 
 	if src.RabbitmqSlotSpec != nil {
 		return json.Marshal(&src.RabbitmqSlotSpec)
+	}
+
+	if src.RedisNsSlotSpec != nil {
+		return json.Marshal(&src.RedisNsSlotSpec)
+	}
+
+	if src.RedisPinnedSlotSpec != nil {
+		return json.Marshal(&src.RedisPinnedSlotSpec)
 	}
 
 	if src.RedisSlotSpec != nil {
@@ -316,6 +372,14 @@ func (obj *SlotSpec) GetActualInstance() interface{} {
 		return obj.RabbitmqSlotSpec
 	}
 
+	if obj.RedisNsSlotSpec != nil {
+		return obj.RedisNsSlotSpec
+	}
+
+	if obj.RedisPinnedSlotSpec != nil {
+		return obj.RedisPinnedSlotSpec
+	}
+
 	if obj.RedisSlotSpec != nil {
 		return obj.RedisSlotSpec
 	}
@@ -354,6 +418,14 @@ func (obj SlotSpec) GetActualInstanceValue() interface{} {
 
 	if obj.RabbitmqSlotSpec != nil {
 		return *obj.RabbitmqSlotSpec
+	}
+
+	if obj.RedisNsSlotSpec != nil {
+		return *obj.RedisNsSlotSpec
+	}
+
+	if obj.RedisPinnedSlotSpec != nil {
+		return *obj.RedisPinnedSlotSpec
 	}
 
 	if obj.RedisSlotSpec != nil {

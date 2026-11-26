@@ -84,4 +84,13 @@ class SlotErrorCodeTest {
     assertEquals(
         "kailash.slot.probe_logs_unsupported", SlotErrorCode.PROBE_LOGS_UNSUPPORTED.messageKey());
   }
+
+  @Test
+  void forceDropRequired_codeAndHttpStatus() {
+
+    assertEquals("SLOT-1024", SlotErrorCode.FORCE_DROP_REQUIRED.code());
+    assertEquals(400, SlotErrorCode.FORCE_DROP_REQUIRED.httpStatus());
+    assertEquals(
+        "kailash.slot.force_drop_required", SlotErrorCode.FORCE_DROP_REQUIRED.messageKey());
+  }
 }

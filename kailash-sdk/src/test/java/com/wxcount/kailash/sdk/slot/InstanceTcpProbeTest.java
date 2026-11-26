@@ -4,11 +4,13 @@
  */
 package com.wxcount.kailash.sdk.slot;
 
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.dto.InstanceHealth;
 import java.net.ServerSocket;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -37,9 +39,9 @@ class InstanceTcpProbeTest {
   @Test
   @DisplayName("probe: non-numeric port throws IllegalArgumentException carrying endpoint text")
   void throwsWhenPortNotNumeric() {
-    IllegalArgumentException e =
+    BadRequestException e =
         assertThrows(
-            IllegalArgumentException.class,
+            BadRequestException.class,
             () -> InstanceTcpProbe.probe("http://db.example:not-a-port", 500));
 
     assertTrue(e.getMessage().contains("http://db.example:not-a-port"));
@@ -55,5 +57,12 @@ class InstanceTcpProbeTest {
         "db.example:5432",
         InstanceTcpProbe.parseHostPort("jdbc:postgresql://db.example:5432/kailash"));
     assertEquals("db.example:9200", InstanceTcpProbe.parseHostPort("http://db.example:9200"));
+  }
+
+  @Test
+  void throwsWhenEndpointHasNoPortSegment() {
+    assertThatThrownBy(() -> InstanceTcpProbe.probe("localhost", 100))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("endpoint has no host:port to probe");
   }
 }

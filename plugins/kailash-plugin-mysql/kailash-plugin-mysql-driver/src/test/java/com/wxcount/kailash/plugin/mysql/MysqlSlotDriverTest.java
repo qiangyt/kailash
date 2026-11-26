@@ -4,6 +4,10 @@
  */
 package com.wxcount.kailash.plugin.mysql;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.SystemException;
@@ -25,6 +29,7 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
+import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
@@ -42,10 +47,12 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -66,6 +73,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class MysqlSlotDriverTest {
@@ -90,12 +98,16 @@ class MysqlSlotDriverTest {
 
   private static final InstanceDescriptor INSTANCE =
       new InstanceDescriptor(
-          INSTANCE_NAME, "mysql", "8.4", "jdbc:mysql://ut:3306/", null, true, 0L, 1, "LOCAL", null);
+          INSTANCE_NAME, "mysql", "8.4", "jdbc:mysql://ut:3306/", null, true, 0L, 1, null);
 
   private JdbcTemplate jdbc;
   private InstanceCatalog catalog;
   private InMemoryCredentialGroupStore groupStore;
   private MysqlSlotDriver driver;
+
+  private ListAppender<ILoggingEvent> logEvents;
+
+  private Logger driverLogger;
 
   @BeforeEach
   void setUp() {
@@ -111,6 +123,17 @@ class MysqlSlotDriverTest {
             new MysqlPluginProperties(),
             new InMemorySnapshotStore(),
             h -> jdbc);
+
+    driverLogger =
+        (Logger) LoggerFactory.getLogger("com.wxcount.kailash.plugin.mysql.driver.MysqlProbe");
+    logEvents = new ListAppender<>();
+    logEvents.start();
+    driverLogger.addAppender(logEvents);
+  }
+
+  @AfterEach
+  void tearDown() {
+    driverLogger.detachAppender(logEvents);
   }
 
   @Test
@@ -125,7 +148,7 @@ class MysqlSlotDriverTest {
   }
 
   @Test
-  void acquire_instanceNotRegistered_propagatesIllegalState() {
+  void acquire_slotWithoutBoundInstance_throwsInternalError() {
 
     Slot slot = newSlot(SLOT_ID, "placeholder");
     MysqlSlotSpec spec = new MysqlSlotSpec("it_x", null, null);
@@ -139,7 +162,7 @@ class MysqlSlotDriverTest {
                         null,
                         MysqlSpecTranslator.toShellSpec(spec),
                         null)))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
 
     verify(jdbc, never()).execute( anyString());
@@ -162,6 +185,95 @@ class MysqlSlotDriverTest {
     assertThat(health.up()).isFalse();
 
     assertThat(health.detail()).contains("SELECT 1 failed").contains("connection refused");
+
+    List<ILoggingEvent> warns =
+        logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+    assertThat(warns).hasSize(1);
+    assertThat(warns.get(0).getFormattedMessage())
+        .contains("instance probe failed")
+        .contains(INSTANCE_NAME)
+        .contains("connection refused");
+    assertThat(warns.get(0).getThrowableProxy()).isNotNull();
+  }
+
+  @Test
+  void probeInstanceHealth_badRequest_propagates() {
+    MysqlSlotDriver broken =
+        new MysqlSlotDriver(
+            catalog,
+            groupStore,
+            new MysqlPluginProperties(),
+            new InMemorySnapshotStore(),
+            h -> {
+              throw new BadRequestException(
+                  KailashErrorCode.INVALID_ARGUMENT, "mysql instance registration data corrupted");
+            });
+
+    assertThatThrownBy(() -> broken.probeInstanceHealth(INSTANCE_HANDLE))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("registration data corrupted");
+  }
+
+  @Test
+  void probeInstanceHealth_usesProbePool_notAdminPool() {
+    JdbcTemplate adminJdbc = mock(JdbcTemplate.class);
+    JdbcTemplate probeJdbc = mock(JdbcTemplate.class);
+    when(probeJdbc.queryForObject("SELECT 1", Integer.class)).thenReturn(1);
+    MysqlSlotDriver twoPoolDriver =
+        new MysqlSlotDriver(
+            catalog,
+            groupStore,
+            new MysqlPluginProperties(),
+            new InMemorySnapshotStore(),
+            handle -> adminJdbc,
+            handle -> probeJdbc,
+            req -> {
+              throw new IllegalStateException("seed connection not expected in this test");
+            },
+            instance -> {
+              throw new IllegalStateException("admin connection not expected in this test");
+            },
+            new MysqldumpRunner(new MysqlPluginProperties().getDumpBinary()));
+
+    assertThat(twoPoolDriver.probeInstanceHealth(INSTANCE_HANDLE).up()).isTrue();
+
+    verify(probeJdbc).queryForObject("SELECT 1", Integer.class);
+    verifyNoInteractions(adminJdbc);
+  }
+
+  @Test
+  void probeHealth_instanceNotRegistered_propagatesBadRequest() {
+    when(catalog.require("mysql", INSTANCE_NAME))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance mysql/"
+                    + INSTANCE_NAME
+                    + " is not declared in this agent's"
+                    + " configuration"));
+
+    assertThatThrownBy(
+            () -> driver.probeHealth(newSlot("slot-bbbbccccddddeeeeffff00001111aaaabbbb", "kg-x")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("not declared");
+    verify(jdbc, never()).queryForObject(anyString(), eq(Integer.class));
+  }
+
+  @Test
+  void probeStats_instanceNotRegistered_propagatesBadRequest() {
+    when(catalog.require("mysql", INSTANCE_NAME))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance mysql/"
+                    + INSTANCE_NAME
+                    + " is not declared in this agent's"
+                    + " configuration"));
+
+    assertThatThrownBy(
+            () -> driver.probeStats(newSlot("slot-bbbbccccddddeeeeffff00001111aaaabbbb", "kg-x")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("not declared");
   }
 
   @Test
@@ -1249,7 +1361,7 @@ class MysqlSlotDriverTest {
             null);
 
     assertThatThrownBy(() -> driver.probeHealth(slot))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
   }
 

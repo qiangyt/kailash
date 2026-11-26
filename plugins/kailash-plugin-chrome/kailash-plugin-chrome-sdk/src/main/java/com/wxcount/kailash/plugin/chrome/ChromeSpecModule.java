@@ -10,12 +10,27 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 
+/**
+ * chrome plugin DTO registration (no seed — seedSpecType() uses the interface default null, same as
+ * hatchet).
+ */
 public class ChromeSpecModule implements SpecModule {
   @Override
   public Class<? extends SlotSpec> slotSpecType() {
     return ChromeSlotSpec.class;
   }
 
+  /**
+   * Shell-parameter translation: base-class fields pass through from the SPI default, plus chrome's
+   * {@code proxyPort} (the context's socks5 proxy port — the numeric shell parameter of {@link
+   * ShellSpec}; null = direct connection).
+   *
+   * <p>Fixed on 2026-10-18: the translation-layer rework of the 2026-10-11 privileged-execution
+   * consolidation left this field out of the SPI default (always null) — per-context tunnel proxy
+   * broke entirely as a result (the driver could never assemble proxyServer, so chrome was always
+   * direct). First exposed by the tunnel-chain cases of the external-browser e2e on their first run
+   * (the local full run does not consume proxyPort, so it stayed hidden).
+   */
   @Override
   public ShellSpec toShellSpec(SlotSpec spec) {
     ShellSpec base = SpecModule.super.toShellSpec(spec);
@@ -28,19 +43,43 @@ public class ChromeSpecModule implements SpecModule {
         ((ChromeSlotSpec) spec).proxyPort());
   }
 
+  /**
+   * chrome has no seed surface — the single-argument form (the engine acquire combined path) always
+   * returns null.
+   */
   @Override
   public SeedPayload toSeedPayload(SlotSpec spec) {
     return null;
   }
 
+  /**
+   * chrome has no seed surface — the standalone provision channel rejects a non-empty seed
+   * explicitly (preserving the old driver-side rejection contract: the engine's translation step
+   * fails fast, the rejection point moved up from the driver to the translation, and the behavior
+   * is verbatim-equivalent).
+   *
+   * @throws UnsupportedOperationException seed is non-null and non-empty (chrome slots do not
+   *     support seed)
+   */
   @Override
   public SeedPayload toSeedPayload(SlotSpec persistedSpec, SeedSpec requestSeed) {
     if (requestSeed == null || requestSeed.isEmpty()) {
       return null;
     }
-    throw new UnsupportedOperationException(
+    throw unsupported(
         "chrome slots do not support seed (ChromeSlotSpec carries no seed field; a browser context"
             + " takes no initialization data)");
+  }
+
+  /**
+   * The construction point for the UOE contract form (exception rule adaptation): the SPI contract
+   * type for "designed-not-supported" is {@link UnsupportedOperationException} — the engine
+   * facade's translation point catches it by type and turns it into 501; it must not be swapped for
+   * a BaseException subclass. A separate factory method gives the "contract-form UOE" product one
+   * unified comment, while the throw side stays a plain method call.
+   */
+  private static UnsupportedOperationException unsupported(String message) {
+    return new UnsupportedOperationException(message);
   }
 
   @Override

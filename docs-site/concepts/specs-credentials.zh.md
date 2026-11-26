@@ -26,7 +26,7 @@
 
 ## `version`——选资源版本
 
-可选的版本串（比如 MySQL 的 `"8.4"`）。引擎拿它对 driver 声明的 `supportedVersions()` 清单做校验，并用作放置过滤器——你的 slot 只落在跑着匹配版本的健康实例上。路由的完整故事见[实例池与放置](instances-placement.zh.md)；`null` 表示"插件默认版本"，即不过滤。
+可选的版本串（比如 MySQL 的 `"8.4"`）。引擎拿该 category 的注册版本清单（各 agent 申报实例时顺带上报自己本地 driver 的 `supportedVersions()`）做校验，并用作放置过滤器——你的 slot 只落在跑着匹配版本的健康实例上。路由的完整故事见[实例池与放置](instances-placement.zh.md)；`null` 表示"插件默认版本"，即不过滤。
 
 ## 凭证组的一生
 
@@ -46,7 +46,7 @@
 - slot 拿**自己的凭证**（专属数据库角色、ACL 用户、token），绝不是实例管理员账号；
 - 额外权限**默认不授**——driver 暴露显式请求开关（PostgreSQL 和 MySQL 的 `createSchemaPrivilege`），你不请求就一直是关的，slot 恰好只能做测试需要的事。Elasticsearch 已没有这类开关：它的模板能力改为声明式（`templates` 由 kailash 代装，slot user 拿不到任何集群权限）——见 [Elasticsearch 分类页](../categories/elasticsearch.zh.md)。
 
-admin 通道一侧也是同款收口。实例注册里叫 `adminCredentials` 的东西应该是**小权限账号**——只够管 slot 前缀下的资源和建/删 slot 账号（比如 PostgreSQL 给的是 `CREATEROLE` + 库级 `CREATE`，不是 `SUPERUSER`）。直接注册真 superuser 能用，但等于让常驻服务拿到远超 slot 生命周期所需的权力。hatchet 和 rabbitmq 是写明了的例外——上游没有更细的权限模型。
+admin 通道一侧也是同款收口。归属 agent 的 `agent.yml` 里逐实例申报的 `admin-username`/`admin-password` 应该是**小权限账号**——只够管 slot 前缀下的资源和建/删 slot 账号（比如 PostgreSQL 给的是 `CREATEROLE` + 库级 `CREATE`，不是 `SUPERUSER`）。申报真 superuser 能用，但等于让常驻 agent 拿到远超 slot 生命周期所需的权力。hatchet 和 rabbitmq 是写明了的例外——上游没有更细的权限模型。
 
 ## 接下来
 

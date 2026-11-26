@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.hatchet.driver;
 
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.zaxxer.hikari.HikariDataSource;
@@ -51,7 +52,7 @@ class HatchetSchedulerPartitionAssignerTest {
             Map.of());
 
     assertThatThrownBy(() -> HatchetSchedulerPartitionAssigner.productionMetaPgPool(noMetaPg))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("metaPgJdbcUrl")
         .hasMessageContaining("scheduler partition assignment");
   }

@@ -5,7 +5,6 @@
 package com.wxcount.kailash.engine.slot.facade;
 
 import com.wxcount.common.exception.BadRequestException;
-import com.wxcount.kailash.cdprelay.remote.dto.AgentSnapshotsResponse;
 import com.wxcount.kailash.engine.auth.service.Authz;
 import com.wxcount.kailash.engine.placement.service.ProviderSnapshotGuard;
 import com.wxcount.kailash.engine.slot.repository.SlotEntity;
@@ -25,14 +24,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class SnapshotFacade implements SnapshotApi {
 
   private final SlotService slotService;
+  private final SlotFacade slotFacade;
   private final ProviderSnapshotGuard providerSnapshotGuard;
   private final ObjectFactory<SnapshotFacade> self;
 
   public SnapshotFacade(
       SlotService slotService,
+      SlotFacade slotFacade,
       ProviderSnapshotGuard providerSnapshotGuard,
       ObjectFactory<SnapshotFacade> self) {
     this.slotService = slotService;
+    this.slotFacade = slotFacade;
     this.providerSnapshotGuard = providerSnapshotGuard;
     this.self = self;
   }
@@ -43,7 +45,10 @@ public class SnapshotFacade implements SnapshotApi {
     SlotSnapshotClaim claim = self.getObject().restoreClaimInTransaction(snapshotId);
     SlotEntity slot = claim.slot();
     try {
-      slotService.driverRestore(slot, claim.snapshot().getSnapshotRef());
+      slotFacade.withInstanceReadLock(
+          slot.getCategory(),
+          slot.getInstanceName(),
+          () -> slotService.driverRestore(slot, claim.snapshot().getSnapshotRef()));
     } catch (UnsupportedOperationException e) {
 
       RuntimeException translated =
@@ -91,13 +96,6 @@ public class SnapshotFacade implements SnapshotApi {
 
   private static String describeOwnership(String agentId) {
     return agentId == null ? "the control plane (LOCAL)" : "agent " + agentId;
-  }
-
-  @Transactional(readOnly = true)
-  public AgentSnapshotsResponse listAgentSnapshotRefs(AuthContext.CurrentUser principal) {
-    Authz.requireAgentOrRoot(principal, "agent snapshot reconcile listing");
-    return new AgentSnapshotsResponse(
-        slotService.findCompletedSnapshotRefsByAgent(principal.username()));
   }
 
   @Transactional

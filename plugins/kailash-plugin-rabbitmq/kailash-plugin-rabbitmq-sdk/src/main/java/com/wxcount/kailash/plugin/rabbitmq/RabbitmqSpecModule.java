@@ -10,6 +10,7 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 
+/** RabbitMQ plugin DTO registration. */
 public class RabbitmqSpecModule implements SpecModule {
   @Override
   public Class<? extends SlotSpec> slotSpecType() {
@@ -19,6 +20,11 @@ public class RabbitmqSpecModule implements SpecModule {
   @Override
   public Class<? extends SeedSpec> seedSpecType() {
     return RabbitmqSeedSpec.class;
+  }
+
+  @Override
+  public Class<? extends SeedPayload> payloadType() {
+    return RabbitmqSeedPayload.class;
   }
 
   @Override

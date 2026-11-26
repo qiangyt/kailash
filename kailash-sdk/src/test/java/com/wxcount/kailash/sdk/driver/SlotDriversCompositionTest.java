@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.OptionalInt;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -201,5 +202,27 @@ class SlotDriversCompositionTest {
     AcquireResult out = SlotDrivers.acquireWithSnapshotComposition(driver, req, null, "ref-1");
     assertThat(out.resourceName()).isEqualTo("res-1");
     assertThat(driver.calls).contains("restoreCrossAdmin:res-1");
+  }
+
+  @Nested
+  class PickResourceSlot {
+
+    @Test
+    void picksSmallestFreeSlot() {
+      assertThat(SlotDrivers.pickResourceSlot(List.of("0", "1", "3"), 6))
+          .isEqualTo(OptionalInt.of(2));
+    }
+
+    @Test
+    void allTakenReturnsEmpty() {
+      assertThat(SlotDrivers.pickResourceSlot(List.of("0", "1"), 2)).isEmpty();
+    }
+
+    @Test
+    void nonNumericNameFailsFast() {
+
+      assertThatThrownBy(() -> SlotDrivers.pickResourceSlot(List.of("kg-abc"), 4))
+          .isInstanceOf(NumberFormatException.class);
+    }
   }
 }

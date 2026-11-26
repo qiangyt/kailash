@@ -36,7 +36,7 @@ finally:
     client.slots.release(slot.slot_id, force_drop=True)
 ```
 
-`SlotSpec(...)` 包一个具体 spec（多态 oneOf）；每个 category 有自己的 pydantic model——`PgSlotSpec`、`EsSlotSpec`、`RedisSlotSpec` 等——从包顶层或 `kailash_client.generated.models` 导入均可。各 category 的字段形态见 [Categories 章](../categories/redis.zh.md)。
+`SlotSpec(...)` 包一个具体 spec（多态 oneOf）；每个 category 有自己的 pydantic model——`PgSlotSpec`、`EsSlotSpec`、`RedisSlotSpec`、`RedisPinnedSlotSpec`、`RedisNsSlotSpec` 等——从包顶层或 `kailash_client.generated.models` 导入均可（较新 category 的 model 随与服务器版本配套的那次 client 发版落地）。各 category 的字段形态见 [Categories 章](../categories/redis.zh.md)。
 
 ## `KailashClient` 门面 { #the-kailashclient-facade }
 

@@ -7,12 +7,9 @@ package com.wxcount.kailash.test;
 import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
 import com.wxcount.kailash.sdk.dto.InstanceRegistration;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -21,93 +18,94 @@ public final class KailashInstanceFixtures {
 
   private static final Logger LOG = LoggerFactory.getLogger(KailashInstanceFixtures.class);
 
-  private static final ObjectMapper MAPPER = new ObjectMapper();
+  public static final String EMBEDDED_AGENT_ID = "agent-embedded";
+
+  private static final String DEFAULT_TENANT_ID = "tenant-default";
+
+  private static final ObjectMapper VERSIONS_MAPPER = new ObjectMapper();
 
   private KailashInstanceFixtures() {}
 
   public static InstanceDescriptor register(
-      TestRestTemplate rootRest, String category, String name, InstanceRegistration reg) {
-
-    ResponseEntity<String> resp =
-        rootRest.exchange(
-            "/api/categories/" + category + "/instances/" + name,
-            HttpMethod.PUT,
-            new HttpEntity<>(reg),
-            String.class);
-    if (!resp.getStatusCode().is2xxSuccessful()
-        || resp.getBody() == null
-        || resp.getBody().isBlank()) {
+      JdbcTemplate metaJdbc,
+      String category,
+      String name,
+      InstanceRegistration reg,
+      List<String> supportedVersions) {
+    if (reg.capacity() == null || reg.capacity() < 1) {
       throw new AssertionError(
-          "[kailash-test] register instance failed: "
-              + category
-              + "/"
-              + name
-              + " → "
-              + resp.getStatusCode()
-              + " "
-              + resp.getBody());
+          "[kailash-test] register instance requires capacity >= 1: " + category + "/" + name);
+    }
+    metaJdbc.update("DELETE FROM ka_instance WHERE category = ? AND name = ?", category, name);
+    int inserted =
+        metaJdbc.update(
+            "INSERT INTO ka_instance (category, name, agent_id, tenant_id, version, endpoint,"
+                + " management_url, admin_username, admin_password, admin_token, attributes,"
+                + " registered_at, capacity, healthy, probe_failures, supported_versions)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, ?, 1, 0, ?)",
+            category,
+            name,
+            EMBEDDED_AGENT_ID,
+            DEFAULT_TENANT_ID,
+            reg.version(),
+            reg.endpoint(),
+            reg.managementUrl(),
+            java.sql.Timestamp.from(java.time.Instant.now()),
+            reg.capacity(),
+            toJsonArray(supportedVersions));
+    if (inserted != 1) {
+      throw new AssertionError("[kailash-test] register instance failed: " + category + "/" + name);
+    }
+    return describe(metaJdbc, category, name);
+  }
+
+  private static String toJsonArray(List<String> supportedVersions) {
+    if (supportedVersions == null) {
+      return null;
     }
     try {
-      return MAPPER.readValue(resp.getBody(), InstanceDescriptor.class);
+      return VERSIONS_MAPPER.writeValueAsString(supportedVersions);
     } catch (JacksonException e) {
-      throw new AssertionError(
-          "[kailash-test] register instance response unparseable: "
-              + category
-              + "/"
-              + name
-              + " → "
-              + resp.getStatusCode()
-              + " "
-              + resp.getBody(),
-          e);
+      throw new AssertionError("[kailash-test] supported_versions serialization failed", e);
     }
   }
 
-  public static void deregister(TestRestTemplate rest, String category, String name) {
-    ResponseEntity<Void> resp =
-        rest.exchange(
-            "/api/categories/" + category + "/instances/" + name,
-            HttpMethod.DELETE,
-            HttpEntity.EMPTY,
-            Void.class);
-    if (resp.getStatusCode().value() == 404 || resp.getStatusCode().value() == 409) {
-      LOG.warn(
-          "[kailash-test] deregister tolerated {} (teardown semantics: 404=not registered / 409=active slot): {}/{}",
-          resp.getStatusCode(),
-          category,
-          name);
-      return;
-    }
-    if (!resp.getStatusCode().is2xxSuccessful()) {
-      throw new AssertionError(
-          "[kailash-test] deregister instance failed: "
-              + category
-              + "/"
-              + name
-              + " → "
-              + resp.getStatusCode());
-    }
-  }
-
-  public static void markAgentInstance(
-      JdbcTemplate metaJdbc, String category, String name, String agentId) {
-    int updated =
+  public static void deregister(JdbcTemplate metaJdbc, String category, String name) {
+    int removed =
         metaJdbc.update(
-            "UPDATE ka_instance SET origin = 'AGENT', agent_id = ?,"
-                + " admin_username = NULL, admin_password = NULL, admin_token = NULL"
-                + " WHERE category = ? AND name = ?",
-            agentId,
+            "DELETE FROM ka_instance WHERE category = ? AND name = ? AND NOT EXISTS"
+                + " (SELECT 1 FROM ka_slot s WHERE s.category = ka_instance.category"
+                + " AND s.instance_name = ka_instance.name)",
             category,
             name);
-    if (updated != 1) {
-      throw new AssertionError(
-          "[kailash-test] markAgentInstance affected "
-              + updated
-              + " rows (expected 1) — instance not registered? "
-              + category
-              + "/"
-              + name);
+    if (removed == 0) {
+      LOG.warn(
+          "[kailash-test] deregister tolerated 0 rows (teardown semantics: not registered or"
+              + " active slots still bound): {}/{}",
+          category,
+          name);
     }
+  }
+
+  private static InstanceDescriptor describe(JdbcTemplate metaJdbc, String category, String name) {
+    return metaJdbc.queryForObject(
+        "SELECT name, category, version, endpoint, management_url, healthy, capacity,"
+            + " agent_id, tenant_id, site FROM ka_instance WHERE category = ? AND name = ?",
+        (rs, rowNum) ->
+            new InstanceDescriptor(
+                rs.getString("name"),
+                rs.getString("category"),
+                rs.getString("version"),
+                rs.getString("endpoint"),
+                rs.getString("management_url"),
+                rs.getBoolean("healthy"),
+                0L,
+                rs.getInt("capacity"),
+                rs.getString("agent_id"),
+                rs.getString("tenant_id"),
+                rs.getString("site")),
+        category,
+        name);
   }
 
   public static InstanceRegistration registration(

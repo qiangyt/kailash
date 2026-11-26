@@ -551,37 +551,12 @@ components:
           type: "string"
         name:
           type: "string"
-        origin:
-          type: "string"
         site:
           type: "string"
         tenantId:
           type: "string"
         version:
           type: "string"
-      type: "object"
-    InstanceRegistration:
-      properties:
-        adminCredentials:
-          "$ref": "#/components/schemas/SlotCredentials"
-        attributes:
-          additionalProperties:
-            type: "string"
-          type: "object"
-        capacity:
-          format: "int32"
-          minimum: 1
-          type: "integer"
-        endpoint:
-          minLength: 1
-          type: "string"
-        managementUrl:
-          type: "string"
-        version:
-          type: "string"
-      required:
-        - "capacity"
-        - "endpoint"
       type: "object"
     JsonNode:
       properties:
@@ -952,6 +927,96 @@ components:
         - "callerApp"
         - "callerRun"
         - "timeoutSeconds"
+    RedisNsSeedSpec:
+      properties:
+        category:
+          default: "redis-ns"
+          type: "string"
+        empty:
+          type: "boolean"
+        entries:
+          description: "Logical key/value entries loaded through the proxy (physical prefix applied by the converter)."
+          items:
+            "$ref": "#/components/schemas/SeedEntry"
+          type: "array"
+    RedisNsSlotSpec:
+      properties:
+        callerApp:
+          description: "Required caller application id (max 64 chars) - which suite is using the slot, e.g. qc-e2e / code-it; audit attribution dimension."
+          maxLength: 64
+          minLength: 0
+          type: "string"
+        callerRun:
+          description: "Required caller run id (max 64 chars) - which run of the suite is using the slot (pytest run / mvn IT / CI run); audit attribution dimension."
+          maxLength: 64
+          minLength: 0
+          type: "string"
+        category:
+          default: "redis-ns"
+          type: "string"
+        precreateResource:
+          description: "Whether the driver materializes the primary resource at acquire. Tri-state Boolean: null = driver default (per-driver, documented in each plugin README); explicit true/false = consumer override, unsupported values fail fast with 400."
+          type: "boolean"
+        requestedCredentials:
+          "$ref": "#/components/schemas/SlotCredentials"
+        seed:
+          "$ref": "#/components/schemas/RedisNsSeedSpec"
+        timeoutSeconds:
+          description: "Required slot TTL in seconds (min 1; capped by kailash.slot.max-timeout, default 1h). The slot is reclaimed automatically when its deadline expires."
+          format: "int32"
+          type: "integer"
+        version:
+          description: "Optional resource version (null = plugin default), e.g. \"8.4\" for mysql. Validated against the driver's supportedVersions() and used as a placement filter on matching healthy instances."
+          type: "string"
+      required:
+        - "callerApp"
+        - "callerRun"
+        - "timeoutSeconds"
+    RedisPinnedSeedSpec:
+      properties:
+        category:
+          default: "redis-pinned"
+          type: "string"
+        empty:
+          type: "boolean"
+        entries:
+          description: "Key/value entries loaded through the proxy at provision."
+          items:
+            "$ref": "#/components/schemas/SeedEntry"
+          type: "array"
+    RedisPinnedSlotSpec:
+      properties:
+        callerApp:
+          description: "Required caller application id (max 64 chars) - which suite is using the slot, e.g. qc-e2e / code-it; audit attribution dimension."
+          maxLength: 64
+          minLength: 0
+          type: "string"
+        callerRun:
+          description: "Required caller run id (max 64 chars) - which run of the suite is using the slot (pytest run / mvn IT / CI run); audit attribution dimension."
+          maxLength: 64
+          minLength: 0
+          type: "string"
+        category:
+          default: "redis-pinned"
+          type: "string"
+        precreateResource:
+          description: "Whether the driver materializes the primary resource at acquire. Tri-state Boolean: null = driver default (per-driver, documented in each plugin README); explicit true/false = consumer override, unsupported values fail fast with 400."
+          type: "boolean"
+        requestedCredentials:
+          "$ref": "#/components/schemas/SlotCredentials"
+        seed:
+          "$ref": "#/components/schemas/RedisPinnedSeedSpec"
+        timeoutSeconds:
+          description: "Required slot TTL in seconds (min 1; capped by kailash.slot.max-timeout, default 1h). The slot is reclaimed automatically when its deadline expires."
+          format: "int32"
+          type: "integer"
+        version:
+          description: "Optional resource version (null = plugin default), e.g. \"8.4\" for mysql. Validated against the driver's supportedVersions() and used as a placement filter on matching healthy instances."
+          type: "string"
+      required:
+        - "callerApp"
+        - "callerRun"
+        - "timeoutSeconds"
     RedisSeedSpec:
       properties:
         category:
@@ -1018,6 +1083,8 @@ components:
           postgresql: "#/components/schemas/PgSeedSpec"
           rabbitmq: "#/components/schemas/RabbitmqSeedSpec"
           redis: "#/components/schemas/RedisSeedSpec"
+          redis-ns: "#/components/schemas/RedisNsSeedSpec"
+          redis-pinned: "#/components/schemas/RedisPinnedSeedSpec"
         propertyName: "category"
       oneOf:
         - "$ref": "#/components/schemas/DemoSeedSpec"
@@ -1027,6 +1094,8 @@ components:
         - "$ref": "#/components/schemas/PgSeedSpec"
         - "$ref": "#/components/schemas/RabbitmqSeedSpec"
         - "$ref": "#/components/schemas/RedisSeedSpec"
+        - "$ref": "#/components/schemas/RedisNsSeedSpec"
+        - "$ref": "#/components/schemas/RedisPinnedSeedSpec"
       properties:
         category:
           type: "string"
@@ -1095,6 +1164,8 @@ components:
           postgresql: "#/components/schemas/PgSlotSpec"
           rabbitmq: "#/components/schemas/RabbitmqSlotSpec"
           redis: "#/components/schemas/RedisSlotSpec"
+          redis-ns: "#/components/schemas/RedisNsSlotSpec"
+          redis-pinned: "#/components/schemas/RedisPinnedSlotSpec"
         propertyName: "category"
       oneOf:
         - "$ref": "#/components/schemas/ChromeSlotSpec"
@@ -1106,6 +1177,8 @@ components:
         - "$ref": "#/components/schemas/PgSlotSpec"
         - "$ref": "#/components/schemas/RabbitmqSlotSpec"
         - "$ref": "#/components/schemas/RedisSlotSpec"
+        - "$ref": "#/components/schemas/RedisNsSlotSpec"
+        - "$ref": "#/components/schemas/RedisPinnedSlotSpec"
       properties:
         callerApp:
           description: "Required caller application id (max 64 chars) - which suite is using the slot, e.g. qc-e2e / code-it; audit attribution dimension."
@@ -1296,26 +1369,9 @@ info:
     name: "Business Source License 1.1"
     url: "https://spdx.org/licenses/BUSL-1.1.html"
   title: "Kailash API"
-  version: "0.5.28"
+  version: "0.8.3"
 openapi: "3.1.0"
 paths:
-  "/api/admin/hatchet/tenants/{slug}":
-    delete:
-      operationId: "deleteHatchetTenantBySlug"
-      parameters:
-        - in: "path"
-          name: "slug"
-          required: true
-          schema:
-            type: "string"
-      responses:
-        200:
-          description: "OK"
-      summary: "Soft delete hatchet tenant by slug"
-      tags:
-        - "hatchet admin"
-      x-kailash-body-allowed: false
-      x-kailash-http-verb: "delete"
   "/api/audit/events":
     delete:
       operationId: "auditPurge"
@@ -1660,59 +1716,6 @@ paths:
         - "instance-controller"
       x-kailash-body-allowed: false
       x-kailash-http-verb: "get"
-      x-kailash-sdk-interface: "com.wxcount.kailash.sdk.api.InstancesApi"
-  "/api/categories/{category}/instances/{name}":
-    delete:
-      operationId: "deregisterInstance"
-      parameters:
-        - in: "path"
-          name: "category"
-          required: true
-          schema:
-            type: "string"
-        - in: "path"
-          name: "name"
-          required: true
-          schema:
-            type: "string"
-      responses:
-        200:
-          description: "OK"
-      tags:
-        - "instance-controller"
-      x-kailash-body-allowed: false
-      x-kailash-http-verb: "delete"
-      x-kailash-sdk-interface: "com.wxcount.kailash.sdk.api.InstancesApi"
-    put:
-      operationId: "registerInstance"
-      parameters:
-        - in: "path"
-          name: "category"
-          required: true
-          schema:
-            type: "string"
-        - in: "path"
-          name: "name"
-          required: true
-          schema:
-            type: "string"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              "$ref": "#/components/schemas/InstanceRegistration"
-        required: true
-      responses:
-        200:
-          content:
-            "*/*":
-              schema:
-                "$ref": "#/components/schemas/InstanceDescriptor"
-          description: "OK"
-      tags:
-        - "instance-controller"
-      x-kailash-body-allowed: true
-      x-kailash-http-verb: "put"
       x-kailash-sdk-interface: "com.wxcount.kailash.sdk.api.InstancesApi"
   "/api/slots":
     get:
@@ -2291,6 +2294,3 @@ paths:
 servers:
   - description: "Generated server url"
     url: "http://localhost:18080"
-tags:
-  - description: "Hatchet tenant management endpoints"
-    name: "hatchet admin"

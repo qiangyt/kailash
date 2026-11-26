@@ -84,14 +84,17 @@ services:
       KAILASH_ROOT_PASSWORD: ${MIXED_ROOT_PASSWORD:?missing MIXED_ROOT_PASSWORD}
       KAILASH_PLUGIN_POSTGRESQL_ENABLED: "true"
       KAILASH_PLUGIN_REDIS_ENABLED: "true"
-      KAILASH_AGENT_HEARTBEAT_INTERVAL_SECONDS: "1"
-      KAILASH_AGENT_HEARTBEAT_TIMEOUT: 3s
+
+      KAILASH_PLUGIN_REDIS_PINNED_ENABLED: "true"
+      KAILASH_PLUGIN_REDIS_NS_ENABLED: "true"
+
       KAILASH_AGENT_HEALTH_SCAN_INTERVAL: 1s
       KAILASH_AGENT_DOWN_ALERT_THRESHOLD: 60s
       KAILASH_AGENT_OPERATION_TIMEOUT: 15s
-      KAILASH_AGENT_POLL_INTERVAL: 100ms
     volumes:
       - ./runtime/data:/data
+
+    dns: [1.1.1.1]
     ports:
       - "127.0.0.1:${MIXED_API_PORT:-38080}:18080"
     networks: [site-a]
@@ -164,6 +167,8 @@ services:
     volumes:
       - ./runtime/agent-b.yml:/agent/agent.yml:ro
     command: ["--spring.config.additional-location=file:/agent/agent.yml"]
+
+    dns: [1.1.1.1]
     networks: [site-b]
     depends_on:
       proxy: {condition: service_healthy}

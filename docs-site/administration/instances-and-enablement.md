@@ -5,82 +5,105 @@ tags: [administration]
 # Instances & Enablement
 
 This page is the operator side of the instance pool: how the bundled instances
-get registered at stack startup, how to register resources that live outside
-the Compose stack, and how the per-category enable/disable hot switch behaves.
-The pool concepts — health probing, placement, version routing — are in
+get declared at stack startup, how to add resources that live outside the
+Compose stack, and how the per-category enable/disable hot switch behaves.
+The pool concepts — health reporting, placement, version routing — are in
 [Instances & Placement](../concepts/instances-placement.md).
 
-## Stack-startup registration: the init container
+## Stack-startup declaration: agent.yml + the init container
 
-`kailash-init` is a one-shot container: it runs to completion during `up` and
-exits. It does three jobs, in order:
+Three components split the work, and none is optional:
 
-1. **Seed the client user** — only when `KAILASH_CLIENT_PASSWORD` is set
-   (`KAILASH_CLIENT_USER` overrides the default username). The reference stack
-   sets both, so slot traffic can use the client account while `root` stays
-   reserved for administration.
-2. **Register every instance** listed in its `INSTANCES` env var. Each
-   instance's settings arrive as prefixed env keys — the prefix is the
-   uppercased instance name with `-` becoming `_` — for example
-   `PG_1_CATEGORY`, `PG_1_ENDPOINT`, plus the management credential pair
-   (`PG_1_ADMIN_USERNAME` / `PG_1_ADMIN_PASSWORD`), which map to the
-   registration API's `adminCredentials`. Extra driver attributes ride as
-   `..._ATTR_<key>` pairs. The endpoint host is the address consumers dial
-   (`INFRA_HOST_ADDR`): the engine's health probes and the consumers must both
-   be able to reach that address, so it has to be picked accordingly.
-3. **Verify readiness** — every category is present and its expected instances
-   are registered (registration itself probes connectivity), then the container exits 0.
+- **`kailash-agent`** (data plane) reads its `agent.yml` — the declarative,
+  full list of instances the agent owns (name, category, endpoint, capacity,
+  site, admin credentials) — connects to the control plane with its AGENT
+  account, and reports the whole list with full-replacement semantics. This
+  is the *only* registration channel: there is no instance-registration REST
+  API and no CLI. Editing the inventory means editing `agent.yml` and
+  restarting the agent.
+- **`kailash-init-accounts`** (one-shot) only seeds the accounts and exits:
+  the client user (when `KAILASH_CLIENT_PASSWORD` is set; `KAILASH_CLIENT_USER`
+  overrides the default username), the relay AGENT account, and the stack
+  agent's AGENT account (`KAILASH_PUBLIC_AGENT_USERNAME` /
+  `KAILASH_PUBLIC_AGENT_PASSWORD`) — all idempotent. It only waits for the
+  control plane to be healthy, so the accounts land within seconds — before
+  the relay/agent first login (a late login would hit the control plane's
+  login rate limiter lockout window).
+- **`kailash-init`** (one-shot) runs the conditional ops bootstrap and the
+  readiness gate. It runs to completion during `up` and exits:
+
+  1. **Ops bootstrap** (conditional) — for instances declaring
+     `<PREFIX>_OPS_USERNAME`, seed the low-privilege ops account declared
+     for that instance with superuser credentials (idempotent); the whole
+     step is skipped when no instance declares it.
+  2. **Verify readiness** — poll `GET /api/categories` until the per-category
+     instance counts reach `KAILASH_EXPECTED_INSTANCES` (the same inventory
+     `agent.yml` declares; the agent's register is what produces those
+     counts), and wait for the standalone relay's health. Then exit 0.
 
 Operational semantics:
 
 - **Exit code 0 = the whole stack is ready.** Anything else means a specific
-  instance failed — inspect with `docker logs kailash-init`.
+  step failed — inspect with `docker logs kailash-init` (account-seeding
+  failures live in `docker logs kailash-init-accounts`).
+- The agent and init start in parallel once the control plane is healthy
+  (the accounts container has already seeded the credentials; the agent
+  retries its login if it ever hits a missing account); init's readiness
+  gate is what serializes "everything registered" for
+  `docker wait kailash-init`.
 - **Re-running `up` re-runs init** — every init step is idempotent, so a
-  re-run is safe and takes seconds; registration is an upsert that overwrites
-  and re-probes the row. A full `down` / `up` cycle works too and matches the
-  operations convention.
-- The init image carries this registration/readiness logic — upgrade it
-  together with the app image (see
+  re-run is safe and takes seconds. The agent re-registers on every
+  (re)connect; re-registration is an upsert plus retirement of anything no
+  longer declared.
+- After moving an instance or rotating credentials, edit `agent.yml` and
+  cycle the agent (a full `down` / `up` also works and matches the
+  operations convention).
+- The init image carries this account/readiness logic — upgrade it
+  together with the app and agent images (see
   [Compose Stack Reference](compose-stack.md)).
 
 ## External instances: resources outside the stack
 
 Anything that is not a compose service — a database on another host, a managed
-Elasticsearch — joins the pool through the same registration API
-(`PUT` / `DELETE /api/categories/{category}/instances/{name}`, ROOT-only):
+Elasticsearch — joins the pool the same declarative way: run a
+`kailash-agent` next to the resource (one agent per environment is the
+natural unit; the agent must be able to reach the instance's endpoint), write
+its `agent.yml` declaring that inventory, and point it at your control plane:
 
-```bash
-curl -sS -u root:<password> -X PUT \
-  http://<your-host>:18080/api/categories/postgresql/instances/pg-remote-1 \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "version": "18",
-    "endpoint": "jdbc:postgresql://<your-host>:15432/kailash",
-    "adminCredentials": {"username": "kailash", "password": "<password>"},
-    "capacity": 50,
-    "attributes": {}
-  }'
-
-curl -sS -u root:<password> -X DELETE \
-  http://<your-host>:18080/api/categories/postgresql/instances/pg-remote-1
+```yaml
+# agent.yml (excerpt) — see kailash-agent/src/main/resources/agent-example.yml
+agent:
+  control-plane-url: http://<your-host>:18080
+  username: <agent-account>        # role=AGENT; agentId = username
+  password: <agent-account-password>
+  snapshot:
+    dir: /data/agent-snapshots
+  instances:
+    - name: pg-remote-1
+      category: postgresql
+      version: "18"
+      endpoint: jdbc:postgresql://<your-host>:15432/kailash
+      capacity: 50
+      site: site-a                # TENANT-pool agents must declare one site
+      admin-username: kailash
+      admin-password: <password>
 ```
 
 Facts to know:
 
-- **Server-side validation is the source of truth**: the engine probes the
-  endpoint with the given credentials and rejects unreachable instances
-  (`400 SLOT-1012`) instead of parking them broken.
-- Deregistration is refused while the instance still holds active slots
-  (`409 SLOT-1013`).
-- Each instance's declared `capacity` is capped by the plugin's built-in
-  ceiling (`maxCapacity`: pg / es / mysql / rabbitmq / chrome default **50**,
-  hatchet **20**, minio **100** — configurable per plugin via
-  `KAILASH_PLUGIN_<PREFIX>_MAX_CAPACITY` — `<PREFIX>` is the plugin's
-  properties prefix, not always the category name: PostgreSQL's is `PG`
-  (`KAILASH_PLUGIN_PG_MAX_CAPACITY`); Elasticsearch's happens to match its
-  category name (`ELASTICSEARCH`); redis is fixed at 16 (the database
-  count, not configurable) and demo at 1). Declaring more is refused at
-  registration with `400 KAILASH-4001`.
+- Create the agent account first (ROOT, `POST /api/users`, `role=AGENT`); one
+  account per agent process, `agentId` equals the username.
+- Registration is **connectivity-free by design**: the engine validates the
+  category, version list and capacity lower bound and runs the SSRF guard on
+  the endpoint, but never dials the instance — the credentials never leave
+  the agent, and only the agent can reach them. An unreachable instance
+  shows up as `healthy=false` in the agent's heartbeat reports instead of
+  failing registration.
+- The declared `capacity` is your own capacity discipline for that instance
+  (`capacity ≥ 1`); the plugin ceilings that used to cap it are now agent-side
+  configuration (`KAILASH_PLUGIN_<PREFIX>_MAX_CAPACITY` on the agent).
+- Removing an instance from `agent.yml` retires it at the next registration —
+  refused (`409 SLOT-1013`) while it still holds active slots.
 
 ## Category enablement: the hot switch
 
@@ -99,10 +122,11 @@ curl -sS -u root:<password> -X POST \
 The switch is deliberately narrow — enabled gates **acquire only**:
 
 - acquiring from a disabled category → `400 SLOT-1008` (`CATEGORY_DISABLED`);
-- everything else stays on: the driver stays assembled, the spec stays
-  registered, instances stay registered and keep being probed, and the
-  category stays visible in `GET /api/categories`. Disabling is "stop handing
-  out new slots", not "uninstall".
+- everything else stays on: the category stays visible in
+  `GET /api/categories` (with its spec introspection — the engine reads the
+  spec report, not the drivers), instances stay registered and keep being
+  health-reported. Disabling is "stop handing out new slots", not
+  "uninstall".
 
 Two guardrails:
 
@@ -115,5 +139,5 @@ The same toggle exists in the web UI's Categories page — see
 
 ## What's next
 
-Where kailash persists these registrations and overrides — and how to back
-them up: [Meta & Snapshot Stores](meta-and-snapshot-stores.md).
+Where kailash persists the instance registry and category overrides — and how
+to back them up: [Meta & Snapshot Stores](meta-and-snapshot-stores.md).

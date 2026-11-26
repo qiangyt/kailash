@@ -5,10 +5,9 @@
 package com.wxcount.kailash.engine.agent.facade;
 
 import com.wxcount.common.exception.BadRequestException;
-import com.wxcount.kailash.cdprelay.remote.dto.AgentHeartbeatRequest;
-import com.wxcount.kailash.cdprelay.remote.dto.AgentRegisterRequest;
-import com.wxcount.kailash.cdprelay.remote.dto.AgentRegisterResponse;
+import com.wxcount.kailash.agentcore.contract.AgentMessages;
 import com.wxcount.kailash.engine.agent.AgentOperationProperties;
+import com.wxcount.kailash.engine.agent.dispatch.EmbeddedAgentProperties;
 import com.wxcount.kailash.engine.agent.repository.AgentEntity;
 import com.wxcount.kailash.engine.agent.service.AgentRegistryService;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
@@ -19,13 +18,12 @@ import com.wxcount.kailash.engine.auth.service.UserManagementService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.InstanceEntity;
+import com.wxcount.kailash.engine.tenant.service.TenantRegistryService;
 import com.wxcount.kailash.sdk.audit.AuditEventType;
 import com.wxcount.kailash.sdk.audit.TriggerSource;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.auth.UserRole;
-import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.error.KailashErrorCode;
-import com.wxcount.kailash.sdk.util.SdkVersions;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -52,6 +50,7 @@ public class AgentRegistryFacade {
   private final InstanceService instanceService;
   private final UserManagementService userManagementService;
   private final AgentOperationProperties properties;
+  private final EmbeddedAgentProperties embeddedProperties;
   private final AuditService auditService;
   private final ObjectFactory<AgentRegistryFacade> self;
 
@@ -60,32 +59,34 @@ public class AgentRegistryFacade {
       InstanceService instanceService,
       UserManagementService userManagementService,
       AgentOperationProperties properties,
+      EmbeddedAgentProperties embeddedProperties,
       AuditService auditService,
       ObjectFactory<AgentRegistryFacade> self) {
     this.agentRegistryService = agentRegistryService;
     this.instanceService = instanceService;
     this.userManagementService = userManagementService;
     this.properties = properties;
+    this.embeddedProperties = embeddedProperties;
     this.auditService = auditService;
     this.self = self;
   }
 
-  public AgentRegisterResponse register(
-      AuthContext.CurrentUser principal, AgentRegisterRequest request) {
+  public void register(AuthContext.CurrentUser principal, AgentMessages.RegisterRequest request) {
     Authz.requireAgentOrRoot(principal, "agent register");
     PlacementDeclaration placement = resolvePlacementDeclaration(request.instances());
     AccountOwnership ownership = resolveOwnership(principal);
     requireSiteMatrix(ownership, placement.site());
-    for (AgentRegisterRequest.AgentInstanceSpec spec : request.instances()) {
+    for (AgentMessages.RegisterRequest.AgentInstanceSpec spec : request.instances()) {
       instanceService.validateAgentInstance(
           spec.category(),
           spec.name(),
           spec.version(),
           spec.endpoint(),
           spec.managementUrl(),
-          spec.capacity());
+          spec.capacity(),
+          spec.supportedVersions());
     }
-    return self.getObject()
+    self.getObject()
         .registerInTransaction(
             principal.username(),
             ownership.pool(),
@@ -95,19 +96,50 @@ public class AgentRegistryFacade {
             request.instances());
   }
 
+  public void registerEmbedded(AgentMessages.RegisterRequest request) {
+    PlacementDeclaration placement = resolvePlacementDeclaration(request.instances());
+    AccountOwnership ownership =
+        new AccountOwnership(AgentEntity.POOL_TENANT, TenantRegistryService.DEFAULT_TENANT_ID);
+    requireSiteMatrix(ownership, placement.site());
+    for (AgentMessages.RegisterRequest.AgentInstanceSpec spec : request.instances()) {
+      instanceService.validateAgentInstance(
+          spec.category(),
+          spec.name(),
+          spec.version(),
+          spec.endpoint(),
+          spec.managementUrl(),
+          spec.capacity(),
+          spec.supportedVersions());
+    }
+    self.getObject()
+        .registerInTransaction(
+            embeddedProperties.getEmbeddedId(),
+            ownership.pool(),
+            ownership.tenantId(),
+            placement.site(),
+            placement.weight(),
+            request.instances());
+  }
+
   @Transactional
-  public AgentRegisterResponse registerInTransaction(
+  public void registerInTransaction(
       String agentId,
       String pool,
       String tenantId,
       String site,
       double weight,
-      List<AgentRegisterRequest.AgentInstanceSpec> instances) {
+      List<AgentMessages.RegisterRequest.AgentInstanceSpec> instances) {
     Instant now = Instant.now();
+
+    Set<String> staleBefore =
+        instanceService.listStaleMarkedAgentInstances().stream()
+            .filter(instance -> agentId.equals(instance.getAgentId()))
+            .map(instance -> instanceKey(instance.getCategory(), instance.getName()))
+            .collect(Collectors.toCollection(HashSet::new));
     agentRegistryService.upsertAgent(agentId, pool, tenantId, site, weight, now);
 
     Set<String> reportedKeys = new HashSet<>();
-    for (AgentRegisterRequest.AgentInstanceSpec spec : instances) {
+    for (AgentMessages.RegisterRequest.AgentInstanceSpec spec : instances) {
       instanceService.persistAgentInstance(
           spec.category(),
           spec.name(),
@@ -115,6 +147,7 @@ public class AgentRegistryFacade {
           spec.endpoint(),
           spec.managementUrl(),
           spec.capacity(),
+          spec.supportedVersions(),
           agentId,
           tenantId,
           site);
@@ -131,8 +164,6 @@ public class AgentRegistryFacade {
               .build());
     }
 
-    List<String> retiring = new ArrayList<>();
-
     List<InstanceEntity> unreported =
         instanceService.listAgentInstances(agentId).stream()
             .filter(
@@ -141,51 +172,63 @@ public class AgentRegistryFacade {
             .sorted(Comparator.comparing(InstanceEntity::getName))
             .toList();
     for (InstanceEntity existing : unreported) {
-      boolean deleted =
-          instanceService.retireUnreportedInstance(
-              existing.getCategory(), existing.getName(), agentId);
-      if (!deleted) {
-        retiring.add(existing.getCategory() + "/" + existing.getName());
-        auditService.record(
-            AuditEventRecord.builder()
-                .eventType(AuditEventType.INSTANCE_HEALTH_CHANGE)
-                .outcome(AuditEventRecord.OUTCOME_FAILURE)
-                .operator("system")
-                .triggerSource(TriggerSource.API)
-                .category(existing.getCategory())
-                .resourceName(existing.getName())
-                .failureReason("unreported at agent register (active slots keep the row offline)")
-                .detailJson(retiringDetailJson(existing, agentId))
-                .build());
-      }
+      instanceService.retireUnreportedInstance(existing.getCategory(), existing.getName(), agentId);
     }
-    if (!retiring.isEmpty()) {
-      log.warn(
-          "[agent-registry] unreported instances kept offline (active slots), agentId={},"
-              + " instances={}",
-          agentId,
-          retiring);
-    }
-
-    @SuppressWarnings("PMD.UseProperClassLoader")
-    String sdkVersion = SdkVersions.currentSdkVersion(SlotSpec.class.getClassLoader()).orElse(null);
     log.info(
-        "[agent-registry] register done, agentId={}, instances={}, retired-or-offline={}",
+        "[agent-registry] register done (full replacement), agentId={}, instances={}, removed={}",
         agentId,
         instances.size(),
-        retiring);
-    return new AgentRegisterResponse(agentId, properties.getHeartbeatIntervalSeconds(), sdkVersion);
+        unreported.size());
+    auditRecoveryIfNeeded(agentId, staleBefore);
   }
 
-  public void heartbeat(AuthContext.CurrentUser principal, AgentHeartbeatRequest request) {
+  private void auditRecoveryIfNeeded(String agentId, Set<String> staleBefore) {
+    if (staleBefore.isEmpty()) {
+      return;
+    }
+    List<String> recovered =
+        instanceService.listAgentInstances(agentId).stream()
+            .filter(InstanceEntity::isHealthy)
+            .map(instance -> instanceKey(instance.getCategory(), instance.getName()))
+            .filter(staleBefore::contains)
+            .sorted()
+            .toList();
+    if (recovered.isEmpty()) {
+      return;
+    }
+    log.info(
+        "[agent-health] agent recovered by register, agentId={}, instancesMarkedUp={}",
+        agentId,
+        recovered);
+    auditService.record(
+        AuditEventRecord.builder()
+            .eventType(AuditEventType.AGENT_UP)
+            .outcome(AuditEventRecord.OUTCOME_SUCCESS)
+            .operator(agentId)
+            .triggerSource(TriggerSource.API)
+            .resourceName(agentId)
+            .detailJson(
+                KailashMetaJson.mapper()
+                    .writeValueAsString(Map.of("agentId", agentId, "instancesMarkedUp", recovered)))
+            .build());
+  }
+
+  public void heartbeat(AuthContext.CurrentUser principal, AgentMessages.HeartbeatRequest request) {
     Authz.requireAgentOrRoot(principal, "agent heartbeat");
     self.getObject().heartbeatInTransaction(principal.username(), request.instances());
   }
 
+  public void heartbeatEmbedded(AgentMessages.HeartbeatRequest request) {
+    self.getObject()
+        .heartbeatInTransaction(embeddedProperties.getEmbeddedId(), request.instances());
+  }
+
   @Transactional
   public void heartbeatInTransaction(
-      String agentId, List<AgentHeartbeatRequest.AgentInstanceHealth> instances) {
-    for (AgentHeartbeatRequest.AgentInstanceHealth health : instances) {
+      String agentId, List<AgentMessages.HeartbeatRequest.AgentInstanceHealth> instances) {
+
+    List<InstanceEntity> owned = new ArrayList<>(instances.size());
+    for (AgentMessages.HeartbeatRequest.AgentInstanceHealth health : instances) {
       InstanceEntity instance =
           instanceService
               .findInstance(health.category(), health.name())
@@ -198,8 +241,7 @@ public class AgentRegistryFacade {
                               + "/"
                               + health.name()
                               + ", register it first"));
-      if (!InstanceEntity.ORIGIN_AGENT.equals(instance.getOrigin())
-          || !agentId.equals(instance.getAgentId())) {
+      if (!agentId.equals(instance.getAgentId())) {
         throw new BadRequestException(
             KailashErrorCode.INVALID_ARGUMENT,
             "instance "
@@ -209,20 +251,50 @@ public class AgentRegistryFacade {
                 + " does not belong to agent "
                 + agentId);
       }
+      owned.add(instance);
     }
 
     Instant now = Instant.now();
     agentRegistryService.touchHeartbeat(agentId, now);
-    for (AgentHeartbeatRequest.AgentInstanceHealth health : instances) {
-      instanceService.updateAgentInstanceHealth(
-          health.category(),
-          health.name(),
-          agentId,
-          health.healthy(),
-          now,
-          heartbeatDetail(health));
+    int threshold = properties.getHeartbeatUnhealthyStrikes();
+    for (int i = 0; i < instances.size(); i++) {
+      AgentMessages.HeartbeatRequest.AgentInstanceHealth health = instances.get(i);
+      InstanceEntity instance = owned.get(i);
+      InstanceService.HealthVerdict verdict =
+          InstanceService.resolveHeartbeatHealth(
+              instance.isHealthy(), instance.getProbeFailures(), health.healthy(), threshold);
+
+      int applied =
+          instanceService.updateAgentInstanceHealthGuarded(
+              health.category(),
+              health.name(),
+              agentId,
+              verdict.healthy(),
+              now,
+              heartbeatDetail(health),
+              verdict.probeFailures(),
+              instance.isHealthy(),
+              instance.getProbeFailures());
+      if (applied == 0) {
+
+        log.warn(
+            "[agent-registry] heartbeat superseded by concurrent state change (verdict dropped,"
+                + " next beat re-evaluates), instance={}/{}, agentId={},"
+                + " readState=(healthy={}, probeFailures={}), reported={},"
+                + " droppedVerdict=(healthy={}, probeFailures={})",
+            health.category(),
+            health.name(),
+            agentId,
+            instance.isHealthy(),
+            instance.getProbeFailures(),
+            health.healthy(),
+            verdict.healthy(),
+            verdict.probeFailures());
+        continue;
+      }
       instanceService.reconcileHeartbeatContexts(
           health.category(), health.name(), health.discoveredContexts());
+      logHeartbeatVerdict(instance, health, verdict, threshold);
     }
     log.debug(
         "[agent-registry] heartbeat applied, agentId={}, instances={}, at={}",
@@ -231,27 +303,103 @@ public class AgentRegistryFacade {
         now);
   }
 
-  public void sweepAgentHealth() {
-    Instant now = Instant.now();
-    Instant cutoff = now.minus(properties.getHeartbeatTimeout());
-    for (AgentEntity stale : agentRegistryService.findAgentsStaleBefore(cutoff)) {
-      self.getObject().applyStaleAgent(stale.getAgentId(), now, cutoff);
+  private void logHeartbeatVerdict(
+      InstanceEntity instance,
+      AgentMessages.HeartbeatRequest.AgentInstanceHealth health,
+      InstanceService.HealthVerdict verdict,
+      int threshold) {
+    boolean flipped = verdict.healthy() != instance.isHealthy();
+    if (flipped && !verdict.healthy()) {
+      log.warn(
+          "[agent-registry] instance marked unhealthy by heartbeat, category={}, name={},"
+              + " probeFailures={} (threshold {}), detail={}",
+          instance.getCategory(),
+          instance.getName(),
+          verdict.probeFailures(),
+          threshold,
+          heartbeatDetail(health));
+      return;
     }
-    Map<String, List<InstanceEntity>> markedByAgent =
-        instanceService.listStaleMarkedAgentInstances().stream()
-            .filter(instance -> instance.getAgentId() != null)
-            .collect(Collectors.groupingBy(InstanceEntity::getAgentId));
-    for (Map.Entry<String, List<InstanceEntity>> entry : markedByAgent.entrySet()) {
-      self.getObject().applyAgentRecovery(entry.getKey(), entry.getValue(), now, cutoff);
+    if (flipped) {
+      log.info(
+          "[agent-registry] instance marked healthy by heartbeat, category={}, name={},"
+              + " probeFailures cleared (was {}), detail={}",
+          instance.getCategory(),
+          instance.getName(),
+          instance.getProbeFailures(),
+          heartbeatDetail(health));
+      return;
+    }
+    if (!health.healthy() && instance.isHealthy()) {
+      log.info(
+          "[agent-registry] probe strike {}/{} (still in placement), instance={}/{}, detail={}",
+          verdict.probeFailures(),
+          threshold,
+          instance.getCategory(),
+          instance.getName(),
+          heartbeatDetail(health));
     }
   }
 
+  public void sweepLongDownAlerts(Set<String> connectedAgentIds) {
+    Instant now = Instant.now();
+    for (AgentEntity agent : agentRegistryService.listAgents()) {
+      if (!connectedAgentIds.contains(agent.getAgentId())) {
+        self.getObject().alertLongDownAgent(agent.getAgentId(), now);
+      }
+    }
+  }
+
+  public boolean isAgentIdentityValid(AuthContext.CurrentUser principal) {
+    return userManagementService
+        .findAccount(principal.username())
+        .map(account -> account.getRole() == UserRole.AGENT || account.getRole() == UserRole.ROOT)
+        .orElse(false);
+  }
+
   @Transactional
-  public void applyStaleAgent(String agentId, Instant now, Instant cutoff) {
+  public void alertLongDownAgent(String agentId, Instant now) {
     AgentEntity agent = agentRegistryService.findAgent(agentId).orElse(null);
-    if (agent == null || !agent.getLastHeartbeatAt().isBefore(cutoff)) {
+    if (agent == null) {
       return;
     }
+    Duration down = Duration.between(agent.getLastHeartbeatAt(), now);
+    if (down.compareTo(properties.getDownAlertThreshold()) < 0
+        || agentRegistryService.hasDownAlertSince(agentId, agent.getLastHeartbeatAt())) {
+      return;
+    }
+    log.error(
+        "[agent-health] agent still DOWN past alert threshold, agentId={}, down={},"
+            + " threshold={}",
+        agentId,
+        down,
+        properties.getDownAlertThreshold());
+    auditService.record(
+        AuditEventRecord.builder()
+            .eventType(AuditEventType.AGENT_DOWN_ALERT)
+            .outcome(AuditEventRecord.OUTCOME_FAILURE)
+            .operator("system")
+            .triggerSource(TriggerSource.SWEEPER)
+            .resourceName(agentId)
+            .failureReason("agent down longer than alert threshold")
+            .detailJson(
+                KailashMetaJson.mapper()
+                    .writeValueAsString(
+                        Map.of(
+                            "agentId", agentId,
+                            "down", down.toString(),
+                            "downAlertThreshold", properties.getDownAlertThreshold().toString(),
+                            "lastHeartbeatAt", agent.getLastHeartbeatAt().toString())))
+            .build());
+  }
+
+  @Transactional
+  public void applyAgentDown(String agentId, String reason) {
+    AgentEntity agent = agentRegistryService.findAgent(agentId).orElse(null);
+    if (agent == null) {
+      return;
+    }
+    Instant now = Instant.now();
     List<String> flipped = new ArrayList<>();
     for (InstanceEntity instance : instanceService.listAgentInstances(agentId)) {
       if (!instance.isHealthy()) {
@@ -266,121 +414,37 @@ public class AgentRegistryFacade {
           InstanceService.STALE_DETAIL_PREFIX
               + " since "
               + agent.getLastHeartbeatAt()
-              + " (heartbeat-timeout="
-              + properties.getHeartbeatTimeout()
-              + ")");
+              + " ("
+              + reason
+              + ")",
+          0);
       flipped.add(instance.getCategory() + "/" + instance.getName());
     }
-    Duration down = Duration.between(agent.getLastHeartbeatAt(), now);
-    if (!flipped.isEmpty()) {
-      log.error(
-          "[agent-health] agent DOWN (heartbeat stale), agentId={}, lastHeartbeatAt={},"
-              + " instancesMarkedDown={}",
-          agentId,
-          agent.getLastHeartbeatAt(),
-          flipped);
-      auditService.record(
-          AuditEventRecord.builder()
-              .eventType(AuditEventType.AGENT_DOWN)
-              .outcome(AuditEventRecord.OUTCOME_SUCCESS)
-              .operator("system")
-              .triggerSource(TriggerSource.SWEEPER)
-              .resourceName(agentId)
-              .detailJson(
-                  KailashMetaJson.mapper()
-                      .writeValueAsString(
-                          Map.of(
-                              "agentId",
-                              agentId,
-                              "lastHeartbeatAt",
-                              agent.getLastHeartbeatAt().toString(),
-                              "heartbeatTimeout",
-                              properties.getHeartbeatTimeout().toString(),
-                              "instancesMarkedDown",
-                              flipped)))
-              .build());
+    if (flipped.isEmpty()) {
       return;
     }
-
-    if (down.compareTo(properties.getDownAlertThreshold()) >= 0
-        && !agentRegistryService.hasDownAlertSince(agentId, agent.getLastHeartbeatAt())) {
-      log.error(
-          "[agent-health] agent still DOWN past alert threshold, agentId={}, down={},"
-              + " threshold={}",
-          agentId,
-          down,
-          properties.getDownAlertThreshold());
-      auditService.record(
-          AuditEventRecord.builder()
-              .eventType(AuditEventType.AGENT_DOWN_ALERT)
-              .outcome(AuditEventRecord.OUTCOME_FAILURE)
-              .operator("system")
-              .triggerSource(TriggerSource.SWEEPER)
-              .resourceName(agentId)
-              .failureReason("agent down longer than alert threshold")
-              .detailJson(
-                  KailashMetaJson.mapper()
-                      .writeValueAsString(
-                          Map.of(
-                              "agentId", agentId,
-                              "down", down.toString(),
-                              "downAlertThreshold", properties.getDownAlertThreshold().toString(),
-                              "lastHeartbeatAt", agent.getLastHeartbeatAt().toString())))
-              .build());
-    }
-  }
-
-  @Transactional
-  public void applyAgentRecovery(
-      String agentId, List<InstanceEntity> marked, Instant now, Instant cutoff) {
-    AgentEntity agent = agentRegistryService.findAgent(agentId).orElse(null);
-    if (agent == null || agent.getLastHeartbeatAt().isBefore(cutoff)) {
-      return;
-    }
-    List<String> recovered = new ArrayList<>();
-    for (InstanceEntity instance : marked) {
-      int updated =
-          instanceService.updateAgentInstanceHealth(
-              instance.getCategory(),
-              instance.getName(),
-              agentId,
-              true,
-              now,
-              "heartbeat resumed at "
-                  + agent.getLastHeartbeatAt()
-                  + " (stale marker cleared by sweeper)",
-              InstanceService.STALE_DETAIL_PREFIX);
-      if (updated > 0) {
-        recovered.add(instance.getCategory() + "/" + instance.getName());
-      } else {
-        log.debug(
-            "[agent-health] recovery skipped (stale marker already overwritten): {}/{}, agentId={}",
-            instance.getCategory(),
-            instance.getName(),
-            agentId);
-      }
-    }
-    if (recovered.isEmpty()) {
-      return;
-    }
-    log.info(
-        "[agent-health] agent heartbeat resumed, agentId={}, instancesMarkedUp={}",
+    log.error(
+        "[agent-health] agent DOWN (ws disconnected), agentId={}, reason={}, lastHeartbeatAt={},"
+            + " instancesMarkedDown={}",
         agentId,
-        recovered);
+        reason,
+        agent.getLastHeartbeatAt(),
+        flipped);
     auditService.record(
         AuditEventRecord.builder()
-            .eventType(AuditEventType.AGENT_UP)
+            .eventType(AuditEventType.AGENT_DOWN)
             .outcome(AuditEventRecord.OUTCOME_SUCCESS)
             .operator("system")
-            .triggerSource(TriggerSource.SWEEPER)
+            .triggerSource(TriggerSource.API)
             .resourceName(agentId)
             .detailJson(
                 KailashMetaJson.mapper()
                     .writeValueAsString(
                         Map.of(
                             "agentId", agentId,
+                            "reason", reason,
                             "lastHeartbeatAt", agent.getLastHeartbeatAt().toString(),
-                            "instancesMarkedUp", recovered)))
+                            "instancesMarkedDown", flipped)))
             .build());
   }
 
@@ -389,10 +453,10 @@ public class AgentRegistryFacade {
   }
 
   private static PlacementDeclaration resolvePlacementDeclaration(
-      List<AgentRegisterRequest.AgentInstanceSpec> instances) {
+      List<AgentMessages.RegisterRequest.AgentInstanceSpec> instances) {
     String site = instances.get(0).site();
     Double weight = instances.get(0).weight();
-    for (AgentRegisterRequest.AgentInstanceSpec spec : instances) {
+    for (AgentMessages.RegisterRequest.AgentInstanceSpec spec : instances) {
       if (!Objects.equals(site, spec.site())) {
         throw new BadRequestException(
             KailashErrorCode.INVALID_ARGUMENT,
@@ -463,7 +527,7 @@ public class AgentRegistryFacade {
 
   private record AccountOwnership(String pool, String tenantId) {}
 
-  private static String heartbeatDetail(AgentHeartbeatRequest.AgentInstanceHealth health) {
+  private static String heartbeatDetail(AgentMessages.HeartbeatRequest.AgentInstanceHealth health) {
     return "agent report: healthy="
         + health.healthy()
         + (health.discoveredContexts() == null
@@ -473,7 +537,7 @@ public class AgentRegistryFacade {
 
   @SuppressWarnings("PMD.UseConcurrentHashMap")
   private static String registerDetailJson(
-      AgentRegisterRequest.AgentInstanceSpec spec, double weight) {
+      AgentMessages.RegisterRequest.AgentInstanceSpec spec, double weight) {
     Map<String, Object> detail = new LinkedHashMap<>();
     detail.put("name", Objects.requireNonNullElse(spec.name(), ""));
     detail.put("endpoint", Objects.requireNonNullElse(spec.endpoint(), ""));
@@ -481,20 +545,6 @@ public class AgentRegistryFacade {
     detail.put("capacity", spec.capacity());
     detail.put("site", Objects.requireNonNullElse(spec.site(), ""));
     detail.put("weight", weight);
-    return KailashMetaJson.mapper().writeValueAsString(detail);
-  }
-
-  @SuppressWarnings("PMD.UseConcurrentHashMap")
-  private static String retiringDetailJson(InstanceEntity existing, String agentId) {
-    Map<String, Object> detail = new LinkedHashMap<>();
-    detail.put("name", Objects.requireNonNullElse(existing.getName(), ""));
-    detail.put("agentId", agentId);
-    detail.put("healthy", false);
-    detail.put("wasHealthy", existing.isHealthy());
-    detail.put(
-        "detail",
-        InstanceService.RETIRING_DETAIL_PREFIX
-            + " not reported by agent register (active slots keep the row offline)");
     return KailashMetaJson.mapper().writeValueAsString(detail);
   }
 }

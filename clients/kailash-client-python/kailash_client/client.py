@@ -14,7 +14,6 @@ from kailash_client.generated.api.category_controller_api import CategoryControl
 from kailash_client.generated.api.cdp_discovery_controller_api import (
     CdpDiscoveryControllerApi,
 )
-from kailash_client.generated.api.hatchet_admin_api import HatchetAdminApi
 from kailash_client.generated.api.instance_controller_api import InstanceControllerApi
 from kailash_client.generated.api.probe_controller_api import ProbeControllerApi
 from kailash_client.generated.api.slot_controller_api import SlotControllerApi
@@ -46,7 +45,6 @@ class KailashClient:
         self.audit = AuditControllerApi(self._api_client)
         self.categories = CategoryControllerApi(self._api_client)
         self.cdp = CdpDiscoveryControllerApi(self._api_client)
-        self.hatchet_admin = HatchetAdminApi(self._api_client)
         self.instances = InstanceControllerApi(self._api_client)
         self.probes = ProbeControllerApi(self._api_client)
         self.slots = SlotControllerApi(self._api_client)

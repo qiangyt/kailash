@@ -21,6 +21,8 @@ import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jose.util.DefaultResourceRetriever;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.UnauthorizedException;
 import com.wxcount.kailash.engine.auth.AuthProperties;
 import com.wxcount.kailash.sdk.error.AuthErrorCode;
@@ -62,7 +64,8 @@ public class JwksVerifier {
       jwksUrl = URI.create(authProperties.getExternal().getJwksUrl()).toURL();
     } catch (IllegalArgumentException | MalformedURLException e) {
 
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.CONFIGURATION_ERROR,
           "kailash.auth.external.jwks-url is not a valid URL: "
               + authProperties.getExternal().getJwksUrl(),
           e);

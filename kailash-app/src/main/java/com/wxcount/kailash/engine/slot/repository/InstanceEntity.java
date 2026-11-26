@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.engine.slot.repository;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import jakarta.persistence.AttributeConverter;
@@ -17,6 +19,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
@@ -35,10 +38,6 @@ import tools.jackson.core.type.TypeReference;
             columnNames = {"category", "name"}))
 public class InstanceEntity {
 
-  public static final String ORIGIN_LOCAL = "LOCAL";
-
-  public static final String ORIGIN_AGENT = "AGENT";
-
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   @Column(columnDefinition = "integer")
@@ -50,10 +49,7 @@ public class InstanceEntity {
   @Column(nullable = false, length = 64)
   private String name;
 
-  @Column(nullable = false, length = 16)
-  private String origin = ORIGIN_LOCAL;
-
-  @Column(length = 64)
+  @Column(nullable = false, length = 64)
   private String agentId;
 
   @Column(length = 32)
@@ -95,6 +91,9 @@ public class InstanceEntity {
   @Column(length = 64)
   private String site;
 
+  @Convert(converter = SupportedVersionsConverter.class)
+  private List<String> supportedVersions;
+
   public InstanceEntity() {
 
   }
@@ -121,14 +120,6 @@ public class InstanceEntity {
 
   public void setName(String name) {
     this.name = name;
-  }
-
-  public String getOrigin() {
-    return origin;
-  }
-
-  public void setOrigin(String origin) {
-    this.origin = origin;
   }
 
   public String getAgentId() {
@@ -209,10 +200,6 @@ public class InstanceEntity {
     this.healthy = healthy;
   }
 
-  public Instant getLastProbeAt() {
-    return lastProbeAt;
-  }
-
   public void setLastProbeAt(Instant lastProbeAt) {
     this.lastProbeAt = lastProbeAt;
   }
@@ -249,6 +236,14 @@ public class InstanceEntity {
     this.site = site;
   }
 
+  public List<String> getSupportedVersions() {
+    return supportedVersions;
+  }
+
+  public void setSupportedVersions(List<String> supportedVersions) {
+    this.supportedVersions = supportedVersions;
+  }
+
   @Converter
   static class AttributesConverter implements AttributeConverter<Map<String, String>, String> {
 
@@ -270,7 +265,39 @@ public class InstanceEntity {
         return KailashMetaJson.mapper().readValue(json, MAP_TYPE);
       } catch (JacksonException e) {
 
-        throw new IllegalStateException("corrupt attributes json in ka_instance: " + json, e);
+        throw new InternalErrorException(
+            SystemErrorCode.JSON_PARSE_ERROR, "corrupt attributes json in ka_instance: " + json, e);
+      }
+    }
+  }
+
+  @Converter
+  static class SupportedVersionsConverter implements AttributeConverter<List<String>, String> {
+
+    private static final TypeReference<List<String>> LIST_TYPE = new TypeReference<>() {};
+
+    @Override
+    public String convertToDatabaseColumn(List<String> supportedVersions) {
+      return supportedVersions == null
+          ? null
+          : KailashMetaJson.mapper().writeValueAsString(supportedVersions);
+    }
+
+    @Override
+
+    @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
+    public List<String> convertToEntityAttribute(String json) {
+      if (json == null) {
+        return null;
+      }
+      try {
+        return KailashMetaJson.mapper().readValue(json, LIST_TYPE);
+      } catch (JacksonException e) {
+
+        throw new InternalErrorException(
+            SystemErrorCode.JSON_PARSE_ERROR,
+            "corrupt supported_versions json in ka_instance: " + json,
+            e);
       }
     }
   }

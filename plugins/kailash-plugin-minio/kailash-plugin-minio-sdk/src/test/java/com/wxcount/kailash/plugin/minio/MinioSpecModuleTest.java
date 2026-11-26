@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.minio;
 
+import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import java.util.List;
@@ -58,5 +59,12 @@ class MinioSpecModuleTest {
     org.assertj.core.api.Assertions.assertThat(
             new MinioSpecModule().toSeedPayload(persisted, new MinioSeedSpec(List.of())))
         .isNull();
+  }
+
+  @Test
+  void payloadType_isMinioSeedPayload() {
+
+    assertThat(module.payloadType()).isEqualTo(MinioSeedPayload.class);
+    assertThat(SeedPayload.class.isAssignableFrom(module.payloadType())).isTrue();
   }
 }

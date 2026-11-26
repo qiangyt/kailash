@@ -24,6 +24,8 @@ class SpecModuleSelfDescriptionTest {
           "postgresql",
           "elasticsearch",
           "redis",
+          "redis-pinned",
+          "redis-ns",
           "hatchet",
           "minio",
           "mysql",
@@ -46,7 +48,7 @@ class SpecModuleSelfDescriptionTest {
     assertEquals(
         FIRST_PARTY,
         categories,
-        "the ServiceLoader-discovered category set must be exactly the 9 first-party ones");
+        "the ServiceLoader-discovered category set must be exactly the 11 first-party ones");
 
     for (SpecModule module : modules) {
       String name = module.getClass().getSimpleName();

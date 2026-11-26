@@ -31,7 +31,10 @@ The transitions:
   on driver error
 - **release** with `forceDrop=true` → any steady state → `RELEASING` → the row
   is physically deleted, together with the underlying resource; with
-  `forceDrop=false` there is no driver IO and the row is deleted directly
+  `forceDrop=false` there is no driver IO and the row is deleted directly —
+  except on `redis-pinned` / `redis-ns`, which reject `forceDrop=false` with
+  `400 SLOT-1024` before anything changes (their data cannot outlive the
+  slot row that owns it)
 - **snapshot / restore** are state-neutral detours: the engine records the
   previous status, flips to `SNAPSHOTTING` / `RESTORING`, and returns to the
   previous status when done — an `ALLOCATED` slot is never "promoted" by a
@@ -91,6 +94,28 @@ resources), then the final state is settled. The driver's IO holds no
 database locks, so an acquire whose driver takes 20 seconds never blocks API
 calls on other slots. The transitional states above are exactly the visible
 trace of a step being in flight.
+
+## One command channel: the agent
+
+Driver IO never runs in the engine process. Every slot operation — acquire,
+provision, release, snapshot, restore, the slot-level probes — is dispatched
+through a single resolver to the agent that owns the slot's instance, in one
+of two hosting forms:
+
+- **Separate agent** (split deployment): the engine serializes the typed
+  parameters and sends the instruction over the agent's reverse JSON-RPC
+  WebSocket; the agent executes it against the resource and returns the
+  result on the same connection. Instructions are journaled server-side, so
+  a crashed engine can reconcile in-flight operations on restart.
+- **Embedded agent** (all-in-one deployment, `kailash.agent.embedded=true`):
+  the agent kernel runs inside the engine's JVM and the dispatch is a direct
+  in-process method call — zero serialization, zero network.
+
+The observable lifecycle is identical in both forms; the embedded form simply
+skips the wire. One operational consequence: if the owning agent is offline
+(a split deployment whose WebSocket is down), any write on its slots fails
+fast with `503 AGENT-1003` (`kailash.agent.disconnected`) — no buffering, no
+waiting — and resolves itself when the agent reconnects.
 
 ## What's next
 

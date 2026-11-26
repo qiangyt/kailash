@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.demo;
 
+import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
@@ -53,5 +54,12 @@ class DemoSpecModuleTest {
     DemoSeedPayload payload = (DemoSeedPayload) module.toSeedPayload(withSeed);
     assertNotNull(payload);
     assertTrue(java.util.List.of("a", "b").equals(payload.entries()));
+  }
+
+  @Test
+  void payloadType_isDemoSeedPayload() {
+
+    assertEquals(DemoSeedPayload.class, module.payloadType());
+    assertTrue(SeedPayload.class.isAssignableFrom(module.payloadType()));
   }
 }

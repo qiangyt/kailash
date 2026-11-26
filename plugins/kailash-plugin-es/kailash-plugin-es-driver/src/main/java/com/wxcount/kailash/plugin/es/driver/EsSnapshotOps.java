@@ -91,14 +91,8 @@ final class EsSnapshotOps {
       }
       throw new InternalErrorException(
           SlotErrorCode.SNAPSHOT_FAILED, e.getCause() != null ? e.getCause() : e);
-    } catch (InternalErrorException iee) {
-
-      log.error(
-          "[es-driver] snapshot failed with typed internal error, slotId={}, index={}",
-          req.slotId(),
-          indexName);
-      throw iee;
     } catch (RuntimeException e) {
+
       log.error("[es-driver] snapshot failed, slotId={}, index={}", req.slotId(), indexName, e);
       throw new InternalErrorException(SlotErrorCode.SNAPSHOT_FAILED, e);
     }

@@ -11,6 +11,7 @@ import co.elastic.clients.elasticsearch.core.BulkRequest;
 import co.elastic.clients.elasticsearch.core.BulkResponse;
 import co.elastic.clients.elasticsearch.core.bulk.BulkOperation;
 import co.elastic.clients.elasticsearch.core.bulk.IndexOperation;
+import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.SystemException;
@@ -47,6 +48,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.JsonNode;
@@ -57,6 +61,8 @@ import tools.jackson.databind.JsonNode;
 public class ElasticsearchSlotDriver implements SlotDriver {
 
   static final String CATEGORY_ID = "elasticsearch";
+
+  static final int PROBE_TIMEOUT_SECONDS = 10;
 
   private final InstanceCatalog catalog;
 
@@ -134,21 +140,55 @@ public class ElasticsearchSlotDriver implements SlotDriver {
 
   @Override
   public InstanceHealth probeInstanceHealth(InstanceHandle instance) {
+
+    EsRuntime.requireParseableEndpoint(instance);
+
+    Future<HealthStatus> future = null;
     try {
-      HealthStatus status =
+      future =
           runtime
               .executorFor(instance)
-              .submit(() -> runtime.clientFor(instance).cluster().health().status())
-              .get();
+              .submit(() -> runtime.clientFor(instance).cluster().health().status());
+      HealthStatus status = future.get(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
       return InstanceHealth.up("cluster health: " + status.jsonValue());
+    } catch (TimeoutException e) {
+
+      if (future != null) {
+        future.cancel(true);
+      }
+      log.warn(
+          "[es-driver] instance probe failed: instance={}, reason={}",
+          instance.name(),
+          "timed out after " + PROBE_TIMEOUT_SECONDS + "s",
+          e);
+      return InstanceHealth.down(
+          "cluster health failed: timed out after " + PROBE_TIMEOUT_SECONDS + "s");
+    } catch (BadRequestException e) {
+
+      throw e;
+    } catch (InterruptedException e) {
+
+      Thread.currentThread().interrupt();
+      log.warn(
+          "[es-driver] instance probe failed: instance={}, reason={}",
+          instance.name(),
+          "interrupted",
+          e);
+      return InstanceHealth.down("cluster health probe interrupted");
     } catch (Exception e) {
+      log.warn(
+          "[es-driver] instance probe failed: instance={}, reason={}",
+          instance.name(),
+          e.getMessage(),
+          e);
       return InstanceHealth.down("cluster health failed: " + e.getMessage());
     }
   }
 
   static InstanceHandle requireShellInstance(ShellRequest req) {
     if (req.instance() == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot " + req.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return req.instance();
@@ -156,7 +196,8 @@ public class ElasticsearchSlotDriver implements SlotDriver {
 
   private static String requireSlotUsername(ShellRequest req) {
     if (req.slotUsername() == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot "
               + req.slotId()
               + " has no slot username (engine should carry the acquired username)");
@@ -167,7 +208,8 @@ public class ElasticsearchSlotDriver implements SlotDriver {
   private InstanceHandle requireInstance(Slot slot) {
     InstanceDescriptor instance = slot.instance();
     if (instance == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot " + slot.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return catalog.require(CATEGORY_ID, instance.name());
@@ -311,7 +353,8 @@ public class ElasticsearchSlotDriver implements SlotDriver {
       templateInstalls = List.of();
     } else {
       if (req.instance() == null) {
-        throw new IllegalStateException(
+        throw new InternalErrorException(
+            SystemErrorCode.ILLEGAL_STATE,
             "slot " + req.slotId() + " declares templates but has no bound instance");
       }
       templateInstalls =
@@ -524,9 +567,9 @@ public class ElasticsearchSlotDriver implements SlotDriver {
                     slot.slotId(), slot.status(), healthStr, Instant.now());
               })
           .get();
-    } catch (IllegalStateException ise) {
+    } catch (BadRequestException | InternalErrorException e) {
 
-      throw ise;
+      throw e;
     } catch (Exception e) {
       log.warn("[es-driver] probeHealth failed, slotId={}", slot.slotId(), e);
       return new ProbeResult.HealthProbe(slot.slotId(), slot.status(), "red", Instant.now());
@@ -552,6 +595,9 @@ public class ElasticsearchSlotDriver implements SlotDriver {
                 return new ProbeResult.StatsProbe(slot.slotId(), count, "0b", Map.of());
               })
           .get();
+    } catch (BadRequestException | InternalErrorException e) {
+
+      throw e;
     } catch (Exception e) {
       log.warn("[es-driver] probeStats failed, slotId={}", slot.slotId(), e);
       return new ProbeResult.StatsProbe(slot.slotId(), -1, "unknown", Map.of());

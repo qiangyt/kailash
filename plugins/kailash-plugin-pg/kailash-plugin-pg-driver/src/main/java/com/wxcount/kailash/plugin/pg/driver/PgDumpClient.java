@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.plugin.pg.driver;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
@@ -59,7 +61,8 @@ public final class PgDumpClient {
 
   public PgDumpClient(String dumpBinary, ProcessFactory processFactory, Duration timeout) {
     if (timeout == null || timeout.isZero() || timeout.isNegative()) {
-      throw new IllegalArgumentException("timeout must be positive, got: " + timeout);
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT, "timeout must be positive, got: " + timeout);
     }
     this.dumpBinary = dumpBinary;
     this.processFactory = processFactory;

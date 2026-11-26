@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.cdprelay.core;
 
+import com.wxcount.common.exception.InternalErrorException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class IdMapTest {
 
@@ -137,5 +139,17 @@ class IdMapTest {
       }
     }
     assertThat(allOwnIds).hasSize(threads * rounds);
+  }
+
+  @Test
+  void registerCommand_exhaustedSegmentFailsFast() throws Exception {
+    IdMap idMap = new IdMap();
+    java.lang.reflect.Field counter = IdMap.class.getDeclaredField("commandCounter");
+    counter.setAccessible(true);
+    ((java.util.concurrent.atomic.AtomicLong) counter.get(idMap)).set(IdMap.OWN_ID_BASE - 1);
+
+    assertThatThrownBy(() -> idMap.registerCommand(1L, "Target.getTargets"))
+        .isInstanceOf(InternalErrorException.class)
+        .hasMessage("upstream command id segment exhausted");
   }
 }

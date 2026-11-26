@@ -58,6 +58,11 @@ def test_lists_seeded_rows(pg_slot: Slot) -> None:
     # connect with pg_slot.endpoint / pg_slot.credentials and assert away
 ```
 
+Connecting needs nothing extra: hand `pg_slot.endpoint` and
+`pg_slot.credentials` to your driver as returned — the endpoint URL has
+`search_path` injected, so unqualified SQL lands in the slot's schema. Only
+if you decompose the URL into host/port/db do you set `search_path` yourself.
+
 Three things are already right in this pattern:
 
 - the seed rides along in the acquire spec, so the fixture lands at

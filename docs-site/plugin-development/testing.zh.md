@@ -303,25 +303,32 @@ demo 模块额外在它的零容器 driver 上承载引擎级回归套件（并�
 
 ## 实例池型插件：测试里注册实例 { #instance-backed-plugins-registering-instances-in-tests }
 
-实例池型插件在 `acquire` 前需要已注册实例。用 `KailashInstanceFixtures`——ROOT
-注册端点上的纯 HTTP helper——放在 `@BeforeEach` 里（幂等 upsert；`resetMetaDb()` 不清
-实例注册，固定名重注册永远不会触发活跃 slot 409）：
+实例池型插件在 `acquire` 前需要已注册实例。REST IT 基座以**内嵌 agent** 形态起
+引擎；经 `AbstractKailashRestIT` 的 `embeddedAgent()` 帮助方法注册，放在
+`@BeforeEach` 里（幂等 upsert；`resetMetaDb()` 不清实例注册，固定名重注册永远不会触发
+活跃 slot 409）：
 
 ```java
 @BeforeEach
 void registerInstance() {
-  KailashInstanceFixtures.register(
-      rootRest(), "yourcat", "yourcat-1",
+  embeddedAgent().register(
+      "yourcat", "yourcat-1",
       KailashInstanceFixtures.registration(
-          "16.4",                                         // version（须匹配 supportedVersions()）
+          "16.4",                                         // version（须匹配上报的 supportedVersions 清单）
           "jdbc:postgresql://localhost:5432/warehouse",   // endpoint
           new SlotCredentials("admin", "<admin-password>", null),
-          20));                                           // capacity（≤ maxCapacity()）
+          20));                                           // capacity
+}
+
+@AfterAll
+void deregisterInstance() {
+  embeddedAgent().deregister("yourcat", "yourcat-1");     // teardown；容忍 404/409
 }
 ```
 
 `registration(...)` 覆盖常见形态；需要 `managementUrl` 或 `attributes` 时直接构造
-`InstanceRegistration`。
+`InstanceRegistration`。（实例注册 REST 面已退役——`KailashInstanceFixtures` 的直连
+JDBC helper 保留，服务不起 agent 的白盒引擎 IT。）
 
 注册 endpoint 背后的真实基础设施是 IT 设施的事——第一方插件在 `src/it` 里用 Testcontainers
 起一次性容器并注册其地址，这就是预期形态：**生产代码里的 driver 永不起容器；起容器的是测试层。**

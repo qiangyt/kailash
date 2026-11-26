@@ -8,12 +8,13 @@ import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
-import com.wxcount.kailash.engine.config.SlotDriverRegistry;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
+import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
+import com.wxcount.kailash.engine.slot.SnapshotStoreProviders;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.pool.PlacedInstance;
 import com.wxcount.kailash.engine.slot.repository.InstanceEntity;
@@ -26,7 +27,6 @@ import com.wxcount.kailash.engine.slot.service.SnapshotQuotaGuard;
 import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
-import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -51,20 +51,17 @@ class SlotFacadeReservedNameTest {
 
   @BeforeEach
   void setUp() {
-    SlotDriverRegistry registry = mock(SlotDriverRegistry.class);
     SlotDriver driver = mock(SlotDriver.class);
     when(driver.categoryId()).thenReturn(CATEGORY);
     when(driver.requiresInstances()).thenReturn(true);
-    when(registry.get(CATEGORY)).thenReturn(driver);
     slotStore = LoopbackRepositories.slotRepository();
     instanceService = mock(InstanceService.class);
     service =
         new SlotService(
-            registry,
-            new SpecModuleRegistry(List.of()),
+            new SpecModuleRegistry(List.of(new EngineTestSpecModule())),
             slotStore,
             LoopbackRepositories.snapshotRepository(),
-            mock(SnapshotStore.class),
+            SnapshotStoreProviders.empty(),
             new CategoryEnablement(
                 new MockEnvironment()
                     .withProperty("kailash.plugin." + CATEGORY + ".enabled", "true"),
@@ -77,7 +74,8 @@ class SlotFacadeReservedNameTest {
             mock(AgentOperationService.class),
             noRelay(),
             mock(SnapshotQuotaGuard.class),
-            StubPlacementInputs.affinityService());
+            StubPlacementInputs.affinityService(),
+            slot -> driver);
   }
 
   @SuppressWarnings("unchecked")
@@ -144,21 +142,16 @@ class SlotFacadeReservedNameTest {
 
   @Test
   @DisplayName(
-      "acquire of an unknown category (no registration) -> translation-dispatch backstop fail-fast ISE (structurally enforced in driverAcquire)")
+      "acquire of an unknown category (no registration) -> fail-fast 400 UNKNOWN_CATEGORY at the claim stage")
   void acquire_unknownCategory_failsFast() {
 
     SlotDriver driverForUnknown = mock(SlotDriver.class);
-    when(driverForUnknown.supportedVersions()).thenReturn(java.util.List.of());
-    when(driverForUnknown.maxCapacity()).thenReturn(50);
-    SlotDriverRegistry registry2 = mock(SlotDriverRegistry.class);
-    when(registry2.get("engine-test")).thenReturn(driverForUnknown);
     SlotService service2 =
         new SlotService(
-            registry2,
             new SpecModuleRegistry(List.of()),
             slotStore,
             LoopbackRepositories.snapshotRepository(),
-            mock(SnapshotStore.class),
+            SnapshotStoreProviders.empty(),
             new CategoryEnablement(
                 new MockEnvironment().withProperty("kailash.plugin.engine-test.enabled", "true"),
                 LoopbackRepositories.categoryEnablementRepository()),
@@ -170,16 +163,17 @@ class SlotFacadeReservedNameTest {
             mock(AgentOperationService.class),
             noRelay(),
             mock(SnapshotQuotaGuard.class),
-            StubPlacementInputs.affinityService());
-
-    var slotEntity =
-        service2.assembleAndPersistAllocating(
-            acquireRequest(reservedSpec(new SlotCredentials("u1", "p1", null))),
-            "owner-1",
-            null,
-            PlacementIdentity.PLATFORM);
-    assertThatThrownBy(() -> service2.driverAcquire(slotEntity, null))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("no SpecModule registered");
+            StubPlacementInputs.affinityService(),
+            slot -> driverForUnknown);
+    assertThatThrownBy(
+            () ->
+                service2.assembleAndPersistAllocating(
+                    acquireRequest(reservedSpec(new SlotCredentials("u1", "p1", null))),
+                    "owner-1",
+                    null,
+                    PlacementIdentity.PLATFORM))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("unknown category");
+    assertThat(slotStore.count()).as("no slot row must be written").isZero();
   }
 }

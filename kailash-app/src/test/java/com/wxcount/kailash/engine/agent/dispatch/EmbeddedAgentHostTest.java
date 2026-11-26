@@ -1,0 +1,154 @@
+/*
+ * Copyright (c) 2026 Yiting Qiang
+ * SPDX-License-Identifier: BUSL-1.1
+ */
+package com.wxcount.kailash.engine.agent.dispatch;
+
+import com.wxcount.kailash.agentcore.contract.AgentMessages;
+import com.wxcount.kailash.agentcore.kernel.AgentDriverRegistry;
+import com.wxcount.kailash.agentcore.kernel.AgentInstanceProperties;
+import com.wxcount.kailash.agentcore.kernel.LocalAgentInstanceCatalog;
+import com.wxcount.kailash.engine.agent.facade.AgentRegistryFacade;
+import com.wxcount.kailash.sdk.driver.SlotDriver;
+import com.wxcount.kailash.sdk.dto.InstanceHandle;
+import com.wxcount.kailash.sdk.dto.InstanceHealth;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class EmbeddedAgentHostTest {
+
+  private static final String CATEGORY = "postgresql";
+  private static final String INSTANCE = "pg-1";
+
+  private AgentRegistryFacade facade;
+  private AgentDriverRegistry drivers;
+  private LocalAgentInstanceCatalog catalog;
+  private EmbeddedAgentHost host;
+  private SlotDriver driver;
+
+  @BeforeEach
+  void setUp() {
+    facade = mock(AgentRegistryFacade.class);
+    drivers = mock(AgentDriverRegistry.class);
+    catalog = mock(LocalAgentInstanceCatalog.class);
+    driver = mock(SlotDriver.class);
+    when(drivers.tryGet(CATEGORY)).thenReturn(Optional.of(driver));
+    EmbeddedAgentProperties properties = new EmbeddedAgentProperties();
+    host =
+        new EmbeddedAgentHost(
+            facade,
+            properties,
+            new EmbeddedAgentHostConfiguration.EmbeddedAgentConfig(agentProperties()),
+            drivers,
+            catalog);
+  }
+
+  private static AgentInstanceProperties agentProperties() {
+    AgentInstanceProperties properties = new AgentInstanceProperties();
+    properties.setHeartbeatInterval(Duration.ofSeconds(10));
+    AgentInstanceProperties.Instance instance = new AgentInstanceProperties.Instance();
+    instance.setName(INSTANCE);
+    instance.setCategory(CATEGORY);
+    instance.setEndpoint("jdbc:postgresql://localhost:15432/kailash");
+    instance.setCapacity(10);
+    properties.setInstances(List.of(instance));
+    return properties;
+  }
+
+  @SuppressWarnings("unchecked")
+  private AgentMessages.HeartbeatRequest capturedHeartbeat() {
+    ArgumentCaptor<AgentMessages.HeartbeatRequest> captor =
+        ArgumentCaptor.forClass(AgentMessages.HeartbeatRequest.class);
+    verify(facade).heartbeatEmbedded(captor.capture());
+    return captor.getValue();
+  }
+
+  @Test
+  @DisplayName("healthy probe reports healthy=true via the same-JVM heartbeatEmbedded channel")
+  void heartbeatOnce_reportsHealthyViaDirectCall() {
+    when(catalog.require(CATEGORY, INSTANCE)).thenReturn(handle());
+    when(driver.probeInstanceHealth(any())).thenReturn(new InstanceHealth(true, null, null));
+
+    host.heartbeatOnce();
+
+    AgentMessages.HeartbeatRequest request = capturedHeartbeat();
+    assertThat(request.instances()).hasSize(1);
+    assertThat(request.instances().get(0).name()).isEqualTo(INSTANCE);
+    assertThat(request.instances().get(0).category()).isEqualTo(CATEGORY);
+    assertThat(request.instances().get(0).healthy()).isTrue();
+  }
+
+  @Test
+  @DisplayName(
+      "unhealthy probe reports healthy=false (engine flips ka_instance.healthy on this feed)")
+  void heartbeatOnce_reportsUnhealthy() {
+    when(catalog.require(CATEGORY, INSTANCE)).thenReturn(handle());
+    when(driver.probeInstanceHealth(any())).thenReturn(new InstanceHealth(false, null, null));
+
+    host.heartbeatOnce();
+
+    assertThat(capturedHeartbeat().instances().get(0).healthy()).isFalse();
+  }
+
+  @Test
+  @DisplayName("probe recovery reports healthy=true again (flip-back rides the same feed)")
+  void heartbeatOnce_recoveryFlipsBack() {
+    ArgumentCaptor<AgentMessages.HeartbeatRequest> captor =
+        ArgumentCaptor.forClass(AgentMessages.HeartbeatRequest.class);
+    when(catalog.require(CATEGORY, INSTANCE)).thenReturn(handle());
+    when(driver.probeInstanceHealth(any()))
+        .thenReturn(new InstanceHealth(false, null, null))
+        .thenReturn(new InstanceHealth(true, null, null));
+
+    host.heartbeatOnce();
+    host.heartbeatOnce();
+
+    verify(facade, org.mockito.Mockito.times(2)).heartbeatEmbedded(captor.capture());
+    assertThat(captor.getAllValues().get(1).instances().get(0).healthy()).isTrue();
+  }
+
+  @Test
+  @DisplayName("missing local driver reports healthy=false (same verdict as the standalone agent)")
+  void heartbeatOnce_missingDriverReportsUnhealthy() {
+    when(drivers.tryGet(CATEGORY)).thenReturn(Optional.empty());
+
+    host.heartbeatOnce();
+
+    assertThat(capturedHeartbeat().instances().get(0).healthy()).isFalse();
+    verify(driver, never()).probeInstanceHealth(any());
+  }
+
+  @Test
+  @DisplayName("probe throwing degrades to healthy=false without breaking the loop")
+  void heartbeatOnce_probeThrowsReportsUnhealthy() {
+    when(catalog.require(CATEGORY, INSTANCE)).thenReturn(handle());
+    when(driver.probeInstanceHealth(any())).thenThrow(new RuntimeException("probe boom"));
+
+    host.heartbeatOnce();
+
+    assertThat(capturedHeartbeat().instances().get(0).healthy()).isFalse();
+  }
+
+  private static InstanceHandle handle() {
+    return new InstanceHandle(
+        INSTANCE,
+        CATEGORY,
+        "jdbc:postgresql://localhost:15432/kailash",
+        null,
+        null,
+        null,
+        java.util.Map.of());
+  }
+}

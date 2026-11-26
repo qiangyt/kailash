@@ -71,6 +71,13 @@ public interface SlotRepository
 
   @Modifying
   @Query(
+      "update SlotEntity s set s.resourceGeneration = s.resourceGeneration"
+          + " where s.slotId = :slotId and s.resourceGeneration = :expectedGeneration")
+  int guardResourceGeneration(
+      @Param("slotId") String slotId, @Param("expectedGeneration") long expectedGeneration);
+
+  @Modifying
+  @Query(
       "update SlotEntity s set s.stateChangedAt = :now"
           + " where s.slotId = :slotId and s.status = :status and s.stateChangedAt < :cutoff")
   int claimStuck(
@@ -83,11 +90,23 @@ public interface SlotRepository
   List<SlotEntity> findStuckTransitional(
       @Param("states") Collection<SlotStatus> states, @Param("cutoff") Instant cutoff);
 
+  @Modifying
+  @Query(
+      "update SlotEntity s set s.status = com.wxcount.kailash.sdk.dto.SlotStatus.FAILED,"
+          + " s.prevStatus = null, s.stateChangedAt = :now"
+          + " where s.slotId = :slotId and s.status in :eligible")
+  int markFailedIfStatusIn(
+      @Param("slotId") String slotId,
+      @Param("eligible") Collection<SlotStatus> eligible,
+      @Param("now") Instant now);
+
   @Query(
       "select s.resourceName from SlotEntity s"
           + " where s.category = :category and s.instanceName = :instanceName")
   List<String> findResourceNames(
       @Param("category") String category, @Param("instanceName") String instanceName);
+
+  List<SlotEntity> findByCategoryAndInstanceName(String category, String instanceName);
 
   boolean existsByCategoryAndInstanceNameAndStatusIn(
       String category, String instanceName, Collection<SlotStatus> statuses);

@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.engine.config;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.auth.AuthProperties;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -52,11 +54,14 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
     try {
       url = URI.create(webAuthority).toURL();
     } catch (IllegalArgumentException | MalformedURLException e) {
-      throw new IllegalStateException(
-          "kailash.auth.external.web-authority is not a valid URL: " + webAuthority, e);
+      throw new InternalErrorException(
+          SystemErrorCode.CONFIGURATION_ERROR,
+          "kailash.auth.external.web-authority is not a valid URL: " + webAuthority,
+          e);
     }
     if (url.getHost() == null || url.getHost().isBlank()) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.CONFIGURATION_ERROR,
           "kailash.auth.external.web-authority missing host: " + webAuthority);
     }
     int port = url.getPort();

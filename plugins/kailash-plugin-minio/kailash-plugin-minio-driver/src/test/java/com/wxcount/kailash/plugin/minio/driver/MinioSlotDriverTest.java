@@ -4,6 +4,11 @@
  */
 package com.wxcount.kailash.plugin.minio.driver;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import com.sun.net.httpserver.HttpServer;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.SystemException;
@@ -24,18 +29,24 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
+import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import io.minio.MinioClient;
 import io.minio.admin.MinioAdminClient;
 import io.minio.messages.ListAllMyBucketsResult.Bucket;
+import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -49,6 +60,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class MinioSlotDriverTest {
@@ -67,7 +79,7 @@ class MinioSlotDriverTest {
 
   private static final InstanceDescriptor INSTANCE =
       new InstanceDescriptor(
-          INSTANCE_NAME, "minio", null, "http://ut:9000", null, true, 0L, 1, "LOCAL", null);
+          INSTANCE_NAME, "minio", null, "http://ut:9000", null, true, 0L, 1, null);
 
   private MinioClient dataClient;
   private MinioAdminClient adminClient;
@@ -75,6 +87,10 @@ class MinioSlotDriverTest {
   private MinioSlotDriver driver;
 
   private InMemorySnapshotStore snapshotStore;
+
+  private ListAppender<ILoggingEvent> logEvents;
+
+  private Logger driverLogger;
 
   @BeforeEach
   void setUp() throws io.minio.errors.MinioException {
@@ -86,6 +102,15 @@ class MinioSlotDriverTest {
     when(catalog.require("minio", INSTANCE_NAME)).thenReturn(INSTANCE_HANDLE);
     snapshotStore = new InMemorySnapshotStore();
     driver = newDriver(new MinioPluginProperties());
+    driverLogger = (Logger) LoggerFactory.getLogger(MinioSlotDriver.class);
+    logEvents = new ListAppender<>();
+    logEvents.start();
+    driverLogger.addAppender(logEvents);
+  }
+
+  @AfterEach
+  void tearDown() {
+    driverLogger.detachAppender(logEvents);
   }
 
   private MinioSlotDriver newDriver(MinioPluginProperties props) {
@@ -122,7 +147,7 @@ class MinioSlotDriverTest {
   }
 
   @Test
-  void acquire_shellRequestWithoutInstance_propagatesIllegalState() throws Exception {
+  void acquire_shellRequestWithoutInstance_throwsInternalError() throws Exception {
     Slot slot = newSlot("slot-no-instance");
     MinioSlotSpec spec = new MinioSlotSpec("main", null);
 
@@ -135,7 +160,7 @@ class MinioSlotDriverTest {
                         null,
                         MinioSpecTranslator.toShellSpec(spec),
                         null)))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
 
     verify(adminClient, never()).addCannedPolicy( anyString(), anyString());
@@ -145,19 +170,196 @@ class MinioSlotDriverTest {
   }
 
   @Test
-  void probeInstanceHealth_listBucketsOk_returnsUp() throws Exception {
-    when(dataClient.listBuckets()).thenReturn(List.of());
+  void probeInstanceHealth_healthLiveOk_returnsUp() throws Exception {
+    List<String> paths = new CopyOnWriteArrayList<>();
+    HttpServer server = startLivenessServer(200, paths);
+    try {
+      MinioSlotDriver liveDriver = newDriverWithEndpoint();
 
-    assertThat(driver.probeInstanceHealth(INSTANCE_HANDLE).up()).isTrue();
+      assertThat(liveDriver.probeInstanceHealth(liveHandle(server)).up()).isTrue();
+      assertThat(liveDriver.probeInstanceHealth(liveHandle(server)).detail())
+          .contains("health/live ok");
+    } finally {
+      server.stop(0);
+    }
+
+    assertThat(paths).containsExactly("/minio/health/live", "/minio/health/live");
   }
 
   @Test
-  void probeInstanceHealth_listBucketsFailure_returnsDown() throws Exception {
-    when(dataClient.listBuckets()).thenThrow(new RuntimeException("connection refused"));
+  void probeInstanceHealth_healthLiveNon200_returnsDown() throws Exception {
+    HttpServer server = startLivenessServer(503, new CopyOnWriteArrayList<>());
+    try {
+      MinioSlotDriver liveDriver = newDriverWithEndpoint();
 
-    InstanceHealth health = driver.probeInstanceHealth(INSTANCE_HANDLE);
+      InstanceHealth health = liveDriver.probeInstanceHealth(liveHandle(server));
+      assertThat(health.up()).isFalse();
+      assertThat(health.detail()).contains("health/live HTTP 503");
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void probeInstanceHealth_connectionFailure_returnsDownAndWarns() throws Exception {
+
+    int deadPort;
+    HttpServer portHolder = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    try {
+      deadPort = portHolder.getAddress().getPort();
+    } finally {
+      portHolder.stop(0);
+    }
+    InstanceHandle deadHandle =
+        new InstanceHandle(
+            INSTANCE_NAME,
+            "minio",
+            null,
+            "http://127.0.0.1:" + deadPort,
+            null,
+            new SlotCredentials("root", "root-secret", null),
+            Map.of());
+    MinioSlotDriver deadDriver = newDriverWithEndpoint();
+
+    InstanceHealth health = deadDriver.probeInstanceHealth(deadHandle);
     assertThat(health.up()).isFalse();
-    assertThat(health.detail()).contains("listBuckets failed").contains("connection refused");
+    assertThat(health.detail()).contains("health/live failed");
+
+    List<ILoggingEvent> warns =
+        logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+    assertThat(warns).isNotEmpty();
+    assertThat(warns.get(0).getFormattedMessage())
+        .contains("instance probe failed")
+        .contains(INSTANCE_NAME);
+  }
+
+  @Test
+  void probeInstanceHealth_malformedEndpoint_propagatesBadRequest() {
+    InstanceHandle broken =
+        new InstanceHandle(
+            INSTANCE_NAME,
+            "minio",
+            null,
+            "ht tp://bad url",
+            null,
+            new SlotCredentials("root", "root-secret", null),
+            Map.of());
+
+    assertThatThrownBy(() -> driver.probeInstanceHealth(broken))
+        .isInstanceOf(BadRequestException.class);
+  }
+
+  @Test
+  void probeInstanceHealth_nonHttpSchemeEndpoint_propagatesBadRequest() {
+    InstanceHandle ftp =
+        new InstanceHandle(
+            INSTANCE_NAME,
+            "minio",
+            null,
+            "ftp://127.0.0.1:9000",
+            null,
+            new SlotCredentials("root", "root-secret", null),
+            Map.of());
+
+    assertThatThrownBy(() -> driver.probeInstanceHealth(ftp))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("invalid minio endpoint scheme")
+        .hasMessageContaining("ftp://127.0.0.1:9000");
+  }
+
+  @Test
+  void probeInstanceHealth_interrupted_restoresFlagAndDownWithWarn() throws Exception {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/minio/health/live",
+        exchange -> {
+          try {
+            Thread.sleep(1500);
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+          try {
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+          } catch (Exception e) {
+
+          }
+        });
+    server.start();
+    try {
+      MinioSlotDriver slowDriver = newDriverWithEndpoint();
+      assertThat(Thread.interrupted()).isFalse();
+
+      Thread.currentThread().interrupt();
+      InstanceHealth health = slowDriver.probeInstanceHealth(liveHandle(server));
+
+      assertThat(health.up()).isFalse();
+      assertThat(health.detail()).contains("interrupted");
+      assertThat(Thread.interrupted()).isTrue();
+
+      List<ILoggingEvent> warns =
+          logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+      assertThat(warns).hasSize(1);
+      assertThat(warns.get(0).getFormattedMessage())
+          .contains("instance probe failed")
+          .contains(INSTANCE_NAME)
+          .contains("interrupted");
+      assertThat(warns.get(0).getThrowableProxy()).isNotNull();
+    } finally {
+      Thread.interrupted();
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void probeInstanceHealth_doesNotTouchDataClient() throws Exception {
+    HttpServer server = startLivenessServer(200, new CopyOnWriteArrayList<>());
+    try {
+      MinioSlotDriver liveDriver = newDriverWithEndpoint();
+      liveDriver.probeInstanceHealth(liveHandle(server));
+    } finally {
+      server.stop(0);
+    }
+    verifyNoInteractions(dataClient, adminClient);
+  }
+
+  private static HttpServer startLivenessServer(int statusCode, List<String> paths)
+      throws IOException {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/minio/health/live",
+        exchange -> {
+          paths.add(exchange.getRequestURI().getPath());
+          exchange.sendResponseHeaders(statusCode, -1);
+          exchange.close();
+        });
+    server.start();
+    return server;
+  }
+
+  private static String endpointOf(HttpServer server) {
+    return "http://127.0.0.1:" + server.getAddress().getPort();
+  }
+
+  private static InstanceHandle liveHandle(HttpServer server) {
+    return new InstanceHandle(
+        INSTANCE_NAME,
+        "minio",
+        null,
+        endpointOf(server),
+        null,
+        new SlotCredentials("root", "root-secret", null),
+        Map.of());
+  }
+
+  private MinioSlotDriver newDriverWithEndpoint() {
+    return new MinioSlotDriver(
+        catalog,
+        new InMemoryCredentialGroupStore(),
+        new MinioPluginProperties(),
+        snapshotStore,
+        handle -> dataClient,
+        handle -> adminClient);
   }
 
   @Test
@@ -168,39 +370,43 @@ class MinioSlotDriverTest {
             catalog,
             new InMemoryCredentialGroupStore(),
             new MinioPluginProperties(),
-            new InMemorySnapshotStore(),
+            snapshotStore,
             handle -> {
               built.incrementAndGet();
               return dataClient;
             },
             handle -> adminClient);
 
-    rotatingDriver.probeInstanceHealth(INSTANCE_HANDLE);
-    rotatingDriver.probeInstanceHealth(INSTANCE_HANDLE);
+    rotatingDriver.probeHealth(slotWithInstance());
+    rotatingDriver.probeHealth(slotWithInstance());
     assertThat(built.get()).as("same handle twice should build exactly once").isEqualTo(1);
 
-    InstanceHandle samePayload =
-        new InstanceHandle(
-            INSTANCE_NAME,
-            "minio",
-            null,
-            "http://ut:9000",
-            null,
-            new SlotCredentials("root", "root-secret", null),
-            null);
-    rotatingDriver.probeInstanceHealth(samePayload);
-    assertThat(built.get()).as("equal-payload handle should hit the same cache key").isEqualTo(1);
+    when(catalog.require("minio", INSTANCE_NAME))
+        .thenReturn(
+            new InstanceHandle(
+                INSTANCE_NAME,
+                "minio",
+                null,
+                "http://ut:9000",
+                null,
+                new SlotCredentials("root", "root-secret", null),
+                Map.of()));
+    rotatingDriver.probeHealth(slotWithInstance());
+    assertThat(built.get())
+        .as("equal-payload new record should hit the same cache key")
+        .isEqualTo(1);
 
-    InstanceHandle rotated =
-        new InstanceHandle(
-            INSTANCE_NAME,
-            "minio",
-            null,
-            "http://ut-2:9000",
-            null,
-            new SlotCredentials("root", "root-secret", null),
-            null);
-    rotatingDriver.probeInstanceHealth(rotated);
+    when(catalog.require("minio", INSTANCE_NAME))
+        .thenReturn(
+            new InstanceHandle(
+                INSTANCE_NAME,
+                "minio",
+                null,
+                "http://ut-2:9000",
+                null,
+                new SlotCredentials("root", "root-secret", null),
+                null));
+    rotatingDriver.probeHealth(slotWithInstance());
     assertThat(built.get()).as("rotated handle (new endpoint) should rebuild").isEqualTo(2);
   }
 
@@ -884,6 +1090,38 @@ class MinioSlotDriverTest {
   }
 
   @Test
+  void probeHealth_instanceNotRegistered_propagatesBadRequest() {
+    when(catalog.require("minio", INSTANCE_NAME))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance minio/"
+                    + INSTANCE_NAME
+                    + " is not declared in this agent's"
+                    + " configuration"));
+
+    assertThatThrownBy(() -> driver.probeHealth(newSlot("slot-unreg")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("not declared");
+  }
+
+  @Test
+  void probeStats_instanceNotRegistered_propagatesBadRequest() {
+    when(catalog.require("minio", INSTANCE_NAME))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance minio/"
+                    + INSTANCE_NAME
+                    + " is not declared in this agent's"
+                    + " configuration"));
+
+    assertThatThrownBy(() -> driver.probeStats(newSlot("slot-unreg")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("not declared");
+  }
+
+  @Test
   void probeLogs_emptyPage() {
     Slot slot = acquiredSlot("slot-logs", "main");
     ProbeResult.LogsProbe logs = driver.probeLogs(shell(slot), 0, 50, null);
@@ -1259,6 +1497,19 @@ class MinioSlotDriverTest {
 
   private Slot newSlot(String id) {
     return new Slot(id, "minio", null, null, null, SlotStatus.PROVISIONED, null, null, INSTANCE);
+  }
+
+  private Slot slotWithInstance() {
+    return new Slot(
+        "slot-probe-cache",
+        "minio",
+        "kg-x",
+        null,
+        null,
+        SlotStatus.PROVISIONED,
+        null,
+        null,
+        INSTANCE);
   }
 
   private Slot acquiredSlot(String id, String suffix) {

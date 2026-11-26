@@ -42,8 +42,6 @@ type APIClient struct {
 
 	CdpDiscoveryControllerAPI *CdpDiscoveryControllerAPIService
 
-	HatchetAdminAPI *HatchetAdminAPIService
-
 	InstanceControllerAPI *InstanceControllerAPIService
 
 	ProbeControllerAPI *ProbeControllerAPIService
@@ -76,7 +74,6 @@ func NewAPIClient(cfg *Configuration) *APIClient {
 	c.AuthControllerAPI = (*AuthControllerAPIService)(&c.common)
 	c.CategoryControllerAPI = (*CategoryControllerAPIService)(&c.common)
 	c.CdpDiscoveryControllerAPI = (*CdpDiscoveryControllerAPIService)(&c.common)
-	c.HatchetAdminAPI = (*HatchetAdminAPIService)(&c.common)
 	c.InstanceControllerAPI = (*InstanceControllerAPIService)(&c.common)
 	c.ProbeControllerAPI = (*ProbeControllerAPIService)(&c.common)
 	c.SlotControllerAPI = (*SlotControllerAPIService)(&c.common)

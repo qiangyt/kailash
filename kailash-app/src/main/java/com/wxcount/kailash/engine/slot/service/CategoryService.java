@@ -6,11 +6,9 @@ package com.wxcount.kailash.engine.slot.service;
 
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.kailash.engine.config.PluginManifestReader;
-import com.wxcount.kailash.engine.config.SlotDriverRegistry;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.SlotRepository;
-import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.dto.CategoryDetail;
 import com.wxcount.kailash.sdk.dto.CategoryInfo;
 import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
@@ -18,28 +16,24 @@ import com.wxcount.kailash.sdk.dto.SpecFieldDoc;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 @Service
 public class CategoryService {
 
   private final SpecModuleRegistry specModules;
-  private final SlotDriverRegistry drivers;
-  private final CategoryEnablement enablement;
   private final InstanceService instanceService;
+  private final CategoryEnablement enablement;
   private final SlotRepository slotRepository;
 
   public CategoryService(
       SpecModuleRegistry specModules,
-      SlotDriverRegistry drivers,
-      CategoryEnablement enablement,
       InstanceService instanceService,
+      CategoryEnablement enablement,
       SlotRepository slotRepository) {
     this.specModules = specModules;
-    this.drivers = drivers;
-    this.enablement = enablement;
     this.instanceService = instanceService;
+    this.enablement = enablement;
     this.slotRepository = slotRepository;
   }
 
@@ -50,15 +44,13 @@ public class CategoryService {
   }
 
   private CategoryInfo assembleCategory(String category, SpecModule module, String tenantFilter) {
-    Optional<SlotDriver> driver = drivers.tryGet(category);
-    List<String> versions = driver.map(SlotDriver::supportedVersions).orElse(List.of());
-    List<InstanceDescriptor> instances =
-        driver.isPresent() ? instanceService.list(category, tenantFilter) : List.of();
+    List<String> versions = instanceService.supportedVersionsOf(category).orElse(List.of());
+    List<InstanceDescriptor> instances = instanceService.list(category, tenantFilter);
     return new CategoryInfo(
         category,
         module.slotSpecType().getName(),
         versions,
-        sdkVersionOf(driver),
+        sdkVersionOf(module),
         enablement.isEnabled(category),
         instances.size(),
         (int) instances.stream().filter(InstanceDescriptor::healthy).count(),
@@ -110,7 +102,7 @@ public class CategoryService {
     return instanceService.list(category).stream().filter(InstanceDescriptor::healthy).count();
   }
 
-  private static String sdkVersionOf(Optional<SlotDriver> driver) {
-    return driver.flatMap(d -> PluginManifestReader.sdkVersionOf(d.getClass())).orElse(null);
+  private static String sdkVersionOf(SpecModule module) {
+    return PluginManifestReader.sdkVersionOf(module.slotSpecType()).orElse(null);
   }
 }

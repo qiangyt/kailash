@@ -4,12 +4,18 @@
  */
 package com.wxcount.kailash.plugin.redis;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.SystemException;
 import com.wxcount.kailash.plugin.redis.driver.RedisPluginProperties;
 import com.wxcount.kailash.plugin.redis.driver.RedisSlotDriver;
-import com.wxcount.kailash.plugin.redis.driver.RedisSnapshotCodec;
+import com.wxcount.kailash.redis.common.AclRuleComposer;
+import com.wxcount.kailash.redis.common.KeySnapshot;
+import com.wxcount.kailash.redis.common.RedisSnapshotCodec;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
@@ -22,6 +28,7 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
+import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import java.util.ArrayList;
@@ -38,11 +45,14 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.mockito.MockedConstruction;
+import org.slf4j.LoggerFactory;
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.exceptions.JedisConnectionException;
 import redis.clients.jedis.params.RestoreParams;
@@ -59,6 +69,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -80,6 +91,10 @@ class RedisSlotDriverTest {
   private RedisSlotDriver driver;
   private InMemorySnapshotStore snapshotStore;
 
+  private ListAppender<ILoggingEvent> logEvents;
+
+  private Logger driverLogger;
+
   private final Set<String> occupiedResourceNames =
       Collections.newSetFromMap(new ConcurrentHashMap<>());
 
@@ -96,12 +111,21 @@ class RedisSlotDriverTest {
 
     instance =
         new InstanceDescriptor(
-            INSTANCE_NAME, "redis", "8", INSTANCE_ENDPOINT, null, true, 0L, 1, "LOCAL", null);
+            INSTANCE_NAME, "redis", "8", INSTANCE_ENDPOINT, null, true, 0L, 1, null);
     catalog = mock(InstanceCatalog.class);
     when(catalog.require("redis", INSTANCE_NAME)).thenReturn(instanceHandle);
 
     snapshotStore = new InMemorySnapshotStore();
     driver = new RedisSlotDriver(catalog, snapshotStore, new RedisPluginProperties(), h -> jedis);
+    driverLogger = (Logger) LoggerFactory.getLogger(RedisSlotDriver.class);
+    logEvents = new ListAppender<>();
+    logEvents.start();
+    driverLogger.addAppender(logEvents);
+  }
+
+  @AfterEach
+  void tearDown() {
+    driverLogger.detachAppender(logEvents);
   }
 
   @Test
@@ -309,6 +333,33 @@ class RedisSlotDriverTest {
   }
 
   @Test
+  void deprovision_corruptRow_cleanupChannelAlsoFails_preservesCorruptException() {
+    Slot corrupted =
+        new Slot(
+            "s-corrupt-chan",
+            "redis",
+            "redis-db-s-corrupt-chan",
+            null,
+            null,
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            instance);
+    RedisSlotDriver deadChannel =
+        new RedisSlotDriver(
+            catalog,
+            new InMemorySnapshotStore(),
+            new RedisPluginProperties(),
+            h -> {
+              throw new JedisConnectionException("connection refused");
+            });
+
+    assertThatThrownBy(() -> deadChannel.deprovision(shell(corrupted)))
+        .isInstanceOf(SystemException.class)
+        .hasMessageContaining("parse failed");
+  }
+
+  @Test
   void deprovision_flushFails_stillDeletesAclUserAndRethrows() {
     Slot slot = acquiredSlot("s-acl-flushfail");
     reset(jedis);
@@ -324,7 +375,18 @@ class RedisSlotDriverTest {
   }
 
   @Test
-  void acquire_slotWithoutInstance_throwsIllegalState() {
+  void deprovision_aclDelUserFails_warnsAndCompletesWithoutThrowing() {
+    Slot slot = acquiredSlot("s-delfail");
+    when(jedis.aclDelUser(anyString())).thenThrow(new RuntimeException("deluser rejected"));
+
+    driver.deprovision(shell(slot));
+
+    verify(jedis, times(2)).flushDB();
+    verify(jedis).aclDelUser("slot-s-delfail");
+  }
+
+  @Test
+  void acquire_slotWithoutInstance_throwsInternalError() {
     Slot legacy =
         new Slot("s-legacy", "redis", null, null, null, SlotStatus.PROVISIONED, null, null, null);
     RedisSlotSpec spec = new RedisSlotSpec(new RedisSeedSpec(List.of()));
@@ -338,7 +400,7 @@ class RedisSlotDriverTest {
                         null,
                         RedisSpecTranslator.toShellSpec(spec),
                         null)))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
 
     verify(jedis, never()).select(anyInt());
@@ -346,7 +408,7 @@ class RedisSlotDriverTest {
   }
 
   @Test
-  void snapshot_slotWithoutInstance_throwsIllegalState() {
+  void snapshot_slotWithoutInstance_throwsInternalError() {
     Slot legacy =
         new Slot(
             "s-snap-legacy", "redis", "7", null, null, SlotStatus.PROVISIONED, null, null, null);
@@ -360,7 +422,7 @@ class RedisSlotDriverTest {
                         null,
                         new ShellSpec(null, null, null, null, null, null),
                         null)))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
 
     verify(jedis, never()).select(anyInt());
@@ -370,7 +432,13 @@ class RedisSlotDriverTest {
   @Test
   void acquire_instanceNotRegistered_routingMovedToEngine() {
     when(catalog.require("redis", INSTANCE_NAME))
-        .thenThrow(new IllegalStateException("instance not registered: redis/" + INSTANCE_NAME));
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance redis/"
+                    + INSTANCE_NAME
+                    + " is not declared in this agent's"
+                    + " configuration"));
     Slot slot = newSlot("s-unregistered", "redis");
     RedisSlotSpec spec = new RedisSlotSpec(new RedisSeedSpec(List.of()));
 
@@ -438,6 +506,13 @@ class RedisSlotDriverTest {
 
     verify(jedis, never()).select(anyInt());
 
+  }
+
+  @Test
+  void provision_emptyEntriesPayload_isNoOp() {
+    Slot slot = acquiredSlot("s-prov-empty-entries");
+
+    driver.provision(seedReq(slot), new RedisSeedPayload(List.of()));
   }
 
   @Test
@@ -550,8 +625,7 @@ class RedisSlotDriverTest {
 
     String ref = driver.snapshot(shell(slot));
 
-    Map<String, RedisSlotDriver.KeySnapshot> decoded =
-        RedisSnapshotCodec.decode(snapshotStore.load(ref));
+    Map<String, KeySnapshot> decoded = RedisSnapshotCodec.decode(snapshotStore.load(ref));
     assertThat(decoded).hasSize(1);
     assertThat(decoded.get("dup:key").dump()).isEqualTo(new byte[] {1, 2});
 
@@ -582,6 +656,29 @@ class RedisSlotDriverTest {
         .isInstanceOf(InternalErrorException.class)
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.RESTORE_FAILED);
+
+    verify(jedis, times(3)).flushDB();
+  }
+
+  @Test
+  void restore_restoreAndSelfCleanupFlushBothFail_rethrowsRestoreFailedWithOriginalCause() {
+    Slot slot = acquiredSlot("s-restore-flushfail");
+    when(jedis.scan(anyString(), any(ScanParams.class)))
+        .thenReturn(new ScanResult<>("0", List.of("rk:1")));
+    when(jedis.dump("rk:1")).thenReturn(new byte[] {9});
+    when(jedis.pttl("rk:1")).thenReturn(-1L);
+    String ref = driver.snapshot(shell(slot));
+
+    when(jedis.restore(anyString(), anyLong(), any(byte[].class), any(RestoreParams.class)))
+        .thenThrow(new RuntimeException("BUSYKEY"));
+
+    when(jedis.flushDB()).thenReturn("OK").thenThrow(new RuntimeException("redis gone"));
+
+    assertThatThrownBy(() -> driver.restoreSameNamespace(shell(slot), ref))
+        .isInstanceOf(InternalErrorException.class)
+        .hasCauseInstanceOf(RuntimeException.class)
+        .cause()
+        .hasMessageContaining("BUSYKEY");
 
     verify(jedis, times(3)).flushDB();
   }
@@ -661,14 +758,37 @@ class RedisSlotDriverTest {
   }
 
   @Test
-  void probeHealth_instanceNotRegistered_propagatesIllegalState() {
+  void probeHealth_instanceNotRegistered_propagatesBadRequest() {
     when(catalog.require("redis", INSTANCE_NAME))
-        .thenThrow(new IllegalStateException("instance not registered: redis/" + INSTANCE_NAME));
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance redis/"
+                    + INSTANCE_NAME
+                    + " is not declared in this agent's"
+                    + " configuration"));
 
     assertThatThrownBy(() -> driver.probeHealth(newSlot("s-health-unregistered", "redis")))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("instance not registered");
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("not declared");
     verify(jedis, never()).ping();
+  }
+
+  @Test
+  void probeStats_instanceNotRegistered_propagatesBadRequest() {
+    when(catalog.require("redis", INSTANCE_NAME))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance redis/"
+                    + INSTANCE_NAME
+                    + " is not declared in this agent's"
+                    + " configuration"));
+
+    assertThatThrownBy(() -> driver.probeStats(newSlot("s-stats-unregistered", "redis")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("not declared");
+    verify(jedis, never()).dbSize();
   }
 
   @Test
@@ -717,6 +837,33 @@ class RedisSlotDriverTest {
 
     assertThat(health.up()).isFalse();
     assertThat(health.detail()).contains("PING failed", "Connection refused");
+
+    List<ILoggingEvent> warns =
+        logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+    assertThat(warns).hasSize(1);
+    assertThat(warns.get(0).getFormattedMessage())
+        .contains("instance probe failed")
+        .contains(INSTANCE_NAME)
+        .contains("Connection refused");
+    assertThat(warns.get(0).getThrowableProxy()).isNotNull();
+  }
+
+  @Test
+  void probeInstanceHealth_badRequestCredentials_propagates() {
+    RedisSlotDriver broken =
+        new RedisSlotDriver(
+            catalog,
+            snapshotStore,
+            new RedisPluginProperties(),
+            h -> {
+              throw new BadRequestException(
+                  KailashErrorCode.INVALID_ARGUMENT,
+                  "redis instance adminCredentials must carry password: instance " + INSTANCE_NAME);
+            });
+
+    assertThatThrownBy(() -> broken.probeInstanceHealth(instanceHandle))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("must carry password");
   }
 
   @Test
@@ -810,6 +957,18 @@ class RedisSlotDriverTest {
   }
 
   @Test
+  void acquire_resourceNameOutOfRange_failsFastWithoutTouchingRedis() {
+    Slot corrupted =
+        new Slot("s-oob", "redis", "16", null, null, SlotStatus.PROVISIONED, null, null, instance);
+
+    assertThatThrownBy(
+            () -> driver.acquire(shell(corrupted, new RedisSlotSpec(new RedisSeedSpec(List.of())))))
+        .isInstanceOf(SystemException.class)
+        .hasMessageContaining("out of range");
+    verify(jedis, never()).select(anyInt());
+  }
+
+  @Test
   @DisplayName(
       "acquire: a single method call invokes select/flushDB exactly once each (connection lifecycle correct)")
   void acquire_singleMethod_invokesSelectAndFlushDbExactlyOnce() {
@@ -829,6 +988,76 @@ class RedisSlotDriverTest {
     driver.acquire(shell(slot, new RedisSlotSpec(new RedisSeedSpec(List.of()))));
 
     verify(jedis).close();
+  }
+
+  @Test
+  void acquire_tokenOnlyAdminCredentials_failsFastBeforeConnecting() {
+    RedisSlotDriver productionFactory =
+        new RedisSlotDriver(catalog, new InMemorySnapshotStore(), new RedisPluginProperties());
+    InstanceHandle tokenOnly =
+        new InstanceHandle(
+            INSTANCE_NAME,
+            "redis",
+            "8",
+            INSTANCE_ENDPOINT,
+            null,
+            new SlotCredentials(null, null, "jwt-token"),
+            null);
+    Slot slot = newSlot("s-token-only", "redis");
+
+    assertThatThrownBy(
+            () ->
+                productionFactory.acquire(
+                    new ShellRequest(
+                        slot.slotId(),
+                        slot.resourceName(),
+                        null,
+                        RedisSpecTranslator.toShellSpec(
+                            new RedisSlotSpec(new RedisSeedSpec(List.of()))),
+                        tokenOnly)))
+
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("token-only");
+  }
+
+  @Test
+  void acquire_adminAuthRejected_closesNewConnectionAndPropagates() {
+    RedisSlotDriver productionFactory =
+        new RedisSlotDriver(catalog, new InMemorySnapshotStore(), new RedisPluginProperties());
+    InstanceHandle wrongPassword =
+        new InstanceHandle(
+            INSTANCE_NAME,
+            "redis",
+            "8",
+            INSTANCE_ENDPOINT,
+            null,
+            new SlotCredentials("kailash_ops", "wrong-pass", null),
+            null);
+    Slot slot = newSlot("s-auth-fail", "redis");
+
+    try (MockedConstruction<Jedis> mocked =
+        mockConstruction(
+            Jedis.class,
+            (j, ctx) ->
+                when(j.auth(anyString(), anyString()))
+                    .thenThrow(new JedisConnectionException("WRONGPASS denied")))) {
+      assertThatThrownBy(
+              () ->
+                  productionFactory.acquire(
+                      new ShellRequest(
+                          slot.slotId(),
+                          slot.resourceName(),
+                          null,
+                          RedisSpecTranslator.toShellSpec(
+                              new RedisSlotSpec(new RedisSeedSpec(List.of()))),
+                          wrongPassword)))
+          .isInstanceOf(JedisConnectionException.class)
+          .hasMessageContaining("WRONGPASS denied");
+
+      Jedis constructed = mocked.constructed().get(0);
+      verify(constructed).auth("kailash_ops", "wrong-pass");
+      verify(constructed).close();
+    }
   }
 
   @Test
@@ -1144,7 +1373,7 @@ class RedisSlotDriverTest {
     Slot legacy =
         new Slot("s-legacy", "redis", "kg_x", null, null, SlotStatus.PROVISIONED, null, null, null);
     assertThatThrownBy(() -> driver.probeHealth(legacy))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
   }
 }

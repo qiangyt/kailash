@@ -9,14 +9,13 @@ import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
-import com.wxcount.kailash.engine.config.SlotDriverRegistry;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
-import com.wxcount.kailash.engine.slot.InstancePoolProperties;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
+import com.wxcount.kailash.engine.slot.SnapshotStoreProviders;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.InstanceEntity;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
@@ -35,7 +34,6 @@ import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
-import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -64,7 +62,6 @@ class SlotServicePlacementTest {
   private SlotRepository slotStore;
   private SlotDriver driver;
   private InstanceRepository instanceStore;
-  private SlotDriverRegistry registry;
   private SlotService service;
 
   private ShellRequest capturedRequest;
@@ -85,7 +82,6 @@ class SlotServicePlacementTest {
   void setUp() {
 
     AuthContext.set("7", "it-runner", UserRole.USER);
-    registry = mock(SlotDriverRegistry.class);
     slotStore = LoopbackRepositories.slotRepository();
     instanceStore = LoopbackRepositories.instanceRepository();
     driver = mock(SlotDriver.class);
@@ -98,7 +94,6 @@ class SlotServicePlacementTest {
               capturedRequest = inv.getArgument(0, ShellRequest.class);
               return new AcquireResult(null, capturedRequest.resourceName());
             });
-    when(registry.get(CATEGORY)).thenReturn(driver);
     service = newService(new MockEnvironment());
   }
 
@@ -108,20 +103,18 @@ class SlotServicePlacementTest {
             new MockEnvironment().withProperty("kailash.plugin." + CATEGORY + ".enabled", "true"),
             LoopbackRepositories.categoryEnablementRepository());
     return new SlotService(
-        registry,
         new SpecModuleRegistry(List.of(new EngineTestSpecModule())),
         slotStore,
         LoopbackRepositories.snapshotRepository(),
-        mock(SnapshotStore.class),
+        SnapshotStoreProviders.empty(),
         enablement,
         new SlotTimeoutProperties(),
         new InstanceService(
             instanceStore,
-            registry,
+            new SpecModuleRegistry(List.of(new EngineTestSpecModule())),
             slotStore,
             new InMemoryCredentialGroupStore(),
             enablement,
-            new InstancePoolProperties(),
             StubPlacementInputs.over(slotStore)),
         instanceStore,
         env,
@@ -129,7 +122,8 @@ class SlotServicePlacementTest {
         mock(AgentOperationService.class),
         noRelay(),
         mock(SnapshotQuotaGuard.class),
-        StubPlacementInputs.affinityService());
+        StubPlacementInputs.affinityService(),
+        slot -> driver);
   }
 
   private void registerInstance(String name, int capacity) {
@@ -217,26 +211,6 @@ class SlotServicePlacementTest {
             ServiceUnavailableException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.NO_AVAILABLE_INSTANCE));
     assertThat(slotStore.findAll()).as("placement failure must not persist any slot").isEmpty();
-  }
-
-  @Test
-  @DisplayName("instanceless driver: placement skipped, instance null, endpoint from AcquireResult")
-  void instancelessDriverSkipsPlacement() {
-    when(driver.requiresInstances()).thenReturn(false);
-    when(driver.acquire(any(ShellRequest.class)))
-        .thenAnswer(
-            inv -> {
-              capturedRequest = inv.getArgument(0, ShellRequest.class);
-              return new AcquireResult(null, capturedRequest.resourceName(), "demo://x", null);
-            });
-
-    SlotEntity entity = acquire(service, new AcquireRequest(spec("idx-1")), OWNER_ID);
-
-    assertThat(entity.getInstanceName()).isNull();
-    assertThat(entity.getEndpoint()).isEqualTo("demo://x");
-    Slot out = service.toSlot(entity);
-    assertThat(out.instance()).isNull();
-    assertThat(out.endpoint()).isEqualTo("demo://x");
   }
 
   @Test

@@ -9,12 +9,14 @@ from kailash_client.generated.models.minio_seed_spec import MinioSeedSpec
 from kailash_client.generated.models.mysql_seed_spec import MysqlSeedSpec
 from kailash_client.generated.models.pg_seed_spec import PgSeedSpec
 from kailash_client.generated.models.rabbitmq_seed_spec import RabbitmqSeedSpec
+from kailash_client.generated.models.redis_ns_seed_spec import RedisNsSeedSpec
+from kailash_client.generated.models.redis_pinned_seed_spec import RedisPinnedSeedSpec
 from kailash_client.generated.models.redis_seed_spec import RedisSeedSpec
 from pydantic import StrictStr, Field
 from typing import Union, List, Set, Optional, Dict
 from typing_extensions import Literal, Self
 
-SEEDSPEC_ONE_OF_SCHEMAS = ["DemoSeedSpec", "EsSeedSpec", "MinioSeedSpec", "MysqlSeedSpec", "PgSeedSpec", "RabbitmqSeedSpec", "RedisSeedSpec"]
+SEEDSPEC_ONE_OF_SCHEMAS = ["DemoSeedSpec", "EsSeedSpec", "MinioSeedSpec", "MysqlSeedSpec", "PgSeedSpec", "RabbitmqSeedSpec", "RedisNsSeedSpec", "RedisPinnedSeedSpec", "RedisSeedSpec"]
 
 class SeedSpec(BaseModel):
 
@@ -31,8 +33,12 @@ class SeedSpec(BaseModel):
     oneof_schema_6_validator: Optional[RabbitmqSeedSpec] = None
 
     oneof_schema_7_validator: Optional[RedisSeedSpec] = None
-    actual_instance: Optional[Union[DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisSeedSpec]] = None
-    one_of_schemas: Set[str] = { "DemoSeedSpec", "EsSeedSpec", "MinioSeedSpec", "MysqlSeedSpec", "PgSeedSpec", "RabbitmqSeedSpec", "RedisSeedSpec" }
+
+    oneof_schema_8_validator: Optional[RedisNsSeedSpec] = None
+
+    oneof_schema_9_validator: Optional[RedisPinnedSeedSpec] = None
+    actual_instance: Optional[Union[DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisNsSeedSpec, RedisPinnedSeedSpec, RedisSeedSpec]] = None
+    one_of_schemas: Set[str] = { "DemoSeedSpec", "EsSeedSpec", "MinioSeedSpec", "MysqlSeedSpec", "PgSeedSpec", "RabbitmqSeedSpec", "RedisNsSeedSpec", "RedisPinnedSeedSpec", "RedisSeedSpec" }
 
     model_config = ConfigDict(
         validate_assignment=True,
@@ -92,12 +98,22 @@ class SeedSpec(BaseModel):
             error_messages.append(f"Error! Input type `{type(v)}` is not `RedisSeedSpec`")
         else:
             match += 1
+
+        if not isinstance(v, RedisNsSeedSpec):
+            error_messages.append(f"Error! Input type `{type(v)}` is not `RedisNsSeedSpec`")
+        else:
+            match += 1
+
+        if not isinstance(v, RedisPinnedSeedSpec):
+            error_messages.append(f"Error! Input type `{type(v)}` is not `RedisPinnedSeedSpec`")
+        else:
+            match += 1
         if match > 1:
 
-            raise ValueError("Multiple matches found when setting `actual_instance` in SeedSpec with oneOf schemas: DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisSeedSpec. Details: " + ", ".join(error_messages))
+            raise ValueError("Multiple matches found when setting `actual_instance` in SeedSpec with oneOf schemas: DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisNsSeedSpec, RedisPinnedSeedSpec, RedisSeedSpec. Details: " + ", ".join(error_messages))
         elif match == 0:
 
-            raise ValueError("No match found when setting `actual_instance` in SeedSpec with oneOf schemas: DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisSeedSpec. Details: " + ", ".join(error_messages))
+            raise ValueError("No match found when setting `actual_instance` in SeedSpec with oneOf schemas: DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisNsSeedSpec, RedisPinnedSeedSpec, RedisSeedSpec. Details: " + ", ".join(error_messages))
         else:
             return v
 
@@ -154,12 +170,24 @@ class SeedSpec(BaseModel):
         except (ValidationError, ValueError) as e:
             error_messages.append(str(e))
 
+        try:
+            instance.actual_instance = RedisNsSeedSpec.from_json(json_str)
+            match += 1
+        except (ValidationError, ValueError) as e:
+            error_messages.append(str(e))
+
+        try:
+            instance.actual_instance = RedisPinnedSeedSpec.from_json(json_str)
+            match += 1
+        except (ValidationError, ValueError) as e:
+            error_messages.append(str(e))
+
         if match > 1:
 
-            raise ValueError("Multiple matches found when deserializing the JSON string into SeedSpec with oneOf schemas: DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisSeedSpec. Details: " + ", ".join(error_messages))
+            raise ValueError("Multiple matches found when deserializing the JSON string into SeedSpec with oneOf schemas: DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisNsSeedSpec, RedisPinnedSeedSpec, RedisSeedSpec. Details: " + ", ".join(error_messages))
         elif match == 0:
 
-            raise ValueError("No match found when deserializing the JSON string into SeedSpec with oneOf schemas: DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisSeedSpec. Details: " + ", ".join(error_messages))
+            raise ValueError("No match found when deserializing the JSON string into SeedSpec with oneOf schemas: DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisNsSeedSpec, RedisPinnedSeedSpec, RedisSeedSpec. Details: " + ", ".join(error_messages))
         else:
             return instance
 
@@ -173,7 +201,7 @@ class SeedSpec(BaseModel):
         else:
             return json.dumps(self.actual_instance)
 
-    def to_dict(self) -> Optional[Union[Dict[str, Any], DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisSeedSpec]]:
+    def to_dict(self) -> Optional[Union[Dict[str, Any], DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisNsSeedSpec, RedisPinnedSeedSpec, RedisSeedSpec]]:
 
         if self.actual_instance is None:
             return None

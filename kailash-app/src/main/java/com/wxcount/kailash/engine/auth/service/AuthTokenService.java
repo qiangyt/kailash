@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.engine.auth.service;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.UnauthorizedException;
 import com.wxcount.kailash.engine.audit.service.ClientIpContext;
 import com.wxcount.kailash.engine.auth.AuthProperties;
@@ -147,7 +149,7 @@ public class AuthTokenService {
               MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8)));
     } catch (NoSuchAlgorithmException e) {
 
-      throw new IllegalStateException("SHA-256 not available", e);
+      throw new InternalErrorException(SystemErrorCode.INTERNAL_ERROR, "SHA-256 not available", e);
     }
   }
 }

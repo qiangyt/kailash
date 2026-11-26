@@ -48,6 +48,9 @@ jobs:
       - name: Stage application jars and licenses
         run: python3 scripts/oss-release.py stage-jars
 
+      - name: Check camellia fork coordinates in fat jar
+        run: python3 scripts/oss-release.py check-camellia-jar
+
       - name: Collect built-in plugin jars
         run: python3 scripts/oss-release.py collect-plugins
 
@@ -94,6 +97,14 @@ jobs:
           file: kailash-agent/Dockerfile
           push: ${{ inputs.dry_run == false }}
           tags: ghcr.io/qiangyt/kailash-agent:${{ env.VERSION }}
+
+      - name: Build kailash-camellia
+        uses: docker/build-push-action@v6
+        with:
+          context: kailash-camellia
+          file: kailash-camellia/Dockerfile
+          push: ${{ inputs.dry_run == false }}
+          tags: ghcr.io/qiangyt/kailash-camellia:${{ env.VERSION }}
 
       - name: Build kailash-init
         uses: docker/build-push-action@v6

@@ -5,7 +5,6 @@
 package com.wxcount.kailash.engine.slot.facade;
 
 import com.wxcount.common.exception.BadRequestException;
-import com.wxcount.common.exception.ForbiddenException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.common.exception.UnauthorizedException;
 import com.wxcount.kailash.engine.placement.service.ProviderSnapshotGuard;
@@ -16,7 +15,6 @@ import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.auth.UserRole;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.time.Instant;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,7 +22,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,6 +29,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -49,38 +47,29 @@ class SnapshotFacadeTest {
       new AuthContext.CurrentUser("3", "bob", UserRole.USER, null);
 
   private SlotService slotService;
+  private SlotFacade slotFacade;
   private SnapshotFacade facade;
 
   @BeforeEach
   void setUp() {
     slotService = mock(SlotService.class);
+    slotFacade = mock(SlotFacade.class);
+    doAnswer(
+            invocation -> {
+              invocation.getArgument(2, Runnable.class).run();
+              return null;
+            })
+        .when(slotFacade)
+        .withInstanceReadLock(any(), any(), any(Runnable.class));
 
     AtomicReference<SnapshotFacade> self = new AtomicReference<>();
     facade =
         new SnapshotFacade(
-            slotService, org.mockito.Mockito.mock(ProviderSnapshotGuard.class), self::get);
+            slotService,
+            slotFacade,
+            org.mockito.Mockito.mock(ProviderSnapshotGuard.class),
+            self::get);
     self.set(facade);
-  }
-
-  @Test
-  void listAgentSnapshotRefs_scopesToCallerAndRejectsUser() {
-    when(slotService.findCompletedSnapshotRefsByAgent("agent-a"))
-        .thenReturn(List.of("snap-a", "snap-b"));
-
-    assertThat(
-            facade
-                .listAgentSnapshotRefs(
-                    new AuthContext.CurrentUser("a", "agent-a", UserRole.AGENT, null))
-                .refs())
-        .containsExactly("snap-a", "snap-b");
-
-    assertThatThrownBy(
-            () ->
-                facade.listAgentSnapshotRefs(
-                    new AuthContext.CurrentUser("u", "alice", UserRole.USER, null)))
-        .isInstanceOf(ForbiddenException.class)
-        .hasMessageContaining("requires AGENT or ROOT");
-    verify(slotService, never()).findCompletedSnapshotRefsByAgent("alice");
   }
 
   @Test
@@ -150,6 +139,7 @@ class SnapshotFacadeTest {
     order.verify(slotService).driverRestore(slot, "es-snap-1");
     order.verify(slotService).finalizeRestore(eq("slot-x"), eq("snap-1"), anyLong());
     order.verifyNoMoreInteractions();
+    verify(slotFacade).withInstanceReadLock(any(), any(), any(Runnable.class));
   }
 
   @Test

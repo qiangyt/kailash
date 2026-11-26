@@ -43,6 +43,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -77,7 +78,7 @@ class MysqlSlotDriverSnapshotTest {
 
   private static final InstanceDescriptor INSTANCE =
       new InstanceDescriptor(
-          INSTANCE_NAME, "mysql", "8.4", "jdbc:mysql://ut:3306/", null, true, 0L, 1, "LOCAL", null);
+          INSTANCE_NAME, "mysql", "8.4", "jdbc:mysql://ut:3306/", null, true, 0L, 1, null);
 
   private JdbcTemplate jdbc;
   private MysqlPluginProperties properties;
@@ -692,6 +693,73 @@ class MysqlSlotDriverSnapshotTest {
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("corrupt or unreadable")
         .hasMessageContaining("mysql-snap-corrupt");
+  }
+
+  @Test
+  void restore_unknownTypeTag_wrappedAsRestoreFailed() {
+    Slot slot = newSlot(SLOT_ID, DATABASE);
+    String payloadJson =
+        "{\"slotId\":\""
+            + SLOT_ID
+            + "\",\"database\":\""
+            + DATABASE
+            + "\","
+            + "\"insertOrder\":[\"t\"],"
+            + "\"tables\":{\"t\":{\"columns\":[\"id\"],"
+            + "\"rows\":[[{\"type\":\"MYSTERY_TAG\",\"value\":\"1\"}]]}},"
+            + "\"autoIncrements\":{},\"tableDdls\":null,"
+            + "\"schemaDdl\":\""
+            + NEW_FORMAT_SCHEMA_DDL
+            + "\"}";
+    store.save("mysql-snap-unknown-tag", payloadJson.getBytes(StandardCharsets.UTF_8));
+
+    InternalErrorException ex =
+        catchThrowableOfType(
+            InternalErrorException.class,
+            () -> driver.restoreSameNamespace(shell(slot), "mysql-snap-unknown-tag"));
+
+    assertThat(ex.getErrorCode()).isEqualTo(SlotErrorCode.RESTORE_FAILED);
+    assertThat(ex)
+        .hasMessageContaining("corrupt or unreadable")
+        .hasMessageContaining("mysql-snap-unknown-tag")
+        .hasCauseInstanceOf(InternalErrorException.class)
+        .hasRootCauseMessage("unknown type tag in snapshot payload: MYSTERY_TAG");
+  }
+
+  @Test
+  void snapshot_unsupportedJdbcType_wrappedAsSnapshotFailed() throws Exception {
+    Slot slot = newSlot(SLOT_ID, DATABASE);
+    when(jdbc.queryForList(
+            startsWith("SELECT table_name FROM information_schema.tables"),
+            eq(String.class),
+            eq(DATABASE)))
+        .thenReturn(List.of("t"));
+    when(jdbc.queryForList(startsWith("SELECT"), eq(DATABASE), eq(DATABASE))).thenReturn(List.of());
+    when(jdbc.queryForList(startsWith("SELECT table_name, AUTO_INCREMENT"), eq(DATABASE)))
+        .thenReturn(List.of());
+    DataSource dataSource = mock(DataSource.class);
+    Connection conn = mock(Connection.class);
+    Statement stmt = mock(Statement.class);
+    ResultSet rs = mock(ResultSet.class);
+    ResultSetMetaData meta = mock(ResultSetMetaData.class);
+    when(jdbc.getDataSource()).thenReturn(dataSource);
+    when(dataSource.getConnection()).thenReturn(conn);
+    when(conn.createStatement()).thenReturn(stmt);
+    when(stmt.executeQuery("SELECT * FROM `" + DATABASE + "`.`t`")).thenReturn(rs);
+    when(rs.getMetaData()).thenReturn(meta);
+    when(meta.getColumnCount()).thenReturn(1);
+    when(meta.getColumnLabel(1)).thenReturn("id");
+    when(rs.next()).thenReturn(true, false);
+    when(rs.getObject(1)).thenReturn(java.util.UUID.randomUUID());
+
+    InternalErrorException ex =
+        catchThrowableOfType(InternalErrorException.class, () -> driver.snapshot(shell(slot)));
+
+    assertThat(ex.getErrorCode()).isEqualTo(SlotErrorCode.SNAPSHOT_FAILED);
+    assertThat(ex)
+        .hasMessageContaining("encode/store failed")
+        .hasCauseInstanceOf(InternalErrorException.class)
+        .hasRootCauseMessage("unsupported JDBC type in snapshot: java.util.UUID");
   }
 
   @Test

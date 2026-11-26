@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.cdprelay.core;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import tools.jackson.databind.JsonNode;
 
 final class FrameAssembler {
@@ -39,7 +41,8 @@ final class FrameAssembler {
 
   JsonNode complete() {
     if (overflow || !complete) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "frame not ready: complete=" + complete + ", overflow=" + overflow);
     }
     try {

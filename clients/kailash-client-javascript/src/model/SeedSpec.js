@@ -8,6 +8,8 @@ import MysqlSeedSpec from './MysqlSeedSpec';
 import PgSeedSpec from './PgSeedSpec';
 import QueueDecl from './QueueDecl';
 import RabbitmqSeedSpec from './RabbitmqSeedSpec';
+import RedisNsSeedSpec from './RedisNsSeedSpec';
+import RedisPinnedSeedSpec from './RedisPinnedSeedSpec';
 import RedisSeedSpec from './RedisSeedSpec';
 import SeedEntry from './SeedEntry';
 
@@ -80,8 +82,24 @@ class SeedSpec {
                     } catch(err) {
                         throw new Error("Failed to construct RedisSeedSpec using discriminator value 'redis': " + err);
                     }
+                case 'redis-ns':
+                    try {
+                        RedisNsSeedSpec.validateJSON(instance);
+                        this.actualInstance = RedisNsSeedSpec.constructFromObject(instance);
+                        return;
+                    } catch(err) {
+                        throw new Error("Failed to construct RedisNsSeedSpec using discriminator value 'redis-ns': " + err);
+                    }
+                case 'redis-pinned':
+                    try {
+                        RedisPinnedSeedSpec.validateJSON(instance);
+                        this.actualInstance = RedisPinnedSeedSpec.constructFromObject(instance);
+                        return;
+                    } catch(err) {
+                        throw new Error("Failed to construct RedisPinnedSeedSpec using discriminator value 'redis-pinned': " + err);
+                    }
                 default:
-                    throw new Error("Unrecognized discriminator value '" + discriminatorValue + "' constructing `SeedSpec`. Expected one of: demo, elasticsearch, minio, mysql, postgresql, rabbitmq, redis.");
+                    throw new Error("Unrecognized discriminator value '" + discriminatorValue + "' constructing `SeedSpec`. Expected one of: demo, elasticsearch, minio, mysql, postgresql, rabbitmq, redis, redis-ns, redis-pinned.");
             }
         }
 
@@ -190,11 +208,41 @@ class SeedSpec {
             errorMessages.push("Failed to construct RedisSeedSpec: " + err)
         }
 
+        try {
+            if (instance instanceof RedisNsSeedSpec) {
+                this.actualInstance = instance;
+            } else {
+
+                RedisNsSeedSpec.validateJSON(instance);
+
+                this.actualInstance = RedisNsSeedSpec.constructFromObject(instance);
+            }
+            match++;
+        } catch(err) {
+
+            errorMessages.push("Failed to construct RedisNsSeedSpec: " + err)
+        }
+
+        try {
+            if (instance instanceof RedisPinnedSeedSpec) {
+                this.actualInstance = instance;
+            } else {
+
+                RedisPinnedSeedSpec.validateJSON(instance);
+
+                this.actualInstance = RedisPinnedSeedSpec.constructFromObject(instance);
+            }
+            match++;
+        } catch(err) {
+
+            errorMessages.push("Failed to construct RedisPinnedSeedSpec: " + err)
+        }
+
         if (match > 1) {
-            throw new Error("Multiple matches found constructing `SeedSpec` with oneOf schemas DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisSeedSpec. Input: " + JSON.stringify(instance));
+            throw new Error("Multiple matches found constructing `SeedSpec` with oneOf schemas DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisNsSeedSpec, RedisPinnedSeedSpec, RedisSeedSpec. Input: " + JSON.stringify(instance));
         } else if (match === 0) {
             this.actualInstance = null;
-            throw new Error("No match found constructing `SeedSpec` with oneOf schemas DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisSeedSpec. Details: " +
+            throw new Error("No match found constructing `SeedSpec` with oneOf schemas DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisNsSeedSpec, RedisPinnedSeedSpec, RedisSeedSpec. Details: " +
                             errorMessages.join(", "));
         } else {
 
@@ -238,6 +286,6 @@ SeedSpec.prototype['exchanges'] = undefined;
 
 SeedSpec.prototype['queues'] = undefined;
 
-SeedSpec.OneOf = ["DemoSeedSpec", "EsSeedSpec", "MinioSeedSpec", "MysqlSeedSpec", "PgSeedSpec", "RabbitmqSeedSpec", "RedisSeedSpec"];
+SeedSpec.OneOf = ["DemoSeedSpec", "EsSeedSpec", "MinioSeedSpec", "MysqlSeedSpec", "PgSeedSpec", "RabbitmqSeedSpec", "RedisNsSeedSpec", "RedisPinnedSeedSpec", "RedisSeedSpec"];
 
 export default SeedSpec;

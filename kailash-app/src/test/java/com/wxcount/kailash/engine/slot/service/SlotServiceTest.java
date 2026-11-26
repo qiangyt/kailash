@@ -13,9 +13,9 @@ import com.wxcount.common.exception.ConflictException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
+import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
-import com.wxcount.kailash.engine.config.SlotDriverRegistry;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
@@ -24,6 +24,7 @@ import com.wxcount.kailash.engine.slot.EngineTestSeedSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
+import com.wxcount.kailash.engine.slot.SnapshotStoreProviders;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
 import com.wxcount.kailash.engine.slot.repository.LoopbackRepositories;
@@ -31,6 +32,7 @@ import com.wxcount.kailash.engine.slot.repository.SlotEntity;
 import com.wxcount.kailash.engine.slot.repository.SlotRepository;
 import com.wxcount.kailash.engine.slot.repository.SnapshotEntity;
 import com.wxcount.kailash.engine.slot.repository.SnapshotRepository;
+import com.wxcount.kailash.sdk.audit.AuditEventType;
 import com.wxcount.kailash.sdk.audit.TriggerSource;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.auth.UserRole;
@@ -48,6 +50,7 @@ import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -57,6 +60,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -68,6 +72,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -80,11 +85,12 @@ class SlotServiceTest {
 
   private static final String OWNER_ID = "u2";
 
-  private SlotDriverRegistry registry;
   private SlotRepository slotStore;
   private SnapshotRepository snapshotStore;
   private SlotDriver driver;
+  private InstanceService instances;
   private RelayLifecycle relayLifecycle;
+  private AuditService auditService;
   private SlotService service;
 
   @BeforeAll
@@ -103,37 +109,42 @@ class SlotServiceTest {
   void setUp() {
 
     AuthContext.set(String.valueOf(OWNER_ID), "it-runner", UserRole.USER);
-    registry = mock(SlotDriverRegistry.class);
     slotStore = LoopbackRepositories.slotRepository();
     snapshotStore = LoopbackRepositories.snapshotRepository();
+    instances = mock(InstanceService.class);
+
+    when(instances.selectAndLock(any(), any(), any(), any(), any()))
+        .thenReturn(ServiceTestStubs.placedOn("engine-test", "it-instance"));
+    when(instances.findInstance("engine-test", "it-instance"))
+        .thenReturn(Optional.of(ServiceTestStubs.instanceRow("engine-test", "it-instance")));
     driver = mock(SlotDriver.class);
     when(driver.categoryId()).thenReturn("engine-test");
 
     when(driver.acquire(any(ShellRequest.class)))
         .thenAnswer(
             inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
-    when(registry.get("engine-test")).thenReturn(driver);
     relayLifecycle = mock(RelayLifecycle.class);
     service = newService(fixedProvider(relayLifecycle));
   }
 
   private SlotService newService(ObjectProvider<RelayLifecycle> relayProvider) {
+    auditService = mock(AuditService.class);
     return new SlotService(
-        registry,
         new SpecModuleRegistry(List.of(new EngineTestSpecModule())),
         slotStore,
         snapshotStore,
-        mock(SnapshotStore.class),
+        SnapshotStoreProviders.empty(),
         enabledEnablement(),
         new SlotTimeoutProperties(),
-        mock(InstanceService.class),
+        instances,
         mock(InstanceRepository.class),
         new MockEnvironment(),
-        mock(AuditService.class),
+        auditService,
         mock(AgentOperationService.class),
         relayProvider,
         mock(SnapshotQuotaGuard.class),
-        StubPlacementInputs.affinityService());
+        StubPlacementInputs.affinityService(),
+        row -> driver);
   }
 
   private static CategoryEnablement enabledEnablement() {
@@ -393,7 +404,7 @@ class SlotServiceTest {
   void return_deletesSlotRow_cascadesAutoDeleteSnapshotsKeepsTemplate() {
     SlotRepository slotMeta = mock(SlotRepository.class);
     SnapshotRepository snapshotMeta = mock(SnapshotRepository.class);
-    SnapshotStore snapshotStore = mock(SnapshotStore.class);
+    ObjectProvider<SnapshotStore> snapshotStoreProvider = SnapshotStoreProviders.empty();
     SlotEntity slot = new SlotEntity();
     slot.setSlotId("order-1");
     slot.setCategory("engine-test");
@@ -414,21 +425,21 @@ class SlotServiceTest {
 
     SlotService orderService =
         new SlotService(
-            registry,
             new SpecModuleRegistry(List.of(new EngineTestSpecModule())),
             slotMeta,
             snapshotMeta,
-            snapshotStore,
+            snapshotStoreProvider,
             enabledEnablement(),
             new SlotTimeoutProperties(),
-            mock(InstanceService.class),
+            instances,
             mock(InstanceRepository.class),
             new MockEnvironment(),
             mock(AuditService.class),
             mock(AgentOperationService.class),
             fixedProvider(relayLifecycle),
             mock(SnapshotQuotaGuard.class),
-            StubPlacementInputs.affinityService());
+            StubPlacementInputs.affinityService(),
+            row -> driver);
 
     SnapshotEntity baseline = new SnapshotEntity();
     baseline.setSnapshotId("snap-base");
@@ -447,9 +458,7 @@ class SlotServiceTest {
     verify(slotMeta).deleteById("order-1");
 
     verify(snapshotMeta).deleteById("snap-base");
-    verify(snapshotStore).delete("ref-base");
     verify(snapshotMeta, never()).deleteById("snap-tpl");
-    verify(snapshotStore, never()).delete("ref-tpl");
   }
 
   @Test
@@ -477,21 +486,21 @@ class SlotServiceTest {
 
     SlotService relayOrderService =
         new SlotService(
-            registry,
             new SpecModuleRegistry(List.of(new EngineTestSpecModule())),
             slotMeta,
             snapshotMeta,
-            mock(SnapshotStore.class),
+            SnapshotStoreProviders.empty(),
             enabledEnablement(),
             new SlotTimeoutProperties(),
-            mock(InstanceService.class),
+            instances,
             mock(InstanceRepository.class),
             new MockEnvironment(),
             mock(AuditService.class),
             mock(AgentOperationService.class),
             fixedProvider(relayLifecycle),
             mock(SnapshotQuotaGuard.class),
-            StubPlacementInputs.affinityService());
+            StubPlacementInputs.affinityService(),
+            row -> driver);
 
     release(relayOrderService, "order-relay", true, TriggerSource.API);
 
@@ -529,21 +538,21 @@ class SlotServiceTest {
 
     SlotService ttlService =
         new SlotService(
-            registry,
             new SpecModuleRegistry(List.of(new EngineTestSpecModule())),
             slotMeta,
             mock(SnapshotRepository.class),
-            mock(SnapshotStore.class),
+            SnapshotStoreProviders.empty(),
             enabledEnablement(),
             new SlotTimeoutProperties(),
-            mock(InstanceService.class),
+            instances,
             mock(InstanceRepository.class),
             new MockEnvironment(),
             mock(AuditService.class),
             mock(AgentOperationService.class),
             fixedProvider(relayLifecycle),
             mock(SnapshotQuotaGuard.class),
-            StubPlacementInputs.affinityService());
+            StubPlacementInputs.affinityService(),
+            row -> driver);
 
     release(ttlService, "order-ttl", true, TriggerSource.SWEEPER);
 
@@ -579,12 +588,30 @@ class SlotServiceTest {
   @DisplayName(
       "acquire unknown category: throws BadRequestException(UNKNOWN_CATEGORY), store not written")
   void acquire_unknownCategory_propagatesAndDoesNotStore() {
-    when(registry.get("engine-test"))
-        .thenThrow(new BadRequestException(SlotErrorCode.UNKNOWN_CATEGORY));
+    SlotService unknownCategoryService =
+        new SlotService(
+            new SpecModuleRegistry(List.of()),
+            slotStore,
+            snapshotStore,
+            SnapshotStoreProviders.empty(),
+            enabledEnablement(),
+            new SlotTimeoutProperties(),
+            instances,
+            mock(InstanceRepository.class),
+            new MockEnvironment(),
+            mock(AuditService.class),
+            mock(AgentOperationService.class),
+            fixedProvider(relayLifecycle),
+            mock(SnapshotQuotaGuard.class),
+            StubPlacementInputs.affinityService(),
+            row -> driver);
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
     spec.setTimeoutSeconds(600);
 
-    assertThatThrownBy(() -> acquire(new AcquireRequest(spec), OWNER_ID))
+    assertThatThrownBy(
+            () ->
+                unknownCategoryService.assembleAndPersistAllocating(
+                    new AcquireRequest(spec), OWNER_ID, null, PlacementIdentity.PLATFORM))
         .isInstanceOf(BadRequestException.class)
         .satisfies(
             t ->
@@ -676,21 +703,21 @@ class SlotServiceTest {
   void disabledCategory_rejectsAllSlotWrites() {
     SlotService disabled =
         new SlotService(
-            registry,
             new SpecModuleRegistry(List.of(new EngineTestSpecModule())),
             slotStore,
             snapshotStore,
-            mock(SnapshotStore.class),
+            SnapshotStoreProviders.empty(),
             disabledEnablement(),
             new SlotTimeoutProperties(),
-            mock(InstanceService.class),
+            instances,
             mock(InstanceRepository.class),
             new MockEnvironment(),
             mock(AuditService.class),
             mock(AgentOperationService.class),
             fixedProvider(relayLifecycle),
             mock(SnapshotQuotaGuard.class),
-            StubPlacementInputs.affinityService());
+            StubPlacementInputs.affinityService(),
+            row -> driver);
     SlotEntity slot = acquireAllocated();
 
     assertThatThrownBy(
@@ -724,11 +751,10 @@ class SlotServiceTest {
     when(instanceService.lockInstance("engine-test", "pg-1")).thenReturn(Optional.empty());
     SlotService locking =
         new SlotService(
-            registry,
             new SpecModuleRegistry(List.of(new EngineTestSpecModule())),
             slotStore,
             snapshotStore,
-            mock(SnapshotStore.class),
+            SnapshotStoreProviders.empty(),
             enabledEnablement(),
             new SlotTimeoutProperties(),
             instanceService,
@@ -738,7 +764,8 @@ class SlotServiceTest {
             mock(AgentOperationService.class),
             fixedProvider(relayLifecycle),
             mock(SnapshotQuotaGuard.class),
-            StubPlacementInputs.affinityService());
+            StubPlacementInputs.affinityService(),
+            row -> driver);
     SlotEntity slot = acquireAllocated();
     slot.setInstanceName("pg-1");
     slotStore.save(slot);
@@ -840,6 +867,71 @@ class SlotServiceTest {
 
     verify(slotStore, never()).findBySlotIdIn( any());
 
+  }
+
+  @Test
+  @DisplayName(
+      "markMissingResourceFailed: ALLOCATED/PROVISIONED flip to FAILED with one PROVISION/FAILURE"
+          + " audit event each; transitional/FAILED/absent rows abandoned with no audit; eligible"
+          + " set pinned to [ALLOCATED, PROVISIONED]")
+  void markMissingResourceFailed_conditionalUpdate() {
+    SlotEntity allocated = savedRow("slot-alloc", SlotStatus.ALLOCATED);
+    SlotEntity provisioned = savedRow("slot-prov", SlotStatus.PROVISIONED);
+    SlotEntity releasing = savedRow("slot-releasing", SlotStatus.RELEASING);
+    releasing.setPrevStatus(SlotStatus.ALLOCATED);
+    SlotEntity failed = savedRow("slot-failed", SlotStatus.FAILED);
+    slotStore.save(allocated);
+    slotStore.save(provisioned);
+    slotStore.save(releasing);
+    slotStore.save(failed);
+
+    assertThat(service.markMissingResourceFailed("slot-alloc")).isTrue();
+    assertThat(service.markMissingResourceFailed("slot-prov")).isTrue();
+    assertThat(service.markMissingResourceFailed("slot-releasing"))
+        .as("a transitional row (release in flight) is abandoned, not clobbered")
+        .isFalse();
+    assertThat(service.markMissingResourceFailed("slot-failed"))
+        .as("an already-FAILED row is a 0-row no-op")
+        .isFalse();
+    assertThat(service.markMissingResourceFailed("slot-ghost"))
+        .as("a vanished row is a 0-row no-op")
+        .isFalse();
+
+    assertThat(allocated.getStatus()).isEqualTo(SlotStatus.FAILED);
+    assertThat(allocated.getPrevStatus()).isNull();
+    assertThat(allocated.getStateChangedAt())
+        .as("stateChangedAt is stamped (the sweeper stuck-row clock restarts from the flip)")
+        .isNotNull();
+    assertThat(provisioned.getStatus()).isEqualTo(SlotStatus.FAILED);
+    assertThat(releasing.getStatus()).isEqualTo(SlotStatus.RELEASING);
+    assertThat(releasing.getPrevStatus())
+        .as("the abandoned transitional row is left untouched (prevStatus preserved)")
+        .isEqualTo(SlotStatus.ALLOCATED);
+
+    @SuppressWarnings("unchecked")
+    ArgumentCaptor<Collection<SlotStatus>> eligibleCaptor =
+        ArgumentCaptor.forClass(Collection.class);
+    verify(slotStore)
+        .markFailedIfStatusIn(eq("slot-alloc"), eligibleCaptor.capture(), any(Instant.class));
+    assertThat(eligibleCaptor.getValue())
+        .containsExactlyInAnyOrder(SlotStatus.ALLOCATED, SlotStatus.PROVISIONED);
+
+    ArgumentCaptor<AuditEventRecord> auditCaptor = ArgumentCaptor.forClass(AuditEventRecord.class);
+    verify(auditService, times(2)).record(auditCaptor.capture());
+    assertThat(auditCaptor.getAllValues())
+        .allSatisfy(
+            event -> {
+              assertThat(event.eventType()).isEqualTo(AuditEventType.PROVISION);
+              assertThat(event.outcome()).isEqualTo(AuditEventRecord.OUTCOME_FAILURE);
+              assertThat(event.triggerSource()).isEqualTo(TriggerSource.SWEEPER);
+              assertThat(event.operator()).isEqualTo("system");
+              assertThat(event.slotId()).isIn("slot-alloc", "slot-prov");
+              assertThat(event.failureReason())
+                  .isEqualTo("resource missing on the instance, reported by driver reconcile");
+              assertThat(event.detailJson())
+                  .contains(
+                      "route-reconcile", "missing resource", "\"resultingStatus\":\"FAILED\"");
+            });
   }
 
   private static SlotEntity savedRow(String slotId, SlotStatus status) {

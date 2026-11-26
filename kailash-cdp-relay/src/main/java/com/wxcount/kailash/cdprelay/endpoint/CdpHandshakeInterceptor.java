@@ -79,15 +79,8 @@ public final class CdpHandshakeInterceptor implements HandshakeInterceptor {
           username,
           targetId);
       return true;
-    } catch (BaseException e) {
-      log.info(
-          "[cdp-relay] handshake denied: slotId={} status={} reason={}",
-          slotId,
-          e.getHttpStatus(),
-          e.toString());
-      response.setStatusCode(HttpStatusCode.valueOf(e.getHttpStatus()));
-      return false;
     } catch (ChromeUpstreamException e) {
+
       log.warn(
           "[cdp-relay] handshake upstream failure: slotId={} {} ({})",
           slotId,
@@ -95,6 +88,14 @@ public final class CdpHandshakeInterceptor implements HandshakeInterceptor {
           e.detail(),
           e);
       response.setStatusCode(HttpStatus.BAD_GATEWAY);
+      return false;
+    } catch (BaseException e) {
+      log.info(
+          "[cdp-relay] handshake denied: slotId={} status={} reason={}",
+          slotId,
+          e.getHttpStatus(),
+          e.toString());
+      response.setStatusCode(HttpStatusCode.valueOf(e.getHttpStatus()));
       return false;
     }
   }

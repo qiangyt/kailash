@@ -4,8 +4,13 @@
  */
 package com.wxcount.kailash.plugin.chrome.driver;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.plugin.chrome.ChromeSlotSpec;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
@@ -19,13 +24,17 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
+import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -42,6 +51,23 @@ class ChromeSlotDriverTest {
 
   private static final String INSTANCE_ENDPOINT = "http://chrome-test:9222";
 
+  private ListAppender<ILoggingEvent> logEvents;
+
+  private Logger driverLogger;
+
+  @BeforeEach
+  void captureLogs() {
+    driverLogger = (Logger) LoggerFactory.getLogger(ChromeSlotDriver.class);
+    logEvents = new ListAppender<>();
+    logEvents.start();
+    driverLogger.addAppender(logEvents);
+  }
+
+  @AfterEach
+  void releaseLogs() {
+    driverLogger.detachAppender(logEvents);
+  }
+
   private static InstanceHandle chromeInstance() {
     return new InstanceHandle("chrome-1", "chrome", null, INSTANCE_ENDPOINT, null, null, null);
   }
@@ -54,7 +80,7 @@ class ChromeSlotDriverTest {
   private static Slot slot(String slotId, String resourceName, SlotStatus status) {
     InstanceDescriptor descriptor =
         new InstanceDescriptor(
-            "chrome-1", "chrome", null, INSTANCE_ENDPOINT, null, true, 0L, 50, "LOCAL", null);
+            "chrome-1", "chrome", null, INSTANCE_ENDPOINT, null, true, 0L, 50, null);
     return new Slot(slotId, "chrome", resourceName, null, null, status, null, null, descriptor);
   }
 
@@ -298,7 +324,7 @@ class ChromeSlotDriverTest {
   }
 
   @Test
-  @DisplayName("acquire without bound instance: IllegalStateException before any admin call")
+  @DisplayName("acquire without bound instance: InternalErrorException before any admin call")
   void acquire_noBoundInstance_failsFastWithoutConnection() {
     ChromeCdpAdmin admin = mock(ChromeCdpAdmin.class);
     ChromeSlotDriver driver =
@@ -316,7 +342,7 @@ class ChromeSlotDriverTest {
                         null,
                         new ShellSpec(null, null, null, null, null, null),
                         null)))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("no bound instance");
     verifyNoInteractions(admin);
   }
@@ -493,6 +519,42 @@ class ChromeSlotDriverTest {
   }
 
   @Test
+  @DisplayName("probeHealth: instance not registered -> BadRequestException propagates")
+  void probeHealth_instanceNotRegistered_propagatesBadRequest() {
+    InstanceCatalog catalog = mock(InstanceCatalog.class);
+    when(catalog.require("chrome", "chrome-1"))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance chrome/chrome-1 is not declared in this agent's configuration"));
+    ChromeCdpAdmin admin = mock(ChromeCdpAdmin.class);
+    ChromeSlotDriver driver = newDriver(catalog, new ChromePluginProperties(), admin);
+
+    assertThatThrownBy(() -> driver.probeHealth(slot("slot-1", "CTX1", SlotStatus.PROVISIONED)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("not declared");
+    verifyNoInteractions(admin);
+  }
+
+  @Test
+  @DisplayName("probeStats: instance not registered -> BadRequestException propagates")
+  void probeStats_instanceNotRegistered_propagatesBadRequest() {
+    InstanceCatalog catalog = mock(InstanceCatalog.class);
+    when(catalog.require("chrome", "chrome-1"))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance chrome/chrome-1 is not declared in this agent's configuration"));
+    ChromeCdpAdmin admin = mock(ChromeCdpAdmin.class);
+    ChromeSlotDriver driver = newDriver(catalog, new ChromePluginProperties(), admin);
+
+    assertThatThrownBy(() -> driver.probeStats(slot("slot-1", "CTX1", SlotStatus.PROVISIONED)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("not declared");
+    verifyNoInteractions(admin);
+  }
+
+  @Test
   @DisplayName("provision: null payload no-op (no admin call), non-null payload unsupported")
   void provision_seedSemantics() {
     ChromeCdpAdmin admin = mock(ChromeCdpAdmin.class);
@@ -549,6 +611,14 @@ class ChromeSlotDriverTest {
     assertThat(health.up()).isFalse();
     assertThat(health.detail()).contains("/json/version").contains("failed");
     assertThat(health.discoveredContexts()).isEmpty();
+
+    List<ILoggingEvent> warns =
+        logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+    assertThat(warns).hasSize(1);
+    assertThat(warns.get(0).getFormattedMessage())
+        .contains("instance probe failed")
+        .contains("e2e-chrome-unreachable")
+        .contains("/json/version");
   }
 
   @Test
@@ -587,6 +657,15 @@ class ChromeSlotDriverTest {
     assertThat(health.up()).isFalse();
     assertThat(health.detail()).contains("getBrowserContexts").contains("ws handshake refused");
     assertThat(health.discoveredContexts()).isEmpty();
+
+    List<ILoggingEvent> warns =
+        logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+    assertThat(warns).hasSize(1);
+    assertThat(warns.get(0).getFormattedMessage())
+        .contains("instance probe failed")
+        .contains("chrome-1")
+        .contains("ws handshake refused");
+    assertThat(warns.get(0).getThrowableProxy()).isNotNull();
   }
 
   @Test
@@ -620,5 +699,62 @@ class ChromeSlotDriverTest {
     assertThat(health.up()).isFalse();
     assertThat(health.detail()).isEqualTo("/json/version probe interrupted");
     assertThat(Thread.interrupted()).isTrue();
+
+    List<ILoggingEvent> warns =
+        logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+    assertThat(warns).hasSize(1);
+    assertThat(warns.get(0).getFormattedMessage())
+        .contains("instance probe failed")
+        .contains("chrome-1")
+        .contains("interrupted");
+  }
+
+  @Test
+  @DisplayName("probeInstanceHealth: fetchVersion BadRequestException -> propagates (never down)")
+  void probeInstanceHealth_badRequestInFetchVersion_propagates() throws InterruptedException {
+    ChromeCdpAdmin admin = mock(ChromeCdpAdmin.class);
+    when(admin.fetchVersionStatusCode(INSTANCE_ENDPOINT))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT, "chrome instance registration data corrupted"));
+    ChromeSlotDriver driver =
+        newDriver(new RecordingCatalog(), new ChromePluginProperties(), admin);
+
+    assertThatThrownBy(() -> driver.probeInstanceHealth(chromeInstance()))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("registration data corrupted");
+  }
+
+  @Test
+  @DisplayName("probeInstanceHealth: getBrowserContexts BadRequestException -> propagates")
+  void probeInstanceHealth_badRequestInContexts_propagates() throws InterruptedException {
+    ChromeCdpAdmin admin = mock(ChromeCdpAdmin.class);
+    when(admin.fetchVersionStatusCode(INSTANCE_ENDPOINT)).thenReturn(200);
+    when(admin.listBrowserContextIds(INSTANCE_ENDPOINT))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT, "chrome instance registration data corrupted"));
+    ChromeSlotDriver driver =
+        newDriver(new RecordingCatalog(), new ChromePluginProperties(), admin);
+
+    assertThatThrownBy(() -> driver.probeInstanceHealth(chromeInstance()))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("registration data corrupted");
+  }
+
+  @Test
+  void probeStats_slotWithoutBoundInstance_throwsInternalError() {
+    Slot legacy =
+        new Slot("slot-legacy", "kg-x", null, null, null, SlotStatus.PROVISIONED, null, null, null);
+
+    assertThatThrownBy(
+            () ->
+                newDriver(
+                        new RecordingCatalog(),
+                        propertiesWith("http://kailash-test:18080"),
+                        mock(ChromeCdpAdmin.class))
+                    .probeStats(legacy))
+        .isInstanceOf(InternalErrorException.class)
+        .hasMessageContaining("has no bound instance");
   }
 }

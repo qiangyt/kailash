@@ -5,12 +5,12 @@
 package com.wxcount.kailash.engine.slot.facade;
 
 import com.wxcount.common.exception.ForbiddenException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
-import com.wxcount.kailash.engine.config.SlotDriverRegistry;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.observability.KailashMetrics;
 import com.wxcount.kailash.engine.placement.service.ProviderSnapshotGuard;
@@ -21,6 +21,7 @@ import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
 import com.wxcount.kailash.engine.slot.SlotWaitProperties;
+import com.wxcount.kailash.engine.slot.SnapshotStoreProviders;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
 import com.wxcount.kailash.engine.slot.repository.LoopbackRepositories;
@@ -29,6 +30,7 @@ import com.wxcount.kailash.engine.slot.repository.SlotRepository;
 import com.wxcount.kailash.engine.slot.repository.SnapshotEntity;
 import com.wxcount.kailash.engine.slot.repository.SnapshotRepository;
 import com.wxcount.kailash.engine.slot.service.CategoryEnablement;
+import com.wxcount.kailash.engine.slot.service.ServiceTestStubs;
 import com.wxcount.kailash.engine.slot.service.SlotService;
 import com.wxcount.kailash.engine.slot.service.SnapshotQuotaGuard;
 import com.wxcount.kailash.sdk.audit.AuditEventType;
@@ -44,9 +46,9 @@ import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.dto.Snapshot;
-import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -89,21 +91,23 @@ class SlotFacadeTransitionTest {
   void setUp() {
 
     AuthContext.set("1", "test-root", UserRole.ROOT);
-    SlotDriverRegistry registry = mock(SlotDriverRegistry.class);
     slotStore = LoopbackRepositories.slotRepository();
     snapshotStore = LoopbackRepositories.snapshotRepository();
     auditService = mock(AuditService.class);
     driver = mock(SlotDriver.class);
     when(driver.categoryId()).thenReturn(CATEGORY);
-    when(registry.get(CATEGORY)).thenReturn(driver);
     InstanceService instanceService = mock(InstanceService.class);
+
+    when(instanceService.selectAndLock(any(), any(), any(), any(), any()))
+        .thenReturn(ServiceTestStubs.placedOn(CATEGORY, "facade-it-instance"));
+    when(instanceService.findInstance(CATEGORY, "facade-it-instance"))
+        .thenReturn(Optional.of(ServiceTestStubs.instanceRow(CATEGORY, "facade-it-instance")));
     SlotService service =
         new SlotService(
-            registry,
             new SpecModuleRegistry(List.of(new EngineTestSpecModule())),
             slotStore,
             snapshotStore,
-            mock(SnapshotStore.class),
+            SnapshotStoreProviders.empty(),
             new CategoryEnablement(
                 new MockEnvironment()
                     .withProperty("kailash.plugin." + CATEGORY + ".enabled", "true"),
@@ -116,7 +120,8 @@ class SlotFacadeTransitionTest {
             mock(AgentOperationService.class),
             absentRelayProvider(),
             mock(SnapshotQuotaGuard.class),
-            StubPlacementInputs.affinityService());
+            StubPlacementInputs.affinityService(),
+            slot -> driver);
     AtomicReference<SlotFacade> self = new AtomicReference<>();
     facade =
         new SlotFacade(
@@ -411,12 +416,12 @@ class SlotFacadeTransitionTest {
 
   @Test
   @DisplayName(
-      "reconcileStuckSlot with non-transitional status: IllegalStateException (unreachable guard)")
+      "reconcileStuckSlot with non-transitional status: InternalErrorException (unreachable guard)")
   void reconcileStuckSlot_nonTransitional_failFast() {
     SlotEntity row = seedSlot("stuck-f16", SlotStatus.ALLOCATED, null);
 
     assertThatThrownBy(() -> facade.reconcileStuckSlot(row))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("only accepts transitional states");
   }
 }

@@ -479,7 +479,8 @@ public class RabbitmqSlotDriver implements SlotDriver {
 
   private static InstanceHandle requireShellInstance(ShellRequest req) {
     if (req.instance() == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot " + req.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return req.instance();
@@ -488,7 +489,8 @@ public class RabbitmqSlotDriver implements SlotDriver {
   private InstanceHandle requireInstance(Slot slot) {
     InstanceDescriptor instance = slot.instance();
     if (instance == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot " + slot.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return catalog.require(CATEGORY_ID, instance.name());

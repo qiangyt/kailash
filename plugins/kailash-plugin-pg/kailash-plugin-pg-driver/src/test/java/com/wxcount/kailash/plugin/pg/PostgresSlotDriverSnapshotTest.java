@@ -4,8 +4,7 @@
  */
 package com.wxcount.kailash.plugin.pg;
 
-import com.wxcount.kailash.engine.slot.store.FileSystemSnapshotStore;
-import com.wxcount.kailash.engine.slot.store.SnapshotStoreProperties;
+import com.wxcount.kailash.agentcore.kernel.FileSystemSnapshotStore;
 import com.wxcount.kailash.plugin.pg.driver.PgDump18BinaryFixture;
 import com.wxcount.kailash.plugin.pg.driver.PgPluginProperties;
 import com.wxcount.kailash.plugin.pg.driver.PgSnapshot;
@@ -194,9 +193,7 @@ class PostgresSlotDriverSnapshotTest {
     jdbc.execute("CREATE TABLE " + schema + ".t (id INT, name VARCHAR(50))");
     jdbc.update("INSERT INTO " + schema + ".t VALUES (1,'a'),(2,'b')");
 
-    SnapshotStoreProperties storeProps = new SnapshotStoreProperties();
-    storeProps.setDir(tempDir);
-    FileSystemSnapshotStore sharedStore = new FileSystemSnapshotStore(storeProps);
+    FileSystemSnapshotStore sharedStore = new FileSystemSnapshotStore(tempDir, Long.MAX_VALUE);
 
     Slot slot = newSlot("s-xinst-1", schema);
     PostgresSlotDriver driverA = newDriver(sharedStore);
@@ -672,7 +669,6 @@ class PostgresSlotDriverSnapshotTest {
             true,
             0L,
             1,
-            "LOCAL",
             null);
     return new Slot(
         id,

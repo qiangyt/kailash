@@ -57,8 +57,8 @@ public class AgentRegistryService {
     return agentRepository.findById(agentId);
   }
 
-  public List<AgentEntity> findAgentsStaleBefore(Instant cutoff) {
-    return agentRepository.findByLastHeartbeatAtBefore(cutoff);
+  public List<AgentEntity> listAgents() {
+    return agentRepository.findAll();
   }
 
   public void touchHeartbeat(String agentId, Instant now) {

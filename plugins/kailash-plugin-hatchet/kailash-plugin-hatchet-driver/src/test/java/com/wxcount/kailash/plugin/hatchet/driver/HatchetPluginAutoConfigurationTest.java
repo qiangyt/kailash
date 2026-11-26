@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.hatchet.driver;
 
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.plugin.hatchet.InMemorySnapshotStore;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
@@ -26,7 +27,7 @@ class HatchetPluginAutoConfigurationTest {
     when(snapshotStoreProvider.getIfAvailable()).thenReturn(null);
 
     assertThatThrownBy(() -> config.hatchetSnapshotSupport(instanceClients, snapshotStoreProvider))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("SnapshotStore bean missing");
   }
 

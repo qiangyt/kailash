@@ -4,9 +4,9 @@
 
 ## 快照即模板
 
-`POST /api/slots/{slotId}/snapshot` 把 slot 的数据——对 PostgreSQL 来说，就是该 slot schema 的建表定义和行数据——抓成一份 payload，由引擎存到服务端（每个快照一个文件，目录由 `kailash.snapshot.dir` 配置，默认 `/data/snapshots`）。
+`POST /api/slots/{slotId}/snapshot` 把 slot 的数据——对 PostgreSQL 来说，就是该 slot schema 的建表定义和行数据——抓成一份 payload 文件，存在**slot 绑定实例的归属 agent** 那里（每个快照一个文件，目录是该 agent 的 `agent.snapshot.dir`；引擎只留元数据行）。快照归属跟实例走：每个快照都记下归属 `agentId`，payload 永远不出该 agent 所在主机。
 
-请求体里的一个旗标决定你拿到哪种快照：**`autoDeleteOnRelease`（缺省 `true`）**。缺省下快照是**随 release 消亡的基线**——slot 被释放时它自动删除，显式 `DELETE /api/slots/{slotId}` 和 slot TTL sweeper 回收到期 slot 都生效。这正是逐测重置基线（最常见用法）想要的行为：测试进程就算被半路杀掉也不留泄漏（泄漏上限就是 slot 自己的 TTL，有帽、缺省 1 小时）。传 **`"autoDeleteOnRelease": false`** 快照才是**模板**：payload 挺过 kailash 重启，更关键的是挺过**源 slot 的 release**——独立对象，不是它来源 slot 的附属品。
+请求体里的一个旗标决定你拿到哪种快照：**`autoDeleteOnRelease`（缺省 `true`）**。缺省下快照是**随 release 消亡的基线**——slot 被释放时它自动删除，显式 `DELETE /api/slots/{slotId}` 和 slot TTL sweeper 回收到期 slot 都生效。这正是逐测重置基线（最常见用法）想要的行为：测试进程就算被半路杀掉也不留泄漏（泄漏上限就是 slot 自己的 TTL，有帽、缺省 1 小时）。传 **`"autoDeleteOnRelease": false`** 快照才是**模板**：payload 挺过重启，更关键的是挺过**源 slot 的 release**——独立对象，不是它来源 slot 的附属品。
 
 拿它当模板用，就是在普通 acquire 上加一个 `snapshotId`：
 
@@ -59,10 +59,27 @@ PostgreSQL 快照支持含**双向外键环**的 schema——A 表引用 B、B �
 这是刻意设计：跨 slot 生成是 **acquire-with-snapshot** 的职责（acquire 时带 `snapshotId`），
 那条路径会从模板创建全新 slot，并走完整的 acquire 防线（容量、放置、归属校验）。
 
+payload 在归属 agent 的磁盘上，因此归属也左右放置：带 `snapshotId` 的 acquire 只考虑快照归属
+agent 名下的实例（恢复时由该 agent 在本地读文件）；该 agent 没有健康且兼容的实例时 acquire 以
+`409 SLOT-1021` 失败，而不是把快照改放到别的 agent。restore 同样要求 slot 与快照归属同一
+agent（否则 `400`）。引擎会把权威的快照 ref 清单推给各 agent 对账——不在清单里的文件视为孤儿，
+由 agent 清理。
+
 一个常见误解：调 restore 时以为它能把数据灌进一个**新** slot。如果你的 slot 不是快照的
 源 slot，restore 帮不了你——请改用 acquire 并带上 `snapshotId`。（在自己 API 里需要区分
 这两种语义的 driver 实现者注意：`SlotDriver.restore` 的目标 = engine 传入的 slot——
 restore 端点传源 slot，acquire-with-snapshot 传新建的 slot。）
+
+## restore 的超时预算
+
+restore 被派发为**发给 agent 的两条按序指令，按凭证通道分步**：先 admin 步（壳参数 +
+实例 admin 凭证），后 slot 步（slot 自己的凭证）。每条指令各有一个等待预算——per-op
+缺省 **1800 秒**（`kailash.agent.operation-timeouts.restore` 可覆盖）——两条指令的
+标称等待预算合计 3600 秒（这不是严格的墙钟上界：每步等待在预算外另有 1 秒取结果余量
+与指令落库开销）。实际上每个 driver 都把真正的重灌集中在其中一步、另一步只做清场或空操作——
+PostgreSQL/MySQL/Redis 重灌在 admin 步；Elasticsearch/MinIO 的重灌与 RabbitMQ 的拓扑回放
+在 slot 步——所以实际总耗时接近单步预算。acquire-with-snapshot 是单条指令（agent 在
+指令内部连调两段恢复），因此只有一个 1800 秒预算，按时限档位按 restore 计。
 
 ## 接下来
 

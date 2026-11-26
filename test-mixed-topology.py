@@ -35,8 +35,11 @@ def main() -> int:
     os.environ.setdefault(
         "WXINFRA_SKIP_FORBIDDEN_WHITELIST", str(REPO_ROOT / "skip-forbidden-whitelist.txt")
     )
+
+    has_file: bool = any(not a.startswith("-") and a.endswith(".py") for a in pytest_args)
+    targets: list[str] = [] if has_file else ["mixed-topology/"]
     result = process.run(
-        [sys.executable, "-m", "pytest", "mixed-topology/", "-v", *pytest_args],
+        [sys.executable, "-m", "pytest", *targets, "-v", *pytest_args],
         proc_name="mixed-topology",
         cwd=REPO_ROOT,
         check=False,

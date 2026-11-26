@@ -4,9 +4,11 @@
  */
 package com.wxcount.kailash.engine;
 
+import com.wxcount.common.json.Jackson;
+import com.wxcount.ijsonrpc.JsonRpcServer;
 import com.wxcount.kailash.cdprelay.seam.RelayAuthorizer;
 import com.wxcount.kailash.engine.agent.AgentOperationProperties;
-import com.wxcount.kailash.engine.agent.service.AgentOperationService;
+import com.wxcount.kailash.engine.agent.dispatch.EmbeddedAgentProperties;
 import com.wxcount.kailash.engine.audit.AuditRetentionProperties;
 import com.wxcount.kailash.engine.auth.AuthProperties;
 import com.wxcount.kailash.engine.auth.controller.AgentScopeFilter;
@@ -16,21 +18,16 @@ import com.wxcount.kailash.engine.cdprelay.EngineRelayAuthorizer;
 import com.wxcount.kailash.engine.config.RequestSizeLimitFilter;
 import com.wxcount.kailash.engine.config.SecurityHeadersFilter;
 import com.wxcount.kailash.engine.placement.PlacementProperties;
-import com.wxcount.kailash.engine.slot.InstancePoolProperties;
+import com.wxcount.kailash.engine.slot.RouteReconcileProperties;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
 import com.wxcount.kailash.engine.slot.SlotWaitProperties;
 import com.wxcount.kailash.engine.slot.facade.Sleeper;
 import com.wxcount.kailash.engine.slot.facade.SlotFacade;
-import com.wxcount.kailash.engine.slot.repository.SnapshotRepository;
-import com.wxcount.kailash.engine.slot.store.FileSystemSnapshotStore;
-import com.wxcount.kailash.engine.slot.store.SnapshotStoreProperties;
-import com.wxcount.kailash.engine.slot.store.SnapshotStoreReconciler;
 import com.wxcount.kailash.sdk.relay.CdpRelayHooks;
 import com.wxcount.kailash.sdk.relay.CdpRelayHooksCatalog;
 import jakarta.servlet.DispatcherType;
 import java.util.Map;
 import java.util.function.Function;
-import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
@@ -66,10 +63,10 @@ import tools.jackson.databind.ObjectMapper;
   SlotTimeoutProperties.class,
   SlotWaitProperties.class,
   AuthProperties.class,
-  InstancePoolProperties.class,
   PlacementProperties.class,
   AuditRetentionProperties.class,
-  SnapshotStoreProperties.class
+  EmbeddedAgentProperties.class,
+  RouteReconcileProperties.class
 })
 public class KailashEngineAutoConfiguration {
 
@@ -79,19 +76,8 @@ public class KailashEngineAutoConfiguration {
   }
 
   @Bean
-  public AgentOperationService.Sleeper agentOperationSleeper() {
-    return Thread::sleep;
-  }
-
-  @Bean
-  FileSystemSnapshotStore snapshotStore(SnapshotStoreProperties properties) {
-    return new FileSystemSnapshotStore(properties);
-  }
-
-  @Bean
-  ApplicationRunner snapshotStoreReconcileRunner(
-      FileSystemSnapshotStore snapshotStore, SnapshotRepository snapshotRepository) {
-    return args -> new SnapshotStoreReconciler(snapshotRepository, snapshotStore.dir()).reconcile();
+  public JsonRpcServer jsonRpcServer(Jackson jackson, AgentOperationProperties agentProperties) {
+    return new JsonRpcServer(jackson, agentProperties.getPingSilence());
   }
 
   @Bean

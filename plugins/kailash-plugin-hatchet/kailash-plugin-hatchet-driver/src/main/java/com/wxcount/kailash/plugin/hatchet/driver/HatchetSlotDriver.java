@@ -98,7 +98,15 @@ public class HatchetSlotDriver implements SlotDriver {
   public InstanceHealth probeInstanceHealth(InstanceHandle instance) {
     try (HatchetAdminSession _ = instanceClients.probeFor(instance).openSession()) {
       return InstanceHealth.up("management plane login ok: " + instance.managementUrl());
+    } catch (BadRequestException e) {
+
+      throw e;
     } catch (RuntimeException e) {
+      log.warn(
+          "[hatchet-driver] instance probe failed: instance={}, reason={}",
+          instance.name(),
+          e.getMessage(),
+          e);
       return InstanceHealth.down("management plane login failed: " + e.getMessage());
     }
   }
@@ -297,14 +305,14 @@ public class HatchetSlotDriver implements SlotDriver {
 
   @Override
   public void restoreCrossNamespace(ShellRequest req, String snapshotRef) {
-    throw new UnsupportedOperationException(
+    throw unsupported(
         "hatchet does not support snapshot template distribution (snapshots are rollback-reset"
             + " baselines, not replicable content; true tenant copy is tracked in docs/18)");
   }
 
   @Override
   public void restoreCrossNamespace(SeedRequest req, String snapshotRef) {
-    throw new UnsupportedOperationException(
+    throw unsupported(
         "hatchet does not support snapshot template distribution (snapshots are rollback-reset"
             + " baselines, not replicable content; true tenant copy is tracked in docs/18)");
   }
@@ -374,9 +382,14 @@ public class HatchetSlotDriver implements SlotDriver {
   private InstanceHandle requireInstance(Slot slot) {
     InstanceDescriptor instance = slot.instance();
     if (instance == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot " + slot.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return catalog.require(CATEGORY_ID, instance.name());
+  }
+
+  private static UnsupportedOperationException unsupported(String message) {
+    return new UnsupportedOperationException(message);
   }
 }

@@ -56,15 +56,17 @@ The acquire response carries:
 
 - `resourceName` — the schema actually created, e.g. `kg_a1b2c3d4_demo`.
 - `endpoint` — the JDBC URL of the instance your schema landed on, e.g.
-  `jdbc:postgresql://<your-host>:15432/kailash`.
+  `jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic`.
+  The URL pins `search_path` to your schema.
 - `credentials` — `username` + `password` of the slot role
   (`ku_<8hex>` for a standalone slot, or your group username). This is never
   the instance admin account.
 - `status`, `expiresAt` — the usual slot bookkeeping.
 
 The endpoint is JDBC-shaped; strip the `jdbc:` prefix to hand it to `psql`.
-Qualify table names with your schema (`resourceName`) — or set
-`search_path` after connecting.
+The URL pins `search_path` to your schema, so unqualified SQL lands there by
+default. If you decompose the URL (host/port/db), qualify table names with
+your schema (`resourceName`) or set `search_path` after connecting.
 
 ## Minimal example
 
@@ -88,7 +90,7 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "postgresql",
   "resourceName": "kg_a1b2c3d4_demo",
-  "endpoint": "jdbc:postgresql://<your-host>:15432/kailash",
+  "endpoint": "jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -98,7 +100,7 @@ Response `200` (values abbreviated):
 Use it:
 
 ```bash
-psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash" \
+psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
   -c 'SELECT * FROM kg_a1b2c3d4_demo.t;'
 ```
 

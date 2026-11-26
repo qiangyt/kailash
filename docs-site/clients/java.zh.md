@@ -24,6 +24,12 @@ Maven 坐标以 client README 的表述为准：
 </dependency>
 ```
 
+redis 一族每个 category 一个 sdk artifact——`kailash-plugin-redis-sdk`
+（`RedisSlotSpec`，`com.wxcount.kailash.plugin.redis`）、`kailash-plugin-redis-pinned-sdk`
+（`RedisPinnedSlotSpec`，`com.wxcount.kailash.plugin.redispinned`）与
+`kailash-plugin-redis-ns-sdk`（`RedisNsSlotSpec`，
+`com.wxcount.kailash.plugin.redisns`）——按你要 acquire 的 category 选配。
+
 client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本。当前版本发布到哪里，见 client README。
 
 ## 最小例子 { #minimal-example }

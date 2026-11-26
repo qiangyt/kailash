@@ -18,8 +18,6 @@ export interface InstanceDescriptor {
 
     name?: string;
 
-    origin?: string;
-
     site?: string;
 
     tenantId?: string;
@@ -49,7 +47,6 @@ export function InstanceDescriptorFromJSONTyped(json: any, ignoreDiscriminator: 
         'healthy': json['healthy'] == null ? undefined : json['healthy'],
         'managementUrl': json['managementUrl'] == null ? undefined : json['managementUrl'],
         'name': json['name'] == null ? undefined : json['name'],
-        'origin': json['origin'] == null ? undefined : json['origin'],
         'site': json['site'] == null ? undefined : json['site'],
         'tenantId': json['tenantId'] == null ? undefined : json['tenantId'],
         'version': json['version'] == null ? undefined : json['version'],
@@ -75,7 +72,6 @@ export function InstanceDescriptorToJSONTyped(value?: InstanceDescriptor | null,
         'healthy': value['healthy'],
         'managementUrl': value['managementUrl'],
         'name': value['name'],
-        'origin': value['origin'],
         'site': value['site'],
         'tenantId': value['tenantId'],
         'version': value['version'],

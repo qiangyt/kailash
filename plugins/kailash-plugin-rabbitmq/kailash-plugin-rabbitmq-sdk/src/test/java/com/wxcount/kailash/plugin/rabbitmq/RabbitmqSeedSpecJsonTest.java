@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.rabbitmq;
 
+import com.wxcount.common.exception.BadRequestException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,9 +71,9 @@ class RabbitmqSeedSpecJsonTest {
     Map<String, Object> withNull = new HashMap<>();
     withNull.put("x-max-length", null);
 
-    IllegalArgumentException ex =
+    BadRequestException ex =
         assertThrows(
-            IllegalArgumentException.class,
+            BadRequestException.class,
             () -> new RabbitmqSeedSpec.QueueDecl("q", true, false, false, withNull));
     assertTrue(
         ex.getMessage().contains("arguments must not contain null values: key=x-max-length"),
@@ -93,9 +94,9 @@ class RabbitmqSeedSpecJsonTest {
       root = root.getCause();
     }
     assertTrue(
-        root instanceof IllegalArgumentException
+        root instanceof BadRequestException
             && root.getMessage()
                 .contains("arguments must not contain null values: key=x-max-length"),
-        "expected root cause IllegalArgumentException with key-named message, got: " + ex);
+        "expected root cause BadRequestException with key-named message, got: " + ex);
   }
 }

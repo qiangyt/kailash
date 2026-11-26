@@ -12,6 +12,11 @@ import com.wxcount.kailash.sdk.dto.SeedSpec;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
+/**
+ * Redis seed spec (category="redis").
+ *
+ * <p>class instead of a record: a record cannot extend the abstract base class {@link SeedSpec}.
+ */
 @JsonTypeName("redis")
 public class RedisSeedSpec extends SeedSpec {
 
@@ -37,6 +42,13 @@ public class RedisSeedSpec extends SeedSpec {
     return entries;
   }
 
+  /**
+   * A single seed entry.
+   *
+   * @param key required, the key name (without the db prefix)
+   * @param value required, the value as a byte array
+   * @param ttlSeconds optional, expiry in seconds; null = no expiry
+   */
   public record SeedEntry(String key, byte[] value, Long ttlSeconds) {
     public SeedEntry {
       if (key == null || key.isEmpty()) {

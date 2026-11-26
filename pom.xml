@@ -85,7 +85,7 @@
 
         <it.reuseForks>true</it.reuseForks>
 
-        <wxcount.version>0.3.24</wxcount.version>
+        <wxcount.version>0.4.3</wxcount.version>
 
         <springdoc.version>3.0.3</springdoc.version>
 
@@ -116,6 +116,7 @@
 
     <modules>
         <module>kailash-sdk</module>
+        <module>kailash-agent-core</module>
         <module>kailash-cdp-relay</module>
         <module>kailash-test</module>
         <module>clients</module>
@@ -124,6 +125,7 @@
         <module>kailash-app</module>
         <module>kailash-cdp-relay-app</module>
         <module>kailash-agent</module>
+        <module>kailash-camellia</module>
     </modules>
 
     <dependencyManagement>
@@ -149,6 +151,12 @@
             <dependency>
                 <groupId>com.wxcount</groupId>
                 <artifactId>wxcount-common-test</artifactId>
+                <version>${wxcount.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.wxcount</groupId>
+                <artifactId>wxcount-ijsonrpc</artifactId>
                 <version>${wxcount.version}</version>
             </dependency>
 
@@ -621,6 +629,7 @@
                                 <exclude>**/tools/**</exclude>
 
                                 <exclude>env.py</exclude>
+                                <exclude>forks/hatchet/env.py</exclude>
                                 <exclude>**/dist/**</exclude>
                                 <exclude>**/build/**</exclude>
                                 <exclude>**/__pycache__/**</exclude>

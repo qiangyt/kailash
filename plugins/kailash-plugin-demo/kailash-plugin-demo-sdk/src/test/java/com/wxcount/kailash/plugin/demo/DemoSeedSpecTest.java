@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.demo;
 
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -39,9 +40,9 @@ class DemoSeedSpecTest {
 
   @Test
   void nullElement_rejectedWithClearMessage() {
-    IllegalArgumentException ex =
+    BadRequestException ex =
         assertThrows(
-            IllegalArgumentException.class, () -> new DemoSeedSpec(Arrays.asList("a", null, "b")));
+            BadRequestException.class, () -> new DemoSeedSpec(Arrays.asList("a", null, "b")));
     assertEquals("entries must not contain null elements: index=1", ex.getMessage());
   }
 
@@ -67,8 +68,8 @@ class DemoSeedSpecTest {
       root = root.getCause();
     }
     assertTrue(
-        root instanceof IllegalArgumentException
+        root instanceof BadRequestException
             && root.getMessage().contains("entries must not contain null elements: index=1"),
-        "expected root cause IllegalArgumentException with index-named message, got: " + ex);
+        "expected root cause BadRequestException with index-named message, got: " + ex);
   }
 }

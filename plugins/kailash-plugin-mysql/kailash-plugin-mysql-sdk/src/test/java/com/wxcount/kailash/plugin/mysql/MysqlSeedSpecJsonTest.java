@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.mysql;
 
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -49,9 +50,9 @@ class MysqlSeedSpecJsonTest {
 
   @Test
   void mysqlSeedSpec_nullElement_rejectedWithClearMessage() {
-    IllegalArgumentException ex =
+    BadRequestException ex =
         assertThrows(
-            IllegalArgumentException.class,
+            BadRequestException.class,
             () -> new MysqlSeedSpec(Arrays.asList("SELECT 1", null, "SELECT 2")));
     assertEquals("seedSql must not contain null elements: index=1", ex.getMessage());
   }
@@ -76,8 +77,8 @@ class MysqlSeedSpecJsonTest {
       root = root.getCause();
     }
     assertTrue(
-        root instanceof IllegalArgumentException
+        root instanceof BadRequestException
             && root.getMessage().contains("seedSql must not contain null elements: index=1"),
-        "expected root cause IllegalArgumentException with index-named message, got: " + ex);
+        "expected root cause BadRequestException with index-named message, got: " + ex);
   }
 }

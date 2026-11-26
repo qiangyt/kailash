@@ -4,7 +4,7 @@ tags: [category]
 
 # Chrome
 
-`chrome` slot = 共享无头 Chrome 实例上的一个浏览器 context：acquire 经 CDP（Chrome DevTools Protocol——Chrome 的远程控制协议）发出 `Target.createBrowserContext` 并在其中打开一个 `about:blank` 页面，你连上时 context 已就绪。你永远不直连 chrome 实例——客户端连的是 kailash 的 **CDP relay**，由它认证你、改写流量，让你只能触达自己的 context。自带 Compose 栈默认把 relay 作为独立 `kailash-cdp-relay` 服务运行；内嵌 relay 保留给开发与回滚形态。本页是该 category 的手册。
+`chrome` slot = 共享无头 Chrome 实例上的一个浏览器 context：acquire 经 CDP（Chrome DevTools Protocol——Chrome 的远程控制协议）发出 `Target.createBrowserContext` 并在其中打开一个 `about:blank` 页面，你连上时 context 已就绪。你永远不直连 chrome 实例——客户端连的是 kailash 的 **CDP relay**，由它认证你、改写流量，让你只能触达自己的 context。自带 Compose 栈的 relay 由数据面 agent 承载（agent 内嵌 relay，宿主口 `18082`）；另有独立 `kailash-cdp-relay` 服务可用——给需要「桥不随控制面重启断」的部署。本页是该 category 的手册。
 
 ## spec 字段
 
@@ -27,7 +27,7 @@ tags: [category]
 acquire 响应里有：
 
 - `resourceName`——chrome 分配的浏览器 contextId（32 个十六进制字符）。
-- `endpoint`——**独立 CDP relay** 上的 `http(s)` URL，如 `http://<your-host>:18081/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp`。它指向 relay，不是 chrome 自己的端口。回滚到内嵌 relay 的部署则使用控制面的 18080 地址。
+- `endpoint`——**为该 slot 服务的 CDP relay** 上的 `http(s)` URL，如 `http://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp`。它指向 relay，不是 chrome 自己的端口。基址是 agent 侧配置（`KAILASH_AGENT_PUBLIC_BASE_URL`，参考栈缺省 `http://127.0.0.1:18082`；chrome 实例的 `public_base_url` 属性可逐实例覆盖）——把它配成消费方实际能拨的宿主地址和端口。
 - `credentials`——`null`。CDP 没有凭证语义；认证改在 relay 上做，用你的 kailash 账号（见下）。
 - `status`、`expiresAt`——常规的 slot 账目字段。
 
@@ -56,7 +56,7 @@ JSON
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "chrome",
   "resourceName": "A1B2C3D4E5F60718293A4B5C6D7E8F90",
-  "endpoint": "http://<your-host>:18081/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp",
+  "endpoint": "http://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp",
   "credentials": null,
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -69,7 +69,7 @@ JSON
 import base64
 from playwright.sync_api import sync_playwright
 
-ws_url = "ws://<your-host>:18081/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"
+ws_url = "ws://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"
 auth = base64.b64encode(b"<user>:<password>").decode()
 
 with sync_playwright() as p:
@@ -96,4 +96,4 @@ curl -sS -u <user>:<password> -X DELETE \
 - **`proxyPort` 是隧道钩子**：设了它，这个 context 的流量就经 kailash 隧道的 SOCKS5 出口出去——共享无头 chrome 正是靠这个访问你自己机器上的服务，loopback 也不例外（driver 强制 loopback 走代理）。端到端搭建见 Guides 章的 chrome 隧道指南。
 - **客户端侧注入代理被拦住**：relay 会拦截来自你客户端的 `Target.createBrowserContext`，所以 per-context 代理只能经 spec 字段进——不能绕过 relay 直接让 chrome 建。
 - **默认关闭**：产品出厂时 chrome 是 disabled（`kailash.plugin.chrome.enabled` 缺省 `false`）；仓库自带的参考 Compose 栈在编排层显式开启了它。你自己的部署里，可部署时用配置开启（`kailash.plugin.chrome.enabled=true`），或运行期热切换 `POST /api/categories/chrome/enable`（ROOT 权限——见[认证与归属](../concepts/auth-ownership.zh.md)）；disabled 时 acquire 报 `400 SLOT-1008`（`CATEGORY_DISABLED`）。
-- **容量**：单实例并发 context 上限缺省 50（driver 护栏 `kailash.plugin.chrome.max-capacity`）；自带栈注册的 `chrome-1` 容量是 20。chrome 实例注册不需要 admin 凭证——CDP 发现端点是匿名可达的。
+- **容量**：单实例并发 context 上限缺省 50（driver 护栏 `kailash.plugin.chrome.max-capacity`）；自带栈申报的 `chrome-1` 容量是 20。chrome 实例申报不需要 admin 凭证——CDP 发现端点是匿名可达的。

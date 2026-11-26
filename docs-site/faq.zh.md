@@ -54,7 +54,7 @@ curl -sS -u <user>:<password> -X POST \
 
 **你看到：** `503` + code `SLOT-1010`（`no_available_instance`）或 `SLOT-1015`（`no_capacity`）。
 
-**原因：** 放置层找不到候选。`SLOT-1010` 是该 category（请求了 version 时还带上版本）没有健康的已注册实例；`SLOT-1015` 是有健康实例但全满。常见根因是实例被标了 **DOWN**：后台探测每 `kailash.pool.probe-interval`（缺省 **10s**）跑一轮，**连续失败 `kailash.pool.probe-failure-threshold` 次（缺省 3）**才把实例移出放置候选——单次瞬时失败不会；重启过或搬过家的资源在探测连续看不着它之后才是 DOWN（缺省约 30s），恢复进池是自动的（探测一成功立即翻回）。
+**原因：** 放置层找不到候选。`SLOT-1010` 是该 category（请求了 version 时还带上版本）没有健康的已注册实例——一个实例都没申报时也是它；`SLOT-1015` 是有健康实例但全满。常见根因是实例被标了 **DOWN**：健康值来自归属 agent——它按心跳节拍（缺省 **10s**）探测自己的实例并上报实测值——重启过或搬过家的资源在下一拍上报（约 10s）即翻 `healthy: false`，恢复进池是自动的（下一拍健康上报立即翻回）。若整个 agent 掉线（WebSocket 断开），其名下实例全部标 DOWN，直到它重连重新注册。
 
 **处置：** 先看实例与健康状态：
 
@@ -62,8 +62,8 @@ curl -sS -u <user>:<password> -X POST \
 curl -sS -u <user>:<password> http://<your-host>:18080/api/categories/redis/instances
 ```
 
-- 实例 `healthy: false` → 确认该资源在其注册 endpoint 上真的可达；探测再次成功会自动翻回健康。若地址或凭证已永久变更，重新注册（PUT 是 upsert 语义）。
-- 健康但满容 → 腾 slot（见[下下条](#slots-left-over-after-a-crashed-or-killed-test-run)）或注册更多实例。
+- 实例 `healthy: false` → 确认该资源在其申报 endpoint 上真的可达；agent 的探测再次成功会自动翻回健康。若地址或凭证已永久变更，改 agent 的 `agent.yml` 后重启 agent（注册是 upsert 语义）。
+- 健康但满容 → 腾 slot（见[下下条](#slots-left-over-after-a-crashed-or-killed-test-run)）或在 agent 清单里申报更多实例。
 
 放置与健康探测的深入讲解：[实例池与放置](concepts/instances-placement.zh.md#health-probing)。
 
@@ -84,6 +84,46 @@ curl -sS -u <user>:<password> -X DELETE \
 ```
 
 `forceDrop=true` 会连底层资源一起 deprovision，基础设施侧不留任何东西。想还原某个 slot 经历过什么，读它的审计轨迹：`GET /api/slots/{slotId}/history`。
+
+## release 报 400 SLOT-1024 FORCE_DROP_REQUIRED { #release-fails-with-400-slot-1024-force_drop_required }
+
+**你看到：** 对 `redis-pinned` / `redis-ns` 的 slot 发 `DELETE /api/slots/{slotId}?forceDrop=false`，答 `400` + code `SLOT-1024`（`kailash.slot.force_drop_required`）。
+
+**原因：** 这两个类别不支持只删行的 release。它们的数据活在 proxy 路由 + 后端一个限定的 namespace 里；不拆资源只删行会留下无主数据——后续 acquire 不允许假设它的存在——所以 release 在改动任何东西之前就被拒了：slot、路由、凭证全部原样。
+
+**处置：** 带 `forceDrop=true` release（或不带参数——缺省就是 `true`）：
+
+```bash
+curl -sS -u <user>:<password> -X DELETE \
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+```
+
+想保留数据就先打快照——那是把状态带过一次 release 的正道。注意一个坑：快照缺省会随 slot 一起在 release 时级联删除（`autoDeleteOnRelease` 缺省 `true`），想让快照**活过** release，创建时必须显式 opt-out：
+
+```bash
+curl -sS -u <user>:<password> -X POST \
+  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshots \
+  -H 'Content-Type: application/json' \
+  --data '{"autoDeleteOnRelease": false}'
+```
+
+哪些类别限制 `forceDrop` 见错误码表（[API 参考](api-reference.zh.md#error-codes)）。
+
+## EVAL 报 `ERR lua script is not registered`（redis-pinned） { #eval-fails-with-err-lua-script-is-not-registered-redis-pinned }
+
+**你看到：** 在 `redis-pinned` slot 上，`EVAL`/`EVALSHA` 答 `ERR lua script is not registered`。
+
+**原因：** 钉库档不改写 key，所以 proxy 无从判断任意脚本里的 `KEYS[n]` 指的是 key 还是 channel。它不猜——只放行**已登记规则**结构匹配的脚本（AST 匹配，绝不做正则）。Redisson 的加锁/解锁脚本族已预置，Redisson 用户无感；其余脚本在没有登记匹配其确切结构的规则之前一律拒绝。
+
+**处置：** 在用 Redisson 就查版本——预置的加锁/解锁规则族覆盖 **Redisson 3.1.0 至 3.52.0**（各脚本族的分段区间见[类别页](categories/redis-pinned.zh.md#eval-is-registered-scripts-only)），区间之外的版本脚本同样被拒。否则要么让运维登记规则，要么把负载挪到 `redis-ns`（脚本可跑，有 key 名可见边界）或直连 `redis` 类别（脚本零限制，但隔离不靠服务端强制）。细节见 [Redis（钉库）](categories/redis-pinned.zh.md#eval-is-registered-scripts-only)。
+
+## redis-ns 上的 Lua 脚本能看到什么 { #what-a-lua-script-on-redis-ns-can-see }
+
+**你看到：** 什么也看不到——本条是你在 `redis-ns` slot 上跑脚本前该知道的诚实边界。
+
+**原因：** 前缀隔离档会改写你命令点名的每个 key，但脚本跑在 Redis 内部，而 Redis ACL 不过滤命令的*返回结果*。所以脚本内的 `KEYS` / `SCAN` / `RANDOMKEY` / `DBSIZE` 看到的是物理 keyspace：他人 slot 的 key **名**和全库计数可枚举。其余全部封死——他人的 value（`GET`、`DUMP`）、`SORT` 间接 key、stream、channel 被后端 ACL 拒；`PUBSUB` 管理查询（`CHANNELS`、`NUMSUB`、`SHARDCHANNELS`、`SHARDNUMSUB`、`NUMPAT`）直接禁用，命令和 Lua 内一致。
+
+**处置：** 在这一档把 key *名*当作非秘密对待（value 依然隔离）。连名字可见都不能接受就用[钉库档](categories/redis-pinned.zh.md)——那档的脚本被限制为只跑已登记规则。完整边界见 [Redis（前缀隔离）](categories/redis-ns.zh.md#the-honest-boundary-what-scripts-can-still-see)。
 
 ## Connection refused { #connection-refused }
 

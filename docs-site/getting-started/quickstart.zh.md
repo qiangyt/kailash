@@ -14,7 +14,7 @@ git clone https://github.com/qiangyt/kailash.git
 cd kailash/e2e/stack
 ```
 
-`e2e/stack/` 目录自带整套 Compose 栈：kailash 本体、覆盖全部资源 category 的实例（PostgreSQL、Elasticsearch、Redis、MinIO、Hatchet、MySQL 8.4 + 9.x、RabbitMQ、无头 Chrome）、独立 CDP（Chrome DevTools Protocol，Chrome 的远程控制协议）relay、chrome slot 用的反向隧道 server，以及负责建本地账号、注册实例并检查 relay 就绪的一次性容器 `kailash-init`。
+`e2e/stack/` 目录自带整套 Compose 栈：kailash 控制面、承担全部资源 category driver 工作的数据面 agent（PostgreSQL、Elasticsearch、Redis、MinIO、Hatchet、MySQL 8.4 + 9.x、RabbitMQ、无头 Chrome）、独立 CDP（Chrome DevTools Protocol，Chrome 的远程控制协议）relay、chrome slot 用的反向隧道 server，以及负责建本地账号与就绪门的一次性容器 `kailash-init`（实例注册由 agent 完成）。
 
 ## 2. 配置
 
@@ -35,13 +35,16 @@ REDIS_ADMIN_PASSWORD=<自定>
 HATCHET_ADMIN_PASSWORD=<自定>
 HATCHET_META_PG_PASSWORD=<自定>
 KAILASH_CDP_RELAY_AGENT_PASSWORD=<自定>
+KAILASH_PUBLIC_AGENT_PASSWORD=<自定>
 EOF
 ```
 
-local 模式下 init 会自动建 relay 的 AGENT 账号，relay 用同一账号密码 login，
+`KAILASH_PUBLIC_AGENT_USERNAME`（缺省 `kailash-public-agent`）标识栈内 agent 的账号——`kailash-init-accounts` 一次性容器建号、agent 拿它 login。
+
+local 模式下 accounts 容器会自动建 relay 的 AGENT 账号，relay 用同一账号密码 login，
 不需要你手工准备 token。
 
-最后 export 消费方拨号用的地址——它必须同时被你的机器和栈内容器到达：
+最后 export 消费方拨号用的地址——它必须同时被你的机器和栈内容器到达（它会进 agent 注册的 endpoint）：
 
 ```bash
 export INFRA_HOST_ADDR=<两边都可达的地址，如本机 LAN IP>
@@ -49,12 +52,19 @@ export INFRA_HOST_ADDR=<两边都可达的地址，如本机 LAN IP>
 
 ## 3. 起栈
 
+渲染一步把你 export 的地址烤进 agent 的实例清单（模板保持通用），然后 compose 起全栈。`runtime/` 不进 git、干净克隆下不存在，先建目录再重定向：
+
 ```bash
+mkdir -p runtime
+sed "s/\${INFRA_HOST_ADDR}/$INFRA_HOST_ADDR/g" agent/agent.yml \
+  > runtime/agent-runtime.yml
 docker compose --env-file .env --env-file .env.secrets --profile mysql up -d
 docker wait kailash-init
 ```
 
-`kailash-init` 是一次性容器：建 client 用户、注册实例、校验就绪，然后退出。**退出码 0 表示全栈就绪。** 若 `docker wait` 打印非零值，用 `docker logs kailash-init` 看是哪个实例出了问题。
+（建了仓 venv 的仓库开发者可以在仓根改跑 `venv/bin/python e2e/stack/up.py`——探测地址、渲染、起栈一步完成。）
+
+`kailash-init` 是一次性容器：建号（client 用户、relay AGENT、公共 agent AGENT）、校验就绪（实例计数达到 agent 申报数、relay 健康），然后退出。**退出码 0 表示全栈就绪。** 若 `docker wait` 打印非零值，用 `docker logs kailash-init` 看是哪一步出了问题。
 
 ## 4. 拿到第一个 slot（Redis）
 

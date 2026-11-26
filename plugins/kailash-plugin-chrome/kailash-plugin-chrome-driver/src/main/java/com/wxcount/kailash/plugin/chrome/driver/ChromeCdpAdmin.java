@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.plugin.chrome.driver;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BaseException;
 import com.wxcount.kailash.plugin.chrome.driver.TransientCdpClient.CdpCommandException;
 import java.io.IOException;
 import java.net.http.HttpClient;
@@ -63,7 +65,10 @@ public class ChromeCdpAdmin {
       return contextId;
     } catch (RuntimeException e) {
 
-      throw contextId == null ? e : new ShellBuildException(contextId, e);
+      if (contextId == null) {
+        throw e;
+      }
+      throw new ShellBuildException(contextId, e);
     }
   }
 
@@ -139,23 +144,33 @@ public class ChromeCdpAdmin {
     }
   }
 
-  static final class ChromeCdpAdminException extends RuntimeException {
+  static final class ChromeCdpAdminException extends BaseException {
 
     ChromeCdpAdminException(String message) {
-      super(message);
+      super(SystemErrorCode.IO_ERROR, message);
+    }
+
+    @Override
+    protected void validateHttpStatus(com.wxcount.common.error.ErrorCode errorCode) {
+
     }
   }
 
-  static final class ShellBuildException extends RuntimeException {
+  static final class ShellBuildException extends BaseException {
 
     private final String contextId;
 
     private final RuntimeException cause;
 
     ShellBuildException(String contextId, RuntimeException cause) {
-      super(cause);
+      super(SystemErrorCode.IO_ERROR, cause);
       this.contextId = contextId;
       this.cause = cause;
+    }
+
+    @Override
+    protected void validateHttpStatus(com.wxcount.common.error.ErrorCode errorCode) {
+
     }
 
     String contextId() {

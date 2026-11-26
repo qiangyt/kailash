@@ -54,9 +54,9 @@ The categories endpoint surfaces this manifest value as the
 ## Thin jars and dependency rules
 
 A plugin jar is a **thin jar** — its third-party runtime dependencies reach the
-classpath through the plugin directories (`LOADER_PATH` loads whole
-directories). Jars already present in the image (`BOOT-INF/lib` and
-`/plugins-builtin`: engine/sdk/wxcount/spring/jackson, ...) are deduplicated by
+classpath through the plugin directory (`LOADER_PATH` loads the whole
+directory). Jars already present in the agent image (`BOOT-INF/lib`:
+sdk/wxcount/spring/jackson, ...) are deduplicated by
 file name — **do not package them again**.
 
 - **Dependencies shared with kailash** (spring/jackson/wxcount/...): use
@@ -109,8 +109,7 @@ namespace (a different package name = a different artifact):
 
 A startup gate enforces the rule: a classpath
 scan looks for the same artifact at
-multiple versions → fail-fast (this covers both `/plugins-builtin` and the
-third-party `/plugins` mount).
+multiple versions → fail-fast (this covers the `/plugins` mount on the agent).
 
 ## Deployment: mounting `/plugins`
 
@@ -119,16 +118,17 @@ third-party `/plugins` mount).
 2. **Drop them into the plugin directory** — put all of them into a plugin
    directory next to the compose file (create it; in the bundled stack that is
    `e2e/stack/plugins/`; the nine
-   first-party plugins are built into the image at `/plugins-builtin` and do
+   first-party plugins ship inside the `kailash-agent` image and do
    not mix with it).
 3. **Uncomment the mount** — in the stack's `docker-compose.yml`, uncomment
-   `#- ./plugins:/plugins:ro` on the kailash service (the deployment file is
-   the configuration; compose mounts the directory read-only at the
-   container's `/plugins`; there is no CLI flag).
+   `#- ./plugins:/plugins:ro` on the **kailash-agent** service (the deployment
+   file is the configuration; compose mounts the directory read-only at the
+   agent container's `/plugins`; there is no CLI flag). Drivers execute in
+   the agent — mounting them on the engine has no effect.
 4. **Restart kailash** — restart the compose stack (down + up, see the
    [Compose Stack Reference](../administration/compose-stack.md)).
-   `PropertiesLauncher` loads both directories via
-   `LOADER_PATH=/plugins-builtin,/plugins` (built-ins first).
+   `PropertiesLauncher` loads the directory via
+   `LOADER_PATH=/plugins`.
    **Plugins load on restart — no hot reload, no hot unload.**
 5. **Enable your category** — new categories start **disabled** (the
    `kailash.plugin.<cat>.enabled` baseline defaults to `false`): set the env
@@ -138,32 +138,35 @@ third-party `/plugins` mount).
 6. **Verify the plugin loaded** — `GET /api/categories` lists your category
    with its `supportedVersions`, `sdkVersion`, and `enabled` fields; presence
    means the startup reconciliation passed (below).
-7. **Register instances** (skip for instanceless categories) — a pool-backed
-   category needs at least one healthy instance before it can serve acquires:
-   `PUT /api/categories/<cat>/instances/<name>` with ROOT credentials (body:
-   endpoint/managementUrl/adminCredentials/capacity/version/attributes), or
-   the same API for resources outside the stack. Ready when the
+7. **Declare instances** — every category needs at least one healthy
+   declared instance before it can serve acquires (there is no instanceless
+   path and no registration REST): add the instance to the agent's `agent.yml`
+   (name/category/version/endpoint/admin credentials/capacity — the schema in
+   [Instances & Enablement](../administration/instances-and-enablement.md)),
+   restart the agent, and its register reports it. Ready when the
    instance shows up under `GET /api/categories/<cat>/instances` with
    `healthy=true`.
 
-Do **not** mount anything over `/plugins-builtin` — a docker mount would shadow
-the built-in plugins inside the image.
+The `/plugins` mount belongs to the **agent** service (drivers execute there);
+the engine image is driver-free and has no plugin directory.
 
 ## Startup reconciliation
 
-After all singletons are ready and before serving traffic, the engine runs a
-three-phase reconciliation; any failure → fail-fast, refusing to start:
+After all singletons are ready and before serving traffic, each process runs
+its own reconciliation; any failure → fail-fast, refusing to start. The
+checks are split by host since the engine image went driver-free:
 
-| Phase | Rule | Outcome |
+| Host | Rule | Outcome |
 |---|---|---|
-| 1 contract reconciliation | duplicate category id (two drivers, or two SpecModules, with the same id) / broken contract (a driver without a SpecModule report) / name mismatch (`categoryId()` ≠ `@JsonTypeName`) | refuses to start |
-| 1 (degraded side) | a SpecModule registered **without** a driver bean (e.g. only the sdk jar was mounted) | warn — the category stays visible but acquire fails |
-| 2 manifest version reconciliation | driver jar manifest `Kailash-Sdk-Version` major ≠ engine's current sdk major | refuses to start |
-| 3 classpath version conflict detection | the same artifact at multiple versions on the same classpath | refuses to start |
+| engine — spec report collision | two spec reports (sdk jars) declaring the same category id | refuses to start |
+| engine — classpath version conflict | the same artifact at multiple versions on the engine classpath | refuses to start |
+| agent — driver collision | two driver beans registering the same `categoryId()` | refuses to start |
+| agent — spec/driver consistency | a category with a spec report but no local driver bean (e.g. only the sdk jar was mounted) | the agent registers the instances without a version list; operations on that category fail with a clear error |
 
-Tolerance paths (environment facts, not contract violations — warn and skip,
-never hide): the version check skips a plugin jar that carries no manifest
-entry (warn, not refuse).
+Engine↔agent sdk consistency is a release discipline, not a runtime check:
+both images are built from the same repository revision, so matching releases
+is an operations rule (stop the agent before upgrading the control plane,
+start the new agent afterwards).
 
 Design philosophy — **early discovery, no fallback**: broken contracts, version
 skews, and duplicate ids are all rejected explicitly at startup rather than

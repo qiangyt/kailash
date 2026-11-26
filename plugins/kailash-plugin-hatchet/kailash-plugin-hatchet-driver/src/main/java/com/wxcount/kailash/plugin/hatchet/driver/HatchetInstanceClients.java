@@ -4,6 +4,9 @@
  */
 package com.wxcount.kailash.plugin.hatchet.driver;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BadRequestException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
@@ -50,7 +53,8 @@ public final class HatchetInstanceClients implements AutoCloseable {
 
   static InstanceHandle requireShellInstance(ShellRequest req) {
     if (req.instance() == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot " + req.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return req.instance();
@@ -91,7 +95,8 @@ public final class HatchetInstanceClients implements AutoCloseable {
 
   private static void requireManagementPlaneInfo(InstanceHandle instance) {
     if (instance.managementUrl() == null || instance.adminCredentials() == null) {
-      throw new IllegalArgumentException(
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT,
           "hatchet instance registration requires managementUrl and adminCredentials (username ="
               + " admin email): instance "
               + instance.name());

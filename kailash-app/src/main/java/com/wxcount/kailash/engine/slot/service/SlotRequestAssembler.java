@@ -4,8 +4,9 @@
  */
 package com.wxcount.kailash.engine.slot.service;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
-import com.wxcount.kailash.engine.slot.pool.InstanceCatalogAdapter;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.InstanceEntity;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
@@ -43,7 +44,8 @@ final class SlotRequestAssembler {
         slot.getResourceName(),
         slotUsernameOf(slot),
         shellSpecOf(slot.getSpec()),
-        handleOf(slot));
+        routingHandleOf(slot),
+        slot.getSpec());
   }
 
   SeedRequest seedRequestOf(SlotEntity slot) {
@@ -52,7 +54,7 @@ final class SlotRequestAssembler {
         slot.getResourceName(),
         slot.getCredentials(),
         slot.getEndpoint(),
-        handleOf(slot));
+        routingHandleOf(slot));
   }
 
   SeedRequest seedRequestOf(SlotEntity slot, AcquireResult out, InstanceHandle instance) {
@@ -111,7 +113,8 @@ final class SlotRequestAssembler {
             .findInstance(slot.getCategory(), slot.getInstanceName())
             .orElseThrow(
                 () ->
-                    new IllegalStateException(
+                    new InternalErrorException(
+                        SystemErrorCode.ILLEGAL_STATE,
                         "bound instance row missing for slot "
                             + slot.getSlotId()
                             + " (manually deleted from DB?): "
@@ -119,19 +122,12 @@ final class SlotRequestAssembler {
     return descriptorOf(instance, true);
   }
 
-  private InstanceHandle handleOf(SlotEntity slot) {
+  private static InstanceHandle routingHandleOf(SlotEntity slot) {
     if (slot.getInstanceName() == null) {
       return null;
     }
-    return instanceRepository
-        .findByCategoryAndName(slot.getCategory(), slot.getInstanceName())
-        .map(InstanceCatalogAdapter::toHandle)
-        .orElseThrow(
-            () ->
-                new IllegalStateException(
-                    "bound instance row missing for slot "
-                        + slot.getSlotId()
-                        + " (manually deleted from DB?)"));
+    return new InstanceHandle(
+        slot.getInstanceName(), slot.getCategory(), null, null, null, null, null);
   }
 
   private ShellSpec shellSpecOf(SlotSpec spec) {
@@ -145,7 +141,10 @@ final class SlotRequestAssembler {
     return specModules
         .byCategory(category)
         .orElseThrow(
-            () -> new IllegalStateException("no SpecModule registered for category: " + category));
+            () ->
+                new InternalErrorException(
+                    SystemErrorCode.ILLEGAL_STATE,
+                    "no SpecModule registered for category: " + category));
   }
 
   private static String slotUsernameOf(SlotEntity slot) {
@@ -162,7 +161,6 @@ final class SlotRequestAssembler {
         healthy,
         0L,
         entity.getCapacity(),
-        entity.getOrigin(),
         entity.getAgentId(),
         entity.getTenantId(),
         entity.getSite());

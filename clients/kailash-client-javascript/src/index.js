@@ -23,7 +23,6 @@ import ExchangeDecl from './model/ExchangeDecl';
 import HatchetSlotSpec from './model/HatchetSlotSpec';
 import HealthProbe from './model/HealthProbe';
 import InstanceDescriptor from './model/InstanceDescriptor';
-import InstanceRegistration from './model/InstanceRegistration';
 import JsonNode from './model/JsonNode';
 import LoginRequest from './model/LoginRequest';
 import LoginResult from './model/LoginResult';
@@ -41,6 +40,10 @@ import ProvisionRequest from './model/ProvisionRequest';
 import QueueDecl from './model/QueueDecl';
 import RabbitmqSeedSpec from './model/RabbitmqSeedSpec';
 import RabbitmqSlotSpec from './model/RabbitmqSlotSpec';
+import RedisNsSeedSpec from './model/RedisNsSeedSpec';
+import RedisNsSlotSpec from './model/RedisNsSlotSpec';
+import RedisPinnedSeedSpec from './model/RedisPinnedSeedSpec';
+import RedisPinnedSlotSpec from './model/RedisPinnedSlotSpec';
 import RedisSeedSpec from './model/RedisSeedSpec';
 import RedisSlotSpec from './model/RedisSlotSpec';
 import SeedEntry from './model/SeedEntry';
@@ -61,7 +64,6 @@ import AuditControllerApi from './api/AuditControllerApi';
 import AuthControllerApi from './api/AuthControllerApi';
 import CategoryControllerApi from './api/CategoryControllerApi';
 import CdpDiscoveryControllerApi from './api/CdpDiscoveryControllerApi';
-import HatchetAdminApi from './api/HatchetAdminApi';
 import InstanceControllerApi from './api/InstanceControllerApi';
 import ProbeControllerApi from './api/ProbeControllerApi';
 import SlotControllerApi from './api/SlotControllerApi';
@@ -122,8 +124,6 @@ export {
 
     InstanceDescriptor,
 
-    InstanceRegistration,
-
     JsonNode,
 
     LoginRequest,
@@ -157,6 +157,14 @@ export {
     RabbitmqSeedSpec,
 
     RabbitmqSlotSpec,
+
+    RedisNsSeedSpec,
+
+    RedisNsSlotSpec,
+
+    RedisPinnedSeedSpec,
+
+    RedisPinnedSlotSpec,
 
     RedisSeedSpec,
 
@@ -197,8 +205,6 @@ export {
     CategoryControllerApi,
 
     CdpDiscoveryControllerApi,
-
-    HatchetAdminApi,
 
     InstanceControllerApi,
 

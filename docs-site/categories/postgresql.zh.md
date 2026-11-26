@@ -37,11 +37,11 @@ tags: [category]
 acquire 响应里有：
 
 - `resourceName`——实际建好的 schema 名，如 `kg_a1b2c3d4_demo`。
-- `endpoint`——schema 落在的那台实例的 JDBC URL，如 `jdbc:postgresql://<your-host>:15432/kailash`。
+- `endpoint`——schema 落在的那台实例的 JDBC URL，如 `jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic`。URL 已把 `search_path` 钉在你的 schema。
 - `credentials`——slot 角色的 `username` + `password`（独立 slot 是 `ku_<8hex>`，组内 slot 是你的组 username）。绝不是实例管理员账号。
 - `status`、`expiresAt`——常规的 slot 账目字段。
 
-endpoint 是 JDBC 形态；给 `psql` 用就去掉 `jdbc:` 前缀。表名要带 schema 前缀（`resourceName`）——或者连上后设 `search_path`。
+endpoint 是 JDBC 形态；给 `psql` 用就去掉 `jdbc:` 前缀。URL 已把 `search_path` 钉在你的 schema，不带前缀的 SQL 默认就落在你的 schema；只有把 URL 拆成 host/port/db 来连时，才需要表名带前缀（`resourceName`）或连上后自己设 `search_path`。
 
 ## 最小例子
 
@@ -65,7 +65,7 @@ JSON
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "postgresql",
   "resourceName": "kg_a1b2c3d4_demo",
-  "endpoint": "jdbc:postgresql://<your-host>:15432/kailash",
+  "endpoint": "jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -75,7 +75,7 @@ JSON
 使用：
 
 ```bash
-psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash" \
+psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
   -c 'SELECT * FROM kg_a1b2c3d4_demo.t;'
 ```
 

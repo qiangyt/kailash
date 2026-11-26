@@ -160,10 +160,14 @@ final class MysqlSnapshotManager {
 
     try {
       snapshotStore.save(ref, MysqlSnapshotCodec.encode(snap));
-    } catch (SnapshotStoreException e) {
+    } catch (SnapshotStoreException | InternalErrorException e) {
       log.error(
-          "[mysql-driver] snapshot payload save failed: slotId={}, ref={}", req.slotId(), ref, e);
-      throw new InternalErrorException(SlotErrorCode.SNAPSHOT_FAILED, e);
+          "[mysql-driver] snapshot payload encode/save failed: slotId={}, ref={}",
+          req.slotId(),
+          ref,
+          e);
+      throw new InternalErrorException(
+          SlotErrorCode.SNAPSHOT_FAILED, "snapshot payload encode/store failed, ref=" + ref, e);
     }
     log.info(
         "[mysql-driver] snapshot ok: slotId={}, database={}, ref={}, tables={}, bytes={}",
@@ -295,7 +299,7 @@ final class MysqlSnapshotManager {
     } catch (SnapshotNotFoundException e) {
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT, "snapshot does not exist: " + snapshotRef);
-    } catch (JacksonException | IllegalStateException | SnapshotStoreException e) {
+    } catch (JacksonException | SnapshotStoreException | InternalErrorException e) {
       throw new InternalErrorException(
           SlotErrorCode.RESTORE_FAILED,
           "snapshot payload corrupt or unreadable, ref=" + snapshotRef,

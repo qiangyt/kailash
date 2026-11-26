@@ -51,7 +51,7 @@ each a different `clientId`.
 | --- | --- | --- | --- |
 | `POST` | `/api/slots` | any user | Acquire a slot; body carries the spec (and optional `snapshotId`/`whenFull`/`clientId`). The caller becomes the slot's owner. |
 | `GET` | `/api/slots` | any user | Paged slot list, scoped to your own slots (ROOT sees all). Filters: `category`, `status`, `ownerUsername`, `callerApp`, `callerRun` (comma-separated, OR within a group), `q` (case-insensitive contains), `page` (0-based), `size` (default 20, max 100 — out of range is a 400), `sort` (default `createdAt,desc`, whitelisted fields). |
-| `DELETE` | `/api/slots/{slotId}?forceDrop=` | owner or ROOT | Release the slot. `forceDrop` defaults to `true`, which also deprovisions the underlying resource; `false` drops the row only. |
+| `DELETE` | `/api/slots/{slotId}?forceDrop=` | owner or ROOT | Release the slot. `forceDrop` defaults to `true`, which also deprovisions the underlying resource; `false` drops the row only — **except** on `redis-pinned`/`redis-ns`, where `false` is rejected with `400 SLOT-1024` (nothing changes; every valid release is a full one). |
 | `POST` | `/api/slots/{slotId}/provision` | owner or ROOT | Apply the seed from the request body, driving the slot to `PROVISIONED`. |
 | `POST` | `/api/slots/{slotId}/snapshot` | owner or ROOT | Snapshot the slot's data; returns the new snapshot object. Optional body: `autoDeleteOnRelease` (default `true` — the snapshot is deleted automatically when the slot is released, by either an explicit release or the slot-TTL sweeper; pass `false` to keep it as a long-lived template). |
 
@@ -91,7 +91,7 @@ indistinguishable from one that does not exist (both get the identical 404 — a
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
 | `GET` | `/api/snapshots` | any user | Paged snapshot list, scoped to your own snapshots. Filters: `slotId` (exact), `q`, `page`/`size`/`sort` as above. |
-| `POST` | `/api/snapshots/{snapshotId}/restore` | owner or ROOT | Roll the snapshot's **source slot** back to the snapshot's data (slot-level checkpoint). The slot must still exist. To stamp a **new** slot from a snapshot, do not use this — acquire with `snapshotId` instead (see [Snapshots](concepts/snapshots.md)). |
+| `POST` | `/api/snapshots/{snapshotId}/restore` | owner or ROOT | Roll the snapshot's **source slot** back to the snapshot's data (slot-level checkpoint). The slot must still exist. To stamp a **new** slot from a snapshot, do not use this — acquire with `snapshotId` instead (see [Snapshots](concepts/snapshots.md)). Dispatched as two ordered instructions (admin step, then slot step), each with its own 1800s default budget — the nominal wait budgets of the two instructions total 3600s, in practice close to one step (see [Snapshots](concepts/snapshots.md#restore-timeout-budget)). |
 | `DELETE` | `/api/snapshots/{snapshotId}` | owner or ROOT | Delete the snapshot (payload included). |
 
 ## Categories
@@ -103,23 +103,20 @@ Disabled categories remain visible and their instances keep registering —
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
-| `GET` | `/api/categories` | any user | List all categories with `enabled`, `supportedVersions`, `sdkVersion` and instance health counts. **Multi-tenant scope**: `instanceCount`/`healthyCount`/`totalCapacity` count the instances *you can see* (USER: own tenant; ROOT and tenant-less AGENT accounts: all). `totalUsed` stays a global slot count across tenants. |
+| `GET` | `/api/categories` | any user | List all categories with `enabled`, `supportedVersions` (aggregated from the registered instances' reported version lists), `sdkVersion` and instance health counts. **Multi-tenant scope**: `instanceCount`/`healthyCount`/`totalCapacity` count the instances *you can see* (USER: own tenant; ROOT and tenant-less AGENT accounts: all). `totalUsed` stays a global slot count across tenants. |
 | `GET` | `/api/categories/{category}` | any user | One category's detail: runtime state plus spec/seed field introspection. Unknown category → 404. |
 | `POST` | `/api/categories/{category}/enable` | ROOT | Flip `enabled` to true. Idempotent; unknown category → 404 (`SLOT-1009`). |
 | `POST` | `/api/categories/{category}/disable` | ROOT | Flip `enabled` to false. Idempotent; unknown → 404; active slots → 409 (`SLOT-1002`). |
 
 ## Instances
 
-Instance registration is how compute reaches the pool — usually done for you by
-the stack's init container, or manually for resources outside the stack
-([Instances & Enablement](administration/instances-and-enablement.md)).
-Listed credentials are redacted.
+Instances reach the pool through the owning agent's declarative `agent.yml`
+report ([Instances & Enablement](administration/instances-and-enablement.md))
+— there is no registration REST surface. Listed credentials are redacted.
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
-| `PUT` | `/api/categories/{category}/instances/{name}` | ROOT | Register an instance, or overwrite an existing registration with the same name (upsert). Returns the redacted descriptor; validation failures (unreachable endpoint, unsupported version) are 400. |
-| `DELETE` | `/api/categories/{category}/instances/{name}` | ROOT | Deregister. Unknown → 404; instance still has active slots or in-flight acquires → 409. |
-| `GET` | `/api/categories/{category}/instances` | any user | List the category's registered instances with live `healthy` and active-slot counts. **Multi-tenant scope**: a USER sees only own-tenant instances; ROOT and tenant-less AGENT accounts (platform infrastructure) see all; AGENT accounts with a tenant see their own tenant's. Each entry carries `origin` (`LOCAL` = control-plane direct, `AGENT` = BYOC (bring-your-own-compute) data-plane agent), `agentId` (owning agent account; `null` for LOCAL), plus the read-only `tenantId`/`site` ownership fields. This list was unfiltered before multi-tenant placement; single-tenant deployments see no difference. |
+| `GET` | `/api/categories/{category}/instances` | any user | List the category's registered instances with live `healthy` and active-slot counts. **Multi-tenant scope**: a USER sees only own-tenant instances; ROOT and tenant-less AGENT accounts (platform infrastructure) see all; AGENT accounts with a tenant see their own tenant's. Each entry carries `agentId` (owning agent account), plus the read-only `tenantId`/`site` ownership fields. Instance registration/deregistration REST endpoints are retired — instances are declared in the owning agent's `agent.yml` and reach the control plane through the agent's register channel (full-replacement semantics). |
 
 ## Auth
 
@@ -143,9 +140,10 @@ These endpoints are internal service-to-service contracts annotated with
 `@Hidden`: they are **not** included in the public OpenAPI document or the six
 generated language clients. They still require authentication under `/api/*`.
 There are two families: the CDP relay handshake/alive pair consumed by the
-standalone relay (and by the agent's embedded relay), and the BYOC agent
-registry/operation pair consumed by a `kailash-agent` process
-([Compose stack reference](administration/compose-stack.md#byoc-agent-profile-byoc) covers the
+standalone relay (and by the agent's embedded relay), and the data-plane
+agent's reverse JSON-RPC WebSocket consumed by a `kailash-agent` process (see
+the agent channel section below;
+[Compose stack reference](administration/compose-stack.md#byoc-agent-profile-byoc) covers the
 deployment side).
 
 ### CDP relay
@@ -155,21 +153,24 @@ deployment side).
 | `POST` | `/api/internal/dataplane/cdp-relay/authorize` | authenticated | Authorize one CDP connection and return its slot view plus the authenticated principal. The relay forwards the end user's credentials; normal slot ownership and state checks still apply. |
 | `POST` | `/api/internal/dataplane/cdp-relay/alive` | AGENT or ROOT | Given a list of slot ids, return the subset that still exists and is not in a transitional state. Used by the relay to close bridges after release. |
 
-### BYOC agent
+### Agent channel { #byoc-agent }
 
 An agent process authenticates with its dedicated AGENT service account (one
-account per agent — `agentId` equals the username). Registration is a full
-declared-inventory reconciliation: instances absent from the payload are
-retired, and admin credentials never leave the agent (the control plane stores
-no instance credentials for AGENT instances).
-
-| Method | Path | Who | What |
-| --- | --- | --- | --- |
-| `POST` | `/api/internal/dataplane/agents/register` | AGENT or ROOT | Startup registration: full declared-inventory upsert (live values overwritten, slot bindings untouched; unreported instances retired). Returns `agentId` / `heartbeatIntervalSeconds` / `sdkVersion` — a major mismatch fails the agent startup. |
-| `POST` | `/api/internal/dataplane/agents/heartbeat` | AGENT or ROOT | Periodic heartbeat: per-instance health report plus `last_heartbeat_at` refresh. Silent beyond `kailash.agent.heartbeat-timeout` (default 30s) → the health sweeper marks the agent DOWN and its instances stop receiving placements. |
-| `POST` | `/api/internal/dataplane/agents/operations:poll` | AGENT or ROOT | Long-poll claim: the oldest PENDING operation assigned to this agent flips to DISPATCHED and is returned; an empty window answers 200 with `operation=null`. |
-| `POST` | `/api/internal/dataplane/agents/operations/{operationId}/result` | AGENT or ROOT | Terminal report — idempotent (repeat reports answer 200), claiming-first (unclaimed → 409), ownership-checked (foreign operation → 404, no existence leak). |
-| `GET` | `/api/internal/dataplane/agents/snapshots` | AGENT or ROOT | Snapshot reconciliation list: refs of completed snapshots owned by the calling agent (PENDING creation excluded). The agent diffs its local payload directory against it and deletes orphans. |
+account per agent — `agentId` equals the username; an embedded agent has no
+account, registering in-process instead) over a single reverse JSON-RPC
+WebSocket at `/api/internal/dataplane/agent-ws` (Basic or Bearer handshake;
+AGENT or ROOT only). Registration is a full declared-inventory reconciliation
+sent as the `agent.register` notify on that channel: instances absent from
+the payload are retired, and admin credentials never leave the agent (the
+control plane stores no instance credentials at all).
+Agent liveness is the connection itself — a disconnect marks the agent DOWN
+and its instances unhealthy;
+`agent.heartbeat` notifies carry per-instance health only. The engine
+dispatches driver operations to the agent over the same channel and pushes the
+snapshot-reconciliation ref list via the `agent.reconcileSnapshots` invoke.
+There are no agent REST endpoints — the former register / heartbeat / poll /
+result / snapshots HTTP surface was removed with the reverse JSON-RPC rework
+(`kailash-agent` consumes the WebSocket exclusively).
 
 ## Users
 
@@ -240,18 +241,18 @@ Treat `409 SLOT-1017` (transitional) as retry-later, and everything else in the
 | --- | --- | --- |
 | `SLOT-1001` | 404 | Slot does not exist (or is not yours — anti-enumeration). |
 | `SLOT-1002` | 409 | Slot state does not satisfy the operation's precondition. Will **not** heal by itself (e.g. provisioning an already-`PROVISIONED` slot, disabling a category with active slots). |
-| `SLOT-1003` | 400 | Unknown category — the spec's `category` has no registered driver (typo, or the plugin is not mounted). |
+| `SLOT-1003` | 400 | Unknown category — the spec's `category` has no spec report on the classpath (typo, or the plugin's sdk jar is not mounted). |
 | `SLOT-1004` | 500 | Provision failed while the driver was setting up the resource. |
 | `SLOT-1005` | 500 | Deprovision failed while the driver was tearing the resource down. |
 | `SLOT-1006` | 500 | Snapshot failed. |
 | `SLOT-1007` | 500 | Restore failed. |
 | `SLOT-1008` | 400 | Category is disabled — enable it first. |
 | `SLOT-1009` | 404 | Category not found (enable/disable on an unknown category). |
-| `SLOT-1010` | 503 | No healthy registered instance for this category (and version, when requested). |
+| `SLOT-1010` | 503 | No healthy registered instance for this category (and version, when requested) — including the case of no declared instance at all (every category places on registered instances). |
 | `SLOT-1011` | 400 | Instance version is not supported by the category. |
-| `SLOT-1012` | 400 | Instance endpoint failed the registration connectivity probe. |
-| `SLOT-1013` | 409 | Instance still has active slots — deregistration refused. |
-| `SLOT-1014` | 404 | Instance not found. |
+| `SLOT-1012` | 400 | The pinned snapshot-source instance is currently unhealthy (acquire-with-snapshot reports it instead of re-homing). |
+| `SLOT-1013` | 409 | Instance still has active slots — the agent's full-replacement register refuses to retire it. |
+| `SLOT-1014` | 404 | Instance not found (an acquire-with-snapshot whose pinned source instance is no longer registered). |
 | `SLOT-1015` | 503 | Healthy instances exist but every candidate is at capacity. |
 | `SLOT-1016` | 410 | Slot TTL has expired (Chrome CDP relay handshake path). The sweeper reclaims it shortly. |
 | `SLOT-1017` | 409 | Slot is in a transitional state (`ALLOCATING`/`PROVISIONING`/`RELEASING`/`SNAPSHOTTING`/`RESTORING`) — another operation's I/O is in flight. Retry later; heals by itself. |
@@ -261,6 +262,7 @@ Treat `409 SLOT-1017` (transitional) as retry-later, and everything else in the
 | `SLOT-1021` | 409 | Snapshot placement has no candidate on the owning side — acquire-with-snapshot refuses rather than re-homing across owners. |
 | `SLOT-1022` | 409 | Placement conflict — the placement pipeline refuses (tenant sites exhausted with provider fallback disabled / credential-group pinned instance unavailable / provider-pool quota exhausted / provider snapshot with fallback disabled). The response `message` is the verbatim diagnostic sentence (instance name, tenant, quota numbers), not an i18n summary: consume it as `messageKey` + `message` together — the `messageKey` is stable for localization, the `message` names the concrete cause. |
 | `SLOT-1023` | 501 | The category does not support the logs probe (e.g. chrome — browser contexts carry no log semantics; the driver's design-unsupported answer, translated like SLOT-1020). |
+| `SLOT-1024` | 400 | This category does not support `forceDrop=false` release (redis-pinned / redis-ns): a row-only delete would leave data with no owning slot. Re-release with `forceDrop=true`; the failed attempt changes nothing. |
 
 **Auth (`AUTH-…`)**
 
@@ -290,13 +292,15 @@ Treat `409 SLOT-1017` (transitional) as retry-later, and everything else in the
 | `KAILASH-4004` | 500 | Internal error. |
 | `KAILASH-4005` | 409 | Tenant id already registered (`POST /api/tenants` on an existing id). |
 
-**Data-plane agent (`AGENT-…`)** — returned by the internal endpoints above
-(`## Data-plane internal endpoints`), consumed by the `kailash-agent` process:
+**Data-plane agent (`AGENT-…`)** — returned to slot callers when the
+reverse JSON-RPC dispatch to the slot's owning agent fails (separate-agent
+deployments):
 
 | Code | HTTP | Meaning |
 | --- | --- | --- |
-| `AGENT-1001` | 503 | Operation result was not reported in time — the operation timed out server-side. |
-| `AGENT-1002` | 409 | Operation result already claimed — a repeat report that is no longer the first. |
+| `AGENT-1001` | 503 | Operation did not finish before its wait window — the control plane gave up server-side. |
+| `AGENT-1002` | 409 | Reserved, currently unused — the HTTP result-report surface that returned it was removed with the reverse JSON-RPC rework (duplicate reports over the new channel are idempotent, not a conflict). |
+| `AGENT-1003` | 503 | The agent is offline (WebSocket not connected) — fail-fast: no buffering, no waiting. |
 
 ## The OpenAPI spec
 

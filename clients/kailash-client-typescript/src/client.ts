@@ -8,7 +8,6 @@ import {
   AuthControllerApi,
   CategoryControllerApi,
   CdpDiscoveryControllerApi,
-  HatchetAdminApi,
   InstanceControllerApi,
   ProbeControllerApi,
   SlotControllerApi,
@@ -28,7 +27,6 @@ export class KailashClient {
   readonly audit: AuditControllerApi;
   readonly categories: CategoryControllerApi;
   readonly cdp: CdpDiscoveryControllerApi;
-  readonly hatchetAdmin: HatchetAdminApi;
   readonly instances: InstanceControllerApi;
   readonly probe: ProbeControllerApi;
   readonly slots: SlotControllerApi;
@@ -46,7 +44,6 @@ export class KailashClient {
     this.audit = new AuditControllerApi(this.configuration);
     this.categories = new CategoryControllerApi(this.configuration);
     this.cdp = new CdpDiscoveryControllerApi(this.configuration);
-    this.hatchetAdmin = new HatchetAdminApi(this.configuration);
     this.instances = new InstanceControllerApi(this.configuration);
     this.probe = new ProbeControllerApi(this.configuration);
     this.slots = new SlotControllerApi(this.configuration);

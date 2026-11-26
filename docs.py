@@ -61,10 +61,13 @@ def _bootstrap() -> None:
     if _venv_python().exists() and REQUIREMENTS_STAMP.exists() and REQUIREMENTS_STAMP.read_text().strip() == _requirements_digest():
         return
     print(f"[docs] bootstrapping {DOCS_VENV} (uv venv + uv pip install -r {REQUIREMENTS.name})")
-    subprocess.run(["uv", "venv", str(DOCS_VENV)], check=True)
+
+    env: dict[str, str] = _child_env()
+    subprocess.run(["uv", "venv", str(DOCS_VENV)], check=True, env=env)
     subprocess.run(
         ["uv", "pip", "install", "--python", str(_venv_python()), "-r", str(REQUIREMENTS)],
         check=True,
+        env=env,
     )
 
     probe: int = subprocess.run(

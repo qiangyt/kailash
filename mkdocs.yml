@@ -73,7 +73,10 @@ plugins:
             Specs & Credentials: spec 与凭证
             Snapshots: 快照
             Auth & Ownership: 认证与归属
+            Redis Isolation Tiers: Redis 隔离三档
             Categories: 资源类型
+            Redis (Pinned): Redis（钉库）
+            Redis (Namespace): Redis（前缀隔离）
             Clients: 客户端
             Overview: 概览
             Guides: 指南
@@ -135,10 +138,13 @@ nav:
       - Specs & Credentials: concepts/specs-credentials.md
       - Snapshots: concepts/snapshots.md
       - Auth & Ownership: concepts/auth-ownership.md
+      - Redis Isolation Tiers: concepts/redis-isolation-tiers.md
   - Categories:
       - PostgreSQL: categories/postgresql.md
       - Elasticsearch: categories/elasticsearch.md
       - Redis: categories/redis.md
+      - Redis (Pinned): categories/redis-pinned.md
+      - Redis (Namespace): categories/redis-ns.md
       - Hatchet: categories/hatchet.md
       - MinIO: categories/minio.md
       - MySQL: categories/mysql.md

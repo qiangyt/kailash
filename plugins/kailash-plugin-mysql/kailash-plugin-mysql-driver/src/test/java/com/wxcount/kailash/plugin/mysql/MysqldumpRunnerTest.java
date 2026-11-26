@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.mysql;
 
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.plugin.mysql.driver.MysqldumpRunner;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
@@ -376,11 +377,12 @@ class MysqldumpRunnerTest {
 
   @Test
   void endpointParsing_nonMysqlUrl_failsFast() {
+
     assertThatThrownBy(() -> MysqldumpRunner.hostOf("jdbc:postgresql://h:5432/"))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("jdbc:postgresql://h:5432/");
     assertThatThrownBy(() -> MysqldumpRunner.portOf("jdbc:mysql://h:not-a-port/"))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("not-a-port");
   }
 

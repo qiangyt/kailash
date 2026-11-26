@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.client.test;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.rest.ApiClient;
 import com.wxcount.kailash.client.api.SlotControllerApi;
 import com.wxcount.kailash.client.api.SnapshotControllerApi;
@@ -128,7 +130,8 @@ public final class KailashSlot implements AutoCloseable {
   public void restore() {
     if (snapshot == null) {
 
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "this slot was obtained via acquireWithoutSnapshot (no snapshot), restore() is unavailable——"
               + "ITs that need restore should use the standard KailashSlot.acquire / KailashSlotExtension.forSpec path");
     }

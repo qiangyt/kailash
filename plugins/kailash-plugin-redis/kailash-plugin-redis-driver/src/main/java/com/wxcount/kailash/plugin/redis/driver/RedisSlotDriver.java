@@ -11,6 +11,9 @@ import com.wxcount.common.exception.SystemException;
 import com.wxcount.kailash.plugin.redis.RedisSeedPayload;
 import com.wxcount.kailash.plugin.redis.RedisSeedSpec;
 import com.wxcount.kailash.plugin.redis.RedisSlotSpec;
+import com.wxcount.kailash.redis.common.AclRuleComposer;
+import com.wxcount.kailash.redis.common.KeySnapshot;
+import com.wxcount.kailash.redis.common.RedisSnapshotCodec;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.driver.SlotDrivers;
@@ -32,17 +35,13 @@ import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import com.wxcount.kailash.sdk.spi.SnapshotStoreException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import lombok.extern.slf4j.Slf4j;
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.params.RestoreParams;
@@ -56,54 +55,12 @@ public class RedisSlotDriver implements SlotDriver {
 
   static final String CATEGORY_ID = "redis";
 
-  public static final int DB_COUNT = 16;
+  public static final int DB_COUNT = com.wxcount.kailash.plugin.redis.RedisSpecModule.DB_COUNT;
 
   public static final String SNAPSHOT_REF_PREFIX = "redis-snap-";
 
-  public static final List<String> SLOT_ACL_DENY_RULES =
-      List.of(
-
-          "-swapdb",
-          "-move",
-          "-migrate",
-          "-copy",
-
-          "-monitor",
-          "-sync",
-          "-psync",
-          "-acl",
-
-          "-config",
-          "-debug",
-          "-module",
-          "-shutdown",
-          "-slaveof",
-          "-replicaof",
-          "-function",
-
-          "-flushdb",
-          "-flushall",
-
-          "-client|kill",
-          "-client|pause",
-          "-client|unpause",
-          "-client|no-evict",
-          "-client|no-touch");
-
   public static String aclUserName(String slotId) {
     return "slot-" + slotId;
-  }
-
-  public static String[] slotAclRules(String slotPassword, String channelPrefix) {
-    List<String> rules = new ArrayList<>(SLOT_ACL_DENY_RULES.size() + 7);
-    rules.add("on");
-    rules.add(">" + slotPassword);
-    rules.add("~*");
-    rules.add("+@all");
-    rules.addAll(SLOT_ACL_DENY_RULES);
-    rules.add("&events:" + channelPrefix + ":*");
-    rules.add("&t:*:events:" + channelPrefix + ":*");
-    return rules.toArray(String[]::new);
   }
 
   private final InstanceCatalog catalog;
@@ -142,9 +99,7 @@ public class RedisSlotDriver implements SlotDriver {
 
   @Override
   public OptionalInt pickResourceSlot(Collection<String> existingResourceNames) {
-    Set<Integer> used =
-        existingResourceNames.stream().map(Integer::parseInt).collect(Collectors.toSet());
-    return IntStream.range(0, DB_COUNT).filter(i -> !used.contains(i)).findFirst();
+    return SlotDrivers.pickResourceSlot(existingResourceNames, DB_COUNT);
   }
 
   @Override
@@ -167,8 +122,16 @@ public class RedisSlotDriver implements SlotDriver {
     try (Jedis jedis = jedisFactory.apply(instance)) {
       jedis.ping();
       return InstanceHealth.up("PING ok");
+    } catch (BadRequestException e) {
+
+      throw e;
     } catch (RuntimeException e) {
 
+      log.warn(
+          "[redis-driver] instance probe failed: instance={}, reason={}",
+          instance.name(),
+          e.getMessage(),
+          e);
       return InstanceHealth.down("PING failed: " + e.getMessage());
     }
   }
@@ -203,7 +166,7 @@ public class RedisSlotDriver implements SlotDriver {
         jedis.flushDB();
 
         slotPassword = jedis.aclGenPass();
-        jedis.aclSetUser(aclUser, slotAclRules(slotPassword, channelPrefix));
+        jedis.aclSetUser(aclUser, AclRuleComposer.slotAclRules(slotPassword, channelPrefix));
 
         log.info(
             "[redis-driver] acquire ok: slotId={}, instance={}, dbIndex={}, aclUser={},"
@@ -506,7 +469,8 @@ public class RedisSlotDriver implements SlotDriver {
 
   private static InstanceHandle requireShellInstance(ShellRequest req) {
     if (req.instance() == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot " + req.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return req.instance();
@@ -515,7 +479,8 @@ public class RedisSlotDriver implements SlotDriver {
   private InstanceHandle requireInstance(Slot slot) {
     InstanceDescriptor instance = slot.instance();
     if (instance == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot " + slot.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return catalog.require(CATEGORY_ID, instance.name());
@@ -525,7 +490,8 @@ public class RedisSlotDriver implements SlotDriver {
     SlotCredentials admin = instance.adminCredentials();
 
     if (admin != null && admin.password() == null) {
-      throw new IllegalArgumentException(
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT,
           "redis instance adminCredentials must carry password (token-only credentials not"
               + " supported): instance "
               + instance.name());
@@ -592,6 +558,4 @@ public class RedisSlotDriver implements SlotDriver {
           cleanupEx);
     }
   }
-
-  public record KeySnapshot(byte[] dump, long ttlMillis) {}
 }

@@ -4,6 +4,10 @@
  */
 package com.wxcount.kailash.plugin.es;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.ElasticsearchException;
 import co.elastic.clients.elasticsearch._types.FieldValue;
@@ -36,6 +40,7 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
+import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
@@ -51,16 +56,20 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -97,6 +106,10 @@ class ElasticsearchSlotDriverTest {
   private final List<String> requests = new CopyOnWriteArrayList<>();
 
   private final List<String> requestBodies = new CopyOnWriteArrayList<>();
+
+  private ListAppender<ILoggingEvent> logEvents;
+
+  private Logger driverLogger;
 
   @BeforeEach
   void setUp() throws Exception {
@@ -150,8 +163,15 @@ class ElasticsearchSlotDriverTest {
     doAnswer(
             invocation -> {
               Callable<?> callable = invocation.getArgument(0);
-              Object result = callable.call();
-              when(mockFuture.get()).thenReturn(result);
+              try {
+                Object result = callable.call();
+                when(mockFuture.get()).thenReturn(result);
+                when(mockFuture.get(anyLong(), any(TimeUnit.class))).thenReturn(result);
+              } catch (Exception e) {
+                ExecutionException wrapped = new ExecutionException(e);
+                when(mockFuture.get()).thenThrow(wrapped);
+                when(mockFuture.get(anyLong(), any(TimeUnit.class))).thenThrow(wrapped);
+              }
               return mockFuture;
             })
         .when(esExecutor)
@@ -169,16 +189,7 @@ class ElasticsearchSlotDriverTest {
 
     instance =
         new InstanceDescriptor(
-            INSTANCE_NAME,
-            "elasticsearch",
-            "9.4.2",
-            mockEsEndpoint,
-            null,
-            true,
-            0L,
-            1,
-            "LOCAL",
-            null);
+            INSTANCE_NAME, "elasticsearch", "9.4.2", mockEsEndpoint, null, true, 0L, 1, null);
     catalog = mock(InstanceCatalog.class);
     when(catalog.require("elasticsearch", INSTANCE_NAME)).thenReturn(instanceHandle);
 
@@ -190,6 +201,10 @@ class ElasticsearchSlotDriverTest {
             snapshotStore,
             h -> esClient,
             h -> esExecutor);
+    driverLogger = (Logger) LoggerFactory.getLogger(ElasticsearchSlotDriver.class);
+    logEvents = new ListAppender<>();
+    logEvents.start();
+    driverLogger.addAppender(logEvents);
   }
 
   private void installOkHandler() {
@@ -244,6 +259,7 @@ class ElasticsearchSlotDriverTest {
 
   @AfterEach
   void stopMockEs() {
+    driverLogger.detachAppender(logEvents);
     if (mockEs != null) {
       mockEs.stop(0);
     }
@@ -268,7 +284,7 @@ class ElasticsearchSlotDriverTest {
                         null,
                         EsSpecTranslator.toShellSpec(spec),
                         null)))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
 
     verify(indicesClient, never()).delete( any( java.util.function.Function.class));
@@ -291,6 +307,119 @@ class ElasticsearchSlotDriverTest {
     InstanceHealth health = driver.probeInstanceHealth(instanceHandle);
     assertThat(health.up()).isFalse();
     assertThat(health.detail()).contains("cluster health failed").contains("connection refused");
+
+    List<ILoggingEvent> warns =
+        logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+    assertThat(warns).hasSize(1);
+    assertThat(warns.get(0).getFormattedMessage())
+        .contains("instance probe failed")
+        .contains(INSTANCE_NAME)
+        .contains("connection refused");
+    assertThat(warns.get(0).getThrowableProxy()).isNotNull();
+  }
+
+  @Test
+  void probeInstanceHealth_badRequest_propagates() throws Exception {
+    ExecutorService rejectingExecutor = mock(ExecutorService.class);
+    when(rejectingExecutor.submit(any(Callable.class)))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT, "es instance registration data corrupted"));
+    ElasticsearchSlotDriver broken =
+        new ElasticsearchSlotDriver(
+            catalog,
+            new InMemoryCredentialGroupStore(),
+            new EsPluginProperties(),
+            snapshotStore,
+            h -> esClient,
+            h -> rejectingExecutor);
+
+    assertThatThrownBy(() -> broken.probeInstanceHealth(instanceHandle))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("registration data corrupted");
+  }
+
+  @Test
+  void probeInstanceHealth_malformedEndpoint_propagatesBadRequest() {
+    InstanceHandle broken =
+        new InstanceHandle(
+            INSTANCE_NAME,
+            "elasticsearch",
+            "9.4.2",
+            "ht tp://bad url",
+            null,
+            new SlotCredentials("elastic", "kailash-es-it-password", null),
+            Map.of());
+
+    assertThatThrownBy(() -> driver.probeInstanceHealth(broken))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("invalid elasticsearch endpoint")
+        .hasMessageContaining("ht tp://bad url");
+  }
+
+  @Test
+  void probeInstanceHealth_interrupted_restoresFlagAndDownWithWarn() throws Exception {
+    assertThat(Thread.interrupted()).isFalse();
+    @SuppressWarnings("unchecked")
+    Future<Object> interruptedFuture = mock(Future.class);
+    when(interruptedFuture.get(anyLong(), any(TimeUnit.class)))
+        .thenThrow(new InterruptedException());
+    ExecutorService interruptingExecutor = mock(ExecutorService.class);
+    when(interruptingExecutor.submit(any(Callable.class))).thenReturn(interruptedFuture);
+    ElasticsearchSlotDriver interrupting =
+        new ElasticsearchSlotDriver(
+            catalog,
+            new InMemoryCredentialGroupStore(),
+            new EsPluginProperties(),
+            snapshotStore,
+            h -> esClient,
+            h -> interruptingExecutor);
+
+    InstanceHealth health = interrupting.probeInstanceHealth(instanceHandle);
+
+    assertThat(health.up()).isFalse();
+    assertThat(health.detail()).contains("interrupted");
+    assertThat(Thread.interrupted()).isTrue();
+
+    List<ILoggingEvent> warns =
+        logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+    assertThat(warns).hasSize(1);
+    assertThat(warns.get(0).getFormattedMessage())
+        .contains("instance probe failed")
+        .contains(INSTANCE_NAME);
+  }
+
+  @Test
+  void probeInstanceHealth_timeout_cancelsTaskAndDownWithWarn() throws Exception {
+    assertThat(Thread.interrupted()).isFalse();
+    @SuppressWarnings("unchecked")
+    Future<Object> hangingFuture = mock(Future.class);
+    when(hangingFuture.get(anyLong(), any(TimeUnit.class))).thenThrow(new TimeoutException());
+    ExecutorService hangingExecutor = mock(ExecutorService.class);
+    when(hangingExecutor.submit(any(Callable.class))).thenReturn(hangingFuture);
+    ElasticsearchSlotDriver hanging =
+        new ElasticsearchSlotDriver(
+            catalog,
+            new InMemoryCredentialGroupStore(),
+            new EsPluginProperties(),
+            snapshotStore,
+            h -> esClient,
+            h -> hangingExecutor);
+
+    InstanceHealth health = hanging.probeInstanceHealth(instanceHandle);
+
+    assertThat(health.up()).isFalse();
+    assertThat(health.detail()).contains("timed out after 10s");
+
+    verify(hangingFuture).cancel(true);
+
+    List<ILoggingEvent> warns =
+        logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+    assertThat(warns).hasSize(1);
+    assertThat(warns.get(0).getFormattedMessage())
+        .contains("instance probe failed")
+        .contains(INSTANCE_NAME)
+        .contains("timed out after 10s");
   }
 
   @Test
@@ -630,7 +759,7 @@ class ElasticsearchSlotDriverTest {
     Slot slot = newSlot(SLOT_ID, "kg-" + DERIVED_HEX + "-it_x");
 
     assertThatThrownBy(() -> driver.deprovision(shell(slot)))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no slot username");
   }
 
@@ -1506,7 +1635,7 @@ class ElasticsearchSlotDriverTest {
                     "t1", "{\"index_patterns\":[\"kg-" + DERIVED_HEX + "-*\"]}")));
 
     assertThatThrownBy(() -> driver.provision(instanceless, EsSpecTranslator.toSeedPayload(spec)))
-        .isInstanceOf(IllegalStateException.class);
+        .isInstanceOf(InternalErrorException.class);
     assertThat(requests).noneMatch(r -> r.startsWith("PUT /_index_template/"));
   }
 
@@ -2066,19 +2195,22 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void probeHealth_nullInstance_throwsIllegalState() {
-    Slot legacy =
-        new Slot(
-            "s-legacy",
-            "elasticsearch",
-            "kg_x",
-            null,
-            null,
-            SlotStatus.PROVISIONED,
-            null,
-            null,
-            null);
-    org.assertj.core.api.Assertions.assertThatThrownBy(() -> driver.probeHealth(legacy))
-        .isInstanceOf(IllegalStateException.class)
+    Slot legacy = legacySlotWithoutInstance();
+    assertThatThrownBy(() -> driver.probeHealth(legacy))
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
+  }
+
+  @Test
+  void probeStats_nullInstance_throwsIllegalState() {
+    Slot legacy = legacySlotWithoutInstance();
+    assertThatThrownBy(() -> driver.probeStats(legacy))
+        .isInstanceOf(InternalErrorException.class)
+        .hasMessageContaining("has no bound instance");
+  }
+
+  private Slot legacySlotWithoutInstance() {
+    return new Slot(
+        "s-legacy", "elasticsearch", "kg_x", null, null, SlotStatus.PROVISIONED, null, null, null);
   }
 }

@@ -15,6 +15,8 @@ import com.nimbusds.jose.jwk.gen.OctetKeyPairGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpServer;
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetAddress;
@@ -105,8 +107,10 @@ public final class ExternalAuthTestSupport {
       jwt.sign(new Ed25519Signer(SIGNING_KEY));
       return jwt.serialize();
     } catch (JOSEException e) {
-      throw new IllegalStateException(
-          "[kailash-test] failed to issue test token (Ed25519Signer)", e);
+      throw new InternalErrorException(
+          SystemErrorCode.INTERNAL_ERROR,
+          "[kailash-test] failed to issue test token (Ed25519Signer)",
+          e);
     }
   }
 
@@ -193,8 +197,10 @@ public final class ExternalAuthTestSupport {
           });
       return server;
     } catch (IOException e) {
-      throw new IllegalStateException(
-          "[kailash-test] failed to start mock HttpServer: " + threadName, e);
+      throw new InternalErrorException(
+          SystemErrorCode.IO_ERROR,
+          "[kailash-test] failed to start mock HttpServer: " + threadName,
+          e);
     }
   }
 
@@ -220,7 +226,10 @@ public final class ExternalAuthTestSupport {
     try {
       return new OctetKeyPairGenerator(Curve.Ed25519).keyID(kid).generate();
     } catch (JOSEException e) {
-      throw new IllegalStateException("[kailash-test] failed to generate test Ed25519 keypair", e);
+      throw new InternalErrorException(
+          SystemErrorCode.INTERNAL_ERROR,
+          "[kailash-test] failed to generate test Ed25519 keypair",
+          e);
     }
   }
 }

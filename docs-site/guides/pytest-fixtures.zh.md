@@ -56,6 +56,10 @@ def test_lists_seeded_rows(pg_slot: Slot) -> None:
     # connect with pg_slot.endpoint / pg_slot.credentials and assert away
 ```
 
+连接不用多做任何事：把 `pg_slot.endpoint` 和 `pg_slot.credentials` 原样交给驱动
+——endpoint URL 已注入 `search_path`，不带前缀的 SQL 直接落在 slot 的 schema 里。
+只有把 URL 拆成 host/port/db 来连时，才需要自己设 `search_path`。
+
 这个写法里已经有三件事是对的：
 
 - seed 随 acquire 的 spec 一起走，夹具一次调用直接落在 `PROVISIONED`——没有

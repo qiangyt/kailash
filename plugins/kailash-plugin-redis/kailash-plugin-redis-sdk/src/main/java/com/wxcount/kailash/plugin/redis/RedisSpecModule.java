@@ -10,15 +10,36 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 
+/** Redis plugin DTO registration. */
 public class RedisSpecModule implements SpecModule {
+
+  /**
+   * The number of databases per Redis instance (0-15, a protocol constant) — the single source of
+   * the bit-mapped resource domain: both the {@link #resourceSlotCount()} report (consumed by the
+   * engine placement side — agent-only C2 Task 6a removed drivers from the engine image, the domain
+   * size is read through the sdk report) and the driver-side maxCapacity/pickResourceSlot overrides
+   * share this constant.
+   */
+  public static final int DB_COUNT = 16;
+
   @Override
   public Class<? extends SlotSpec> slotSpecType() {
     return RedisSlotSpec.class;
   }
 
   @Override
+  public int resourceSlotCount() {
+    return DB_COUNT;
+  }
+
+  @Override
   public Class<? extends SeedSpec> seedSpecType() {
     return RedisSeedSpec.class;
+  }
+
+  @Override
+  public Class<? extends SeedPayload> payloadType() {
+    return RedisSeedPayload.class;
   }
 
   @Override

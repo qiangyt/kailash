@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.cdprelay.remote;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.wxcount.common.exception.BaseException;
 import com.wxcount.common.exception.BusinessException;
 import com.wxcount.common.exception.ConflictException;
@@ -33,10 +34,14 @@ public final class RemoteErrors {
   public static ErrorPayload fromException(Throwable throwable) {
     if (throwable instanceof BaseException exception) {
       return new ErrorPayload(
-          exception.getHttpStatus(), exception.getErrorCode().messageKey(), exception.getMessage());
+          exception.getHttpStatus(),
+          exception.getErrorCode().messageKey(),
+          exception.getMessage(),
+          exception.getArgs());
     }
-    return new ErrorPayload(500, throwable.getClass().getName(), throwable.getMessage());
+    return new ErrorPayload(500, throwable.getClass().getName(), throwable.getMessage(), null);
   }
 
-  public record ErrorPayload(int httpStatus, String messageKey, String message) {}
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record ErrorPayload(int httpStatus, String messageKey, String message, Object[] args) {}
 }

@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.cdprelay.core;
 
+import com.wxcount.common.exception.InternalErrorException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.core.JacksonException;
@@ -35,7 +36,7 @@ class FrameAssemblerTest {
     FrameAssembler assembler = new FrameAssembler(1024);
     assembler.feed("{\"id\":7,", false);
 
-    assertThatThrownBy(assembler::complete).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(assembler::complete).isInstanceOf(InternalErrorException.class);
     assembler.feed("\"method\":\"Runtime.evaluate\",", false);
     assembler.feed("\"params\":{\"expression\":\"1+1\"}}", true);
 
@@ -57,7 +58,7 @@ class FrameAssemblerTest {
     assembler.feed("\"Page.navigate\"}", true);
     assertThat(assembler.isOverflow()).isTrue();
 
-    assertThatThrownBy(assembler::complete).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(assembler::complete).isInstanceOf(InternalErrorException.class);
   }
 
   @Test
@@ -80,7 +81,7 @@ class FrameAssemblerTest {
     assembler.feed("{\"id\":1}", true);
     assembler.complete();
 
-    assertThatThrownBy(assembler::complete).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(assembler::complete).isInstanceOf(InternalErrorException.class);
     assertThat(assembler.isOverflow()).isFalse();
 
     assembler.feed("{\"method\":\"Target.targetCrashed\"", false);
@@ -95,7 +96,7 @@ class FrameAssemblerTest {
   void completeBeforeFinished_failsFast() {
     FrameAssembler assembler = new FrameAssembler(1024);
     assembler.feed("{\"id\":1", false);
-    assertThatThrownBy(assembler::complete).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(assembler::complete).isInstanceOf(InternalErrorException.class);
   }
 
   @Test
@@ -107,7 +108,7 @@ class FrameAssemblerTest {
     assembler.feed("{\"id\":1,}", true);
     assertThatThrownBy(assembler::complete).isInstanceOf(JacksonException.class);
 
-    assertThatThrownBy(assembler::complete).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(assembler::complete).isInstanceOf(InternalErrorException.class);
     assembler.feed("{\"id\":2}", true);
     assertThat(assembler.complete().path("id").asLong()).isEqualTo(2L);
   }

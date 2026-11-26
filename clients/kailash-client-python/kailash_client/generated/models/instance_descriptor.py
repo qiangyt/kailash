@@ -19,11 +19,10 @@ class InstanceDescriptor(BaseModel):
     healthy: Optional[StrictBool] = None
     management_url: Optional[StrictStr] = Field(default=None, alias="managementUrl")
     name: Optional[StrictStr] = None
-    origin: Optional[StrictStr] = None
     site: Optional[StrictStr] = None
     tenant_id: Optional[StrictStr] = Field(default=None, alias="tenantId")
     version: Optional[StrictStr] = None
-    __properties: ClassVar[List[str]] = ["activeSlots", "agentId", "capacity", "category", "endpoint", "healthy", "managementUrl", "name", "origin", "site", "tenantId", "version"]
+    __properties: ClassVar[List[str]] = ["activeSlots", "agentId", "capacity", "category", "endpoint", "healthy", "managementUrl", "name", "site", "tenantId", "version"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -75,7 +74,6 @@ class InstanceDescriptor(BaseModel):
             "healthy": obj.get("healthy"),
             "managementUrl": obj.get("managementUrl"),
             "name": obj.get("name"),
-            "origin": obj.get("origin"),
             "site": obj.get("site"),
             "tenantId": obj.get("tenantId"),
             "version": obj.get("version")

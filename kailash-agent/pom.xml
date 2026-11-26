@@ -18,7 +18,7 @@
 
     <artifactId>kailash-agent</artifactId>
     <name>kailash-agent</name>
-    <description>Kailash BYOC data-plane agent boot application; local instance catalog, instruction executor and register/heartbeat loop over the dataplane REST API</description>
+    <description>Kailash BYOC data-plane agent boot application; local instance catalog, instruction executor and register/heartbeat loop over the reverse JSON-RPC channel</description>
 
     <properties>
         <maven.deploy.skip>true</maven.deploy.skip>
@@ -36,8 +36,19 @@
 
         <dependency>
             <groupId>com.wxcount</groupId>
+            <artifactId>kailash-agent-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.wxcount</groupId>
             <artifactId>kailash-cdp-relay</artifactId>
             <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>wxcount-ijsonrpc</artifactId>
         </dependency>
 
         <dependency>
@@ -53,6 +64,17 @@
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-plugin-redis-driver</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>kailash-plugin-redis-pinned-driver</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>kailash-plugin-redis-ns-driver</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -78,6 +100,11 @@
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-plugin-chrome-driver</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>kailash-plugin-demo-driver</artifactId>
             <version>${project.version}</version>
         </dependency>
 

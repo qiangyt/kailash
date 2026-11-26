@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.plugin.mysql.driver;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
@@ -184,15 +186,18 @@ public final class MysqldumpRunner {
     try {
       return Integer.parseInt(rest.substring(portSep + 1));
     } catch (NumberFormatException e) {
-      throw new IllegalStateException(
-          "mysql instance endpoint carries non-numeric port: " + endpoint, e);
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT,
+          "mysql instance endpoint carries non-numeric port: " + endpoint,
+          e);
     }
   }
 
   private static String hostPortSegment(String endpoint) {
     String prefix = "jdbc:mysql://";
     if (endpoint == null || !endpoint.startsWith(prefix)) {
-      throw new IllegalStateException(
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT,
           "mysql instance endpoint is not a jdbc:mysql:// URL: " + endpoint);
     }
     String rest = endpoint.substring(prefix.length());

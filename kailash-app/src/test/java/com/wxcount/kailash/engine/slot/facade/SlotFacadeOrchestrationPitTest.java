@@ -47,6 +47,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -75,15 +76,16 @@ class SlotFacadeOrchestrationPitTest {
     ObjectFactory<SlotFacade> selfFactory = mock(ObjectFactory.class);
     when(selfFactory.getObject()).thenReturn(self);
     facade =
-        new SlotFacade(
-            slotService,
-            mock(InstanceService.class),
-            new SlotWaitProperties(),
-            sleeper,
-            selfFactory,
-            mock(KailashMetrics.class),
-            new SlotTimeoutProperties(),
-            org.mockito.Mockito.mock(ProviderSnapshotGuard.class));
+        spy(
+            new SlotFacade(
+                slotService,
+                mock(InstanceService.class),
+                new SlotWaitProperties(),
+                sleeper,
+                selfFactory,
+                mock(KailashMetrics.class),
+                new SlotTimeoutProperties(),
+                org.mockito.Mockito.mock(ProviderSnapshotGuard.class)));
     AuthContext.set(OWNER_ID, "it-runner", UserRole.USER);
     facadeLogger = (Logger) LoggerFactory.getLogger(SlotFacade.class);
     originalLevel = facadeLogger.getLevel();
@@ -229,6 +231,23 @@ class SlotFacadeOrchestrationPitTest {
 
     assertThat(out.snapshotId()).isEqualTo(SNAP_ID);
     assertThat(out.autoDeleteOnRelease()).isTrue();
+    verify(facade).withInstanceReadLock(isNull(), isNull(), any(java.util.function.Supplier.class));
+  }
+
+  @Test
+  @DisplayName("provision driver IO: wrapped by the per-instance read lock")
+  void provision_driverIo_usesInstanceReadLock() {
+    SlotEntity slot = new SlotEntity();
+    slot.setSlotId(SLOT_ID);
+    slot.setCategory("mysql");
+    slot.setInstanceName("mysql-1");
+    when(self.provisionClaimInTransaction(eq(SLOT_ID), isNull(), any())).thenReturn(slot);
+
+    facade.provision(SLOT_ID, null);
+
+    verify(facade).withInstanceReadLock(eq("mysql"), eq("mysql-1"), any(Runnable.class));
+    verify(slotService).driverProvision(slot, null);
+    verify(self).provisionFinalizeInTransaction(eq(SLOT_ID), isNull(), anyLong());
   }
 
   @Test

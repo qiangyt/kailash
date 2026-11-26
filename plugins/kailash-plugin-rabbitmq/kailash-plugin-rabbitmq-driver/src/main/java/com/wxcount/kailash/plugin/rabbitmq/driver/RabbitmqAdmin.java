@@ -11,6 +11,8 @@ import com.rabbitmq.http.client.JdkHttpClientHttpLayer;
 import com.rabbitmq.http.client.domain.DestinationType;
 import com.rabbitmq.http.client.domain.QueueInfo;
 import com.rabbitmq.http.client.domain.UserPermissions;
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import java.time.Duration;
@@ -51,7 +53,8 @@ public class RabbitmqAdmin {
         | java.net.URISyntaxException
         | IllegalArgumentException e) {
 
-      throw new IllegalStateException(
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT,
           "invalid rabbitmq management url: " + managementUrl + " (instance=" + handle.name() + ")",
           e);
     }
@@ -66,7 +69,8 @@ public class RabbitmqAdmin {
   private static String requireManagementUrl(InstanceHandle handle) {
     String url = handle.managementUrl();
     if (url == null || url.isBlank()) {
-      throw new IllegalStateException(
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT,
           "rabbitmq instance "
               + handle.name()
               + " has no managementUrl registered (rabbitmq is a dual-endpoint category:"
@@ -79,7 +83,8 @@ public class RabbitmqAdmin {
     Objects.requireNonNull(url, "managementUrl");
     String normalized = url.replaceAll("/+$", "");
     if (normalized.isEmpty()) {
-      throw new IllegalArgumentException("managementUrl must not be blank: '" + url + "'");
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT, "managementUrl must not be blank: '" + url + "'");
     }
     return normalized;
   }
@@ -185,6 +190,6 @@ public class RabbitmqAdmin {
   }
 
   public void checkHealthy() {
-    client.healthCheckVirtualHosts();
+    client.getOverview();
   }
 }

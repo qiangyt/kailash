@@ -6,8 +6,10 @@ package com.wxcount.kailash.engine.auth.service;
 
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.ConflictException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.common.exception.ServiceUnavailableException;
+import com.wxcount.kailash.engine.agent.websocket.AgentConnectionRegistry;
 import com.wxcount.kailash.engine.auth.AuthProperties;
 import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory;
 import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory.DirectorySnapshot;
@@ -21,13 +23,14 @@ import com.wxcount.kailash.sdk.auth.UserRole;
 import com.wxcount.kailash.sdk.dto.UserResponse;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -37,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -51,8 +55,27 @@ class UserManagementServiceTest {
   @Mock AuthTokenService authTokenService;
   @Mock ObjectProvider<RemoteUserDirectory> remoteUserDirectory;
   @Mock TenantRegistryService tenantRegistry;
+  @Mock ObjectProvider<AgentConnectionRegistry> agentConnections;
+  @Mock AgentConnectionRegistry agentConnectionRegistry;
 
-  @InjectMocks UserManagementService service;
+  private UserManagementService service;
+
+  @BeforeEach
+  void constructService() {
+    service =
+        new UserManagementService(
+            userRepository,
+            slotRepository,
+            snapshotRepository,
+            authTokenService,
+            remoteUserDirectory,
+            tenantRegistry,
+            agentConnections);
+  }
+
+  private void stubAgentConnections() {
+    when(agentConnections.getObject()).thenReturn(agentConnectionRegistry);
+  }
 
   @Test
   void delete_unknownUser_throwsNotFoundWithoutSideEffects() {
@@ -83,15 +106,17 @@ class UserManagementServiceTest {
   }
 
   @Test
-  void delete_userWithoutSnapshots_deletes() {
+  void delete_userWithoutSnapshots_deletesAndDisconnectsAgent() {
     when(userRepository.findById("u1")).thenReturn(Optional.of(entity("u1", "zhangsan")));
     when(slotRepository.countByOwner("u1")).thenReturn(0L);
     when(snapshotRepository.countByOwner("u1")).thenReturn(0L);
+    stubAgentConnections();
 
     service.delete("u1");
 
     verify(authTokenService).revokeAllForUser("u1");
     verify(userRepository).deleteById("u1");
+    verify(agentConnectionRegistry).disconnect(eq("zhangsan"), eq("user deleted"));
   }
 
   private static UserEntity entity(String id, String username) {
@@ -124,6 +149,43 @@ class UserManagementServiceTest {
             NotFoundException.class,
             () -> service.changeOwnPassword("u9", "oldpwd123", "newpwd123"));
     assertEquals("AUTH-1005", ex.getErrorCode().code());
+  }
+
+  @Test
+  void changePassword_success_disconnectsAgentConnection() {
+    when(userRepository.findById("u1")).thenReturn(Optional.of(entity("u1", "zhangsan")));
+    stubAgentConnections();
+
+    service.changePassword("u1", "newpwd12345");
+
+    verify(authTokenService).revokeAllForUser("u1");
+    verify(agentConnectionRegistry).disconnect(eq("zhangsan"), eq("password changed by root"));
+  }
+
+  @Test
+  void changeOwnPassword_success_disconnectsAgentConnection() {
+    UserEntity user = entity("u1", "zhangsan");
+    user.setPasswordHash(new BCryptPasswordEncoder().encode("oldpwd123"));
+    when(userRepository.findById("u1")).thenReturn(Optional.of(user));
+    stubAgentConnections();
+
+    service.changeOwnPassword("u1", "oldpwd123", "newpwd12345");
+
+    verify(authTokenService).revokeAllForUser("u1");
+    verify(agentConnectionRegistry).disconnect(eq("zhangsan"), eq("password changed by self"));
+  }
+
+  @Test
+  void changeOwnPassword_wrongOldPassword_noDisconnect() {
+    UserEntity user = entity("u1", "zhangsan");
+    user.setPasswordHash(new BCryptPasswordEncoder().encode("real-old-pw"));
+    when(userRepository.findById("u1")).thenReturn(Optional.of(user));
+
+    assertThrows(
+        BadRequestException.class, () -> service.changeOwnPassword("u1", "wrong-old", "newpwd123"));
+
+    verify(agentConnectionRegistry, never()).disconnect( anyString(), anyString());
+
   }
 
   @Test
@@ -454,6 +516,6 @@ class UserManagementServiceTest {
   void listFromDirectory_directoryBeanMissing_throwsIllegalState() {
     when(remoteUserDirectory.getIfAvailable()).thenReturn(null);
 
-    assertThrows(IllegalStateException.class, () -> service.listFromDirectory());
+    assertThrows(InternalErrorException.class, () -> service.listFromDirectory());
   }
 }

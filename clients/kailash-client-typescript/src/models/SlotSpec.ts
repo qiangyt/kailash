@@ -54,6 +54,20 @@ import {
     RabbitmqSlotSpecFromJSONTyped,
     RabbitmqSlotSpecToJSON,
 } from './RabbitmqSlotSpec';
+import type { RedisNsSlotSpec } from './RedisNsSlotSpec';
+import {
+    instanceOfRedisNsSlotSpec,
+    RedisNsSlotSpecFromJSON,
+    RedisNsSlotSpecFromJSONTyped,
+    RedisNsSlotSpecToJSON,
+} from './RedisNsSlotSpec';
+import type { RedisPinnedSlotSpec } from './RedisPinnedSlotSpec';
+import {
+    instanceOfRedisPinnedSlotSpec,
+    RedisPinnedSlotSpecFromJSON,
+    RedisPinnedSlotSpecFromJSONTyped,
+    RedisPinnedSlotSpecToJSON,
+} from './RedisPinnedSlotSpec';
 import type { RedisSlotSpec } from './RedisSlotSpec';
 import {
     instanceOfRedisSlotSpec,
@@ -62,7 +76,7 @@ import {
     RedisSlotSpecToJSON,
 } from './RedisSlotSpec';
 
-export type SlotSpec = { category: 'chrome' } & ChromeSlotSpec | { category: 'demo' } & DemoSlotSpec | { category: 'elasticsearch' } & EsSlotSpec | { category: 'hatchet' } & HatchetSlotSpec | { category: 'minio' } & MinioSlotSpec | { category: 'mysql' } & MysqlSlotSpec | { category: 'postgresql' } & PgSlotSpec | { category: 'rabbitmq' } & RabbitmqSlotSpec | { category: 'redis' } & RedisSlotSpec;
+export type SlotSpec = { category: 'chrome' } & ChromeSlotSpec | { category: 'demo' } & DemoSlotSpec | { category: 'elasticsearch' } & EsSlotSpec | { category: 'hatchet' } & HatchetSlotSpec | { category: 'minio' } & MinioSlotSpec | { category: 'mysql' } & MysqlSlotSpec | { category: 'postgresql' } & PgSlotSpec | { category: 'rabbitmq' } & RabbitmqSlotSpec | { category: 'redis' } & RedisSlotSpec | { category: 'redis-ns' } & RedisNsSlotSpec | { category: 'redis-pinned' } & RedisPinnedSlotSpec;
 
 export function SlotSpecFromJSON(json: any): SlotSpec {
     return SlotSpecFromJSONTyped(json, false);
@@ -91,6 +105,10 @@ export function SlotSpecFromJSONTyped(json: any, ignoreDiscriminator: boolean): 
             return Object.assign({}, RabbitmqSlotSpecFromJSONTyped(json, true), { category: 'rabbitmq' } as const);
         case 'redis':
             return Object.assign({}, RedisSlotSpecFromJSONTyped(json, true), { category: 'redis' } as const);
+        case 'redis-ns':
+            return Object.assign({}, RedisNsSlotSpecFromJSONTyped(json, true), { category: 'redis-ns' } as const);
+        case 'redis-pinned':
+            return Object.assign({}, RedisPinnedSlotSpecFromJSONTyped(json, true), { category: 'redis-pinned' } as const);
         default:
             return json;
     }
@@ -123,6 +141,10 @@ export function SlotSpecToJSONTyped(value?: SlotSpec | null, ignoreDiscriminator
             return Object.assign({}, RabbitmqSlotSpecToJSON(value), { 'category': 'rabbitmq' } as const);
         case 'redis':
             return Object.assign({}, RedisSlotSpecToJSON(value), { 'category': 'redis' } as const);
+        case 'redis-ns':
+            return Object.assign({}, RedisNsSlotSpecToJSON(value), { 'category': 'redis-ns' } as const);
+        case 'redis-pinned':
+            return Object.assign({}, RedisPinnedSlotSpecToJSON(value), { 'category': 'redis-pinned' } as const);
         default:
             return value;
     }

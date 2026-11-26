@@ -61,9 +61,10 @@ resource (schema, bucket, index…) at acquire time:
 ## `version` — pick a resource version
 
 An optional version string (e.g. `"8.4"` for MySQL). The engine validates it
-against the driver's declared `supportedVersions()` and uses it as a placement
-filter — your slot lands only on a healthy instance running a matching
-version. The routing story is in
+against the category's registered version list (each agent reports its local
+driver's `supportedVersions()` with every instance it declares) and uses it as
+a placement filter — your slot lands only on a healthy instance running a
+matching version. The routing story is in
 [Instances & Placement](instances-placement.md); `null` means "the plugin's
 default version", i.e. no filter.
 
@@ -102,11 +103,12 @@ Across the data-plane plugins the same isolation pattern repeats:
   privileges) — see the [Elasticsearch category](../categories/elasticsearch.md).
 
 The admin side of the channel is locked down the same way. What an instance
-registration calls `adminCredentials` should be a **least-privilege account** —
+declaration in the owning agent's `agent.yml` calls
+`admin-username`/`admin-password` should be a **least-privilege account** —
 just enough to manage the slot resources under its prefix and create/drop slot
 accounts (for example PostgreSQL gets `CREATEROLE` + database-level `CREATE`,
-not `SUPERUSER`). Registering with a true superuser works, but it hands the
-long-running service far more power than slot lifecycle needs. hatchet and
+not `SUPERUSER`). Declaring a true superuser works, but it hands the
+long-running agent far more power than slot lifecycle needs. hatchet and
 rabbitmq are the documented exceptions — neither upstream
 offers a finer permission model.
 

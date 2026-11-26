@@ -11,12 +11,14 @@ from kailash_client.generated.models.minio_slot_spec import MinioSlotSpec
 from kailash_client.generated.models.mysql_slot_spec import MysqlSlotSpec
 from kailash_client.generated.models.pg_slot_spec import PgSlotSpec
 from kailash_client.generated.models.rabbitmq_slot_spec import RabbitmqSlotSpec
+from kailash_client.generated.models.redis_ns_slot_spec import RedisNsSlotSpec
+from kailash_client.generated.models.redis_pinned_slot_spec import RedisPinnedSlotSpec
 from kailash_client.generated.models.redis_slot_spec import RedisSlotSpec
 from pydantic import StrictStr, Field
 from typing import Union, List, Set, Optional, Dict
 from typing_extensions import Literal, Self
 
-SLOTSPEC_ONE_OF_SCHEMAS = ["ChromeSlotSpec", "DemoSlotSpec", "EsSlotSpec", "HatchetSlotSpec", "MinioSlotSpec", "MysqlSlotSpec", "PgSlotSpec", "RabbitmqSlotSpec", "RedisSlotSpec"]
+SLOTSPEC_ONE_OF_SCHEMAS = ["ChromeSlotSpec", "DemoSlotSpec", "EsSlotSpec", "HatchetSlotSpec", "MinioSlotSpec", "MysqlSlotSpec", "PgSlotSpec", "RabbitmqSlotSpec", "RedisNsSlotSpec", "RedisPinnedSlotSpec", "RedisSlotSpec"]
 
 class SlotSpec(BaseModel):
 
@@ -37,8 +39,12 @@ class SlotSpec(BaseModel):
     oneof_schema_8_validator: Optional[RabbitmqSlotSpec] = None
 
     oneof_schema_9_validator: Optional[RedisSlotSpec] = None
-    actual_instance: Optional[Union[ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisSlotSpec]] = None
-    one_of_schemas: Set[str] = { "ChromeSlotSpec", "DemoSlotSpec", "EsSlotSpec", "HatchetSlotSpec", "MinioSlotSpec", "MysqlSlotSpec", "PgSlotSpec", "RabbitmqSlotSpec", "RedisSlotSpec" }
+
+    oneof_schema_10_validator: Optional[RedisNsSlotSpec] = None
+
+    oneof_schema_11_validator: Optional[RedisPinnedSlotSpec] = None
+    actual_instance: Optional[Union[ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisNsSlotSpec, RedisPinnedSlotSpec, RedisSlotSpec]] = None
+    one_of_schemas: Set[str] = { "ChromeSlotSpec", "DemoSlotSpec", "EsSlotSpec", "HatchetSlotSpec", "MinioSlotSpec", "MysqlSlotSpec", "PgSlotSpec", "RabbitmqSlotSpec", "RedisNsSlotSpec", "RedisPinnedSlotSpec", "RedisSlotSpec" }
 
     model_config = ConfigDict(
         validate_assignment=True,
@@ -108,12 +114,22 @@ class SlotSpec(BaseModel):
             error_messages.append(f"Error! Input type `{type(v)}` is not `RedisSlotSpec`")
         else:
             match += 1
+
+        if not isinstance(v, RedisNsSlotSpec):
+            error_messages.append(f"Error! Input type `{type(v)}` is not `RedisNsSlotSpec`")
+        else:
+            match += 1
+
+        if not isinstance(v, RedisPinnedSlotSpec):
+            error_messages.append(f"Error! Input type `{type(v)}` is not `RedisPinnedSlotSpec`")
+        else:
+            match += 1
         if match > 1:
 
-            raise ValueError("Multiple matches found when setting `actual_instance` in SlotSpec with oneOf schemas: ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisSlotSpec. Details: " + ", ".join(error_messages))
+            raise ValueError("Multiple matches found when setting `actual_instance` in SlotSpec with oneOf schemas: ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisNsSlotSpec, RedisPinnedSlotSpec, RedisSlotSpec. Details: " + ", ".join(error_messages))
         elif match == 0:
 
-            raise ValueError("No match found when setting `actual_instance` in SlotSpec with oneOf schemas: ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisSlotSpec. Details: " + ", ".join(error_messages))
+            raise ValueError("No match found when setting `actual_instance` in SlotSpec with oneOf schemas: ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisNsSlotSpec, RedisPinnedSlotSpec, RedisSlotSpec. Details: " + ", ".join(error_messages))
         else:
             return v
 
@@ -182,12 +198,24 @@ class SlotSpec(BaseModel):
         except (ValidationError, ValueError) as e:
             error_messages.append(str(e))
 
+        try:
+            instance.actual_instance = RedisNsSlotSpec.from_json(json_str)
+            match += 1
+        except (ValidationError, ValueError) as e:
+            error_messages.append(str(e))
+
+        try:
+            instance.actual_instance = RedisPinnedSlotSpec.from_json(json_str)
+            match += 1
+        except (ValidationError, ValueError) as e:
+            error_messages.append(str(e))
+
         if match > 1:
 
-            raise ValueError("Multiple matches found when deserializing the JSON string into SlotSpec with oneOf schemas: ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisSlotSpec. Details: " + ", ".join(error_messages))
+            raise ValueError("Multiple matches found when deserializing the JSON string into SlotSpec with oneOf schemas: ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisNsSlotSpec, RedisPinnedSlotSpec, RedisSlotSpec. Details: " + ", ".join(error_messages))
         elif match == 0:
 
-            raise ValueError("No match found when deserializing the JSON string into SlotSpec with oneOf schemas: ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisSlotSpec. Details: " + ", ".join(error_messages))
+            raise ValueError("No match found when deserializing the JSON string into SlotSpec with oneOf schemas: ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisNsSlotSpec, RedisPinnedSlotSpec, RedisSlotSpec. Details: " + ", ".join(error_messages))
         else:
             return instance
 
@@ -201,7 +229,7 @@ class SlotSpec(BaseModel):
         else:
             return json.dumps(self.actual_instance)
 
-    def to_dict(self) -> Optional[Union[Dict[str, Any], ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisSlotSpec]]:
+    def to_dict(self) -> Optional[Union[Dict[str, Any], ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisNsSlotSpec, RedisPinnedSlotSpec, RedisSlotSpec]]:
 
         if self.actual_instance is None:
             return None

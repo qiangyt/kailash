@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.cdprelay.endpoint;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import jakarta.servlet.ServletContext;
 import jakarta.websocket.server.ServerContainer;
 import lombok.extern.slf4j.Slf4j;
@@ -29,7 +31,8 @@ public final class RelayWsContainerBuffers implements ServletContextAware, Initi
   public void afterPropertiesSet() {
     if (servletContext == null) {
 
-      throw new IllegalStateException("RelayWsContainerBuffers requires a ServletContext");
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE, "RelayWsContainerBuffers requires a ServletContext");
     }
     Object container = servletContext.getAttribute(ServerContainer.class.getName());
     if (!(container instanceof ServerContainer serverContainer)) {

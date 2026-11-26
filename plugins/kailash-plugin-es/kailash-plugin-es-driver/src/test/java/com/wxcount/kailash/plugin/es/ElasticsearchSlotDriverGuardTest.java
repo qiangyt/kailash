@@ -192,16 +192,7 @@ class ElasticsearchSlotDriverGuardTest {
             null);
     instance =
         new InstanceDescriptor(
-            INSTANCE_NAME,
-            "elasticsearch",
-            "9.4.2",
-            mockEsEndpoint,
-            null,
-            true,
-            0L,
-            1,
-            "LOCAL",
-            null);
+            INSTANCE_NAME, "elasticsearch", "9.4.2", mockEsEndpoint, null, true, 0L, 1, null);
     catalog = mock(InstanceCatalog.class);
     when(catalog.require("elasticsearch", INSTANCE_NAME)).thenReturn(instanceHandle);
 
@@ -262,7 +253,7 @@ class ElasticsearchSlotDriverGuardTest {
                         slot.credentials().username(),
                         new ShellSpec(null, null, null, null, null, null),
                         null)))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
     assertThat(requests).isEmpty();
   }
@@ -290,7 +281,7 @@ class ElasticsearchSlotDriverGuardTest {
                         null,
                         new ShellSpec(null, null, null, null, null, null),
                         null)))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
   }
 

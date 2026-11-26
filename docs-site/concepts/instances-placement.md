@@ -3,79 +3,93 @@
 This page explains the instance pool — how kailash knows which PostgreSQL,
 Elasticsearch, MySQL… servers exist, how their health is tracked, and how the
 engine picks one of them when you acquire a slot. It is for operators
-registering capacity and for users debugging a `503` at acquire time. The
+declaring capacity and for users debugging a `503` at acquire time. The
 stack-side setup is covered in [Deploy Your Own](../getting-started/deploy-your-own.md).
 
 ## The instance pool
 
-The kailash engine manages no containers itself. What it manages is a registry
-of **instances** — actual database servers, brokers, browsers — stored as rows
-in its meta database and loaded on startup. A slot is
-always placed on one registered instance, and the slot row records which one.
+The kailash engine is a pure control plane: it runs no containers and holds no
+infrastructure credentials. What it manages is a registry of **instances** —
+actual database servers, brokers, browsers — stored as rows in its meta
+database. Every instance belongs to a **data-plane agent** (the process that
+actually executes driver operations against the resource); a slot is always
+placed on one registered instance, and the slot row records which one.
 
 In the bundled compose stack the convention is **instance name = compose
-service name**: the PostgreSQL service `pg-1` is registered as the instance
-`pg-1`, and so on (`es-1`, `redis-1`, `minio-1`,
-`hatchet-1`, `mysql-8`, `mysql-9`, `rabbitmq-1`, `chrome-1`).
+service name**: the PostgreSQL service `pg-1` is declared as the instance
+`pg-1`, and so on (`es-1`, `redis-1`, `minio-1`, `hatchet-1`, `mysql-8`,
+`mysql-9`, `rabbitmq-1`, `chrome-1`).
 
-## Registration
+## Declaration: agent.yml is the only registration channel
 
-Registering an instance is a `PUT /api/categories/{category}/instances/{name}`
-call (ROOT-only) carrying the endpoint, version, capacity, admin credentials
-and optional attributes. Registration is fail-fast: the engine validates the
-category and version, then actually probes the endpoint with those
-credentials — an unreachable instance is rejected (`400 SLOT-1012`) instead of
-being parked in a broken state. Re-registering the same name is an upsert:
-the row is overwritten and re-probed.
+Instances are declared **declaratively** in the owning agent's `agent.yml` —
+a static file each agent reads at startup, listing every instance with its
+name, category, endpoint, capacity, site and admin credentials. On startup
+(and on every reconnect) the agent sends the whole list to the engine as an
+`agent.register` report with **full-replacement semantics**:
 
-There are two ways registrations happen:
+- each declared instance is inserted or updated (upsert by name);
+- instances the agent no longer declares are **retired** — the engine refuses
+  the whole report (`409 SLOT-1013`) while such an instance still holds active
+  slots, so you cannot strand live slots by editing the file;
+- a `registered_at` timestamp is refreshed per report, so "long unseen"
+  instances are identifiable in operations.
 
-- **At stack startup** — the one-shot `kailash-init` container reads its
-  environment and registers every bundled service, then exits; `docker wait
-  kailash-init` checks its exit code. See [Deploy Your Own](../getting-started/deploy-your-own.md).
-- **Manually, for external instances** — anything outside the compose stack
-  (a MySQL on another host, a managed Elasticsearch) is registered through the
-  registration API (`PUT /api/categories/{category}/instances/{name}`,
-  ROOT-only), and removed with `DELETE` on the same endpoint.
-  Deregistration is refused (`409 SLOT-1013`) while the instance still holds
-  active slots.
+Changing the inventory is therefore: edit `agent.yml` → restart the agent →
+it reconnects and registers → the engine converges to the new list. There is
+no instance-registration REST API and no CLI — the former
+`PUT/DELETE /api/categories/{category}/instances/{name}` surface is retired.
+
+Two hosting forms share the same file format and the same keys (one schema,
+two hosts):
+
+- **Separate agent** — an independent `kailash-agent` process holding one
+  outbound reverse JSON-RPC WebSocket to the engine; it registers over that
+  connection. This is the form for public, LAN and BYOC agents.
+- **Embedded agent** (all-in-one deployment) — the agent kernel runs inside
+  the engine's own JVM (`kailash.agent.embedded=true`, config pointed at the
+  same `agent.yml`); it registers in-process over a trusted direct call, and
+  its instances are owned by the reserved agent id `agent-embedded`.
+
+Validation at registration is fail-fast but deliberately **connectivity-free**:
+category must exist (declared by the plugin's spec report), the declared
+version must match the `supportedVersions` list the agent itself reports,
+`capacity ≥ 1`, and the endpoint must pass the SSRF guard. The engine never
+probes the endpoint and never sees the credentials — only the agent, which
+runs next to the resource, can reach both. An unreachable instance is
+therefore not a registration error: it shows up as `healthy=false` once the
+agent's heartbeat reports start arriving (see below).
 
 `GET /api/categories` shows the pool state per category — how many instances
 are registered (`instanceCount`) and how many are currently healthy
 (`healthyCount`) — and `GET /api/categories/{category}/instances` lists the
-instances themselves (readable by any authenticated user).
+instances themselves (readable by any authenticated user; each entry carries
+its owning `agentId`).
 
-## Health probing
+## Health: reported by the agent, not probed by the engine { #health-probing }
 
-Every `kailash.pool.probe-interval` (default **10s**) the engine probes each
-registered instance with the category driver's own check (for MySQL, a real
-`SELECT 1`; the default is a TCP connect).
+Health has two layers:
 
-An instance is only flipped to DOWN after `kailash.pool.probe-failure-threshold`
-**consecutive** failed probes (default 3) — a single blip (one 503 from the
-management API, one GC pause) does not remove it from placement. The tolerance
-window is about (threshold − 1) × probe-interval (≈ 20s by default). Setting the
-threshold to `1` flips on the first failure.
+- **Instance health** — each agent probes its own instances locally on a
+  heartbeat interval (default 10s), running the category driver's own check
+  (for MySQL, a real `SELECT 1`; the default is a TCP connect), and reports
+  the per-instance results in the `agent.heartbeat` notify. The engine applies
+  **asymmetric debounce** to those reports: an instance is only marked DOWN after
+  `kailash.agent.heartbeat-unhealthy-strikes` (default 3) consecutive unhealthy
+  reports — a single probe blip no longer evicts it from placement (until then,
+  acquires reach it and get a real driver error instead of `503` "no healthy
+  instance"). Recovery is not debounced: the first healthy report flips it back
+  to UP and resets the counter. A DOWN instance is removed from placement
+  candidates but never deregistered — its existing slots are untouched.
+- **Agent liveness** — a separate agent *is* its WebSocket connection: a
+  disconnect immediately marks the agent DOWN and all its instances unhealthy
+  (with a stale marker), and the register that follows a reconnect restores
+  them. The embedded agent has no connection to lose; its health loop reports
+  measured values only.
 
-A DOWN instance:
-
-- is **removed from placement candidates** — no new slots land on it;
-- is **not** deregistered — its existing slots are untouched and the row stays,
-  because an instance blip is an operations event, not a reason to destroy
-  accounting;
-- flips back to UP **immediately** on the next successful probe, and the failure
-  counter resets (recovery is not debounced; only removal is).
-
-Only flips are logged (DOWN as WARN with the consecutive failure count, recovery
-as INFO); each failure below the threshold logs one INFO line so
-you can see an instance "wobbling", while a DOWN instance that keeps failing
-stays silent (no log spam). The first probe runs immediately at startup rather
-than after one interval.
-
-During the strike window (before the instance is removed) an acquire can still
-pick it and will see the driver-level real error (connection refused), not a
-`503`; once the instance is truly down and the probe flips it, acquire reports
-`503 SLOT-1010`.
+A DOWN instance's slots keep working until their own operations touch the
+resource; new acquires avoid it (`503 SLOT-1010` when no healthy candidate
+remains).
 
 ## Placement: where your slot lands
 
@@ -89,19 +103,20 @@ in the built-in `default` tenant) behave exactly as before.
 
 1. **Site sequence** — if the tenant's `sitePriority` is configured (ROOT-only
    `PUT /api/tenants`), each site forms a leg in order; unconfigured means "no
-   site dimension, whole pool is one leg".
+   site dimension, whole pool is one leg". Sites are declared per instance in
+   the owning agent's `agent.yml`.
 2. **Hard filters within a leg** — healthy, enabled, version match, spare
    capacity, a credential group pinned to its instance, snapshot routing
-   pinned to the owning side — a candidate must pass all of them.
+   pinned to the owning agent — a candidate must pass all of them.
 3. **Client affinity** — with a `clientId` on the request (see
    [Auth & Ownership](auth-ownership.md#the-clientid-placement-hint)), the
    instance that client last acquired on wins immediately if it is in the
    current leg's candidates.
 4. **Weighted score** — otherwise the engine picks the smallest
    `(activeSlots + queued operations + 1) / weight`, ties go to the
-   alphabetically first name. `weight` is declared by each agent for
-   relative comparison *within its own pool only* — set it from your own
-   load testing.
+   alphabetically first name. `weight` is declared per agent (one value for
+   all its instances) for relative comparison *within its own pool only* —
+   set it from your own load testing.
 5. **Next leg, then the provider pool** — when a leg's candidates are
    exhausted (all full / unhealthy / filtered) the engine moves to the next
    site; when every leg is exhausted, a tenant with
@@ -127,12 +142,14 @@ released.
 ## Multi-version routing
 
 Drivers that have a version concept declare the patterns they support — the
-MySQL driver declares `8.*` and `9.*` — and each registered instance carries
-its concrete version. The bundled stack registers two MySQL instances,
+MySQL driver declares `8.*` and `9.*` — and each agent reports its local
+driver's list with every instance it registers; the engine stores it per
+instance (`supported_versions`) and aggregates it into the category's
+`supportedVersions`. The bundled stack declares two MySQL instances,
 `mysql-8` and `mysql-9`, so `version: "8.4"` in your spec routes only to
 `mysql-8` and `version: "9.1"` only to `mysql-9`; omitting `version` lets
 placement choose among all healthy instances of that category. A version
-string the driver does not support is rejected at acquire with
+string outside the declared list is rejected at acquire with
 `400 SLOT-1011`.
 
 ## What's next

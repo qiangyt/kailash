@@ -7,6 +7,7 @@ package com.wxcount.kailash.plugin.hatchet;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 
+/** Hatchet plugin DTO registration (no seed - seedSpecType() uses the interface default null). */
 public class HatchetSpecModule implements SpecModule {
   @Override
   public Class<? extends SlotSpec> slotSpecType() {

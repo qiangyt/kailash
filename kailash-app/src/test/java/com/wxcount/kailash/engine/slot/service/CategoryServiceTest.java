@@ -6,12 +6,9 @@ package com.wxcount.kailash.engine.slot.service;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.wxcount.common.exception.NotFoundException;
-import com.wxcount.kailash.engine.config.PluginManifestReader;
-import com.wxcount.kailash.engine.config.SlotDriverRegistry;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.SlotRepository;
-import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.dto.CategoryInfo;
 import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
@@ -28,7 +25,6 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class CategoryServiceTest {
@@ -64,7 +60,6 @@ class CategoryServiceTest {
   }
 
   private SpecModuleRegistry specModules;
-  private SlotDriverRegistry drivers;
   private CategoryEnablement enablement;
   private InstanceService instanceService;
   private SlotRepository slotRepository;
@@ -73,49 +68,27 @@ class CategoryServiceTest {
   @BeforeEach
   void setUp() {
     specModules = mock(SpecModuleRegistry.class);
-    drivers = mock(SlotDriverRegistry.class);
     enablement = mock(CategoryEnablement.class);
     instanceService = mock(InstanceService.class);
     slotRepository = mock(SlotRepository.class);
-    service =
-        new CategoryService(specModules, drivers, enablement, instanceService, slotRepository);
+    service = new CategoryService(specModules, instanceService, enablement, slotRepository);
   }
 
   @Test
   @DisplayName(
-      "listCategories: driver present -> merges counts (instance/healthy) + capacity (totalCapacity/totalUsed)")
+      "listCategories: registered instances -> merges counts (instance/healthy) + capacity (totalCapacity/totalUsed)")
   void listCategories_mergesDriverEnablementAndCapacity() {
-    SlotDriver driver = mock(SlotDriver.class);
-    when(driver.supportedVersions()).thenReturn(List.of("18"));
     when(specModules.data()).thenReturn(List.of(new FakeSpecModule()));
-    when(drivers.tryGet("fake-cat")).thenReturn(Optional.of(driver));
+    when(instanceService.supportedVersionsOf("fake-cat")).thenReturn(Optional.of(List.of("18")));
     when(enablement.isEnabled("fake-cat")).thenReturn(true);
 
     when(instanceService.list("fake-cat", null))
         .thenReturn(
             List.of(
                 new InstanceDescriptor(
-                    "pg-1",
-                    "fake-cat",
-                    "18",
-                    "http://fake-cat:5432",
-                    null,
-                    false,
-                    1L,
-                    4,
-                    "LOCAL",
-                    null),
+                    "pg-1", "fake-cat", "18", "http://fake-cat:5432", null, false, 1L, 4, null),
                 new InstanceDescriptor(
-                    "pg-2",
-                    "fake-cat",
-                    "18",
-                    "http://fake-cat:5432",
-                    null,
-                    true,
-                    2L,
-                    2,
-                    "LOCAL",
-                    null)));
+                    "pg-2", "fake-cat", "18", "http://fake-cat:5432", null, true, 2L, 2, null)));
     when(slotRepository.countByCategory("fake-cat")).thenReturn(3L);
 
     List<CategoryInfo> out = service.listCategories(null);
@@ -128,8 +101,7 @@ class CategoryServiceTest {
     assertThat(info.specType()).isEqualTo(FakeSpec.class.getName());
     assertThat(info.supportedVersions()).containsExactly("18");
 
-    assertThat(info.sdkVersion())
-        .isEqualTo(PluginManifestReader.sdkVersionOf(SlotDriver.class).orElse(null));
+    assertThat(info.sdkVersion()).isNull();
     assertThat(info.enabled()).isTrue();
     assertThat(info.instanceCount()).isEqualTo(2);
     assertThat(info.healthyCount()).isEqualTo(1);
@@ -141,10 +113,8 @@ class CategoryServiceTest {
   @DisplayName(
       "listCategories: tenantFilter passed through to instance listing (per-requester counts scope)")
   void listCategories_passesTenantFilter() {
-    SlotDriver driver = mock(SlotDriver.class);
-    when(driver.supportedVersions()).thenReturn(List.of("18"));
     when(specModules.data()).thenReturn(List.of(new FakeSpecModule()));
-    when(drivers.tryGet("fake-cat")).thenReturn(Optional.of(driver));
+    when(instanceService.supportedVersionsOf("fake-cat")).thenReturn(Optional.of(List.of("18")));
     when(enablement.isEnabled("fake-cat")).thenReturn(true);
     when(instanceService.list("fake-cat", "tenant-a")).thenReturn(List.of());
     when(slotRepository.countByCategory("fake-cat")).thenReturn(0L);
@@ -159,10 +129,11 @@ class CategoryServiceTest {
 
   @Test
   @DisplayName(
-      "listCategories: driver missing (incomplete deployment) -> degrade to empty supportedVersions + null sdkVersion, no throw")
-  void listCategories_driverMissing_degrades() {
+      "listCategories: no registered instance -> empty supportedVersions + zero instance counts, no throw")
+  void listCategories_noRegisteredInstance_degrades() {
     when(specModules.data()).thenReturn(List.of(new FakeSpecModule()));
-    when(drivers.tryGet("fake-cat")).thenReturn(Optional.empty());
+    when(instanceService.supportedVersionsOf("fake-cat")).thenReturn(Optional.empty());
+    when(instanceService.list("fake-cat", null)).thenReturn(List.of());
     when(enablement.isEnabled("fake-cat")).thenReturn(false);
     when(slotRepository.countByCategory("fake-cat")).thenReturn(0L);
 
@@ -178,8 +149,6 @@ class CategoryServiceTest {
     assertThat(info.healthyCount()).isZero();
     assertThat(info.totalCapacity()).isZero();
     assertThat(info.totalUsed()).isZero();
-
-    verifyNoInteractions(instanceService);
   }
 
   @Test

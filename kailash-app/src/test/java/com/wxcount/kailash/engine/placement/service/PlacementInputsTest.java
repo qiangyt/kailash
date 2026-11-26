@@ -72,7 +72,7 @@ class PlacementInputsTest {
     when(agentRepository.findAll())
         .thenReturn(List.of(agent("agent-a", "TENANT", 3.0), agent("agent-p", "PROVIDER", 0.5)));
     when(operationRepository.countByAgentIdAndStatusIn(
-            "agent-a", Set.of(OperationStatus.PENDING, OperationStatus.DISPATCHED)))
+            "agent-a", Set.of(OperationStatus.SENT, OperationStatus.DISCONNECTED)))
         .thenReturn(4L);
     when(slotRepository.countByInstanceName(CATEGORY, "inst-a")).thenReturn(6L);
     when(slotRepository.countByTenantIdAndProvider(TENANT, true)).thenReturn(1L);
@@ -231,5 +231,27 @@ class PlacementInputsTest {
     entity.setInstanceName(instanceName);
     entity.setUpdatedAt(java.time.Instant.now());
     return entity;
+  }
+
+  @Test
+  void providerPoolMemberNames_nullAgentIdAndMetaLookup() {
+    AgentEntity provider = new AgentEntity();
+    provider.setAgentId("provider-a");
+    provider.setPool("PROVIDER");
+    when(agentRepository.findAll()).thenReturn(java.util.List.of(provider));
+
+    InstanceEntity providerInstance = new InstanceEntity();
+    providerInstance.setName("pg-provider");
+    providerInstance.setAgentId("provider-a");
+    InstanceEntity nullAgentInstance = new InstanceEntity();
+    nullAgentInstance.setName("pg-null-agent");
+    InstanceEntity unknownAgentInstance = new InstanceEntity();
+    unknownAgentInstance.setName("pg-unknown-agent");
+    unknownAgentInstance.setAgentId("ghost-agent");
+
+    assertThat(
+            inputs.providerPoolMemberNames(
+                java.util.List.of(providerInstance, nullAgentInstance, unknownAgentInstance)))
+        .containsExactly("pg-provider");
   }
 }

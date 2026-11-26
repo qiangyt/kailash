@@ -15,6 +15,7 @@ import com.nimbusds.jose.jwk.gen.OctetKeyPairGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpServer;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.UnauthorizedException;
 import com.wxcount.kailash.engine.auth.AuthProperties;
 import java.net.InetSocketAddress;
@@ -182,13 +183,13 @@ class JwksVerifierTest {
 
   @Test
   @DisplayName(
-      "invalid jwks-url URL -> construction throws ISE (startup-time fail-fast with the config key name)")
+      "invalid jwks-url URL -> construction throws IEE (startup-time fail-fast with the config key name)")
   void invalidJwksUrl_failsFastAtConstruction() {
     AuthProperties props = new AuthProperties();
     props.getExternal().setIssuer(ISSUER);
     props.getExternal().setJwksUrl("not a url ://");
-    IllegalStateException e =
-        assertThrows(IllegalStateException.class, () -> new JwksVerifier(props));
+    InternalErrorException e =
+        assertThrows(InternalErrorException.class, () -> new JwksVerifier(props));
     assertTrue(
         e.getMessage().contains("kailash.auth.external.jwks-url"),
         "error must contain the config key name: " + e.getMessage());

@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.plugin.hatchet.driver;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.zaxxer.hikari.HikariConfig;
@@ -54,7 +56,8 @@ public final class HatchetSchedulerPartitionAssigner implements AutoCloseable {
     String username = attrs.get(ATTR_META_PG_USERNAME);
     String password = attrs.get(ATTR_META_PG_PASSWORD);
     if (jdbcUrl == null || username == null || password == null) {
-      throw new IllegalStateException(
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT,
           "hatchet instance attributes require the full "
               + ATTR_META_PG_JDBC_URL
               + "/"

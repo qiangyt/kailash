@@ -11,13 +11,15 @@ to the kailash core. This page covers the deliverables and module layout; the
 [Packaging & Loading](packaging-loading.md) covers how the jars reach a running
 server.
 
-A kailash plugin is an **in-process jar plugin** — third-party plugin jars are
-mounted into the container's `/plugins` directory (the nine first-party plugins
-are built into the image at `/plugins-builtin`), and both directories are loaded
-onto the same classpath by the Spring Boot `PropertiesLauncher`
-(`LOADER_PATH=/plugins-builtin,/plugins`, built-ins first). Adding a category
-means adding one pair of jars — the engine discovers everything through two
-standard registration files, so **the kailash core (engine/app) never changes**.
+A kailash plugin is an **in-process jar plugin** — plugin jars are mounted into
+the agent's `/plugins` directory (the nine first-party plugins ship inside the
+`kailash-agent` image), and the directory is loaded onto the agent's classpath
+by the Spring Boot `PropertiesLauncher` (`LOADER_PATH=/plugins`). Adding a
+category means adding one pair of jars — the agent discovers everything through
+two standard registration files, so **the kailash core (engine/app) never
+changes**. The engine image itself is **driver-free** (agent-only topology,
+C2 Task 6a): it keeps only the sdk contracts (spec deserialization + category
+metadata) and routes every slot operation to an agent.
 
 !!! note "Authoritative references"
 
@@ -65,31 +67,34 @@ name-string guard at compile time and `test` scope in practice (see
 
 Drop both jars into `/plugins` and they are loaded — nothing else ships in a
 plugin jar. Drivers never start or manage containers: infrastructure instances
-are registered by the deployment side and resolved by name at runtime
+are declared by the deployment side (the owning agent's `agent.yml`) and
+resolved by name at runtime
 ([Instances & Placement](../concepts/instances-placement.md)).
 
 ## Why zero core diff works
 
-The engine finds your plugin through exactly two channels, both standard Java /
-Spring discovery mechanisms — no engine code knows any plugin by name:
+Discovery runs through exactly two channels, both standard Java /
+Spring mechanisms — no core code knows any plugin by name:
 
 1. **`SpecModule` report** — discovered via `java.util.ServiceLoader` from the
-   `META-INF/services/...` file in the sdk jar. This registers your spec classes
-   with the JSON mapper and feeds the startup contract reconciliation.
+   `META-INF/services/...` file in the sdk jar. The **engine** reads it (spec
+   deserialization, category existence, field introspection) — that is how a
+   category stays visible to the control plane even though the engine image
+   carries no drivers.
 2. **Driver bean** — wired via Spring Boot auto-configuration from the
-   `AutoConfiguration.imports` file in the driver jar. The engine's collector
-   injects `List<SlotDriver>` and gathers every driver bean on the classpath.
+   `AutoConfiguration.imports` file in the driver jar. The **agent's** registry
+   injects `List<SlotDriver>` and gathers every driver bean on its classpath.
 
-Everything else — version governance, duplicate detection, contract checks — is
-reconciliation the engine runs against whatever it discovered
+Everything else — duplicate detection, consistency checks — is
+reconciliation each host runs against whatever it discovered
 ([startup reconciliation](packaging-loading.md#startup-reconciliation)). If both
-files are present and consistent, the plugin loads; if not, the server refuses
+files are present and consistent, the plugin loads; if not, the process refuses
 to start instead of degrading silently.
 
-For first-party plugins the same pair of jars is collected into the image at
-build time (`/plugins-builtin`), so the bundled stack needs
-no runtime mount. Third parties use the `/plugins` mount — both directories sit
-on one classpath and are indistinguishable to the engine.
+For first-party plugins the same pair of jars ships inside the `kailash-agent`
+image at build time, so the bundled stack needs no runtime mount. Third parties
+use the `/plugins` mount on the agent — everything sits on one classpath and is
+indistinguishable to the agent's driver registry.
 
 ## Package and naming conventions
 
@@ -107,11 +112,13 @@ Follow the first-party layout so readers can navigate any plugin the same way:
 
 ## Reference implementations
 
-- **`kailash-plugin-demo`** — instanceless minimal template: in-memory state
-  machine, zero containers, `requiresInstances()` overridden to `false`,
-  endpoint self-written. The best starting point for a new plugin; also doubles
-  as the engine's zero-container lifecycle regression target
-  ([Demo](../categories/demo.md)).
+- **`kailash-plugin-demo`** — minimal template: in-memory state machine, zero
+  containers, endpoint self-written. The driver keeps an instanceless shape
+  behind its `kailash.plugin.demo.instance-mode` switch (default off), but
+  under the agent-only topology the engine always places acquires on a
+  registered instance — deployments run it in instance mode and declare one
+  demo instance in the agent's `agent.yml` (the reference stack declares
+  `demo-1`; [Demo](../categories/demo.md)).
 - **`kailash-plugin-pg` / `kailash-plugin-es`** — full instance-pool pattern:
   `InstanceHandle`-keyed client caching, credential groups, permission-scoped
   isolation, `supportedVersions()` and protocol-level health probes

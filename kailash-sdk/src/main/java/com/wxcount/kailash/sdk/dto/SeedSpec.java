@@ -6,10 +6,55 @@ package com.wxcount.kailash.sdk.dto;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
+/**
+ * slot initialization seed (oneOf, dispatched by the {@code category} discriminator field).
+ *
+ * <p>Polymorphic serialization uses Jackson {@link JsonTypeInfo}: on serialization the {@code
+ * category} discriminator field is written (value taken from the subclass's {@code @JsonTypeName});
+ * on deserialization the {@code category} value dispatches to the concrete subclass. To add a new
+ * infra type, provide the DTO (annotated {@code @JsonTypeName}) plus the SpecModule registration in
+ * the plugin module.
+ *
+ * <p>Note: the annotation comes from the {@code com.fasterxml.jackson.annotation} package (Jackson
+ * 3 only moved the databind package name to {@code tools.jackson}; the annotations jar is still
+ * com.fasterxml), consistent with {@link SlotSpec}.
+ *
+ * <p>The {@code category} values of SeedSpec correspond to those of {@link SlotSpec}; the existing
+ * seven: {@code "elasticsearch"} / {@code "postgresql"} / {@code "redis"} / {@code "mysql"} /
+ * {@code "minio"} / {@code "demo"} / {@code "rabbitmq"}. Nested in the spec field of {@link
+ * com.wxcount.kailash.sdk.dto.ProvisionRequest}.
+ *
+ * @author kailash-sdk
+ * @since 1.0
+ */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "category")
 public abstract class SeedSpec {
-
+  /**
+   * discriminator field: the category the seed corresponds to ("elasticsearch" / "postgresql"
+   * etc.).
+   *
+   * @return the resource category string (same value space as {@link SlotSpec#category()})
+   */
   public abstract String category();
 
+  /**
+   * whether the seed content is empty — the criterion the engine applies on the acquire path: true
+   * (or the seed itself is null) = {@code driver.provision} is not called and the slot's final
+   * state stays ALLOCATED; false = after building the shell {@code driver.provision} is called to
+   * fill data, final state PROVISIONED.
+   *
+   * <p><b>Implementation contract</b>: false must mean "there really is data to fill" — return true
+   * when the payload is null or an empty collection. Plugin constructors already normalize null
+   * inputs to empty collections (e.g. pg/mysql {@code seedSql == null || seedSql.isEmpty()}), so
+   * this method never throws NPE.
+   *
+   * <p><b>The standalone provision endpoint path does not read this method</b>: when the provision
+   * endpoint is called on an ALLOCATED slot, the engine performs no isEmpty interception — an empty
+   * seed still completes the ALLOCATED → PROVISIONED transition, and a driver receiving an empty
+   * seed no-ops per the SPI contract. Two-phase scenarios rely on this to advance a "shell with
+   * nothing to fill" to PROVISIONED delivery.
+   *
+   * @return true means there is no seed content to fill
+   */
   public abstract boolean isEmpty();
 }

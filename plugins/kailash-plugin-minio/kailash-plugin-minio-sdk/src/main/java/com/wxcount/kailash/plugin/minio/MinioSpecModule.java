@@ -10,6 +10,7 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 
+/** DTO registration for the MinIO plugin. */
 public class MinioSpecModule implements SpecModule {
   @Override
   public Class<? extends SlotSpec> slotSpecType() {
@@ -19,6 +20,11 @@ public class MinioSpecModule implements SpecModule {
   @Override
   public Class<? extends SeedSpec> seedSpecType() {
     return MinioSeedSpec.class;
+  }
+
+  @Override
+  public Class<? extends SeedPayload> payloadType() {
+    return MinioSeedPayload.class;
   }
 
   @Override

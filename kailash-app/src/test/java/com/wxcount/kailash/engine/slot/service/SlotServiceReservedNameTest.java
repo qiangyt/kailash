@@ -8,13 +8,13 @@ import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
-import com.wxcount.kailash.engine.config.SlotDriverRegistry;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
-import com.wxcount.kailash.engine.slot.InstancePoolProperties;
+import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
+import com.wxcount.kailash.engine.slot.SnapshotStoreProviders;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.InstanceEntity;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
@@ -26,8 +26,8 @@ import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.dto.AcquireRequest;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
-import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,33 +52,29 @@ class SlotServiceReservedNameTest {
   @BeforeEach
   void setUp() {
     AuthContext.set("7", "it-runner", UserRole.USER);
-    SlotDriverRegistry registry = mock(SlotDriverRegistry.class);
     slotStore = LoopbackRepositories.slotRepository();
     instanceStore = LoopbackRepositories.instanceRepository();
     driver = mock(SlotDriver.class);
     when(driver.categoryId()).thenReturn(CATEGORY);
     when(driver.requiresInstances()).thenReturn(true);
-    when(registry.get(CATEGORY)).thenReturn(driver);
     CategoryEnablement enablement =
         new CategoryEnablement(
             new MockEnvironment().withProperty("kailash.plugin." + CATEGORY + ".enabled", "true"),
             LoopbackRepositories.categoryEnablementRepository());
     service =
         new SlotService(
-            registry,
-            new SpecModuleRegistry(),
+            new SpecModuleRegistry(List.of(new EngineTestSpecModule())),
             slotStore,
             LoopbackRepositories.snapshotRepository(),
-            mock(SnapshotStore.class),
+            SnapshotStoreProviders.empty(),
             enablement,
             new SlotTimeoutProperties(),
             new InstanceService(
                 instanceStore,
-                registry,
+                new SpecModuleRegistry(List.of(new EngineTestSpecModule())),
                 slotStore,
                 new InMemoryCredentialGroupStore(),
                 enablement,
-                new InstancePoolProperties(),
                 StubPlacementInputs.over(slotStore)),
             instanceStore,
             new MockEnvironment(),
@@ -86,7 +82,8 @@ class SlotServiceReservedNameTest {
             mock(AgentOperationService.class),
             noRelay(),
             mock(SnapshotQuotaGuard.class),
-            StubPlacementInputs.affinityService());
+            StubPlacementInputs.affinityService(),
+            slot -> driver);
   }
 
   @AfterEach
@@ -162,14 +159,17 @@ class SlotServiceReservedNameTest {
 
   @Test
   void acquire_instancelessSkipsCheck1() {
-    when(driver.requiresInstances()).thenReturn(false);
-    assertThatCode(
+    assertThatThrownBy(
             () ->
                 service.assembleAndPersistAllocating(
                     new AcquireRequest(spec(new SlotCredentials("postgres", "pw123456", null))),
                     OWNER_ID,
                     null,
                     PlacementIdentity.PLATFORM))
-        .doesNotThrowAnyException();
+        .isInstanceOfSatisfying(
+            com.wxcount.common.exception.ServiceUnavailableException.class,
+            e ->
+                org.assertj.core.api.Assertions.assertThat(e.getMessage())
+                    .doesNotContain("reserved"));
   }
 }

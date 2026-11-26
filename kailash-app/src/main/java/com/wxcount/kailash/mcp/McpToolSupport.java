@@ -4,8 +4,10 @@
  */
 package com.wxcount.kailash.mcp;
 
+import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.BaseException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.UnauthorizedException;
 import com.wxcount.framework.web.ValidationErrorCode;
 import com.wxcount.kailash.sdk.auth.AuthContext;
@@ -86,7 +88,8 @@ public final class McpToolSupport {
           .isError(false)
           .build();
     } catch (Exception e) {
-      throw new IllegalStateException("[kailash-mcp] serialize tool result failed", e);
+      throw new InternalErrorException(
+          SystemErrorCode.JSON_SERIALIZE_ERROR, "[kailash-mcp] serialize tool result failed", e);
     }
   }
 

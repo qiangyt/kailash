@@ -7,13 +7,15 @@ import (
 )
 
 type SeedSpec struct {
-	DemoSeedSpec     *DemoSeedSpec
-	EsSeedSpec       *EsSeedSpec
-	MinioSeedSpec    *MinioSeedSpec
-	MysqlSeedSpec    *MysqlSeedSpec
-	PgSeedSpec       *PgSeedSpec
-	RabbitmqSeedSpec *RabbitmqSeedSpec
-	RedisSeedSpec    *RedisSeedSpec
+	DemoSeedSpec        *DemoSeedSpec
+	EsSeedSpec          *EsSeedSpec
+	MinioSeedSpec       *MinioSeedSpec
+	MysqlSeedSpec       *MysqlSeedSpec
+	PgSeedSpec          *PgSeedSpec
+	RabbitmqSeedSpec    *RabbitmqSeedSpec
+	RedisNsSeedSpec     *RedisNsSeedSpec
+	RedisPinnedSeedSpec *RedisPinnedSeedSpec
+	RedisSeedSpec       *RedisSeedSpec
 }
 
 func DemoSeedSpecAsSeedSpec(v *DemoSeedSpec) SeedSpec {
@@ -49,6 +51,18 @@ func PgSeedSpecAsSeedSpec(v *PgSeedSpec) SeedSpec {
 func RabbitmqSeedSpecAsSeedSpec(v *RabbitmqSeedSpec) SeedSpec {
 	return SeedSpec{
 		RabbitmqSeedSpec: v,
+	}
+}
+
+func RedisNsSeedSpecAsSeedSpec(v *RedisNsSeedSpec) SeedSpec {
+	return SeedSpec{
+		RedisNsSeedSpec: v,
+	}
+}
+
+func RedisPinnedSeedSpecAsSeedSpec(v *RedisPinnedSeedSpec) SeedSpec {
+	return SeedSpec{
+		RedisPinnedSeedSpec: v,
 	}
 }
 
@@ -158,6 +172,38 @@ func (dst *SeedSpec) UnmarshalJSON(data []byte) error {
 		dst.RabbitmqSeedSpec = nil
 	}
 
+	err = newStrictDecoder(data).Decode(&dst.RedisNsSeedSpec)
+	if err == nil {
+		jsonRedisNsSeedSpec, _ := json.Marshal(dst.RedisNsSeedSpec)
+		if string(jsonRedisNsSeedSpec) == "{}" {
+			dst.RedisNsSeedSpec = nil
+		} else {
+			if err = validator.Validate(dst.RedisNsSeedSpec); err != nil {
+				dst.RedisNsSeedSpec = nil
+			} else {
+				match++
+			}
+		}
+	} else {
+		dst.RedisNsSeedSpec = nil
+	}
+
+	err = newStrictDecoder(data).Decode(&dst.RedisPinnedSeedSpec)
+	if err == nil {
+		jsonRedisPinnedSeedSpec, _ := json.Marshal(dst.RedisPinnedSeedSpec)
+		if string(jsonRedisPinnedSeedSpec) == "{}" {
+			dst.RedisPinnedSeedSpec = nil
+		} else {
+			if err = validator.Validate(dst.RedisPinnedSeedSpec); err != nil {
+				dst.RedisPinnedSeedSpec = nil
+			} else {
+				match++
+			}
+		}
+	} else {
+		dst.RedisPinnedSeedSpec = nil
+	}
+
 	err = newStrictDecoder(data).Decode(&dst.RedisSeedSpec)
 	if err == nil {
 		jsonRedisSeedSpec, _ := json.Marshal(dst.RedisSeedSpec)
@@ -182,6 +228,8 @@ func (dst *SeedSpec) UnmarshalJSON(data []byte) error {
 		dst.MysqlSeedSpec = nil
 		dst.PgSeedSpec = nil
 		dst.RabbitmqSeedSpec = nil
+		dst.RedisNsSeedSpec = nil
+		dst.RedisPinnedSeedSpec = nil
 		dst.RedisSeedSpec = nil
 
 		return fmt.Errorf("data matches more than one schema in oneOf(SeedSpec)")
@@ -215,6 +263,14 @@ func (src SeedSpec) MarshalJSON() ([]byte, error) {
 
 	if src.RabbitmqSeedSpec != nil {
 		return json.Marshal(&src.RabbitmqSeedSpec)
+	}
+
+	if src.RedisNsSeedSpec != nil {
+		return json.Marshal(&src.RedisNsSeedSpec)
+	}
+
+	if src.RedisPinnedSeedSpec != nil {
+		return json.Marshal(&src.RedisPinnedSeedSpec)
 	}
 
 	if src.RedisSeedSpec != nil {
@@ -252,6 +308,14 @@ func (obj *SeedSpec) GetActualInstance() interface{} {
 		return obj.RabbitmqSeedSpec
 	}
 
+	if obj.RedisNsSeedSpec != nil {
+		return obj.RedisNsSeedSpec
+	}
+
+	if obj.RedisPinnedSeedSpec != nil {
+		return obj.RedisPinnedSeedSpec
+	}
+
 	if obj.RedisSeedSpec != nil {
 		return obj.RedisSeedSpec
 	}
@@ -282,6 +346,14 @@ func (obj SeedSpec) GetActualInstanceValue() interface{} {
 
 	if obj.RabbitmqSeedSpec != nil {
 		return *obj.RabbitmqSeedSpec
+	}
+
+	if obj.RedisNsSeedSpec != nil {
+		return *obj.RedisNsSeedSpec
+	}
+
+	if obj.RedisPinnedSeedSpec != nil {
+		return *obj.RedisPinnedSeedSpec
 	}
 
 	if obj.RedisSeedSpec != nil {

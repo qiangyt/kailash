@@ -19,8 +19,6 @@ pub struct InstanceDescriptor {
     pub management_url: Option<String>,
     #[serde(rename = "name", skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    #[serde(rename = "origin", skip_serializing_if = "Option::is_none")]
-    pub origin: Option<String>,
     #[serde(rename = "site", skip_serializing_if = "Option::is_none")]
     pub site: Option<String>,
     #[serde(rename = "tenantId", skip_serializing_if = "Option::is_none")]
@@ -40,7 +38,6 @@ impl InstanceDescriptor {
             healthy: None,
             management_url: None,
             name: None,
-            origin: None,
             site: None,
             tenant_id: None,
             version: None,

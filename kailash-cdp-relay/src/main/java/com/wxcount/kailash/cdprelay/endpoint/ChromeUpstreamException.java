@@ -4,13 +4,22 @@
  */
 package com.wxcount.kailash.cdprelay.endpoint;
 
-final class ChromeUpstreamException extends RuntimeException {
+import com.wxcount.common.error.ErrorCode;
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BaseException;
+
+final class ChromeUpstreamException extends BaseException {
 
   private final String detail;
 
   ChromeUpstreamException(String message, String detail, Throwable cause) {
-    super(message, cause);
+    super(SystemErrorCode.IO_ERROR, message, cause);
     this.detail = detail;
+  }
+
+  @Override
+  protected void validateHttpStatus(ErrorCode errorCode) {
+
   }
 
   String detail() {

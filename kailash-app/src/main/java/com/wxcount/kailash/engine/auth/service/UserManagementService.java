@@ -4,11 +4,14 @@
  */
 package com.wxcount.kailash.engine.auth.service;
 
+import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.ConflictException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.common.misc.NanoIdGenerator;
+import com.wxcount.kailash.engine.agent.websocket.AgentConnectionRegistry;
 import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory;
 import com.wxcount.kailash.engine.auth.repository.UserEntity;
 import com.wxcount.kailash.engine.auth.repository.UserRepository;
@@ -22,6 +25,7 @@ import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -37,6 +41,7 @@ public class UserManagementService {
   private final AuthTokenService authTokenService;
   private final ObjectProvider<RemoteUserDirectory> remoteUserDirectory;
   private final TenantRegistryService tenantRegistry;
+  private final ObjectProvider<AgentConnectionRegistry> agentConnections;
   private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
   public UserManagementService(
@@ -45,13 +50,19 @@ public class UserManagementService {
       SnapshotRepository snapshotRepository,
       AuthTokenService authTokenService,
       ObjectProvider<RemoteUserDirectory> remoteUserDirectory,
-      TenantRegistryService tenantRegistry) {
+      TenantRegistryService tenantRegistry,
+      ObjectProvider<AgentConnectionRegistry> agentConnections) {
     this.userRepository = userRepository;
     this.slotRepository = slotRepository;
     this.snapshotRepository = snapshotRepository;
     this.authTokenService = authTokenService;
     this.remoteUserDirectory = remoteUserDirectory;
     this.tenantRegistry = tenantRegistry;
+    this.agentConnections = agentConnections;
+  }
+
+  private void disconnectAgentConnection(String username, String reason) {
+    agentConnections.getObject().disconnect(username, reason);
   }
 
   public UserEntity create(
@@ -171,7 +182,8 @@ public class UserManagementService {
     RemoteUserDirectory directory = remoteUserDirectory.getIfAvailable();
     if (directory == null) {
 
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "RemoteUserDirectory not wired (should be present when kailash.auth.mode=external) - listFromDirectory is only callable in external mode");
     }
     return directory
@@ -214,6 +226,7 @@ public class UserManagementService {
     }
     authTokenService.revokeAllForUser(userId);
     userRepository.deleteById(userId);
+    disconnectAgentConnection(user.getUsername(), "user deleted");
     log.info("[auth] user deleted: username={}, userId={}", user.getUsername(), userId);
   }
 
@@ -226,6 +239,7 @@ public class UserManagementService {
     user.setUpdatedAt(Instant.now());
     userRepository.save(user);
     authTokenService.revokeAllForUser(userId);
+    disconnectAgentConnection(user.getUsername(), "password changed by root");
     log.info("[auth] password changed by root: userId={}", userId);
   }
 
@@ -241,6 +255,7 @@ public class UserManagementService {
     user.setUpdatedAt(Instant.now());
     userRepository.save(user);
     authTokenService.revokeAllForUser(userId);
+    disconnectAgentConnection(user.getUsername(), "password changed by self");
     log.info("[auth] password changed by self: userId={}", userId);
   }
 
@@ -254,6 +269,10 @@ public class UserManagementService {
     return userRepository
         .findByUsername(username)
         .orElseThrow(() -> new NotFoundException(AuthErrorCode.USER_NOT_FOUND));
+  }
+
+  public Optional<UserEntity> findAccount(String username) {
+    return userRepository.findByUsername(username);
   }
 
   public UserEntity updateOwnProfile(String userId, String username, String nickName) {

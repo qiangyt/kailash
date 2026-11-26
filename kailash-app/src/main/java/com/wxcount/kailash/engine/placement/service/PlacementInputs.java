@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
 public class PlacementInputs {
 
   private static final Set<OperationStatus> QUEUED_STATUSES =
-      EnumSet.of(OperationStatus.PENDING, OperationStatus.DISPATCHED);
+      EnumSet.of(OperationStatus.SENT, OperationStatus.DISCONNECTED);
 
   private final TenantRegistryService tenantRegistry;
   private final AgentRepository agentRepository;

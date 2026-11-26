@@ -86,14 +86,16 @@ Enablement semantics and the stack's default state:
 `SLOT-1015` (`no_capacity`).
 
 **Why:** placement found no candidate. `SLOT-1010` means no healthy registered
-instance for the category (and version, when you requested one); `SLOT-1015`
+instance for the category (and version, when you requested one) — including
+the case of no declared instance at all; `SLOT-1015`
 means healthy instances exist but all are full. A common cause is an instance
-marked **DOWN**: a background probe runs every `kailash.pool.probe-interval`
-(default **10s**) and drops an instance from placement only after
-`kailash.pool.probe-failure-threshold` **consecutive** failures (default 3) — a
-single blip does not. A restarted or moved resource is DOWN once the probe has
-failed that many times in a row (≈ 30s by default), and recovery back into the
-pool is automatic (it flips back on the first successful probe).
+marked **DOWN**: health comes from the owning agent, which probes its own
+instances on every heartbeat interval (default **10s**) and reports the
+measured value — so a restarted or moved resource flips to `healthy: false` on
+the next report (≈ 10s), and recovery back into the
+pool is automatic (the next healthy report flips it back). If the whole agent
+is offline (its WebSocket is down), all its instances are marked DOWN until it
+reconnects and re-registers.
 
 **What to do:** look at the instances and their health:
 
@@ -102,11 +104,11 @@ curl -sS -u <user>:<password> http://<your-host>:18080/api/categories/redis/inst
 ```
 
 - Instance `healthy: false` → check that the resource is actually reachable at
-  its registered endpoint; it flips back to healthy on its own once the probe
-  succeeds. If its address or credentials changed permanently, re-register it
-  (PUT is an upsert).
+  its declared endpoint; it flips back to healthy on its own once the agent's
+  probe succeeds. If its address or credentials changed permanently, update
+  the agent's `agent.yml` and restart the agent (register is an upsert).
 - Healthy but at capacity → free slots (see [the next-but-one entry](#slots-left-over-after-a-crashed-or-killed-test-run))
-  or register more instances.
+  or declare more instances in the agent's inventory.
 
 Placement and health probing in depth:
 [Instances & Placement](concepts/instances-placement.md#health-probing).
@@ -135,6 +137,86 @@ curl -sS -u <user>:<password> -X DELETE \
 `forceDrop=true` deprovisions the underlying resource too, so nothing is left
 behind on the infrastructure side. To reconstruct what a slot went through,
 read its audit trail: `GET /api/slots/{slotId}/history`.
+
+## Release fails with 400 SLOT-1024 FORCE_DROP_REQUIRED
+
+**You see:** `DELETE /api/slots/{slotId}?forceDrop=false` answers `400` with
+code `SLOT-1024` (`kailash.slot.force_drop_required`), on a `redis-pinned` or
+`redis-ns` slot.
+
+**Why:** those two categories do not support row-only releases. Their data
+lives in a proxy route plus a scoped backend namespace; deleting the row
+without the teardown would leave data that no slot owns and no future
+acquire may assume, so the release is refused before anything changes — the
+slot, its route and its credentials are exactly as they were.
+
+**What to do:** release with `forceDrop=true` (or just omit the parameter —
+`true` is the default):
+
+```bash
+curl -sS -u <user>:<password> -X DELETE \
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+```
+
+If you wanted to keep the data, take a snapshot first — that is the
+supported way to carry state past a release. One caveat: by default a
+snapshot is deleted along with its slot on release (`autoDeleteOnRelease`
+defaults to `true`), so a snapshot you want to keep **past** the release
+must opt out explicitly at creation time:
+
+```bash
+curl -sS -u <user>:<password> -X POST \
+  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshots \
+  -H 'Content-Type: application/json' \
+  --data '{"autoDeleteOnRelease": false}'
+```
+
+Which categories restrict
+`forceDrop` is listed in the error-code table
+([API Reference](api-reference.md#error-codes)).
+
+## EVAL fails with `ERR lua script is not registered` (redis-pinned)
+
+**You see:** on a `redis-pinned` slot, `EVAL`/`EVALSHA` answers
+`ERR lua script is not registered`.
+
+**Why:** the pinned tier never rewrites keys, so the proxy cannot know
+whether a `KEYS[n]` in an arbitrary script names a key or a channel. Instead
+of guessing, it only runs scripts that structurally match a **registered
+rule** (AST match, never regex). Redisson's lock/unlock script families are
+pre-registered, so Redisson users see nothing; any other script is rejected
+until the kailash operator registers a rule for its exact structure.
+
+**What to do:** if you are on Redisson, check the version — the
+pre-registered lock/unlock rule families cover **Redisson 3.1.0 through
+3.52.0** (per-family ranges in the
+[category page](categories/redis-pinned.md#eval-is-registered-scripts-only));
+scripts from versions outside that range are rejected too. Otherwise either have
+the operator register the rule, or move the workload to `redis-ns` (scripts
+run there, with the key-name visibility boundary) or the direct `redis`
+category (no script restrictions, no server-enforced isolation). Details:
+[Redis (Pinned)](categories/redis-pinned.md#eval-is-registered-scripts-only).
+
+## What a Lua script on redis-ns can see
+
+**You see:** nothing — this entry is the honest boundary you should know
+before running scripts on a `redis-ns` slot.
+
+**Why:** the namespace tier rewrites every key your commands name, but a
+script runs inside Redis and Redis ACLs do not filter command *results*. So
+inside a script, `KEYS` / `SCAN` / `RANDOMKEY` / `DBSIZE` see the physical
+keyspace: another slot's key **names** and the whole keyspace's counts are
+enumerable. Everything else stays sealed — other slots' values (`GET`,
+`DUMP`), `SORT`-indirect keys, streams and channels are rejected by the
+backend ACL, and `PUBSUB` management queries (`CHANNELS`, `NUMSUB`,
+`SHARDCHANNELS`, `SHARDNUMSUB`, `NUMPAT`) are disabled outright, both as
+commands and inside Lua.
+
+**What to do:** treat key *names* as non-secret on this tier (values remain
+isolated). If even name visibility is unacceptable, use the
+[redis-pinned](categories/redis-pinned.md) tier, where scripts are
+restricted to registered rules instead. Full boundary:
+[Redis (Namespace)](categories/redis-ns.md#the-honest-boundary-what-scripts-can-still-see).
 
 ## Connection refused
 

@@ -58,7 +58,8 @@ class ContractClosureTest {
   @Test
   void shellRequest_carriesInstanceHandle_adminEntryOnlyHere() {
 
-    Set<String> allowed = Set.of("slotId", "resourceName", "slotUsername", "spec", "instance");
+    Set<String> allowed =
+        Set.of("slotId", "resourceName", "slotUsername", "spec", "instance", "consumerSpec");
     Set<String> actual =
         Arrays.stream(ShellRequest.class.getRecordComponents())
             .map(java.lang.reflect.RecordComponent::getName)

@@ -4,7 +4,7 @@ tags: [category]
 
 # MySQL
 
-`mysql` slot = 共享 MySQL 实例上的一个私有 database，配一个专属 user：acquire 先 DROP 再 CREATE 一个名为 `kg-<8hex>[-<后缀>]` 的库（其中 `<8hex>` 是 kailash 随机派生的 8 个十六进制字符），建好（或复用）slot 的 user，授它对这一个库的 `ALL`、除此之外零权限。招牌能力是**双版本路由**：8.4 和 9.x 两台实例并排注册，`version` 字段决定 slot 落在哪条线上。本页是该 category 的手册。
+`mysql` slot = 共享 MySQL 实例上的一个私有 database，配一个专属 user：acquire 先 DROP 再 CREATE 一个名为 `kg-<8hex>[-<后缀>]` 的库（其中 `<8hex>` 是 kailash 随机派生的 8 个十六进制字符），建好（或复用）slot 的 user，授它对这一个库的 `ALL`、除此之外零权限。招牌能力是**双版本路由**：8.4 和 9.x 两台实例并排申报，`version` 字段决定 slot 落在哪条线上。本页是该 category 的手册。
 
 ## spec 字段
 
@@ -90,7 +90,7 @@ curl -sS -u <user>:<password> -X DELETE \
 
 ## 注意事项 { #notes }
 
-- **双版本路由**的意义就在并排注册两台实例：`"version": "8.4"` 的 acquire 永远不会落到 9.x 实例上，反之亦然。传 `null` 则任意健康实例都可放置。路由细节见[实例池与放置](../concepts/instances-placement.zh.md)。
+- **双版本路由**的意义就在并排申报两台实例：`"version": "8.4"` 的 acquire 永远不会落到 9.x 实例上，反之亦然。传 `null` 则任意健康实例都可放置。路由细节见[实例池与放置](../concepts/instances-placement.zh.md)。
 - **组内的 `createSchemaPrivilege`**：user 是组共享的，组里任何一个 slot 请求该权限，等于给全组授（幂等 GRANT）；deprovision 时随 DROP USER 消失。通配前缀是**发起请求的 slot 自己**的 hex（`kg-<slot hex>%`），不是组的。
 - **release 连自建库一起清**：删掉 slot 自己的库之后，deprovision 还会清扫该 slot `kg-<hex>%` 前缀下的残留库——经 `createSchemaPrivilege` 自建的库不会泄漏。组的最后一个 slot 释放时连组 user 一起 DROP。
 - **快照**抓库的完整结构（`mysqldump --single-transaction`：表、视图、触发器、存储过程、事件——在线一致性读、不锁表）加全部行数据；模板分发时快照源库名在所有出现处全量改写——包括外键 REFERENCES 子句内层和视图/例程定义体，分发 slot 绝不会引用模板库。payload 上限 `kailash.plugin.mysql.snapshot-max-bytes`（缺省 512 MB）。见[快照](../concepts/snapshots.zh.md)。

@@ -10,9 +10,10 @@ Protocol — Chrome's remote-control API) and opens an
 `about:blank` page in it, so the context is ready the moment you connect. You
 never talk to the chrome instance directly — your client connects to a
 kailash **CDP relay**, which authenticates you and rewrites the traffic so only
-your context is reachable. The bundled Compose stack runs that relay as the
-standalone `kailash-cdp-relay` service by default; the embedded relay remains
-available for development and rollback. This page is the reference for the
+your context is reachable. The bundled Compose stack serves that relay from
+the data-plane agent (its embedded relay, host port `18082`); a standalone
+`kailash-cdp-relay` service is also available for deployments that want
+bridges to survive control-plane restarts. This page is the reference for the
 category.
 
 ## Spec fields
@@ -48,10 +49,13 @@ The acquire response carries:
 
 - `resourceName` — the browser contextId chrome assigned (a 32-hex-character
   string).
-- `endpoint` — an `http(s)` URL on the **standalone CDP relay**, e.g.
-  `http://<your-host>:18081/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp`. This
-  points at the relay, not at chrome's own port. A deployment rolled back to
-  the embedded relay uses the control-plane address on port 18080 instead.
+- `endpoint` — an `http(s)` URL on the **CDP relay that serves the slot**,
+  e.g. `http://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp`.
+  This points at the relay, not at chrome's own port. The base is agent-side
+  configuration (`KAILASH_AGENT_PUBLIC_BASE_URL`, default
+  `http://127.0.0.1:18082` in the reference stack; the chrome instance's
+  `public_base_url` attribute overrides it per instance) — set it to the
+  host-and-port your consumers actually dial.
 - `credentials` — `null`. CDP has no credential semantics; authentication
   happens at the relay with your kailash account instead (see below).
 - `status`, `expiresAt` — the usual slot bookkeeping.
@@ -88,7 +92,7 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "chrome",
   "resourceName": "A1B2C3D4E5F60718293A4B5C6D7E8F90",
-  "endpoint": "http://<your-host>:18081/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp",
+  "endpoint": "http://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp",
   "credentials": null,
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -101,7 +105,7 @@ Use it with any CDP-capable client — Playwright, for example:
 import base64
 from playwright.sync_api import sync_playwright
 
-ws_url = "ws://<your-host>:18081/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"
+ws_url = "ws://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"
 auth = base64.b64encode(b"<user>:<password>").decode()
 
 with sync_playwright() as p:
@@ -152,5 +156,5 @@ curl -sS -u <user>:<password> -X DELETE \
   disabled fails with `400 SLOT-1008` (`CATEGORY_DISABLED`).
 - **Capacity**: the per-instance concurrent-context ceiling defaults to 50
   (driver guardrail `kailash.plugin.chrome.max-capacity`); the bundled stack
-  registers `chrome-1` with capacity 20. Chrome instances register without
-  admin credentials — the CDP discovery endpoint is anonymous.
+  declares `chrome-1` with capacity 20. Chrome instances are declared
+  without admin credentials — the CDP discovery endpoint is anonymous.

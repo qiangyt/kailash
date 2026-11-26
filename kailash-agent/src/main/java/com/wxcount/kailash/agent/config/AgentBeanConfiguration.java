@@ -4,13 +4,30 @@
  */
 package com.wxcount.kailash.agent.config;
 
-import com.wxcount.kailash.agent.execute.AgentDataplaneClient;
-import com.wxcount.kailash.agent.execute.AgentOperationExecutor;
+import com.wxcount.common.json.Jackson;
+import com.wxcount.ijsonrpc.JsonRpcClient;
+import com.wxcount.ijsonrpc.JsonRpcDispatcher;
+import com.wxcount.ijsonrpc.PingPolicy;
+import com.wxcount.ijsonrpc.ReconnectPolicy;
+import com.wxcount.kailash.agent.execute.AgentTokenClient;
+import com.wxcount.kailash.agentcore.kernel.AgentDriverRegistry;
+import com.wxcount.kailash.agentcore.kernel.AgentInstanceProperties;
+import com.wxcount.kailash.agentcore.kernel.AgentKernel;
+import com.wxcount.kailash.agentcore.kernel.AgentOperationExecutor;
+import com.wxcount.kailash.agentcore.kernel.AgentSnapshotReconciler;
+import com.wxcount.kailash.agentcore.kernel.AgentSpecModules;
+import com.wxcount.kailash.agentcore.kernel.AgentStripeExecutor;
+import com.wxcount.kailash.agentcore.kernel.FileSystemSnapshotStore;
+import com.wxcount.kailash.agentcore.kernel.LocalAgentInstanceCatalog;
 import com.wxcount.kailash.sdk.driver.SlotDriver;
+import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
@@ -37,6 +54,10 @@ public class AgentBeanConfiguration {
         if (seedType != null) {
           builder.registerSubtypes(seedType);
         }
+        Class<? extends SeedPayload> payloadType = module.payloadType();
+        if (payloadType != null) {
+          builder.registerSubtypes(payloadType);
+        }
       }
     };
   }
@@ -60,37 +81,75 @@ public class AgentBeanConfiguration {
   }
 
   @Bean
-  AgentDataplaneClient agentDataplaneClient(AgentInstanceProperties properties) {
-    return new AgentDataplaneClient(
-        properties.getControlPlaneUrl(),
-        properties.getUsername(),
-        properties.getPassword(),
-        properties.getControlPlaneTimeout());
+  AgentStripeExecutor agentStripeExecutor() {
+    return new AgentStripeExecutor();
   }
 
   @Bean
   AgentOperationExecutor agentOperationExecutor(
-      AgentDataplaneClient client,
       LocalAgentInstanceCatalog catalog,
-      AgentDriverRegistry registry,
+      AgentKernel kernel,
       AgentSpecModules specModules,
       SnapshotStore snapshotStore,
       ObjectMapper objectMapper,
-      AgentInstanceProperties properties) {
+      AgentStripeExecutor stripes) {
     return new AgentOperationExecutor(
-        client,
-        catalog,
-        registry,
-        specModules,
-        snapshotStore,
-        objectMapper,
-        properties.getPollWaitSeconds(),
-        duration -> {
-          try {
-            Thread.sleep(duration.toMillis());
-          } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-          }
+        catalog, kernel, specModules, snapshotStore, objectMapper, stripes);
+  }
+
+  @Bean
+  AgentSnapshotReconciler agentSnapshotReconciler(AgentInstanceProperties properties) {
+    return new AgentSnapshotReconciler(properties.getSnapshot().getDir());
+  }
+
+  @Bean
+  JsonRpcDispatcher agentRpcDispatcher(
+      AgentOperationExecutor executor,
+      AgentSnapshotReconciler reconciler,
+      AgentStripeExecutor stripes) {
+    JsonRpcDispatcher dispatcher = new JsonRpcDispatcher();
+    executor.registerSlotHandlers(dispatcher);
+    executor.registerReconcileHandler(dispatcher);
+    reconciler.registerHandler(dispatcher, executor::busy);
+    stripes.onIdle(() -> reconciler.reconcilePendingIfIdle(executor::busy));
+    return dispatcher;
+  }
+
+  @Bean(destroyMethod = "shutdown")
+  ExecutorService agentRpcDispatchExecutor(AgentInstanceProperties properties) {
+    AtomicInteger threadIndex = new AtomicInteger();
+    return Executors.newFixedThreadPool(
+        properties.getMaxConcurrentOps(),
+        r -> {
+          Thread t = new Thread(r, "agent-rpc-dispatch-" + threadIndex.incrementAndGet());
+          t.setDaemon(true);
+          return t;
         });
+  }
+
+  @Bean(destroyMethod = "shutdown")
+  JsonRpcClient agentJsonRpcClient(
+      JsonRpcDispatcher dispatcher,
+      ExecutorService agentRpcDispatchExecutor,
+      ObjectMapper objectMapper,
+      AgentInstanceProperties properties) {
+    return new JsonRpcClient(
+        new Jackson(objectMapper),
+        dispatcher,
+        agentRpcDispatchExecutor,
+        new ReconnectPolicy(
+            properties.getReconnectMinBackoff().toMillis(),
+            properties.getReconnectMaxBackoff().toMillis()),
+        new PingPolicy(
+            properties.getPingInterval().toMillis(), properties.getPongTimeout().toMillis()));
+  }
+
+  @Bean
+  AgentTokenClient agentTokenClient(AgentInstanceProperties properties) {
+    return new AgentTokenClient(
+        properties.getControlPlaneUrl(),
+        properties.getUsername(),
+        properties.getPassword(),
+        properties.getControlPlaneTimeout());
   }
 }

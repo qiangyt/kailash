@@ -22,7 +22,6 @@ from kailash_client.generated.models.exchange_decl import ExchangeDecl
 from kailash_client.generated.models.hatchet_slot_spec import HatchetSlotSpec
 from kailash_client.generated.models.health_probe import HealthProbe
 from kailash_client.generated.models.instance_descriptor import InstanceDescriptor
-from kailash_client.generated.models.instance_registration import InstanceRegistration
 from kailash_client.generated.models.json_node import JsonNode
 from kailash_client.generated.models.login_request import LoginRequest
 from kailash_client.generated.models.login_result import LoginResult
@@ -40,6 +39,10 @@ from kailash_client.generated.models.provision_request import ProvisionRequest
 from kailash_client.generated.models.queue_decl import QueueDecl
 from kailash_client.generated.models.rabbitmq_seed_spec import RabbitmqSeedSpec
 from kailash_client.generated.models.rabbitmq_slot_spec import RabbitmqSlotSpec
+from kailash_client.generated.models.redis_ns_seed_spec import RedisNsSeedSpec
+from kailash_client.generated.models.redis_ns_slot_spec import RedisNsSlotSpec
+from kailash_client.generated.models.redis_pinned_seed_spec import RedisPinnedSeedSpec
+from kailash_client.generated.models.redis_pinned_slot_spec import RedisPinnedSlotSpec
 from kailash_client.generated.models.redis_seed_spec import RedisSeedSpec
 from kailash_client.generated.models.redis_slot_spec import RedisSlotSpec
 from kailash_client.generated.models.seed_entry import SeedEntry
@@ -82,7 +85,6 @@ __all__ = [
     "HatchetSlotSpec",
     "HealthProbe",
     "InstanceDescriptor",
-    "InstanceRegistration",
     "JsonNode",
     "LoginRequest",
     "LoginResult",
@@ -100,6 +102,10 @@ __all__ = [
     "QueueDecl",
     "RabbitmqSeedSpec",
     "RabbitmqSlotSpec",
+    "RedisNsSeedSpec",
+    "RedisNsSlotSpec",
+    "RedisPinnedSeedSpec",
+    "RedisPinnedSlotSpec",
     "RedisSeedSpec",
     "RedisSlotSpec",
     "SeedEntry",

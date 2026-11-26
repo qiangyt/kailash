@@ -4,15 +4,16 @@
  */
 package com.wxcount.kailash.engine.config;
 
-import com.wxcount.kailash.engine.slot.InstancePoolProperties;
-import com.wxcount.kailash.engine.slot.facade.InstanceFacade;
-import com.wxcount.kailash.engine.slot.pool.InstanceCatalogAdapter;
-import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
-import com.wxcount.kailash.engine.slot.scheduler.InstanceHealthScheduler;
-import com.wxcount.kailash.sdk.driver.SlotDriver;
+import com.wxcount.kailash.agentcore.kernel.AgentKernel;
+import com.wxcount.kailash.engine.agent.dispatch.AgentSlotDriverResolver;
+import com.wxcount.kailash.engine.agent.dispatch.EmbeddedAgentProperties;
+import com.wxcount.kailash.engine.agent.service.AgentOperationService;
+import com.wxcount.kailash.engine.slot.pool.InstanceService;
+import com.wxcount.kailash.engine.slot.service.SlotDriverResolver;
+import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import java.util.Arrays;
-import java.util.List;
 import org.springframework.beans.factory.BeanFactoryUtils;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.context.annotation.Bean;
@@ -28,19 +29,20 @@ public class KailashEngineBeans {
   public static final String KAILASH_META_JSON_INITIALIZER_BEAN = "kailashMetaJsonInitializer";
 
   @Bean
-  SlotDriverRegistry slotDriverRegistry(List<SlotDriver> drivers) {
-    return new SlotDriverRegistry(drivers);
-  }
-
-  @Bean
-  InstanceCatalogAdapter instanceCatalogAdapter(InstanceRepository instanceRepository) {
-    return new InstanceCatalogAdapter(instanceRepository);
-  }
-
-  @Bean
-  InstanceHealthScheduler instanceHealthScheduler(
-      InstanceFacade instanceFacade, InstancePoolProperties properties) {
-    return new InstanceHealthScheduler(instanceFacade, properties);
+  SlotDriverResolver slotDriverResolver(
+      InstanceService instanceService,
+      AgentOperationService agentOperationService,
+      ObjectMapper objectMapper,
+      EmbeddedAgentProperties embeddedProperties,
+      ObjectProvider<AgentKernel> embeddedKernel,
+      ObjectProvider<InstanceCatalog> embeddedCatalog) {
+    return new AgentSlotDriverResolver(
+        instanceService,
+        agentOperationService,
+        objectMapper,
+        embeddedProperties,
+        embeddedKernel,
+        embeddedCatalog);
   }
 
   @Bean

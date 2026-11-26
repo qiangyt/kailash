@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.mcp;
 
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.UnauthorizedException;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.auth.AuthContext.CurrentUser;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -113,5 +115,15 @@ class McpToolSupportTest {
     assertThat(text)
         .isEqualTo("ERROR AUTH-1001 (kailash.auth.unauthenticated): kailash.auth.unauthenticated");
     assertThat(executed).isFalse();
+  }
+
+  @Test
+  void ok_serializerFailure_throwsInternalError() {
+    tools.jackson.databind.ObjectMapper failing = mock(tools.jackson.databind.ObjectMapper.class);
+    when(failing.writeValueAsString(any()))
+        .thenThrow(new IllegalStateException("serializer broken"));
+    assertThatThrownBy(() -> McpToolSupport.ok(failing, new Object()))
+        .isInstanceOf(InternalErrorException.class)
+        .hasMessage("[kailash-mcp] serialize tool result failed");
   }
 }

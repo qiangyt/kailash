@@ -12,6 +12,7 @@ import com.rabbitmq.http.client.domain.DestinationType;
 import com.rabbitmq.http.client.domain.ExchangeInfo;
 import com.rabbitmq.http.client.domain.QueueInfo;
 import com.rabbitmq.http.client.domain.UserPermissions;
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.plugin.rabbitmq.driver.RabbitmqAdmin;
 import com.wxcount.kailash.plugin.rabbitmq.driver.RabbitmqTopology;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
@@ -28,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -51,7 +53,7 @@ class RabbitmqAdminTest {
     InstanceHandle handle =
         new InstanceHandle("it", "rabbitmq", null, "amqp://ut:5672", null, ADMIN, Map.of());
     assertThatThrownBy(() -> new RabbitmqAdmin(handle))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("managementUrl");
   }
 
@@ -134,7 +136,7 @@ class RabbitmqAdminTest {
   @Test
   void seamConstructor_allSlashManagementUrl_failsFast() {
     assertThatThrownBy(() -> new RabbitmqAdmin(client, "///", ADMIN))
-        .isInstanceOf(IllegalArgumentException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("managementUrl must not be blank");
   }
 
@@ -217,7 +219,7 @@ class RabbitmqAdminTest {
             "it", "rabbitmq", null, "amqp://ut:5672", "ht tp://bad url", ADMIN, Map.of());
 
     assertThatThrownBy(() -> new RabbitmqAdmin(handle))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("invalid rabbitmq management url");
   }
 
@@ -234,7 +236,10 @@ class RabbitmqAdminTest {
   void checkHealthy_delegates() {
     admin.checkHealthy();
 
-    verify(client).healthCheckVirtualHosts();
+    verify(client).getOverview();
+
+    verify(client, never()).healthCheckVirtualHosts();
+
   }
 
   @Test

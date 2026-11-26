@@ -9,9 +9,11 @@ from the same prepared dataset. The hands-on walk-through is steps 4–6 of
 ## A snapshot is a template
 
 `POST /api/slots/{slotId}/snapshot` captures the slot's data — for PostgreSQL,
-the table definitions and row data of the slot's schema — into a server-side
-payload stored by the engine (one file per snapshot under
-`kailash.snapshot.dir`, default `/data/snapshots`).
+the table definitions and row data of the slot's schema — into a payload file
+stored by the **agent that owns the slot's instance** (one file per snapshot
+under the agent's `agent.snapshot.dir`; the engine keeps only the metadata
+row). Snapshot ownership follows the instance: every snapshot records its
+owning `agentId`, and the payload never leaves that agent's host.
 
 One flag decides what kind of snapshot you get, and it is part of the request
 body: **`autoDeleteOnRelease` (default `true`)**. With the default, the
@@ -20,7 +22,7 @@ slot is released, whether by an explicit `DELETE /api/slots/{slotId}` or by
 the slot-TTL sweeper reaping an expired slot. That is the right choice for
 per-test reset baselines (the common case): nothing leaks even if the test
 runner is killed mid-run. Pass **`"autoDeleteOnRelease": false`** and the
-snapshot becomes a *template*: the payload survives kailash restarts and,
+snapshot becomes a *template*: the payload survives restarts and,
 crucially, the **release of its source slot** — an independent object, not a
 sidecar of the slot it came from.
 
@@ -139,12 +141,40 @@ design: cross-slot stamping is the job of **acquire-with-snapshot** (pass
 `snapshotId` on acquire), which creates a brand-new slot from the template and
 goes through the full acquire path (capacity, placement, ownership).
 
+Because the payload lives on the owning agent's disk, ownership also steers
+placement: an acquire carrying a `snapshotId` only considers instances of the
+snapshot's owning agent (the agent reads the file locally when restoring); if
+that agent has no healthy, compatible instance the acquire fails with `409
+SLOT-1021` rather than re-homing the snapshot to another agent. Restore
+likewise requires the slot and the snapshot to share the same owning agent
+(`400` otherwise). The engine keeps the agent's payload directory reconciled —
+it pushes the authoritative snapshot-ref list to each agent, and files no
+longer in it are treated as orphans and cleaned up.
+
 A common mistake: calling restore expecting it to fill a *new* slot. If your
 slot is not the snapshot's source slot, restore is not your tool — acquire
 with the `snapshotId` instead. (Drivers that need the distinction in their own
 APIs: `SlotDriver.restore` targets whatever slot the engine passes it — the
 source slot on the restore endpoint, the fresh slot on
 acquire-with-snapshot.)
+
+## Restore timeout budget
+
+Restore is dispatched as **two ordered instructions to the agent, split by
+credential channel**: an admin step (shell parameters, instance admin
+credentials) followed by a slot step (the slot's own credentials). Each
+instruction gets its own wait budget — the per-operation default is **1800
+seconds** (`kailash.agent.operation-timeouts.restore` overrides it) — the
+nominal wait budgets of the two instructions total 3600 seconds (not a strict
+wall-clock bound: each step's wait adds a 1-second result-fetch margin and
+journal-write overhead on top of the budget). In practice every driver
+concentrates the actual re-load in one step and uses the other for clearing
+or no-ops — PostgreSQL/MySQL/Redis restore in the admin step;
+Elasticsearch/MinIO re-load and RabbitMQ topology replay in the slot step —
+so the real total stays close to a
+single step's budget. Acquire-with-snapshot is one instruction (the agent
+chains the two restore phases internally) and therefore one 1800s budget,
+timed as a restore.
 
 ## What's next
 

@@ -29,9 +29,13 @@ public class OperationRetentionSweeper implements SchedulingConfigurer {
   @Override
   public void configureTasks(ScheduledTaskRegistrar taskRegistrar) {
 
+    taskRegistrar.addFixedDelayTask(
+        this::alertStuckOnce, properties.getOperationRetentionScanInterval());
+
     if (properties.getOperationRetention().compareTo(Duration.ZERO) <= 0) {
       log.info(
-          "[agent-operation-retention] retention={} (permanent), no cleanup task registered",
+          "[agent-operation-retention] retention={} (permanent), cleanup task not registered,"
+              + " stuck alert task registered",
           properties.getOperationRetention());
       return;
     }
@@ -54,6 +58,20 @@ public class OperationRetentionSweeper implements SchedulingConfigurer {
       }
     } catch (Exception e) {
       log.error("[agent-operation-retention] sweep round failed unexpectedly", e);
+    }
+  }
+
+  void alertStuckOnce() {
+    try {
+      int alerted = agentOperationFacade.sweepStuckAlerts(Instant.now());
+      if (alerted > 0) {
+        log.info(
+            "[agent-operation-retention] alerted {} stuck unresolved operations (threshold=1h,"
+                + " no auto-finalize)",
+            alerted);
+      }
+    } catch (Exception e) {
+      log.error("[agent-operation-retention] stuck-alert round failed unexpectedly", e);
     }
   }
 }

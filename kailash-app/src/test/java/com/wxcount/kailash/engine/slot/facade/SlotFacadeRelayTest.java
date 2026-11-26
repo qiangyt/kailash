@@ -8,6 +8,7 @@ import com.wxcount.common.exception.BaseException;
 import com.wxcount.common.exception.BusinessException;
 import com.wxcount.common.exception.ConflictException;
 import com.wxcount.common.exception.ForbiddenException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.kailash.cdprelay.remote.dto.RelayAuthorization;
 import com.wxcount.kailash.cdprelay.seam.RelayAuthorizer.SlotView;
@@ -207,13 +208,13 @@ class SlotFacadeRelayTest {
 
   @Test
   @DisplayName(
-      "slot row missing: IllegalStateException (checkConnect already 404-ed first, so this is a"
+      "slot row missing: InternalErrorException (checkConnect already 404-ed first, so this is a"
           + " race window -- verbatim message \"row vanished\")")
-  void relaySlotView_missingSlotRowIllegalState() {
+  void relaySlotView_missingSlotRowInternalError() {
     when(slotService.findSlot("no-such-slot")).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> facade.relaySlotView("no-such-slot"))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessage(
             "slot row vanished between checkConnect and view (returned concurrently?):"
                 + " no-such-slot");
@@ -229,7 +230,7 @@ class SlotFacadeRelayTest {
     when(slotService.findSlot(SLOT_ID)).thenReturn(Optional.of(slot));
 
     assertThatThrownBy(() -> facade.relaySlotView(SLOT_ID))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessage(
             "slot " + SLOT_ID + " has no bound instance (non-CDP or pre-instance-pool slot)");
   }
@@ -243,7 +244,7 @@ class SlotFacadeRelayTest {
     when(instanceService.findInstance("chrome", "chrome-1")).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> facade.relaySlotView(SLOT_ID))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessage(
             "bound instance row missing for slot "
                 + SLOT_ID

@@ -7,7 +7,7 @@ tags: [category]
 A `mysql` slot is a private database on a shared MySQL instance, with its own
 user: acquire drops and recreates a database named `kg-<8hex>[-<suffix>]` (the `<8hex>` part is 8 random hexadecimal characters, derived by kailash),
 creates (or reuses) the slot's user, and grants it `ALL` on that database and
-nothing else. The headline feature is **dual-version routing**: register an
+nothing else. The headline feature is **dual-version routing**: declare an
 8.4 and a 9.x instance side by side, and the `version` field decides which
 line your slot lands on. This page is the reference for the category.
 
@@ -119,7 +119,7 @@ curl -sS -u <user>:<password> -X DELETE \
 
 ## Notes
 
-- **Dual-version routing** is the whole point of registering two instances:
+- **Dual-version routing** is the whole point of declaring two instances:
   acquire with `"version": "8.4"` never lands on a 9.x instance and vice
   versa. With `null`, any healthy instance is eligible. Routing details are
   in [Instances & Placement](../concepts/instances-placement.md).

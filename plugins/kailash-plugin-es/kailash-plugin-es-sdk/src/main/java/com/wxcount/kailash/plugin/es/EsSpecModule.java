@@ -10,6 +10,7 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 
+/** ES plugin DTO registration. */
 public class EsSpecModule implements SpecModule {
   @Override
   public Class<? extends SlotSpec> slotSpecType() {
@@ -19,6 +20,11 @@ public class EsSpecModule implements SpecModule {
   @Override
   public Class<? extends SeedSpec> seedSpecType() {
     return EsSeedSpec.class;
+  }
+
+  @Override
+  public Class<? extends SeedPayload> payloadType() {
+    return EsSeedPayload.class;
   }
 
   @Override

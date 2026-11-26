@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.minio.driver;
 
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.plugin.minio.InMemorySnapshotStore;
 import com.wxcount.kailash.sdk.slot.CredentialGroupStore;
 import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
@@ -36,7 +37,7 @@ class MinioPluginAutoConfigurationTest {
                     new MinioPluginProperties(),
                     groupStoreProvider,
                     snapshotStoreProvider))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("CredentialGroupStore bean missing");
   }
 
@@ -57,7 +58,7 @@ class MinioPluginAutoConfigurationTest {
                     new MinioPluginProperties(),
                     groupStoreProvider,
                     snapshotStoreProvider))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("SnapshotStore bean missing");
   }
 

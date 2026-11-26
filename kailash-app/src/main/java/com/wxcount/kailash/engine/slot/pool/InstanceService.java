@@ -8,22 +8,17 @@ import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.ConflictException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.common.exception.ServiceUnavailableException;
-import com.wxcount.kailash.engine.config.SlotDriverRegistry;
+import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.PlacementDecision;
 import com.wxcount.kailash.engine.placement.service.PlacementEngine;
+import com.wxcount.kailash.engine.placement.service.PlacementFailure;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
 import com.wxcount.kailash.engine.placement.service.PlacementInputs;
-import com.wxcount.kailash.engine.slot.InstancePoolProperties;
 import com.wxcount.kailash.engine.slot.repository.InstanceEntity;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
 import com.wxcount.kailash.engine.slot.repository.SlotRepository;
 import com.wxcount.kailash.engine.slot.service.CategoryEnablement;
-import com.wxcount.kailash.engine.tenant.service.TenantRegistryService;
-import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
-import com.wxcount.kailash.sdk.dto.InstanceHandle;
-import com.wxcount.kailash.sdk.dto.InstanceHealth;
-import com.wxcount.kailash.sdk.dto.InstanceRegistration;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
@@ -41,6 +36,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -50,81 +46,28 @@ import org.springframework.stereotype.Service;
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class InstanceService {
 
-  public static final String STALE_DETAIL_PREFIX = "heartbeat stale";
-
-  public static final String RETIRING_DETAIL_PREFIX = "retiring";
+  public static final String STALE_DETAIL_PREFIX = "agent down";
 
   private final InstanceRepository instanceRepository;
-  private final SlotDriverRegistry registry;
+  private final SpecModuleRegistry specModules;
   private final SlotRepository slotRepository;
   private final CredentialGroupStore groupStore;
   private final CategoryEnablement enablement;
-  private final InstancePoolProperties properties;
   private final PlacementInputs placementInputs;
 
   public InstanceService(
       InstanceRepository instanceRepository,
-      SlotDriverRegistry registry,
+      SpecModuleRegistry specModules,
       SlotRepository slotRepository,
       CredentialGroupStore groupStore,
       CategoryEnablement enablement,
-      InstancePoolProperties properties,
       PlacementInputs placementInputs) {
     this.instanceRepository = instanceRepository;
-    this.registry = registry;
+    this.specModules = specModules;
     this.slotRepository = slotRepository;
     this.groupStore = groupStore;
     this.enablement = enablement;
-    this.properties = properties;
     this.placementInputs = placementInputs;
-  }
-
-  public record RegistrationPlan(InstanceEntity existing) {}
-
-  public RegistrationPlan validateAndProbe(String category, String name, InstanceRegistration reg) {
-    SlotDriver driver = requireInstanceDriver(category);
-    if (driver.requiresAdminCredentials() && reg.adminCredentials() == null) {
-      throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
-          "category " + category + " requires adminCredentials on registration, got none");
-    }
-    requireSupportedVersion(driver, category, reg.version());
-    requireCapacityInRange(driver, category, reg.capacity());
-    InstanceEntity existing = instanceRepository.findByCategoryAndName(category, name).orElse(null);
-    if (existing != null
-        && slotRepository.countByInstanceName(category, name) > 0
-        && !Objects.equals(existing.getVersion(), reg.version())) {
-      throw new ConflictException(
-          SlotErrorCode.INSTANCE_HAS_ACTIVE_SLOTS,
-          "instance "
-              + category
-              + "/"
-              + name
-              + " has active slots, version change rejected: "
-              + existing.getVersion()
-              + " -> "
-              + reg.version());
-    }
-
-    EndpointGuard.check(reg.endpoint());
-    checkManagementUrlIfPresent(reg.managementUrl());
-
-    InstanceHandle probe =
-        new InstanceHandle(
-            name,
-            category,
-            reg.version(),
-            reg.endpoint(),
-            reg.managementUrl(),
-            reg.adminCredentials(),
-            reg.attributes());
-    InstanceHealth health = driver.probeInstanceHealth(probe);
-    if (!health.up()) {
-      throw new BadRequestException(
-          SlotErrorCode.INSTANCE_UNREACHABLE,
-          "instance " + category + "/" + name + " probe failed: " + health.detail());
-    }
-    return new RegistrationPlan(existing);
   }
 
   public void validateAgentInstance(
@@ -133,29 +76,24 @@ public class InstanceService {
       String version,
       String endpoint,
       String managementUrl,
-      Integer capacity) {
-    SlotDriver driver = requireInstanceDriver(category);
-    requireSupportedVersion(driver, category, version);
-    requireCapacityInRange(driver, category, capacity);
+      Integer capacity,
+      List<String> supportedVersions) {
+    requireKnownCategory(category);
+    requireSupportedVersion(category, version, supportedVersions);
+    requireCapacityAtLeastOne(category, capacity);
     EndpointGuard.check(endpoint);
     checkManagementUrlIfPresent(managementUrl);
   }
 
-  private SlotDriver requireInstanceDriver(String category) {
-    SlotDriver driver =
-        registry
-            .tryGet(category)
-            .orElseThrow(() -> new NotFoundException(SlotErrorCode.CATEGORY_NOT_FOUND));
-    if (!driver.requiresInstances()) {
-      throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
-          "category " + category + " is instanceless, instances not accepted");
+  private void requireKnownCategory(String category) {
+    if (specModules.byCategory(category).isEmpty()) {
+      throw new NotFoundException(SlotErrorCode.CATEGORY_NOT_FOUND);
     }
-    return driver;
   }
 
-  private static void requireSupportedVersion(SlotDriver driver, String category, String version) {
-    List<String> supported = driver.supportedVersions();
+  private static void requireSupportedVersion(
+      String category, String version, List<String> supportedVersions) {
+    List<String> supported = supportedVersions == null ? List.of() : supportedVersions;
     if (supported.isEmpty()) {
       if (version != null) {
         throw new BadRequestException(
@@ -183,16 +121,11 @@ public class InstanceService {
     }
   }
 
-  private static void requireCapacityInRange(SlotDriver driver, String category, Integer capacity) {
-    if (capacity == null || capacity < 1 || capacity > driver.maxCapacity()) {
+  private static void requireCapacityAtLeastOne(String category, Integer capacity) {
+    if (capacity == null || capacity < 1) {
       throw new BadRequestException(
           KailashErrorCode.INVALID_ARGUMENT,
-          "capacity must be in [1, "
-              + driver.maxCapacity()
-              + "] for category "
-              + category
-              + " (driver maxCapacity), got: "
-              + capacity);
+          "capacity must be >= 1 for category " + category + ", got: " + capacity);
     }
   }
 
@@ -203,6 +136,7 @@ public class InstanceService {
       String endpoint,
       String managementUrl,
       Integer capacity,
+      List<String> supportedVersions,
       String agentId,
       String tenantId,
       String site) {
@@ -210,7 +144,6 @@ public class InstanceService {
         instanceRepository.findByCategoryAndName(category, name).orElseGet(InstanceEntity::new);
     entity.setCategory(category);
     entity.setName(name);
-    entity.setOrigin(InstanceEntity.ORIGIN_AGENT);
     entity.setAgentId(agentId);
     entity.setTenantId(tenantId);
     entity.setSite(site);
@@ -221,11 +154,10 @@ public class InstanceService {
     entity.setAdminCredentials(null);
     entity.setAttributes(null);
     entity.setCapacity(capacity);
+    entity.setSupportedVersions(supportedVersions);
     entity.setHealthy(true);
     entity.setProbeFailures(0);
-    if (entity.getRegisteredAt() == null) {
-      entity.setRegisteredAt(Instant.now());
-    }
+    entity.setRegisteredAt(Instant.now());
     instanceRepository.save(entity);
     log.info(
         "[instance-pool] agent register category={}, name={}, version={}, endpoint={}, capacity={},"
@@ -241,48 +173,36 @@ public class InstanceService {
   }
 
   public List<InstanceEntity> listAgentInstances(String agentId) {
-    return instanceRepository.findByOriginAndAgentId(InstanceEntity.ORIGIN_AGENT, agentId);
+    return instanceRepository.findByAgentId(agentId);
   }
 
-  public boolean retireUnreportedInstance(String category, String name, String agentId) {
+  public void retireUnreportedInstance(String category, String name, String agentId) {
     InstanceEntity locked =
         instanceRepository.findByCategoryAndNameForUpdate(category, name).orElse(null);
     if (locked == null) {
-      return true;
+      return;
     }
     long active = slotRepository.countByInstanceName(category, name);
-    if (active == 0) {
-      instanceRepository.deleteByCategoryAndName(category, name);
-      log.info(
-          "[instance-pool] agent instance retired (unreported, no active slots): {}/{}, agentId={}",
-          category,
-          name,
-          agentId);
-      return true;
+    if (active > 0) {
+      throw new ConflictException(
+          SlotErrorCode.INSTANCE_HAS_ACTIVE_SLOTS,
+          "instance "
+              + category
+              + "/"
+              + name
+              + " owned by agent "
+              + agentId
+              + " has "
+              + active
+              + " active slots but was not declared in this register (full replacement rejected;"
+              + " release the slots or keep the instance in agent.yml)");
     }
-    instanceRepository.updateAgentHealth(
+    instanceRepository.deleteByCategoryAndName(category, name);
+    log.info(
+        "[instance-pool] agent instance retired (unreported, no active slots): {}/{}, agentId={}",
         category,
         name,
-        agentId,
-        false,
-        Instant.now(),
-        RETIRING_DETAIL_PREFIX
-            + " not reported by agent register ("
-            + active
-            + " active slots); unreported instances are kept offline until slots are released");
-    log.warn(
-        "[instance-pool] agent instance unreported but has active slots, marked offline: {}/{},"
-            + " agentId={}, activeSlots={}",
-        category,
-        name,
-        agentId,
-        active);
-    return false;
-  }
-
-  public int updateAgentInstanceHealth(
-      String category, String name, String agentId, boolean healthy, Instant at, String detail) {
-    return instanceRepository.updateAgentHealth(category, name, agentId, healthy, at, detail);
+        agentId);
   }
 
   public int updateAgentInstanceHealth(
@@ -292,14 +212,39 @@ public class InstanceService {
       boolean healthy,
       Instant at,
       String detail,
-      String stalePrefix) {
+      int failures) {
     return instanceRepository.updateAgentHealth(
-        category, name, agentId, healthy, at, detail, stalePrefix);
+        category, name, agentId, healthy, at, detail, failures);
   }
 
+  public int updateAgentInstanceHealthGuarded(
+      String category,
+      String name,
+      String agentId,
+      boolean healthy,
+      Instant at,
+      String detail,
+      int failures,
+      boolean wasHealthy,
+      int wasFailures) {
+    return instanceRepository.updateAgentHealthGuarded(
+        category, name, agentId, healthy, at, detail, failures, wasHealthy, wasFailures);
+  }
+
+  public static HealthVerdict resolveHeartbeatHealth(
+      boolean wasHealthy, int previousFailures, boolean reportedHealthy, int threshold) {
+    if (reportedHealthy) {
+      return new HealthVerdict(true, 0);
+    }
+    int failures = previousFailures + 1;
+
+    return new HealthVerdict(wasHealthy && failures < threshold, failures);
+  }
+
+  public record HealthVerdict(boolean healthy, int probeFailures) {}
+
   public List<InstanceEntity> listStaleMarkedAgentInstances() {
-    return instanceRepository.findByOriginAndHealthyFalseAndLastProbeDetailStartingWith(
-        InstanceEntity.ORIGIN_AGENT, STALE_DETAIL_PREFIX);
+    return instanceRepository.findByHealthyFalseAndLastProbeDetailStartingWith(STALE_DETAIL_PREFIX);
   }
 
   public void reconcileHeartbeatContexts(String category, String name, Set<String> discovered) {
@@ -315,91 +260,34 @@ public class InstanceService {
     }
   }
 
-  public InstanceDescriptor persistRegistration(
-      String category, String name, InstanceRegistration reg, InstanceEntity existing) {
-
-    InstanceEntity entity = existing != null ? existing : new InstanceEntity();
-    entity.setCategory(category);
-    entity.setName(name);
-    entity.setVersion(reg.version());
-    entity.setEndpoint(reg.endpoint());
-    entity.setManagementUrl(reg.managementUrl());
-    entity.setAdminCredentials(reg.adminCredentials());
-    entity.setAttributes(reg.attributes());
-    entity.setCapacity(reg.capacity());
-    entity.setHealthy(true);
-
-    entity.setProbeFailures(0);
-    if (entity.getRegisteredAt() == null) {
-      entity.setRegisteredAt(Instant.now());
-    }
-    if (existing == null) {
-
-      entity.setTenantId(TenantRegistryService.DEFAULT_TENANT_ID);
-    }
-    instanceRepository.save(entity);
-    log.info(
-        "[instance-pool] register category={}, name={}, version={}, endpoint={}, capacity={}",
-        category,
-        name,
-        reg.version(),
-        reg.endpoint(),
-        reg.capacity());
-    return new InstanceDescriptor(
-        entity.getName(),
-        entity.getCategory(),
-        entity.getVersion(),
-        entity.getEndpoint(),
-        entity.getManagementUrl(),
-        true,
-        slotRepository.countByInstanceName(category, name),
-        entity.getCapacity(),
-        entity.getOrigin(),
-        entity.getAgentId(),
-        entity.getTenantId(),
-        entity.getSite());
-  }
-
-  public void deregister(String category, String name) {
-    instanceRepository
-        .findByCategoryAndNameForUpdate(category, name)
-        .orElseThrow(
-            () ->
-                new NotFoundException(
-                    SlotErrorCode.INSTANCE_NOT_FOUND,
-                    "instance " + category + "/" + name + " is not registered"));
-    long active = slotRepository.countByInstanceName(category, name);
-    if (active > 0) {
-      throw new ConflictException(
-          SlotErrorCode.INSTANCE_HAS_ACTIVE_SLOTS,
-          "instance "
-              + category
-              + "/"
-              + name
-              + " has "
-              + active
-              + " active slots, release them first");
-    }
-    instanceRepository.deleteByCategoryAndName(category, name);
-    log.info("[instance-pool] deregister category={}, name={}", category, name);
-  }
-
   public List<InstanceDescriptor> list(String category) {
     return list(category, null);
   }
 
   public List<InstanceDescriptor> list(String category, String tenantFilter) {
-    registry
-        .tryGet(category)
-        .orElseThrow(
-            () ->
-                new NotFoundException(
-                    SlotErrorCode.CATEGORY_NOT_FOUND, "category " + category + " not found"));
+    if (specModules.byCategory(category).isEmpty()) {
+      throw new NotFoundException(
+          SlotErrorCode.CATEGORY_NOT_FOUND, "category " + category + " not found");
+    }
     List<InstanceEntity> rows =
         tenantFilter == null
             ? instanceRepository.findByCategory(category)
             : instanceRepository.findByCategoryAndTenantId(category, tenantFilter);
     return rows.stream().map(this::toDescriptor).toList();
+  }
+
+  public Optional<List<String>> supportedVersionsOf(String category) {
+    List<InstanceEntity> rows = instanceRepository.findByCategory(category);
+    if (rows.isEmpty()) {
+      return Optional.empty();
+    }
+    Set<String> merged = new LinkedHashSet<>();
+    for (InstanceEntity row : rows) {
+      if (row.getSupportedVersions() != null) {
+        merged.addAll(row.getSupportedVersions());
+      }
+    }
+    return Optional.of(List.copyOf(merged));
   }
 
   private InstanceDescriptor toDescriptor(InstanceEntity entity) {
@@ -412,7 +300,6 @@ public class InstanceService {
         entity.isHealthy(),
         slotRepository.countByInstanceName(entity.getCategory(), entity.getName()),
         entity.getCapacity(),
-        entity.getOrigin(),
         entity.getAgentId(),
         entity.getTenantId(),
         entity.getSite());
@@ -422,10 +309,10 @@ public class InstanceService {
     return instanceRepository.findByCategoryAndName(category, name);
   }
 
-  public record InstanceOrigin(String origin, String agentId) {
+  public record InstanceOrigin(String agentId) {
 
     public boolean isAgent() {
-      return InstanceEntity.ORIGIN_AGENT.equals(origin);
+      return agentId != null && !agentId.isBlank();
     }
   }
 
@@ -435,72 +322,7 @@ public class InstanceService {
     }
     return instanceRepository
         .findByCategoryAndName(category, name)
-        .map(row -> new InstanceOrigin(row.getOrigin(), row.getAgentId()));
-  }
-
-  public int updateHealth(
-      String category, String name, boolean healthy, Instant at, String detail, int failures) {
-    return instanceRepository.updateHealth(category, name, healthy, at, detail, failures);
-  }
-
-  public record ProbeOutcome(
-      String category,
-      String name,
-      boolean wasHealthy,
-      boolean healthy,
-      int failures,
-      InstanceHealth health) {}
-
-  private record HealthDecision(boolean healthy, int failures) {}
-
-  private HealthDecision resolveHealth(
-      boolean wasHealthy, int failures, boolean probeUp, int threshold) {
-    if (probeUp) {
-      return new HealthDecision(true, 0);
-    }
-    int next = failures + 1;
-    return new HealthDecision(wasHealthy && next < threshold, next);
-  }
-
-  public List<ProbeOutcome> probeOnce() {
-    List<ProbeOutcome> outcomes = new ArrayList<>();
-    int threshold = properties.getProbeFailureThreshold();
-    for (InstanceEntity entity : instanceRepository.findAll()) {
-
-      if (InstanceEntity.ORIGIN_AGENT.equals(entity.getOrigin())) {
-        log.debug(
-            "[instance-pool] skip control-plane probe on AGENT instance {}/{} (health is"
-                + " heartbeat-owned, see AgentHealthSweeper)",
-            entity.getCategory(),
-            entity.getName());
-        continue;
-      }
-      String category = entity.getCategory();
-      SlotDriver driver = registry.tryGet(category).orElse(null);
-      if (driver == null) {
-        log.debug("[instance-pool] skip health probe, no driver for category: {}", category);
-        continue;
-      }
-      InstanceHandle handle = InstanceCatalogAdapter.toHandle(entity);
-      InstanceHealth health = probeSafely(driver, handle);
-
-      boolean wasHealthy = entity.isHealthy();
-      HealthDecision decision =
-          resolveHealth(wasHealthy, entity.getProbeFailures(), health.up(), threshold);
-      logProbe(category, entity.getName(), wasHealthy, decision, health);
-      if (health.up() && !health.discoveredContexts().isEmpty()) {
-        reconcileDiscoveredContexts(category, entity.getName(), health.discoveredContexts());
-      }
-      outcomes.add(
-          new ProbeOutcome(
-              category,
-              entity.getName(),
-              wasHealthy,
-              decision.healthy(),
-              decision.failures(),
-              health));
-    }
-    return outcomes;
+        .map(row -> new InstanceOrigin(row.getAgentId()));
   }
 
   public PlacedInstance selectAndLock(
@@ -520,6 +342,7 @@ public class InstanceService {
         PlacementEngine.select(
             placementInputs.build(identity, category, requestedVersion, groupBound, candidates));
     if (decision.failed()) {
+      logRejection(decision.rejection(), category, requestedVersion, pinnedInstance, candidates);
       throw rejectionOf(decision.rejection(), category, requestedVersion, pinnedInstance);
     }
     List<InstanceEntity> ranked = decision.rankedTargets();
@@ -533,6 +356,8 @@ public class InstanceService {
     List<InstanceEntity> lockOrder =
         ranked.stream().sorted(Comparator.comparing(InstanceEntity::getName)).toList();
     ChosenRank chosen = null;
+
+    List<String> rejectedInLock = new ArrayList<>();
     for (InstanceEntity candidate : lockOrder) {
 
       InstanceEntity locked =
@@ -560,15 +385,41 @@ public class InstanceService {
       if (!locked.isHealthy()) {
 
         requirePinnedHealthy(locked, pinnedInstance, category);
+        log.debug(
+            "[slot-placement] candidate {} skipped in lock re-check: unhealthy (detail={})",
+            locked.getName(),
+            locked.getLastProbeDetail());
+        rejectedInLock.add(
+            locked.getName() + " (unhealthy, detail=" + locked.getLastProbeDetail() + ")");
         continue;
       }
       if (requestedVersion != null
           && !VersionMatcher.matches(List.of(requestedVersion), locked.getVersion())) {
+        log.debug(
+            "[slot-placement] candidate {} skipped in lock re-check: version {} does not match"
+                + " requested {}",
+            locked.getName(),
+            locked.getVersion(),
+            requestedVersion);
+        rejectedInLock.add(
+            locked.getName()
+                + " (version "
+                + locked.getVersion()
+                + " != requested "
+                + requestedVersion
+                + ")");
         continue;
       }
 
       long used = slotRepository.countByInstanceName(category, locked.getName());
       if (used >= locked.getCapacity()) {
+        log.debug(
+            "[slot-placement] candidate {} skipped in lock re-check: at capacity ({}/{})",
+            locked.getName(),
+            used,
+            locked.getCapacity());
+        rejectedInLock.add(
+            locked.getName() + " (at capacity " + used + "/" + locked.getCapacity() + ")");
         continue;
       }
       int rank = rankOf.get(locked.getName());
@@ -580,6 +431,15 @@ public class InstanceService {
       }
     }
     if (chosen == null) {
+
+      log.warn(
+          "[slot-placement] acquire rejected, category={}, reason={}, requestedVersion={}, pinned={},"
+              + " candidates=[{}]",
+          category,
+          SlotErrorCode.NO_CAPACITY,
+          requestedVersion,
+          pinnedInstance,
+          String.join(", ", rejectedInLock));
       throw new ServiceUnavailableException(
           SlotErrorCode.NO_CAPACITY,
           "all capacity of category "
@@ -632,6 +492,57 @@ public class InstanceService {
       }
     }
     return null;
+  }
+
+  private void logRejection(
+      PlacementDecision.Rejection rejection,
+      String category,
+      String requestedVersion,
+      String pinnedInstance,
+      List<InstanceEntity> candidates) {
+    if (rejection.reason() == PlacementFailure.SITES_EXHAUSTED_FALLBACK_DISABLED
+        || rejection.reason() == PlacementFailure.GROUP_BOUND_UNAVAILABLE
+        || rejection.reason() == PlacementFailure.PROVIDER_QUOTA_EXHAUSTED) {
+      log.warn(
+          "[slot-placement] acquire rejected, category={}, reason={}, requestedVersion={}, pinned={},"
+              + " detail={}",
+          category,
+          rejection.reason(),
+          requestedVersion,
+          pinnedInstance,
+          rejection.message());
+      return;
+    }
+    log.warn(
+        "[slot-placement] acquire rejected, category={}, reason={}, requestedVersion={}, pinned={},"
+            + " candidates=[{}]",
+        category,
+        rejection.reason(),
+        requestedVersion,
+        pinnedInstance,
+        candidateSnapshot(category, candidates));
+  }
+
+  private String candidateSnapshot(String category, List<InstanceEntity> candidates) {
+    return candidates.stream()
+        .map(
+            instance ->
+                instance.getName()
+                    + "(healthy="
+                    + instance.isHealthy()
+                    + ", version="
+                    + instance.getVersion()
+                    + ", used="
+                    + slotRepository.countByInstanceName(category, instance.getName())
+                    + "/"
+                    + instance.getCapacity()
+                    + ", site="
+                    + instance.getSite()
+                    + (instance.isHealthy()
+                        ? ""
+                        : ", lastProbeDetail=" + instance.getLastProbeDetail())
+                    + ")")
+        .collect(Collectors.joining(", "));
   }
 
   private static RuntimeException rejectionOf(
@@ -758,48 +669,6 @@ public class InstanceService {
           category,
           instanceName,
           orphans);
-    }
-  }
-
-  private void logProbe(
-      String category,
-      String name,
-      boolean wasHealthy,
-      HealthDecision decision,
-      InstanceHealth health) {
-    if (decision.healthy() != wasHealthy) {
-      if (decision.healthy()) {
-        log.info("[instance-pool] instance {}/{} is back UP ({})", category, name, health.detail());
-      } else {
-        log.warn(
-            "[instance-pool] instance {}/{} went DOWN ({}; {} consecutive probe failures,"
-                + " threshold {}) - excluded from placement, not deregistered",
-            category,
-            name,
-            health.detail(),
-            decision.failures(),
-            properties.getProbeFailureThreshold());
-      }
-      return;
-    }
-
-    if (health.up() || !wasHealthy) {
-      return;
-    }
-    log.info(
-        "[instance-pool] instance {}/{} probe failed (strike {}/{} - still in placement): {}",
-        category,
-        name,
-        decision.failures(),
-        properties.getProbeFailureThreshold(),
-        health.detail());
-  }
-
-  private static InstanceHealth probeSafely(SlotDriver driver, InstanceHandle handle) {
-    try {
-      return driver.probeInstanceHealth(handle);
-    } catch (RuntimeException e) {
-      return InstanceHealth.down(e.getMessage() == null ? e.toString() : e.getMessage());
     }
   }
 }

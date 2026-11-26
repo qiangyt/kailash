@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.cdprelay.core;
 
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.cdprelay.core.UpstreamConnection.Listener;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -282,7 +283,7 @@ class UpstreamConnectionTest {
     arrayFrame.add("not an object");
 
     assertThatThrownBy(() -> connection.sendCommand(1, arrayFrame))
-        .isInstanceOf(IllegalArgumentException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("CDP command frame must be a JSON object");
   }
 

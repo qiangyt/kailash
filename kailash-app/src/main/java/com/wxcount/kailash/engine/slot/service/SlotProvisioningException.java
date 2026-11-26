@@ -4,18 +4,27 @@
  */
 package com.wxcount.kailash.engine.slot.service;
 
-public class SlotProvisioningException extends RuntimeException {
+import com.wxcount.common.error.ErrorCode;
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BaseException;
+
+public class SlotProvisioningException extends BaseException {
 
   private static final long serialVersionUID = 1L;
 
   private final RuntimeException failure;
 
   public SlotProvisioningException(RuntimeException failure) {
-    super(failure);
+    super(SystemErrorCode.ILLEGAL_STATE, failure);
     this.failure = failure;
   }
 
   public RuntimeException failure() {
     return failure;
+  }
+
+  @Override
+  protected void validateHttpStatus(ErrorCode errorCode) {
+
   }
 }

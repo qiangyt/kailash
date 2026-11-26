@@ -44,8 +44,10 @@ JSON
 ```
 
 Both responses come back with `credentials.username == "it-suite"` and the
-group password — one login, two resources. Point the app at
-`endpoint` of each slot with that single pair.
+group password — one login, two resources. Point the app at each slot's
+`endpoint` with that single pair — the PostgreSQL slot's URL pins
+`search_path` to its schema, and the MinIO slot is scoped to its own bucket,
+so the shared login still keeps each connection in its own slot's data.
 
 ## Rules that matter
 

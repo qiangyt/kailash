@@ -35,15 +35,22 @@ startup either way (JPA runs in validate-only mode).
   once several machines acquire concurrently: SQLite's single-writer tuning is
   built for one writer at a time.
 
-## Snapshot payloads: the file store
+## Snapshot payloads: the agent's file store
 
-Snapshot payloads are **not** in the meta database. They are files — one
-`<snapshot-ref>.snap` per snapshot under `kailash.snapshot.dir` (default
-`/data/snapshots`, covered by the same `./data` bind mount), with a per-file
-cap of `kailash.snapshot.max-bytes` (default **512 MB**). The data-plane
-categories store payloads this way, so snapshots survive restarts; two
-exceptions: `demo` snapshots live in driver memory and do not, and `chrome`
-has no snapshot semantics at all.
+Snapshot payloads are **not** in the meta database, and no longer on the
+control plane at all. They are files — one `<snapshot-ref>.snap` per snapshot
+under the **owning agent's** `agent.snapshot.dir` (the agent's own
+configuration; the control plane keeps only the metadata row and reconciles
+each agent's payload directory against its ref list), with a per-file cap of
+`agent.snapshot.max-bytes` (default **512 MB**, enforced where the file is
+written — on the agent). The data-plane
+categories store payloads this way, so snapshots survive restarts wherever
+the agent's directory persists — bind-mount it in your deployment if it must
+survive container recreation (the reference compose stack already does:
+`./data/agent-snapshots` is the `kailash-agent` service's bind mount of the
+agent's in-container `/data/agent-snapshots`); two category exceptions:
+`demo` snapshots live in driver memory and do not survive, and `chrome` has
+no snapshot semantics at all.
 
 Snapshots are long-lived objects owned by users: no TTL, and timeout
 reclamation never
@@ -54,10 +61,14 @@ are in [Seeds & Snapshots](../guides/seeds-and-snapshots.md).
 ## Backup and restore: full-stop
 
 kailash's own state and the managed resources' data all live under the stack's
-`./data` directory (the meta database file, snapshot payloads, and every infra
-service's data tree). A complete backup is therefore: stop the stack, copy
-`./data` somewhere safe, start it again. Restore is the reverse — stop, replace
-`./data` with the copy, start. Plan for the downtime; there is no online
+`./data` directory (the meta database file and every infra service's data
+tree), plus the agent's snapshot directory wherever you mounted it. In the
+reference compose stack the snapshot directory is `./data/agent-snapshots` —
+inside `./data`, so one copy covers it. A complete
+backup is therefore: stop the stack, copy `./data` (and the agent's snapshot
+directory, if you mounted it elsewhere) somewhere safe, start it again.
+Restore is the reverse — stop,
+replace with the copy, start. Plan for the downtime; there is no online
 backup.
 
 ```bash
@@ -80,9 +91,9 @@ slots being ephemeral:
 
 ```bash
 docker compose --env-file .env --env-file .env.secrets down
-rm -f data/kailash.db          # the meta store; the snapshot payloads survive
+rm -f data/kailash.db          # the meta store; the agent's snapshot payloads survive
 docker compose --env-file .env --env-file .env.secrets up -d
-# Flyway rebuilds the schema; kailash-init re-registers the instances
+# Flyway rebuilds the schema; the agent re-registers its instances on reconnect
 ```
 
 Engine-internal databases are untouched by this — hatchet's meta PostgreSQL

@@ -173,12 +173,17 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
         "forceDrop",
         McpToolSupport.bool(
             "true (default) = force drop (deprovisions the underlying resource too); "
-                + "false = single-transaction row delete without driver IO"));
+                + "false = single-transaction row delete without driver IO; "
+                + "note: redis-pinned / redis-ns slots reject false with 400 "
+                + "kailash.slot.force_drop_required (their route/ACL/prefix data would become "
+                + "orphaned) — always use the default for those categories"));
     McpSchema.Tool tool =
         McpSchema.Tool.builder("release_slot", McpToolSupport.schema(props, List.of("slotId")))
             .description(
                 "Release a slot (you can only release your own; ROOT is unrestricted). "
-                    + "The primary tool for cleaning up leftover slots.")
+                    + "The primary tool for cleaning up leftover slots. forceDrop=false is "
+                    + "rejected (400 kailash.slot.force_drop_required) for redis-pinned / "
+                    + "redis-ns slots.")
             .build();
     return SyncToolSpecification.builder()
         .tool(tool)

@@ -10,7 +10,6 @@ import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
-import com.wxcount.kailash.engine.config.SlotDriverRegistry;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
@@ -18,6 +17,7 @@ import com.wxcount.kailash.engine.slot.EngineTestSeedSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
+import com.wxcount.kailash.engine.slot.SnapshotStoreProviders;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
 import com.wxcount.kailash.engine.slot.repository.SlotEntity;
@@ -38,8 +38,6 @@ import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.dto.WhenFull;
 import com.wxcount.kailash.sdk.error.KailashErrorCode;
-import com.wxcount.kailash.sdk.error.SlotErrorCode;
-import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -77,7 +75,6 @@ class SlotServiceAuditTest {
 
   private static final String CATEGORY = "engine-test";
 
-  @Mock SlotDriverRegistry registry;
   @Mock SlotRepository slotRepository;
   @Mock SnapshotRepository snapshotRepository;
   @Mock CategoryEnablement enablement;
@@ -101,9 +98,18 @@ class SlotServiceAuditTest {
   @BeforeEach
   void setUp() {
     AuthContext.set("7", "it-runner", UserRole.USER);
-    lenient().when(registry.get(CATEGORY)).thenReturn(driver);
-    lenient().when(driver.supportedVersions()).thenReturn(List.of());
     lenient().when(timeoutProperties.getMaxTimeout()).thenReturn(Duration.ofHours(24));
+
+    lenient()
+        .when(instanceService.selectAndLock(any(), any(), any(), any(), any()))
+        .thenReturn(ServiceTestStubs.placedOn(CATEGORY, "it-instance"));
+    lenient()
+        .when(instanceService.supportedVersionsOf(CATEGORY))
+        .thenReturn(Optional.of(List.of()));
+
+    lenient()
+        .when(instanceService.findInstance(CATEGORY, "it-instance"))
+        .thenReturn(Optional.of(ServiceTestStubs.instanceRow(CATEGORY, "it-instance")));
 
     lenient().when(enablement.isEnabled(CATEGORY)).thenReturn(true);
 
@@ -116,11 +122,10 @@ class SlotServiceAuditTest {
         .thenReturn(1);
     service =
         new SlotService(
-            registry,
             engineTestSpecModules(),
             slotRepository,
             snapshotRepository,
-            mock(SnapshotStore.class),
+            SnapshotStoreProviders.empty(),
             enablement,
             timeoutProperties,
             instanceService,
@@ -130,7 +135,8 @@ class SlotServiceAuditTest {
             mock(AgentOperationService.class),
             relayLifecycleProvider,
             mock(SnapshotQuotaGuard.class),
-            StubPlacementInputs.affinityService());
+            StubPlacementInputs.affinityService(),
+            slot -> driver);
   }
 
   private static SpecModuleRegistry engineTestSpecModules() {
@@ -296,11 +302,31 @@ class SlotServiceAuditTest {
 
   @Test
   void acquire_unknownCategoryBadRequest_notRecorded() {
-    when(registry.get(CATEGORY)).thenThrow(new BadRequestException(SlotErrorCode.UNKNOWN_CATEGORY));
+
+    SlotService unknownCategoryService =
+        new SlotService(
+            new SpecModuleRegistry(List.of()),
+            slotRepository,
+            snapshotRepository,
+            SnapshotStoreProviders.empty(),
+            enablement,
+            timeoutProperties,
+            instanceService,
+            instanceRepository,
+            environment,
+            auditService,
+            mock(AgentOperationService.class),
+            relayLifecycleProvider,
+            mock(SnapshotQuotaGuard.class),
+            StubPlacementInputs.affinityService(),
+            slot -> driver);
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
     spec.setTimeoutSeconds(600);
 
-    assertThatThrownBy(() -> acquire(new AcquireRequest(spec), "u7"))
+    assertThatThrownBy(
+            () ->
+                unknownCategoryService.assembleAndPersistAllocating(
+                    new AcquireRequest(spec), "u7", null, PlacementIdentity.PLATFORM))
         .isInstanceOf(BadRequestException.class);
 
     verify(auditService, never()).record( any());

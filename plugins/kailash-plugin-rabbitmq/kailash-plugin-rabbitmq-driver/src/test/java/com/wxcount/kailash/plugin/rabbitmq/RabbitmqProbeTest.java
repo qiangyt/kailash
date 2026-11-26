@@ -4,7 +4,13 @@
  */
 package com.wxcount.kailash.plugin.rabbitmq;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.rabbitmq.http.client.domain.QueueInfo;
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.SystemException;
 import com.wxcount.kailash.plugin.rabbitmq.driver.RabbitmqAdmin;
 import com.wxcount.kailash.plugin.rabbitmq.driver.RabbitmqProbe;
@@ -19,8 +25,10 @@ import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -46,22 +54,26 @@ class RabbitmqProbeTest {
 
   private static final InstanceDescriptor INSTANCE =
       new InstanceDescriptor(
-          INSTANCE_NAME,
-          "rabbitmq",
-          null,
-          "amqp://ut:5672",
-          "http://ut:15672",
-          true,
-          0L,
-          1,
-          "LOCAL",
-          null);
+          INSTANCE_NAME, "rabbitmq", null, "amqp://ut:5672", "http://ut:15672", true, 0L, 1, null);
 
   private RabbitmqAdmin admin;
+
+  private ListAppender<ILoggingEvent> logEvents;
+
+  private Logger probeLogger;
 
   @BeforeEach
   void setUp() {
     admin = mock(RabbitmqAdmin.class);
+    probeLogger = (Logger) LoggerFactory.getLogger(RabbitmqProbe.class);
+    logEvents = new ListAppender<>();
+    logEvents.start();
+    probeLogger.addAppender(logEvents);
+  }
+
+  @AfterEach
+  void tearDown() {
+    probeLogger.detachAppender(logEvents);
   }
 
   private static Slot slotWithVhost() {
@@ -77,6 +89,30 @@ class RabbitmqProbeTest {
     InstanceHealth health = RabbitmqProbe.probeInstanceHealth(INSTANCE_HANDLE, h -> admin);
     assertThat(health.up()).isFalse();
     assertThat(health.detail()).contains("connection refused");
+
+    List<ILoggingEvent> warns =
+        logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+    assertThat(warns).hasSize(1);
+    assertThat(warns.get(0).getFormattedMessage())
+        .contains("instance probe failed")
+        .contains(INSTANCE_NAME)
+        .contains("connection refused");
+    assertThat(warns.get(0).getThrowableProxy()).isNotNull();
+  }
+
+  @Test
+  void probeInstanceHealth_badRequest_propagates() {
+    assertThatThrownBy(
+            () ->
+                RabbitmqProbe.probeInstanceHealth(
+                    INSTANCE_HANDLE,
+                    h -> {
+                      throw new BadRequestException(
+                          SystemErrorCode.INVALID_ARGUMENT,
+                          "rabbitmq instance registration data corrupted");
+                    }))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("registration data corrupted");
   }
 
   @Test

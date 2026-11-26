@@ -1,6 +1,6 @@
 ---
 name: kailash-plugin-dev
-description: Write or modify a kailash plugin (add a resource category) — the sdk+driver jar pair, SpecModule/SlotDriver registration, the 19-method two-phase driver contract (ShellRequest admin credentials vs SeedRequest slot credentials), packaging and /plugins loading (Kailash-Sdk-Version manifest, startup reconciliation), and the four test levels. Use when adding a category to kailash or changing a plugin's acquire/provision/snapshot/restore/probe behavior.
+description: Write or modify a kailash plugin (add a resource category) — the sdk+driver jar pair, SpecModule/SlotDriver registration, the 21-method two-phase driver contract (19 abstract methods + the supportsAgent/reconcile capability defaults; ShellRequest admin credentials vs SeedRequest slot credentials), packaging and /plugins loading (Kailash-Sdk-Version manifest, startup reconciliation), and the four test levels. Use when adding a category to kailash or changing a plugin's acquire/provision/snapshot/restore/probe/reconcile behavior.
 ---
 
 # kailash-plugin-dev
@@ -87,10 +87,12 @@ Pure metadata, zero container dependencies: `slotSpecType()` / `seedSpecType()` 
 translation time — they never reach the driver), and `description()` / `usage()` — these two feed
 `GET /api/categories/{cat}` and the `describe_category` MCP tool, so write them for consumers.
 
-## SlotDriver — the contract (19 methods, no defaults)
+## SlotDriver — the contract (21 methods, two capability defaults)
 
-Every method is abstract; "this category has no such step" is an explicit empty body with a comment,
-never a silent inherited no-op.
+19 abstract methods plus exactly two interface defaults (`supportsAgent()`, `reconcile()`), both
+capability declarations — the default is an explicit answer (accept / refuse), never a silent
+no-op. For the abstract side, "this category has no such step" is an explicit empty body with a
+comment, never a silent inherited no-op.
 
 Identity & capacity:
 
@@ -117,12 +119,38 @@ Capability declarations (all abstract):
   `InstanceTcpProbe.probe(endpoint, 2000)` for plain ports). Reuse a per-instance cached connection —
   dialing fresh per probe is how connection leaks happen.
 
+The two interface defaults (capability declarations — default = explicit answer, never silent
+success):
+
+- `supportsAgent()` — default `true` ("BYOC instances welcome", existing drivers untouched).
+  Override to `false` only when slot delivery genuinely cannot work on agent-registered bare
+  instances (redis-pinned/redis-ns do — their delivery needs the stack-local proxy and its admin
+  plane). The override is declarative only: the registration gate no longer reads it (agent-only
+  topology made `agent.register` the only registration channel), so registration still succeeds —
+  the misdeclared bare instance fails fast at acquire time, where the driver requires the
+  stack-local admin-plane attributes (`CamelliaInstanceAttributes`) a bare agent host cannot
+  provide.
+- `reconcile(InstanceHandle, Collection<Slot>)` — default throws `InternalErrorException`
+  (`sys.illegal_state`)
+  ("this category cannot reconcile"). Override to implement instance-level reconciliation: the
+  engine runs it **once at startup plus periodically**, handing you every non-deleted slot row of
+  that instance. You check the infrastructure side and return the facts in a `ReconcileResult`
+  (`missingResourceSlotIds` / `deletedRouteSlotIds` / `deletedAclUsernames` /
+  `helperUserRestored`). Rules: report-only — the **engine**, never the driver, flips reported
+  slots to FAILED via a conditional update (only ALLOCATED/PROVISIONED rows; missing credentials
+  are not rebuilt); **idempotent** (the engine loops it); **fail-closed on data sources** (any
+  source unreadable → throw and abort the round — a partial survivor list would make the engine
+  delete live infrastructure); **single-writer** (the engine guarantees no acquire/release
+  interleaves on that instance); orphan-data cleanup must skip resources a live slot still
+  occupies.
+
 Lifecycle phase 1 (admin, `ShellRequest`):
 
 - `acquire(ShellRequest)` — drop any stale same-name resource, create the empty shell (index/schema/
   database/bucket/vhost) + the slot's credentials. Return `AcquireResult(credentials, resourceName)`
   (two-arg = both endpoints come from the placed registration; four-arg self-writes them for
-  instanceless drivers; `channelPrefix` only for redis-like drivers). **Failure self-cleanup**: before
+  instanceless drivers; `channelPrefix` only for the direct-connect redis driver — the proxy-backed
+  redis tiers leave it null because the proxy rewrites channels). **Failure self-cleanup**: before
   throwing, tear down every half-built resource — engine rollback only undoes the meta DB row.
 - `acquireWithSnapshot(ShellRequest, SeedPayload, snapshotRef)` — template distribution; the standard
   implementation is a one-line delegation to `SlotDrivers.acquireWithSnapshotComposition(...)` (acquire
@@ -155,8 +183,9 @@ Lifecycle phase 2 (slot credentials, `SeedRequest`):
 Probes (read-only, on demand):
 
 - `probeHealth(Slot)` — infrastructure-side failure (unreachable, command error) → an **unhealthy
-  result, do not throw**; a slot whose instance cannot be resolved → **propagate
-  `IllegalStateException`** (swallowing it disguises operational damage as a normal health state)
+  result, do not throw**; a slot whose instance cannot be resolved → let the
+  `InstanceCatalog` `BadRequestException` propagate (swallowing it disguises operational damage as
+  a normal health state)
 - `probeLogs(ShellRequest, page, size, query)` — paged, filterable; most first-party drivers return
   empty or bounded pages; a category without logs (chrome) throws `UnsupportedOperationException`
 - `probeStats(Slot)` — docCount/size etc.; sentinel style (`docCount = -1`) or throwing style;
@@ -173,7 +202,7 @@ contains no container lifecycle code at all.
 - `slot.instance()` is the sanitized `InstanceDescriptor` (no credentials; `healthy`/`activeSlots` are
   fixed placeholders in the outbound view) — names and display only.
 - Slot-level probes resolve the real handle themselves: `catalog.require(category,
-  slot.instance().name())`. No fallback — an unregistered instance throws `IllegalStateException` and
+  slot.instance().name())`. No fallback — an unregistered instance throws `BadRequestException` and
   the engine marks the slot FAILED for manual retry. `find` is the `Optional` variant; `list(category)`
   enumerates a category's registrations.
 - Placement (engine-side, before your `acquire` runs): snapshot-source pinning → credential-group

@@ -8,16 +8,50 @@ import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import java.util.regex.Pattern;
 
+/**
+ * ES index suffix validator (fail-fast at the acquire boundary).
+ *
+ * <p><b>Why validation is required</b>: the driver builds the full index name {@code
+ * kg-<8hex>-<suffix>} and sends {@code PUT /<index>} over raw HTTP; the index name ends up in the
+ * URL path and in the {@code indices.names} field of the ES security role. Illegal characters
+ * (uppercase letters, {@code /}, {@code ?}, spaces, etc.) would make ES reject the create or open a
+ * URL injection surface. The whitelist filter at the acquire boundary throws {@link
+ * BadRequestException} fail-fast, so the request never reaches ES.
+ *
+ * <p><b>Rule</b> (ES index name rules, compatible with the kg- prefix): lowercase
+ * letters/digits/hyphens/ underscores, length 1-243 ({@code kg-<8hex>-} takes 12 characters, the ES
+ * index name limit is 255), and no leading hyphen/underscore (ES forbids index names starting with
+ * {@code -}/{@code _}/{@code +}). Follows the "validator as a standalone class" pattern of {@code
+ * MinioBucketSuffixValidator}/{@code PgIdentifierValidator}.
+ *
+ * <p>Static utility class: stateless and thread-safe.
+ *
+ * @author kailash-app
+ * @since 1.0
+ */
 public final class EsIndexSuffixValidator {
 
+  /** Maximum suffix length (255 - len("kg-") - 8 - len("-") = 243). */
   static final int MAX_SUFFIX_LENGTH = 243;
 
+  /**
+   * Suffix whitelist: first character a lowercase letter/digit (no leading -/_), then lowercase
+   * letters/digits/hyphens/underscores.
+   */
   private static final Pattern SUFFIX_PATTERN = Pattern.compile("^[a-z0-9][a-z0-9_-]{0,242}$");
 
   private EsIndexSuffixValidator() {
 
   }
 
+  /**
+   * Validates the index suffix.
+   *
+   * @param suffix index suffix (relative to the group prefix {@code kg-<8hex>-})
+   * @return the original string (validation passed)
+   * @throws BadRequestException invalid (null/empty/too long/illegal characters/leading hyphen or
+   *     underscore)
+   */
   public static String validate(String suffix) {
     if (suffix == null || suffix.isEmpty()) {
       throw new BadRequestException(

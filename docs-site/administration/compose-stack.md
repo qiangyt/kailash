@@ -17,10 +17,11 @@ One Compose project, five groups of services:
 
 | Service | Group | Role |
 | --- | --- | --- |
-| `kailash` | core | The kailash control plane — REST API + embedded web UI |
-| `kailash-cdp-relay` | data plane | Standalone CDP relay on port 18081; enabled by default and healthy-gated before the stack is declared ready |
-| `kailash-agent` | data plane | BYOC (bring-your-own-compute) data-plane agent on port 18082 (host) — behind the `byoc` profile, **not started by default**; for local bring-up and demos only |
-| `kailash-init` | core | One-shot container: seeds the client user, registers instances, verifies readiness, exits |
+| `kailash` | core | The kailash control plane — REST API + embedded web UI; driver-free (all driver IO is dispatched to agents) |
+| `kailash-agent` | data plane | The stack's public data-plane agent — reads the rendered instance inventory (`agent-runtime.yml`), connects to the control plane over one reverse JSON-RPC WebSocket, registers the instances, executes every driver operation, and hosts an embedded CDP relay (host port 18082) |
+| `kailash-cdp-relay` | data plane | Standalone CDP relay on port 18081; enabled by default and healthy-gated before the stack is declared ready — bridges survive control-plane restarts |
+| `kailash-init-accounts` | core | One-shot container: seeds the accounts (client user, relay AGENT, public agent AGENT) and exits — lands before relay/agent first login |
+| `kailash-init` | core | One-shot container: conditional ops account bootstrap, verifies readiness, exits |
 | `pg-1` | slot resource | PostgreSQL |
 | `es-1` | slot resource | Elasticsearch |
 | `redis-1` | slot resource | Redis |
@@ -29,32 +30,49 @@ One Compose project, five groups of services:
 | `mysql-8` / `mysql-9` | slot resource | MySQL 8.4 / 9.x (multi-version routing; behind the `mysql` profile) |
 | `rabbitmq-1` | slot resource | RabbitMQ (AMQP + management UI) |
 | `chrome-1` | slot resource | Headless Chrome — **no host port**, reached over the stack network |
+| `demo-1` | (declared) | The demo category's placement anchor — declared in `agent.yml` (no container; demo resources are in-memory) |
 | `hatchet-meta-pg` | internal infra | Hatchet's own meta database (the engine's, not kailash's) |
 | `kailash-tunnel` | tunnel | chisel server for chrome-slot egress (control port only) |
 | `kailash-tunnel-client` | tunnel | chisel client — exits cleanly and is skipped when its credentials are not configured |
 
 Conventions worth knowing:
 
-- **Instance name = service name.** `kailash-init` registers each slot
-  resource under its compose service name, so `pg-1` the container is `pg-1`
-  the instance.
+- **Instance name = service name.** The agent's `agent.yml` declares each
+  slot resource under its compose service name, so `pg-1` the container is
+  `pg-1` the instance.
+- **The agent's inventory is a template plus a render step.** `agent.yml`
+  is a static template checked into the stack directory; endpoints contain a
+  `${INFRA_HOST_ADDR}` placeholder that the launcher (`up.py`) replaces with
+  the probed host address, writing `runtime/agent-runtime.yml` — that rendered
+  file is what the agent container mounts. The manual equivalent
+  (`runtime/` is gitignored — absent from a fresh clone, create it first):
+  `mkdir -p runtime && sed "s/\${INFRA_HOST_ADDR}/$INFRA_HOST_ADDR/g"
+  agent/agent.yml > runtime/agent-runtime.yml`. Chrome is the exception: it
+  keeps the in-stack service name (`http://chrome-1:9222`) and is not rendered.
 - **State databases are separate from slot resources.** `hatchet-meta-pg`
   (hatchet's state) is a dedicated instance, so meta traffic never competes
   with slot workloads. kailash's own meta database defaults to SQLite under
   the stack's `./data` directory — see
   [Meta & Snapshot Stores](meta-and-snapshot-stores.md) to switch it to an
-  external MySQL server.
+  external MySQL server. The agent's snapshot payloads live under
+  `./data/agent-snapshots` — a bind mount the `kailash-agent` service mounts
+  at the agent's in-container `agent.snapshot.dir` (`/data/agent-snapshots`),
+  created and ownership-aligned by the launcher before `up`; back it up
+  together with `./data` (losing it leaves snapshot metadata in the meta
+  database without payloads — unrecoverable).
 - **Health checks are real checks, not TCP connects.** The kailash service
   health check is an HTTP `GET /actuator/health`; a docker-proxy listener
   answering TCP would report "healthy" long before the app is up.
 - **One kailash replica, by design.** kailash is built for a single-instance
-  deployment; do not scale the `kailash` service out.
-- **The CDP relay is also single-replica and stateful.** Existing WebSocket
-  bridges live in its memory. `KAILASH_CHROME_PUBLIC_BASE_URL` defaults to
-  `http://kailash-cdp-relay:18081` inside the stack; set it to an address your
-  consumers can dial (for example `http://127.0.0.1:18081` on the host). To
-  roll back to the embedded relay, point it at `http://kailash:18080`, stop
-  `kailash-cdp-relay`, and recreate `kailash`.
+  deployment; do not scale the `kailash` service out. The same holds for the
+  agent (its WebSocket identity and snapshot store are per-process).
+- **The standalone relay is also single-replica and stateful.** Existing
+  WebSocket bridges live in its memory. Chrome slot endpoints point at the
+  **agent's embedded relay** by default (`KAILASH_AGENT_PUBLIC_BASE_URL`,
+  host port `18082` in this stack); the standalone relay on `18081` is the
+  bridge-survives-restart deployment option. To point chrome slots at the
+  standalone relay instead, set the chrome instance's `public_base_url`
+  attribute (per-instance override) or the agent-level base URL.
 
 ## Default port map
 
@@ -65,7 +83,7 @@ are host-published except where noted:
 | --- | --- |
 | 18080 | kailash REST API + embedded web UI |
 | 18081 | standalone CDP relay (Chrome WebSocket traffic) |
-| 18082 | BYOC agent (embedded relay, `byoc` profile only) |
+| 18082 | the stack agent's embedded CDP relay (default endpoint base for chrome slots) |
 | 19100 | reverse tunnel (chisel) control port — bound on loopback |
 | 15432 | PostgreSQL |
 | 15433 | Hatchet's own meta PostgreSQL |
@@ -96,11 +114,20 @@ for the first, and the second you create yourself.
 | Key | Meaning |
 | --- | --- |
 | `KAILASH_ROOT_PASSWORD` | ROOT account seed password (kailash refuses to start when it is missing OR shorter than 12 characters — the root account is the single highest-privilege account, so the floor is stricter than the 8 required for user-created accounts) |
-| `KAILASH_CDP_RELAY_AGENT_PASSWORD` | Password of the relay AGENT account. In local mode, `kailash-init` creates this account and the relay logs in with the same credentials, caching the token and logging in again after a 401; no manual token is needed. In external mode during this phase, additionally set `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` to an IAM ROOT service token |
-| `KAILASH_CLIENT_PASSWORD` | Password of the client user `kailash-init` seeds (`KAILASH_CLIENT_USER` overrides the default username) — use it for slot traffic and keep `root` for administration |
-| `MINIO_ROOT_USER` / `RABBITMQ_DEFAULT_USER` / `MINIO_ROOT_PASSWORD` / `MYSQL_ROOT_PASSWORD` / `RABBITMQ_DEFAULT_PASSWORD` / `REDIS_ADMIN_PASSWORD` / `HATCHET_ADMIN_PASSWORD` | Infra admin usernames and credentials — the same values `kailash-init` registers as each instance's `adminCredentials`, so they must match the service configuration in `docker-compose.yml` |
+| `KAILASH_CDP_RELAY_AGENT_PASSWORD` | Password of the relay AGENT account. In local mode, `kailash-init-accounts` seeds this account and the relay logs in with the same credentials, caching the token and logging in again after a 401; no manual token is needed. In external mode during this phase, additionally set `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` to an IAM ROOT service token |
+| `KAILASH_PUBLIC_AGENT_USERNAME` / `KAILASH_PUBLIC_AGENT_PASSWORD` | The stack agent's AGENT account — `kailash-init-accounts` seeds it and the agent logs in with the same credentials (`agentId` = username) |
+| `KAILASH_CLIENT_PASSWORD` | Password of the client user `kailash-init-accounts` seeds (`KAILASH_CLIENT_USER` overrides the default username) — use it for slot traffic and keep `root` for administration |
+| `MINIO_ROOT_USER` / `RABBITMQ_DEFAULT_USER` / `MINIO_ROOT_PASSWORD` / `MYSQL_ROOT_PASSWORD` / `RABBITMQ_DEFAULT_PASSWORD` / `REDIS_ADMIN_PASSWORD` / `HATCHET_ADMIN_PASSWORD` | Infra admin usernames and credentials — the same values the agent resolves into its `agent-runtime.yml` placeholders, so they must match the service configuration in `docker-compose.yml` |
 | `HATCHET_META_PG_PASSWORD` | Password of hatchet's own meta database |
-| `INFRA_HOST_ADDR` | The address consumers dial; registered verbatim in instance endpoints and used by the engine's health probes, so it must be reachable from both your machine and the stack's containers |
+
+`INFRA_HOST_ADDR` is the address consumers dial. The launcher probes it (or
+honors your export) and renders it into `runtime/agent-runtime.yml`, so it
+lands verbatim in the endpoints the agent registers — it must be reachable
+from both your machine and the stack's containers. Besides the render step it
+still feeds four compose interpolations directly: the `hatchet-1` service's
+`SERVER_URL` / `SERVER_AUTH_COOKIE_DOMAIN` / `SERVER_GRPC_BROADCAST_ADDRESS`
+and the `kailash-agent` service's `HATCHET_META_PG_JDBC_URL` — the variable
+must be exported (or passed through) for `up` to succeed.
 
 ## Image upgrades (manual — compose never auto-pulls for you)
 
@@ -113,53 +140,44 @@ Image tags live in `.env`. Upgrading is a deliberate four-step procedure:
 4. **Verify** — `curl -fsS http://<your-host>:18080/actuator/health`, then
    acquire, use and release a real slot end to end.
 
-Upgrade the `KAILASH_INIT_IMAGE` together with `KAILASH_APP_IMAGE` — the
-instance-registration and readiness logic ships in the init image, and the two
-belong to the same release. `KAILASH_CDP_RELAY_IMAGE` shares that release and
-must be upgraded with them so the control plane and relay pass the startup
-SDK-major compatibility check. `KAILASH_AGENT_IMAGE` belongs to the same
-release line — an agent must match the control plane's SDK major (the agent
-fails fast at registration otherwise).
+Upgrade `KAILASH_INIT_IMAGE` and `KAILASH_AGENT_IMAGE` together with
+`KAILASH_APP_IMAGE` — the account seeding and readiness logic ships in the
+init image, and the agent's register/instruction channel ships with the
+control plane. `KAILASH_CDP_RELAY_IMAGE` shares that release and must be
+upgraded with them so the control plane and relay pass the startup
+SDK-major compatibility check. The agent channel has no runtime version
+handshake: stop the agent before upgrading the control plane and start the
+new agent afterwards — matching releases is operations discipline. An
+upgrade that changes the meta database schema runs its Flyway migration at
+startup; read the Flyway caution in
+[Meta & Snapshot Stores](meta-and-snapshot-stores.md) before switching
+images.
 
-If the upgrade changes the meta database schema, read the Flyway caution in
-[Meta & Snapshot Stores](meta-and-snapshot-stores.md) before switching images.
+## The kailash-agent service (public data-plane agent) { #byoc-agent-profile-byoc }
 
-## BYOC agent (profile `byoc`) { #byoc-agent-profile-byoc }
+The stack's `kailash-agent` service is the **default** data-plane executor:
+every slot operation the control plane accepts is executed by this process
+(or by an agent you run elsewhere). It
 
-`kailash-agent` is the BYOC data-plane executor: it holds your resource
-credentials locally, declares the instance inventory to the control plane on
-startup, executes slot driver operations delivered through the operation
-queue, and reports health by heartbeat. In a real BYOC deployment the agent
-runs **in your own environment** next to the resources it manages — it is not
-part of this stack.
+- holds the infrastructure admin credentials **locally** (resolved from env
+  into `agent-runtime.yml`; never sent to the control plane);
+- keeps a single **outbound** reverse JSON-RPC WebSocket to the control plane
+  (the engine dispatches driver operations over that connection and the agent
+  returns results on it — no queue, no polling);
+- declares the instance inventory on connect (full-replacement register) and
+  reports per-instance health in heartbeat notifies;
+- stores snapshot payloads under its own `agent.snapshot.dir`.
 
-The stack ships an agent service section behind the `byoc` profile purely for
-local bring-up and demos:
-
-```bash
-# 1. Copy the sample and declare the stack's infra as agent instances
-cp kailash-agent/src/main/resources/agent-example.yml e2e/stack/agent/agent.yml
-#    (point the endpoints at INFRA_HOST_ADDR; the directory is gitignored —
-#    the file carries instance admin credentials)
-
-# 2. Create the agent account (one account per agent; agentId = username)
-curl -u root:<KAILASH_ROOT_PASSWORD> -X POST http://127.0.0.1:18080/api/users \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"byoc-demo-agent","password":"<at-least-8-chars>","role":"AGENT"}'
-
-# 3. Start it alongside the stack
-docker compose --env-file .env --env-file .env.secrets --profile byoc up -d kailash-agent
-```
-
-The section mounts `./agent:/agent:ro` (the `agent.yml` above), resolves the
-`KAILASH_AGENT_USERNAME` / `KAILASH_AGENT_PASSWORD` placeholders from the env
-files (missing → compose fails fast at interpolation), and publishes host port
-`18082` (18081 belongs to the standalone relay). Because the agent executes
-driver IO, instances it declares appear with `origin: AGENT` and its
-`agentId` in the instance list; acquire on them routes through the operation
-queue instead of the control plane's in-process drivers.
+In this stack the agent runs beside the resources it manages — that is also
+exactly the shape of a LAN or BYOC deployment, except the agent process (and
+the credentials, and the snapshots) live on **your** side while pointing at
+the same public control plane. See
+[Instances & Enablement](instances-and-enablement.md) for writing an
+`agent.yml` for external resources, and
+[API Reference](../api-reference.md#data-plane-internal-endpoints) for the
+channel's wire surface.
 
 ## What's next
 
-How instances get registered (and how to add ones outside the stack), plus the
+How instances get declared (and how to add ones outside the stack), plus the
 category on/off switch: [Instances & Enablement](instances-and-enablement.md).

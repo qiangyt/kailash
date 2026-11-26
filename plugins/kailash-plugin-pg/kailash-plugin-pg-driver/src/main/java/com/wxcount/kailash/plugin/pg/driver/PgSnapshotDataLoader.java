@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.pg.driver;
 
+import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.plugin.pg.PgIdentifierValidator;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
@@ -160,7 +161,8 @@ final class PgSnapshotDataLoader {
       try (ResultSet rs = ps.executeQuery()) {
 
         if (!rs.next()) {
-          throw new IllegalStateException(
+          throw new InternalErrorException(
+              SystemErrorCode.ILLEGAL_STATE,
               "constraint exists probe returned no row: " + table + "." + constraintName);
         }
         return rs.getBoolean(1);

@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.redis;
 
+import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import java.util.List;
@@ -59,5 +60,18 @@ class RedisSpecModuleTest {
     org.assertj.core.api.Assertions.assertThat(
             new RedisSpecModule().toSeedPayload(persisted, new RedisSeedSpec(List.of())))
         .isNull();
+  }
+
+  @Test
+  void payloadType_isRedisSeedPayload() {
+
+    assertEquals(RedisSeedPayload.class, module.payloadType());
+    assertTrue(SeedPayload.class.isAssignableFrom(module.payloadType()));
+  }
+
+  @Test
+  void resourceSlotCount_isProtocolFixedDbCount() {
+
+    assertEquals(16, module.resourceSlotCount());
   }
 }

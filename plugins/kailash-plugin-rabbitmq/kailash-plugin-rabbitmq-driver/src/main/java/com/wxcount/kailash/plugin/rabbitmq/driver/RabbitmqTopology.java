@@ -5,6 +5,8 @@
 package com.wxcount.kailash.plugin.rabbitmq.driver;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BadRequestException;
 import java.util.List;
 import java.util.Map;
 
@@ -57,7 +59,8 @@ public record RabbitmqTopology(
     }
     for (Map.Entry<String, Object> entry : arguments.entrySet()) {
       if (entry.getValue() == null) {
-        throw new IllegalArgumentException(
+        throw new BadRequestException(
+            SystemErrorCode.INVALID_ARGUMENT,
             "arguments must not contain null values: key=" + entry.getKey());
       }
     }

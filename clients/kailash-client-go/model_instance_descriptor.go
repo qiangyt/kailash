@@ -15,7 +15,6 @@ type InstanceDescriptor struct {
 	Healthy       *bool   `json:"healthy,omitempty"`
 	ManagementUrl *string `json:"managementUrl,omitempty"`
 	Name          *string `json:"name,omitempty"`
-	Origin        *string `json:"origin,omitempty"`
 	Site          *string `json:"site,omitempty"`
 	TenantId      *string `json:"tenantId,omitempty"`
 	Version       *string `json:"version,omitempty"`
@@ -247,33 +246,6 @@ func (o *InstanceDescriptor) SetName(v string) {
 	o.Name = &v
 }
 
-func (o *InstanceDescriptor) GetOrigin() string {
-	if o == nil || IsNil(o.Origin) {
-		var ret string
-		return ret
-	}
-	return *o.Origin
-}
-
-func (o *InstanceDescriptor) GetOriginOk() (*string, bool) {
-	if o == nil || IsNil(o.Origin) {
-		return nil, false
-	}
-	return o.Origin, true
-}
-
-func (o *InstanceDescriptor) HasOrigin() bool {
-	if o != nil && !IsNil(o.Origin) {
-		return true
-	}
-
-	return false
-}
-
-func (o *InstanceDescriptor) SetOrigin(v string) {
-	o.Origin = &v
-}
-
 func (o *InstanceDescriptor) GetSite() string {
 	if o == nil || IsNil(o.Site) {
 		var ret string
@@ -388,9 +360,6 @@ func (o InstanceDescriptor) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.Name) {
 		toSerialize["name"] = o.Name
-	}
-	if !IsNil(o.Origin) {
-		toSerialize["origin"] = o.Origin
 	}
 	if !IsNil(o.Site) {
 		toSerialize["site"] = o.Site

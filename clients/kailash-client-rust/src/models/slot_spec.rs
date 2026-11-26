@@ -22,6 +22,10 @@ pub enum SlotSpec {
     Rabbitmq(Box<models::RabbitmqSlotSpec>),
     #[serde(rename="redis")]
     Redis(Box<models::RedisSlotSpec>),
+    #[serde(rename="redis-ns")]
+    RedisNs(Box<models::RedisNsSlotSpec>),
+    #[serde(rename="redis-pinned")]
+    RedisPinned(Box<models::RedisPinnedSlotSpec>),
 }
 
 impl Default for SlotSpec {

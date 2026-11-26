@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.engine.placement.service;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.placement.PlacementProperties;
@@ -63,7 +65,8 @@ public class AffinityService {
             .findByCategoryAndName(category, instanceName)
             .orElseThrow(
                 () ->
-                    new IllegalStateException(
+                    new InternalErrorException(
+                        SystemErrorCode.ILLEGAL_STATE,
                         "placed instance "
                             + category
                             + "/"

@@ -10,7 +10,6 @@ import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
-import com.wxcount.kailash.engine.config.SlotDriverRegistry;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.observability.KailashMetrics;
 import com.wxcount.kailash.engine.placement.service.ProviderSnapshotGuard;
@@ -19,6 +18,7 @@ import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
 import com.wxcount.kailash.engine.slot.SlotWaitProperties;
+import com.wxcount.kailash.engine.slot.SnapshotStoreProviders;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
 import com.wxcount.kailash.engine.slot.repository.LoopbackRepositories;
@@ -33,7 +33,6 @@ import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
-import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -66,7 +65,6 @@ class SlotFacadeReleaseTest {
 
   private SlotRepository slotStore;
   private SlotDriver driver;
-  private SlotDriverRegistry registry;
   private RelayLifecycle relayLifecycle;
   private SlotFacade facade;
 
@@ -81,11 +79,9 @@ class SlotFacadeReleaseTest {
   void setUp() {
 
     AuthContext.set("1", "test-root", UserRole.ROOT);
-    registry = mock(SlotDriverRegistry.class);
     slotStore = LoopbackRepositories.slotRepository();
     driver = mock(SlotDriver.class);
     when(driver.categoryId()).thenReturn(CATEGORY);
-    when(registry.get(CATEGORY)).thenReturn(driver);
     relayLifecycle = mock(RelayLifecycle.class);
     facade = buildFacade(d -> {});
   }
@@ -94,11 +90,10 @@ class SlotFacadeReleaseTest {
     InstanceService instanceService = mock(InstanceService.class);
     SlotService service =
         new SlotService(
-            registry,
             new SpecModuleRegistry(List.of(new EngineTestSpecModule())),
             slotStore,
             LoopbackRepositories.snapshotRepository(),
-            mock(SnapshotStore.class),
+            SnapshotStoreProviders.empty(),
             new CategoryEnablement(
                 new MockEnvironment()
                     .withProperty("kailash.plugin." + CATEGORY + ".enabled", "true"),
@@ -111,7 +106,8 @@ class SlotFacadeReleaseTest {
             mock(AgentOperationService.class),
             fixedProvider(relayLifecycle),
             mock(SnapshotQuotaGuard.class),
-            StubPlacementInputs.affinityService());
+            StubPlacementInputs.affinityService(),
+            slot -> driver);
     AtomicReference<SlotFacade> self = new AtomicReference<>();
     SlotFacade built =
         new SlotFacade(

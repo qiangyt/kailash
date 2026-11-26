@@ -113,7 +113,6 @@ pub mod audit_controller_api;
 pub mod auth_controller_api;
 pub mod category_controller_api;
 pub mod cdp_discovery_controller_api;
-pub mod hatchet_admin_api;
 pub mod instance_controller_api;
 pub mod probe_controller_api;
 pub mod slot_controller_api;

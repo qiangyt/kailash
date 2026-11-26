@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.plugin.mysql.driver;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.sdk.slot.CredentialGroupStore;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
@@ -26,14 +28,16 @@ public class MysqlPluginAutoConfiguration {
       ObjectProvider<SnapshotStore> snapshotStoreProvider) {
     CredentialGroupStore groupStore = groupStoreProvider.getIfAvailable();
     if (groupStore == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "CredentialGroupStore bean missing — mysql plugin requires kailash-app's "
               + "JpaCredentialGroupStore (driver UT: construct the driver manually with new "
               + "InMemoryCredentialGroupStore())");
     }
     SnapshotStore snapshotStore = snapshotStoreProvider.getIfAvailable();
     if (snapshotStore == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "SnapshotStore bean missing — mysql plugin requires kailash-app's "
               + "FileSystemSnapshotStore (driver UT: construct the driver manually with an in-memory "
               + "SnapshotStore stub)");

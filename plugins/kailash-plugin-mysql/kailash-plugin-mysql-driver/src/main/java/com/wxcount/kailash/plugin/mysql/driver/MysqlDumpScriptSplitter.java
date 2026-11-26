@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.plugin.mysql.driver;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -28,7 +30,8 @@ public final class MysqlDumpScriptSplitter {
       if (atLineStart
           && script.regionMatches(true, i, DELIMITER_KEYWORD, 0, DELIMITER_KEYWORD.length())) {
         if (sawCode) {
-          throw new IllegalStateException(
+          throw new InternalErrorException(
+              SystemErrorCode.ILLEGAL_STATE,
               "DELIMITER directive appeared mid-statement (script is not mysqldump-shaped): "
                   + preview(current));
         }
@@ -38,7 +41,8 @@ public final class MysqlDumpScriptSplitter {
         }
         String token = script.substring(i + DELIMITER_KEYWORD.length(), lineEnd).trim();
         if (token.isEmpty()) {
-          throw new IllegalStateException(
+          throw new InternalErrorException(
+              SystemErrorCode.ILLEGAL_STATE,
               "DELIMITER directive without a token (line: " + preview(current) + ")");
         }
         delimiter = token;

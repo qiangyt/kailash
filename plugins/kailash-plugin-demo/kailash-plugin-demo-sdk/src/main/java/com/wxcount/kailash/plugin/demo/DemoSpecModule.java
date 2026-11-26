@@ -10,6 +10,13 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 
+/**
+ * DTO registration for the demo plugin (pure metadata mapping category → spec classes, zero
+ * container dependencies).
+ *
+ * @author kailash-sdk
+ * @since 1.0
+ */
 public class DemoSpecModule implements SpecModule {
   @Override
   public Class<? extends SlotSpec> slotSpecType() {
@@ -19,6 +26,11 @@ public class DemoSpecModule implements SpecModule {
   @Override
   public Class<? extends SeedSpec> seedSpecType() {
     return DemoSeedSpec.class;
+  }
+
+  @Override
+  public Class<? extends SeedPayload> payloadType() {
+    return DemoSeedPayload.class;
   }
 
   @Override

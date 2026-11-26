@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.mysql;
 
+import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import java.util.List;
@@ -59,5 +60,12 @@ class MysqlSpecModuleTest {
     org.assertj.core.api.Assertions.assertThat(
             new MysqlSpecModule().toSeedPayload(persisted, new MysqlSeedSpec(List.of())))
         .isNull();
+  }
+
+  @Test
+  void payloadType_isMysqlSeedPayload() {
+
+    assertEquals(MysqlSeedPayload.class, module.payloadType());
+    assertTrue(SeedPayload.class.isAssignableFrom(module.payloadType()));
   }
 }

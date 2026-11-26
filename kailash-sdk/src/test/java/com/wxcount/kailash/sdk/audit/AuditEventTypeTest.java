@@ -11,8 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class AuditEventTypeTest {
 
   @Test
-  void values_countIs26() {
-    assertEquals(26, AuditEventType.values().length);
+  void values_countIs27() {
+    assertEquals(27, AuditEventType.values().length);
   }
 
   @Test
@@ -47,6 +47,9 @@ class AuditEventTypeTest {
     assertEquals(
         AuditEventType.AGENT_COMPENSATION_FAILED,
         AuditEventType.valueOf("AGENT_COMPENSATION_FAILED"));
+
+    assertEquals(
+        AuditEventType.AGENT_OPERATION_STUCK, AuditEventType.valueOf("AGENT_OPERATION_STUCK"));
     assertEquals(AuditEventType.AGENT_DOWN, AuditEventType.valueOf("AGENT_DOWN"));
     assertEquals(AuditEventType.AGENT_UP, AuditEventType.valueOf("AGENT_UP"));
     assertEquals(AuditEventType.AGENT_DOWN_ALERT, AuditEventType.valueOf("AGENT_DOWN_ALERT"));

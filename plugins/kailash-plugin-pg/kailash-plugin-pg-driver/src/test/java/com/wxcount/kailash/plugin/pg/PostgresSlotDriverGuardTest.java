@@ -95,7 +95,6 @@ class PostgresSlotDriverGuardTest {
           true,
           0L,
           1,
-          "LOCAL",
           null);
 
   private static final String TABLES_SQL =
@@ -176,7 +175,7 @@ class PostgresSlotDriverGuardTest {
                         "u1",
                         new ShellSpec(null, null, null, null, null, null),
                         null)))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
 
     verify(jdbc, never()).execute( anyString());
@@ -197,7 +196,7 @@ class PostgresSlotDriverGuardTest {
                         PgSpecTranslator.toShellSpec(
                             new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null)),
                         null)))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
 
     verify(jdbc, never()).execute( anyString());
@@ -1349,7 +1348,7 @@ class PostgresSlotDriverGuardTest {
     when(existsRs.next()).thenReturn(false);
 
     assertThatThrownBy(() -> driver.restoreSameNamespace(shell(slot), "pg-snap-norow"))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("constraint exists probe returned no row");
   }
 

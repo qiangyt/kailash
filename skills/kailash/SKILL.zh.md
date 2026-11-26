@@ -9,7 +9,9 @@ description: "kailash 测试资源管理面——管理测试资源：acquire/�
 
 kailash 是一个常驻的测试资源管理面。它以 **slot** 的形式分发隔离的、有时间上限的测试资源（一个 postgresql
 schema、一个 elasticsearch index、一个 redis db、一个 hatchet tenant、一个 minio bucket、一个 mysql
-数据库、一个 chrome 浏览器上下文、一个 rabbitmq vhost）。栈由部署方的运维人员人工启停。
+数据库、一个 chrome 浏览器上下文、一个 rabbitmq vhost）。架构：控制面（REST API + web UI，零 driver）加
+数据面 agent（持有基础设施凭证、执行一切 driver 操作）；实例在各 agent 的 `agent.yml` 里声明、连接时上报。
+栈由部署方的运维人员人工启停。
 
 你用干两类核心事：**管理测试资源**（活儿需要真实基础设施时，领一个 slot、用完、还回去——完整循环
 见下面的「管理测试资源」），以及**在代码里驱动它**（用你所用语言的官方 client——见下面的「在代码里
@@ -78,7 +80,7 @@ category 特有的：字段清单从 `describe_category` 拿，不要靠记忆�
 
 - **`precreateResource`**（三态）——不传用 driver 默认，或 `true`/`false` 覆盖（minio 桶默认不建；
   redis 根本没有资源实体；driver 兑现不了的覆盖值是 400，绝不静默忽略）。
-- **`version`**——选资源版本（如 mysql `8.4`）；对照 driver 的 `supportedVersions()` 校验，并作为
+- **`version`**——选资源版本（如 mysql `8.4`）；对照该 category 的注册版本清单（agent 申报实例时随带上报自己本地 driver 的支持清单）校验，并作为
   放置条件把 slot 落到版本匹配的健康实例上。
 
 种子数据可以搭同一个 spec（`seed` 内联 → 一步落到 `PROVISIONED`），也可以 acquire 后紧接着
@@ -186,8 +188,8 @@ site 的 REST API 页两种都讲。（MCP 工具是同一套 API 的 AI 调用�
 
 ## 直连 REST 驱动 kailash
 
-shell 脚本、CI 里的一句话、没有 client 的语言、以及 MCP 不覆盖的管理操作（category enable/disable、
-实例注册）——直接调 API。所有 `/api/*` 端点都收 HTTP Basic（`curl -u <user>:<password>`）；
+shell 脚本、CI 里的一句话、没有 client 的语言、以及 MCP 不覆盖的管理操作（category enable/disable）
+——直接调 API。所有 `/api/*` 端点都收 HTTP Basic（`curl -u <user>:<password>`）；
 `/actuator/health` 匿名。
 
 核心端点：
@@ -199,7 +201,8 @@ shell 脚本、CI 里的一句话、没有 client 的语言、以及 MCP 不覆�
 - `DELETE /api/slots/{id}?forceDrop=true`——release（连底层资源一起删）
 - `GET /api/slots?callerApp=...&callerRun=...`——列表/过滤（清理用）
 - `GET /api/categories` · `GET /api/categories/{cat}/instances`——发现与实例健康
-- ROOT 管理操作：`POST /api/categories/{cat}/enable` · `PUT /api/categories/{cat}/instances/{name}`
+- ROOT 管理操作：`POST /api/categories/{cat}/enable`（实例清单不是 API——它在归属 agent 的
+  `agent.yml` 里，agent（重）连时上报）
 
 唯一猜不出来的是 acquire spec——按 `category` 多态：
 
@@ -248,10 +251,10 @@ schema 告诉不了你的是：一句话该用哪个工具：
 jar——**sdk jar**（契约：`SlotSpec`/`SeedSpec` DTO + `SpecModule` 报到单）和 **driver jar**（运行时：
 `SlotDriver` 实现 + Spring 自动配置）。发现机制只有两个标准通道：`SpecModule` 走 `ServiceLoader`（sdk jar
 里的 `META-INF/services/...`），driver bean 走 Spring Boot 自动配置（driver jar 里的
-`AutoConfiguration.imports`）。第三方 jar 只读挂载到 `/plugins`；九个第一方插件构建进镜像的
-`/plugins-builtin`。两者都只在重启时加载——没有热加载。
+`AutoConfiguration.imports`）。第三方 jar 只读挂载到 agent 的 `/plugins`；九个第一方插件随
+`kailash-agent` 镜像发布（引擎镜像零 driver）。两者都只在重启时加载——没有热加载。
 
-Driver 从不起容器、不管容器：基础设施实例由部署方注册、运行时按名解析。新 category 默认 disabled
+Driver 从不起容器、不管容器：基础设施实例在归属 agent 的 `agent.yml` 里声明、运行时按名解析。新 category 默认 disabled
 （`kailash.plugin.<cat>.enabled` 缺省 false）——第一次 acquire 前先 enable。
 
 写插件是独立的工作流：完整 SPI 契约、打包规则和测试搭建用 **`kailash-plugin-dev` skill**；权威参考是
@@ -282,8 +285,9 @@ docs site 的 [Plugin Development](https://qiangyt.github.io/kailash/plugin-deve
 | `409 SLOT-1017 SLOT_TRANSITIONAL` | slot 上有另一个操作在飞（allocating/provisioning/releasing/...） | 退避后重试同一个请求——它会自愈 |
 | `409 SLOT-1021` | acquire-with-snapshot 在快照归属侧找不到可用实例 | 宁拒不换台；查实例健康或放宽来源 slot 的约束 |
 | `409 SLOT-1022` | 放置冲突（租户站点耗尽 / 凭证组钉住的实例不可用 / 配额耗尽） | 响应 `message` 写明了具体原因——先读它再重试 |
-| `503 SLOT-1010 NO_AVAILABLE_INSTANCE` | 没有健康的已注册实例（含所求版本） | `GET /api/categories/{cat}/instances`；DOWN 的实例靠探测恢复，地址/凭证变了的要重新注册（PUT 即 upsert） |
-| `503 SLOT-1015 NO_CAPACITY` | 有健康实例但全满了 | 释放泄露的 slot，或注册更多实例 |
+| `503 SLOT-1010 NO_AVAILABLE_INSTANCE` | 没有健康的已注册实例（含所求版本），或压根没申报实例 | `GET /api/categories/{cat}/instances`；DOWN 的实例靠 agent 下一拍健康心跳恢复，地址/凭证变了的要改 `agent.yml` 并重启 agent |
+| `503 AGENT-1003 kailash.agent.disconnected` | slot 的归属 agent 掉线（WebSocket 断开，分离式部署） | 设计如此 fail-fast；agent 重连即自愈——找运维 |
+| `503 SLOT-1015 NO_CAPACITY` | 有健康实例但全满了 | 释放泄露的 slot，或在 agent 清单里申报更多实例 |
 | 几分钟前还好用的 slot 现在 `404` | 它的 TTL 到期被 sweeper 回收了（或有人释放了） | 按真实需要定 `timeoutSeconds`；用完主动释放 |
 | Chrome relay 上 `410 SLOT-1016` | relay 背后的 slot 过期了 | 同上——重新 acquire |
 | release 报 `403` | slot 属于别人（归属隔离） | 让 owner 自己释放，或找 ROOT |
@@ -304,10 +308,10 @@ docs site 的 [Plugin Development](https://qiangyt.github.io/kailash/plugin-deve
 
 ### 实例健康，解释一下
 
-实例池每 `kailash.pool.probe-interval`（默认 10s）探测一次，连续
-`kailash.pool.probe-failure-threshold` 次失败（默认 3）才把实例标 DOWN 并移出放置候选——偶发一次不踢，
-探测一成功立即翻回 UP 并清零计数。所以"实例 DOWN"意味着连续约 30s 的失败：查资源本身（注册的 endpoint
-可达吗？凭证轮换了吗？），地址或凭证永久变了就重新注册。
+健康值来自归属 agent：它按心跳节拍（默认 10s）探测自己的实例并上报实测值——"实例 DOWN"在下一拍
+（约 10s）出现，下一拍健康上报即自动翻回。若整个 agent 掉线（WebSocket 断开），其名下实例全部 DOWN，
+直到它重连重新注册。资源永久搬家或凭证轮换时，改 agent 的 `agent.yml` 并重启 agent——注册是声明式
+全量替换 upsert，不是 REST 调用。
 
 ### 清理残留 slot
 
@@ -328,6 +332,6 @@ acquire 的 slot**。release 默认 force-drop，连底层资源一起 deprovisi
 
 ## 边界（不要做）
 
-- 管理操作不在 MCP 里：category enable/disable、实例注册/摘除、用户管理、删除 hatchet tenant——指给用户
-  走 curl/文档的路，不要绕。
+- 管理操作不在 MCP 里：category enable/disable、用户管理、删除 hatchet tenant——指给用户
+  走 curl/文档的路，不要绕。实例清单根本不是 API：它在归属 agent 的 `agent.yml`（运维侧文件，声明式）。
 - Slot 有 TTL（上限 1h）会被自动回收——但用完要主动释放；别把 TTL 当默认清理手段。

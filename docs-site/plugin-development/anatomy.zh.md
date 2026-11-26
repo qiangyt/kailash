@@ -9,10 +9,12 @@ category，kailash core 零改动。本页讲交付物与模块布局；要写�
 [SPI 契约](spi-contract.zh.md)，jar 怎么进运行中的 server 见
 [打包与挂载](packaging-loading.zh.md)。
 
-kailash 的插件是**同进程 jar 插件**——第三方插件 jar 挂载到容器的 `/plugins` 目录（九个第一方插件已内置镜像
-`/plugins-builtin`），两个目录经 Spring Boot `PropertiesLauncher`
-（`LOADER_PATH=/plugins-builtin,/plugins`，内置在前）加载到同一 classpath。新增一种 category =
-新增一对 jar——engine 只经两个标准注册文件发现插件，**kailash core（engine/app）零改动**。
+kailash 的插件是**同进程 jar 插件**——插件 jar 挂载到 agent 的 `/plugins` 目录（九个第一方插件随
+`kailash-agent` 镜像分发），目录经 Spring Boot `PropertiesLauncher`
+（`LOADER_PATH=/plugins`）加载到 agent 的 classpath。新增一种 category =
+新增一对 jar——agent 只经两个标准注册文件发现插件，**kailash core（engine/app）零改动**。引擎镜像本身
+**不含 driver**（agent-only 拓扑，C2 Task 6a）：只保留 sdk 契约（spec 反序列化 + category 元信息），slot
+执行全部路由到 agent。
 
 !!! note "权威参照"
 
@@ -52,26 +54,26 @@ auto-configuration。依赖 sdk jar、你的基础设施客户端库、engine—
 [Spring 装配](spi-contract.zh.md#spring-wiring)）。
 
 两个 jar 丢进 `/plugins` 即被加载——插件 jar 里没有别的东西。driver
-不自起、不管理容器：基础设施实例由部署侧注册进池，运行期按名解析
+不自起、不管理容器：基础设施实例由部署侧在归属 agent 的 `agent.yml` 里申报，运行期按名解析
 （[实例池与放置](../concepts/instances-placement.zh.md)）。
 
 ## 零 core diff 为什么成立 { #why-zero-core-diff-works }
 
-engine 只经两个通道发现你的插件，都是标准 Java / Spring 发现机制——没有任何 engine
-代码按名字认识某个插件：
+发现机制只有两个通道，都是标准 Java / Spring 机制——没有任何核心代码按名字认识某个插件：
 
-1. **`SpecModule` 报到单**——engine 经 `java.util.ServiceLoader` 从 sdk jar 的
-   `META-INF/services/...` 文件发现。它把你的 spec 类注册进 JSON mapper，并喂给启动期契约对账。
+1. **`SpecModule` 报到单**——经 `java.util.ServiceLoader` 从 sdk jar 的
+   `META-INF/services/...` 文件发现，**engine** 消费（spec 反序列化、category 存在性、字段内省）——引擎镜像不装
+   driver，category 对控制面仍可见靠的就是它。
 2. **driver bean**——经 Spring Boot auto-configuration 从 driver jar 的
-   `AutoConfiguration.imports` 文件装配。engine 的收集器注入 `List<SlotDriver>`
-   收集 classpath 上全部 driver bean。
+   `AutoConfiguration.imports` 文件装配。**agent 的**注册表注入 `List<SlotDriver>`
+   收集自己 classpath 上全部 driver bean。
 
-其余一切——版本治理、撞号检测、契约校验——都是 engine 对发现结果跑的对账
-（[启动对账](packaging-loading.zh.md#startup-reconciliation)）。两个文件齐全且一致，插件加载；不齐，server
+其余一切——撞号检测、一致性校验——都是各宿主对自己发现结果跑的对账
+（[启动对账](packaging-loading.zh.md#startup-reconciliation)）。两个文件齐全且一致，插件加载；不齐，进程
 拒启动而非静默降级。
 
-第一方插件的同款双 jar 在构建期收进镜像（`/plugins-builtin`），自带栈无需运行期挂载。第三方走
-`/plugins` 挂载——两个目录同在一条 classpath 上，engine 视角无差别。
+第一方插件的同款双 jar 在构建期打进 `kailash-agent` 镜像，自带栈无需运行期挂载。第三方走
+agent 的 `/plugins` 挂载——同在一条 classpath 上，agent 的 driver 注册表视角无差别。
 
 ## 包与命名约定 { #package-and-naming-conventions }
 
@@ -88,9 +90,10 @@ engine 只经两个通道发现你的插件，都是标准 Java / Spring 发现�
 
 ## 参考实现 { #reference-implementations }
 
-- **`kailash-plugin-demo`**——instanceless 最小模板：内存状态机、零容器、`requiresInstances()`
-  覆写 `false`、endpoint 自写。写新插件从它起步；同时兼任 engine 通用生命周期的零容器回归测试载体
-  （[Demo](../categories/demo.zh.md)）。
+- **`kailash-plugin-demo`**——最小模板：内存状态机、零容器、endpoint 自写。driver 经
+  `kailash.plugin.demo.instance-mode` 开关保留 instanceless 形态（缺省关），但 agent-only 拓扑下引擎对
+  一切 acquire 都做注册实例放置——部署形态开 instance-mode 并在 agent 的 `agent.yml` 里申报一个 demo 实例
+  （参考栈申报 `demo-1`；[Demo](../categories/demo.zh.md)）。
 - **`kailash-plugin-pg` / `kailash-plugin-es`**——完整实例池范式：`InstanceHandle`
   为键的客户端缓存、凭证组、权限级隔离、`supportedVersions()` 与协议级健康探测
   （[PostgreSQL](../categories/postgresql.zh.md)、[Elasticsearch](../categories/elasticsearch.zh.md)）。

@@ -44,8 +44,10 @@ finally:
 ```
 
 `SlotSpec(...)` wraps one concrete spec (a polymorphic oneOf); every category
-has its own pydantic model — `PgSlotSpec`, `EsSlotSpec`, `RedisSlotSpec`, … —
-importable from the package top or from `kailash_client.generated.models`. The
+has its own pydantic model — `PgSlotSpec`, `EsSlotSpec`, `RedisSlotSpec`,
+`RedisPinnedSlotSpec`, `RedisNsSlotSpec`, … — importable from the package top
+or from `kailash_client.generated.models` (models for newer categories land
+with the client release that matches the server). The
 per-category field shapes are documented under
 [Categories](../categories/redis.md).
 

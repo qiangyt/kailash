@@ -6,7 +6,9 @@ package com.wxcount.kailash.engine.agent.scheduler;
 
 import com.wxcount.kailash.engine.agent.AgentOperationProperties;
 import com.wxcount.kailash.engine.agent.facade.AgentRegistryFacade;
+import com.wxcount.kailash.engine.agent.websocket.AgentConnectionRegistry;
 import java.time.Duration;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
@@ -15,8 +17,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class AgentHealthSweeperTest {
+
+  private final AgentConnectionRegistry connectionRegistry = mock(AgentConnectionRegistry.class);
+
+  private AgentHealthSweeper sweeper(AgentRegistryFacade facade) {
+    return new AgentHealthSweeper(facade, connectionRegistry, new AgentOperationProperties());
+  }
 
   @Test
   @DisplayName(
@@ -24,15 +33,14 @@ class AgentHealthSweeperTest {
           + " does not propagate to the scheduler (sweeper-pattern discipline)")
   void sweepOnceSwallowsFacadeFailure() {
     AgentRegistryFacade failingFacade = mock(AgentRegistryFacade.class);
+    when(connectionRegistry.connectedAgentIds()).thenReturn(Set.of());
     doThrow(new IllegalStateException("meta db unreachable"))
         .when(failingFacade)
-        .sweepAgentHealth();
-    AgentHealthSweeper isolated =
-        new AgentHealthSweeper(failingFacade, new AgentOperationProperties());
+        .sweepLongDownAlerts(Set.of());
 
     assertThatNoException()
         .as("the exception is contained by sweepOnce and does not escape to the Spring scheduler")
-        .isThrownBy(isolated::sweepOnce);
+        .isThrownBy(() -> sweeper(failingFacade).sweepOnce());
   }
 
   @Test
@@ -41,12 +49,10 @@ class AgentHealthSweeperTest {
   void configureTasksRegistersFixedDelayTask() {
     AgentOperationProperties properties = new AgentOperationProperties();
     properties.setHealthScanInterval(Duration.ofSeconds(30));
-    AgentHealthSweeper isolated =
-        new AgentHealthSweeper(mock(AgentRegistryFacade.class), properties);
 
     ScheduledTaskRegistrar registrar = new ScheduledTaskRegistrar();
-    isolated.configureTasks(registrar);
+    sweeper(mock(AgentRegistryFacade.class)).configureTasks(registrar);
 
-    assertThat(registrar.hasTasks()).as("the scheduled task should have been registered").isTrue();
+    assertThat(registrar.hasTasks()).as("the scheduled task should be registered").isTrue();
   }
 }

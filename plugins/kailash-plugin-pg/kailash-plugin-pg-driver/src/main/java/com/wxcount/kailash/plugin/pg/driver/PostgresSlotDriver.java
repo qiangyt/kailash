@@ -95,6 +95,7 @@ public class PostgresSlotDriver implements SlotDriver {
         properties,
         snapshotStore,
         PgInstanceConnections::adminJdbcTemplate,
+        PgInstanceConnections::probeJdbcTemplate,
         PostgresSlotDriver::driverManagerSeedConnection,
         PgSnapshotManager.defaultSchemaDdlSource(properties));
   }
@@ -110,6 +111,7 @@ public class PostgresSlotDriver implements SlotDriver {
         groupStore,
         properties,
         snapshotStore,
+        jdbcFactory,
         jdbcFactory,
         PostgresSlotDriver::driverManagerSeedConnection,
         PgSnapshotManager.defaultSchemaDdlSource(properties));
@@ -128,6 +130,7 @@ public class PostgresSlotDriver implements SlotDriver {
         properties,
         snapshotStore,
         jdbcFactory,
+        jdbcFactory,
         seedConnections,
         PgSnapshotManager.defaultSchemaDdlSource(properties));
   }
@@ -143,7 +146,24 @@ public class PostgresSlotDriver implements SlotDriver {
     this.catalog = catalog;
     this.groupStore = groupStore;
     this.properties = properties;
-    this.connections = new PgInstanceConnections(jdbcFactory);
+    this.connections = new PgInstanceConnections(jdbcFactory, jdbcFactory);
+    this.snapshotManager = new PgSnapshotManager(connections, snapshotStore, schemaDdlSource);
+    this.seedConnections = seedConnections;
+  }
+
+  public PostgresSlotDriver(
+      InstanceCatalog catalog,
+      CredentialGroupStore groupStore,
+      PgPluginProperties properties,
+      SnapshotStore snapshotStore,
+      Function<InstanceHandle, JdbcTemplate> jdbcFactory,
+      Function<InstanceHandle, JdbcTemplate> probeJdbcFactory,
+      SeedConnectionFactory seedConnections,
+      SchemaDdlSource schemaDdlSource) {
+    this.catalog = catalog;
+    this.groupStore = groupStore;
+    this.properties = properties;
+    this.connections = new PgInstanceConnections(jdbcFactory, probeJdbcFactory);
     this.snapshotManager = new PgSnapshotManager(connections, snapshotStore, schemaDdlSource);
     this.seedConnections = seedConnections;
   }
@@ -181,9 +201,14 @@ public class PostgresSlotDriver implements SlotDriver {
   @Override
   public InstanceHealth probeInstanceHealth(InstanceHandle instance) {
     try {
-      connections.forInstance(instance).queryForObject("SELECT 1", Integer.class);
+      connections.forProbe(instance).queryForObject("SELECT 1", Integer.class);
       return InstanceHealth.up("SELECT 1 ok");
     } catch (DataAccessException e) {
+      log.warn(
+          "[pg-driver] instance probe failed: instance={}, reason={}",
+          instance.name(),
+          e.getMessage(),
+          e);
       return InstanceHealth.down("SELECT 1 failed: " + e.getMessage());
     }
   }
@@ -191,7 +216,8 @@ public class PostgresSlotDriver implements SlotDriver {
   private JdbcTemplate probeJdbc(Slot slot) {
     InstanceDescriptor instance = slot.instance();
     if (instance == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot " + slot.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return connections.forInstance(catalog.require(CATEGORY_ID, instance.name()));
@@ -220,6 +246,11 @@ public class PostgresSlotDriver implements SlotDriver {
 
     synchronized (lock) {
 
+      String schema =
+          SlotNameDeriver.derive(req.slotId(), suffix, c -> schemaExistsByCandidate(jdbc, c))
+              .replace('-', '_');
+      PgIdentifierValidator.validate(schema);
+
       CredentialGroupRegistry.GroupMembership membership =
           groups.joinGroup(
               spec.requestedCredentials(),
@@ -232,12 +263,17 @@ public class PostgresSlotDriver implements SlotDriver {
                     UUID.randomUUID().toString().replace("-", ""),
                     null);
               });
-
-      String schema =
-          SlotNameDeriver.derive(req.slotId(), suffix, c -> schemaExistsByCandidate(jdbc, c))
-              .replace('-', '_');
-      PgIdentifierValidator.validate(schema);
       boolean newGroup = membership.newGroup();
+
+      String slotUrl;
+      try {
+        slotUrl = slotEndpointUrl(req.instance().endpoint(), schema);
+      } catch (BadRequestException optionsConflict) {
+        if (newGroup) {
+          groups.abandonGroup(membership.username());
+        }
+        throw optionsConflict;
+      }
 
       if (newGroup
           && spec.requestedCredentials() != null
@@ -289,11 +325,7 @@ public class PostgresSlotDriver implements SlotDriver {
                   Boolean.class,
                   membership.username());
           if (!Boolean.TRUE.equals(granted)) {
-            throw new NonTransientDataAccessResourceException(
-                "createSchemaPrivilege=true but GRANT CREATE ON DATABASE did not take effect"
-                    + " (instance admin lacks GRANT OPTION on the database — ops account"
-                    + " script out of sync): role="
-                    + membership.username());
+            throw schemaGrantNotEffective(membership.username());
           }
         }
 
@@ -319,8 +351,23 @@ public class PostgresSlotDriver implements SlotDriver {
           membership.username(),
           schema);
       return new AcquireResult(
-          new SlotCredentials(membership.username(), membership.password(), null), schema);
+          new SlotCredentials(membership.username(), membership.password(), null),
+          schema,
+          slotUrl,
+          null);
     }
+  }
+
+  static String slotEndpointUrl(String instanceUrl, String schema) {
+    if (instanceUrl.contains("?options") || instanceUrl.contains("&options")) {
+      throw new BadRequestException(
+          KailashErrorCode.INVALID_ARGUMENT,
+          "instance endpoint already carries an options parameter - remove it from the"
+              + " registration (kailash injects per-slot options for search_path): "
+              + instanceUrl);
+    }
+    String separator = instanceUrl.contains("?") ? "&" : "?";
+    return instanceUrl + separator + "options=-c%20search_path%3D" + schema + "%2Cpublic";
   }
 
   @Override
@@ -346,7 +393,7 @@ public class PostgresSlotDriver implements SlotDriver {
     try (Connection conn = seedConnections.connect(req);
         Statement stmt = conn.createStatement()) {
 
-      stmt.execute("SET search_path TO \"" + schema + "\"");
+      stmt.execute("SET search_path TO \"" + schema + "\", public");
       for (String sql : sqls) {
         stmt.execute(sql);
       }
@@ -572,6 +619,14 @@ public class PostgresSlotDriver implements SlotDriver {
 
   private static String passwordLiteral(String password) {
     return "E'" + password.replace("\\", "\\\\").replace("'", "''") + "'";
+  }
+
+  private static NonTransientDataAccessResourceException schemaGrantNotEffective(String role) {
+    return new NonTransientDataAccessResourceException(
+        "createSchemaPrivilege=true but GRANT CREATE ON DATABASE did not take effect"
+            + " (instance admin lacks GRANT OPTION on the database — ops account"
+            + " script out of sync): role="
+            + role);
   }
 
   private static void rollbackAcquire(

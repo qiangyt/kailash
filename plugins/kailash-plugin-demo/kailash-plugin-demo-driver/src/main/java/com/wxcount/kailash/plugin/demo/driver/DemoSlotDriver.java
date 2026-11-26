@@ -29,7 +29,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.concurrent.ConcurrentHashMap;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class DemoSlotDriver implements SlotDriver {
 
   private final DemoPluginProperties properties;
@@ -74,7 +76,14 @@ public class DemoSlotDriver implements SlotDriver {
 
   @Override
   public InstanceHealth probeInstanceHealth(InstanceHandle instance) {
-    return InstanceTcpProbe.probe(instance.endpoint(), 2000);
+    InstanceHealth tcp = InstanceTcpProbe.probe(instance.endpoint(), 2000);
+    if (!tcp.up()) {
+      log.warn(
+          "[demo-driver] instance probe failed: instance={}, reason={}",
+          instance.name(),
+          tcp.detail());
+    }
+    return tcp;
   }
 
   @Override

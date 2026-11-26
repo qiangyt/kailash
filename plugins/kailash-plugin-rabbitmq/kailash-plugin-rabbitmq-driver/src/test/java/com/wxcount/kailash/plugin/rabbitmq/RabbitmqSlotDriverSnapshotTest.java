@@ -64,16 +64,7 @@ class RabbitmqSlotDriverSnapshotTest {
           Map.of());
   private static final InstanceDescriptor INSTANCE =
       new InstanceDescriptor(
-          INSTANCE_NAME,
-          "rabbitmq",
-          null,
-          "amqp://ut:5672",
-          "http://ut:15672",
-          true,
-          0L,
-          1,
-          "LOCAL",
-          null);
+          INSTANCE_NAME, "rabbitmq", null, "amqp://ut:5672", "http://ut:15672", true, 0L, 1, null);
 
   private RabbitmqAdmin admin;
   private RabbitmqTopologyApplier applier;

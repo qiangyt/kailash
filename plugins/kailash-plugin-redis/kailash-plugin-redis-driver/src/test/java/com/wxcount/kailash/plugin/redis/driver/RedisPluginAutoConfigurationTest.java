@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.redis.driver;
 
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.plugin.redis.InMemorySnapshotStore;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
@@ -28,7 +29,7 @@ class RedisPluginAutoConfigurationTest {
     assertThatThrownBy(
             () ->
                 config.redisSlotDriver(catalog, new RedisPluginProperties(), snapshotStoreProvider))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("SnapshotStore bean missing");
   }
 

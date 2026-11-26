@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.chrome.driver;
 
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.dto.SeedRequest;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
@@ -56,7 +57,7 @@ class ChromeSlotDriverSpiExplicitTest {
   void acquireWithSnapshot_shellGuardFailsFast_beforeAnyNetwork() {
 
     assertThatThrownBy(() -> newDriver().acquireWithSnapshot(SHELL, null, "ref"))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
   }
 

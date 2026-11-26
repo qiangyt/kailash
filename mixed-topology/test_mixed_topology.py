@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import secrets
 import socket
 import stat
 import subprocess
@@ -122,6 +123,25 @@ def rebind_events(topo: Topology, client_id: str, new_instance: str) -> list[dic
     assert len(matches) == 1, f"expected one REBIND audit for {client_id} -> {new_instance}"
     return [dict(matches[0])]
 
+def agent_snap_files(topo: Topology) -> list[str]:
+
+    result = topo.exec(
+        "agent-b", "find", "/tmp/mixed-b-snapshots", "-maxdepth", "1", "-name", "*.snap"
+    )
+    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+
+def wait_agent_snap_files(topo: Topology, expected: int, timeout: int = 90) -> list[str]:
+    deadline = time.monotonic() + timeout
+    files: list[str] = []
+    while time.monotonic() < deadline:
+        files = agent_snap_files(topo)
+        if len(files) == expected:
+            return files
+        time.sleep(0.5)
+    raise AssertionError(
+        f"agent-b local .snap files did not reach count={expected} in {timeout}s, got: {files}"
+    )
+
 def test_01_b_only_category_and_direct_endpoint(topology: Topology) -> None:
 
     topology.set_policy(["site-b"], False)
@@ -154,7 +174,7 @@ def test_03_delay_timeout_and_late_acquire_compensation(topology: Topology) -> N
     topology.set_policy(["site-b"], False)
     suffix = f"late{uniq()}"
     marker = len(topology.logs("control"))
-    topology.set_response_delay(20)
+    topology.set_response_delay(18)
     started = time.monotonic()
     response = topology.acquire(pg_payload(suffix, [], 300))
     elapsed = time.monotonic() - started
@@ -162,8 +182,12 @@ def test_03_delay_timeout_and_late_acquire_compensation(topology: Topology) -> N
     assert_error_body(response, "kailash.agent.operation_timeout")
     assert 10 <= elapsed < 40, f"timeout should come from the 15s operation window, got {elapsed:.1f}s"
 
-    late_logs = wait_log(topology, "control", marker, "compensation created", timeout=60)
-    assert "wait timed out" in late_logs
+    assert topology.acquire_operation_statuses(suffix) == ["CANCELLED"]
+    assert "wait timed out" in topology.logs("control")[marker:]
+
+    wait_log(topology, "control", marker, "late result recorded", timeout=60)
+    wait_log(topology, "control", marker, "compensation created", timeout=30)
+    assert topology.acquire_operation_statuses(suffix) == ["CANCELLED"]
 
     schemas = topology.pg_schemas("postgres-b", suffix)
     assert len(schemas) == 1, f"late ACQUIRE should create exactly one schema, got {schemas}"
@@ -188,40 +212,27 @@ def test_04_disconnect_failover_and_b_only_provider_fallback(topology: Topology)
     topology.recover_proxy()
     topology.wait_b_health(True, timeout=30)
 
-def test_05_recovery_resumes_pending_without_duplicate_resource(topology: Topology) -> None:
+def test_05_disconnect_fails_fast_without_resource(topology: Topology) -> None:
 
     topology.set_policy(["site-b"], False)
-    suffix = f"resume{uniq()}"
-    responses: list[requests.Response] = []
-    errors: list[BaseException] = []
-
-    def acquire_in_background() -> None:
-        try:
-            responses.append(topology.acquire(pg_payload(suffix, [], 300), timeout=60))
-        except BaseException as exc:
-            errors.append(exc)
-
-    topology.cut_proxy()
-    thread = threading.Thread(target=acquire_in_background, daemon=True)
-    thread.start()
-    topology.wait_b_health(False, timeout=20)
-    assert thread.is_alive(), "acquire must remain pending while B is disconnected"
-    assert topology.pg_schemas("postgres-b", suffix) == []
-    assert topology.acquire_operation_statuses(suffix) == ["PENDING"]
-
-    topology.recover_proxy()
-    thread.join(timeout=45)
-    assert not thread.is_alive(), "acquire did not finish after B recovered"
-    assert not errors, f"background acquire failed: {errors}"
-    assert len(responses) == 1
-    response = responses[0]
-    assert response.status_code == 200, response_summary(response)
-    slot = response.json()
-    topology.slot_ids.append(slot["slotId"])
+    suffix = f"ff{uniq()}"
+    slot = topology.acquire_ok(pg_payload(suffix, [], 300))
     assert_placement(slot, "pg-b", "site-b", False)
-    topology.wait_b_health(True, timeout=30)
+    topology.cut_proxy()
+    topology.wait_b_health(False, timeout=20)
+    failed = topology.user.delete(
+        f"{topology.base_url}/api/slots/{slot['slotId']}",
+        params={"forceDrop": "true"},
+        timeout=45,
+    )
+    assert failed.status_code == 503, response_summary(failed)
+    assert_error_body(failed, "kailash.agent.disconnected")
+
+    assert topology.acquire_operation_statuses(suffix, op="DEPROVISION") == []
     assert len(topology.pg_schemas("postgres-b", suffix)) == 1
-    assert topology.acquire_operation_statuses(suffix) == ["SUCCEEDED"]
+    topology.recover_proxy()
+    topology.wait_b_health(True, timeout=30)
+
     topology.release(slot)
     wait_schema_count(topology, "postgres-b", suffix, 0)
 
@@ -357,7 +368,7 @@ def test_10_affinity_provider_rebind_and_site_recovery(topology: Topology) -> No
     topology.recover_proxy()
     topology.wait_b_health(True, timeout=30)
 
-    wait_new_proxy_connections(topology, proxy_marker, expected=2)
+    wait_new_proxy_connections(topology, proxy_marker, expected=1)
     recovered = topology.acquire_ok(pg_payload(f"r{uniq()}", [], 300), client_id)
     assert_placement(recovered, "pg-b", "site-b", False)
     recovered_events = rebind_events(topology, client_id, "pg-b")
@@ -365,3 +376,203 @@ def test_10_affinity_provider_rebind_and_site_recovery(topology: Topology) -> No
     topology.release(recovered)
     topology.release(fallback)
     topology.release(original)
+
+def test_11_inflight_disconnect_reconcile_compensates(topology: Topology) -> None:
+
+    topology.set_policy(["site-b"], False)
+    suffix = f"rec{uniq()}"
+    responses: list[requests.Response] = []
+    errors: list[BaseException] = []
+
+    def acquire_in_background() -> None:
+        try:
+            responses.append(
+                topology.acquire(pg_payload(suffix, ["SELECT pg_sleep(8)"], 300), timeout=60)
+            )
+        except BaseException as exc:
+            errors.append(exc)
+
+    agent_marker = len(topology.logs("agent-b"))
+    thread = threading.Thread(target=acquire_in_background, daemon=True)
+    thread.start()
+
+    wait_log(topology, "agent-b", agent_marker, "received operation", timeout=30)
+    topology.cut_proxy()
+    topology.wait_b_health(False, timeout=20)
+    thread.join(timeout=30)
+    assert not thread.is_alive(), "acquire should fail immediately when the agent link drops in-flight"
+    assert not errors, f"background acquire failed unexpectedly: {errors}"
+    assert len(responses) == 1
+    response = responses[0]
+    assert response.status_code == 503, response_summary(response)
+    assert_error_body(response, "kailash.agent.disconnected")
+
+    assert topology.acquire_operation_statuses(suffix) == ["DISCONNECTED"]
+
+    wait_log(topology, "agent-b", agent_marker, " succeeded", timeout=60)
+    assert len(topology.pg_schemas("postgres-b", suffix)) == 1
+
+    control_marker = len(topology.logs("control"))
+    topology.recover_proxy()
+
+    topology.wait_b_health(True, timeout=30)
+
+    wait_log(topology, "control", control_marker, "reconnect reconcile finished", timeout=60)
+    wait_log(topology, "control", control_marker, "compensation created", timeout=30)
+    wait_schema_count(topology, "postgres-b", suffix, 0, timeout=60)
+    assert topology.acquire_operation_statuses(suffix) == ["SUCCEEDED"]
+
+def test_12_cross_slot_parallelism(topology: Topology) -> None:
+
+    topology.set_policy(["site-b"], False)
+
+    slots = [topology.acquire_ok(pg_payload(f"par{uniq()}", [], 300)) for _ in range(2)]
+
+    sleep_seconds = 6
+    errors: list[BaseException] = []
+
+    def provision(slot: dict[str, Any]) -> None:
+        try:
+            response = topology.user.post(
+                f"{topology.base_url}/api/slots/{slot['slotId']}/provision",
+                json={
+                    "spec": {
+                        "category": "postgresql",
+                        "seedSql": [f"SELECT pg_sleep({sleep_seconds})"],
+                    }
+                },
+                timeout=60,
+            )
+            assert response.status_code == 200, response_summary(response)
+        except BaseException as exc:
+            errors.append(exc)
+
+    started = time.monotonic()
+    threads = [
+        threading.Thread(target=provision, args=(slot,), daemon=True)
+        for slot in slots
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=60)
+    elapsed = time.monotonic() - started
+    assert not errors, f"parallel provisions failed: {errors}"
+
+    assert elapsed >= sleep_seconds - 0.5, f"ops finished too fast, expected ~{sleep_seconds}s, got {elapsed:.1f}s"
+    assert elapsed < 2 * sleep_seconds - 2, (
+        f"two long ops took {elapsed:.1f}s — serialized instead of running in parallel across slots"
+    )
+    for slot in slots:
+        topology.release(slot)
+
+def test_13_late_result_on_live_connection_compensates(topology: Topology) -> None:
+
+    topology.set_policy(["site-b"], False)
+    suffix = f"slow{uniq()}"
+    marker = len(topology.logs("control"))
+    started = time.monotonic()
+    response = topology.acquire(pg_payload(suffix, ["SELECT pg_sleep(20)"], 300), timeout=90)
+    elapsed = time.monotonic() - started
+    assert response.status_code == 503, response_summary(response)
+    assert_error_body(response, "kailash.agent.operation_timeout")
+    assert 13 <= elapsed < 30, f"timeout should come from the 15s operation window, got {elapsed:.1f}s"
+    assert topology.acquire_operation_statuses(suffix) == ["CANCELLED"]
+    assert "wait timed out" in topology.logs("control")[marker:]
+
+    wait_log(topology, "control", marker, "late result recorded", timeout=60)
+    wait_log(topology, "control", marker, "compensation created", timeout=30)
+    wait_schema_count(topology, "postgres-b", suffix, 0, timeout=60)
+
+    assert topology.acquire_operation_statuses(suffix) == ["CANCELLED"]
+
+def test_14_snapshot_delete_push_cleans_agent_local(topology: Topology) -> None:
+
+    topology.set_policy(["site-b"], False)
+    slot = topology.acquire_ok(redis_payload(300))
+    created = topology.user.post(
+        f"{topology.base_url}/api/slots/{slot['slotId']}/snapshot", json={}, timeout=60
+    )
+    assert created.status_code == 200, response_summary(created)
+    snapshot = created.json()
+    assert isinstance(snapshot, dict) and snapshot.get("snapshotId")
+
+    wait_agent_snap_files(topology, 1)
+
+    time.sleep(65)
+    deleted = topology.user.delete(
+        f"{topology.base_url}/api/snapshots/{snapshot['snapshotId']}", timeout=30
+    )
+    assert deleted.status_code == 200, response_summary(deleted)
+
+    wait_agent_snap_files(topology, 0)
+    topology.release(slot)
+
+def test_15_agent_register_routing_categories_and_validation_surface(topology: Topology) -> None:
+
+    username = f"mr{uniq()}"
+    password = secrets.token_urlsafe(24)
+    created = topology.root.post(
+        f"{topology.base_url}/api/users",
+        json={
+            "username": username,
+            "nickName": username,
+            "password": password,
+            "role": "AGENT",
+            "agentPool": "PROVIDER",
+        },
+        timeout=30,
+    )
+    assert created.status_code == 200, response_summary(created)
+
+    accepted_specs = [
+        {
+            "name": "pinned-agent-accepted",
+            "category": "redis-pinned",
+            "version": None,
+            "endpoint": "redis://172.30.240.12:6379",
+            "managementUrl": None,
+            "capacity": 12,
+        },
+        {
+            "name": "ns-agent-accepted",
+            "category": "redis-ns",
+            "version": None,
+            "endpoint": "redis://172.30.240.12:6379",
+            "managementUrl": None,
+            "capacity": 12,
+        },
+    ]
+    closed = topology.agent_register_notify(username, password, accepted_specs)
+    assert closed is None, (
+        "valid routing-category declarations must be accepted (agent-only topology), "
+        f"got close {closed!r}"
+    )
+
+    for category, name in (
+        ("redis-pinned", "pinned-agent-accepted"),
+        ("redis-ns", "ns-agent-accepted"),
+    ):
+        topology.instance(category, name)
+
+    invalid_spec = {
+        "name": "pinned-agent-badversion",
+        "category": "redis-pinned",
+        "version": "9.9",
+        "endpoint": "redis://172.30.240.12:6379",
+        "managementUrl": None,
+        "capacity": 12,
+    }
+    closed = topology.agent_register_notify(username, password, [invalid_spec])
+    assert closed is not None, "invalid declaration should still be rejected by disconnect"
+    close_code, reason = closed
+    assert close_code == 1008, f"expected POLICY_VIOLATION close, got {close_code} {reason!r}"
+    assert "register rejected" in reason, repr(reason)
+    listed = topology.root.get(
+        f"{topology.base_url}/api/categories/redis-pinned/instances", timeout=30
+    )
+    names = {item["name"] for item in listed.json()}
+    assert "pinned-agent-badversion" not in names, "rejected declaration must not persist"
+
+    assert topology.instance("postgresql", "pg-provider")["healthy"] is True
+    assert topology.instance("redis", "redis-provider")["healthy"] is True

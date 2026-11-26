@@ -352,27 +352,35 @@ keep it out of your driver's smoke class.
 
 ## Instance-backed plugins: registering instances in tests
 
-Pool-backed plugins need a registered instance before `acquire`. Use
-`KailashInstanceFixtures` — pure HTTP helpers over the ROOT registration
-endpoint — in a `@BeforeEach` (idempotent upsert; `resetMetaDb()` does not
-clear instance registrations, so the fixed-name re-registration never trips the
-active-slots 409):
+Pool-backed plugins need a registered instance before `acquire`. The REST IT
+base boots the engine with the **embedded agent**; register through it — the
+`embeddedAgent()` helper on `AbstractKailashRestIT` — in a `@BeforeEach`
+(idempotent upsert; `resetMetaDb()` does not clear instance registrations, so
+the fixed-name re-registration never trips the active-slots 409):
 
 ```java
 @BeforeEach
 void registerInstance() {
-  KailashInstanceFixtures.register(
-      rootRest(), "yourcat", "yourcat-1",
+  embeddedAgent().register(
+      "yourcat", "yourcat-1",
       KailashInstanceFixtures.registration(
-          "16.4",                                         // version (must match supportedVersions())
+          "16.4",                                         // version (must match the reported supportedVersions list)
           "jdbc:postgresql://localhost:5432/warehouse",   // endpoint
           new SlotCredentials("admin", "<admin-password>", null),
-          20));                                           // capacity (≤ maxCapacity())
+          20));                                           // capacity
+}
+
+@AfterAll
+void deregisterInstance() {
+  embeddedAgent().deregister("yourcat", "yourcat-1");     // teardown; tolerates 404/409
 }
 ```
 
 `registration(...)` covers the common shape; construct an
 `InstanceRegistration` directly when you need `managementUrl` or `attributes`.
+(The registration REST surface is retired — `KailashInstanceFixtures`'s
+direct-JDBC helpers remain for white-box engine ITs that do not boot the
+agent.)
 
 The real infrastructure behind the registered endpoint is an IT fixture concern
 — first-party plugins start throwaway containers with Testcontainers inside

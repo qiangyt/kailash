@@ -59,7 +59,7 @@ public class YourSeedSpec extends SeedSpec {   //（defaultImpl 对齐）
 - `requestedCredentials`——加入凭证组（可选，见
   [凭证组](../guides/credential-groups.zh.md)）。
 - `precreateResource`——三态（`null` = driver 缺省，`true`/`false` = 消费方覆盖）；只有可物化主资源的 driver 有意义。
-- `version`——期望的资源版本，按 `supportedVersions()` 校验并作放置过滤
+- `version`——期望的资源版本，按注册版本清单（各 agent 上报的自己本地 driver `supportedVersions()`）校验并作放置过滤
   （[版本](#capability-declarations)）。
 - `timeoutSeconds`（必填）、`callerApp`、`callerRun`——消费方必填的审计元数据；driver 里永远不读它们。
 - `seed()`——seed 子规格；`null` 表示该 category 无 seed。
@@ -126,6 +126,17 @@ public class YourSlotDriver implements SlotDriver {
     return InstanceTcpProbe.probe(h.endpoint(), 2000);   // 纯端口探测
   }
 
+  // --- 能力声明（接口仅有的两个 default）-----------------------------------
+  // supportsAgent：不覆写 = 「接受 BYOC 实例注册」；slot 交付依赖栈内设施的
+  //   category 覆写 false——agent 注册端点对它答 400（redis-pinned/redis-ns 如此）。
+  // reconcile：不覆写 = 「本 category 无对账能力」——default 抛
+  //   InternalErrorException（sys.illegal_state 500，见下文）。
+  @Override public boolean supportsAgent() { return true; }
+  @Override public ReconcileResult reconcile(InstanceHandle instance, Collection<Slot> slots) {
+    throw new InternalErrorException(SystemErrorCode.ILLEGAL_STATE, "driver of category '"
+        + categoryId() + "' does not support reconcile");
+  }
+
   // --- 生命周期（阶段一：admin）---------------------------------------------
   @Override public AcquireResult acquire(ShellRequest req) { ... }
   @Override public AcquireResult acquireWithSnapshot(
@@ -153,17 +164,23 @@ public class YourSlotDriver implements SlotDriver {
 }
 ```
 
-这就是全部契约面：19 个方法，**无 default**。SPI
-全抽象——「本 category 无此步」用带注释的显式空方法体声明，不再有静默继承的
-no-op。逐方法见下。
+这就是全部契约面：21 个方法，**19 个抽象 + 恰好两个能力声明型 default**（`supportsAgent()` 与
+`reconcile()`）。除这两个 default 外全部抽象——「本 category
+无此步」用带注释的显式空方法体声明，不再有静默继承的
+no-op。两个 default 也按同一标准约束：未覆写的 default 本身就是**明确答复**——
+`supportsAgent()` 缺省 `true`（本 category 接受 agent 注册的实例）、`reconcile()`
+缺省抛 `InternalErrorException`（sys.illegal_state 500——本 category 声明无对账
+能力；reconcile 无客户端面，命中即引擎对账类别清单配超 driver 能力的内部装配
+错误）——两者都绝不静默成功。逐方法见下。
 
 ### `categoryId()` 与 `maxCapacity()` { #categoryid-and-maxcapacity }
 
 - **`categoryId()` 必须等于 DTO 上的 `@JsonTypeName`**——否则启动对账「名实不符」fail-fast
   （[对账](packaging-loading.zh.md#startup-reconciliation)）。
-- **`maxCapacity()`** 是每台实例注册时申报 `capacity` 的天花板（`1 ≤ capacity ≤ maxCapacity()`，engine
-  校验）。不同实例可申报不同值（pg-1 报 50、pg-2 报 20），放置按各自行内申报值计数。第一方 driver
-  把它做成插件属性（env `KAILASH_PLUGIN_<CAT>_MAX_CAPACITY`，缺省 = 原硬编码值）；redis 恒为 16（数据库数）、demo 恒为 1——两者都不可配。
+- **`maxCapacity()`** 是插件声明的单实例容量天花板（文档性契约）。engine 不再拿它压制申报容量
+  （该校验随 agent-only 拓扑退役——engine 只校验 `capacity ≥ 1`，容量纪律归写 `agent.yml` 申报的
+  那一方）；放置仍按各实例自行申报值计数（pg-1 报 50、pg-2 可报 20）。第一方 driver
+  把它做成插件属性（agent 上的 env `KAILASH_PLUGIN_<CAT>_MAX_CAPACITY`，缺省 = 原硬编码值）；redis 恒为 16（数据库数）、demo 恒为 1——两者都不可配。
 
 ### `acquire(ShellRequest)`——建壳 { #acquire-shellrequest-create-the-shell }
 
@@ -189,7 +206,7 @@ public AcquireResult acquire(ShellRequest req) {
 - 二参构造（`credentials`、`resourceName`）——实例池 driver 的标准形态；两端点来自注册信息，零重复。
 - 四参构造加两端点——instanceless driver（无注册信息可兜底：**endpoint 必须自写**，如 demo 的
   `demo://in-memory`）与对端点有注册信息之外派生逻辑的 driver。
-- `channelPrefix`——只有 redis 类 driver 写回（relay 频道前缀）；其余恒 `null`。
+- `channelPrefix`——只有直连 redis driver 写回（消费方要拼的 channel 前缀）；其余恒 `null`。经 proxy 的两个 redis 档（`redis-pinned` / `redis-ns`）同样留 `null`：它们的 channel 由 proxy 改写、不由消费方拼前缀，没有可回传的东西。
 
 **失败自清理契约**：抛异常前，把本次已打到 infra 的半成品资源拆干净。engine 侧事务回滚只能撤销 meta DB
 的行——infra 侧的副作用靠本契约闭合。抛异常时 engine 不落任何写回。
@@ -263,25 +280,42 @@ release、超时回收、sweeper 对账、provision 失败清理都会调用。�
 都要显式实现全部方法。最小实现该返回的值列在下面——除非你的 category 真的不同，照这些值声明：
 
 - **`supportedVersions()`**——你支持的资源版本模式，如 `List.of("8.*", "9.*")`。空清单 =
-  该 category 无版本概念（实例注册 version 必须为 null、spec 不得设）。匹配语义：精确匹配或 `N.*`
-  前缀匹配（`"8.*"` 命中 `"8.4"`、不命中裸 `"8"`）。engine 对每次 acquire 的 `spec.version` 按此清单校验（不匹配
+  该 category 无版本概念（实例申报 version 必须为 null、spec 不得设）。匹配语义：精确匹配或 `N.*`
+  前缀匹配（`"8.*"` 命中 `"8.4"`、不命中裸 `"8"`）。它是注册版本清单的上报源：各 agent 读自己本地
+  driver 的清单、随申报的实例一齐上报；engine 对每次 acquire 的 `spec.version` 按注册清单校验（不匹配
   400），放置按它过滤候选实例——一个 category 可经实例池同时服务多个版本（mysql-8 / mysql-9），driver
-  内部不分支。spec 不带 `version` 的 acquire 对全部实例 eligible。categories 端点展示此清单。
-- **`requiresInstances()`**——只有 instanceless category 返回 `false`。纯内存型 category（demo）返回
-  `false`：engine 完全跳过放置（`slot.instance()` 恒 `null`），你的 `AcquireResult`
-  **必须自写 endpoint**。
+  内部不分支。spec 不带 `version` 的 acquire 对全部实例 eligible。categories 端点展示聚合清单。
+- **`requiresInstances()`**——声明该 category 是否天生 instanceless（demo）。agent-only 拓扑下
+  engine 不再有 instanceless 执行路径——一切 acquire 都落在已注册实例上——天生 instanceless 的
+  category 要以 instance mode 跑（demo 的 `kailash.plugin.demo.instance-mode=true`）并申报一个
+  锚实例。声明保持真实：它描述 category 的形态。
 - **`requiresAdminCredentials()`**——只有接受无认证实例时返回 `false`（redis
-  无密码形态、instance-mode 的 demo）：注册时 `adminCredentials = null` 合法，driver 判 `null`
+  无密码形态、instance-mode 的 demo）：实例申报不带 admin 凭证合法，driver 判 `null`
   为「无需认证」。
-- **`pickResourceSlot(Collection<String> existingResourceNames)`**——纯函数，engine
-  事务内传入该实例已占用的资源名清单。返回 `OptionalInt` 指定分配的空闲资源位（redis：db
-  index）；`OptionalInt.empty()` = 你的资源非位化、名字随机派生。
+- **`pickResourceSlot(Collection<String> existingResourceNames)`**——纯函数，传入该实例
+  已占用的资源名清单。返回 `OptionalInt` 指定分配的空闲资源位（redis：db
+  index）；`OptionalInt.empty()` = 你的资源非位化、名字随机派生。位化 category 还要在
+  `SpecModule` 上申报位域大小（`resourceSlotCount()`，sdk 报到）——engine 放置侧经共享 sdk 助手
+  `SlotDrivers.pickResourceSlot(existingResourceNames, resourceSlotCount)` 挑最小空闲位，你的
+  driver 覆写应委托同一助手（redis 即如此），两边一套算法。
 - **`probeInstanceHealth(InstanceHandle)`**——实例级健康，注册校验链与
   instances 列表消费。endpoint 是 URL 形态（JDBC URL、`redis://`）或「端口通」不等于「服务就绪」时，实现 driver
   的真实连接链（先例：ES `GET _cluster/health`、PG `SELECT 1`、redis `PING`）。纯端口实例用 sdk 助手
   `InstanceTcpProbe.probe(endpoint, 2000)`（原 default 体的显式形态）。它与 slot 级
   `probeHealth(Slot)` 是两回事——实例粒度，不是资源粒度。探测内部建议复用 per-instance 的缓存
   连接，不要每次重建——重建即泄漏。
+
+### 两个 default：`supportsAgent()` 与 `reconcile()` { #the-two-defaults-supportsagent-and-reconcile }
+
+上面这些全是抽象方法。接口里恰好有两个 default，都是能力声明——default 本身就是明确答复，不是静默 no-op：
+
+- **`supportsAgent()`**（default `true`）——本 category 是否接受经 BYOC 数据面 agent 注册的实例。「没覆写」等于「接受」，存量 driver 零改动；只有 slot 交付确实无法在 agent 注册的裸实例上完成的 category 才覆写 `false`。覆写只是声明——注册门已不读它（agent-only 拓扑后注册唯一通道 = `agent.register`、引擎镜像零 driver，注册面答 `400` 会把栈内 agent 的合法申报一起堵死）：注册会成功，误申报的裸实例在 acquire 期由 driver 缺管理面属性键（`CamelliaInstanceAttributes`）fail-fast——裸 agent 宿主机拿不出这些键。经 proxy 的两个 redis category 覆写为 `false`：它们的交付依赖 proxy 及其管理面，而那两样住在 kailash 栈里、不在 agent 宿主机上。
+- **`reconcile(InstanceHandle, Collection<Slot>)`**（default 抛 `InternalErrorException`，`sys.illegal_state` 500）——实例级对账，engine **启动时一次 + 周期执行**（周期值在服务端配置）。engine 把绑定到该实例的全部未删 slot 行交给你；你核对基础设施侧，把事实装进 `ReconcileResult` 返回：
+  - `missingResourceSlotIds`——活跃 slot 的底层资源已缺。你只**报告**；置 `FAILED` 是 engine（绝非 driver）经数据库条件更新做的（只有 `ALLOCATED`/`PROVISIONED` 行可置；影响 0 行 = 状态已被并发改过，放弃本次更新）。缺凭证不重建：消费方重新 acquire。
+  - `deletedRouteSlotIds` / `deletedAclUsernames`——本轮实际清掉的孤儿（不在防误删集合——即传入的 slot 行集合——之中的路由与 ACL 用户）。
+  - `helperUserRestored`——受限辅助账号（若你的 category 有）本轮是否执行了幂等恢复。
+
+  契约规则：**幂等**（engine 循环调用——重跑一轮必须得出「无事可做」）；**数据源 fail-closed**（你对账依赖的任一数据源——路由控制面、后端 ACL、DB——读不了就抛异常中止本轮；返回残缺的存活清单会让 engine 误删活的基础设施）；**单写入者**（engine 保证同实例上 reconcile 与 acquire/release 不交错——你可以假定执行期间独占该实例写面）；孤儿数据清理不得碰仍被活跃 slot 占用的资源（如已复用的位号留给正常 acquire 路径清）。多 kailash 共管一台 infra 的所有权协议不在本 SPI 范围。
 
 CDP relay 改写策略不再经 `SlotDriver` 声明——`SlotDriver#cdpRelayHooks()` 已删除。
 浏览器自动化类 category 的改写策略改经 `CdpRelayHooksProvider` ServiceLoader
@@ -297,11 +331,11 @@ CDP relay 改写策略不再经 `SlotDriver` 声明——`SlotDriver#cdpRelayHoo
 
 你依赖的 engine 侧语义（无需你实现）：
 
-- **注册**：ROOT `PUT /api/categories/{cat}/instances/{name}`，body
-  `{ "endpoint": "...", "managementUrl": "...", "adminCredentials": {...}, "capacity": 20, "version":
-  "8.4", "attributes": {...} }`——同名重注册幂等覆盖。校验链：category 存在 → instanceless category 拒绝注册 →
-  admin 凭证完备性（`requiresAdminCredentials()`）→ version 匹配
-  `supportedVersions()` → `1 ≤ capacity ≤ maxCapacity()` → 有活跃 slot 时拒绝 version 变更。见
+- **申报**：归属 agent 的 `agent.yml` 逐实例列明（`name` / `category` / `version` /
+  `endpoint` / `managementUrl` / `admin-username`+`admin-password` / `capacity` / `site` /
+  `attributes`），agent 经注册通道以全量替换语义上报。engine 侧校验链（不探连通性）：category
+  存在 → version 匹配 agent 上报的 `supportedVersions` 清单 → `capacity ≥ 1` → endpoint
+  SSRF 防护。凭证不出 agent。见
   [实例与开关](../administration/instances-and-enablement.zh.md)。
 - **放置**（acquire 时、你的 `acquire` 执行前）：快照来源实例钉住前置（acquire 带 `snapshotId`
   时恒落在拍快照的那台实例——未注册 404 `INSTANCE_NOT_FOUND`、不健康 400 `INSTANCE_UNREACHABLE`，绝不换台）→
@@ -315,16 +349,16 @@ driver 侧约定：
    从 slot 绑定实例解析出的全量 `InstanceHandle`
    （name/category/version/endpoint/managementUrl/**adminCredentials**/attributes）。用 `endpoint` +
    `adminCredentials` 建客户端；句柄只存在于 server 进程内、永不进对外报文。
-2. **`slot.instance()` 是脱敏描述，不是连接目标。** `InstanceDescriptor` 十二个字段
-   （name/category/version/endpoint/managementUrl/healthy/activeSlots/capacity，加只读归属四字段
-   origin/agentId/tenantId/site），
+2. **`slot.instance()` 是脱敏描述，不是连接目标。** `InstanceDescriptor` 十一个字段
+   （name/category/version/endpoint/managementUrl/healthy/activeSlots/capacity，加只读归属三字段
+   agentId/tenantId/site），
    **无凭证**——只用于取名字和展示。slot 出口视图里 `healthy` 是固定占位 `true`、`activeSlots`
-   固定 `0`、归属四字段为 `null`；实时值归 instances 列表端点。
+   固定 `0`、归属三字段为 `null`；实时值归 instances 列表端点。
 3. **slot 级探测经 `InstanceCatalog` 解析。** `probeHealth(Slot)` 与 `probeStats(Slot)` 收到的是脱敏
    `Slot`，要自己解析真实句柄：`catalog.require(category, slot.instance().name())`。`InstanceCatalog` bean 由
-   engine 提供——在你的 auto-configuration 里注入。**不静默兜底**：实例未注册（注册被删）时 `require` 抛
-   `IllegalStateException`，engine 把 slot 置 `FAILED` 供人工重试，不静默跳过。`find` 是 `Optional`
-   形态；`list(category)` 枚举某 category 全部注册（「按唯一实例解析管理面」类场景用，如 hatchet 管理端点）。
+   agent 提供（它的本地实例目录，数据源是 `agent.yml`）——在你的 auto-configuration 里注入。**不静默兜底**：实例未申报（申报被删）时 `require` 抛
+   `IllegalStateException`，调用方把 slot 置 `FAILED` 供人工重试，不静默跳过。`find` 是 `Optional`
+   形态；`list(category)` 枚举某 category 全部申报（「按唯一实例解析管理面」类场景用，如 hatchet 管理端点）。
 4. **凭证组是三维键空间。** `CredentialGroupStore` 的键是 `(category, instanceName, username)`
    三列——同组名在不同实例上是**不同**组。要 per-instance 构造 registry：`new
    CredentialGroupRegistry(category, instanceName, store)`（store 生产注入 engine 的生产实现，

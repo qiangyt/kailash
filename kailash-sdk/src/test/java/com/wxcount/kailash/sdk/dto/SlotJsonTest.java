@@ -45,7 +45,6 @@ class SlotJsonTest {
             true,
             3,
             1,
-            "LOCAL",
             null);
     Slot slot =
         new Slot(
@@ -66,8 +65,6 @@ class SlotJsonTest {
     assertTrue(back.instance().healthy());
     assertEquals(3, back.instance().activeSlots());
     assertNull(back.instance().managementUrl());
-
-    assertEquals("LOCAL", back.instance().origin());
     assertNull(back.instance().agentId());
   }
 }

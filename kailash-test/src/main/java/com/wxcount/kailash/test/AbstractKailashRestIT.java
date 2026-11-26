@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.test;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.sdk.dto.CategoryInfo;
 import com.wxcount.kailash.sdk.dto.CreateUserRequest;
 import com.wxcount.kailash.sdk.dto.LoginRequest;
@@ -140,7 +142,8 @@ public abstract class AbstractKailashRestIT {
                 String.class);
     HttpStatusCode status = resp.getStatusCode();
     if (!status.is2xxSuccessful() && status.value() != 409) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "[kailash-test] userRest failed to create user: username=" + username + " → " + status);
     }
     return anonRest.withBasicAuth(username, username + "-pass123");
@@ -152,6 +155,35 @@ public abstract class AbstractKailashRestIT {
   @Autowired
   void configureMetaDb(DataSource metaDataSource) {
     this.metaJdbc = new JdbcTemplate(metaDataSource);
+  }
+
+  @Autowired(required = false)
+  void configureEmbeddedCatalog(
+      org.springframework.beans.factory.ObjectProvider<DynamicAgentInstanceCatalog> provider) {
+    this.embeddedCatalog = provider.getIfAvailable();
+  }
+
+  private DynamicAgentInstanceCatalog embeddedCatalog;
+
+  @Autowired(required = false)
+  void configureEmbeddedDrivers(
+      org.springframework.beans.factory.ObjectProvider<
+              com.wxcount.kailash.agentcore.kernel.AgentDriverRegistry>
+          provider) {
+    this.embeddedDrivers = provider.getIfAvailable();
+  }
+
+  private com.wxcount.kailash.agentcore.kernel.AgentDriverRegistry embeddedDrivers;
+
+  protected EmbeddedRegistrar embeddedAgent() {
+    if (embeddedCatalog == null || embeddedDrivers == null || metaJdbc == null) {
+      throw new InternalErrorException(
+          SystemErrorCode.CONFIGURATION_ERROR,
+          "[kailash-test] embedded agent base not assembled in this context — the IT context must"
+              + " boot KailashItApplication (EmbeddedAgentConfiguration on the com.wxcount scan"
+              + " path)");
+    }
+    return new EmbeddedRegistrar(metaJdbc, embeddedCatalog, embeddedDrivers);
   }
 
   @BeforeEach
@@ -174,7 +206,8 @@ public abstract class AbstractKailashRestIT {
             .exchange("/api/categories", HttpMethod.GET, HttpEntity.EMPTY, CATEGORY_LIST_TYPE)
             .getBody();
     if (categories == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "[kailash-test] GET /api/categories returned a null body——engine not ready?");
     }
     for (CategoryInfo category : categories) {
@@ -182,7 +215,8 @@ public abstract class AbstractKailashRestIT {
           admin.postForEntity(
               "/api/categories/" + category.category() + "/enable", null, Void.class);
       if (!resp.getStatusCode().is2xxSuccessful()) {
-        throw new IllegalStateException(
+        throw new InternalErrorException(
+            SystemErrorCode.ILLEGAL_STATE,
             "[kailash-test] failed to enable category: "
                 + category.category()
                 + " → "
@@ -196,7 +230,9 @@ public abstract class AbstractKailashRestIT {
         anonRest.postForEntity(
             "/api/auth/login", new LoginRequest("root", IT_ROOT_PASSWORD), LoginResult.class);
     if (!login.getStatusCode().is2xxSuccessful() || login.getBody() == null) {
-      throw new IllegalStateException("[kailash-test] root login failed: " + login.getStatusCode());
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
+          "[kailash-test] root login failed: " + login.getStatusCode());
     }
     return bearerRest(login.getBody().token());
   }

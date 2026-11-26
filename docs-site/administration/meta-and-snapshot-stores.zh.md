@@ -30,10 +30,14 @@ validate 模式）。
 
 ## 快照 payload：文件存储 { #snapshot-payloads-the-file-store }
 
-快照 payload **不在** meta 数据库里。它们是文件——每个快照一个 `<snapshot-ref>.snap`，落在
-`kailash.snapshot.dir`（缺省 `/data/snapshots`，同一个 `./data` bind mount 覆盖）下，单文件
-上限 `kailash.snapshot.max-bytes`（缺省 **512 MB**）。数据面 category 的 payload 都按此存，
-所以快照活过重启；两个例外：`demo` 的快照在 driver 内存里、活不过重启，`chrome` 根本没有
+快照 payload **不在** meta 数据库里，也不再落控制面。它们是文件——每个快照一个
+`<snapshot-ref>.snap`，落在**归属 agent** 的 `agent.snapshot.dir` 下（agent 自己的配置；
+控制面只留元数据行，并按 ref 清单对账各 agent 的 payload 目录），单文件上限
+`agent.snapshot.max-bytes`（缺省 **512 MB**，在写文件的一侧——agent——强制）。数据面 category 的
+payload 都按此存，所以只要 agent 的目录持久，快照就活过重启——需要活过容器重建的部署就
+给它 bind mount（参考 compose 栈已经这么做了：`./data/agent-snapshots` 就是 `kailash-agent`
+服务对 agent 容器内 `/data/agent-snapshots` 的 bind mount）；两个例外：`demo` 的快照在
+driver 内存里、活不过重启，`chrome` 根本没有
 快照语义。
 
 快照是用户拥有的长期对象：无 TTL，超时回收永不触碰——唯一回收路径是显式
@@ -42,9 +46,11 @@ validate 模式）。
 
 ## 备份与恢复：全停式 { #backup-and-restore-full-stop }
 
-kailash 自身的状态与受管资源的数据全都落在栈的 `./data` 目录下（meta 数据库文件、快照
-payload、每个 infra 服务的数据树）。所以完整备份就是：停栈、把 `./data` 拷到安全处、起回。
-恢复是反过程——停栈、用备份替换 `./data`、起栈。要为此计划停机；没有在线备份这条路。
+kailash 自身的状态与受管资源的数据落在栈的 `./data` 目录下（meta 数据库文件、每个
+infra 服务的数据树），快照 payload 则在 agent 的快照目录（你挂载在哪就在哪——参考
+compose 栈里就是 `./data/agent-snapshots`，本来就在 `./data` 里面，拷一份全带上）。所以
+完整备份就是：停栈、把 `./data`（快照目录若挂在别处则连同它）拷到安全处、起回。
+恢复是反过程——停栈、用备份替换、起栈。要为此计划停机；没有在线备份这条路。
 
 ```bash
 docker compose --env-file .env --env-file .env.secrets down
@@ -64,9 +70,9 @@ Flyway 每次启动都校验 schema。如果你曾为熬过事故手 `ALTER` 过
 
 ```bash
 docker compose --env-file .env --env-file .env.secrets down
-rm -f data/kailash.db          # meta store；快照 payload 不受影响
+rm -f data/kailash.db          # meta store；agent 的快照 payload 不受影响
 docker compose --env-file .env --env-file .env.secrets up -d
-# Flyway 重建 schema；kailash-init 重新注册实例
+# Flyway 重建 schema；agent 重连后重新注册实例
 ```
 
 引擎内部数据库不受影响——hatchet 的 meta PostgreSQL 有自己的数据目录和自己的生命周期。

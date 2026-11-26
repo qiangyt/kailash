@@ -66,7 +66,10 @@ public class MysqlSlotDriver implements SlotDriver {
         properties,
         snapshotStore,
         MysqlConnectionRegistry::adminJdbcTemplate,
-        MysqlSlotDriver::driverManagerSeedConnection);
+        MysqlConnectionRegistry::probeJdbcTemplate,
+        MysqlSlotDriver::driverManagerSeedConnection,
+        MysqlSlotDriver::driverManagerAdminConnection,
+        new MysqldumpRunner(properties.getDumpBinary()));
   }
 
   public MysqlSlotDriver(
@@ -81,7 +84,10 @@ public class MysqlSlotDriver implements SlotDriver {
         properties,
         snapshotStore,
         jdbcFactory,
-        MysqlSlotDriver::driverManagerSeedConnection);
+        jdbcFactory,
+        MysqlSlotDriver::driverManagerSeedConnection,
+        MysqlSlotDriver::driverManagerAdminConnection,
+        new MysqldumpRunner(properties.getDumpBinary()));
   }
 
   public MysqlSlotDriver(
@@ -97,6 +103,7 @@ public class MysqlSlotDriver implements SlotDriver {
         properties,
         snapshotStore,
         jdbcFactory,
+        jdbcFactory,
         seedConnections,
         MysqlSlotDriver::driverManagerAdminConnection,
         new MysqldumpRunner(properties.getDumpBinary()));
@@ -111,8 +118,30 @@ public class MysqlSlotDriver implements SlotDriver {
       SeedConnectionFactory seedConnections,
       AdminConnectionFactory adminConnections,
       MysqldumpRunner dumpRunner) {
+    this(
+        catalog,
+        groupStore,
+        properties,
+        snapshotStore,
+        jdbcFactory,
+        jdbcFactory,
+        seedConnections,
+        adminConnections,
+        dumpRunner);
+  }
+
+  public MysqlSlotDriver(
+      InstanceCatalog catalog,
+      CredentialGroupStore groupStore,
+      MysqlPluginProperties properties,
+      SnapshotStore snapshotStore,
+      Function<InstanceHandle, JdbcTemplate> jdbcFactory,
+      Function<InstanceHandle, JdbcTemplate> probeJdbcFactory,
+      SeedConnectionFactory seedConnections,
+      AdminConnectionFactory adminConnections,
+      MysqldumpRunner dumpRunner) {
     this.properties = properties;
-    this.connections = new MysqlConnectionRegistry(jdbcFactory);
+    this.connections = new MysqlConnectionRegistry(jdbcFactory, probeJdbcFactory);
     this.lifecycle = new MysqlSlotLifecycle(connections, groupStore, seedConnections);
     this.snapshots =
         new MysqlSnapshotManager(

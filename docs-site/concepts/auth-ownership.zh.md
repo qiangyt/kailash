@@ -19,7 +19,7 @@
 
 ## ROOT、USER 与 AGENT { #root-user-and-agent }
 
-角色共三级。AGENT 是给数据面进程用的机器账号——独立 CDP relay 或 BYOC（bring-your-own-compute——数据面跑在你自己的机器上）的 `kailash-agent`（一 agent 进程一账号、不共享：实例归属、指令领取隔离、心跳归属都以 username 为共同键）；它不是第三类给人用的 slot 用户。
+角色共三级。AGENT 是给数据面进程用的机器账号——独立 CDP relay 或 `kailash-agent`（一 agent 进程一账号、不共享：实例归属、指令领取隔离、心跳归属都以 username 为共同键）。agent 跑在资源所在之处——与引擎同机（一体式内嵌）、局域网、或 BYOC（bring-your-own-compute——数据面跑在你自己的机器上）皆可；它不是第三类给人用的 slot 用户。
 
 | API 面 | USER | AGENT | ROOT |
 | --- | --- | --- | --- |
@@ -28,14 +28,13 @@
 | 其他只读视图：（自己的）slot 列表、`/api/users/me` | 可 | — | 可 |
 | dataplane `authorize` | 可，仍查 slot 归属 | 可，执行相同检查 | 可 |
 | dataplane `alive` | — | 可 | 可 |
-| dataplane agent register / heartbeat / operations:poll / result / snapshots | — | 可 | 可 |
+| agent WS 通道（`agent-ws` 握手 / notify / 反向 RPC） | — | 可 | 可 |
 | 登录、登出与 token 自管理 | 可 | 可 | 可 |
 | 用户管理：建 / 列 / 删用户、重置密码 | — | — | 可 |
 | category 启停（`POST /api/categories/{cat}/enable\|disable`） | — | — | 可 |
-| 实例注册 / 摘除（`PUT`/`DELETE /api/categories/{cat}/instances/{name}`） | — | — | 可 |
 | hatchet admin 租户删除、审计查询/统计 | — | — | 可 |
 
-`local` 模式下，参考栈的 `kailash-init` 经 `POST /api/users` 以 `role=AGENT` 自动建号。relay 用该账号的用户名和密码调 `POST /api/auth/login`，缓存 Bearer token；请求 401 时自动重 login 一次并重试原请求。AGENT 走一份默认拒绝的白名单，其余 `/api/*` 路径一律 403；它不能 acquire slot、管理用户或管理实例。
+`local` 模式下，参考栈的 `kailash-init` 经 `POST /api/users` 以 `role=AGENT` 自动建号——一个给独立 CDP relay、一个给栈内数据面 agent。各用自己账号的用户名和密码调 `POST /api/auth/login`，缓存 Bearer token；请求 401 时自动重 login 一次并重试原请求。AGENT 走一份默认拒绝的白名单，其余 `/api/*` 路径一律 403；它不能 acquire slot、管理用户或管理实例。
 
 `external` 模式下，IAM token 的角色含任一 `kailash.auth.external.agent-roles` 列表项（缺省 `KAILASH_AGENT`）即映射为本控制面的 AGENT 服务账号；不含该角色的 token 仍照常映射 ROOT 或 USER。因此数据面进程（relay 或 agent）用 IAM 签发的 AGENT 服务 token 认证。握手 `authorize` 仍单独透传最终用户凭证，不会把服务 token 当成最终用户身份。
 

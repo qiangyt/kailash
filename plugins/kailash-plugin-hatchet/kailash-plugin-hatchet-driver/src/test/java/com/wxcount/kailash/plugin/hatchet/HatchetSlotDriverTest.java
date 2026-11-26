@@ -133,8 +133,7 @@ class HatchetSlotDriverTest {
   }
 
   private static InstanceDescriptor descriptor() {
-    return new InstanceDescriptor(
-        INSTANCE_NAME, "hatchet", null, null, null, true, 0, 1, "LOCAL", null);
+    return new InstanceDescriptor(INSTANCE_NAME, "hatchet", null, null, null, true, 0, 1, null);
   }
 
   private static ShellRequest shell(Slot slot, HatchetSlotSpec spec) {
@@ -556,7 +555,7 @@ class HatchetSlotDriverTest {
   }
 
   @Test
-  void deprovision_slotWithoutBoundInstance_throwsIllegalState() {
+  void deprovision_slotWithoutBoundInstance_throwsInternalError() {
     Slot noInstance =
         new Slot("s-1", "hatchet", TENANT_ID, null, null, SlotStatus.ALLOCATED, null, null, null);
 
@@ -570,7 +569,7 @@ class HatchetSlotDriverTest {
                             null,
                             new ShellSpec(null, null, null, null, null, null),
                             null)))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
   }
 
@@ -626,7 +625,7 @@ class HatchetSlotDriverTest {
         new Slot(
             "s-legacy", "hatchet", "kg_x", null, null, SlotStatus.PROVISIONED, null, null, null);
     org.assertj.core.api.Assertions.assertThatThrownBy(() -> newDriver().probeHealth(legacy))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
   }
 }

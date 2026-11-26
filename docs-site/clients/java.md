@@ -30,6 +30,13 @@ Maven coordinates as stated in the client README:
 </dependency>
 ```
 
+The redis family has one sdk artifact per category — `kailash-plugin-redis-sdk`
+(`RedisSlotSpec`, `com.wxcount.kailash.plugin.redis`),
+`kailash-plugin-redis-pinned-sdk` (`RedisPinnedSlotSpec`,
+`com.wxcount.kailash.plugin.redispinned`) and `kailash-plugin-redis-ns-sdk`
+(`RedisNsSlotSpec`, `com.wxcount.kailash.plugin.redisns`) — pick the one
+matching the category you acquire.
+
 The client version tracks the kailash release version — use the release that
 matches your server. See the client README for where the current release is
 published.

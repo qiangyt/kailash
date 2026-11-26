@@ -5,6 +5,8 @@
 package com.wxcount.kailash.engine.config;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 import java.util.List;
@@ -36,7 +38,8 @@ public class SpecModuleRegistry {
   public static String typeName(Class<? extends SlotSpec> specType) {
     JsonTypeName anno = specType.getAnnotation(JsonTypeName.class);
     if (anno == null || anno.value().isBlank()) {
-      throw new IllegalArgumentException(
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT,
           "SpecModule spec class is missing @JsonTypeName: " + specType.getName());
     }
     return anno.value();

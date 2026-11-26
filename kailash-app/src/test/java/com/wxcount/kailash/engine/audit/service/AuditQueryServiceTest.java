@@ -5,6 +5,7 @@
 package com.wxcount.kailash.engine.audit.service;
 
 import com.wxcount.common.exception.BadRequestException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.audit.repository.AuditEventEntity;
 import com.wxcount.kailash.engine.audit.repository.AuditEventRepository;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
@@ -80,7 +81,7 @@ class AuditQueryServiceTest {
     assertThatThrownBy(
             () ->
                 service.stats(new AuditStatsQuery("evil-dimension", null, null, Granularity.HOUR)))
-        .isInstanceOf(IllegalArgumentException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("Invalid groupBy");
   }
 
@@ -221,7 +222,7 @@ class AuditQueryServiceTest {
     when(repository.findBySlotIdOrderByOccurredAtAscIdAsc("slot-1")).thenReturn(List.of(e));
 
     assertThatThrownBy(() -> service.slotHistory("slot-1"))
-        .isInstanceOf(IllegalStateException.class)
+        .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("corrupt detail json");
   }
 

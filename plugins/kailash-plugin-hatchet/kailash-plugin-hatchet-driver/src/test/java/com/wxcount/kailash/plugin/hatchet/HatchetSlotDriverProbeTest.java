@@ -8,6 +8,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.plugin.hatchet.driver.HatchetAdminClient;
 import com.wxcount.kailash.plugin.hatchet.driver.HatchetAdminSession;
 import com.wxcount.kailash.plugin.hatchet.driver.HatchetInstanceClients;
@@ -25,6 +26,7 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
+import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import java.util.List;
 import java.util.Map;
@@ -110,8 +112,7 @@ class HatchetSlotDriverProbeTest {
         SlotStatus.PROVISIONED,
         null,
         null,
-        new InstanceDescriptor(
-            INSTANCE_NAME, "hatchet", null, null, null, true, 0, 1, "LOCAL", null));
+        new InstanceDescriptor(INSTANCE_NAME, "hatchet", null, null, null, true, 0, 1, null));
   }
 
   private static ShellRequest shell(Slot slot) {
@@ -170,11 +171,17 @@ class HatchetSlotDriverProbeTest {
   }
 
   @Test
-  void probeHealth_instanceNotRegistered_propagatesIllegalState() {
+  void probeHealth_instanceNotRegistered_propagatesBadRequest() {
 
     InstanceCatalog catalog = mock(InstanceCatalog.class);
     when(catalog.require("hatchet", INSTANCE_NAME))
-        .thenThrow(new IllegalStateException("instance " + INSTANCE_NAME + " not registered"));
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance hatchet/"
+                    + INSTANCE_NAME
+                    + " is not declared in this agent's"
+                    + " configuration"));
     HatchetInstanceClients clients = new HatchetInstanceClients(h -> admin, h -> admin);
 
     try (HatchetSnapshotSupport snapshotSupport =
@@ -189,9 +196,39 @@ class HatchetSlotDriverProbeTest {
       Slot slot = slotOf("s1");
 
       assertThatThrownBy(() -> isolated.probeHealth(slot))
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining("not registered");
+          .isInstanceOf(BadRequestException.class)
+          .hasMessageContaining("not declared");
 
+      verifyNoInteractions(admin);
+    }
+  }
+
+  @Test
+  void probeStats_instanceNotRegistered_propagatesBadRequest() {
+    InstanceCatalog catalog = mock(InstanceCatalog.class);
+    when(catalog.require("hatchet", INSTANCE_NAME))
+        .thenThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "instance hatchet/"
+                    + INSTANCE_NAME
+                    + " is not declared in this agent's"
+                    + " configuration"));
+    HatchetInstanceClients clients = new HatchetInstanceClients(h -> admin, h -> admin);
+    try (HatchetSnapshotSupport snapshotSupport =
+        new HatchetSnapshotSupport(new InMemorySnapshotStore(), clients)) {
+      HatchetSlotDriver isolated =
+          new HatchetSlotDriver(
+              catalog,
+              new HatchetPluginProperties(),
+              clients,
+              snapshotSupport,
+              new HatchetSchedulerPartitionAssigner(h -> mock(DataSource.class)));
+      Slot slot = slotOf("s1");
+
+      assertThatThrownBy(() -> isolated.probeStats(slot))
+          .isInstanceOf(BadRequestException.class)
+          .hasMessageContaining("not declared");
       verifyNoInteractions(admin);
     }
   }
@@ -271,10 +308,9 @@ class HatchetSlotDriverProbeTest {
   }
 
   @Test
-  void probeInstanceHealth_missingManagementUrl_returnsDown() throws Exception {
+  void probeInstanceHealth_missingManagementUrl_propagatesBadRequest() {
     InstanceHandle broken =
         new InstanceHandle("ut-broken", "hatchet", null, "hatchet:7077", null, null, Map.of());
-
     HatchetInstanceClients clients = new HatchetInstanceClients();
     try (HatchetSnapshotSupport snapshotSupport =
         new HatchetSnapshotSupport(new InMemorySnapshotStore(), clients)) {
@@ -285,9 +321,46 @@ class HatchetSlotDriverProbeTest {
               clients,
               snapshotSupport,
               new HatchetSchedulerPartitionAssigner());
-      InstanceHealth health = productionDriver.probeInstanceHealth(broken);
+
+      assertThatThrownBy(() -> productionDriver.probeInstanceHealth(broken))
+          .isInstanceOf(BadRequestException.class)
+          .hasMessageContaining("managementUrl");
+    }
+  }
+
+  @Test
+  void probeInstanceHealth_loginFailure_returnsDownWithWarn() {
+    HatchetAdminClient probeClient = mock(HatchetAdminClient.class);
+    when(probeClient.openSession())
+        .thenThrow(new HatchetManagementException("management plane connection failed", 500));
+    @SuppressWarnings("unchecked")
+    Function<InstanceHandle, HatchetAdminClient> probeFactory = mock(Function.class);
+    when(probeFactory.apply(any())).thenReturn(probeClient);
+    HatchetInstanceClients clients = new HatchetInstanceClients(h -> admin, probeFactory);
+    try (HatchetSnapshotSupport snapshotSupport =
+        new HatchetSnapshotSupport(new InMemorySnapshotStore(), clients)) {
+      HatchetSlotDriver isolated =
+          new HatchetSlotDriver(
+              mock(InstanceCatalog.class),
+              new HatchetPluginProperties(),
+              clients,
+              snapshotSupport,
+              new HatchetSchedulerPartitionAssigner(h -> mock(DataSource.class)));
+
+      InstanceHealth health = isolated.probeInstanceHealth(HANDLE);
+
       assertThat(health.up()).isFalse();
-      assertThat(health.detail()).contains("managementUrl");
+      assertThat(health.detail())
+          .contains("management plane login failed")
+          .contains("management plane connection failed");
+
+      List<ILoggingEvent> warns =
+          logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+      assertThat(warns).hasSize(1);
+      assertThat(warns.get(0).getFormattedMessage())
+          .contains("instance probe failed")
+          .contains(INSTANCE_NAME);
+      assertThat(warns.get(0).getThrowableProxy()).isNotNull();
     }
   }
 }

@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.pg;
 
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.plugin.pg.driver.PgDumpClient;
 import com.wxcount.kailash.plugin.pg.driver.PgDumpClient.JdbcEndpoint;
@@ -379,14 +380,14 @@ class PgDumpClientTest {
   @Test
   void constructor_invalidTimeoutVariants_failFast() {
     assertThatThrownBy(() -> new PgDumpClient(DUMP_BINARY, new CapturingFactory(), null))
-        .isInstanceOf(IllegalArgumentException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("timeout must be positive");
     assertThatThrownBy(() -> new PgDumpClient(DUMP_BINARY, new CapturingFactory(), Duration.ZERO))
-        .isInstanceOf(IllegalArgumentException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("timeout must be positive");
     assertThatThrownBy(
             () -> new PgDumpClient(DUMP_BINARY, new CapturingFactory(), Duration.ofMillis(-1L)))
-        .isInstanceOf(IllegalArgumentException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("timeout must be positive");
   }
 

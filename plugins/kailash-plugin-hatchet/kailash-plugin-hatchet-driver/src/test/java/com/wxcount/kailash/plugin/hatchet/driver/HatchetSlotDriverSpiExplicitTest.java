@@ -108,4 +108,19 @@ class HatchetSlotDriverSpiExplicitTest {
     assertThat(torn.getValue().resourceName()).isEqualTo("kg-abcdef01-x");
     assertThat(torn.getValue().slotUsername()).isEqualTo("u");
   }
+
+  @Test
+  void supportedVersions_empty_noVersionConcept() {
+    assertThat(newDriver().supportedVersions()).isEmpty();
+  }
+
+  @Test
+  void requiresInstances_true() {
+    assertThat(newDriver().requiresInstances()).isTrue();
+  }
+
+  @Test
+  void requiresAdminCredentials_true() {
+    assertThat(newDriver().requiresAdminCredentials()).isTrue();
+  }
 }

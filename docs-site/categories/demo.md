@@ -4,9 +4,9 @@ tags: [category]
 
 # Demo
 
-A `demo` slot is a few strings in kailash's own memory — no container, no
-network resource, no credentials. It exists for two reasons: it is the
-engine's **zero-container regression driver** (the full slot lifecycle —
+A `demo` slot is a few strings in the data-plane agent's own memory — no
+container, no network resource, no credentials. It exists for two reasons:
+it is the **zero-container regression driver** (the full slot lifecycle —
 acquire, provision, snapshot, restore, release — exercised against an
 in-memory state machine), and it is the **reference template for writing your
 own plugin**: every `SlotDriver` SPI method has its minimal correct
@@ -109,13 +109,15 @@ curl -sS -u <user>:<password> -X DELETE \
 
 ## Notes
 
-- **Instanceless by default**: acquire works with zero registered instances —
-  the driver is exempt from instance placement. Setting
-  `kailash.plugin.demo.instance-mode=true` flips it to instance-pool-backed
-  (placement and capacity checks apply; with the driver's `maxCapacity()=1`,
-  one registered demo instance means exclusive-mode semantics). This switch
-  exists so the engine's capacity control can be verified without any
-  container.
+- **Instance-mode is the operative form** (agent-only topology): every
+  acquire places on a registered instance, demo included — acquiring demo
+  with no declared instance answers `503 SLOT-1010`. Run the agent's demo
+  driver with `kailash.plugin.demo.instance-mode=true` and declare one demo
+  instance in its `agent.yml` (the reference stack declares `demo-1`,
+  `capacity: 1` — the endpoint only serves the instance-level TCP health
+  probe; there is no container behind it). With the driver's `maxCapacity()=1`
+  semantics, one declared instance means exclusive-mode capacity control
+  without any container — that is what the switch exists to verify.
 - **Disabled by default**: the product ships demo disabled
   (`kailash.plugin.demo.enabled` defaults to `false`); the repository's
   reference Compose stack explicitly enables it. For your own deployment,
@@ -124,9 +126,9 @@ curl -sS -u <user>:<password> -X DELETE \
   [Auth & Ownership](../concepts/auth-ownership.md)); acquiring while
   disabled fails with `400 SLOT-1008` (`CATEGORY_DISABLED`).
 - **Snapshots are in-memory too**: snapshot deep-copies the slot's entries
-  into a driver-side in-memory map. Unlike the data
-  plugins, whose payloads are file-backed, demo snapshots **do not survive a
-  kailash restart** — restoring a ref the driver no longer holds fails with
+  into a driver-side in-memory map on the agent. Unlike the data
+  plugins, whose payloads are file-backed, demo snapshots **do not survive an
+  agent restart** — restoring a ref the driver no longer holds fails with
   `400` (`snapshot does not exist`). See [Snapshots](../concepts/snapshots.md)
   for the general model.
 - **Probes are constant**: health is always `UP` (there is nothing to

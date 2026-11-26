@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.agent.config;
 
+import com.wxcount.kailash.agentcore.kernel.AgentInstanceProperties;
 import com.wxcount.kailash.cdprelay.KailashRelayAutoConfiguration;
 import com.wxcount.kailash.cdprelay.endpoint.CdpDiscoveryController;
 import com.wxcount.kailash.cdprelay.endpoint.CdpHandshakeInterceptor;

@@ -39,7 +39,9 @@ JSON
 ```
 
 两个响应的 `credentials.username` 都是 `"it-suite"`，密码都是组密码——一套登录，两个
-资源。把每个 slot 的 `endpoint` 配上这一对给应用就行。
+资源。让应用用这一对凭证连每个 slot 的 `endpoint`——PostgreSQL slot 的 URL 已把
+`search_path` 钉在它自己的 schema 上，MinIO slot 则限定在自己的 bucket 里，共用的
+一套登录仍让每条连接落在自己 slot 的数据上。
 
 ## 要紧的规则 { #rules-that-matter }
 

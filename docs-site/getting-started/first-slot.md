@@ -33,7 +33,7 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "postgresql",
   "resourceName": "kg_a1b2c3d4_demo",
-  "endpoint": "jdbc:postgresql://<your-host>:15432/kailash",
+  "endpoint": "jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "ALLOCATED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -41,7 +41,8 @@ Response `200` (values abbreviated):
 ```
 
 - `resourceName` — the schema actually created for you.
-- `endpoint` — the JDBC URL of the instance your schema landed on.
+- `endpoint` — the JDBC URL of the instance your schema landed on. The URL
+  pins `search_path` to your schema, so unqualified SQL lands there.
 - `credentials` — a per-slot database role, not the instance admin.
 - `status: ALLOCATED` — the shell exists but nothing has been seeded.
 - `expiresAt` — the hard deadline (acquire time + `timeoutSeconds`).
@@ -70,10 +71,12 @@ at `PROVISIONED` in one step. Two paths, same destination.
 ## 3. Use it
 
 `endpoint` is JDBC-shaped; strip the `jdbc:` prefix and hand it to `psql`
-directly. Qualify the table with your schema (`resourceName`):
+directly. The URL pins `search_path` to your schema, so unqualified SQL lands
+there by default; the example below still qualifies the table with your
+schema (`resourceName`), which works the same:
 
 ```bash
-psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash" \
+psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
   -c 'SELECT * FROM kg_a1b2c3d4_demo.t;'
 ```
 
@@ -136,7 +139,7 @@ The response is a **new** slot — new `slotId`, new schema `kg_<8hex>_replay` �
 already at `status: PROVISIONED`, with the snapshot's tables and rows in it:
 
 ```bash
-psql "postgresql://ku_e5f6a7b8:<password>@<your-host>:15432/kailash" \
+psql "postgresql://ku_e5f6a7b8:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_e5f6a7b8_replay%2Cpublic" \
   -c 'SELECT * FROM kg_e5f6a7b8_replay.t;'
 ```
 

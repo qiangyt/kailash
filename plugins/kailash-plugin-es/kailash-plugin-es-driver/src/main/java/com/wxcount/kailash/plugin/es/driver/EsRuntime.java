@@ -8,6 +8,8 @@ import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.json.jackson.JacksonJsonpMapper;
 import co.elastic.clients.transport.rest5_client.Rest5ClientTransport;
 import co.elastic.clients.transport.rest5_client.low_level.Rest5Client;
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.SeedRequest;
@@ -19,15 +21,22 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.message.BasicHeader;
+import org.apache.hc.core5.util.Timeout;
 
 final class EsRuntime {
 
   static final int ES_EXECUTOR_POOL_SIZE = 8;
+
+  static final Consumer<RequestConfig.Builder> REQUEST_TIMEOUT_CONFIG =
+      b -> b.setConnectTimeout(Timeout.ofSeconds(5)).setResponseTimeout(Timeout.ofSeconds(10));
 
   private final ConcurrentMap<InstanceHandle, ElasticsearchClient> clientByInstance =
       new ConcurrentHashMap<>();
@@ -88,10 +97,26 @@ final class EsRuntime {
     return executorFactory.apply(instance);
   }
 
+  static void requireParseableEndpoint(InstanceHandle instance) {
+    try {
+      URI.create(instance.endpoint());
+    } catch (IllegalArgumentException e) {
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT,
+          "invalid elasticsearch endpoint: "
+              + instance.endpoint()
+              + " (instance="
+              + instance.name()
+              + ")",
+          e);
+    }
+  }
+
   static ElasticsearchClient adminClient(InstanceHandle instance) {
     Rest5Client rest5Client =
         Rest5Client.builder(URI.create(instance.endpoint()))
             .setDefaultHeaders(new Header[] {basicAuthHeader(instance)})
+            .setRequestConfigCallback(REQUEST_TIMEOUT_CONFIG)
             .build();
     return new ElasticsearchClient(new Rest5ClientTransport(rest5Client, new JacksonJsonpMapper()));
   }

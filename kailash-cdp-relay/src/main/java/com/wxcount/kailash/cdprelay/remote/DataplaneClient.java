@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.cdprelay.remote;
 
+import com.wxcount.common.exception.BaseException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.common.exception.UnauthorizedException;
 import com.wxcount.kailash.cdprelay.remote.dto.RelayAliveRequest;
@@ -133,7 +134,7 @@ public class DataplaneClient {
                         "[cdp-relay] control plane request rejected, path={}, status={}",
                         path,
                         status);
-                    throw RemoteErrors.toException(status, null, message);
+                    throw remoteException(status, message);
                   })
               .requiredBody(responseType);
       log.debug(
@@ -167,7 +168,7 @@ public class DataplaneClient {
                         "[cdp-relay] control plane request rejected, path={}, status={}",
                         path,
                         status);
-                    throw RemoteErrors.toException(status, null, message);
+                    throw remoteException(status, message);
                   })
               .requiredBody(responseType);
       log.debug(
@@ -193,5 +194,9 @@ public class DataplaneClient {
 
   private static long elapsedMillis(long startedNanos) {
     return (System.nanoTime() - startedNanos) / 1_000_000;
+  }
+
+  private static BaseException remoteException(int status, String message) {
+    return RemoteErrors.toException(status, null, message);
   }
 }

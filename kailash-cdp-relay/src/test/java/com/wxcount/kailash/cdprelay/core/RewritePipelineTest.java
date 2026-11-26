@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.cdprelay.core;
 
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.relay.CdpFrame;
 import com.wxcount.kailash.sdk.relay.CdpRelayHooks;
 import com.wxcount.kailash.sdk.relay.CommandDecision;
@@ -398,7 +399,7 @@ class RewritePipelineTest {
 
     org.assertj.core.api.Assertions.assertThatThrownBy(
             () -> pipeline.handleCommand(nonObject, state))
-        .isInstanceOf(IllegalArgumentException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("CDP command frame must be a JSON object");
   }
 
@@ -412,7 +413,7 @@ class RewritePipelineTest {
 
     org.assertj.core.api.Assertions.assertThatThrownBy(
             () -> pipeline.handleUpstream(nonObject, null, state))
-        .isInstanceOf(IllegalArgumentException.class)
+        .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("CDP event frame must be a JSON object");
   }
 

@@ -18,6 +18,10 @@ pub enum SeedSpec {
     Rabbitmq(Box<models::RabbitmqSeedSpec>),
     #[serde(rename="redis")]
     Redis(Box<models::RedisSeedSpec>),
+    #[serde(rename="redis-ns")]
+    RedisNs(Box<models::RedisNsSeedSpec>),
+    #[serde(rename="redis-pinned")]
+    RedisPinned(Box<models::RedisPinnedSeedSpec>),
 }
 
 impl Default for SeedSpec {

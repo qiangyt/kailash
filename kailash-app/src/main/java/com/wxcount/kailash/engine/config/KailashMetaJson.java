@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.engine.config;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import tools.jackson.databind.ObjectMapper;
 
@@ -28,7 +30,8 @@ public final class KailashMetaJson {
   public static ObjectMapper mapper() {
     ObjectMapper m = mapper;
     if (m == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "KailashMetaJson not installed - engine meta initializer bean missing");
     }
     return m;

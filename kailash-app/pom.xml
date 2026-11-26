@@ -18,7 +18,7 @@
 
     <artifactId>kailash-app</artifactId>
     <name>kailash-app</name>
-    <description>Kailash App - always-on TIS service (KailashApplication launcher + engine core sub-package: audit/auth/slot domains in a four-layer controller/facade/service/repository layout + config/cdprelay; resource drivers live in plugins/kailash-plugin-* modules, discovered via auto-configuration and mounted from /plugins at runtime)</description>
+    <description>Kailash App - always-on TIS service (KailashApplication launcher + engine core sub-package: audit/auth/slot domains in a four-layer controller/facade/service/repository layout + config/cdprelay; driver-free control plane since agent-only C2 Task 6a - plugin sdk contracts compile-scope, drivers live only in the agent image)</description>
 
     <properties>
 
@@ -44,7 +44,74 @@
 
         <dependency>
             <groupId>com.wxcount</groupId>
+            <artifactId>kailash-agent-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>kailash-plugin-pg-sdk</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>kailash-plugin-es-sdk</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>kailash-plugin-redis-sdk</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>kailash-plugin-mysql-sdk</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>kailash-plugin-minio-sdk</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>kailash-plugin-hatchet-sdk</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>kailash-plugin-chrome-sdk</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>kailash-plugin-rabbitmq-sdk</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>kailash-plugin-demo-sdk</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>kailash-plugin-redis-pinned-sdk</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>kailash-plugin-redis-ns-sdk</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.wxcount</groupId>
             <artifactId>wxcount-framework</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.wxcount</groupId>
+            <artifactId>wxcount-ijsonrpc</artifactId>
         </dependency>
 
         <dependency>
@@ -200,61 +267,6 @@
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-client-java</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.wxcount</groupId>
-            <artifactId>kailash-plugin-mysql-sdk</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
-
-        <dependency>
-            <groupId>com.wxcount</groupId>
-            <artifactId>kailash-plugin-demo-sdk</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.wxcount</groupId>
-            <artifactId>kailash-plugin-pg-sdk</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.wxcount</groupId>
-            <artifactId>kailash-plugin-es-sdk</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.wxcount</groupId>
-            <artifactId>kailash-plugin-redis-sdk</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.wxcount</groupId>
-            <artifactId>kailash-plugin-hatchet-sdk</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.wxcount</groupId>
-            <artifactId>kailash-plugin-minio-sdk</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.wxcount</groupId>
-            <artifactId>kailash-plugin-chrome-sdk</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.wxcount</groupId>
-            <artifactId>kailash-plugin-rabbitmq-sdk</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>

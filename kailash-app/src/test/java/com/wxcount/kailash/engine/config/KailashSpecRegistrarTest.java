@@ -5,10 +5,10 @@
 package com.wxcount.kailash.engine.config;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.slot.EngineTestSeedSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
-import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
@@ -68,10 +68,6 @@ class KailashSpecRegistrarTest {
     }
   }
 
-  private static SlotDriver stubDriver(String category) {
-    return new MinimalStubSlotDriver(category) {};
-  }
-
   private static SpecModule specModuleOf(
       Class<? extends SlotSpec> slotSpecType, Class<? extends SeedSpec> seedSpecType) {
     return new SpecModule() {
@@ -110,7 +106,6 @@ class KailashSpecRegistrarTest {
                     List.of(
                         specModuleOf(DupSlotSpecA.class, null),
                         specModuleOf(DupSlotSpecB.class, null))))
-        .withBean(SlotDriverRegistry.class, () -> new SlotDriverRegistry(List.of()))
         .run(
             context -> {
               assertThat(context).hasFailed();
@@ -133,7 +128,6 @@ class KailashSpecRegistrarTest {
         .withBean(
             SpecModuleRegistry.class,
             () -> new SpecModuleRegistry(List.of(specModuleOf(UnannotatedSlotSpec.class, null))))
-        .withBean(SlotDriverRegistry.class, () -> new SlotDriverRegistry(List.of()))
         .run(
             context -> {
               assertThat(context).hasFailed();
@@ -142,37 +136,14 @@ class KailashSpecRegistrarTest {
                 root = root.getCause();
               }
               assertThat(root)
-                  .isInstanceOf(IllegalArgumentException.class)
+                  .isInstanceOf(BadRequestException.class)
                   .hasMessageContaining("missing @JsonTypeName");
             });
   }
 
   @Test
-  @DisplayName("reconciliation: driver without SpecModule registration -> fail-fast")
-  void reconcile_driverWithoutSpecModule_failsFast() {
-    new ApplicationContextRunner()
-        .withUserConfiguration(KailashSpecRegistrar.class)
-        .withBean(SpecModuleRegistry.class, () -> new SpecModuleRegistry(List.of()))
-        .withBean(
-            SlotDriverRegistry.class, () -> new SlotDriverRegistry(List.of(stubDriver("orphan"))))
-        .run(
-            context -> {
-              assertThat(context).hasFailed();
-              Throwable root = context.getStartupFailure();
-              while (root.getCause() != null) {
-                root = root.getCause();
-              }
-              assertThat(root)
-                  .isInstanceOf(InternalErrorException.class)
-                  .hasMessageContaining("has a SlotDriver but no SpecModule registration")
-                  .hasMessageContaining("orphan");
-            });
-  }
-
-  @Test
-  @DisplayName(
-      "reconciliation: spec only without driver -> warn log, allowed (context starts normally)")
-  void reconcile_specWithoutDriver_allowed() {
+  @DisplayName("reconciliation: well-formed registrations -> context starts normally")
+  void reconcile_wellFormed_allowed() {
     new ApplicationContextRunner()
         .withUserConfiguration(KailashSpecRegistrar.class)
         .withBean(
@@ -180,7 +151,6 @@ class KailashSpecRegistrarTest {
             () ->
                 new SpecModuleRegistry(
                     List.of(specModuleOf(EngineTestSlotSpec.class, EngineTestSeedSpec.class))))
-        .withBean(SlotDriverRegistry.class, () -> new SlotDriverRegistry(List.of()))
         .run(
             context ->
                 assertThat(context).hasNotFailed().hasSingleBean(KailashSpecRegistrar.class));

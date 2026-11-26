@@ -30,6 +30,12 @@
 
         <dependency>
             <groupId>com.wxcount</groupId>
+            <artifactId>kailash-redis-common</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.wxcount</groupId>
             <artifactId>kailash-sdk</artifactId>
             <version>${project.version}</version>
             <classifier>tests</classifier>

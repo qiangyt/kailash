@@ -7,6 +7,15 @@ package com.wxcount.kailash.sdk.dto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
+/**
+ * category detail ({@code GET /api/categories/{category}} response) = {@link CategoryInfo} runtime
+ * fields + spec/seed field introspection + plugin self-description ({@code
+ * SpecModule.description()}/{@code usage()}). The single answer to the three meta-questions "which
+ * resources exist / which features each has / how to call it".
+ *
+ * @author kailash-sdk
+ * @since 1.0
+ */
 public record CategoryDetail(
     @JsonProperty("category") String category,
     @JsonProperty("specType") String specType,

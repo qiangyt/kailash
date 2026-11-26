@@ -7,8 +7,10 @@ description: "kailash test-resource manager — manage test resources: acquire/u
 
 kailash is a long-running test-resource manager. It hands out isolated, time-boxed test resources as **slots**
 (a postgresql schema, an elasticsearch index, a redis db, a hatchet tenant, a minio bucket, a mysql database,
-a chrome browser context, a rabbitmq vhost). The stack is started/stopped manually by whoever operates the
-deployment.
+a chrome browser context, a rabbitmq vhost). Architecture: a control plane (REST API + web UI, no drivers)
+plus data-plane agents that own the infrastructure credentials and execute every driver operation; instances
+are declared in each agent's `agent.yml` and reported on connect. The stack is started/stopped manually by
+whoever operates the deployment.
 
 Two things you do with it: **manage test resources** (when your work needs real infrastructure, acquire
 a slot, use it, give it back — the full loop is under Managing test resources below) and **drive it
@@ -83,8 +85,9 @@ memory. Two optional fields decide most acquires:
 - **`precreateResource`** (tri-state) — omit for the driver default, or `true`/`false` to override
   (minio buckets are not created by default; redis has no resource entity at all; an override the
   driver cannot honor is a 400, never a silent ignore).
-- **`version`** — pick a resource version (e.g. mysql `8.4`); validated against the driver's
-  `supportedVersions()` and used to place the slot on a matching healthy instance.
+- **`version`** — pick a resource version (e.g. mysql `8.4`); validated against the category's
+  registered version list (agents report their local driver's supported versions with every declared
+  instance) and used to place the slot on a matching healthy instance.
 
 Seeding rides in the same spec (`seed` inline → the slot lands at `PROVISIONED` in one step) or runs
 right after via `provision_slot` — same destination, two paths.
@@ -204,7 +207,7 @@ same API's AI-callable face; tool semantics mirror REST one-to-one.)
 ## Driving kailash over plain REST
 
 For shell scripts, CI one-liners, languages without a client, and the admin operations MCP does not
-cover (category enable/disable, instance registration) — call the API directly. Every `/api/*`
+cover (category enable/disable) — call the API directly. Every `/api/*`
 endpoint takes HTTP Basic (`curl -u <user>:<password>`); `/actuator/health` is anonymous.
 
 Core endpoints:
@@ -216,7 +219,8 @@ Core endpoints:
 - `DELETE /api/slots/{id}?forceDrop=true` — release (drops the underlying resource too)
 - `GET /api/slots?callerApp=...&callerRun=...` — list/filter for cleanup
 - `GET /api/categories` · `GET /api/categories/{cat}/instances` — discovery and instance health
-- ROOT admin: `POST /api/categories/{cat}/enable` · `PUT /api/categories/{cat}/instances/{name}`
+- ROOT admin: `POST /api/categories/{cat}/enable` (instance inventory is not an API — it is the
+  owning agent's `agent.yml`, reported on agent (re)connect)
 
 The one shape you cannot guess is the acquire spec — polymorphic, keyed by `category`:
 
@@ -272,11 +276,12 @@ with two nested modules producing two jars — an **sdk jar** (contract: `SlotSp
 auto-configuration). Discovery uses two standard mechanisms and nothing else: `SpecModule` via
 `ServiceLoader` (`META-INF/services/...` in the sdk jar), the driver bean via Spring Boot
 auto-configuration (`AutoConfiguration.imports` in the driver jar). Third-party jars mount read-only
-at `/plugins`; the nine first-party plugins are built into the image at `/plugins-builtin`. Both load
+at the agent's `/plugins`; the nine first-party plugins ship inside the `kailash-agent` image (the
+engine image is driver-free). Both load
 on restart only — no hot reload.
 
-Drivers never start or manage containers: infrastructure instances are registered by the deployment
-side and resolved by name at runtime. New categories start disabled
+Drivers never start or manage containers: infrastructure instances are declared in the owning agent's
+`agent.yml` and resolved by name at runtime. New categories start disabled
 (`kailash.plugin.<cat>.enabled` defaults to false) — enable before the first acquire.
 
 Authoring a plugin is its own workflow: use the **`kailash-plugin-dev` skill** for the full SPI
@@ -308,8 +313,9 @@ Basic auth) when no MCP client is at hand. Work the questions in order:
 | `409 SLOT-1017 SLOT_TRANSITIONAL` | another operation is in flight on the slot (allocating/provisioning/releasing/...) | back off and retry the same request — it heals itself |
 | `409 SLOT-1021` | acquire-with-snapshot found no candidate on the snapshot's owning side | it refuses rather than re-home; check instance health or release the source slot's constraints |
 | `409 SLOT-1022` | placement conflict (tenant sites exhausted / group-pinned instance unavailable / provider quota) | the response `message` names the concrete cause — read it before retrying |
-| `503 SLOT-1010 NO_AVAILABLE_INSTANCE` | no healthy registered instance (for the requested version) | `GET /api/categories/{cat}/instances`; a DOWN instance recovers via probing, a moved/rotated one needs re-registration (PUT upserts) |
-| `503 SLOT-1015 NO_CAPACITY` | healthy instances exist but all are full | release leaked slots, or register more instances |
+| `503 SLOT-1010 NO_AVAILABLE_INSTANCE` | no healthy registered instance (for the requested version), or none declared at all | `GET /api/categories/{cat}/instances`; a DOWN instance recovers via the agent's next healthy heartbeat report, a moved/rotated one needs an `agent.yml` edit + agent restart |
+| `503 SLOT-1015 NO_CAPACITY` | healthy instances exist but all are full | release leaked slots, or declare more instances in the agent's inventory |
+| `503 AGENT-1003 kailash.agent.disconnected` | the slot's owning agent is offline (WebSocket down, split deployments) | fail-fast by design; it heals when the agent reconnects — ask the operator |
 | `404` on a slot that worked minutes ago | its TTL expired and the sweeper reclaimed it (or someone released it) | size `timeoutSeconds` to the real need; release proactively |
 | `410 SLOT-1016` on the Chrome relay | the slot behind the relay expired | same as above — re-acquire |
 | `403` on release | the slot belongs to someone else (ownership isolation) | ask the owner to release it, or a ROOT user |
@@ -333,11 +339,12 @@ Basic auth) when no MCP client is at hand. Work the questions in order:
 
 ### Instance health, explained
 
-The pool probes instances every `kailash.pool.probe-interval` (default 10s) and marks one DOWN only
-after `kailash.pool.probe-failure-threshold` **consecutive** failures (default 3) — a single blip does
-not evict it, and recovery is automatic on the first successful probe. So "instance DOWN" means ~30s of
-consecutive failures: check the resource itself (reachable at its registered endpoint? credentials
-rotated?) and re-register if the address or credentials changed permanently.
+Health comes from the owning agent: it probes its own instances every heartbeat interval (default
+10s) and reports the measured value, so "instance DOWN" shows up on the next report (~10s) and
+recovers automatically on the next healthy one. If the whole agent is offline (its WebSocket is
+down), all its instances are DOWN until it reconnects and re-registers. For a permanently moved
+resource or rotated credentials, edit the agent's `agent.yml` and restart the agent — registration is
+a declarative full-replacement upsert, not a REST call.
 
 ### Cleaning leftover slots
 
@@ -359,5 +366,5 @@ underlying resource.
 
 ## Boundaries (do NOT do)
 
-- Admin operations are not in MCP: category enable/disable, instance register/deregister, user management, deleting hatchet tenants — point the user to the curl/docs path instead of working around it.
+- Admin operations are not in MCP: category enable/disable, user management, deleting hatchet tenants — point the user to the curl/docs path instead of working around it. The instance inventory is not an API at all: it is the owning agent's `agent.yml` (operator-side file, declarative).
 - Slots have a TTL (max 1h) and are auto-reclaimed — but release proactively after use; don't treat TTL as the default cleanup.

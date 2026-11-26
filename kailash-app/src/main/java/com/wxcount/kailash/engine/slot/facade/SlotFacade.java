@@ -4,10 +4,12 @@
  */
 package com.wxcount.kailash.engine.slot.facade;
 
+import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.BusinessException;
 import com.wxcount.common.exception.ConflictException;
 import com.wxcount.common.exception.ForbiddenException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.common.exception.SystemException;
@@ -30,7 +32,9 @@ import com.wxcount.kailash.sdk.audit.TriggerSource;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.auth.UserRole;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
+import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.dto.AcquireRequest;
+import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
 import com.wxcount.kailash.sdk.dto.ProvisionRequest;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
@@ -46,6 +50,11 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.locks.ReadWriteLock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectFactory;
 import org.springframework.stereotype.Component;
@@ -57,6 +66,8 @@ import org.springframework.transaction.annotation.Transactional;
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class SlotFacade implements SlotApi {
 
+  private static final Set<String> FORCE_DROP_ONLY_CATEGORIES = Set.of("redis-pinned", "redis-ns");
+
   private final SlotService slotService;
   private final InstanceService instanceService;
   private final SlotWaitProperties waitProperties;
@@ -65,6 +76,8 @@ public class SlotFacade implements SlotApi {
   private final KailashMetrics metrics;
   private final SlotTimeoutProperties slotTimeoutProperties;
   private final ProviderSnapshotGuard providerSnapshotGuard;
+
+  private final ConcurrentMap<String, ReadWriteLock> instanceLocks = new ConcurrentHashMap<>();
 
   public SlotFacade(
       SlotService slotService,
@@ -83,6 +96,56 @@ public class SlotFacade implements SlotApi {
     this.metrics = metrics;
     this.slotTimeoutProperties = slotTimeoutProperties;
     this.providerSnapshotGuard = providerSnapshotGuard;
+  }
+
+  public <T> T withInstanceReadLock(String category, String instanceName, Supplier<T> action) {
+    if (instanceName == null) {
+      return action.get();
+    }
+    ReadWriteLock lock =
+        instanceLocks.computeIfAbsent(
+            category + ":" + instanceName, key -> new ReentrantReadWriteLock());
+    lock.readLock().lock();
+    try {
+      return action.get();
+    } finally {
+      lock.readLock().unlock();
+    }
+  }
+
+  public void withInstanceReadLock(String category, String instanceName, Runnable action) {
+    withInstanceReadLock(
+        category,
+        instanceName,
+        () -> {
+          action.run();
+          return null;
+        });
+  }
+
+  public <T> T withInstanceWriteLock(String category, String instanceName, Supplier<T> action) {
+    if (instanceName == null) {
+      return action.get();
+    }
+    ReadWriteLock lock =
+        instanceLocks.computeIfAbsent(
+            category + ":" + instanceName, key -> new ReentrantReadWriteLock());
+    lock.writeLock().lock();
+    try {
+      return action.get();
+    } finally {
+      lock.writeLock().unlock();
+    }
+  }
+
+  public void withInstanceWriteLock(String category, String instanceName, Runnable action) {
+    withInstanceWriteLock(
+        category,
+        instanceName,
+        () -> {
+          action.run();
+          return null;
+        });
   }
 
   @Override
@@ -104,7 +167,12 @@ public class SlotFacade implements SlotApi {
     try {
       AcquireResult out;
       try {
-        out = slotService.driverAcquire(slot, snapshot.snapshotRef());
+
+        out =
+            withInstanceReadLock(
+                slot.getCategory(),
+                slot.getInstanceName(),
+                () -> slotService.driverAcquire(slot, snapshot.snapshotRef()));
       } catch (UnsupportedOperationException e) {
 
         if (snapshot.snapshotRef() == null) {
@@ -127,7 +195,7 @@ public class SlotFacade implements SlotApi {
           e);
 
       try {
-        slotService.driverDeprovision(slot);
+        deprovisionWithGuard(slot);
       } catch (RuntimeException cleanupEx) {
         log.warn(
             "[slot-facade] acquire abort deprovision failed (half-built resources may remain,"
@@ -261,7 +329,10 @@ public class SlotFacade implements SlotApi {
     SlotEntity slot = self.getObject().provisionClaimInTransaction(slotId, body, AuthContext.get());
     SeedSpec seed = body == null ? null : body.spec();
     try {
-      slotService.driverProvision(slot, seed);
+      withInstanceReadLock(
+          slot.getCategory(),
+          slot.getInstanceName(),
+          () -> slotService.driverProvision(slot, seed));
     } catch (RuntimeException e) {
 
       log.warn(
@@ -272,7 +343,7 @@ public class SlotFacade implements SlotApi {
           e);
 
       try {
-        slotService.driverDeprovision(slot);
+        deprovisionWithGuard(slot);
       } catch (RuntimeException cleanupEx) {
         log.warn(
             "[slot-facade] provision failure deprovision failed (half-built resources may remain,"
@@ -281,7 +352,7 @@ public class SlotFacade implements SlotApi {
             cleanupEx);
       }
       self.getObject().provisionFailInTransaction(slot, seed, e, startMillis);
-      throw new SlotProvisioningException(e).failure();
+      throw provisioningFailure(e);
     }
     self.getObject().provisionFinalizeInTransaction(slotId, seed, startMillis);
   }
@@ -324,9 +395,7 @@ public class SlotFacade implements SlotApi {
     }
     SlotEntity slot = claimReleaseWithRetry(slotId);
     try {
-
-      slotService.closeRelayBridge(slotId, triggerSource);
-      slotService.driverDeprovision(slot);
+      deprovisionWithGuard(slot, () -> slotService.closeRelayBridge(slotId, triggerSource));
     } catch (RuntimeException e) {
 
       self.getObject().releaseRevertInTransaction(slotId, e, triggerSource, startMillis);
@@ -371,6 +440,26 @@ public class SlotFacade implements SlotApi {
     return slot;
   }
 
+  void deprovisionWithGuard(SlotEntity slot) {
+    deprovisionWithGuard(slot, () -> {});
+  }
+
+  private void deprovisionWithGuard(SlotEntity slot, Runnable beforeDeprovision) {
+    self.getObject().deprovisionGuardInTransaction(slot);
+    withInstanceReadLock(
+        slot.getCategory(),
+        slot.getInstanceName(),
+        () -> {
+          beforeDeprovision.run();
+          slotService.driverDeprovision(slot);
+        });
+  }
+
+  @Transactional
+  public void deprovisionGuardInTransaction(SlotEntity slot) {
+    slotService.guardDeprovision(slot);
+  }
+
   @Transactional
   public void releaseRevertInTransaction(
       String slotId, RuntimeException cause, TriggerSource triggerSource, long startMillis) {
@@ -388,6 +477,13 @@ public class SlotFacade implements SlotApi {
       String slotId, TriggerSource triggerSource, long startMillis) {
     SlotEntity slot = slotService.lockSlotOrThrow(slotId);
     Authz.checkSlotOwner(slot, AuthContext.get());
+    if (FORCE_DROP_ONLY_CATEGORIES.contains(slot.getCategory())) {
+      throw new BadRequestException(
+          SlotErrorCode.FORCE_DROP_REQUIRED,
+          "category ["
+              + slot.getCategory()
+              + "] 不支持 forceDrop=false 释放，数据无归属会残留——须 forceDrop=true 完整清理");
+    }
     slotService.dropFalseRelease(slot, triggerSource, startMillis);
   }
 
@@ -401,6 +497,25 @@ public class SlotFacade implements SlotApi {
     return slotService.listStuckTransitional(threshold);
   }
 
+  @Transactional(readOnly = true)
+  public List<SlotEntity> listSlotsForReconcile(String category, String instanceName) {
+    return slotService.listSlotsForReconcile(category, instanceName);
+  }
+
+  @Transactional
+  public boolean markMissingResourceFailed(String slotId) {
+    return slotService.markMissingResourceFailed(slotId);
+  }
+
+  @Transactional(readOnly = true)
+  public List<InstanceDescriptor> listInstancesOf(String category) {
+    return instanceService.list(category);
+  }
+
+  public SlotDriver resolveInstanceDriver(String category, String instanceName) {
+    return slotService.resolveInstanceDriver(category, instanceName);
+  }
+
   public void reconcileStuckSlot(SlotEntity stuck) {
     String slotId = stuck.getSlotId();
     SlotStatus status = stuck.getStatus();
@@ -409,7 +524,8 @@ public class SlotFacade implements SlotApi {
         if (!self.getObject().reconcileClaimInTransaction(slotId, status)) {
           return;
         }
-        slotService.driverDeprovision(stuck);
+
+        deprovisionWithGuard(stuck);
         self.getObject().reconcileAllocatingInTransaction(slotId);
         log.info(
             "[slot-timeout] reconciled stuck slot: slotId={}, status={}, action=deprovision+delete",
@@ -420,7 +536,8 @@ public class SlotFacade implements SlotApi {
         if (!self.getObject().reconcileClaimInTransaction(slotId, status)) {
           return;
         }
-        slotService.driverDeprovision(stuck);
+
+        deprovisionWithGuard(stuck);
         self.getObject()
             .releaseFinalizeInTransaction(
                 slotId, TriggerSource.SWEEPER, System.currentTimeMillis());
@@ -463,7 +580,8 @@ public class SlotFacade implements SlotApi {
       }
 
       default ->
-          throw new IllegalStateException(
+          throw new InternalErrorException(
+              SystemErrorCode.ILLEGAL_STATE,
               "reconcileStuckSlot only accepts transitional states, got: " + status);
     }
   }
@@ -511,7 +629,9 @@ public class SlotFacade implements SlotApi {
     String snapId = claim.snapshot().getSnapshotId();
     SlotService.SnapshotOutcome outcome;
     try {
-      outcome = slotService.driverSnapshot(slot);
+      outcome =
+          withInstanceReadLock(
+              slot.getCategory(), slot.getInstanceName(), () -> slotService.driverSnapshot(slot));
     } catch (UnsupportedOperationException e) {
 
       RuntimeException translated = templateDistributionUnsupported(slot.getCategory(), e);
@@ -575,7 +695,8 @@ public class SlotFacade implements SlotApi {
             .findSlot(slotId)
             .orElseThrow(
                 () ->
-                    new IllegalStateException(
+                    new InternalErrorException(
+                        SystemErrorCode.ILLEGAL_STATE,
                         "slot row vanished between checkConnect and view (returned concurrently?): "
                             + slotId)));
   }
@@ -584,7 +705,8 @@ public class SlotFacade implements SlotApi {
   public SlotView relaySlotView(SlotEntity slot) {
     String instanceName = slot.getInstanceName();
     if (instanceName == null) {
-      throw new IllegalStateException(
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
           "slot "
               + slot.getSlotId()
               + " has no bound instance (non-CDP or pre-instance-pool slot)");
@@ -594,7 +716,8 @@ public class SlotFacade implements SlotApi {
             .findInstance(slot.getCategory(), instanceName)
             .orElseThrow(
                 () ->
-                    new IllegalStateException(
+                    new InternalErrorException(
+                        SystemErrorCode.ILLEGAL_STATE,
                         "bound instance row missing for slot "
                             + slot.getSlotId()
                             + " (manually deleted from DB?): "
@@ -629,5 +752,9 @@ public class SlotFacade implements SlotApi {
       Collection<String> slotIds, AuthContext.CurrentUser principal) {
     Authz.requireAgentOrRoot(principal, "cdp-relay alive");
     return slotService.findAliveSlotIds(slotIds);
+  }
+
+  private RuntimeException provisioningFailure(RuntimeException driverFailure) {
+    return new SlotProvisioningException(driverFailure).failure();
   }
 }

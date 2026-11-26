@@ -38,9 +38,6 @@ class InstanceDescriptor {
             if (data.hasOwnProperty('name')) {
                 obj['name'] = ApiClient.convertToType(data['name'], 'String');
             }
-            if (data.hasOwnProperty('origin')) {
-                obj['origin'] = ApiClient.convertToType(data['origin'], 'String');
-            }
             if (data.hasOwnProperty('site')) {
                 obj['site'] = ApiClient.convertToType(data['site'], 'String');
             }
@@ -76,10 +73,6 @@ class InstanceDescriptor {
             throw new Error("Expected the field `name` to be a primitive type in the JSON string but got " + data['name']);
         }
 
-        if (data['origin'] && !(typeof data['origin'] === 'string' || data['origin'] instanceof String)) {
-            throw new Error("Expected the field `origin` to be a primitive type in the JSON string but got " + data['origin']);
-        }
-
         if (data['site'] && !(typeof data['site'] === 'string' || data['site'] instanceof String)) {
             throw new Error("Expected the field `site` to be a primitive type in the JSON string but got " + data['site']);
         }
@@ -112,8 +105,6 @@ InstanceDescriptor.prototype['healthy'] = undefined;
 InstanceDescriptor.prototype['managementUrl'] = undefined;
 
 InstanceDescriptor.prototype['name'] = undefined;
-
-InstanceDescriptor.prototype['origin'] = undefined;
 
 InstanceDescriptor.prototype['site'] = undefined;
 
