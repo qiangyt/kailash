@@ -6,7 +6,7 @@ tags: [category]
 
 A `redis-pinned` slot is one database index (0–15) on a shared Redis
 instance — like the direct [Redis](redis.md) category, but you never connect
-to the backend directly. The slot's endpoint is a **proxy**, and the proxy
+to the backend directly. The slot connects through a **proxy**, and the proxy
 pins every connection of the slot to the assigned db: the credentials
 physically cannot reach another db, even by sending `SELECT`. Isolation is
 enforced server-side (proxy routing + backend ACL) instead of db-index
@@ -56,17 +56,18 @@ Entry shape (`SeedEntry`) — identical to the direct redis category:
 The acquire response carries:
 
 - `resourceName` — the pinned db index as a decimal string, e.g. `"3"`.
-  Informational only: the db is already pinned in the proxy route, and you
-  cannot switch it.
-- `endpoint` — the **proxy's** data-plane URL, e.g.
-  `redis://<your-host>:<proxy-port>`. Connecting to a backend Redis directly
-  is not part of the contract.
+- `connection` — the structured connection: `scheme: redis`, `host`/`port`
+  (the **proxy's** data-plane address) and `db` — the pinned db index, **view
+  only**: the route pins it server-side and you cannot switch it.
+- `urls` — `redis` (no credentials, deliberately **no** `/db` segment — a
+  db suffix would suggest you may pick the db) and `redisAuth` (credentials
+  in the URL userinfo):
+
+  ```text
+  redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:<proxy-port>
+  ```
 - `credentials` — `username` + `password` of the per-slot ACL user
   (`slot-<slotId>`, password from `ACL GENPASS`).
-- `channelPrefix` — **`null`**. Channels are not the consumer's concern: the
-  proxy rewrites every channel to `1|<slotId>|<name>` on the wire and the
-  backend ACL only admits that pattern. Publish and subscribe with your own
-  channel names; other slots' channels are invisible.
 - `status`, `expiresAt` — the usual slot bookkeeping.
 
 Connection rules:
@@ -75,11 +76,11 @@ Connection rules:
    or `HELLO` with auth). Password-only AUTH is rejected outright on this
    category — the proxy binds each connection's identity to the slot route
    and re-verifies it on re-authentication, so a connection can never change
-   identity mid-flight.
-2. **Ignore the db in your client URL.** A `redis://.../3` suffix or a
-   client-side database setting has no effect: `SELECT` is answered locally
-   by the proxy (`+OK`) and never switches the backend db. The route decides
-   the db; you cannot.
+   identity mid-flight (`redisAuth` already carries the two-argument form).
+2. **Ignore the db in your client.** The urls carry no `/db` segment, and a
+   client-side database setting has no effect either: `SELECT` is answered
+   locally by the proxy (`+OK`) and never switches the backend db. The route
+   decides the db (`connection.db` is informational); you cannot.
 3. **Client handshake:** `CLIENT SETNAME` and `CLIENT KILL/LIST/INFO` are
    rejected; `CLIENT GETNAME` and `CLIENT SETINFO` work (SETINFO is answered
    locally), so Lettuce/Jedis handshakes behave normally.
@@ -102,9 +103,15 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "redis-pinned",
   "resourceName": "3",
-  "endpoint": "redis://<your-host>:<proxy-port>",
+  "connection": {
+    "category": "redis-pinned", "scheme": "redis",
+    "host": "<your-host>", "port": 16380, "db": 3
+  },
+  "urls": {
+    "redis": "redis://<your-host>:<proxy-port>",
+    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:<proxy-port>"
+  },
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
-  "channelPrefix": null,
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
 }
@@ -117,12 +124,12 @@ redis-cli -u 'redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:<pr
 "hello"
 ```
 
-Release when done — **`forceDrop=true` is mandatory on this category**
-(`false` is rejected with `400 SLOT-1024`; see [Notes](#notes)):
+Release when done — the route, the ACL user and the db contents are all torn
+down with the slot:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Command surface
@@ -193,11 +200,10 @@ What this means in practice:
   anything is seeded; release deletes the proxy route, the ACL user and the
   db contents in that order. Nothing carries over to the next slot on that
   db index.
-- **`forceDrop=false` is not supported**: releasing with `forceDrop=false`
-  answers `400 SLOT-1024` (`kailash.slot.force_drop_required`) and changes
-  nothing — the row, the route and the credentials all stay. A dropped row
-  without teardown would leave data that no slot owns and no future acquire
-  is allowed to assume, so every valid release is a full one.
+- **Release is always a full teardown**: the proxy route, the ACL user and the
+  db contents are deleted with the slot, in that order. A row-only delete is
+  not a thing — dropping the row without teardown would leave data that no
+  slot owns, and no future acquire is allowed to assume it.
 - **Capacity is 16 slots per instance** (db indexes 0–15, a protocol hard
   limit); a 17th concurrent acquire on a full instance fails with `503`.
 - **Snapshots** capture every key in the pinned db (value bytes plus

@@ -22,8 +22,7 @@ published.
 
 ## Minimal example
 
-Acquire a `redis` slot, print its endpoint, release in `finally` with
-`forceDrop: true` (the form that also deprovisions the underlying resource):
+Acquire a `redis` slot, print its connection URL, release in `finally` (the form that also deprovisions the underlying resource):
 
 ```ts
 import { KailashClient } from "kailash-client-ts";
@@ -36,9 +35,9 @@ const slot = await client.slots.acquire({
   },
 });
 try {
-  console.log(slot.slotId, slot.endpoint);
+  console.log(slot.slotId, slot.urls!.redis);
 } finally {
-  await client.slots.release({ slotId: slot.slotId!, forceDrop: true });
+  await client.slots.release({ slotId: slot.slotId! });
 }
 ```
 

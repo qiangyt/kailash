@@ -42,13 +42,17 @@ class ContractClosureTest {
   @Test
   void seedRequest_instanceFieldOnlyReachesDriver() {
     Set<String> allowed =
-        Set.of("slotId", "resourceName", "slotCredentials", "endpoint", "instance");
+        Set.of("slotId", "resourceName", "slotCredentials", "connection", "instance");
     Set<String> actual =
         Arrays.stream(SeedRequest.class.getRecordComponents())
             .map(java.lang.reflect.RecordComponent::getName)
             .collect(Collectors.toSet());
     assertThat(actual).isEqualTo(allowed);
 
+    assertThat(
+            Arrays.stream(SeedRequest.class.getRecordComponents())
+                .anyMatch(c -> c.getType().getSimpleName().equals("ResourceConnection")))
+        .isTrue();
     assertThat(
             Arrays.stream(SeedRequest.class.getRecordComponents())
                 .anyMatch(c -> c.getType().getSimpleName().equals("InstanceHandle")))

@@ -7,12 +7,14 @@ package com.wxcount.kailash.engine.slot.facade;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
+import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.observability.KailashMetrics;
 import com.wxcount.kailash.engine.placement.service.ProviderSnapshotGuard;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
+import com.wxcount.kailash.engine.slot.EngineTestConnection;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
@@ -107,7 +109,11 @@ class SlotFacadeWaitTest {
     when(driver.requiresInstances()).thenReturn(true);
     when(driver.acquire(any(ShellRequest.class)))
         .thenAnswer(
-            inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
+            inv ->
+                new AcquireResult(
+                    null,
+                    inv.getArgument(0, ShellRequest.class).resourceName(),
+                    new EngineTestConnection()));
     InstanceRepository pool = emptyPool ? LoopbackRepositories.instanceRepository() : instanceStore;
     CategoryEnablement enablement =
         new CategoryEnablement(
@@ -138,6 +144,7 @@ class SlotFacadeWaitTest {
             noRelay(),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             slot -> driver);
     AtomicReference<SlotFacade> self = new AtomicReference<>();
     metrics = mock(KailashMetrics.class);
@@ -209,7 +216,7 @@ class SlotFacadeWaitTest {
               AuthContext.set("u1", "test-user", UserRole.USER);
               try {
 
-                facade.release(OCCUPIER_ID, false);
+                facade.release(OCCUPIER_ID);
               } finally {
                 AuthContext.clear();
               }
@@ -283,7 +290,7 @@ class SlotFacadeWaitTest {
     SlotFacade facade = newFacade(d -> {}, false);
 
     AuthContext.set("u1", "test-user", UserRole.USER);
-    facade.release(OCCUPIER_ID, false);
+    facade.release(OCCUPIER_ID);
     AuthContext.set("7", "it-runner", UserRole.USER);
 
     Slot out = facade.acquire(waitRequest());

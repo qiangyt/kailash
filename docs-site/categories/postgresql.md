@@ -47,7 +47,7 @@ on those three:
 Each statement commits **independently** — DDL implies commits in PostgreSQL
 and the statements are arbitrary SQL, so they are not wrapped in one
 transaction. A failing statement leaves the earlier ones in place and marks
-the slot `FAILED`; clean up with `release?forceDrop=true`, which drops the
+the slot `FAILED`; clean up with `release`, which drops the
 schema with `CASCADE`.
 
 ## Credentials and connecting
@@ -55,18 +55,27 @@ schema with `CASCADE`.
 The acquire response carries:
 
 - `resourceName` — the schema actually created, e.g. `kg_a1b2c3d4_demo`.
-- `endpoint` — the JDBC URL of the instance your schema landed on, e.g.
-  `jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic`.
-  The URL pins `search_path` to your schema.
+- `connection` — the structured connection: `scheme`/`host`/`port`,
+  `database` (the instance database your schema lives in), `searchPath`
+  (`kg_a1b2c3d4_demo,public`) and `parameters` (query parameters carried by
+  the instance URL itself, e.g. `sslmode`). Read fields from here when your
+  client cannot use a ready-made URL — never parse the URL strings.
+- `urls` — ready-made connection strings, computed fresh on every response.
+  Plain keys carry no credentials: `jdbc`, `libpq`, `sqlalchemyPsycopg2`,
+  `sqlalchemyPsycopg`; the `Auth` keys (`jdbcAuth`, `libpqAuth`) carry them
+  — `jdbcAuth` puts `user`/`password` in the query (pgjdbc ignores URL
+  userinfo), `libpqAuth` uses userinfo. Every URL pins `search_path` to your
+  schema, so unqualified SQL lands there by default.
 - `credentials` — `username` + `password` of the slot role
   (`ku_<8hex>` for a standalone slot, or your group username). This is never
   the instance admin account.
 - `status`, `expiresAt` — the usual slot bookkeeping.
 
-The endpoint is JDBC-shaped; strip the `jdbc:` prefix to hand it to `psql`.
-The URL pins `search_path` to your schema, so unqualified SQL lands there by
-default. If you decompose the URL (host/port/db), qualify table names with
-your schema (`resourceName`) or set `search_path` after connecting.
+Two client caveats: the SQLAlchemy keys are for the psycopg2/psycopg (3)
+dialects — the asyncpg dialect rejects URL `options`, so use `libpqAuth` or
+set `search_path` from `connection.searchPath` yourself; node-postgres may
+ignore `user`/`password` options passed beside a credential-less
+`connectionString` — use `libpqAuth`.
 
 ## Minimal example
 
@@ -90,14 +99,27 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "postgresql",
   "resourceName": "kg_a1b2c3d4_demo",
-  "endpoint": "jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+  "connection": {
+    "category": "postgresql", "scheme": "postgresql",
+    "host": "<your-host>", "port": 15432, "database": "kailash",
+    "searchPath": "kg_a1b2c3d4_demo,public", "parameters": {}
+  },
+  "urls": {
+    "jdbc": "jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "jdbcAuth": "jdbc:postgresql://<your-host>:15432/kailash?user=ku_a1b2c3d4&password=<password>&options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "libpq": "postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "libpqAuth": "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "sqlalchemyPsycopg2": "postgresql+psycopg2://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "sqlalchemyPsycopg": "postgresql+psycopg://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"
+  },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
-Use it:
+Use it — `urls.libpqAuth` is exactly the `psql` invocation below (or take a
+plain key and pass the credentials separately):
 
 ```bash
 psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
@@ -108,7 +130,7 @@ Release when done:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Notes

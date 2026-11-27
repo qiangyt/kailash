@@ -47,9 +47,15 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "redis",
   "resourceName": "3",
-  "endpoint": "redis://<your-host>:16379",
+  "connection": {
+    "category": "redis", "scheme": "redis",
+    "host": "<your-host>", "port": 16379, "db": 3, "channelPrefix": "kg_a1b2c3d4"
+  },
+  "urls": {
+    "redis": "redis://<your-host>:16379/3",
+    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3"
+  },
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
-  "channelPrefix": "kg_a1b2c3d4",
   "status": "ALLOCATED",
   "expiresAt": "2027-01-01T12:10:00Z"
 }
@@ -57,11 +63,11 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
 
 `spec` 对象是以 `category` 为鉴别键的多态结构——各 category 的字段见 [Categories 章](../categories/redis.zh.md)；acquire 的完整生命周期（seed、快照、过渡态）见[第一个 slot](../getting-started/first-slot.zh.md) 和 [slot 与生命周期](../concepts/slots-lifecycle.zh.md)。本例没带内联 seed，所以 slot 停在 `ALLOCATED`；内联一个 `seed` 对象则同一次调用直达 `PROVISIONED`。
 
-**release**——`DELETE /api/slots/{slotId}?forceDrop=true`。`forceDrop=true`（也是服务端省略该参数时的缺省值）会把底层资源连同 slot 记录一起清掉：
+**release**——`DELETE /api/slots/{slotId}`，把底层资源连同 slot 记录一起清掉：
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 拿 OpenAPI spec { #getting-the-openapi-spec }

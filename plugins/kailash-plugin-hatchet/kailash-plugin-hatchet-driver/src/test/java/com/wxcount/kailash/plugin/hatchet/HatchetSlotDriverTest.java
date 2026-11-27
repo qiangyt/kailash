@@ -124,12 +124,34 @@ class HatchetSlotDriverTest {
   private static Slot slotOf(String slotId) {
 
     return new Slot(
-        slotId, "hatchet", null, null, null, SlotStatus.ALLOCATED, null, null, descriptor());
+        slotId,
+        "hatchet",
+        null,
+        null,
+        null,
+        null,
+        SlotStatus.ALLOCATED,
+        null,
+        null,
+        null,
+        null,
+        descriptor());
   }
 
   private static Slot slotWithTenant(String slotId) {
     return new Slot(
-        slotId, "hatchet", TENANT_ID, null, null, SlotStatus.ALLOCATED, null, null, descriptor());
+        slotId,
+        "hatchet",
+        TENANT_ID,
+        null,
+        null,
+        null,
+        SlotStatus.ALLOCATED,
+        null,
+        null,
+        null,
+        null,
+        descriptor());
   }
 
   private static InstanceDescriptor descriptor() {
@@ -161,7 +183,12 @@ class HatchetSlotDriverTest {
   }
 
   private static SeedRequest seedReq(Slot slot) {
-    return new SeedRequest(slot.slotId(), slot.resourceName(), null, "http://hatchet:8888", HANDLE);
+    return new SeedRequest(
+        slot.slotId(),
+        slot.resourceName(),
+        null,
+        new HatchetConnection(null, "hatchet", 8888, null),
+        HANDLE);
   }
 
   @Test
@@ -209,6 +236,13 @@ class HatchetSlotDriverTest {
     assertThat(out.credentials().token()).isEqualTo(MINTED_JWT);
     assertThat(out.credentials().username()).isNull();
     assertThat(out.credentials().password()).isNull();
+
+    assertThat(out.connection()).isInstanceOf(HatchetConnection.class);
+    HatchetConnection connection = (HatchetConnection) out.connection();
+    assertThat(connection.scheme()).isNull();
+    assertThat(connection.host()).isEqualTo("hatchet");
+    assertThat(connection.port()).isEqualTo(7077);
+    assertThat(connection.managementUrl()).isEqualTo("http://hatchet:8888");
 
     verify(admin, never()).revokeToken( anyString());
 
@@ -557,7 +591,19 @@ class HatchetSlotDriverTest {
   @Test
   void deprovision_slotWithoutBoundInstance_throwsInternalError() {
     Slot noInstance =
-        new Slot("s-1", "hatchet", TENANT_ID, null, null, SlotStatus.ALLOCATED, null, null, null);
+        new Slot(
+            "s-1",
+            "hatchet",
+            TENANT_ID,
+            null,
+            null,
+            null,
+            SlotStatus.ALLOCATED,
+            null,
+            null,
+            null,
+            null,
+            null);
 
     assertThatThrownBy(
             () ->
@@ -594,8 +640,11 @@ class HatchetSlotDriverTest {
             "hatchet",
             TENANT_ID,
             null,
+            null,
             new SlotCredentials(null, null, MINTED_JWT),
             SlotStatus.ALLOCATED,
+            null,
+            null,
             null,
             null,
             descriptor());
@@ -623,7 +672,18 @@ class HatchetSlotDriverTest {
   void probeHealth_nullInstance_throwsIllegalState() {
     Slot legacy =
         new Slot(
-            "s-legacy", "hatchet", "kg_x", null, null, SlotStatus.PROVISIONED, null, null, null);
+            "s-legacy",
+            "hatchet",
+            "kg_x",
+            null,
+            null,
+            null,
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            null,
+            null,
+            null);
     org.assertj.core.api.Assertions.assertThatThrownBy(() -> newDriver().probeHealth(legacy))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");

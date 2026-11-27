@@ -8,6 +8,7 @@ import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.SystemException;
+import com.wxcount.kailash.plugin.rabbitmq.RabbitmqConnection;
 import com.wxcount.kailash.plugin.rabbitmq.RabbitmqIdentifierValidator;
 import com.wxcount.kailash.plugin.rabbitmq.RabbitmqSeedPayload;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
@@ -23,7 +24,6 @@ import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.CredentialGroupRegistry;
 import com.wxcount.kailash.sdk.slot.CredentialGroupStore;
@@ -145,16 +145,19 @@ public class RabbitmqSlotDriver implements SlotDriver {
 
     if (Boolean.FALSE.equals(spec.precreateResource())) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "rabbitmq driver does not support precreateResource=false (acquire always creates a vhost resource shell)");
     }
     String suffix = spec.suffix();
     boolean hasSuffix = suffix != null && !suffix.isEmpty();
     if (hasSuffix) {
-      RabbitmqIdentifierValidator.validateSuffix(suffix);
+      RabbitmqIdentifierValidator.validateSuffix(suffix, "suffix");
     }
     String normalizedSuffix = hasSuffix ? suffix : null;
-    RabbitmqAdmin admin = adminFor(requireShellInstance(req));
+    InstanceHandle instance = requireShellInstance(req);
+
+    AmqpEndpoint address = AmqpEndpoint.parse(instance.endpoint());
+    RabbitmqAdmin admin = adminFor(instance);
     CredentialGroupRegistry groups = groupsFor(req.instance());
 
     synchronized (lock) {
@@ -184,8 +187,12 @@ public class RabbitmqSlotDriver implements SlotDriver {
           req.instance().name(),
           membership.username(),
           vhost);
+
       return new AcquireResult(
-          new SlotCredentials(membership.username(), membership.password(), null), vhost);
+          new SlotCredentials(membership.username(), membership.password(), null),
+          vhost,
+          new RabbitmqConnection(
+              "amqp", address.host(), address.port(), vhost, instance.managementUrl()));
     }
   }
 
@@ -208,7 +215,7 @@ public class RabbitmqSlotDriver implements SlotDriver {
         && spec.requestedCredentials() != null
         && admin.userExists(spec.requestedCredentials().username())) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "requestedCredentials.username already exists on the instance (foreign or"
               + " infrastructure account): "
               + spec.requestedCredentials().username());
@@ -250,7 +257,8 @@ public class RabbitmqSlotDriver implements SlotDriver {
   @SuppressWarnings("PMD.AvoidSynchronizedStatement")
   @Override
   public void deprovision(ShellRequest req) {
-    String vhost = RabbitmqIdentifierValidator.validateIdentifier(req.resourceName());
+    String vhost =
+        RabbitmqIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
     String username = requireSlotUsername(req);
     RabbitmqAdmin admin = adminFor(requireShellInstance(req));
     CredentialGroupRegistry groups = groupsFor(req.instance());
@@ -327,10 +335,11 @@ public class RabbitmqSlotDriver implements SlotDriver {
         && rabbitSeed.bindings().isEmpty()) {
       return;
     }
-    String vhost = RabbitmqIdentifierValidator.validateIdentifier(req.resourceName());
+    String vhost =
+        RabbitmqIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
 
     try {
-      applier.apply(req, vhost, RabbitmqTopologyApplier.topologyOf(rabbitSeed));
+      applier.apply(req, RabbitmqTopologyApplier.topologyOf(rabbitSeed));
       log.info(
           "[rabbitmq-driver] provision ok: slotId={}, vhost={}, exchanges={}, queues={}, bindings={}, identity=slot",
           req.slotId(),
@@ -350,7 +359,8 @@ public class RabbitmqSlotDriver implements SlotDriver {
 
   @Override
   public String snapshot(ShellRequest req) {
-    String vhost = RabbitmqIdentifierValidator.validateIdentifier(req.resourceName());
+    String vhost =
+        RabbitmqIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
     RabbitmqAdmin admin = adminFor(requireShellInstance(req));
     String ref = SNAPSHOT_REF_PREFIX + UUID.randomUUID();
     try {
@@ -382,7 +392,8 @@ public class RabbitmqSlotDriver implements SlotDriver {
   public void restoreSameNamespace(ShellRequest req, String snapshotRef) {
 
     decodeSnapshot(snapshotRef);
-    String vhost = RabbitmqIdentifierValidator.validateIdentifier(req.resourceName());
+    String vhost =
+        RabbitmqIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
     RabbitmqAdmin admin = adminFor(requireShellInstance(req));
     try {
       for (RabbitmqTopology.QueueDecl q : admin.listDeclaredQueues(vhost)) {
@@ -410,11 +421,11 @@ public class RabbitmqSlotDriver implements SlotDriver {
   @Override
   public void restoreSameNamespace(SeedRequest req, String snapshotRef) {
     RabbitmqSnapshot snap = decodeSnapshot(snapshotRef);
-    String vhost = RabbitmqIdentifierValidator.validateIdentifier(req.resourceName());
+    String vhost =
+        RabbitmqIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
     try {
 
-      applier.apply(
-          req, vhost, new RabbitmqTopology(snap.exchanges(), snap.queues(), snap.bindings()));
+      applier.apply(req, new RabbitmqTopology(snap.exchanges(), snap.queues(), snap.bindings()));
       log.info(
           "[rabbitmq-driver] restore (slot step) ok: slotId={}, vhost={}, ref={}, identity=slot",
           req.slotId(),
@@ -559,6 +570,34 @@ public class RabbitmqSlotDriver implements SlotDriver {
             cleanupFailure);
       }
       groups.abandonGroup(membership.username());
+    }
+  }
+
+  record AmqpEndpoint(String host, Integer port) {
+
+    static AmqpEndpoint parse(String endpoint) {
+      java.net.URI uri;
+      try {
+        uri = new java.net.URI(endpoint);
+      } catch (java.net.URISyntaxException e) {
+        throw badEndpoint(endpoint, e.getMessage());
+      }
+      if (!"amqp".equals(uri.getScheme())) {
+        throw badEndpoint(endpoint, "scheme must be amqp");
+      }
+      if (uri.getHost() == null || uri.getHost().isEmpty()) {
+        throw badEndpoint(endpoint, "missing host");
+      }
+      if (uri.getPort() < 0) {
+        throw badEndpoint(endpoint, "missing port (registered form is amqp://<host>:<port>)");
+      }
+      return new AmqpEndpoint(uri.getHost(), uri.getPort());
+    }
+
+    private static BadRequestException badEndpoint(String endpoint, String detail) {
+      return new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "invalid rabbitmq instance endpoint: " + detail + ": " + endpoint);
     }
   }
 }

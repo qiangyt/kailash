@@ -80,7 +80,7 @@ final class PgSnapshotDataLoader {
       CopyManager copyManager, String schema, PgSnapshot snap, String table)
       throws SQLException, IOException {
 
-    PgIdentifierValidator.validate(table);
+    PgIdentifierValidator.validate(table, "table");
     String csv = snap.tableDumps().get(table);
     if (csv == null) {
 
@@ -104,7 +104,7 @@ final class PgSnapshotDataLoader {
       throws SQLException, IOException {
 
     for (String table : batch.tables()) {
-      PgIdentifierValidator.validate(table);
+      PgIdentifierValidator.validate(table, "table");
     }
     List<FkConstraint> reAdd = new ArrayList<>();
     try (Statement stmt = conn.createStatement()) {
@@ -118,7 +118,7 @@ final class PgSnapshotDataLoader {
       } else {
 
         for (FkConstraint fk : batch.constraints()) {
-          PgIdentifierValidator.validate(fk.constraintName());
+          PgIdentifierValidator.validate(fk.constraintName(), "constraint");
           if (constraintExists(conn, fk.table(), fk.constraintName())) {
             stmt.execute(
                 "ALTER TABLE \""

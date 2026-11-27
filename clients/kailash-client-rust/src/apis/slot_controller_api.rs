@@ -91,17 +91,13 @@ pub async fn provision(configuration: &configuration::Configuration, slot_id: &s
     }
 }
 
-pub async fn release(configuration: &configuration::Configuration, slot_id: &str, force_drop: Option<bool>) -> Result<(), Error<ReleaseError>> {
+pub async fn release(configuration: &configuration::Configuration, slot_id: &str) -> Result<(), Error<ReleaseError>> {
 
     let p_path_slot_id = slot_id;
-    let p_query_force_drop = force_drop;
 
     let uri_str = format!("{}/api/slots/{slotId}", configuration.base_path, slotId=crate::apis::urlencode(p_path_slot_id));
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
-    if let Some(ref param_value) = p_query_force_drop {
-        req_builder = req_builder.query(&[("forceDrop", &param_value.to_string())]);
-    }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }

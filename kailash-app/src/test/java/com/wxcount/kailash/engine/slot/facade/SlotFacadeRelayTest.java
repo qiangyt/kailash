@@ -96,6 +96,10 @@ class SlotFacadeRelayTest {
   void relayCheckConnect_missingSlot_notFound404() {
     when(slotService.findSlot("no-such-slot")).thenReturn(Optional.empty());
 
+    when(slotService.slotNotFound("no-such-slot"))
+        .thenReturn(
+            new NotFoundException(SlotErrorCode.SLOT_NOT_FOUND, "slot not found: no-such-slot"));
+
     assertThatThrownBy(
             () -> facade.relayCheckConnect("no-such-slot", user(OWNER_ID, UserRole.USER)))
         .isInstanceOf(NotFoundException.class)

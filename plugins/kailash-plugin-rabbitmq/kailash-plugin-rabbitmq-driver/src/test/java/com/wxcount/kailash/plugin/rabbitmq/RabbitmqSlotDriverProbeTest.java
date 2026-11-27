@@ -161,7 +161,19 @@ class RabbitmqSlotDriverProbeTest {
   @Test
   void probeStats_nullBoundInstance_throwsInternalError() {
     Slot slot =
-        new Slot(SLOT_ID, "rabbitmq", VHOST, null, null, SlotStatus.PROVISIONED, null, null, null);
+        new Slot(
+            SLOT_ID,
+            "rabbitmq",
+            VHOST,
+            null,
+            null,
+            null,
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            null,
+            null,
+            null);
 
     assertThatThrownBy(() -> driver.probeStats(slot))
         .isInstanceOf(InternalErrorException.class)
@@ -213,7 +225,18 @@ class RabbitmqSlotDriverProbeTest {
 
   private static Slot slotWithVhost() {
     return new Slot(
-        SLOT_ID, "rabbitmq", VHOST, null, null, SlotStatus.PROVISIONED, null, null, INSTANCE);
+        SLOT_ID,
+        "rabbitmq",
+        VHOST,
+        null,
+        null,
+        null,
+        SlotStatus.PROVISIONED,
+        null,
+        null,
+        null,
+        null,
+        INSTANCE);
   }
 
   private static ShellRequest shell(Slot slot) {

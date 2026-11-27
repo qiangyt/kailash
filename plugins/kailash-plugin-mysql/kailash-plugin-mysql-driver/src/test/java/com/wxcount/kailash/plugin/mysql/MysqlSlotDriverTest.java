@@ -371,6 +371,65 @@ class MysqlSlotDriverTest {
   }
 
   @Test
+  void acquire_endpointWithQuery_throwsBadRequest_noDdlReachedMysql() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    MysqlSlotSpec spec = new MysqlSlotSpec("it_x", null, null);
+    InstanceHandle queryEndpoint =
+        new InstanceHandle(
+            INSTANCE_NAME,
+            "mysql",
+            "8.4",
+            "jdbc:mysql://ut:3306?useSSL=false",
+            null,
+            new SlotCredentials("root", "rootpass", null),
+            Map.of());
+    ShellRequest req =
+        new ShellRequest(
+            slot.slotId(),
+            slot.resourceName(),
+            null,
+            MysqlSpecTranslator.toShellSpec(spec),
+            queryEndpoint);
+
+    assertThatThrownBy(() -> driver.acquire(req))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("query string")
+        .hasMessageContaining("jdbc:mysql://ut:3306?useSSL=false");
+
+    verify(jdbc, never()).execute( anyString());
+
+  }
+
+  @Test
+  void acquire_endpointWithUserinfo_throwsBadRequest_noDdlReachedMysql() {
+    Slot slot = newSlot(SLOT_ID, "placeholder");
+    MysqlSlotSpec spec = new MysqlSlotSpec("it_x", null, null);
+    InstanceHandle userinfoEndpoint =
+        new InstanceHandle(
+            INSTANCE_NAME,
+            "mysql",
+            "8.4",
+            "jdbc:mysql://root:pw@ut:3306/",
+            null,
+            new SlotCredentials("root", "rootpass", null),
+            Map.of());
+    ShellRequest req =
+        new ShellRequest(
+            slot.slotId(),
+            slot.resourceName(),
+            null,
+            MysqlSpecTranslator.toShellSpec(spec),
+            userinfoEndpoint);
+
+    assertThatThrownBy(() -> driver.acquire(req))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("userinfo");
+
+    verify(jdbc, never()).execute( anyString());
+
+  }
+
+  @Test
   void acquire_success_executesDdlSequenceInOrder() {
     Slot slot = newSlot(SLOT_ID, "placeholder");
     MysqlSlotSpec spec = new MysqlSlotSpec("it_x", null, null);
@@ -387,6 +446,13 @@ class MysqlSlotDriverTest {
     assertThat(out.resourceName()).matches("kg-[0-9a-f]{8}-it_x");
     assertThat(out.credentials().username()).matches("ku_[0-9a-f]{8}");
     assertThat(out.credentials().password()).isNotBlank();
+
+    assertThat(out.connection()).isInstanceOf(MysqlConnection.class);
+    MysqlConnection connection = (MysqlConnection) out.connection();
+    assertThat(connection.scheme()).isEqualTo("mysql");
+    assertThat(connection.host()).isEqualTo("ut");
+    assertThat(connection.port()).isEqualTo(3306);
+    assertThat(connection.database()).isEqualTo(out.resourceName());
 
     verify(jdbc, never()).execute(startsWith("GRANT ALL PRIVILEGES ON"));
   }
@@ -568,8 +634,11 @@ class MysqlSlotDriverTest {
             "mysql",
             "kg-" + DERIVED_HEX + "-it_x",
             null,
+            null,
             new SlotCredentials("ku_" + DERIVED_HEX, "slot-pass", null),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             INSTANCE);
@@ -613,8 +682,11 @@ class MysqlSlotDriverTest {
             "mysql",
             out.resourceName(),
             null,
+            null,
             out.credentials(),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             INSTANCE);
@@ -647,8 +719,11 @@ class MysqlSlotDriverTest {
                 "mysql",
                 out1.resourceName(),
                 null,
+                null,
                 out1.credentials(),
                 SlotStatus.PROVISIONED,
+                null,
+                null,
                 null,
                 null,
                 INSTANCE)));
@@ -663,8 +738,11 @@ class MysqlSlotDriverTest {
                 "mysql",
                 out2.resourceName(),
                 null,
+                null,
                 out2.credentials(),
                 SlotStatus.PROVISIONED,
+                null,
+                null,
                 null,
                 null,
                 INSTANCE)));
@@ -684,8 +762,11 @@ class MysqlSlotDriverTest {
                 "mysql",
                 "kg-" + DERIVED_HEX + "-it_x",
                 null,
+                null,
                 new SlotCredentials("ku_" + DERIVED_HEX, "somepass", null),
                 SlotStatus.PROVISIONED,
+                null,
+                null,
                 null,
                 null,
                 INSTANCE)));
@@ -713,8 +794,11 @@ class MysqlSlotDriverTest {
                 "mysql",
                 "kg-" + DERIVED_HEX + "-it_x",
                 null,
+                null,
                 new SlotCredentials("ku_" + DERIVED_HEX, "somepass", null),
                 SlotStatus.PROVISIONED,
+                null,
+                null,
                 null,
                 null,
                 INSTANCE)));
@@ -735,8 +819,11 @@ class MysqlSlotDriverTest {
                 "mysql",
                 "kg-" + DERIVED_HEX + "-it_x",
                 null,
+                null,
                 new SlotCredentials("ku_" + DERIVED_HEX, "somepass", null),
                 SlotStatus.PROVISIONED,
+                null,
+                null,
                 null,
                 null,
                 INSTANCE)));
@@ -756,8 +843,11 @@ class MysqlSlotDriverTest {
                 "mysql",
                 "kg-" + DERIVED_HEX,
                 null,
+                null,
                 new SlotCredentials("ku_" + DERIVED_HEX, "somepass", null),
                 SlotStatus.PROVISIONED,
+                null,
+                null,
                 null,
                 null,
                 INSTANCE)));
@@ -784,8 +874,11 @@ class MysqlSlotDriverTest {
                             "mysql",
                             "not-a-db",
                             null,
+                            null,
                             new SlotCredentials("ku_" + DERIVED_HEX, "somepass", null),
                             SlotStatus.PROVISIONED,
+                            null,
+                            null,
                             null,
                             null,
                             INSTANCE))))
@@ -799,8 +892,11 @@ class MysqlSlotDriverTest {
                             "mysql",
                             "kg-",
                             null,
+                            null,
                             new SlotCredentials("ku_" + DERIVED_HEX, "somepass", null),
                             SlotStatus.PROVISIONED,
+                            null,
+                            null,
                             null,
                             null,
                             INSTANCE))))
@@ -817,8 +913,11 @@ class MysqlSlotDriverTest {
             "mysql",
             out.resourceName(),
             null,
+            null,
             out.credentials(),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             INSTANCE);
@@ -871,8 +970,11 @@ class MysqlSlotDriverTest {
             "mysql",
             database,
             null,
+            null,
             persisted,
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             INSTANCE);
@@ -979,7 +1081,18 @@ class MysqlSlotDriverTest {
   private Slot newSlot(String id, String resourceName) {
 
     return new Slot(
-        id, "mysql", resourceName, null, null, SlotStatus.PROVISIONED, null, null, INSTANCE);
+        id,
+        "mysql",
+        resourceName,
+        null,
+        null,
+        null,
+        SlotStatus.PROVISIONED,
+        null,
+        null,
+        null,
+        null,
+        INSTANCE);
   }
 
   @Test
@@ -1355,7 +1468,10 @@ class MysqlSlotDriverTest {
             "kg-" + DERIVED_HEX,
             null,
             null,
+            null,
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             null);
@@ -1459,8 +1575,11 @@ class MysqlSlotDriverTest {
                             "mysql",
                             "kg-" + DERIVED_HEX + "-it_x",
                             null,
+                            null,
                             new SlotCredentials("ku_" + DERIVED_HEX, "somepass", null),
                             SlotStatus.PROVISIONED,
+                            null,
+                            null,
                             null,
                             null,
                             INSTANCE))))
@@ -1486,8 +1605,11 @@ class MysqlSlotDriverTest {
                             "mysql",
                             out.resourceName(),
                             null,
+                            null,
                             out.credentials(),
                             SlotStatus.PROVISIONED,
+                            null,
+                            null,
                             null,
                             null,
                             INSTANCE))))
@@ -1606,7 +1728,7 @@ class MysqlSlotDriverTest {
         slot.slotId(),
         slot.resourceName(),
         slot.credentials(),
-        "jdbc:mysql://ut:3306/",
+        new MysqlConnection("mysql", "ut", 3306, slot.resourceName()),
         INSTANCE_HANDLE);
   }
 }

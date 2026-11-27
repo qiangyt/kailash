@@ -8,6 +8,7 @@ import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.SystemException;
+import com.wxcount.kailash.plugin.pg.PgConnection;
 import com.wxcount.kailash.plugin.pg.PgIdentifierValidator;
 import com.wxcount.kailash.plugin.pg.PgSeedPayload;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
@@ -23,7 +24,6 @@ import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.CredentialGroupRegistry;
 import com.wxcount.kailash.sdk.slot.CredentialGroupStore;
@@ -80,8 +80,11 @@ public class PostgresSlotDriver implements SlotDriver {
   }
 
   private static Connection driverManagerSeedConnection(SeedRequest req) throws SQLException {
+    PgConnection connection = (PgConnection) req.connection();
     return DriverManager.getConnection(
-        req.endpoint(), req.slotCredentials().username(), req.slotCredentials().password());
+        connection.deriveUrls(null).get("jdbc"),
+        req.slotCredentials().username(),
+        req.slotCredentials().password());
   }
 
   public PostgresSlotDriver(
@@ -236,11 +239,12 @@ public class PostgresSlotDriver implements SlotDriver {
 
     if (Boolean.FALSE.equals(spec.precreateResource())) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "postgresql driver does not support precreateResource=false (acquire always creates an empty schema resource)");
     }
 
-    String suffix = spec.suffix() == null ? null : PgIdentifierValidator.validate(spec.suffix());
+    String suffix =
+        spec.suffix() == null ? null : PgIdentifierValidator.validate(spec.suffix(), "suffix");
     JdbcTemplate jdbc = connections.forInstance(PgInstanceConnections.requireShellInstance(req));
     CredentialGroupRegistry groups = groupsFor(req.instance());
 
@@ -249,7 +253,7 @@ public class PostgresSlotDriver implements SlotDriver {
       String schema =
           SlotNameDeriver.derive(req.slotId(), suffix, c -> schemaExistsByCandidate(jdbc, c))
               .replace('-', '_');
-      PgIdentifierValidator.validate(schema);
+      PgIdentifierValidator.validate(schema, "schema");
 
       CredentialGroupRegistry.GroupMembership membership =
           groups.joinGroup(
@@ -265,14 +269,14 @@ public class PostgresSlotDriver implements SlotDriver {
               });
       boolean newGroup = membership.newGroup();
 
-      String slotUrl;
+      PgInstanceAddress address;
       try {
-        slotUrl = slotEndpointUrl(req.instance().endpoint(), schema);
-      } catch (BadRequestException optionsConflict) {
+        address = PgInstanceAddress.parse(req.instance().endpoint());
+      } catch (BadRequestException endpointReject) {
         if (newGroup) {
           groups.abandonGroup(membership.username());
         }
-        throw optionsConflict;
+        throw endpointReject;
       }
 
       if (newGroup
@@ -281,7 +285,7 @@ public class PostgresSlotDriver implements SlotDriver {
 
         groups.abandonGroup(membership.username());
         throw new BadRequestException(
-            KailashErrorCode.INVALID_ARGUMENT,
+            SlotErrorCode.SPEC_FIELD_INVALID,
             "requestedCredentials.username already exists on the instance (foreign or infrastructure"
                 + " account): "
                 + spec.requestedCredentials().username());
@@ -350,24 +354,20 @@ public class PostgresSlotDriver implements SlotDriver {
           req.instance().name(),
           membership.username(),
           schema);
+
+      PgConnection connection =
+          new PgConnection(
+              "postgresql",
+              address.host(),
+              address.port(),
+              address.database(),
+              schema + ",public",
+              address.parameters());
       return new AcquireResult(
           new SlotCredentials(membership.username(), membership.password(), null),
           schema,
-          slotUrl,
-          null);
+          connection);
     }
-  }
-
-  static String slotEndpointUrl(String instanceUrl, String schema) {
-    if (instanceUrl.contains("?options") || instanceUrl.contains("&options")) {
-      throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
-          "instance endpoint already carries an options parameter - remove it from the"
-              + " registration (kailash injects per-slot options for search_path): "
-              + instanceUrl);
-    }
-    String separator = instanceUrl.contains("?") ? "&" : "?";
-    return instanceUrl + separator + "options=-c%20search_path%3D" + schema + "%2Cpublic";
   }
 
   @Override
@@ -388,7 +388,7 @@ public class PostgresSlotDriver implements SlotDriver {
     if (sqls.isEmpty()) {
       return;
     }
-    String schema = PgIdentifierValidator.validate(req.resourceName());
+    String schema = PgIdentifierValidator.validate(req.resourceName(), "resourceName");
 
     try (Connection conn = seedConnections.connect(req);
         Statement stmt = conn.createStatement()) {
@@ -426,7 +426,7 @@ public class PostgresSlotDriver implements SlotDriver {
   @SuppressWarnings("PMD.AvoidSynchronizedStatement")
   @Override
   public void deprovision(ShellRequest req) {
-    String schema = PgIdentifierValidator.validate(req.resourceName());
+    String schema = PgIdentifierValidator.validate(req.resourceName(), "resourceName");
     String username = requireSlotUsername(req);
     JdbcTemplate jdbc = connections.forInstance(PgInstanceConnections.requireShellInstance(req));
     CredentialGroupRegistry groups = groupsFor(req.instance());
@@ -601,7 +601,7 @@ public class PostgresSlotDriver implements SlotDriver {
   private static String extensionLiteral(String extension) {
     if (extension == null || !extension.matches("^[a-z][a-z0-9_]*$")) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "invalid extension name (PG extension name rule: lowercase letter first, then lowercase letters/digits/underscores): "
               + extension);
     }
@@ -611,7 +611,7 @@ public class PostgresSlotDriver implements SlotDriver {
   private static String roleLiteral(String username) {
     if (username.length() > 63) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "role name too long (PG identifier <= 63 chars): length=" + username.length());
     }
     return "\"" + username.replace("\"", "\"\"") + "\"";

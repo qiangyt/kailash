@@ -23,8 +23,7 @@ tag — and match the checkout to your kailash server version.
 
 ## Minimal example
 
-Acquire a `redis` slot, print its endpoint, release in a `defer` with
-`ForceDrop(true)` (the form that also deprovisions the underlying resource):
+Acquire a `redis` slot, print its connection URL, release in a `defer` (the form that also deprovisions the underlying resource):
 
 ```go
 package main
@@ -52,7 +51,7 @@ func main() {
 	}
 	defer func() {
 		if _, err := client.SlotControllerAPI.Release(ctx, slot.GetSlotId()).
-			ForceDrop(true).Execute(); err != nil {
+			Execute(); err != nil {
 			log.Print(err)
 		}
 	}()

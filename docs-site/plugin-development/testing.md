@@ -110,8 +110,9 @@ step:
    index;
 3. `probeInstanceHealth` — up while the container is healthy (instanceless
    categories skip);
-4. `acquire` — non-blank **final** `resourceName`, credential shape,
-   `channelPrefix` shape per the profile;
+4. `acquire` — non-blank **final** `resourceName`, credential shape (the
+   connection's field shape is category-owned; assert it in your
+   `onProvisioned` hook against your connection subclass);
 5. `provision` — a seed round (the `onProvisioned` hook fires) plus a
    null-payload round that must be a no-op;
 6. read-only probes — `probeHealth` / `probeStats` / `probeLogs` per the
@@ -152,7 +153,6 @@ translates into a 501:
 | `statsFailure(StatsFailureStyle)` | `EITHER` | `probeStats` failure style: `SENTINEL` (docCount −1) / `THROW` / `EITHER` (only the success shape is asserted) |
 | `instanceless(boolean)` | `false` | no instance concept (demo shape): pass a `null` handle; `requiresInstances()` must then be false |
 | `credentialsNullable(boolean)` | `false` | `acquire` may return null credentials (unauthenticated resource) |
-| `channelPrefix(boolean)` | `false` | `acquire` writes a non-null channel prefix (redis-like pub/sub) |
 
 Defaults are deliberately conservative: anything left at "unsupported"
 triggers the corresponding UOE assertion, so declare capabilities truthfully.

@@ -29,7 +29,7 @@ class PgSpecTranslatorTest {
     PgSlotSpec spec = new PgSlotSpec("bad;drop table x", new PgSeedSpec(List.of()), true);
     assertThatThrownBy(() -> PgSpecTranslator.toShellSpec(spec))
         .isInstanceOf(BadRequestException.class)
-        .hasMessageContaining("invalid identifier");
+        .hasMessageContaining("is invalid: PG unquoted identifiers must match");
   }
 
   @Test

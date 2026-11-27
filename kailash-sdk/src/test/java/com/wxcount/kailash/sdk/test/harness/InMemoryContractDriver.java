@@ -10,6 +10,7 @@ import com.wxcount.kailash.sdk.driver.SlotDrivers;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.InstanceHealth;
 import com.wxcount.kailash.sdk.dto.ProbeResult;
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedRequest;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
@@ -92,6 +93,18 @@ public class InMemoryContractDriver implements SlotDriver {
     @Override
     public Class<? extends SeedSpec> seedSpecType() {
       return FakeSeedSpec.class;
+    }
+
+    @Override
+    public Class<? extends ResourceConnection> connectionType() {
+
+      return null;
+    }
+
+    @Override
+    public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+
+      return Map.of();
     }
 
     @Override

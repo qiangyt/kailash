@@ -144,6 +144,54 @@ class SlotSpec(BaseModel):
         error_messages = []
         match = 0
 
+        _data_type = json.loads(json_str).get("category")
+        if not _data_type:
+            raise ValueError("Failed to lookup data type from the field `category` in the input.")
+
+        if _data_type == "chrome":
+            instance.actual_instance = ChromeSlotSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "demo":
+            instance.actual_instance = DemoSlotSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "elasticsearch":
+            instance.actual_instance = EsSlotSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "hatchet":
+            instance.actual_instance = HatchetSlotSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "minio":
+            instance.actual_instance = MinioSlotSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "mysql":
+            instance.actual_instance = MysqlSlotSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "postgresql":
+            instance.actual_instance = PgSlotSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "rabbitmq":
+            instance.actual_instance = RabbitmqSlotSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "redis":
+            instance.actual_instance = RedisSlotSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "redis-ns":
+            instance.actual_instance = RedisNsSlotSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "redis-pinned":
+            instance.actual_instance = RedisPinnedSlotSpec.from_json(json_str)
+            return instance
+
         try:
             instance.actual_instance = ChromeSlotSpec.from_json(json_str)
             match += 1

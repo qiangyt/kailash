@@ -17,7 +17,7 @@ Go client 是 `clients/kailash-client-go` 下的嵌套 module。仓上发的是�
 
 ## 最小例子 { #minimal-example }
 
-acquire 一个 `redis` slot、打印 endpoint、在 `defer` 里以 `ForceDrop(true)` release（这种形态会把底层资源一起清掉）：
+acquire 一个 `redis` slot、打印连接 URL、在 `defer` 里 release（这种形态会把底层资源一起清掉）：
 
 ```go
 package main
@@ -45,7 +45,7 @@ func main() {
 	}
 	defer func() {
 		if _, err := client.SlotControllerAPI.Release(ctx, slot.GetSlotId()).
-			ForceDrop(true).Execute(); err != nil {
+			Execute(); err != nil {
 			log.Print(err)
 		}
 	}()

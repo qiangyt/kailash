@@ -15,11 +15,22 @@ import type {
 import type {
   CategoryView,
   PageView,
+  SlotConnection,
   SlotCredentials,
   SlotView,
   SnapshotView,
   UserView,
 } from "../lib/types";
+
+function connectionOf(slot: GenSlotView): SlotConnection | null {
+  const raw = (slot as { connection?: unknown }).connection;
+  return raw === undefined || raw === null ? null : (raw as SlotConnection);
+}
+
+function urlsOf(slot: GenSlotView): Record<string, string> {
+  const raw = (slot as { urls?: unknown }).urls;
+  return raw === undefined || raw === null ? {} : { ...raw };
+}
 
 function iso(d: Date | undefined): string {
   return d === undefined ? "" : d.toISOString();
@@ -31,7 +42,6 @@ function toCredentials(slot: GenSlotView): SlotCredentials | null {
     return null;
   }
   return {
-    endpoint: slot.endpoint ?? "",
     username: c.username ?? "",
     password: c.password ?? c.token ?? "",
   };
@@ -42,10 +52,10 @@ export function toViewSlot(slot: GenSlotView): SlotView {
     slotId: slot.slotId ?? "",
     category: slot.category ?? "",
     resourceName: slot.resourceName ?? "",
-    endpoint: slot.endpoint ?? "",
+    connection: connectionOf(slot),
+    urls: urlsOf(slot),
     credentials: toCredentials(slot),
     status: (slot.status ?? "FAILED") as SlotView["status"],
-    managementUrl: slot.managementUrl ?? "",
     expiresAt: iso(slot.expiresAt),
     ownerUsername: slot.ownerUsername ?? "",
     ownerNickName: slot.ownerNickName ?? "",

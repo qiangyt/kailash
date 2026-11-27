@@ -87,6 +87,6 @@ public final class RabbitmqProbe {
               + slot.slotId()
               + " (possibly already released by deprovision or initial acquire failed, please retry).");
     }
-    return RabbitmqIdentifierValidator.validateIdentifier(resourceName);
+    return RabbitmqIdentifierValidator.validateIdentifier(resourceName, "resourceName");
   }
 }

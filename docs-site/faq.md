@@ -53,7 +53,7 @@ operation finishes. If you hit it in tests, back off and retry instead of
 failing the test. Details: [Slots & Lifecycle](concepts/slots-lifecycle.md#why-you-sometimes-get-409-slot_transitional).
 
 **release** already retries internally before giving up: a
-force-drop release waits out a transitional window (up to
+release waits out a transitional window (up to
 `kailash.slot.claim-retry-attempts` × `claim-retry-backoff`, 3 × 5s by
 default) for the rival operation to commit, and only answers `409` when the
 slot is still transitional after that. If you see `409` on release, the
@@ -131,38 +131,24 @@ curl -sS -u <user>:<password> \
   'http://<your-host>:18080/api/slots?callerApp=my-app&callerRun=run-42&size=100'
 
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
-`forceDrop=true` deprovisions the underlying resource too, so nothing is left
+Releasing deprovisions the underlying resource too, so nothing is left
 behind on the infrastructure side. To reconstruct what a slot went through,
 read its audit trail: `GET /api/slots/{slotId}/history`.
 
-## Release fails with 400 SLOT-1024 FORCE_DROP_REQUIRED
+## How to keep a slot's data after releasing it
 
-**You see:** `DELETE /api/slots/{slotId}?forceDrop=false` answers `400` with
-code `SLOT-1024` (`kailash.slot.force_drop_required`), on a `redis-pinned` or
-`redis-ns` slot.
+**You see:** you want the data (schema contents, keys, objects…) to outlive the
+slot, but release always deprovisions the underlying resource.
 
-**Why:** those two categories do not support row-only releases. Their data
-lives in a proxy route plus a scoped backend namespace; deleting the row
-without the teardown would leave data that no slot owns and no future
-acquire may assume, so the release is refused before anything changes — the
-slot, its route and its credentials are exactly as they were.
+**Why:** release is a full teardown — the row, the resource and the credentials
+all go. There is no row-only release to fall back on.
 
-**What to do:** release with `forceDrop=true` (or just omit the parameter —
-`true` is the default):
-
-```bash
-curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
-```
-
-If you wanted to keep the data, take a snapshot first — that is the
-supported way to carry state past a release. One caveat: by default a
-snapshot is deleted along with its slot on release (`autoDeleteOnRelease`
-defaults to `true`), so a snapshot you want to keep **past** the release
-must opt out explicitly at creation time:
+**What to do:** snapshot the slot with `autoDeleteOnRelease: false` — a
+template snapshot is decoupled from the slot's housekeeping, survives the
+release, and can be distributed onto new slots afterwards:
 
 ```bash
 curl -sS -u <user>:<password> -X POST \
@@ -171,9 +157,12 @@ curl -sS -u <user>:<password> -X POST \
   --data '{"autoDeleteOnRelease": false}'
 ```
 
-Which categories restrict
-`forceDrop` is listed in the error-code table
-([API Reference](api-reference.md#error-codes)).
+Release the slot afterwards. The default (`autoDeleteOnRelease: true`) instead
+gives you a release-scoped baseline that is deleted together with the slot —
+handy for per-test reset, useless as a template. Templates are opt-in, never
+auto-delete, and are guarded by per-owner quotas instead of expiry; the only
+way to reclaim one is an explicit
+`DELETE /api/snapshots/{snapshotId}`.
 
 ## EVAL fails with `ERR lua script is not registered` (redis-pinned)
 
@@ -265,6 +254,43 @@ keep dying early in your suite, look for acquires with copy-pasted TTLs that
 do not match the phase they are used in.
 
 The full TTL and sweeper model: [Slots & Lifecycle](concepts/slots-lifecycle.md#ttl-every-slot-has-a-deadline).
+
+## 404 says "reclaimed by the sweeper" (slot expired)
+
+**You see:** a call on a slot you acquired earlier answers `404 SLOT-1001` with
+`slot not found: <id>; slot expired (TTL) and was reclaimed by the sweeper at <time>; acquire a new slot (TTL is set by acquire timeoutSeconds)`.
+
+**Why:** slots have a TTL (`timeoutSeconds` at acquire). When it expires, the
+sweeper reclaims the slot and deletes its row — subsequent calls return
+`404 SLOT-1001`. When the audit trail still holds the sweeper's RELEASE event,
+the 404 message carries the reclaim fact — `<time>` is ISO-8601 UTC, taken
+from the audit row. Two attributions exist: the TTL wording above appears only
+when the slot was past its `expiresAt` at reclaim time, while
+`a release was in flight and the sweeper completed the reclaim at <time>` is
+the neutral variant — a stuck in-flight release that the sweeper's reconcile
+finished off, not a TTL expiry. A plain `slot not found: <id>` (no "reclaimed"
+segment) means the slot never existed, was released manually, its audit rows
+passed the retention window (30 days by default), or the audit was manually
+purged (a ROOT audit purge deletes slot RELEASE rows too — only the purge and
+export rows themselves are exempt). In the very short window right after a
+reclaim completes, the audit row may not be visible yet and the message
+briefly stays the plain wording.
+
+**What to do:** acquire a new slot, and raise `timeoutSeconds` on the next
+acquire if slots expire sooner than your test runs. To reconstruct the slot's
+full lifecycle, read its audit trail — the owner can query it only while the
+audit trail still holds their successful ACQUIRE row for that slot (that row
+is what ownership is decided from once the slot row is deleted); once the
+audit rows are gone (retention or purge), only ROOT can query — ROOT sees the
+(most likely empty) list, the former owner gets 403:
+
+```bash
+curl -sS -u <user>:<password> \
+  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/history
+```
+
+For sizing `timeoutSeconds` properly, see
+[Your slot vanished mid-test](#your-slot-vanished-mid-test-ttl-and-the-sweeper).
 
 ## Still stuck?
 

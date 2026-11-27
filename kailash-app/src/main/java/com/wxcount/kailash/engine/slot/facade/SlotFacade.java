@@ -10,7 +10,6 @@ import com.wxcount.common.exception.BusinessException;
 import com.wxcount.common.exception.ConflictException;
 import com.wxcount.common.exception.ForbiddenException;
 import com.wxcount.common.exception.InternalErrorException;
-import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.common.exception.SystemException;
 import com.wxcount.kailash.cdprelay.remote.dto.RelayAuthorization;
@@ -43,7 +42,6 @@ import com.wxcount.kailash.sdk.dto.Snapshot;
 import com.wxcount.kailash.sdk.dto.SnapshotCreateRequest;
 import com.wxcount.kailash.sdk.dto.WhenFull;
 import com.wxcount.kailash.sdk.error.AuthErrorCode;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.time.Duration;
 import java.time.Instant;
@@ -65,8 +63,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class SlotFacade implements SlotApi {
-
-  private static final Set<String> FORCE_DROP_ONLY_CATEGORIES = Set.of("redis-pinned", "redis-ns");
 
   private final SlotService slotService;
   private final InstanceService instanceService;
@@ -233,7 +229,7 @@ public class SlotFacade implements SlotApi {
     }
     if (!snap.getCategory().equals(request.spec().category())) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "snapshot category ["
               + snap.getCategory()
               + "] does not match spec category ["
@@ -378,21 +374,17 @@ public class SlotFacade implements SlotApi {
   }
 
   @Override
-  public void release(String slotId, boolean forceDrop) {
+  public void release(String slotId) {
 
-    releaseOrchestrated(slotId, forceDrop, TriggerSource.API);
+    releaseOrchestrated(slotId, TriggerSource.API);
   }
 
-  public void releaseInternal(String slotId, boolean forceDrop, TriggerSource triggerSource) {
-    releaseOrchestrated(slotId, forceDrop, triggerSource);
+  public void releaseInternal(String slotId, TriggerSource triggerSource) {
+    releaseOrchestrated(slotId, triggerSource);
   }
 
-  private void releaseOrchestrated(String slotId, boolean forceDrop, TriggerSource triggerSource) {
+  private void releaseOrchestrated(String slotId, TriggerSource triggerSource) {
     long startMillis = System.currentTimeMillis();
-    if (!forceDrop) {
-      self.getObject().releaseDropFalseInTransaction(slotId, triggerSource, startMillis);
-      return;
-    }
     SlotEntity slot = claimReleaseWithRetry(slotId);
     try {
       deprovisionWithGuard(slot, () -> slotService.closeRelayBridge(slotId, triggerSource));
@@ -470,21 +462,6 @@ public class SlotFacade implements SlotApi {
   public void releaseFinalizeInTransaction(
       String slotId, TriggerSource triggerSource, long startMillis) {
     slotService.finalizeRelease(slotId, triggerSource, startMillis);
-  }
-
-  @Transactional
-  public void releaseDropFalseInTransaction(
-      String slotId, TriggerSource triggerSource, long startMillis) {
-    SlotEntity slot = slotService.lockSlotOrThrow(slotId);
-    Authz.checkSlotOwner(slot, AuthContext.get());
-    if (FORCE_DROP_ONLY_CATEGORIES.contains(slot.getCategory())) {
-      throw new BadRequestException(
-          SlotErrorCode.FORCE_DROP_REQUIRED,
-          "category ["
-              + slot.getCategory()
-              + "] 不支持 forceDrop=false 释放，数据无归属会残留——须 forceDrop=true 完整清理");
-    }
-    slotService.dropFalseRelease(slot, triggerSource, startMillis);
   }
 
   @Transactional(readOnly = true)
@@ -673,9 +650,7 @@ public class SlotFacade implements SlotApi {
   @Transactional(readOnly = true)
   public SlotEntity relayCheckConnect(String slotId, AuthContext.CurrentUser principal) {
     SlotEntity slot =
-        slotService
-            .findSlot(slotId)
-            .orElseThrow(() -> new NotFoundException(SlotErrorCode.SLOT_NOT_FOUND));
+        slotService.findSlot(slotId).orElseThrow(() -> slotService.slotNotFound(slotId));
     if (principal.role() != UserRole.ROOT && !principal.userId().equals(slot.getOwner())) {
       throw new ForbiddenException(
           AuthErrorCode.FORBIDDEN, "slot " + slotId + " belongs to another user");

@@ -145,7 +145,7 @@ class SlotFacadeOrchestrationPitTest {
   }
 
   @Test
-  @DisplayName("acquire-with-snapshot category mismatch: 400 INVALID_ARGUMENT")
+  @DisplayName("acquire-with-snapshot category mismatch: 400 SPEC_FIELD_INVALID")
   void acquire_snapshotCategoryMismatch_badRequest() {
     when(slotService.findSnapshotOrThrow(SNAP_ID))
         .thenReturn(snapshot(OWNER_ID, "ref-1", "chrome"));
@@ -311,7 +311,7 @@ class SlotFacadeOrchestrationPitTest {
         .thenThrow(transitional)
         .thenReturn(slot);
 
-    facade.release(SLOT_ID, true);
+    facade.release(SLOT_ID);
 
     verify(self, times(3)).releaseClaimInTransaction(SLOT_ID);
     verify(self).releaseFinalizeInTransaction(eq(SLOT_ID), any(), anyLong());
@@ -325,7 +325,7 @@ class SlotFacadeOrchestrationPitTest {
         new ConflictException(SlotErrorCode.SLOT_TRANSITIONAL, "in flight");
     when(self.releaseClaimInTransaction(SLOT_ID)).thenThrow(transitional);
 
-    assertThatThrownBy(() -> facade.release(SLOT_ID, true))
+    assertThatThrownBy(() -> facade.release(SLOT_ID))
         .isInstanceOfSatisfying(
             ConflictException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.SLOT_TRANSITIONAL));

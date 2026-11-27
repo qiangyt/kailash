@@ -7,6 +7,7 @@ package com.wxcount.kailash.engine.slot.service;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
+import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
@@ -28,7 +29,7 @@ import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.dto.AcquireRequest;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -104,6 +105,7 @@ class SlotServiceVersionTest {
             noRelay(),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             slot -> driver);
   }
 
@@ -122,7 +124,7 @@ class SlotServiceVersionTest {
 
   @Test
   @DisplayName(
-      "empty list + version non-null: 400 INVALID_ARGUMENT \"does not support version selection\", driver.acquire not called")
+      "empty list + version non-null: 400 SPEC_FIELD_INVALID \"does not support version selection\", driver.acquire not called")
   void acquire_emptySupported_nonNullVersion_throwsBadRequest() {
     when(instances.supportedVersionsOf("engine-test")).thenReturn(java.util.Optional.of(List.of()));
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
@@ -134,7 +136,7 @@ class SlotServiceVersionTest {
         .satisfies(
             t ->
                 assertThat(((BadRequestException) t).getErrorCode())
-                    .isEqualTo(KailashErrorCode.INVALID_ARGUMENT))
+                    .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID))
         .hasMessageContaining("does not support version selection");
 
     verify(driver, never()).acquire( any( ShellRequest.class));
@@ -187,7 +189,7 @@ class SlotServiceVersionTest {
 
   @Test
   @DisplayName(
-      "list mismatch: 400 INVALID_ARGUMENT, message contains the supported list and the received value, driver.acquire not called")
+      "list mismatch: 400 SPEC_FIELD_INVALID, message contains the supported list and the received value, driver.acquire not called")
   void acquire_versionMismatch_throwsBadRequest() {
     when(instances.supportedVersionsOf("engine-test"))
         .thenReturn(java.util.Optional.of(List.of("8.*", "9.*")));
@@ -200,7 +202,7 @@ class SlotServiceVersionTest {
         .satisfies(
             t ->
                 assertThat(((BadRequestException) t).getErrorCode())
-                    .isEqualTo(KailashErrorCode.INVALID_ARGUMENT))
+                    .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID))
         .hasMessageContaining("[8.*, 9.*]")
         .hasMessageContaining("5.7");
 

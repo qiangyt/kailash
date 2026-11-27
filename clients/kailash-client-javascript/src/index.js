@@ -10,16 +10,20 @@ import CategoryDetail from './model/CategoryDetail';
 import CategoryInfo from './model/CategoryInfo';
 import ChangeOwnPasswordRequest from './model/ChangeOwnPasswordRequest';
 import ChangePasswordRequest from './model/ChangePasswordRequest';
+import ChromeConnection from './model/ChromeConnection';
 import ChromeSlotSpec from './model/ChromeSlotSpec';
 import CreateTenantRequest from './model/CreateTenantRequest';
 import CreateUserRequest from './model/CreateUserRequest';
+import DemoConnection from './model/DemoConnection';
 import DemoSeedSpec from './model/DemoSeedSpec';
 import DemoSlotSpec from './model/DemoSlotSpec';
 import Entry from './model/Entry';
+import EsConnection from './model/EsConnection';
 import EsSeedSpec from './model/EsSeedSpec';
 import EsSlotSpec from './model/EsSlotSpec';
 import EsTemplateDeclaration from './model/EsTemplateDeclaration';
 import ExchangeDecl from './model/ExchangeDecl';
+import HatchetConnection from './model/HatchetConnection';
 import HatchetSlotSpec from './model/HatchetSlotSpec';
 import HealthProbe from './model/HealthProbe';
 import InstanceDescriptor from './model/InstanceDescriptor';
@@ -27,25 +31,33 @@ import JsonNode from './model/JsonNode';
 import LoginRequest from './model/LoginRequest';
 import LoginResult from './model/LoginResult';
 import LogsProbe from './model/LogsProbe';
+import MinioConnection from './model/MinioConnection';
 import MinioSeedSpec from './model/MinioSeedSpec';
 import MinioSlotSpec from './model/MinioSlotSpec';
+import MysqlConnection from './model/MysqlConnection';
 import MysqlSeedSpec from './model/MysqlSeedSpec';
 import MysqlSlotSpec from './model/MysqlSlotSpec';
 import PageMetadata from './model/PageMetadata';
 import PagedModelSlotView from './model/PagedModelSlotView';
 import PagedModelSnapshot from './model/PagedModelSnapshot';
+import PgConnection from './model/PgConnection';
 import PgSeedSpec from './model/PgSeedSpec';
 import PgSlotSpec from './model/PgSlotSpec';
 import ProvisionRequest from './model/ProvisionRequest';
 import QueueDecl from './model/QueueDecl';
+import RabbitmqConnection from './model/RabbitmqConnection';
 import RabbitmqSeedSpec from './model/RabbitmqSeedSpec';
 import RabbitmqSlotSpec from './model/RabbitmqSlotSpec';
+import RedisConnection from './model/RedisConnection';
+import RedisNsConnection from './model/RedisNsConnection';
 import RedisNsSeedSpec from './model/RedisNsSeedSpec';
 import RedisNsSlotSpec from './model/RedisNsSlotSpec';
+import RedisPinnedConnection from './model/RedisPinnedConnection';
 import RedisPinnedSeedSpec from './model/RedisPinnedSeedSpec';
 import RedisPinnedSlotSpec from './model/RedisPinnedSlotSpec';
 import RedisSeedSpec from './model/RedisSeedSpec';
 import RedisSlotSpec from './model/RedisSlotSpec';
+import ResourceConnection from './model/ResourceConnection';
 import SeedEntry from './model/SeedEntry';
 import SeedSpec from './model/SeedSpec';
 import Slot from './model/Slot';
@@ -98,17 +110,23 @@ export {
 
     ChangePasswordRequest,
 
+    ChromeConnection,
+
     ChromeSlotSpec,
 
     CreateTenantRequest,
 
     CreateUserRequest,
 
+    DemoConnection,
+
     DemoSeedSpec,
 
     DemoSlotSpec,
 
     Entry,
+
+    EsConnection,
 
     EsSeedSpec,
 
@@ -117,6 +135,8 @@ export {
     EsTemplateDeclaration,
 
     ExchangeDecl,
+
+    HatchetConnection,
 
     HatchetSlotSpec,
 
@@ -132,9 +152,13 @@ export {
 
     LogsProbe,
 
+    MinioConnection,
+
     MinioSeedSpec,
 
     MinioSlotSpec,
+
+    MysqlConnection,
 
     MysqlSeedSpec,
 
@@ -146,6 +170,8 @@ export {
 
     PagedModelSnapshot,
 
+    PgConnection,
+
     PgSeedSpec,
 
     PgSlotSpec,
@@ -154,13 +180,21 @@ export {
 
     QueueDecl,
 
+    RabbitmqConnection,
+
     RabbitmqSeedSpec,
 
     RabbitmqSlotSpec,
 
+    RedisConnection,
+
+    RedisNsConnection,
+
     RedisNsSeedSpec,
 
     RedisNsSlotSpec,
+
+    RedisPinnedConnection,
 
     RedisPinnedSeedSpec,
 
@@ -169,6 +203,8 @@ export {
     RedisSeedSpec,
 
     RedisSlotSpec,
+
+    ResourceConnection,
 
     SeedEntry,
 

@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.engine.slot.repository;
 
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
@@ -60,7 +61,12 @@ public class SlotEntity {
   @Column(nullable = false)
   private long resourceGeneration;
 
-  @Column private String endpoint;
+  @Deprecated @Column private String endpoint;
+
+  @Mutability(ImmutableResourceConnectionMutabilityPlan.class)
+  @Convert(converter = ResourceConnectionJsonConverter.class)
+  @Column(name = "connection_json")
+  private ResourceConnection connection;
 
   private String credentialsUsername;
   private String credentialsPassword;
@@ -165,12 +171,22 @@ public class SlotEntity {
     this.resourceGeneration = resourceGeneration;
   }
 
+  @Deprecated
   public String getEndpoint() {
     return endpoint;
   }
 
+  @Deprecated
   public void setEndpoint(String endpoint) {
     this.endpoint = endpoint;
+  }
+
+  public ResourceConnection getConnection() {
+    return connection;
+  }
+
+  public void setConnection(ResourceConnection connection) {
+    this.connection = connection;
   }
 
   public SlotCredentials getCredentials() {
@@ -227,18 +243,22 @@ public class SlotEntity {
     this.spec = spec;
   }
 
+  @Deprecated
   public String getManagementUrl() {
     return managementUrl;
   }
 
+  @Deprecated
   public void setManagementUrl(String managementUrl) {
     this.managementUrl = managementUrl;
   }
 
+  @Deprecated
   public String getChannelPrefix() {
     return channelPrefix;
   }
 
+  @Deprecated
   public void setChannelPrefix(String channelPrefix) {
     this.channelPrefix = channelPrefix;
   }

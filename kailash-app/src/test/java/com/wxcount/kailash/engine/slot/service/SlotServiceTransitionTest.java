@@ -16,11 +16,13 @@ import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
+import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
+import com.wxcount.kailash.engine.slot.EngineTestConnection;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
@@ -138,6 +140,7 @@ class SlotServiceTransitionTest {
         absentRelayProvider(),
         mock(SnapshotQuotaGuard.class),
         StubPlacementInputs.affinityService(),
+        mock(AuditQueryService.class),
         slot -> driver);
   }
 
@@ -165,6 +168,8 @@ class SlotServiceTransitionTest {
     slot.setResourceName("idx-" + slotId);
 
     slot.setSpec(new EngineTestSlotSpec("idx-" + slotId, null));
+
+    slot.setConnection(new EngineTestConnection());
     slot.setStatus(status);
     slot.setPrevStatus(prevStatus);
     slot.setOwner(OWNER_ID);
@@ -236,6 +241,7 @@ class SlotServiceTransitionTest {
             absentRelayProvider(),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             slot -> driver);
     InstanceEntity instance = new InstanceEntity();
     instance.setCategory(CATEGORY);
@@ -266,42 +272,22 @@ class SlotServiceTransitionTest {
 
   @Test
   @DisplayName(
-      "driverAcquire: applies driver writeback (credentials, resourceName, endpoints, channelPrefix) onto entity")
+      "driverAcquire: applies driver writeback (credentials, resourceName, connection) onto entity")
   void driverAcquire_appliesWritebackOntoEntity() {
     SlotEntity slot = seedSlot("acq-3", SlotStatus.ALLOCATING, null);
     SlotCredentials credentials = new SlotCredentials("u", "p", null);
+    EngineTestConnection connection = new EngineTestConnection();
     when(driver.acquire(any(ShellRequest.class)))
-        .thenReturn(
-            new AcquireResult(
-                credentials, "real-name", "http://ep:1", "http://mgmt:2", "kg_ab12cd34"));
+        .thenReturn(new AcquireResult(credentials, "real-name", connection));
 
     AcquireResult out = service.driverAcquire(slot, null);
 
     assertThat(slot.getCredentials()).isEqualTo(credentials);
     assertThat(slot.getResourceName()).isEqualTo("real-name");
-    assertThat(slot.getEndpoint()).isEqualTo("http://ep:1");
-    assertThat(slot.getManagementUrl()).isEqualTo("http://mgmt:2");
-    assertThat(slot.getChannelPrefix())
-        .as(
-            "channelPrefix has no instance-level fallback -- the driver-derived write-back value"
-                + " is final (kills a setChannelPrefix setter-removal mutation)")
-        .isEqualTo("kg_ab12cd34");
+    assertThat(slot.getConnection())
+        .as("connection has no instance-level fallback -- the driver-written value is final")
+        .isSameAs(connection);
     assertThat(out.resourceName()).isEqualTo("real-name");
-  }
-
-  @Test
-  @DisplayName(
-      "driverAcquire with bound instance row missing: IllegalStateException (no silent null fallback)")
-  void driverAcquire_boundInstanceMissing_failFast() {
-    SlotEntity slot = seedSlot("acq-4", SlotStatus.ALLOCATING, null);
-    slot.setInstanceName("ghost-1");
-    when(instanceService.findInstance(CATEGORY, "ghost-1")).thenReturn(Optional.empty());
-    when(driver.acquire(any(ShellRequest.class)))
-        .thenReturn(new AcquireResult(null, "real-name", null, null));
-
-    assertThatThrownBy(() -> service.driverAcquire(slot, null))
-        .isInstanceOf(InternalErrorException.class)
-        .hasMessageContaining("bound instance row missing");
   }
 
   @Test
@@ -312,9 +298,9 @@ class SlotServiceTransitionTest {
     slot.setPrevStatus(null);
     Instant staleStamp = Instant.now().minusSeconds(60);
     slot.setStateChangedAt(staleStamp);
+    EngineTestConnection connection = new EngineTestConnection();
     AcquireResult out =
-        new AcquireResult(
-            new SlotCredentials("u", "p", null), "real-name", "http://ep:1", null, "kg_fin01");
+        new AcquireResult(new SlotCredentials("u", "p", null), "real-name", connection);
 
     SlotEntity finalized =
         service.finalizeAcquire(
@@ -324,12 +310,11 @@ class SlotServiceTransitionTest {
     assertThat(finalized.getResourceGeneration()).as("acquire 成功落库必须把资源代际从 0 推进到 1").isEqualTo(1);
     assertThat(finalized.getCredentials()).isNotNull();
     assertThat(finalized.getResourceName()).isEqualTo("real-name");
-    assertThat(finalized.getEndpoint()).isEqualTo("http://ep:1");
-    assertThat(finalized.getChannelPrefix())
+    assertThat(finalized.getConnection())
         .as(
-            "tx2 backfills the driver-written channelPrefix (kills a finalizeAcquire"
-                + " setChannelPrefix removal mutation)")
-        .isEqualTo("kg_fin01");
+            "tx2 backfills the driver-written connection (kills a finalizeAcquire"
+                + " applyConnection removal mutation)")
+        .isSameAs(connection);
     assertThat(finalized.getPrevStatus()).as("non-transitional is always null invariant").isNull();
     assertThat(finalized.getStateChangedAt()).isAfter(staleStamp);
     AuditEventRecord audit = lastAudit();
@@ -482,8 +467,9 @@ class SlotServiceTransitionTest {
   }
 
   @Test
-  @DisplayName("dropFalseRelease on FAILED slot: WARN logged, row deleted, audit RELEASE/SUCCESS")
-  void dropFalseRelease_failedSlot_warnsAndDeletes() {
+  @DisplayName(
+      "claimRelease on FAILED slot: WARN logged; finalize deletes row + audit RELEASE/SUCCESS")
+  void claimRelease_failedSlot_warnsAndFinalizeDeletes() {
     Logger logger = (Logger) LoggerFactory.getLogger(SlotService.class);
     ListAppender<ILoggingEvent> appender = new ListAppender<>();
     appender.start();
@@ -491,7 +477,8 @@ class SlotServiceTransitionTest {
     try {
       SlotEntity slot = seedSlot("rel-12", SlotStatus.FAILED, null);
 
-      service.dropFalseRelease(slot, TriggerSource.API, System.currentTimeMillis());
+      service.claimRelease(slot);
+      service.finalizeRelease("rel-12", TriggerSource.API, System.currentTimeMillis());
 
       assertThat(slotStore.findById("rel-12")).isEmpty();
       assertThat(
@@ -907,7 +894,7 @@ class SlotServiceTransitionTest {
   }
 
   @Test
-  @DisplayName("assembleAndPersistAllocating: null spec -> 400 INVALID_ARGUMENT")
+  @DisplayName("assembleAndPersistAllocating: null spec -> 400 SPEC_FIELD_INVALID")
   void assembleAndPersistAllocating_nullSpec_throwsBadRequest() {
     assertThatThrownBy(
             () ->
@@ -961,6 +948,7 @@ class SlotServiceTransitionTest {
             absentRelayProvider(),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             slot -> driver);
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-cap", null);
     spec.setTimeoutSeconds(600);

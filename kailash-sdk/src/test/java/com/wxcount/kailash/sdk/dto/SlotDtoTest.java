@@ -4,15 +4,20 @@
  */
 package com.wxcount.kailash.sdk.dto;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class SlotDtoTest {
 
-  private final ObjectMapper mapper = new ObjectMapper();
+  private final ObjectMapper mapper =
+      JsonMapper.builder().registerSubtypes(SdkTestConnection.class).build();
 
   @Test
   void slot_recordComponents() {
@@ -21,16 +26,18 @@ class SlotDtoTest {
             "s1",
             "elasticsearch",
             "tenant_demo_knowledge",
-            "http://localhost:19200",
+            null,
+            null,
             new SlotCredentials("elastic", "s3cret", null),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             null);
     assertEquals("s1", slot.slotId());
     assertEquals("elasticsearch", slot.category());
     assertEquals("tenant_demo_knowledge", slot.resourceName());
-    assertEquals("http://localhost:19200", slot.endpoint());
     assertEquals("elastic", slot.credentials().username());
     assertEquals(SlotStatus.PROVISIONED, slot.status());
   }
@@ -42,9 +49,12 @@ class SlotDtoTest {
             "id1",
             "hatchet",
             "707d0855-x",
-            "hatchet:7077",
+            null,
+            null,
             new SlotCredentials(null, null, "eyJabc"),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             null);
@@ -54,38 +64,51 @@ class SlotDtoTest {
   }
 
   @Test
-  void slot_withManagementUrl_serializationRoundTrip() throws Exception {
+  void slot_withConnectionAndUrls_serializationRoundTrip() throws Exception {
 
+    Map<String, String> urls = new LinkedHashMap<>();
+    urls.put("jdbc", "jdbc:postgresql://h:5432/db?options=o");
+    urls.put("jdbcAuth", "jdbc:postgresql://h:5432/db?user=ku&password=pw");
+    urls.put("libpq", "postgresql://h:5432/db?options=o");
     Slot slot =
         new Slot(
-            "id-hatchet",
-            "hatchet",
-            "707d0855-x",
-            "localhost:32770",
-            new SlotCredentials(null, null, "eyJabc"),
-            SlotStatus.ALLOCATED,
-            "http://localhost:32771",
-            java.time.Instant.parse("2026-08-31T12:00:00Z"),
+            "id-pg",
+            "postgresql",
+            "kg_a1b2c3d4",
+            new SdkTestConnection("postgresql", "h", 5432, "db"),
+            urls,
+            new SlotCredentials("ku", "pw", null),
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            null,
+            null,
             null);
     String json = mapper.writeValueAsString(slot);
     Slot back = mapper.readValue(json, Slot.class);
-    assertEquals("http://localhost:32771", back.managementUrl());
-    assertEquals("localhost:32770", back.endpoint());
-    assertEquals(java.time.Instant.parse("2026-08-31T12:00:00Z"), back.expiresAt());
+
+    assertEquals(SdkTestConnection.class, back.connection().getClass());
+    assertEquals("postgresql", back.connection().scheme());
+    assertEquals("h", back.connection().host());
+    assertEquals(5432, back.connection().port());
+    assertEquals("db", ((SdkTestConnection) back.connection()).database());
+
+    assertEquals(List.of("jdbc", "jdbcAuth", "libpq"), List.copyOf(back.urls().keySet()));
+    assertEquals(urls, back.urls());
   }
 
   @Test
-  void slot_jsonMissingManagementUrlField_deserializesToNull() throws Exception {
+  void slot_jsonMissingConnectionAndUrls_deserializesToNull() throws Exception {
 
     String json =
         """
         {"slotId":"id-old","category":"hatchet","resourceName":"707d0855-x",\
-        "endpoint":"hatchet:7077",\
         "credentials":{"username":null,"password":null,"token":"eyJabc"},\
         "status":"ALLOCATED"}
         """;
     Slot back = mapper.readValue(json, Slot.class);
-    assertNull(back.managementUrl());
+    assertNull(back.connection());
+    assertNull(back.urls());
     assertEquals("hatchet", back.category());
   }
 

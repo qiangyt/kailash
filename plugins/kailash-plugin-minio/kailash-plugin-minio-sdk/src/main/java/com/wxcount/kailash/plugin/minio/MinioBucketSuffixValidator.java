@@ -4,8 +4,8 @@
  */
 package com.wxcount.kailash.plugin.minio;
 
-import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.util.regex.Pattern;
 
 /**
@@ -34,30 +34,40 @@ public final class MinioBucketSuffixValidator {
    * Validates the bucket suffix.
    *
    * @param suffix the bucket suffix (relative to the group prefix)
+   * @param fieldName field name in the caller's context (feeds the first part of the three-part
+   *     message — the translation layer passes {@code bucket}, the driver's defense-in-depth passes
+   *     {@code resourceName})
    * @return the original string (validation passed)
    * @throws BadRequestException if invalid (null, empty, too long, illegal characters, or a
    *     leading/trailing hyphen)
    */
-  public static String validate(String suffix) {
+  public static String validate(String suffix, String fieldName) {
     if (suffix == null || suffix.isEmpty()) {
       throw new BadRequestException(
-          SystemErrorCode.INVALID_ARGUMENT, "minio bucket suffix must not be empty");
+          SlotErrorCode.SPEC_FIELD_INVALID, fieldName + " must not be blank");
     }
     if (suffix.length() > MAX_SUFFIX_LENGTH) {
       throw new BadRequestException(
-          SystemErrorCode.INVALID_ARGUMENT,
-          "minio bucket suffix too long: "
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          fieldName
+              + " '"
+              + suffix
+              + "' is invalid: minio bucket suffix too long ("
               + suffix.length()
               + " > "
               + MAX_SUFFIX_LENGTH
-              + " (kg-<8hex>- prefix takes 12 chars, S3 limit is 63)");
+              + "; kg-<8hex>- prefix takes 12 chars, S3 limit is 63);"
+              + " shorten the suffix");
     }
     if (!SUFFIX_PATTERN.matcher(suffix).matches()) {
       throw new BadRequestException(
-          SystemErrorCode.INVALID_ARGUMENT,
-          "minio bucket suffix illegal: "
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          fieldName
+              + " '"
               + suffix
-              + " (only lowercase letters/digits/hyphens allowed, and must not start/end with a hyphen)");
+              + "' is invalid: minio bucket suffix must match ^[a-z][a-z0-9-]{0,50}$"
+              + " (lowercase letters/digits/hyphens, must not start/end with a hyphen);"
+              + " use lowercase/digits/hyphens");
     }
     return suffix;
   }

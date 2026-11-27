@@ -32,16 +32,20 @@ __all__ = [
     "CategoryInfo",
     "ChangeOwnPasswordRequest",
     "ChangePasswordRequest",
+    "ChromeConnection",
     "ChromeSlotSpec",
     "CreateTenantRequest",
     "CreateUserRequest",
+    "DemoConnection",
     "DemoSeedSpec",
     "DemoSlotSpec",
     "Entry",
+    "EsConnection",
     "EsSeedSpec",
     "EsSlotSpec",
     "EsTemplateDeclaration",
     "ExchangeDecl",
+    "HatchetConnection",
     "HatchetSlotSpec",
     "HealthProbe",
     "InstanceDescriptor",
@@ -49,25 +53,33 @@ __all__ = [
     "LoginRequest",
     "LoginResult",
     "LogsProbe",
+    "MinioConnection",
     "MinioSeedSpec",
     "MinioSlotSpec",
+    "MysqlConnection",
     "MysqlSeedSpec",
     "MysqlSlotSpec",
     "PageMetadata",
     "PagedModelSlotView",
     "PagedModelSnapshot",
+    "PgConnection",
     "PgSeedSpec",
     "PgSlotSpec",
     "ProvisionRequest",
     "QueueDecl",
+    "RabbitmqConnection",
     "RabbitmqSeedSpec",
     "RabbitmqSlotSpec",
+    "RedisConnection",
+    "RedisNsConnection",
     "RedisNsSeedSpec",
     "RedisNsSlotSpec",
+    "RedisPinnedConnection",
     "RedisPinnedSeedSpec",
     "RedisPinnedSlotSpec",
     "RedisSeedSpec",
     "RedisSlotSpec",
+    "ResourceConnection",
     "SeedEntry",
     "SeedSpec",
     "Slot",
@@ -117,16 +129,20 @@ from kailash_client.generated.models.category_detail import CategoryDetail as Ca
 from kailash_client.generated.models.category_info import CategoryInfo as CategoryInfo
 from kailash_client.generated.models.change_own_password_request import ChangeOwnPasswordRequest as ChangeOwnPasswordRequest
 from kailash_client.generated.models.change_password_request import ChangePasswordRequest as ChangePasswordRequest
+from kailash_client.generated.models.chrome_connection import ChromeConnection as ChromeConnection
 from kailash_client.generated.models.chrome_slot_spec import ChromeSlotSpec as ChromeSlotSpec
 from kailash_client.generated.models.create_tenant_request import CreateTenantRequest as CreateTenantRequest
 from kailash_client.generated.models.create_user_request import CreateUserRequest as CreateUserRequest
+from kailash_client.generated.models.demo_connection import DemoConnection as DemoConnection
 from kailash_client.generated.models.demo_seed_spec import DemoSeedSpec as DemoSeedSpec
 from kailash_client.generated.models.demo_slot_spec import DemoSlotSpec as DemoSlotSpec
 from kailash_client.generated.models.entry import Entry as Entry
+from kailash_client.generated.models.es_connection import EsConnection as EsConnection
 from kailash_client.generated.models.es_seed_spec import EsSeedSpec as EsSeedSpec
 from kailash_client.generated.models.es_slot_spec import EsSlotSpec as EsSlotSpec
 from kailash_client.generated.models.es_template_declaration import EsTemplateDeclaration as EsTemplateDeclaration
 from kailash_client.generated.models.exchange_decl import ExchangeDecl as ExchangeDecl
+from kailash_client.generated.models.hatchet_connection import HatchetConnection as HatchetConnection
 from kailash_client.generated.models.hatchet_slot_spec import HatchetSlotSpec as HatchetSlotSpec
 from kailash_client.generated.models.health_probe import HealthProbe as HealthProbe
 from kailash_client.generated.models.instance_descriptor import InstanceDescriptor as InstanceDescriptor
@@ -134,25 +150,33 @@ from kailash_client.generated.models.json_node import JsonNode as JsonNode
 from kailash_client.generated.models.login_request import LoginRequest as LoginRequest
 from kailash_client.generated.models.login_result import LoginResult as LoginResult
 from kailash_client.generated.models.logs_probe import LogsProbe as LogsProbe
+from kailash_client.generated.models.minio_connection import MinioConnection as MinioConnection
 from kailash_client.generated.models.minio_seed_spec import MinioSeedSpec as MinioSeedSpec
 from kailash_client.generated.models.minio_slot_spec import MinioSlotSpec as MinioSlotSpec
+from kailash_client.generated.models.mysql_connection import MysqlConnection as MysqlConnection
 from kailash_client.generated.models.mysql_seed_spec import MysqlSeedSpec as MysqlSeedSpec
 from kailash_client.generated.models.mysql_slot_spec import MysqlSlotSpec as MysqlSlotSpec
 from kailash_client.generated.models.page_metadata import PageMetadata as PageMetadata
 from kailash_client.generated.models.paged_model_slot_view import PagedModelSlotView as PagedModelSlotView
 from kailash_client.generated.models.paged_model_snapshot import PagedModelSnapshot as PagedModelSnapshot
+from kailash_client.generated.models.pg_connection import PgConnection as PgConnection
 from kailash_client.generated.models.pg_seed_spec import PgSeedSpec as PgSeedSpec
 from kailash_client.generated.models.pg_slot_spec import PgSlotSpec as PgSlotSpec
 from kailash_client.generated.models.provision_request import ProvisionRequest as ProvisionRequest
 from kailash_client.generated.models.queue_decl import QueueDecl as QueueDecl
+from kailash_client.generated.models.rabbitmq_connection import RabbitmqConnection as RabbitmqConnection
 from kailash_client.generated.models.rabbitmq_seed_spec import RabbitmqSeedSpec as RabbitmqSeedSpec
 from kailash_client.generated.models.rabbitmq_slot_spec import RabbitmqSlotSpec as RabbitmqSlotSpec
+from kailash_client.generated.models.redis_connection import RedisConnection as RedisConnection
+from kailash_client.generated.models.redis_ns_connection import RedisNsConnection as RedisNsConnection
 from kailash_client.generated.models.redis_ns_seed_spec import RedisNsSeedSpec as RedisNsSeedSpec
 from kailash_client.generated.models.redis_ns_slot_spec import RedisNsSlotSpec as RedisNsSlotSpec
+from kailash_client.generated.models.redis_pinned_connection import RedisPinnedConnection as RedisPinnedConnection
 from kailash_client.generated.models.redis_pinned_seed_spec import RedisPinnedSeedSpec as RedisPinnedSeedSpec
 from kailash_client.generated.models.redis_pinned_slot_spec import RedisPinnedSlotSpec as RedisPinnedSlotSpec
 from kailash_client.generated.models.redis_seed_spec import RedisSeedSpec as RedisSeedSpec
 from kailash_client.generated.models.redis_slot_spec import RedisSlotSpec as RedisSlotSpec
+from kailash_client.generated.models.resource_connection import ResourceConnection as ResourceConnection
 from kailash_client.generated.models.seed_entry import SeedEntry as SeedEntry
 from kailash_client.generated.models.seed_spec import SeedSpec as SeedSpec
 from kailash_client.generated.models.slot import Slot as Slot

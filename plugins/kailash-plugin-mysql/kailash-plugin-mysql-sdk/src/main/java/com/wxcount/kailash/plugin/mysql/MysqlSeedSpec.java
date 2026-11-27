@@ -35,7 +35,7 @@ import java.util.List;
  * not parse, so it cannot be wrapped in a transaction. Each {@link List} element is <b>executed
  * independently, in order</b>: the driver submits them one by one; if any element fails, the
  * already-executed elements remain applied, the slot is marked FAILED, and the leftover dirty
- * database is cleaned up explicitly via {@code release(forceDrop=true)}.
+ * database is cleaned up explicitly via {@code release}.
  *
  * @author kailash-sdk
  * @since 1.0

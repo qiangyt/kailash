@@ -7,11 +7,13 @@ package com.wxcount.kailash.engine.slot.service;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
+import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
+import com.wxcount.kailash.engine.slot.EngineTestConnection;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
@@ -92,7 +94,8 @@ class SlotServicePlacementTest {
         .thenAnswer(
             inv -> {
               capturedRequest = inv.getArgument(0, ShellRequest.class);
-              return new AcquireResult(null, capturedRequest.resourceName());
+              return new AcquireResult(
+                  null, capturedRequest.resourceName(), new EngineTestConnection());
             });
     service = newService(new MockEnvironment());
   }
@@ -123,6 +126,7 @@ class SlotServicePlacementTest {
         noRelay(),
         mock(SnapshotQuotaGuard.class),
         StubPlacementInputs.affinityService(),
+        mock(AuditQueryService.class),
         slot -> driver);
   }
 
@@ -157,7 +161,7 @@ class SlotServicePlacementTest {
 
   @Test
   @DisplayName(
-      "requiresInstances: slot bound to selected instance, endpoint falls back to instance value,"
+      "requiresInstances: slot bound to selected instance, connection = driver write-back,"
           + " driver receives instance")
   void acquireBindsSelectedInstance() {
     registerInstance("pg-a", 10);
@@ -166,11 +170,11 @@ class SlotServicePlacementTest {
 
     assertThat(entity.getInstanceName()).isEqualTo("pg-a");
 
-    assertThat(entity.getEndpoint()).isEqualTo(INSTANCE_ENDPOINT);
+    assertThat(entity.getConnection()).isInstanceOf(EngineTestConnection.class);
     Slot out = service.toSlot(entity);
     assertThat(out.instance()).isNotNull();
     assertThat(out.instance().name()).isEqualTo("pg-a");
-    assertThat(out.endpoint()).isEqualTo(INSTANCE_ENDPOINT);
+    assertThat(out.connection()).isInstanceOf(EngineTestConnection.class);
 
     assertThat(capturedRequest).isNotNull();
     assertThat(capturedRequest.instance()).isNotNull();
@@ -214,25 +218,24 @@ class SlotServicePlacementTest {
   }
 
   @Test
-  @DisplayName("AcquireResult endpoint/managementUrl override bound instance values when non-null")
-  void acquireResultEndpointOverridesInstanceEndpoint() {
+  @DisplayName("AcquireResult connection is final even when the slot is placed on an instance")
+  void acquireResultConnectionIsFinalWhenPlaced() {
+    EngineTestConnection connection = new EngineTestConnection();
     registerInstance("pg-a", 10);
     when(driver.acquire(any(ShellRequest.class)))
         .thenAnswer(
             inv -> {
               capturedRequest = inv.getArgument(0, ShellRequest.class);
-              return new AcquireResult(
-                  null, capturedRequest.resourceName(), "custom://ep", "custom://mgmt");
+              return new AcquireResult(null, capturedRequest.resourceName(), connection);
             });
 
     SlotEntity entity = acquire(service, new AcquireRequest(spec("idx-1")), OWNER_ID);
 
     assertThat(entity.getInstanceName()).isEqualTo("pg-a");
-    assertThat(entity.getEndpoint()).isEqualTo("custom://ep");
-    assertThat(entity.getManagementUrl()).isEqualTo("custom://mgmt");
+    assertThat(entity.getConnection()).isSameAs(connection);
     Slot out = service.toSlot(entity);
-    assertThat(out.endpoint()).isEqualTo("custom://ep");
-    assertThat(out.managementUrl()).isEqualTo("custom://mgmt");
+    assertThat(out.connection()).isSameAs(connection);
+    assertThat(out.instance().name()).isEqualTo("pg-a");
   }
 
   @Test
@@ -244,7 +247,8 @@ class SlotServicePlacementTest {
     e.setSlotId("s1");
     e.setCategory(CATEGORY);
     e.setResourceName("tenant_x");
-    e.setEndpoint("jdbc:postgresql://localhost:1234/test");
+    EngineTestConnection connection = new EngineTestConnection();
+    e.setConnection(connection);
     e.setCredentials(new SlotCredentials("test", "test", null));
     e.setStatus(SlotStatus.PROVISIONED);
 
@@ -252,7 +256,8 @@ class SlotServicePlacementTest {
     assertThat(plain.slotId()).isEqualTo("s1");
     assertThat(plain.category()).isEqualTo(CATEGORY);
     assertThat(plain.resourceName()).isEqualTo("tenant_x");
-    assertThat(plain.endpoint()).isEqualTo("jdbc:postgresql://localhost:1234/test");
+    assertThat(plain.connection()).isSameAs(connection);
+    assertThat(plain.urls()).isEmpty();
     assertThat(plain.credentials().username()).isEqualTo("test");
     assertThat(plain.credentials().password()).isEqualTo("test");
     assertThat(plain.status()).isEqualTo(SlotStatus.PROVISIONED);
@@ -268,6 +273,21 @@ class SlotServicePlacementTest {
     e.setInstanceName("ghost");
     Slot missing = service.toSlot(e);
     assertThat(missing.instance()).isNull();
+  }
+
+  @Test
+  @DisplayName("toSlot with unregistered category throws ISE from assembler.specModuleOf")
+  void toSlotUnregisteredCategoryThrowsIse() {
+    SlotEntity e = new SlotEntity();
+    e.setSlotId("s-x");
+    e.setCategory("no-such-category");
+    e.setResourceName("r");
+    e.setConnection(new EngineTestConnection());
+    e.setCredentials(new SlotCredentials("u", "p", null));
+    e.setStatus(SlotStatus.ALLOCATED);
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.toSlot(e))
+        .isInstanceOf(com.wxcount.common.exception.InternalErrorException.class)
+        .hasMessageContaining("no SpecModule registered for category: no-such-category");
   }
 
   @Test

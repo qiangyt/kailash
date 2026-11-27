@@ -30,7 +30,6 @@ public final class DriverContractProfile {
   private final StatsFailureStyle statsFailure;
   private final boolean instanceless;
   private final boolean credentialsNullable;
-  private final boolean channelPrefix;
 
   private DriverContractProfile(Builder builder) {
     this.snapshot = builder.snapshot;
@@ -39,7 +38,6 @@ public final class DriverContractProfile {
     this.statsFailure = builder.statsFailure;
     this.instanceless = builder.instanceless;
     this.credentialsNullable = builder.credentialsNullable;
-    this.channelPrefix = builder.channelPrefix;
   }
 
   public boolean snapshot() {
@@ -66,10 +64,6 @@ public final class DriverContractProfile {
     return credentialsNullable;
   }
 
-  public boolean channelPrefix() {
-    return channelPrefix;
-  }
-
   public static Builder builder() {
     return new Builder();
   }
@@ -82,7 +76,6 @@ public final class DriverContractProfile {
     private StatsFailureStyle statsFailure = StatsFailureStyle.EITHER;
     private boolean instanceless = false;
     private boolean credentialsNullable = false;
-    private boolean channelPrefix = false;
 
     private Builder() {}
 
@@ -113,11 +106,6 @@ public final class DriverContractProfile {
 
     public Builder credentialsNullable(boolean value) {
       this.credentialsNullable = value;
-      return this;
-    }
-
-    public Builder channelPrefix(boolean value) {
-      this.channelPrefix = value;
       return this;
     }
 

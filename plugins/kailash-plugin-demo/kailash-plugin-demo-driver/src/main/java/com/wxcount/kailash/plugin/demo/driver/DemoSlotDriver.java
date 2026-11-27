@@ -7,6 +7,7 @@ package com.wxcount.kailash.plugin.demo.driver;
 import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
+import com.wxcount.kailash.plugin.demo.DemoConnection;
 import com.wxcount.kailash.plugin.demo.DemoSeedPayload;
 import com.wxcount.kailash.plugin.demo.DemoSlotSpec;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
@@ -92,18 +93,19 @@ public class DemoSlotDriver implements SlotDriver {
 
     if (spec.requestedCredentials() != null) {
       throw new BadRequestException(
-          SystemErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "demo driver does not support credential groups (requestedCredentials); supported by"
               + " the minio, postgresql, elasticsearch, mysql and rabbitmq drivers");
     }
     if (spec.precreateResource() != null) {
       throw new BadRequestException(
-          SystemErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "demo driver does not support precreateResource override (purely in-memory state, no"
               + " resource entity to create)");
     }
     slotData.put(req.slotId(), new ArrayList<>());
-    return new AcquireResult(null, req.resourceName(), "demo://in-memory", null);
+
+    return new AcquireResult(null, req.resourceName(), new DemoConnection());
   }
 
   @Override

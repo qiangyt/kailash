@@ -24,7 +24,10 @@ public class DynamicAgentInstanceCatalog implements InstanceCatalog {
   }
 
   public void forget(String category, String name) {
-    byCategory.getOrDefault(category, Map.of()).remove(name);
+    Map<String, InstanceHandle> bucket = byCategory.get(category);
+    if (bucket != null) {
+      bucket.remove(name);
+    }
   }
 
   @Override

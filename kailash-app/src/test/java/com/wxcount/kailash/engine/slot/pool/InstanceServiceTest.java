@@ -23,16 +23,19 @@ import com.wxcount.kailash.engine.slot.repository.LoopbackRepositories;
 import com.wxcount.kailash.engine.slot.repository.SlotEntity;
 import com.wxcount.kailash.engine.slot.repository.SlotRepository;
 import com.wxcount.kailash.engine.slot.service.CategoryEnablement;
+import com.wxcount.kailash.plugin.pg.PgConnection;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.InstanceHealth;
 import com.wxcount.kailash.sdk.dto.ProbeResult;
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedRequest;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.Slot;
+import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.error.KailashErrorCode;
@@ -41,6 +44,7 @@ import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -1549,6 +1553,17 @@ class InstanceServiceTest {
     @Override
     public Class<? extends SlotSpec> slotSpecType() {
       return PgStubSlotSpec.class;
+    }
+
+    @Override
+    public Class<? extends ResourceConnection> connectionType() {
+      return PgConnection.class;
+    }
+
+    @Override
+    public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+
+      return Map.of();
     }
 
     @Override

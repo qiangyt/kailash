@@ -322,17 +322,17 @@ SlotSpec.prototype['callerApp'] = undefined;
 
 SlotSpec.prototype['callerRun'] = undefined;
 
-SlotSpec.prototype['category'] = undefined;
+SlotSpec.prototype['category'] = 'redis-pinned';
 
 SlotSpec.prototype['precreateResource'] = undefined;
+
+SlotSpec.prototype['proxyPort'] = undefined;
 
 SlotSpec.prototype['requestedCredentials'] = undefined;
 
 SlotSpec.prototype['timeoutSeconds'] = undefined;
 
 SlotSpec.prototype['version'] = undefined;
-
-SlotSpec.prototype['proxyPort'] = undefined;
 
 SlotSpec.prototype['label'] = undefined;
 

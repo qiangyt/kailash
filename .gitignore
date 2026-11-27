@@ -33,6 +33,7 @@ __pycache__/
 /deploy.log
 
 /dist/
+clients/kailash-client-typescript/dist/
 
 /docs-site-venv/
 /docs-site-dist/

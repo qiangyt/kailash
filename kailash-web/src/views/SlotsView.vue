@@ -94,8 +94,9 @@
       <template #resourceName="{ record }">
         <a-typography-paragraph copyable class="mono copyable">{{ record.resourceName }}</a-typography-paragraph>
       </template>
-      <template #endpoint="{ record }">
-        <a-tooltip :content="record.endpoint"><span class="mono ellipsis">{{ record.endpoint }}</span></a-tooltip>
+      <template #connection="{ record }">
+
+        <a-tooltip :content="secretFreeUrl(record)"><span class="mono ellipsis">{{ secretFreeUrl(record) }}</span></a-tooltip>
       </template>
       <template #status="{ record }">
         <a-tag :color="statusBg(record.status)" :style="{ color: statusFg(record.status) }" size="small">
@@ -183,6 +184,7 @@ import { api, notifyApiError } from "../api/client";
 import { toSlotsPage, toViewCategory } from "../api/mappers";
 import type { AcquireRequest } from "kailash-client-ts";
 import { formatTtl, type TtlResult } from "../lib/ttl";
+import { secretFreeUrl } from "../lib/connection";
 import { statusBg, statusFg } from "../lib/statusColor";
 import { useUrlState } from "../lib/urlState";
 import { splitListParam, readStringParam, readNumberParam } from "../lib/listQuery";
@@ -410,7 +412,8 @@ const columns = computed<TableColumnData[]>(() => {
     { title: t("slots.columns.slotId"), dataIndex: "slotId", slotName: "slotId", width: 170, sortable: { sortDirections: ["ascend", "descend"] }, sortOrder: sortOrder("slotId") },
     { title: t("slots.columns.category"), dataIndex: "category", slotName: "categoryCell", width: 132, sortable: { sortDirections: ["ascend", "descend"] }, sortOrder: sortOrder("category") },
     { title: t("slots.columns.resource"), dataIndex: "resourceName", slotName: "resourceName", width: 220, sortable: { sortDirections: ["ascend", "descend"] }, sortOrder: sortOrder("resourceName") },
-    { title: t("slots.columns.endpoint"), dataIndex: "endpoint", slotName: "endpoint", width: 420, ellipsis: true, sortable: { sortDirections: ["ascend", "descend"] }, sortOrder: sortOrder("endpoint") },
+
+    { title: t("slots.columns.connection"), dataIndex: "connection", slotName: "connection", width: 420, ellipsis: true },
     { title: t("slots.columns.status"), dataIndex: "status", slotName: "status", width: 116, sortable: { sortDirections: ["ascend", "descend"] }, sortOrder: sortOrder("status") },
     { title: t("slots.columns.owner"), dataIndex: "ownerUsername", slotName: "ownerCell", width: 140, sortable: { sortDirections: ["ascend", "descend"] }, sortOrder: sortOrder("ownerUsername") },
     { title: t("slots.columns.callerApp"), dataIndex: "callerApp", width: 132, sortable: { sortDirections: ["ascend", "descend"] }, sortOrder: sortOrder("callerApp") },

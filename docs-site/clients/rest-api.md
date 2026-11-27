@@ -56,9 +56,15 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "redis",
   "resourceName": "3",
-  "endpoint": "redis://<your-host>:16379",
+  "connection": {
+    "category": "redis", "scheme": "redis",
+    "host": "<your-host>", "port": 16379, "db": 3, "channelPrefix": "kg_a1b2c3d4"
+  },
+  "urls": {
+    "redis": "redis://<your-host>:16379/3",
+    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3"
+  },
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
-  "channelPrefix": "kg_a1b2c3d4",
   "status": "ALLOCATED",
   "expiresAt": "2027-01-01T12:10:00Z"
 }
@@ -72,13 +78,12 @@ full acquire lifecycle (seed, snapshot, transitional states) in
 the slot lands at `ALLOCATED`; an inline `seed` object would reach
 `PROVISIONED` in the same call.
 
-**Release** — `DELETE /api/slots/{slotId}?forceDrop=true`. `forceDrop=true`
-(also the server default when the parameter is omitted) deprovisions the
-underlying resource together with the slot record:
+**Release** — `DELETE /api/slots/{slotId}`, which deprovisions the underlying
+resource together with the slot record:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Getting the OpenAPI spec

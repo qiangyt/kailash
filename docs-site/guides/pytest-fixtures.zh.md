@@ -11,7 +11,7 @@ tags: [guide]
 ## 函数级 slot 夹具 { #a-function-scoped-slot-fixture }
 
 完整可抄的写法：每个测试一个新 slot，teardown 里释放——测试失败也照放
-（`force_drop=True` 连底层资源一起删）：
+（释放连底层资源一起删）：
 
 ```python
 import pytest
@@ -45,7 +45,7 @@ def pg_slot(kailash_client: KailashClient) -> Slot:
     try:
         yield slot
     finally:
-        kailash_client.slots.release(slot.slot_id, force_drop=True)
+        kailash_client.slots.release(slot.slot_id)
 ```
 
 测试直接要它就行：
@@ -53,12 +53,10 @@ def pg_slot(kailash_client: KailashClient) -> Slot:
 ```python
 def test_lists_seeded_rows(pg_slot: Slot) -> None:
     assert pg_slot.resource_name.startswith("kg_")
-    # connect with pg_slot.endpoint / pg_slot.credentials and assert away
+    # 用 pg_slot.urls / pg_slot.credentials 连上去，随意断言
 ```
 
-连接不用多做任何事：把 `pg_slot.endpoint` 和 `pg_slot.credentials` 原样交给驱动
-——endpoint URL 已注入 `search_path`，不带前缀的 SQL 直接落在 slot 的 schema 里。
-只有把 URL 拆成 host/port/db 来连时，才需要自己设 `search_path`。
+连接不用多做任何事：按你的驱动选 `urls` 里的键，连同 `pg_slot.credentials` 原样交过去——SQLAlchemy 用 `pg_slot.urls["sqlalchemyPsycopg2"]`，psycopg/psql 用 `pg_slot.urls["libpqAuth"]`——每条 URL 都已注入 `search_path`，不带前缀的 SQL 直接落在 slot 的 schema 里。只有用 `pg_slot.connection` 的字段（host/port/db）自己拼连接时，才需要自己设 `search_path`。
 
 这个写法里已经有三件事是对的：
 
@@ -98,7 +96,7 @@ def shared_pg(kailash_client: KailashClient) -> dict:
     try:
         yield {"slot": slot, "snapshot_id": snapshot.snapshot_id}
     finally:
-        kailash_client.slots.release(slot.slot_id, force_drop=True)
+        kailash_client.slots.release(slot.slot_id)
 
 @pytest.fixture
 def pg(kailash_client: KailashClient, shared_pg: dict) -> Slot:

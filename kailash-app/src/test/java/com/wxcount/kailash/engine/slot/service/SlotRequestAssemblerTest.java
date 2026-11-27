@@ -4,51 +4,94 @@
  */
 package com.wxcount.kailash.engine.slot.service;
 
-import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
-import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
 import com.wxcount.kailash.engine.slot.repository.SlotEntity;
-import com.wxcount.kailash.sdk.dto.SlotSpec;
+import com.wxcount.kailash.plugin.redis.RedisConnection;
+import com.wxcount.kailash.plugin.redis.RedisSpecModule;
+import com.wxcount.kailash.sdk.dto.ShellRequest;
+import com.wxcount.kailash.sdk.dto.Slot;
+import com.wxcount.kailash.sdk.dto.SlotStatus;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 class SlotRequestAssemblerTest {
 
+  private final SpecModuleRegistry specModules =
+      new SpecModuleRegistry(List.of(new RedisSpecModule()));
+  private final InstanceRepository instanceRepository = mock(InstanceRepository.class);
   private final SlotRequestAssembler assembler =
-      new SlotRequestAssembler(
-          new SpecModuleRegistry(List.of()),
-          mock(InstanceRepository.class),
-          mock(InstanceService.class));
+      new SlotRequestAssembler(specModules, instanceRepository);
 
-  private static SlotSpec ghostSpec() {
-    return new SlotSpec() {
-      @Override
-      public String category() {
-        return "ghost-cat";
-      }
-
-      @Override
-      public String resourceName(String slotId) {
-        return "kg-ghost";
-      }
-    };
+  private static SlotEntity entityWithoutConnection(String slotId) {
+    SlotEntity entity = new SlotEntity();
+    entity.setSlotId(slotId);
+    entity.setCategory("redis");
+    entity.setResourceName("idx-" + slotId);
+    entity.setStatus(SlotStatus.ALLOCATING);
+    entity.setCreatedAt(Instant.parse("2026-09-20T00:00:00Z"));
+    entity.setExpiresAt(Instant.parse("2026-09-20T01:00:00Z"));
+    return entity;
   }
 
   @Test
-  @DisplayName("shellRequestOf: spec category without a SpecModule -> InternalErrorException")
-  void shellRequestOfUnknownCategoryFailsFast() {
-    SlotEntity slot = new SlotEntity();
-    slot.setSlotId("slot-x");
-    slot.setResourceName("kg-abc");
-    slot.setSpec(ghostSpec());
+  @DisplayName("toSlot (acquire finalize exit): null-connection row fails fast with ISE")
+  void toSlot_nullConnection_failsFast() {
+    SlotEntity entity = entityWithoutConnection("kg-nocx-finalize");
 
-    assertThatThrownBy(() -> assembler.shellRequestOf(slot))
-        .isInstanceOf(InternalErrorException.class)
-        .hasMessageContaining("no SpecModule registered for category: ghost-cat");
+    assertThatThrownBy(() -> assembler.toSlot(entity))
+        .isInstanceOf(com.wxcount.common.exception.InternalErrorException.class)
+        .hasMessageContaining("kg-nocx-finalize")
+        .hasMessageContaining("has no persisted connection");
+  }
+
+  @Test
+  @DisplayName(
+      "toSlotForProbe (probe exit): null-connection row still assembles (transitional read allowed)")
+  void toSlotForProbe_nullConnection_stillAssembles() {
+    SlotEntity entity = entityWithoutConnection("kg-nocx-probe");
+
+    Slot slot = assembler.toSlotForProbe(entity);
+
+    assertThat(slot.slotId()).isEqualTo("kg-nocx-probe");
+    assertThat(slot.connection()).isNull();
+    assertThat(slot.urls()).isEmpty();
+    assertThat(slot.status()).isEqualTo(SlotStatus.ALLOCATING);
+    assertThat(slot.instance()).isNull();
+  }
+
+  @Test
+  @DisplayName(
+      "toSlotForProbe: connection passes through and urls stay empty (probe SPI reads none of them)")
+  void toSlotForProbe_connectionPassthrough_urlsEmpty() {
+    SlotEntity entity = entityWithoutConnection("kg-probe-cx");
+    entity.setStatus(SlotStatus.PROVISIONED);
+    entity.setConnection(new RedisConnection("redis", "127.0.0.1", 6379, 3, "kg_ab12cd34"));
+
+    Slot slot = assembler.toSlotForProbe(entity);
+
+    assertThat(slot.connection())
+        .isEqualTo(new RedisConnection("redis", "127.0.0.1", 6379, 3, "kg_ab12cd34"));
+    assertThat(slot.urls()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("shellRequestOf: instanceName 缺失的行 → 路由最小句柄照常装配（agent 侧补齐全量句柄；引擎不查实例目录）")
+  void shellRequestOf_instancelessRowStillAssembles() {
+    SlotEntity entity = entityWithoutConnection("kg-orphan");
+    entity.setCategory("redis");
+    entity.setInstanceName("ghost-inst");
+    entity.setSpec(new com.wxcount.kailash.plugin.redis.RedisSlotSpec(null));
+
+    ShellRequest req = assembler.shellRequestOf(entity);
+    assertThat(req.slotId()).isEqualTo(entity.getSlotId());
+    assertThat(req.instance().name()).isEqualTo("ghost-inst");
+    assertThat(req.instance().category()).isEqualTo("redis");
   }
 }

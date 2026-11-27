@@ -270,7 +270,7 @@ class DefaultAgentKernelTest {
         slotId,
         "kg-final",
         new SlotCredentials("slot-user", "slot-pass", null),
-        "inst-1:5432",
+        null,
         handleOf(CATEGORY, "inst-1"));
   }
 
@@ -279,9 +279,11 @@ class DefaultAgentKernelTest {
         slotId,
         CATEGORY,
         "kg-final",
-        "inst-1:5432",
+        null,
+        null,
         new SlotCredentials("slot-user", "slot-pass", null),
         SlotStatus.PROVISIONED,
+        null,
         null,
         null,
         null,

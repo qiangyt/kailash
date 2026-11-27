@@ -77,6 +77,18 @@ class KailashSpecRegistrarTest {
       }
 
       @Override
+      public Class<? extends com.wxcount.kailash.sdk.dto.ResourceConnection> connectionType() {
+        return com.wxcount.kailash.engine.slot.EngineTestConnection.class;
+      }
+
+      @Override
+      public java.util.Map<String, String> urlsOf(
+          com.wxcount.kailash.sdk.dto.ResourceConnection connection,
+          com.wxcount.kailash.sdk.dto.SlotCredentials credentials) {
+        return java.util.Map.of();
+      }
+
+      @Override
       public Class<? extends SeedSpec> seedSpecType() {
         return seedSpecType;
       }

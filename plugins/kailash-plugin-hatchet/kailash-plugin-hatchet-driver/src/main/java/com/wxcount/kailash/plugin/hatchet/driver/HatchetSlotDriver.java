@@ -7,6 +7,7 @@ package com.wxcount.kailash.plugin.hatchet.driver;
 import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
+import com.wxcount.kailash.plugin.hatchet.HatchetConnection;
 import com.wxcount.kailash.plugin.hatchet.HatchetSlotSpec;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.driver.SlotDriver;
@@ -126,8 +127,10 @@ public class HatchetSlotDriver implements SlotDriver {
           SystemErrorCode.INVALID_ARGUMENT,
           "hatchet driver does not support precreateResource=false (acquire always creates an empty tenant resource shell)");
     }
-    HatchetAdminClient admin =
-        instanceClients.adminFor(HatchetInstanceClients.requireShellInstance(req));
+    InstanceHandle instance = HatchetInstanceClients.requireShellInstance(req);
+
+    HatchetConnection connection = connectionOf(instance);
+    HatchetAdminClient admin = instanceClients.adminFor(instance);
     String slug = "kailash-slot-" + req.slotId();
 
     String tenantId = null;
@@ -142,7 +145,8 @@ public class HatchetSlotDriver implements SlotDriver {
           req.slotId(),
           slug,
           tenantId);
-      return new AcquireResult(new SlotCredentials(null, null, token), tenantId);
+
+      return new AcquireResult(new SlotCredentials(null, null, token), tenantId, connection);
     } catch (InternalErrorException e) {
       if (SlotErrorCode.PROVISION_FAILED.equals(e.getErrorCode())) {
 
@@ -387,6 +391,59 @@ public class HatchetSlotDriver implements SlotDriver {
           "slot " + slot.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return catalog.require(CATEGORY_ID, instance.name());
+  }
+
+  static HatchetConnection connectionOf(InstanceHandle instance) {
+    String endpoint = instance.endpoint();
+    if (endpoint == null || endpoint.isEmpty() || endpoint.contains("://")) {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "invalid hatchet instance endpoint (registered form is the bare <host>:<port> gRPC"
+              + " address): "
+              + endpoint);
+    }
+    String host;
+    int portFrom;
+    if (endpoint.startsWith("[")) {
+
+      int bracketEnd = endpoint.indexOf(']');
+      if (bracketEnd < 0) {
+        throw new BadRequestException(
+            SlotErrorCode.SPEC_FIELD_INVALID,
+            "invalid hatchet instance endpoint (unterminated IPv6 bracket): " + endpoint);
+      }
+      host = endpoint.substring(1, bracketEnd);
+      portFrom = bracketEnd + 1;
+    } else {
+      int colon = endpoint.lastIndexOf(':');
+      if (colon <= 0) {
+        throw new BadRequestException(
+            SlotErrorCode.SPEC_FIELD_INVALID,
+            "invalid hatchet instance endpoint (missing :<port>): " + endpoint);
+      }
+      host = endpoint.substring(0, colon);
+      portFrom = colon;
+    }
+    if (host.isEmpty()) {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "invalid hatchet instance endpoint (empty host): " + endpoint);
+    }
+    if (portFrom >= endpoint.length() || endpoint.charAt(portFrom) != ':') {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "invalid hatchet instance endpoint (missing :<port>): " + endpoint);
+    }
+    String portPart = endpoint.substring(portFrom + 1);
+    if (!portPart.chars().allMatch(Character::isDigit) || portPart.isEmpty()) {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "invalid hatchet instance endpoint (port is not a number: "
+              + portPart
+              + "): "
+              + endpoint);
+    }
+    return new HatchetConnection(null, host, Integer.valueOf(portPart), instance.managementUrl());
   }
 
   private static UnsupportedOperationException unsupported(String message) {

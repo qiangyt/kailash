@@ -6,7 +6,7 @@ tags: [client]
 
 kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语言的 client 全部从服务端的 OpenAPI spec 生成、随仓入库，各自带一个手写的薄门面（推荐的入口）。本页把同一个「acquire → 用 → release」回合用六门语言并排摆出来，再指你去各语言专页。你的语言不在列？看 [REST API](rest-api.zh.md) 页——怎么直接驱动 API、怎么从 spec 自己生成 client 都在那里。
 
-下面的例子都是：acquire 一个 `redis` slot、打印 endpoint、在 `finally`（或该语言的等价物）里以 `forceDrop=true` release——这种形态会把底层资源一起清掉。把 `http://<your-host>:18080` 换成你的服务器地址，`<user>` / `<password>` 换成你的账号。
+下面的例子都是：acquire 一个 `redis` slot、打印连接 URL、在 `finally`（或该语言的等价物）里 release——这种形态会把底层资源一起清掉。把 `http://<your-host>:18080` 换成你的服务器地址，`<user>` / `<password>` 换成你的账号。
 
 ## 同一个调用，六门语言 { #the-same-call-in-six-languages }
 
@@ -14,12 +14,13 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
 
     ```java
     import com.wxcount.common.rest.ApiClient;
+    import com.wxcount.kailash.client.KailashApiClient;
     import com.wxcount.kailash.client.api.SlotControllerApi;
     import com.wxcount.kailash.plugin.redis.RedisSlotSpec;
     import com.wxcount.kailash.sdk.dto.AcquireRequest;
     import com.wxcount.kailash.sdk.dto.Slot;
 
-    ApiClient apiClient = ApiClient.builder()
+    ApiClient apiClient = KailashApiClient.builder()
         .baseUrl("http://<your-host>:18080")
         .basicAuth("<user>", "<password>")
         .build();
@@ -32,7 +33,7 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
 
     Slot slot = slots.acquire(new AcquireRequest(spec));
     try {
-        System.out.println(slot.slotId() + " -> " + slot.endpoint());
+        System.out.println(slot.slotId() + " -> " + slot.urls().get("redis"));
     } finally {
         slots.release(slot.slotId(), true);
     }
@@ -53,9 +54,9 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
         )
     )
     try:
-        print(slot.slot_id, slot.endpoint)
+        print(slot.slot_id, slot.urls["redis"])
     finally:
-        client.slots.release(slot.slot_id, force_drop=True)
+        client.slots.release(slot.slot_id)
     ```
 
 === "TypeScript"
@@ -71,9 +72,9 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
       },
     });
     try {
-      console.log(slot.slotId, slot.endpoint);
+      console.log(slot.slotId, slot.urls.redis);
     } finally {
-      await client.slots.release({ slotId: slot.slotId!, forceDrop: true });
+      await client.slots.release({ slotId: slot.slotId! });
     }
     ```
 
@@ -91,12 +92,10 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
       );
     });
     try {
-      console.log(slot.slotId, slot.endpoint);
+      console.log(slot.slotId, slot.urls.redis);
     } finally {
       await new Promise((resolve, reject) => {
-        client.slots.release(slot.slotId, { forceDrop: true }, (err) =>
-          err ? reject(err) : resolve(),
-        );
+        client.slots.release(slot.slotId, (err) => (err ? reject(err) : resolve()));
       });
     }
     ```
@@ -129,7 +128,7 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
         }
         defer func() {
             if _, err := client.SlotControllerAPI.Release(ctx, slot.GetSlotId()).
-                ForceDrop(true).Execute(); err != nil {
+                Execute(); err != nil {
                 log.Print(err)
             }
         }()
@@ -156,7 +155,7 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
             600,
         ))));
         let slot = slot_controller_api::acquire(&client.configuration, request).await?;
-        println!("{:?} {:?}", slot.slot_id, slot.endpoint);
+        println!("{:?} {:?}", slot.slot_id, slot.urls);
 
         let slot_id = slot.slot_id.clone().unwrap_or_default();
         slot_controller_api::release(&client.configuration, &slot_id, Some(true)).await?;

@@ -30,7 +30,7 @@ public final class MysqlSpecTranslator {
     String suffix =
         spec.databaseName() == null || spec.databaseName().isEmpty()
             ? null
-            : MysqlIdentifierValidator.validateSuffix(spec.databaseName());
+            : MysqlIdentifierValidator.validateSuffix(spec.databaseName(), "databaseName");
     return new ShellSpec(
         suffix,
         spec.precreateResource(),

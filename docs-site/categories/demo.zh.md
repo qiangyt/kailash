@@ -34,7 +34,8 @@ tags: [category]
 acquire 响应里有：
 
 - `resourceName`——`demo-<slotId>`——占位名；没有真实资源可命名。
-- `endpoint`——固定串 `demo://in-memory`。
+- `connection`——三个基础字段（`scheme`/`host`/`port`）全为 `null`——slot 背后没有网络资源。
+- `urls`——空对象；没有东西可连。
 - `credentials`——`null`。
 - `status`、`expiresAt`——常规的 slot 账目字段；TTL 和超时清扫的行为与任何其他 category 完全一致。
 
@@ -60,7 +61,8 @@ JSON
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "demo",
   "resourceName": "demo-slot-V1StGXR8-Z5jdHi6B-myT",
-  "endpoint": "demo://in-memory",
+  "connection": { "category": "demo", "scheme": null, "host": null, "port": null },
+  "urls": {},
   "credentials": null,
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -84,7 +86,7 @@ curl -sS -u <user>:<password> -X DELETE \
 
 # 释放 slot
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 注意事项 { #notes }
@@ -93,4 +95,4 @@ curl -sS -u <user>:<password> -X DELETE \
 - **默认关闭**：产品出厂时 demo 是 disabled（`kailash.plugin.demo.enabled` 缺省 `false`）；仓库自带的参考 Compose 栈在编排层显式开启了它。你自己的部署里，可用配置开启（`kailash.plugin.demo.enabled=true`），或运行期热切换 `POST /api/categories/demo/enable`（ROOT 权限——见[认证与归属](../concepts/auth-ownership.zh.md)）；disabled 时 acquire 报 `400 SLOT-1008`（`CATEGORY_DISABLED`）。
 - **快照也在内存里**：snapshot 把 slot 的 entries 深拷进 driver 侧的内存 map。与 payload 落盘的数据插件不同，demo 快照**挺不过 agent 重启**——restore 一个 driver 已不持有的引用会以 `400`（`snapshot does not exist`）失败。通用模型见[快照](../concepts/snapshots.zh.md)。
 - **探测结果恒定**：健康恒 `UP`（没有可坏的东西），日志返回空页，统计报当前条目数。
-- **release 清空 entries**——内存壳的清理是幂等的，所以 TTL 清扫和 `forceDrop` 的行为与真实 category 完全一致。
+- **release 清空 entries**——内存壳的清理是幂等的，所以 TTL 清扫和 release 的行为与真实 category 完全一致。

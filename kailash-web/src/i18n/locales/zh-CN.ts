@@ -49,7 +49,7 @@ export default {
     oidcCallbackFailed: "OIDC 登录被身份服务拒绝：{message}",
   },
   slots: {
-    searchPlaceholder: "搜索 ID / 资源名 / endpoint",
+    searchPlaceholder: "搜索 ID / 资源名 / 调用方 App / Run",
     acquire: "+ Acquire Slot",
     empty: "暂无 slot——点击右上角「+ Acquire Slot」创建；若因过滤为空，点「重置」清除过滤",
     emptyFiltered: "无匹配结果——点「重置」清除过滤",
@@ -57,7 +57,7 @@ export default {
       slotId: "Slot ID",
       category: "Category",
       resource: "Resource",
-      endpoint: "Endpoint",
+      connection: "连接",
       status: "状态",
       owner: "Owner",
       callerApp: "Caller App",
@@ -195,7 +195,7 @@ export default {
   },
   credentials: {
     title: "凭证",
-    endpoint: "Endpoint",
+    connection: "连接",
     username: "Username",
     password: "Password",
     noAuth: "该 category 无需认证",

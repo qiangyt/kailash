@@ -68,7 +68,8 @@ final class MysqlSnapshotManager {
   }
 
   String snapshot(ShellRequest req) {
-    String database = MysqlIdentifierValidator.validateIdentifier(req.resourceName());
+    String database =
+        MysqlIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
     String ref = SNAPSHOT_REF_PREFIX + UUID.randomUUID();
     InstanceHandle instance = connections.requireShellInstance(req);
     JdbcTemplate jdbc = connections.jdbcFor(instance);
@@ -191,7 +192,8 @@ final class MysqlSnapshotManager {
               + snapshotRef);
     }
 
-    String database = MysqlIdentifierValidator.validateIdentifier(req.resourceName());
+    String database =
+        MysqlIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
 
     JdbcTemplate jdbc = connections.jdbcFor(connections.requireShellInstance(req));
     DataSource dataSource =
@@ -231,7 +233,8 @@ final class MysqlSnapshotManager {
   @SuppressWarnings("PMD.CloseResource")
   void restoreCrossNamespace(ShellRequest req, String snapshotRef) {
     final MysqlSnapshot snap = loadSnapshotPayload(snapshotRef);
-    String database = MysqlIdentifierValidator.validateIdentifier(req.resourceName());
+    String database =
+        MysqlIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
 
     if (snap.schemaDdl() == null || snap.schemaDdl().isBlank()) {
       throw new BadRequestException(

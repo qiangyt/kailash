@@ -5,6 +5,9 @@
 package com.wxcount.kailash.sdk.dto;
 
 import java.time.Instant;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * slot resource isolation unit (the return value from the consumer's perspective).
@@ -24,12 +27,19 @@ import java.time.Instant;
  *     both dbIndex strings — the former connects directly and picks its own db, the latter is
  *     pinned via the proxy and cannot SELECT; redis-ns is the slotId itself — the physical prefix
  *     {@code 1|<slotId>|} never enters resourceName, and consumers only ever see logical keys)
- * @param endpoint access endpoint (ES: cluster URL; PG: JDBC URL; hatchet: consumer gRPC address) —
- *     assembled by the engine with two-tier priority: the value written back by the driver via
- *     {@code AcquireResult} wins, otherwise the endpoint of the registered instance bound by
- *     placement (instance pool
- *     kailash/docs/superpowers/specs/2026-09-01-kailash-instance-pool-design.md §5.4; the SPI has
- *     no endpoint() method, so drivers do not provide endpoints through the interface)
+ * @param connection structured connection base — the concrete {@link ResourceConnection} subclass
+ *     of this category ({@code scheme}/{@code host}/{@code port} plus category-specific fields such
+ *     as PG's {@code database}/{@code searchPath}). Written back by the driver at acquire,
+ *     persisted as JSON in the slot row, returned as-is at every exit; consumers that do not use
+ *     URLs read fields from here instead of parsing strings (slot-connection redesign design
+ *     2026-11-24)
+ * @param urls ready-to-use connection URLs, computed at the exit from connection + credentials and
+ *     never persisted (key set per category, design §3.3: plain keys carry no credentials; {@code
+ *     Auth}-suffixed keys embed them — userinfo for libpq/mysql/amqp/redis, query {@code
+ *     user}/{@code password} for PG's {@code jdbcAuth}). Order-preserving unmodifiable map ({@code
+ *     null} when the payload predates the field — Jackson deserialization of a missing field stays
+ *     null); {@link #toString()} masks the {@code Auth} keys via {@link
+ *     ConnectionUrls#maskAuthUrls(Map)} so the two records cannot drift
  * @param credentials connection credentials (ES/PG/redis fill the username+password group, hatchet
  *     fills the token group, see {@link SlotCredentials}; the redis-family three categories
  *     (redis/redis-pinned/redis-ns) are never null — the driver creates a dedicated ACL user per
@@ -40,23 +50,6 @@ import java.time.Instant;
  *     remains only as the theoretical form for unauthenticated resources, and all first-party
  *     categories are non-null)
  * @param status current status (see {@link SlotStatus})
- * @param managementUrl hatchet management-plane REST address (non-null only for the hatchet
- *     category: {@code http://<host>:<restPort>}; the target of the management-plane client —
- *     createTenant/mintToken/self-healing attach). All other categories are always null. The
- *     hatchet {@code endpoint} is the consumer gRPC address (used by workers to connect);
- *     management-plane operations must go through this field — the two ports are independent (the
- *     REST port cannot be derived from the gRPC port). The assembly chain matches {@code endpoint}:
- *     the value written back by the driver via {@code AcquireResult} wins, otherwise the
- *     managementUrl of the bound registered instance.
- * @param channelPrefix channel prefix — the pub/sub channel prefix of redis-type slots (randomly
- *     derived by the driver at acquire and delivered together with the ACL channel pattern; written
- *     back via {@code AcquireResult} and persisted to {@code ka_slot.channel_prefix}). Non-null
- *     only for the direct-connection redis category, always null for the rest — redis-pinned /
- *     redis-ns are also always null (their channels are rewritten by the proxy to {@code
- *     1|<slotId>|<original name>}; consumers concatenate no prefix and have no value to rebuild
- *     from, redis-pinned/ns delivery spec §4); the null semantics mirror {@code managementUrl}
- *     being non-null only for hatchet. Persistence motive: after a kailash restart, consumers can
- *     rebuild pub/sub connection parameters from this field
  * @param expiresAt slot deadline (acquire acceptance time + effective TTL; the timeout reaper
  *     reclaims the slot by it; serialized as an ISO-8601 string)
  * @param tenantId the tenant the slot belongs to (read-only; persisted at acquire as the
@@ -82,106 +75,61 @@ import java.time.Instant;
  *     (healthy is always true — placement only picks healthy instances; activeSlots is always 0 —
  *     live counts belong to the instances list endpoint). Always null for instanceless categories
  *     such as demo and for unplaced legacy slots — Jackson deserialization yields null when the
- *     field is missing, compatible in both directions with old payloads/old clients
+ *     field is missing, compatible in both directions with old payloads/old clients. The nested
+ *     {@code instance.endpoint} is the instance's registration-time management metadata, a
+ *     different fact from this slot's {@code connection} (how the consumer connects)
  * @author kailash-sdk
  * @since 1.0
  */
+
+@SuppressWarnings("PMD.ExcessiveParameterList")
 public record Slot(
     String slotId,
     String category,
     String resourceName,
-    String endpoint,
+    ResourceConnection connection,
+    Map<String, String> urls,
     SlotCredentials credentials,
     SlotStatus status,
-    String managementUrl,
-    String channelPrefix,
     Instant expiresAt,
     String tenantId,
     String site,
     Boolean provider,
     InstanceDescriptor instance) {
 
-  /**
-   * Ten-argument convenience constructor (tenant trio defaulted: tenantId/site = null, provider =
-   * false) — a compatibility entry for existing call shapes; production assembly (the engine exit)
-   * goes through the thirteen-argument canonical constructor with in-row truth values.
-   *
-   * @param slotId slot unique identifier
-   * @param category resource category
-   * @param resourceName infrastructure instance identifier
-   * @param endpoint access endpoint
-   * @param credentials connection credentials
-   * @param status current status
-   * @param managementUrl hatchet management-plane REST address (non-null only for hatchet)
-   * @param channelPrefix channel prefix (non-null only for redis-type)
-   * @param expiresAt slot deadline
-   * @param instance sanitized description of the bound instance (may be null)
-   */
+  @SuppressWarnings("PMD.NullAssignment")
+  public Slot {
 
-  @SuppressWarnings("PMD.ExcessiveParameterList")
-  public Slot(
-      String slotId,
-      String category,
-      String resourceName,
-      String endpoint,
-      SlotCredentials credentials,
-      SlotStatus status,
-      String managementUrl,
-      String channelPrefix,
-      Instant expiresAt,
-      InstanceDescriptor instance) {
-    this(
-        slotId,
-        category,
-        resourceName,
-        endpoint,
-        credentials,
-        status,
-        managementUrl,
-        channelPrefix,
-        expiresAt,
-        null,
-        null,
-        false,
-        instance);
+    urls = urls == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(urls));
   }
 
-  /**
-   * Nine-argument convenience constructor (channelPrefix = null + tenant trio defaulted) — a
-   * compatibility entry for existing call shapes; redis-type assembly that needs to write back the
-   * channel prefix uses the ten-argument shape, production assembly the thirteen-argument
-   * canonical.
-   *
-   * @param slotId slot unique identifier
-   * @param category resource category
-   * @param resourceName infrastructure instance identifier
-   * @param endpoint access endpoint
-   * @param credentials connection credentials
-   * @param status current status
-   * @param managementUrl hatchet management-plane REST address (non-null only for hatchet)
-   * @param expiresAt slot deadline
-   * @param instance sanitized description of the bound instance (may be null)
-   */
-  public Slot(
-      String slotId,
-      String category,
-      String resourceName,
-      String endpoint,
-      SlotCredentials credentials,
-      SlotStatus status,
-      String managementUrl,
-      Instant expiresAt,
-      InstanceDescriptor instance) {
-    this(
-        slotId,
-        category,
-        resourceName,
-        endpoint,
-        credentials,
-        status,
-        managementUrl,
-        null,
-        expiresAt,
-        instance);
+  @Override
+  public String toString() {
+
+    return "Slot[slotId="
+        + slotId
+        + ", category="
+        + category
+        + ", resourceName="
+        + resourceName
+        + ", connection="
+        + connection
+        + ", urls="
+        + ConnectionUrls.maskAuthUrls(urls)
+        + ", credentials="
+        + credentials
+        + ", status="
+        + status
+        + ", expiresAt="
+        + expiresAt
+        + ", tenantId="
+        + tenantId
+        + ", site="
+        + site
+        + ", provider="
+        + provider
+        + ", instance="
+        + instance
+        + "]";
   }
 }

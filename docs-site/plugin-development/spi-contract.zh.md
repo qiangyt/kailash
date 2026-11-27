@@ -75,6 +75,16 @@ public class YourSpecModule implements SpecModule {
 
   @Override public Class<? extends SlotSpec> slotSpecType() { return YourSlotSpec.class; }
 
+  @Override public Class<? extends ResourceConnection> connectionType() {
+    return YourConnection.class;   // 本 category 的 ResourceConnection 具体子类，@JsonTypeName("yourcat")
+  }
+
+  @Override public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+    // urls 在出口由持久化 connection + 本次凭证现算；委托本插件子类：
+    // return ((YourConnection) connection).deriveUrls(credentials);
+    //（拼装/编码走 sdk 共享的 ConnectionUrls 工具——不自写编码器）
+  }
+
   @Override public Class<? extends SeedSpec> seedSpecType() { return YourSeedSpec.class; }
 
   @Override public ShellSpec toShellSpec(SlotSpec spec) {
@@ -103,6 +113,13 @@ com.example.yourplugin.YourSpecModule
 
 - 鉴别名**不**在 SpecModule 里声明——单一源是 DTO 类上的 `@JsonTypeName` 注解。engine
   注册你的类进 JSON mapper 时从类注解建「鉴别名 → 类」对照。
+- **connection 子类**（`connectionType()`）：`ResourceConnection` 的子类，标
+  `@JsonTypeName("yourcat")`，带公共字段 `scheme`/`host`/`port` 加本 category 专属字段。它是值对象：
+  `equals`/`hashCode` 必须**全字段**自实现（`getClass()` 判型、基类三字段经 getter 比较——基类刻意两个方法都不声明）。
+  注册它（engine、agent、slot 行 JSON converter 三处都读 `connectionType()`）是 `AcquireResult` 能往返还原成你的具体子类的前提。
+- `urlsOf(connection, credentials)` 在出口（acquire 响应与 slot 列表行）由持久化 connection + 本次凭证现算该
+  category 的 `urls` 键集——永不落库、不自写编码器：拼装/编码/脱敏归 sdk 共享的
+  `com.wxcount.kailash.sdk.dto.ConnectionUrls` 工具。无密键不含凭证；`Auth` 后缀键带凭证。没有 URL 的 category（demo）返回空 map。
 - `seedSpecType()` 缺省 `null`——无 seed 的 category（hatchet、chrome）保持缺省。
 - `toSeedPayload(SlotSpec, SeedSpec)` 是独立 provision 端点的第二个翻译入口：数据取请求体
   seed、结构基座取 slot 行定型 spec。缺省 `null`；provision 同时受两者驱动时才覆写。
@@ -195,18 +212,20 @@ public AcquireResult acquire(ShellRequest req) {
   // req.spec()                          — ShellSpec（precreateResource、requestedCredentials、version 等）
   // req.instance()                      — InstanceHandle：endpoint + adminCredentials（engine 已解析）
   ...
-  return new AcquireResult(credentials, finalResourceName);  // 二参：两端点由 engine 兜底
+  return new AcquireResult(credentials, finalResourceName, connection);
+  // connection = 本 category 完整的 ResourceConnection 子类，由
+  // instance.endpoint() / instance.managementUrl() + slot 事实构造
 }
 ```
 
-**`AcquireResult`** 五个字段：`credentials` / `resourceName` / `endpoint` / `managementUrl` /
-`channelPrefix`。SPI 没有 `endpoint()`/`managementUrl()` 方法——两端点经此回写。engine 装配优先级：**driver
-写回值优先，否则取放置绑定的注册实例值。**
+**`AcquireResult`** 三个字段：`credentials` / `resourceName` / `connection`。三者都归 driver 所有——尤其
+connection：engine 不解析实例地址、不知道任何 category 的连接规则，所以每个 driver 自己构造本 category 完整的
+`ResourceConnection` 子类（照旧读 `req.instance().endpoint()` 与 `req.instance().managementUrl()`）并返回。
 
-- 二参构造（`credentials`、`resourceName`）——实例池 driver 的标准形态；两端点来自注册信息，零重复。
-- 四参构造加两端点——instanceless driver（无注册信息可兜底：**endpoint 必须自写**，如 demo 的
-  `demo://in-memory`）与对端点有注册信息之外派生逻辑的 driver。
-- `channelPrefix`——只有直连 redis driver 写回（消费方要拼的 channel 前缀）；其余恒 `null`。经 proxy 的两个 redis 档（`redis-pinned` / `redis-ns`）同样留 `null`：它们的 channel 由 proxy 改写、不由消费方拼前缀，没有可回传的东西。
+- `connection` 在本 record 里可空，仅为测试/夹具形态（harness 内存 driver）——生产 driver 恒返回本 category 完整
+  connection。demo（无网络资源）也有类：基础字段全 `null`。
+- category 专属事实是 `ResourceConnection` 子类上的字段——redis 的 channel 前缀、hatchet 的 managementUrl、chrome 的 relay 路径
+  都在 connection 子类上；没有需要单独回传的东西。
 
 **失败自清理契约**：抛异常前，把本次已打到 infra 的半成品资源拆干净。engine 侧事务回滚只能撤销 meta DB
 的行——infra 侧的副作用靠本契约闭合。抛异常时 engine 不落任何写回。
@@ -228,7 +247,7 @@ AcquireResult acquireWithSnapshot(ShellRequest req, SeedPayload payload, String 
 
 ### `provision(SeedRequest, SeedPayload)`——灌内容 { #provision-seedrequest-seedpayload-deliver-content }
 
-阶段二，以 **slot 自己的凭证**（`req.slotCredentials()` + `req.endpoint()`）执行：payload
+阶段二，以 **slot 自己的凭证**（`req.slotCredentials()`；凭证所属的连接事实在 `req.connection()` 上）执行：payload
 带结构则幂等建结构，然后灌 seed。`payload == null` 是 no-op（翻译器已判定无事可做）。
 
 调用次数契约（engine 保证）：**每个 slot 至多一次**，只有三条互斥路径能到达——
@@ -288,7 +307,8 @@ release、超时回收、sweeper 对账、provision 失败清理都会调用。�
 - **`requiresInstances()`**——声明该 category 是否天生 instanceless（demo）。agent-only 拓扑下
   engine 不再有 instanceless 执行路径——一切 acquire 都落在已注册实例上——天生 instanceless 的
   category 要以 instance mode 跑（demo 的 `kailash.plugin.demo.instance-mode=true`）并申报一个
-  锚实例。声明保持真实：它描述 category 的形态。
+  锚实例。声明保持真实：它描述 category 的形态。无论哪种形态，slot 的 `connection` 都由 driver
+  自写（demo 即基础字段全 `null` 的子类——engine 从不解析实例地址）。
 - **`requiresAdminCredentials()`**——只有接受无认证实例时返回 `false`（redis
   无密码形态、instance-mode 的 demo）：实例申报不带 admin 凭证合法，driver 判 `null`
   为「无需认证」。

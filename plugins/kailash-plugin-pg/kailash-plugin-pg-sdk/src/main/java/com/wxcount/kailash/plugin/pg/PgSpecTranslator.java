@@ -33,7 +33,7 @@ public final class PgSpecTranslator {
     String suffix =
         spec.schemaSuffix() == null || spec.schemaSuffix().isEmpty()
             ? null
-            : PgIdentifierValidator.validate(spec.schemaSuffix());
+            : PgIdentifierValidator.validate(spec.schemaSuffix(), "schemaSuffix");
     return new ShellSpec(
         suffix,
         spec.precreateResource(),

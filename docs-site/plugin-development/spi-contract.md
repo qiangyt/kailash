@@ -97,6 +97,16 @@ public class YourSpecModule implements SpecModule {
 
   @Override public Class<? extends SlotSpec> slotSpecType() { return YourSlotSpec.class; }
 
+  @Override public Class<? extends ResourceConnection> connectionType() {
+    return YourConnection.class;   // the concrete ResourceConnection subclass, @JsonTypeName("yourcat")
+  }
+
+  @Override public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+    // urls computed at the exit from the persisted connection + this call's credentials;
+    // delegate to your subclass: return ((YourConnection) connection).deriveUrls(credentials);
+    // (assembly/encoding goes through the shared sdk ConnectionUrls utility — never your own encoder)
+  }
+
   @Override public Class<? extends SeedSpec> seedSpecType() { return YourSeedSpec.class; }
 
   @Override public ShellSpec toShellSpec(SlotSpec spec) {
@@ -128,6 +138,21 @@ Contract notes:
   source is the `@JsonTypeName` annotation on the DTO class. The engine builds
   the "discriminator → class" mapping from the annotations when registering
   your classes with the JSON mapper.
+- **The connection subclass** (`connectionType()`) is a `ResourceConnection`
+  subclass annotated `@JsonTypeName("yourcat")`, carrying the common
+  `scheme`/`host`/`port` plus your category's own fields. It is a value
+  object: implement `equals`/`hashCode` over the **full** field set
+  (`getClass()`-based, comparing the base trio through the getters — the base
+  declares neither method). Registering it (engine, agent, and the slot-row
+  JSON converter all read `connectionType()`) is what makes `AcquireResult`
+  round-trip to your concrete class.
+- `urlsOf(connection, credentials)` computes the category's `urls` key set at
+  the exit (acquire responses and slot list rows) from the persisted
+  connection + that call's credentials — never persisted, never your own
+  encoder: the shared `com.wxcount.kailash.sdk.dto.ConnectionUrls` utility
+  owns assembly/encoding/masking. Plain keys carry no credentials;
+  `Auth`-suffixed keys carry them. A category with no URL (demo) returns an
+  empty map.
 - `seedSpecType()` defaults to `null` — categories without seeds (hatchet,
   chrome) keep the default.
 - `toSeedPayload(SlotSpec, SeedSpec)` is a second translation entry for the
@@ -237,28 +262,27 @@ public AcquireResult acquire(ShellRequest req) {
   // req.spec()                          — ShellSpec (precreateResource, requestedCredentials, version, ...)
   // req.instance()                      — InstanceHandle: endpoint + adminCredentials (engine-resolved)
   ...
-  return new AcquireResult(credentials, finalResourceName);  // two-arg: engine fills both endpoints
+  return new AcquireResult(credentials, finalResourceName, connection);
+  // connection = your category's full ResourceConnection subclass, built from
+  // instance.endpoint() / instance.managementUrl() + the slot's facts
 }
 ```
 
-**`AcquireResult`** has five fields: `credentials` / `resourceName` /
-`endpoint` / `managementUrl` / `channelPrefix`. The SPI has no
-`endpoint()`/`managementUrl()` methods — write-back happens here. Engine
-assembly precedence: **driver-written values win; otherwise the placed
-registered instance's values are used.**
+**`AcquireResult`** has three fields: `credentials` / `resourceName` /
+`connection`. The driver owns all three — the connection especially: the
+engine never parses instance addresses and knows no category's connection
+rules, so every driver constructs the full `ResourceConnection` subclass of
+its category (reading `req.instance().endpoint()` and
+`req.instance().managementUrl()` as before) and returns it.
 
-- Two-arg constructor (`credentials`, `resourceName`) — the standard form for
-  instance-pool drivers; both endpoints come from the registration, zero
-  duplication.
-- Four-arg constructor adds both endpoints — for instanceless drivers (no
-  registration to fall back on: **you must self-write the endpoint**, e.g.
-  demo's `demo://in-memory`) and drivers that derive endpoints beyond the
-  registration.
-- `channelPrefix` — only the direct-connect redis driver writes it back (the
-  channel prefix the consumer must concatenate); leave `null` otherwise.
-  The proxy-backed redis tiers (`redis-pinned` / `redis-ns`) also leave it
-  `null`: their channels are rewritten by the proxy, not prefixed by the
-  consumer, so there is nothing to hand back.
+- `connection` is a nullable field of this record only for the
+  fixture/testing shape (the harness in-memory driver) — a production driver
+  always returns its category's full connection. Demo (no network resource)
+  still carries a class: all base fields `null`.
+- Category-specific facts are fields on the connection subclasses — the
+  redis channel prefix, hatchet's management URL, chrome's relay path —
+  not separate write-back fields; there is nothing to hand back
+  separately.
 
 **Failure self-cleanup contract**: before throwing, tear down every
 half-built resource this call already created in the infrastructure. The
@@ -290,8 +314,9 @@ implements the method directly instead of delegating.
 
 ### `provision(SeedRequest, SeedPayload)` — deliver content
 
-Phase two, running as **the slot's own credentials** (`req.slotCredentials()` +
-`req.endpoint()`): create structures if the payload carries them (idempotent)
+Phase two, running as **the slot's own credentials** (`req.slotCredentials()`;
+the connection the credentials belong to rides on `req.connection()`): create
+structures if the payload carries them (idempotent)
 and load the seed. `payload == null` is a no-op (the translator decided there
 was nothing to do).
 
@@ -390,6 +415,8 @@ those values unless your category genuinely differs:
   instance — so an instanceless-shaped category must run in instance mode
   (demo's `kailash.plugin.demo.instance-mode=true`) with one declared anchor
   instance. Keep the declaration truthful: it documents the category's shape.
+  The driver still self-writes the slot's `connection` either way (for demo:
+  the all-null-fields subclass — the engine never parses instance addresses).
 - **`requiresAdminCredentials()`** — return `false` only if you accept
   unauthenticated instances (redis without a
   password, demo in instance-mode): declaring the instance without

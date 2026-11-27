@@ -8,6 +8,10 @@ import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.SystemException;
+import com.wxcount.common.jdbc.JdbcUrl;
+import com.wxcount.common.jdbc.JdbcUrlParseException;
+import com.wxcount.common.jdbc.JdbcUrlParser;
+import com.wxcount.kailash.plugin.mysql.MysqlConnection;
 import com.wxcount.kailash.plugin.mysql.MysqlIdentifierValidator;
 import com.wxcount.kailash.plugin.mysql.MysqlSeedPayload;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
@@ -18,7 +22,6 @@ import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.CredentialGroupRegistry;
 import com.wxcount.kailash.sdk.slot.CredentialGroupStore;
@@ -34,7 +37,47 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 @Slf4j
+
+@SuppressWarnings("PMD.CouplingBetweenObjects")
 final class MysqlSlotLifecycle {
+
+  record InstanceAddress(String host, Integer port) {
+
+    private static final String PREFIX = "jdbc:mysql://";
+
+    static InstanceAddress parse(String endpoint) {
+      if (endpoint == null || !endpoint.startsWith(PREFIX)) {
+        throw badEndpoint(endpoint, "must be the registered form jdbc:mysql://<host>[:<port>][/]");
+      }
+      JdbcUrl url;
+      try {
+        url = JdbcUrlParser.parse(endpoint);
+      } catch (JdbcUrlParseException e) {
+
+        throw new BadRequestException(
+            SlotErrorCode.SPEC_FIELD_INVALID,
+            "invalid mysql instance endpoint: " + e.getMessage(),
+            e);
+      }
+
+      if (url.query() != null) {
+        throw badEndpoint(endpoint, "registration form must not carry a query string");
+      }
+      if (url.user() != null || url.password() != null) {
+        throw badEndpoint(
+            endpoint,
+            "registration form must not carry userinfo (admin credentials travel in"
+                + " adminCredentials)");
+      }
+      return new InstanceAddress(url.host(), url.port());
+    }
+
+    private static BadRequestException badEndpoint(String endpoint, String detail) {
+      return new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "invalid mysql instance endpoint: " + detail + ": " + endpoint);
+    }
+  }
 
   static final String DATABASE_PREFIX = "kg-";
 
@@ -74,16 +117,18 @@ final class MysqlSlotLifecycle {
 
     if (Boolean.FALSE.equals(spec.precreateResource())) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "mysql driver does not support precreateResource=false (acquire always creates a database resource shell)");
     }
     String suffix = spec.suffix();
     boolean hasSuffix = suffix != null && !suffix.isEmpty();
     if (hasSuffix) {
 
-      MysqlIdentifierValidator.validateSuffix(suffix);
+      MysqlIdentifierValidator.validateSuffix(suffix, "suffix");
     }
     JdbcTemplate jdbc = connections.jdbcFor(connections.requireShellInstance(req));
+
+    InstanceAddress address = InstanceAddress.parse(req.instance().endpoint());
     CredentialGroupRegistry groups = groupsFor(req.instance());
 
     synchronized (lock) {
@@ -117,7 +162,7 @@ final class MysqlSlotLifecycle {
           if (spec.requestedCredentials() != null
               && userAccountExists(jdbc, spec.requestedCredentials().username())) {
             throw new BadRequestException(
-                KailashErrorCode.INVALID_ARGUMENT,
+                SlotErrorCode.SPEC_FIELD_INVALID,
                 "requestedCredentials.username already exists on the instance (foreign or"
                     + " infrastructure account): "
                     + spec.requestedCredentials().username());
@@ -160,8 +205,13 @@ final class MysqlSlotLifecycle {
           req.instance().name(),
           membership.username(),
           database);
+
+      MysqlConnection connection =
+          new MysqlConnection("mysql", address.host(), address.port(), database);
       return new AcquireResult(
-          new SlotCredentials(membership.username(), membership.password(), null), database);
+          new SlotCredentials(membership.username(), membership.password(), null),
+          database,
+          connection);
     }
   }
 
@@ -182,7 +232,8 @@ final class MysqlSlotLifecycle {
     if (sqls.isEmpty()) {
       return;
     }
-    String database = MysqlIdentifierValidator.validateIdentifier(req.resourceName());
+    String database =
+        MysqlIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
     try (java.sql.Connection conn = seedConnections.connect(req);
         java.sql.Statement stmt = conn.createStatement()) {
 
@@ -221,7 +272,8 @@ final class MysqlSlotLifecycle {
 
   @SuppressWarnings("PMD.AvoidSynchronizedStatement")
   public void deprovision(ShellRequest req) {
-    String database = MysqlIdentifierValidator.validateIdentifier(req.resourceName());
+    String database =
+        MysqlIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
     String username = requireSlotUsername(req);
     JdbcTemplate jdbc = connections.jdbcFor(connections.requireShellInstance(req));
     CredentialGroupRegistry groups = groupsFor(req.instance());
@@ -320,7 +372,7 @@ final class MysqlSlotLifecycle {
       }
 
       try {
-        MysqlIdentifierValidator.validateIdentifier(name);
+        MysqlIdentifierValidator.validateIdentifier(name, "database");
       } catch (BadRequestException e) {
         log.warn(
             "[mysql-driver] sweep skipped invalid-identifier database: slotId={}, database={}, detail={}",
@@ -366,7 +418,7 @@ final class MysqlSlotLifecycle {
               + slot.slotId()
               + " (possibly already released by deprovision or initial acquire failed, please retry).");
     }
-    String resolved = MysqlIdentifierValidator.validateIdentifier(resourceName);
+    String resolved = MysqlIdentifierValidator.validateIdentifier(resourceName, "resourceName");
     slotToDatabase.put(slot.slotId(), resolved);
     return resolved;
   }

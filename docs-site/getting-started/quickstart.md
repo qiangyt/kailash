@@ -109,17 +109,23 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "redis",
   "resourceName": "3",
-  "endpoint": "redis://<your-host>:16379",
+  "connection": {
+    "category": "redis", "scheme": "redis",
+    "host": "<your-host>", "port": 16379, "db": 3
+  },
+  "urls": {
+    "redis": "redis://<your-host>:16379/3",
+    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3"
+  },
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
   "status": "ALLOCATED",
   "expiresAt": "2027-01-01T12:05:00Z"
 }
 ```
 
-- `endpoint` + `credentials` are your connection parameters. A Redis slot is one
-  logical database on a shared instance plus a per-slot ACL (Access Control
-  List) user;
-  `resourceName` carries the database index (`0`-`15`).
+- `connection` carries the Redis host/port and the slot's database index;
+  `urls.redis` is the ready-made connection string and `credentials` holds the
+  per-slot ACL (Access Control List) user.
 - `expiresAt` is the hard deadline: acquire time plus `timeoutSeconds`. When it
   passes, the slot is reclaimed automatically.
 - `timeoutSeconds` is **required** — omitting it is a 400. The cap is the
@@ -127,8 +133,8 @@ Response `200` (values abbreviated):
 
 ## 5. Use it
 
-`redis-cli` takes a URI built from `endpoint`, `credentials` and the database
-index from `resourceName`:
+`redis-cli` takes the `urls.redisAuth` connection string (credentials included)
+from the acquire response:
 
 ```bash
 redis-cli -u redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3 ping
@@ -139,11 +145,11 @@ redis-cli -u redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:1637
 
 ```bash
 curl -sS -u root:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
-`forceDrop=true` (the default) destroys the underlying resource together with
-the slot. The TTL is only the safety net for crashed callers — releasing
+Releasing destroys the underlying resource together with the slot. The TTL is
+only the safety net for crashed callers — releasing
 explicitly as soon as you are done is the expected hygiene.
 
 ## What's next

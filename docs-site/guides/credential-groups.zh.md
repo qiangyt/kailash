@@ -39,7 +39,7 @@ JSON
 ```
 
 两个响应的 `credentials.username` 都是 `"it-suite"`，密码都是组密码——一套登录，两个
-资源。让应用用这一对凭证连每个 slot 的 `endpoint`——PostgreSQL slot 的 URL 已把
+资源。让应用用这一对凭证连每个 slot 的 `urls`——PostgreSQL slot 的 URL 已把
 `search_path` 钉在它自己的 schema 上，MinIO slot 则限定在自己的 bucket 里，共用的
 一套登录仍让每条连接落在自己 slot 的数据上。
 
@@ -62,7 +62,7 @@ JSON
 
 ## 清理 { #cleaning-up }
 
-照常逐个 release slot（`DELETE /api/slots/{slotId}?forceDrop=true`，或 client 夹具
+照常逐个 release slot（`DELETE /api/slots/{slotId}`，或 client 夹具
 的 teardown）——计数归零后组的拆除是自动的。没有任何组层面要手工删的东西。
 
 ## 接下来 { #whats-next }

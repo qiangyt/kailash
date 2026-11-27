@@ -34,6 +34,10 @@ import org.springframework.context.annotation.FilterType;
 
       @ComponentScan.Filter(
           type = FilterType.REGEX,
+          pattern = "com\\.wxcount\\.kailash\\.cdprelayit\\..*"),
+
+      @ComponentScan.Filter(
+          type = FilterType.REGEX,
           pattern = "com\\.wxcount\\.kailash\\.plugin\\..*"),
 
       @ComponentScan.Filter(type = FilterType.REGEX, pattern = "com\\.wxcount\\.kailash\\.app\\..*")

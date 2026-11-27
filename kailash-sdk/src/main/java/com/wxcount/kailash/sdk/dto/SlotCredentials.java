@@ -5,7 +5,7 @@
 package com.wxcount.kailash.sdk.dto;
 
 import com.wxcount.common.exception.BadRequestException;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 
 /**
  * slot connection credentials (a first-class contract field, carried per slot).
@@ -36,7 +36,7 @@ public record SlotCredentials(String username, String password, String token) {
     boolean hasToken = token != null;
     if (hasUserPass == hasToken) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "credentials must contain exactly one group: username+password or token");
     }
   }

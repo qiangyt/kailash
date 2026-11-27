@@ -34,16 +34,19 @@ tags: [category]
 
 - seed 连接先执行 `USE <你的库>`——不带库名限定的表名永远落在本 slot 的库里，不会污染别人的库。
 - 语句以 **slot user** 执行（最小权限：本库 `ALL`、库外零权限）。admin 级语句（`CREATE USER`、`GRANT`、跨库写）会以权限错误失败。
-- 每条语句**独立提交**——MySQL 里 DDL 隐式提交，且语句是任意 SQL，不会包成一个事务。某条失败时，前面已成功的留在原地，slot 标 `FAILED`；用 `release?forceDrop=true` 清理。
+- 每条语句**独立提交**——MySQL 里 DDL 隐式提交，且语句是任意 SQL，不会包成一个事务。某条失败时，前面已成功的留在原地，slot 标 `FAILED`；用 `release` 清理。
 
 ## 凭证与连接
 
 acquire 响应里有：
 
 - `resourceName`——实际建好的库名，如 `kg-a1b2c3d4-demo`。
-- `endpoint`——库落在的那台实例的 JDBC URL，如 `jdbc:mysql://<your-host>:13306/`。URL **不带库名段**——连接时把 `resourceName` 拼上去。
+- `connection`——结构化连接字段：`scheme`/`host`/`port` + `database`（你的库）。客户端用不了现成 URL 时从这里取字段。
+- `urls`——拿来即用的连接串，每次响应现算，每条都已落在你的库上。无密键不含凭证：`jdbc`、`mysql`、`sqlalchemyPymysql`、`sqlalchemyMysqldb`、`sqlalchemyMysqlconnector`；带密键 `jdbcAuth`/`mysqlAuth` 把凭证放在 URL userinfo 里（MySQL Connector/J 支持从 JDBC userinfo 读凭证——与 PG 的 query 形态不同）。
 - `credentials`——slot user 的 `username` + `password`（独立 slot 是 `ku_<8hex>`，组内 slot 是你的组 username）。绝不是实例管理员账号。
 - `status`、`expiresAt`——常规的 slot 账目字段。
+
+一个客户端坑：Go 的 `database/sql` MySQL 驱动不认 `mysql://` URL——用 `connection.host`/`port`/`database` 自己拼 DSN。
 
 ## 最小例子
 
@@ -67,7 +70,19 @@ JSON
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "mysql",
   "resourceName": "kg-a1b2c3d4-demo",
-  "endpoint": "jdbc:mysql://<your-host>:13306/",
+  "connection": {
+    "category": "mysql", "scheme": "mysql",
+    "host": "<your-host>", "port": 13306, "database": "kg-a1b2c3d4-demo"
+  },
+  "urls": {
+    "jdbc": "jdbc:mysql://<your-host>:13306/kg-a1b2c3d4-demo",
+    "jdbcAuth": "jdbc:mysql://ku_a1b2c3d4:<password>@<your-host>:13306/kg-a1b2c3d4-demo",
+    "mysql": "mysql://<your-host>:13306/kg-a1b2c3d4-demo",
+    "mysqlAuth": "mysql://ku_a1b2c3d4:<password>@<your-host>:13306/kg-a1b2c3d4-demo",
+    "sqlalchemyPymysql": "mysql+pymysql://<your-host>:13306/kg-a1b2c3d4-demo",
+    "sqlalchemyMysqldb": "mysql+mysqldb://<your-host>:13306/kg-a1b2c3d4-demo",
+    "sqlalchemyMysqlconnector": "mysql+mysqlconnector://<your-host>:13306/kg-a1b2c3d4-demo"
+  },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -85,7 +100,7 @@ mysql -h <your-host> -P 13306 -u ku_a1b2c3d4 -p'<password>' \
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 注意事项 { #notes }

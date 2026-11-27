@@ -61,7 +61,7 @@ class RabbitmqSlotDriverSpiExplicitTest {
           "slot-1",
           "kg-abcdef01-x",
           new SlotCredentials("u", "p", null),
-          "amqp://ut:5672",
+          new RabbitmqConnection("amqp", "ut", 5672, "kg-abcdef01-x", null),
           INSTANCE_HANDLE);
 
   private static RabbitmqSlotDriver newDriver() {

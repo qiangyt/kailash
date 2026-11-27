@@ -111,6 +111,17 @@ class PgProbeTest {
 
   private Slot newSlot(String id, String resourceName) {
     return new Slot(
-        id, "postgresql", resourceName, null, null, SlotStatus.PROVISIONED, null, null, null);
+        id,
+        "postgresql",
+        resourceName,
+        null,
+        null,
+        null,
+        SlotStatus.PROVISIONED,
+        null,
+        null,
+        null,
+        null,
+        null);
   }
 }

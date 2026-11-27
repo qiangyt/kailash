@@ -9,12 +9,14 @@ import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
+import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.observability.KailashMetrics;
 import com.wxcount.kailash.engine.placement.service.ProviderSnapshotGuard;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
+import com.wxcount.kailash.engine.slot.EngineTestConnection;
 import com.wxcount.kailash.engine.slot.EngineTestSeedPayload;
 import com.wxcount.kailash.engine.slot.EngineTestSeedSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
@@ -121,6 +123,7 @@ class SlotFacadeTransitionTest {
             absentRelayProvider(),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             slot -> driver);
     AtomicReference<SlotFacade> self = new AtomicReference<>();
     facade =
@@ -192,7 +195,11 @@ class SlotFacadeTransitionTest {
     spec.setTimeoutSeconds(600);
     when(driver.acquire(any(ShellRequest.class)))
         .thenAnswer(
-            inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
+            inv ->
+                new AcquireResult(
+                    null,
+                    inv.getArgument(0, ShellRequest.class).resourceName(),
+                    new EngineTestConnection()));
 
     Slot slot = facade.acquire(new AcquireRequest(spec));
 
@@ -209,7 +216,11 @@ class SlotFacadeTransitionTest {
     spec.setTimeoutSeconds(600);
     when(driver.acquire(any(ShellRequest.class)))
         .thenAnswer(
-            inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
+            inv ->
+                new AcquireResult(
+                    null,
+                    inv.getArgument(0, ShellRequest.class).resourceName(),
+                    new EngineTestConnection()));
 
     Slot slot = facade.acquire(new AcquireRequest(spec));
 
@@ -265,18 +276,18 @@ class SlotFacadeTransitionTest {
   }
 
   @Test
-  @DisplayName(
-      "releaseInternal: both forceDrop=false and true dispatch into orchestration and delete rows")
-  void releaseInternal_bothForceDropPaths() {
+  @DisplayName("releaseInternal: dispatches into orchestration and deletes rows")
+  void releaseInternal_dispatchesIntoOrchestration() {
     seedSlot("rel-f6a", SlotStatus.ALLOCATED, null);
     seedSlot("rel-f6b", SlotStatus.PROVISIONED, null);
 
-    facade.releaseInternal("rel-f6a", false, TriggerSource.SWEEPER);
-    facade.releaseInternal("rel-f6b", true, TriggerSource.SWEEPER);
+    facade.releaseInternal("rel-f6a", TriggerSource.SWEEPER);
+    facade.releaseInternal("rel-f6b", TriggerSource.SWEEPER);
 
     assertThat(slotStore.findById("rel-f6a")).isEmpty();
     assertThat(slotStore.findById("rel-f6b")).isEmpty();
 
+    verify(driver, times(1)).deprovision(argThat(s -> s != null && "rel-f6a".equals(s.slotId())));
     verify(driver, times(1)).deprovision(argThat(s -> s != null && "rel-f6b".equals(s.slotId())));
   }
 

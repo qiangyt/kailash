@@ -18,11 +18,17 @@ slot 生命周期写操作与列表。acquire 请求体是 `AcquireRequest`：`s
 | --- | --- | --- | --- |
 | `POST` | `/api/slots` | any user | acquire 一个 slot；body 携带 spec（及可选 `snapshotId`/`whenFull`/`clientId`）。调用方成为 slot 的 owner。 |
 | `GET` | `/api/slots` | any user | slot 分页列表，只可见自己的（ROOT 全见）。过滤：`category`、`status`、`ownerUsername`、`callerApp`、`callerRun`（逗号分隔多值、组内 OR）、`q`（大小写不敏感 contains）、`page`（0 起）、`size`（缺省 20、上限 100——越界 400）、`sort`（缺省 `createdAt,desc`，字段过白名单）。 |
-| `DELETE` | `/api/slots/{slotId}?forceDrop=` | owner 或 ROOT | release。`forceDrop` 缺省 `true`，连同底层资源一起 deprovision；`false` 只删行——**但** `redis-pinned`/`redis-ns` 不支持 `false`，报 `400 SLOT-1024`（什么都不改；每次有效释放都是完整清理）。 |
+| `DELETE` | `/api/slots/{slotId}` | owner 或 ROOT | release。连底层资源一起 deprovision 并删行。没有「只删行」的路径——每次释放都是完整清理。 |
 | `POST` | `/api/slots/{slotId}/provision` | owner 或 ROOT | 灌请求体里的 seed，把 slot 推到 `PROVISIONED`。 |
 | `POST` | `/api/slots/{slotId}/snapshot` | owner 或 ROOT | 给 slot 数据打快照；返回新建的快照对象。body 可选：`autoDeleteOnRelease`（缺省 `true`——快照随 slot release 自动删除，显式 release 与 slot TTL sweeper 回收都生效；传 `false` 保留为长期模板）。 |
 
-每个 slot 响应（acquire 响应、单查与列表行）还带三个只读放置字段：`tenantId`（归属租户；ROOT 平台级 acquire 与存量行为 `null`）、`site`（slot 落在的实例站点；PROVIDER 池交付为 `null`）、`provider`（`true` = 该 slot 由共享 PROVIDER 池交付——你在用兜底容量，自己可感知）。内嵌的 `instance` 描述也带归属字段。见[实例池与放置](concepts/instances-placement.zh.md)。
+每个 slot 响应（acquire 响应与每条列表行）都在常规账目字段之外携带连接信息：
+
+- `connection`——结构化连接事实，多态对象，以自身的 `category` 字段为鉴别键（每个 category 一种形态：PostgreSQL 加 `database`/`searchPath`，mysql 加 `database`，rabbitmq 加 `vhost`/`managementUrl`，redis 加 `db`/`channelPrefix`，hatchet 带 `managementUrl` 且地址无 scheme，chrome 带 `path`……）。你的客户端用不了现成 URL 时从这里取字段——不要去解析 URL 字符串。
+- `urls`——拿来即用的连接串，每次响应由 `connection` + `credentials` 现算（不落库）。无密键不含凭证；同名键加 `Auth` 后缀即带密键（如 PostgreSQL 的 `jdbc`/`jdbcAuth`、redis 的 `redis`/`redisAuth`），形态按客户端协议定（userinfo 或 query）。键集由各 category 自有——逐键表格在各 [category 页](categories/postgresql.zh.md)。
+- `credentials`——slot 自己的账号，绝不是实例管理员。
+
+同样的响应还带三个只读放置字段：`tenantId`（归属租户；ROOT 平台级 acquire 与存量行为 `null`）、`site`（slot 落在的实例站点；PROVIDER 池交付为 `null`）、`provider`（`true` = 该 slot 由共享 PROVIDER 池交付——你在用兜底容量，自己可感知）。内嵌的 `instance` 描述也带归属字段。见[实例池与放置](concepts/instances-placement.zh.md)。
 
 所有 category 共享的 spec 字段——`timeoutSeconds`（必填）、`callerApp`、`callerRun`（都必填），加可选的 `requestedCredentials` / `precreateResource` / `version`——见 [spec 与凭证](concepts/specs-credentials.zh.md)；各 category 专属字段见 [Categories 章](categories/postgresql.zh.md)。
 
@@ -44,7 +50,7 @@ slot 生命周期写操作与列表。acquire 请求体是 `AcquireRequest`：`s
 | Method | Path | 谁能调 | 说明 |
 | --- | --- | --- | --- |
 | `GET` | `/api/snapshots` | any user | 快照分页列表，只可见自己的。过滤：`slotId`（精确）、`q`、`page`/`size`/`sort` 同上。 |
-| `POST` | `/api/snapshots/{snapshotId}/restore` | owner 或 ROOT | 把快照的**源 slot** 回滚到快照时的数据（slot 级检查点）。该 slot 必须还存在。要从快照**生成新 slot**，不要用这个——acquire 时带 `snapshotId`（见[快照概念页](concepts/snapshots.zh.md)）。派发为两条按序指令（先 admin 步、后 slot 步），各带独立 1800 秒缺省预算——两条指令的标称等待预算合计 3600 秒，实际接近单步（详见[快照概念页](concepts/snapshots.zh.md)的超时预算节）。 |
+| `POST` | `/api/snapshots/{snapshotId}/restore` | owner 或 ROOT | 把快照的**源 slot** 回滚到快照时的数据（slot 级检查点）。数据级回滚：快照之后新建的表/对象保留；快照内被 ALTER 过的表会因列不匹配而失败。该 slot 必须还存在。要从快照**生成新 slot**，不要用这个——acquire 时带 `snapshotId`（见[快照概念页](concepts/snapshots.zh.md)）。派发为两条按序指令（先 admin 步、后 slot 步），各带独立 1800 秒缺省预算——两条指令的标称等待预算合计 3600 秒，实际接近单步（详见[快照概念页](concepts/snapshots.zh.md)的超时预算节）。 |
 | `DELETE` | `/api/snapshots/{snapshotId}` | owner 或 ROOT | 删快照（连同 payload）。 |
 
 ## 资源类型 { #categories }
@@ -150,7 +156,7 @@ code 是稳定的 `PREFIX-NNNN` 标识；每个 code 的 HTTP 状态固定。`40
 
 | Code | HTTP | 含义 |
 | --- | --- | --- |
-| `SLOT-1001` | 404 | slot 不存在（或不属于你——防枚举）。 |
+| `SLOT-1001` | 404 | slot 不存在（或不属于你——防枚举）；审计仍留有 sweeper 的 RELEASE 行时，message 带回收事实——仅当回收时 slot 已过 expiresAt 才带 TTL 到期归因（锚定审计）。 |
 | `SLOT-1002` | 409 | slot 状态不满足操作前置。**不会**自愈（如对已 `PROVISIONED` 的 slot 再 provision、disable 仍有活跃 slot 的 category）。 |
 | `SLOT-1003` | 400 | 未知 category——spec 的 `category` 在 classpath 上没有 spec 报到（拼错，或插件的 sdk jar 没挂载）。 |
 | `SLOT-1004` | 500 | provision 失败（driver 建资源时异常）。 |
@@ -173,7 +179,6 @@ code 是稳定的 `PREFIX-NNNN` 标识；每个 code 的 HTTP 状态固定。`40
 | `SLOT-1021` | 409 | 快照归属侧无可用实例——acquire-with-snapshot 宁拒不换台（不跨归属侧重放）。 |
 | `SLOT-1022` | 409 | 放置冲突——放置流水线拒绝（租户站点耗尽且 PROVIDER 兜底禁用 / 凭证组绑定实例不可用 / PROVIDER 配额耗尽 / PROVIDER 快照 × 兜底禁用）。响应体 `message` 是逐字诊断文案（实例名、租户、配额数字），**不是 i18n 摘要**：客户端按 `messageKey` + `message` 组合消费——`messageKey` 稳定可做本地化复刻，`message` 给出具体原因。 |
 | `SLOT-1023` | 501 | 该资源类别不支持日志探测（如 chrome——浏览器 context 没有日志语义；driver 的设计性不支持回答，与 SLOT-1020 同款转译）。 |
-| `SLOT-1024` | 400 | 该资源类别不支持 `forceDrop=false` 的 release（redis-pinned / redis-ns）：只删行会留下无主数据。带 `forceDrop=true` 重新 release 即可；失败的那次尝试零改动。 |
 
 **认证（`AUTH-…`）**
 

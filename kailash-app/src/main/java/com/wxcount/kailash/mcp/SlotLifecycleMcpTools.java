@@ -50,7 +50,12 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
   @Override
   public List<SyncToolSpecification> tools() {
     return List.of(
-        acquireSlot(), releaseSlot(), provisionSlot(), snapshotSlot(), restoreSnapshot());
+        acquireSlot(),
+        releaseSlot(),
+        provisionSlot(),
+        snapshotSlot(),
+        restoreSnapshot(),
+        deleteSnapshot());
   }
 
   @SuppressWarnings("PMD.UseConcurrentHashMap")
@@ -95,10 +100,13 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
         McpSchema.Tool.builder(
                 "acquire_slot", McpToolSupport.schema(props, List.of("category", "timeoutSeconds")))
             .description(
-                "Acquire a test resource (one isolated slot). Returns endpoint + credentials + resourceName, "
-                    + "ready to use. Size timeoutSeconds to the actual need and always release_slot when"
-                    + " done. Optional snapshotId stamps the new slot from a template snapshot (it lands"
-                    + " PROVISIONED with the snapshot's contents).")
+                "Acquire a test resource (one isolated slot). Returns connection (structured "
+                    + "fields, shape depends on category) + urls (ready-made connection strings "
+                    + "per client - pick the key matching your client; Auth-suffixed keys carry "
+                    + "the credentials, plain keys do not) + credentials + resourceName, ready "
+                    + "to use. Size timeoutSeconds to the actual need and always release_slot "
+                    + "when done. Optional snapshotId stamps the new slot from a template "
+                    + "snapshot (it lands PROVISIONED with the snapshot's contents).")
             .build();
     return SyncToolSpecification.builder()
         .tool(tool)
@@ -169,21 +177,13 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
   private SyncToolSpecification releaseSlot() {
     Map<String, Object> props = new HashMap<>();
     props.put("slotId", McpToolSupport.str("Slot ID"));
-    props.put(
-        "forceDrop",
-        McpToolSupport.bool(
-            "true (default) = force drop (deprovisions the underlying resource too); "
-                + "false = single-transaction row delete without driver IO; "
-                + "note: redis-pinned / redis-ns slots reject false with 400 "
-                + "kailash.slot.force_drop_required (their route/ACL/prefix data would become "
-                + "orphaned) — always use the default for those categories"));
     McpSchema.Tool tool =
         McpSchema.Tool.builder("release_slot", McpToolSupport.schema(props, List.of("slotId")))
             .description(
                 "Release a slot (you can only release your own; ROOT is unrestricted). "
-                    + "The primary tool for cleaning up leftover slots. forceDrop=false is "
-                    + "rejected (400 kailash.slot.force_drop_required) for redis-pinned / "
-                    + "redis-ns slots.")
+                    + "The primary tool for cleaning up leftover slots. Release always drops the "
+                    + "underlying resource; snapshot first with autoDeleteOnRelease=false if you "
+                    + "need to keep the data.")
             .build();
     return SyncToolSpecification.builder()
         .tool(tool)
@@ -193,10 +193,7 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
                     context,
                     () -> {
                       Map<String, Object> args = request.arguments();
-
-                      Object force = args.get("forceDrop");
-                      boolean forceDrop = !(force instanceof Boolean b) || b;
-                      slotApi.release((String) args.get("slotId"), forceDrop);
+                      slotApi.release((String) args.get("slotId"));
                       return McpToolSupport.ok(mapper, Map.of("released", args.get("slotId")));
                     }))
         .build();
@@ -296,7 +293,14 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
             .description(
                 "Restore the snapshot's SOURCE slot back to the snapshot's data (slot-level"
                     + " checkpoint/undo). This cannot target a different slot — to create a NEW"
-                    + " slot from a snapshot template, use acquire_slot with snapshotId instead.")
+                    + " slot from a snapshot template, use acquire_slot with snapshotId instead."
+                    + " Data-level rollback, not a clean reset: it reloads each snapshotted"
+                    + " table's rows and resets sequences, never executes CREATE/DROP TABLE"
+                    + " DDL — tables/objects created after the snapshot are kept, and a"
+                    + " snapshotted table whose columns were ALTERed afterwards fails the"
+                    + " restore (column mismatch). (A foreign-key cycle batch with"
+                    + " non-deferrable constraints temporarily drops and re-adds those"
+                    + " constraints.) Release + re-acquire if you need a clean slate.")
             .build();
     return SyncToolSpecification.builder()
         .tool(tool)
@@ -308,6 +312,36 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
                       String snapshotId = (String) request.arguments().get("snapshotId");
                       snapshotApi.restore(snapshotId);
                       return McpToolSupport.ok(mapper, Map.of("restored", snapshotId));
+                    }))
+        .build();
+  }
+
+  private SyncToolSpecification deleteSnapshot() {
+    McpSchema.Tool tool =
+        McpSchema.Tool.builder(
+                "delete_snapshot",
+                McpToolSupport.schema(
+                    Map.of(
+                        "snapshotId",
+                        McpToolSupport.str(
+                            "Snapshot ID (returned by snapshot_slot or list_snapshots)")),
+                    List.of("snapshotId")))
+            .description(
+                "Delete a snapshot: its row and payload files (you can only delete your own;"
+                    + " ROOT is unrestricted). For a template snapshot"
+                    + " (autoDeleteOnRelease=false) this is the only reclaim path — snapshots"
+                    + " have no TTL and are never evicted automatically.")
+            .build();
+    return SyncToolSpecification.builder()
+        .tool(tool)
+        .callHandler(
+            (context, request) ->
+                McpToolSupport.invoke(
+                    context,
+                    () -> {
+                      String snapshotId = (String) request.arguments().get("snapshotId");
+                      snapshotApi.deleteSnapshot(snapshotId);
+                      return McpToolSupport.ok(mapper, Map.of("deleted", snapshotId));
                     }))
         .build();
   }

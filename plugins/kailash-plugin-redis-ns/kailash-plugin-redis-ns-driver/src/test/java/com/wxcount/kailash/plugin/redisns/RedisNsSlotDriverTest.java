@@ -216,9 +216,11 @@ class RedisNsSlotDriverTest {
     assertThat(out.credentials().username()).isEqualTo("slot-s-acq-1");
     assertThat(out.credentials().password()).isEqualTo(UT_ACL_GEN_PASS);
     assertThat(out.resourceName()).isEqualTo("s-acq-1");
-    assertThat(out.channelPrefix()).isNull();
-    assertThat(out.endpoint()).isNull();
-    assertThat(out.managementUrl()).isNull();
+    assertThat(out.connection()).isInstanceOf(RedisNsConnection.class);
+    RedisNsConnection connection = (RedisNsConnection) out.connection();
+    assertThat(connection.scheme()).isEqualTo("redis");
+    assertThat(connection.host()).isEqualTo("ut-proxy");
+    assertThat(connection.port()).isEqualTo(16401);
 
     InOrder order = inOrder(jedis, adminClient, proxyJedis);
     order.verify(jedis).scan(eq(ScanParams.SCAN_POINTER_START), any(ScanParams.class));
@@ -578,7 +580,7 @@ class RedisNsSlotDriverTest {
             slot.slotId(),
             slot.slotId(),
             slot.credentials(),
-            "redis://127.0.0.1:1",
+            new RedisNsConnection("redis", "127.0.0.1", 1),
             instanceHandle);
 
     assertThatThrownBy(
@@ -608,6 +610,21 @@ class RedisNsSlotDriverTest {
     order.verify(jedis).scan(eq(ScanParams.SCAN_POINTER_START), scanParams.capture());
     assertThat(scanParams.getValue().match()).isEqualTo("1|s-dep|*");
     order.verify(jedis).del(new String[] {"1|s-dep|k1", "1|s-dep|k2"});
+  }
+
+  @Test
+  void deprovision_malformedRegisteredEndpoint_throwsBadRequest() {
+    Slot slot = newSlot("s-dep-bad-ep");
+    InstanceHandle badScheme =
+        new InstanceHandle(
+            INSTANCE_NAME, "redis-ns", "8", "ftp://ut-proxy:16401", null, null, null);
+
+    assertThatThrownBy(() -> driver.deprovision(shell(slot, null, badScheme)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("invalid redis-ns instance endpoint")
+        .extracting("errorCode")
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
+    verify(adminClient, never()).deleteRoute(anyString());
   }
 
   @Test
@@ -1001,12 +1018,14 @@ class RedisNsSlotDriverTest {
             slot.slotId(),
             slot.category(),
             slot.resourceName(),
-            "redis://127.0.0.1:1",
+            new RedisNsConnection("redis", "127.0.0.1", 1),
+            null,
             slot.credentials(),
             slot.status(),
-            slot.managementUrl(),
-            slot.channelPrefix(),
             slot.expiresAt(),
+            null,
+            null,
+            null,
             slot.instance());
 
     ProbeResult.HealthProbe result = driver.probeHealth(unreachable);
@@ -1030,7 +1049,7 @@ class RedisNsSlotDriverTest {
 
     assertThatThrownBy(() -> driver.probeHealth(withEndpoint(slot, null)))
         .isInstanceOf(InternalErrorException.class)
-        .hasMessageContaining("no endpoint");
+        .hasMessageContaining("no connection (proxy address missing)");
   }
 
   @Test
@@ -1086,9 +1105,12 @@ class RedisNsSlotDriverTest {
             "s-noinst",
             "redis-ns",
             "s-noinst",
-            PROXY_ENDPOINT,
+            new RedisNsConnection("redis", "ut-proxy", 16401),
+            null,
             new SlotCredentials("slot-s-noinst", "ut-slot-pass", null),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             null);
@@ -1475,9 +1497,12 @@ class RedisNsSlotDriverTest {
               "s-del-fail",
               "redis-ns",
               "s-del-fail",
-              "redis://127.0.0.1:" + stub.port(),
+              new RedisNsConnection("redis", "127.0.0.1", stub.port()),
+              null,
               new SlotCredentials("slot-s-del-fail", "pw", null),
               SlotStatus.PROVISIONED,
+              null,
+              null,
               null,
               null,
               instance);
@@ -1619,9 +1644,12 @@ class RedisNsSlotDriverTest {
         slotId,
         "redis-ns",
         slotId,
-        PROXY_ENDPOINT,
+        new RedisNsConnection("redis", "ut-proxy", 16401),
+        null,
         new SlotCredentials("slot-" + slotId, "ut-slot-pass", null),
         SlotStatus.PROVISIONED,
+        null,
+        null,
         null,
         null,
         instance);
@@ -1632,26 +1660,37 @@ class RedisNsSlotDriverTest {
         base.slotId(),
         base.category(),
         base.resourceName(),
-        base.endpoint(),
+        base.connection(),
+        null,
         credentials,
         base.status(),
-        base.managementUrl(),
-        base.channelPrefix(),
         base.expiresAt(),
+        null,
+        null,
+        null,
         base.instance());
   }
 
   private Slot withEndpoint(Slot base, String endpoint) {
+    RedisNsConnection connection;
+    if (endpoint == null) {
+      connection = null;
+    } else {
+      java.net.URI uri = java.net.URI.create(endpoint);
+      connection = new RedisNsConnection("redis", uri.getHost(), uri.getPort());
+    }
     return new Slot(
         base.slotId(),
         base.category(),
         base.resourceName(),
-        endpoint,
+        connection,
+        null,
         base.credentials(),
         base.status(),
-        base.managementUrl(),
-        base.channelPrefix(),
         base.expiresAt(),
+        null,
+        null,
+        null,
         base.instance());
   }
 
@@ -1683,7 +1722,11 @@ class RedisNsSlotDriverTest {
 
   private SeedRequest seedReq(Slot slot) {
     return new SeedRequest(
-        slot.slotId(), slot.slotId(), slot.credentials(), PROXY_ENDPOINT, instanceHandle);
+        slot.slotId(),
+        slot.slotId(),
+        slot.credentials(),
+        new RedisNsConnection("redis", "ut-proxy", 16401),
+        instanceHandle);
   }
 
   private void saveSnapshot(String ref, Map<String, byte[]> dumps) {

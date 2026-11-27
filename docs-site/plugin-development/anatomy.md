@@ -113,7 +113,7 @@ Follow the first-party layout so readers can navigate any plugin the same way:
 ## Reference implementations
 
 - **`kailash-plugin-demo`** — minimal template: in-memory state machine, zero
-  containers, endpoint self-written. The driver keeps an instanceless shape
+  containers, connection self-written. The driver keeps an instanceless shape
   behind its `kailash.plugin.demo.instance-mode` switch (default off), but
   under the agent-only topology the engine always places acquires on a
   registered instance — deployments run it in instance mode and declare one

@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.mysql.driver;
 
+import com.wxcount.kailash.plugin.mysql.MysqlConnection;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
@@ -51,8 +52,9 @@ public class MysqlSlotDriver implements SlotDriver {
 
   private static java.sql.Connection driverManagerSeedConnection(SeedRequest req)
       throws java.sql.SQLException {
+    MysqlConnection connection = (MysqlConnection) req.connection();
     return java.sql.DriverManager.getConnection(
-        req.endpoint(), req.slotCredentials().username(), req.slotCredentials().password());
+        connection.deriveUrls(req.slotCredentials()).get("jdbcAuth"));
   }
 
   public MysqlSlotDriver(

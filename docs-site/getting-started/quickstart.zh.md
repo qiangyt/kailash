@@ -83,20 +83,27 @@ curl -sS -u root:<password> -X POST http://<your-host>:18080/api/slots \
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "redis",
   "resourceName": "3",
-  "endpoint": "redis://<your-host>:16379",
+  "connection": {
+    "category": "redis", "scheme": "redis",
+    "host": "<your-host>", "port": 16379, "db": 3
+  },
+  "urls": {
+    "redis": "redis://<your-host>:16379/3",
+    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3"
+  },
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
   "status": "ALLOCATED",
   "expiresAt": "2027-01-01T12:05:00Z"
 }
 ```
 
-- `endpoint` + `credentials` 就是连接参数。一个 Redis slot = 共享实例上的一个逻辑库 + 一个 slot 专属 ACL（访问控制列表）用户；`resourceName` 里是库序号（`0`-`15`）。
+- `connection` 携带 Redis 的 host/port 和本 slot 的库序号；`urls.redis` 是现成的连接串，`credentials` 是 slot 专属的 ACL（访问控制列表）用户。
 - `expiresAt` 是死期：acquire 受理时刻 + `timeoutSeconds`。到期后 slot 被自动回收。
 - `timeoutSeconds` **必填**——不传直接 400。上限是服务端 `kailash.slot.max-timeout`（默认 1h）。
 
 ## 5. 用一下
 
-把 `endpoint`、`credentials` 和 `resourceName` 里的库序号拼成 URI 喂给 `redis-cli`：
+把 acquire 响应里的 `urls.redisAuth` 连接串（已含凭证）喂给 `redis-cli`：
 
 ```bash
 redis-cli -u redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3 ping
@@ -107,10 +114,10 @@ redis-cli -u redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:1637
 
 ```bash
 curl -sS -u root:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
-`forceDrop=true`（默认值）会把底层资源连同 slot 一起销毁。TTL 只是兜底——给进程崩溃的调用方留的回收网；用完主动 release 才是本分。
+release 会把底层资源连同 slot 一起销毁。TTL 只是兜底——给进程崩溃的调用方留的回收网；用完主动 release 才是本分。
 
 ## 接下来
 

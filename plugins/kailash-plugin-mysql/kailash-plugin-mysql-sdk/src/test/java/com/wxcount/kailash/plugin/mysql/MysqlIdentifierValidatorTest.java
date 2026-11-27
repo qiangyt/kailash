@@ -5,7 +5,7 @@
 package com.wxcount.kailash.plugin.mysql;
 
 import com.wxcount.common.exception.BadRequestException;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,145 +16,162 @@ class MysqlIdentifierValidatorTest {
 
   @Test
   void validateSuffix_typicalSuffix_passes() {
-    assertThatCode(() -> MysqlIdentifierValidator.validateSuffix("it_shared"))
+    assertThatCode(() -> MysqlIdentifierValidator.validateSuffix("it_shared", "databaseName"))
         .doesNotThrowAnyException();
   }
 
   @Test
   void validateSuffix_hyphenInside_passes() {
-    assertThatCode(() -> MysqlIdentifierValidator.validateSuffix("it-shared"))
+    assertThatCode(() -> MysqlIdentifierValidator.validateSuffix("it-shared", "databaseName"))
         .doesNotThrowAnyException();
   }
 
   @Test
   void validateSuffix_singleLetter_passes() {
-    assertThatCode(() -> MysqlIdentifierValidator.validateSuffix("a")).doesNotThrowAnyException();
+    assertThatCode(() -> MysqlIdentifierValidator.validateSuffix("a", "databaseName"))
+        .doesNotThrowAnyException();
   }
 
   @Test
   void validateSuffix_at51CharsBoundary_passes() {
     String suffix51 = "a".repeat(51);
-    assertThatCode(() -> MysqlIdentifierValidator.validateSuffix(suffix51))
+    assertThatCode(() -> MysqlIdentifierValidator.validateSuffix(suffix51, "databaseName"))
         .doesNotThrowAnyException();
   }
 
   @Test
   void validateSuffix_at52CharsOverflow_rejects() {
     String suffix52 = "a".repeat(52);
-    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix(suffix52))
+    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix(suffix52, "databaseName"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
-        .isEqualTo(KailashErrorCode.INVALID_ARGUMENT);
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
   }
 
   @Test
   void validateSuffix_uppercase_rejects() {
-    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix("X-y"))
+    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix("X-y", "databaseName"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
-        .isEqualTo(KailashErrorCode.INVALID_ARGUMENT);
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
   }
 
   @Test
   void validateSuffix_startsWithHyphen_rejects() {
-    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix("-x"))
+    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix("-x", "databaseName"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
-        .isEqualTo(KailashErrorCode.INVALID_ARGUMENT);
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
   }
 
   @Test
   void validateSuffix_startsWithDigit_rejects() {
-    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix("1abc"))
+    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix("1abc", "databaseName"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
-        .isEqualTo(KailashErrorCode.INVALID_ARGUMENT);
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
   }
 
   @Test
   void validateSuffix_sqlInjection_rejects() {
-    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix("' OR 1=1"))
+    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix("' OR 1=1", "databaseName"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
-        .isEqualTo(KailashErrorCode.INVALID_ARGUMENT);
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
   }
 
   @Test
   void validateSuffix_multiStatementSeparator_rejects() {
-    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix("a;b"))
+    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix("a;b", "databaseName"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
-        .isEqualTo(KailashErrorCode.INVALID_ARGUMENT);
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
   }
 
   @Test
   void validateSuffix_emptyString_rejects() {
-    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix(""))
+    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix("", "databaseName"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
-        .isEqualTo(KailashErrorCode.INVALID_ARGUMENT);
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
   }
 
   @Test
   void validateSuffix_null_rejects() {
-    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix(null))
+    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix(null, "databaseName"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
-        .isEqualTo(KailashErrorCode.INVALID_ARGUMENT);
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
   }
 
   @Test
   void validateIdentifier_fullNameWithPrefix_passes() {
-    assertThatCode(() -> MysqlIdentifierValidator.validateIdentifier("kg-abc12345-it_x"))
+    assertThatCode(
+            () -> MysqlIdentifierValidator.validateIdentifier("kg-abc12345-it_x", "resourceName"))
         .doesNotThrowAnyException();
   }
 
   @Test
   void validateIdentifier_at63CharsBoundary_passes() {
     String name63 = "a".repeat(63);
-    assertThatCode(() -> MysqlIdentifierValidator.validateIdentifier(name63))
+    assertThatCode(() -> MysqlIdentifierValidator.validateIdentifier(name63, "resourceName"))
         .doesNotThrowAnyException();
   }
 
   @Test
   void validateIdentifier_at64CharsOverflow_rejects() {
     String name64 = "a".repeat(64);
-    assertThatThrownBy(() -> MysqlIdentifierValidator.validateIdentifier(name64))
+    assertThatThrownBy(() -> MysqlIdentifierValidator.validateIdentifier(name64, "resourceName"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
-        .isEqualTo(KailashErrorCode.INVALID_ARGUMENT);
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
   }
 
   @Test
   void validateIdentifier_uppercase_rejects() {
-    assertThatThrownBy(() -> MysqlIdentifierValidator.validateIdentifier("Tenant_Demo"))
+    assertThatThrownBy(
+            () -> MysqlIdentifierValidator.validateIdentifier("Tenant_Demo", "resourceName"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
-        .isEqualTo(KailashErrorCode.INVALID_ARGUMENT);
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
   }
 
   @Test
   void validateIdentifier_sqlInjection_rejects() {
-    assertThatThrownBy(() -> MysqlIdentifierValidator.validateIdentifier("' OR 1=1"))
+    assertThatThrownBy(
+            () -> MysqlIdentifierValidator.validateIdentifier("' OR 1=1", "resourceName"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
-        .isEqualTo(KailashErrorCode.INVALID_ARGUMENT);
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
   }
 
   @Test
   void validateIdentifier_emptyString_rejects() {
-    assertThatThrownBy(() -> MysqlIdentifierValidator.validateIdentifier(""))
+    assertThatThrownBy(() -> MysqlIdentifierValidator.validateIdentifier("", "resourceName"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
-        .isEqualTo(KailashErrorCode.INVALID_ARGUMENT);
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
   }
 
   @Test
   void validateIdentifier_null_rejects() {
-    assertThatThrownBy(() -> MysqlIdentifierValidator.validateIdentifier(null))
+    assertThatThrownBy(() -> MysqlIdentifierValidator.validateIdentifier(null, "resourceName"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
-        .isEqualTo(KailashErrorCode.INVALID_ARGUMENT);
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
+  }
+
+  @Test
+  void validateSuffix_threePartMessage() {
+    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix("My-DB", "databaseName"))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessage(
+            "databaseName 'My-DB' is invalid: mysql database suffix must match"
+                + " ^[a-z][a-z0-9_-]{0,50}$ (lowercase first, then lowercase/digits/_/-, <= 51);"
+                + " use lowercase/digits/_/-");
+    assertThatThrownBy(() -> MysqlIdentifierValidator.validateSuffix(null, "databaseName"))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessage("databaseName must not be blank");
   }
 
   @Test

@@ -8,6 +8,7 @@ import com.wxcount.common.exception.ConflictException;
 import com.wxcount.common.exception.ForbiddenException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
+import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
@@ -107,6 +108,7 @@ class SlotFacadeReleaseTest {
             fixedProvider(relayLifecycle),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             slot -> driver);
     AtomicReference<SlotFacade> self = new AtomicReference<>();
     SlotFacade built =
@@ -129,12 +131,11 @@ class SlotFacadeReleaseTest {
   }
 
   @Test
-  @DisplayName(
-      "release(forceDrop=true): closeSlot BEFORE deprovision, driver called once, row deleted")
-  void release_forceDropTrue_bridgeBeforeDeprovisionAndRowDeleted() {
+  @DisplayName("release: closeSlot BEFORE deprovision, driver called once, row deleted")
+  void release_bridgeBeforeDeprovisionAndRowDeleted() {
     String slotId = seedSlot("rel-1", SlotStatus.PROVISIONED, "u1", null);
 
-    facade.release(slotId, true);
+    facade.release(slotId);
 
     InOrder inOrder = inOrder(relayLifecycle, driver);
     inOrder.verify(relayLifecycle).closeSlot(slotId, "slot returned");
@@ -145,13 +146,13 @@ class SlotFacadeReleaseTest {
 
   @Test
   @DisplayName(
-      "release(forceDrop=true) deprovision failure: revert leg restores prev status + original exception rethrown")
+      "release deprovision failure: revert leg restores prev status + original exception rethrown")
   void release_deprovisionFailure_revertsToPrevStatusAndRethrows() {
     String slotId = seedSlot("rel-2", SlotStatus.PROVISIONED, "u1", null);
     IllegalStateException infraDown = new IllegalStateException("infra-down");
     doThrow(infraDown).when(driver).deprovision(any(ShellRequest.class));
 
-    assertThatThrownBy(() -> facade.release(slotId, true)).isSameAs(infraDown);
+    assertThatThrownBy(() -> facade.release(slotId)).isSameAs(infraDown);
 
     SlotEntity row =
         slotStore
@@ -169,13 +170,13 @@ class SlotFacadeReleaseTest {
 
   @Test
   @DisplayName(
-      "release(forceDrop=true) bridge-close failure: revert leg restores prev status + original exception rethrown")
+      "release bridge-close failure: revert leg restores prev status + original exception rethrown")
   void release_bridgeCloseFailure_revertsToPrevStatusAndRethrows() {
     String slotId = seedSlot("rel-2b", SlotStatus.PROVISIONED, "u1", null);
     IllegalStateException bridgeDown = new IllegalStateException("bridge-down");
     doThrow(bridgeDown).when(relayLifecycle).closeSlot(slotId, "slot returned");
 
-    assertThatThrownBy(() -> facade.release(slotId, true)).isSameAs(bridgeDown);
+    assertThatThrownBy(() -> facade.release(slotId)).isSameAs(bridgeDown);
 
     SlotEntity row =
         slotStore
@@ -194,21 +195,16 @@ class SlotFacadeReleaseTest {
   }
 
   @Test
-  @DisplayName("release as non-owner USER: 403 on both legs (claim and dropFalse), slot kept")
-  void release_nonOwnerUser_forbiddenOnBothLegs() {
-    String trueSlotId = seedSlot("rel-3a", SlotStatus.ALLOCATED, "u3", null);
-    String falseSlotId = seedSlot("rel-3b", SlotStatus.ALLOCATED, "u3", null);
+  @DisplayName("release as non-owner USER: 403 on claim leg, slot kept")
+  void release_nonOwnerUser_forbiddenAndSlotKept() {
+    String slotId = seedSlot("rel-3", SlotStatus.ALLOCATED, "u3", null);
     AuthContext.set("2", "alice", UserRole.USER);
 
-    assertThatThrownBy(() -> facade.release(trueSlotId, true))
-        .isInstanceOf(ForbiddenException.class)
-        .hasMessageContaining("belongs to another user");
-    assertThatThrownBy(() -> facade.release(falseSlotId, false))
+    assertThatThrownBy(() -> facade.release(slotId))
         .isInstanceOf(ForbiddenException.class)
         .hasMessageContaining("belongs to another user");
 
-    assertThat(slotStore.findById(trueSlotId)).isPresent();
-    assertThat(slotStore.findById(falseSlotId)).isPresent();
+    assertThat(slotStore.findById(slotId)).isPresent();
 
     verify(driver, never()).deprovision( any( ShellRequest.class));
 
@@ -220,18 +216,17 @@ class SlotFacadeReleaseTest {
     String slotId = seedSlot("rel-4", SlotStatus.ALLOCATED, "u3", null);
     AuthContext.set("1", "root", UserRole.ROOT);
 
-    facade.release(slotId, false);
+    facade.release(slotId);
 
     assertThat(slotStore.findById(slotId)).isEmpty();
   }
 
   @Test
-  @DisplayName(
-      "release(forceDrop=true) on transitional slot (PROVISIONING): 409 SLOT_TRANSITIONAL, row untouched")
+  @DisplayName("release on transitional slot (PROVISIONING): 409 SLOT_TRANSITIONAL, row untouched")
   void release_claimOnTransitionalSlot_throws409() {
     String slotId = seedSlot("rel-5", SlotStatus.PROVISIONING, "u1", SlotStatus.ALLOCATED);
 
-    assertThatThrownBy(() -> facade.release(slotId, true))
+    assertThatThrownBy(() -> facade.release(slotId))
         .isInstanceOfSatisfying(
             ConflictException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.SLOT_TRANSITIONAL));
@@ -245,8 +240,7 @@ class SlotFacadeReleaseTest {
   }
 
   @Test
-  @DisplayName(
-      "release(forceDrop=true) claim transitional: retry succeeds after rival leg commits within backoff")
+  @DisplayName("release claim transitional: retry succeeds after rival leg commits within backoff")
   void release_claimTransitional_retrySucceedsAfterRivalCommits() {
     String slotId = seedSlot("rel-5b", SlotStatus.RELEASING, "1", SlotStatus.ALLOCATED);
     AtomicBoolean rivalCommitted = new AtomicBoolean(false);
@@ -261,7 +255,7 @@ class SlotFacadeReleaseTest {
               }
             });
 
-    retrying.release(slotId, true);
+    retrying.release(slotId);
 
     verify(driver, times(1)).deprovision(argThat(s -> s != null && slotId.equals(s.slotId())));
     assertThat(slotStore.findById(slotId)).as("row deleted after healed retry").isEmpty();
@@ -269,7 +263,7 @@ class SlotFacadeReleaseTest {
 
   @Test
   @DisplayName(
-      "release(forceDrop=true) claim retry interrupted during backoff: interrupt restored + last 409 thrown")
+      "release claim retry interrupted during backoff: interrupt restored + last 409 thrown")
   void release_claimRetryInterrupted_throwsTransitionalAndRestoresInterrupt() {
     String slotId = seedSlot("rel-5c", SlotStatus.RELEASING, "1", SlotStatus.ALLOCATED);
     SlotFacade interrupted =
@@ -278,7 +272,7 @@ class SlotFacadeReleaseTest {
               throw new InterruptedException("shutdown");
             });
 
-    assertThatThrownBy(() -> interrupted.release(slotId, true))
+    assertThatThrownBy(() -> interrupted.release(slotId))
         .isInstanceOfSatisfying(
             ConflictException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.SLOT_TRANSITIONAL));
@@ -289,36 +283,6 @@ class SlotFacadeReleaseTest {
 
     verify(driver, never()).deprovision( any( ShellRequest.class));
 
-  }
-
-  @Test
-  @DisplayName(
-      "release(forceDrop=false) on RELEASING slot: 409 SLOT_TRANSITIONAL (matrix B REL(false) guard)")
-  void release_dropFalseOnTransitionalSlot_throws409() {
-    String slotId = seedSlot("rel-6", SlotStatus.RELEASING, "u1", SlotStatus.ALLOCATED);
-
-    assertThatThrownBy(() -> facade.release(slotId, false))
-        .isInstanceOfSatisfying(
-            ConflictException.class,
-            e -> assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.SLOT_TRANSITIONAL));
-
-    SlotEntity row = slotStore.findById(slotId).orElseThrow();
-    assertThat(row.getStatus()).isEqualTo(SlotStatus.RELEASING);
-    assertThat(row.getPrevStatus()).isEqualTo(SlotStatus.ALLOCATED);
-  }
-
-  @Test
-  @DisplayName(
-      "release(forceDrop=false): driver not called, bridge still closed, row deleted in one leg")
-  void release_forceDropFalse_singleLegNoDriver() {
-    String slotId = seedSlot("rel-7", SlotStatus.ALLOCATED, "u1", null);
-
-    facade.release(slotId, false);
-
-    verify(driver, never()).deprovision( any( ShellRequest.class));
-
-    verify(relayLifecycle).closeSlot(slotId, "slot returned");
-    assertThat(slotStore.findById(slotId)).isEmpty();
   }
 
   private String seedSlot(String slotId, SlotStatus status, String owner, SlotStatus prevStatus) {

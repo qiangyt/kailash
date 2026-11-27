@@ -4,17 +4,31 @@
  */
 package com.wxcount.kailash.plugin.minio;
 
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
+import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
+import java.util.Map;
 
 /** DTO registration for the MinIO plugin. */
 public class MinioSpecModule implements SpecModule {
   @Override
   public Class<? extends SlotSpec> slotSpecType() {
     return MinioSlotSpec.class;
+  }
+
+  @Override
+  public Class<? extends ResourceConnection> connectionType() {
+    return MinioConnection.class;
+  }
+
+  @Override
+  public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+
+    return ((MinioConnection) connection).deriveUrls(credentials);
   }
 
   @Override
@@ -54,8 +68,8 @@ public class MinioSpecModule implements SpecModule {
   public String usage() {
     return """
         Acquire example: {"spec": {"category": "minio", "bucket": "uploads", "timeoutSeconds": 900, "callerApp": "my-suite", "callerRun": "run-1"}}
-        Returns: endpoint = the MinIO S3 address, resourceName = the bucket name (kg-<group-hex>-uploads), credentials.username/password = the accessKey/secretKey.
-        Usage: connect any S3 client to endpoint with the returned AK/SK and operate on your own bucket.
+        Returns: connection = structured fields (scheme=http, host/port = the S3 API address), urls = http (the instance base URL - MinIO's only key, no Auth variant); resourceName = the bucket name (kg-<group-hex>-uploads), credentials.username/password = the accessKey/secretKey.
+        Usage: point your S3 client at the http url with the returned AK/SK and set forcePathStyle: true (path-style addressing - virtual-host style would put the bucket into the hostname); minio-py/minio-js take no full URL - read connection.host/port and pass your bucket (resourceName) separately.
         Notes: bucket is required (bucket-name suffix); precreateResource omitted = credentials only, no bucket created; true = create the bucket; false = do not create it (it is created when provision loads seed); to share credentials across buckets, acquire multiple times with the same requestedCredentials username; seed can load objects.""";
   }
 }

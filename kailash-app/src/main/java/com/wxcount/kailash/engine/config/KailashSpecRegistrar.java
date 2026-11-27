@@ -25,6 +25,7 @@ public class KailashSpecRegistrar {
     return builder -> {
       for (SpecModule module : specs.data()) {
         builder.registerSubtypes(module.slotSpecType());
+        builder.registerSubtypes(module.connectionType());
         if (module.seedSpecType() != null) {
           builder.registerSubtypes(module.seedSpecType());
         }

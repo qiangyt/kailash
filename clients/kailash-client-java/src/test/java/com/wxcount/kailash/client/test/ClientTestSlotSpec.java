@@ -4,8 +4,10 @@
  */
 package com.wxcount.kailash.client.test;
 
+import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 
+@JsonTypeName("client-test")
 final class ClientTestSlotSpec extends SlotSpec {
 
   private final String category;

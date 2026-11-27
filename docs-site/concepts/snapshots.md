@@ -60,9 +60,10 @@ The two kinds of snapshot have opposite lifecycles:
 
 - **Baseline (`autoDeleteOnRelease: true`, the default)** — deleted together
   with its source slot, on every slot-teardown path: an explicit `release`
-  (both `forceDrop=true` and `false`) and the sweeper's TTL reap of an expired
-  slot. Leak-proof by construction: even a killed test runner leaves nothing
-  behind beyond the slot's own TTL (capped, default 1h).
+  and the sweeper's TTL reap of an expired slot. Leak-proof by construction:
+  even a killed test runner leaves nothing behind beyond the slot's own TTL
+  (capped, default 1h). To keep a snapshot's data after the slot is gone, take
+  it as a template instead.
 - **Template (`autoDeleteOnRelease: false`)** — deliberately decoupled from
   slot housekeeping: `release` does **not** cascade, the snapshot itself has
   **no TTL**, and the only reclaim path is an explicit
@@ -158,6 +159,24 @@ APIs: `SlotDriver.restore` targets whatever slot the engine passes it — the
 source slot on the restore endpoint, the fresh slot on
 acquire-with-snapshot.)
 
+### Restore is data-level, not a clean reset
+
+Restore reloads **data**, not structure. For each table that existed at snapshot
+time the engine truncates it (structure kept) and reloads the snapshot's rows,
+then resets sequences — it never executes CREATE/DROP TABLE DDL. (One narrow
+exception: a foreign-key cycle batch containing non-deferrable constraints has
+those constraints dropped and re-added around the row load.) Two consequences
+follow:
+
+- **Objects created after the snapshot stay.** A table, view or anything else
+  you added to the schema after taking the snapshot is not in the snapshot's
+  payload, so restore neither drops it nor touches it.
+- **Structural drift fails loudly.** If you `ALTER`ed a snapshotted table after
+  the snapshot (added, dropped or retyped columns), the reload's column list no
+  longer matches the table and the restore fails (`500 SLOT-1007`) instead of
+  guessing. Need a truly clean slate? Release and acquire again (optionally
+  from a snapshot template).
+
 ## Restore timeout budget
 
 Restore is dispatched as **two ordered instructions to the agent, split by
@@ -175,6 +194,7 @@ so the real total stays close to a
 single step's budget. Acquire-with-snapshot is one instruction (the agent
 chains the two restore phases internally) and therefore one 1800s budget,
 timed as a restore.
+>>>>>>> 58ff74f20faba084c964f768bc24c3e5793a1fa3
 
 ## What's next
 

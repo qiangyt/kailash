@@ -50,6 +50,7 @@ public class AgentBeanConfiguration {
     return builder -> {
       for (SpecModule module : specModules.data()) {
         builder.registerSubtypes(module.slotSpecType());
+        builder.registerSubtypes(module.connectionType());
         Class<? extends SeedSpec> seedType = module.seedSpecType();
         if (seedType != null) {
           builder.registerSubtypes(seedType);

@@ -81,18 +81,6 @@ class DemoSlotDriverMetadataTest {
 
   private static Slot slot() {
     return new Slot(
-        "slot-a",
-        "demo",
-        "demo-slot-a",
-        "demo://in-memory",
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null);
+        "slot-a", "demo", "demo-slot-a", null, null, null, null, null, null, null, null, null);
   }
 }

@@ -15,6 +15,7 @@ import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.dto.Snapshot;
 import java.lang.reflect.Field;
 import java.time.Instant;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.mockito.ArgumentCaptor;
@@ -89,7 +90,7 @@ class KailashSlotExtensionTest {
     extension.acquireNow();
 
     verify(slot, never()).close();
-    assertThat(extension.endpoint()).isNull();
+    assertThat(extension.connection()).isNull();
   }
 
   @Test
@@ -106,11 +107,14 @@ class KailashSlotExtensionTest {
             "slot-1",
             "elasticsearch",
             "tenant_demo_kb",
-            "http://es:9200",
+            ClientTestConnection.of("http", "es", 9200),
+            Map.of("http", "http://es:9200"),
             new SlotCredentials("elastic", "pw", null),
             SlotStatus.PROVISIONED,
             null,
             null,
+            null,
+            Boolean.TRUE,
             null);
     when(slotApi.acquire(any(AcquireRequest.class))).thenReturn(slotStub);
     when(slotApi.snapshot(eq("slot-1"), any()))
@@ -123,7 +127,7 @@ class KailashSlotExtensionTest {
     ArgumentCaptor<AcquireRequest> acquired = ArgumentCaptor.forClass(AcquireRequest.class);
     verify(slotApi).acquire(acquired.capture());
     assertThat(acquired.getValue().spec().category()).isEqualTo(KailashSlot.CATEGORY_ELASTICSEARCH);
-    assertThat(extension.endpoint()).isEqualTo("http://es:9200");
+    assertThat(extension.urls()).containsExactlyEntriesOf(Map.of("http", "http://es:9200"));
   }
 
   @Test
@@ -140,7 +144,8 @@ class KailashSlotExtensionTest {
     verify(slot).close();
 
     assertThat(extension.slot()).isNull();
-    assertThat(extension.endpoint()).isNull();
+    assertThat(extension.connection()).isNull();
+    assertThat(extension.urls()).isNull();
   }
 
   @Test
@@ -154,11 +159,14 @@ class KailashSlotExtensionTest {
             "slot-1",
             "elasticsearch",
             "tenant_demo_kb",
-            "http://es:9200",
+            ClientTestConnection.of("http", "es", 9200),
+            Map.of("http", "http://es:9200"),
             new SlotCredentials("elastic", "pw", null),
             SlotStatus.PROVISIONED,
             null,
             null,
+            null,
+            Boolean.TRUE,
             null);
     when(slotApi.acquire(any(AcquireRequest.class))).thenReturn(slotStub);
     when(slotApi.snapshot(eq("slot-1"), any()))
@@ -169,14 +177,15 @@ class KailashSlotExtensionTest {
         KailashSlotExtension.forSpec(
             KailashSlot.DEFAULT_BASE_URL, esSpec(), true, "root", "it-root-pwd");
     injectSlot(extension, slot);
-    assertThat(extension.endpoint()).isEqualTo("http://es:9200");
+    assertThat(extension.urls()).containsExactlyEntriesOf(Map.of("http", "http://es:9200"));
 
     extension.afterAll(mock(ExtensionContext.class));
 
-    verify(slotApi).release("slot-1", true);
+    verify(slotApi).release("slot-1");
     verify(apiClient).close();
 
     assertThat(extension.slot()).isNull();
-    assertThat(extension.endpoint()).isNull();
+    assertThat(extension.connection()).isNull();
+    assertThat(extension.urls()).isNull();
   }
 }

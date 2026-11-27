@@ -44,12 +44,13 @@ enable it via `POST /api/categories/demo/enable`):
 
 ```java
 import com.wxcount.common.rest.ApiClient;
+import com.wxcount.kailash.client.KailashApiClient;
 import com.wxcount.kailash.client.api.SlotControllerApi;
 import com.wxcount.kailash.plugin.demo.DemoSlotSpec;
 import com.wxcount.kailash.sdk.dto.AcquireRequest;
 import com.wxcount.kailash.sdk.dto.Slot;
 
-ApiClient apiClient = ApiClient.builder()
+ApiClient apiClient = KailashApiClient.builder()
     .baseUrl("http://localhost:18080")
     .basicAuth("user", "password")
     .build();
@@ -61,21 +62,30 @@ spec.setCallerRun("run-1");
 spec.setTimeoutSeconds(600);
 
 Slot slot = slots.acquire(new AcquireRequest(spec));
-System.out.println(slot.slotId() + " -> " + slot.endpoint());
+System.out.println(slot.slotId() + " -> " + slot.urls());
 
 // Release as soon as you are done — the TTL is only a safety net.
 slots.release(slot.slotId(), false);
 ```
 
+`KailashApiClient.builder()` is the default entry point for the transport: it
+pre-mounts the serializer that registers the `Slot.connection` polymorphic
+subclasses (each category's connection class lives in its plugin sdk). A bare
+`ApiClient.builder()` — the generic wxcount-common transport — does not know
+those subclasses and throws `InvalidTypeIdException` on any payload carrying
+`connection`, so do not construct the client that way. With no plugin sdk on
+the classpath the mounted serializer degrades gracefully: `connection` reads
+back as `null` (the pre-connection-redesign shape) instead of throwing.
+
 ## Authentication
 
 kailash requires authentication on all `/api/*` endpoints (Basic or Bearer):
 
-- `ApiClient.builder().basicAuth(username, password)` sends HTTP Basic on
+- `KailashApiClient.builder().basicAuth(username, password)` sends HTTP Basic on
   every request.
 - `new AuthControllerApi(apiClient).login(new LoginRequest(username, password))`
   returns a `LoginResult` with a Bearer token (TTL 12h on the server) — apply
-  it with `ApiClient.builder().bearerToken(token)`; `logout(...)` revokes it.
+  it with `KailashApiClient.builder().bearerToken(token)`; `logout(...)` revokes it.
 ## Error handling
 
 - 4xx/5xx responses are mapped to `com.wxcount.common.exception` types

@@ -71,16 +71,14 @@ tags: [category]
 acquire 响应里有：
 
 - `resourceName`——实际建好的 vhost 名，如 `kg-a1b2c3d4-demo`。
-- `endpoint`——vhost 落在的那台实例的 AMQP URL，如 `amqp://<your-host>:15672`。
-- `managementUrl`——该实例的管理 API/UI 基址，如 `http://<your-host>:19672`。
-- `credentials`——组 AMQP 用户的 `username` + `password`（独立 slot 是 `ku_<8hex>`，组内 slot 是你的组 username）。绝不是实例管理员账号，且**不带任何 user tag**——登不了管理界面；走 AMQP 端点就行。（想看拓扑可视化就用管理员身份登管理界面。）
+- `connection`——结构化连接字段：`scheme: amqp`、`host`/`port`、`vhost`（你的 vhost）、`managementUrl`（该实例的管理 API/UI 基址，如 `http://<your-host>:19672`）。客户端用不了现成 URL 时从这里取字段。
+- `urls`——拿来即用的 AMQP 连接串，每次响应现算，你的 vhost 已作为路径段带上：无密键 `amqp`、带密键 `amqpAuth`（凭证在 URL userinfo 里）：
+
+  ```text
+  amqp://ku_a1b2c3d4:<password>@<your-host>:15672/kg-a1b2c3d4-demo
+  ```
+- `credentials`——组 AMQP 用户的 `username` + `password`（独立 slot 是 `ku_<8hex>`，组内 slot 是你的组 username）。绝不是实例管理员账号，且**不带任何 user tag**——登不了管理界面；`connection.managementUrl` 是给管理员看拓扑用的。
 - `status`、`expiresAt`——常规的 slot 账目字段。
-
-AMQP 客户端用 broker URL + 你的 vhost（`resourceName`）作路径段：
-
-```text
-amqp://ku_a1b2c3d4:<password>@<your-host>:15672/kg-a1b2c3d4-demo
-```
 
 ## 最小例子
 
@@ -105,21 +103,28 @@ JSON
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "rabbitmq",
   "resourceName": "kg-a1b2c3d4-demo",
-  "endpoint": "amqp://<your-host>:15672",
-  "managementUrl": "http://<your-host>:19672",
+  "connection": {
+    "category": "rabbitmq", "scheme": "amqp",
+    "host": "<your-host>", "port": 15672,
+    "vhost": "kg-a1b2c3d4-demo", "managementUrl": "http://<your-host>:19672"
+  },
+  "urls": {
+    "amqp": "amqp://<your-host>:15672/kg-a1b2c3d4-demo",
+    "amqpAuth": "amqp://ku_a1b2c3d4:<password>@<your-host>:15672/kg-a1b2c3d4-demo"
+  },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
-把任意 AMQP 0-9-1 客户端指向 `amqp://ku_a1b2c3d4:<password>@<your-host>:15672/kg-a1b2c3d4-demo`——向 `orders` exchange 按 `orders.#` 下的路由键发消息，就落进 `orders-q`。
+把任意 AMQP 0-9-1 客户端指向 `urls.amqpAuth`——向 `orders` exchange 按 `orders.#` 下的路由键发消息，就落进 `orders-q`。
 
 用完释放——vhost（连同其中的拓扑和消息）被删除；组的最后一个 slot 释放时连组用户一起删：
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 注意事项 { #notes }

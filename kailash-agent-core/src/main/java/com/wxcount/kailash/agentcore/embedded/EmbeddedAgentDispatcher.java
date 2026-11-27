@@ -152,6 +152,6 @@ public class EmbeddedAgentDispatcher implements SlotDriver {
     }
     InstanceHandle full = catalog.require(req.instance().category(), req.instance().name());
     return new SeedRequest(
-        req.slotId(), req.resourceName(), req.slotCredentials(), req.endpoint(), full);
+        req.slotId(), req.resourceName(), req.slotCredentials(), req.connection(), full);
   }
 }

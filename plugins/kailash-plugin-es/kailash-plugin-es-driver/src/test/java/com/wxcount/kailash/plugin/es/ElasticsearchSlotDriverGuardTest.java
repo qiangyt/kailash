@@ -238,8 +238,11 @@ class ElasticsearchSlotDriverGuardTest {
             "elasticsearch",
             "kg-" + DERIVED_HEX + "-it_x",
             null,
+            null,
             new SlotCredentials("ku_" + DERIVED_HEX, "p", null),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             null);
@@ -266,8 +269,11 @@ class ElasticsearchSlotDriverGuardTest {
             "elasticsearch",
             "kg-" + DERIVED_HEX + "-it_x",
             null,
+            null,
             new SlotCredentials("ku_" + DERIVED_HEX, "p", null),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             null);
@@ -625,8 +631,8 @@ class ElasticsearchSlotDriverGuardTest {
                         null,
                         EsSpecTranslator.toShellSpec(newEsSpec("it_x")),
                         badHandle)))
-        .isInstanceOf(InternalErrorException.class)
-        .hasStackTraceContaining("invalid ES endpoint or path");
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("invalid elasticsearch instance endpoint");
   }
 
   @Test
@@ -768,7 +774,10 @@ class ElasticsearchSlotDriverGuardTest {
         resourceName,
         null,
         null,
+        null,
         SlotStatus.PROVISIONED,
+        null,
+        null,
         null,
         null,
         instance);
@@ -780,8 +789,11 @@ class ElasticsearchSlotDriverGuardTest {
         "elasticsearch",
         resourceName,
         null,
+        null,
         new SlotCredentials(username, "somepass", null),
         SlotStatus.PROVISIONED,
+        null,
+        null,
         null,
         null,
         instance);
@@ -806,11 +818,13 @@ class ElasticsearchSlotDriverGuardTest {
   }
 
   private SeedRequest seedReq(Slot slot) {
+
+    java.net.URI uri = java.net.URI.create(instanceHandle.endpoint());
     return new SeedRequest(
         slot.slotId(),
         slot.resourceName(),
         slot.credentials(),
-        instanceHandle.endpoint(),
+        new EsConnection("http", uri.getHost(), uri.getPort()),
         instanceHandle);
   }
 }

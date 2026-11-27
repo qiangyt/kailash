@@ -3,7 +3,7 @@ from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
-from pydantic import StrictBool, StrictStr
+from pydantic import StrictStr
 from typing import Optional
 from kailash_client.generated.models.acquire_request import AcquireRequest
 from kailash_client.generated.models.provision_request import ProvisionRequest
@@ -383,7 +383,6 @@ class SlotControllerApi:
     def release(
         self,
         slot_id: StrictStr,
-        force_drop: Optional[StrictBool] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -400,7 +399,6 @@ class SlotControllerApi:
 
         _param = self._release_serialize(
             slot_id=slot_id,
-            force_drop=force_drop,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -424,7 +422,6 @@ class SlotControllerApi:
     def release_with_http_info(
         self,
         slot_id: StrictStr,
-        force_drop: Optional[StrictBool] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -441,7 +438,6 @@ class SlotControllerApi:
 
         _param = self._release_serialize(
             slot_id=slot_id,
-            force_drop=force_drop,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -465,7 +461,6 @@ class SlotControllerApi:
     def release_without_preload_content(
         self,
         slot_id: StrictStr,
-        force_drop: Optional[StrictBool] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -482,7 +477,6 @@ class SlotControllerApi:
 
         _param = self._release_serialize(
             slot_id=slot_id,
-            force_drop=force_drop,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -501,7 +495,6 @@ class SlotControllerApi:
     def _release_serialize(
         self,
         slot_id,
-        force_drop,
         _request_auth,
         _content_type,
         _headers,
@@ -524,10 +517,6 @@ class SlotControllerApi:
 
         if slot_id is not None:
             _path_params['slotId'] = slot_id
-
-        if force_drop is not None:
-
-            _query_params.append(('forceDrop', force_drop))
 
         _auth_settings: List[str] = [
         ]

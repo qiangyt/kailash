@@ -30,10 +30,7 @@ public enum AuditEventType {
   ACQUIRE,
   /** Slot seed loading (detail_json: seed summary — category + empty flag, no content). */
   PROVISION,
-  /**
-   * Slot release/reclamation (detail_json: forceDrop + expiresAt; SUCCESS rows fill
-   * slot_lifetime_ms).
-   */
+  /** Slot release/reclamation (detail_json: expiresAt; SUCCESS rows fill slot_lifetime_ms). */
   RELEASE,
   /** Snapshot taken (detail_json: snapshotRef). */
   SNAPSHOT_CREATE,

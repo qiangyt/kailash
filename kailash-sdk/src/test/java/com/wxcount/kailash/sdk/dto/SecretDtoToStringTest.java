@@ -70,4 +70,69 @@ class SecretDtoToStringTest {
     assertTrue(
         new CreateUserRequest(null, null, null, null, null, null).toString().contains("null"));
   }
+
+  @Test
+  @DisplayName("Slot.toString 不泄漏带密 URL 里的密码（userinfo 与 query 两种形式都脱敏）")
+  void slotToStringMasksAuthUrls() {
+    java.util.Map<String, String> urls = new java.util.LinkedHashMap<>();
+    urls.put("jdbc", "jdbc:postgresql://h:5432/db?options=-c%20search_path%3Dkg%2Cpublic");
+    urls.put("jdbcAuth", "jdbc:postgresql://h:5432/db?user=ku&password=" + SECRET);
+    urls.put("libpq", "postgresql://h:5432/db?options=o");
+    urls.put("libpqAuth", "postgresql://ku:" + SECRET + "@h:5432/db");
+    String text =
+        new Slot(
+                "s1",
+                "postgresql",
+                "kg_x",
+                new SdkTestConnection("postgresql", "h", 5432, "db"),
+                urls,
+                new SlotCredentials("ku", SECRET, null),
+                SlotStatus.PROVISIONED,
+                null,
+                null,
+                null,
+                null,
+                null)
+            .toString();
+    assertFalse(text.contains(SECRET), "Slot.toString 泄漏密码: " + text);
+
+    assertTrue(text.contains("libpqAuth=postgresql://***@h:5432/db"), text);
+    assertTrue(text.contains("user=***&password=***"), text);
+    assertTrue(
+        text.contains("jdbc=jdbc:postgresql://h:5432/db?options=-c%20search_path%3Dkg%2Cpublic"));
+
+    assertTrue(text.contains("credentials=SlotCredentials(username=***, password=***"));
+  }
+
+  @Test
+  @DisplayName("SlotView.toString 同款脱敏（与 Slot 共用 ConnectionUrls.maskAuthUrls 一处规则）")
+  void slotViewToStringMasksAuthUrls() {
+    java.util.Map<String, String> urls = new java.util.LinkedHashMap<>();
+    urls.put("redis", "redis://h:6379/3");
+    urls.put("redisAuth", "redis://" + SECRET + ":pw@h:6379/3");
+    urls.put("jdbcAuth", "jdbc:postgresql://h:5432/db?user=" + SECRET + "&password=pw");
+    String text =
+        new SlotView(
+                "s1",
+                "redis",
+                "3",
+                null,
+                urls,
+                null,
+                SlotStatus.PROVISIONED,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                java.time.Instant.parse("2026-09-01T00:00:00Z"))
+            .toString();
+    assertFalse(text.contains(SECRET), "SlotView.toString 泄漏密码: " + text);
+    assertTrue(text.contains("redisAuth=redis://***@h:6379/3"), text);
+    assertTrue(text.contains("jdbcAuth=jdbc:postgresql://h:5432/db?user=***&password=***"), text);
+    assertTrue(text.contains("redis=redis://h:6379/3"), text);
+  }
 }

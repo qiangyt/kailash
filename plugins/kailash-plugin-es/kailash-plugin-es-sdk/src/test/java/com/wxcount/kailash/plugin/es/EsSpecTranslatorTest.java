@@ -6,6 +6,7 @@ package com.wxcount.kailash.plugin.es;
 
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -206,8 +207,37 @@ class EsSpecTranslatorTest {
   @Test
   void suffixValidator_tooLong_rejected() {
 
-    assertThatThrownBy(() -> EsIndexSuffixValidator.validate("a".repeat(250)))
+    assertThatThrownBy(() -> EsIndexSuffixValidator.validate("a".repeat(250), "indexSuffix"))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("too long");
+  }
+
+  @Test
+  void suffixValidator_blank_rejectedWithBlankMessage() {
+
+    assertThatThrownBy(() -> EsIndexSuffixValidator.validate(null, "indexSuffix"))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessage("indexSuffix must not be blank");
+    assertThatThrownBy(() -> EsIndexSuffixValidator.validate("", "indexSuffix"))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessage("indexSuffix must not be blank");
+  }
+
+  @Test
+  void suffixValidator_illegalChar_rejectedWithThreePartMessage() {
+
+    assertThatThrownBy(() -> EsIndexSuffixValidator.validate("-abc", "indexSuffix"))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("indexSuffix '-abc' is invalid:")
+        .hasMessageContaining("use lowercase/digits/_/-");
+    assertThatThrownBy(() -> EsIndexSuffixValidator.validate("a/b", "indexSuffix"))
+        .isInstanceOf(BadRequestException.class)
+        .extracting("errorCode")
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
+  }
+
+  @Test
+  void suffixValidator_validForm_passes() {
+    assertThat(EsIndexSuffixValidator.validate("it_x-1", "indexSuffix")).isEqualTo("it_x-1");
   }
 }

@@ -5,6 +5,7 @@
 package com.wxcount.kailash.plugin.minio.driver;
 
 import com.wxcount.kailash.plugin.minio.InMemorySnapshotStore;
+import com.wxcount.kailash.plugin.minio.MinioConnection;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.SeedRequest;
@@ -61,7 +62,7 @@ class MinioSlotDriverSpiExplicitTest {
           "slot-1",
           "kg-abcdef01-x",
           new SlotCredentials("u", "p", null),
-          "http://127.0.0.1:1",
+          new MinioConnection("http", "127.0.0.1", 1),
           INSTANCE_HANDLE);
 
   private static final String REF = "minio-snap-ut-cross";
@@ -129,7 +130,11 @@ class MinioSlotDriverSpiExplicitTest {
   void acquireWithSnapshot_restoreFailure_tearsDownShellThenRethrows() {
     seedSnapshotPayload();
     MinioSlotDriver spyDriver = spy(driver);
-    doReturn(new AcquireResult(new SlotCredentials("u", "p", null), "kg-abcdef01-x"))
+    doReturn(
+            new AcquireResult(
+                new SlotCredentials("u", "p", null),
+                "kg-abcdef01-x",
+                new MinioConnection("http", "127.0.0.1", 1)))
         .when(spyDriver)
         .acquire(any());
     doNothing().when(spyDriver).deprovision(any());

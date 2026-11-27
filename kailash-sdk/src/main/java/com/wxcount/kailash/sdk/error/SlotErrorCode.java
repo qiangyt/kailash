@@ -16,8 +16,19 @@ import com.wxcount.common.error.StandardErrorCode;
  */
 public enum SlotErrorCode implements StandardErrorCode {
 
-  /** The slot does not exist (404 Not Found). */
-  SLOT_NOT_FOUND("SLOT", 1001, "kailash.slot.not_found", 404),
+  /**
+   * The slot does not exist (404 Not Found).
+   *
+   * <p><b>preserveRawMessage = keep the original message</b>: the detail carries the slotId ("slot
+   * not found: &lt;id&gt;") — troubleshooting a 404 requires knowing which id was looked up; all 5
+   * production throw points carry a detail, leaving no messageKey degradation path.
+   */
+  SLOT_NOT_FOUND("SLOT", 1001, "kailash.slot.not_found", 404) {
+    @Override
+    public boolean preserveRawMessage() {
+      return true;
+    }
+  },
 
   /**
    * The slot state does not satisfy the operation's precondition (409 Conflict, does not self-heal
@@ -123,8 +134,19 @@ public enum SlotErrorCode implements StandardErrorCode {
    * #SLOT_NOT_FOUND}: that one refers to a missing ka_slot row, this one to a missing ka_snapshot
    * row — when the slot is not lost and only the snapshot is, the error does not answer the wrong
    * question.
+   *
+   * <p><b>preserveRawMessage = keep the original message</b>: the detail carries the snapshotId
+   * ("snapshot not found: &lt;id&gt;"). <b>Anti-enumeration constraint</b>: the non-owner 404 of
+   * {@code Authz.checkSnapshotOwner} takes the same shape as "snapshot does not exist" — the two
+   * throw points' messages must match verbatim (both are "snapshot not found: &lt;id&gt;"), so a
+   * non-owner cannot distinguish "exists but not yours" from "does not exist" by the message.
    */
-  SNAPSHOT_NOT_FOUND("SLOT", 1018, "kailash.slot.snapshot_not_found", 404),
+  SNAPSHOT_NOT_FOUND("SLOT", 1018, "kailash.slot.snapshot_not_found", 404) {
+    @Override
+    public boolean preserveRawMessage() {
+      return true;
+    }
+  },
 
   /**
    * Snapshot quota exceeded (400 Bad Request, the per-owner count/byte quota or the global byte
@@ -132,8 +154,18 @@ public enum SlotErrorCode implements StandardErrorCode {
    * (kailash/docs/superpowers/specs/2026-10-08-kailash-acquire-with-snapshot-design.md D3);
    * creation is only rejected, never automatically evicted — the message guides deleting old
    * snapshots).
+   *
+   * <p><b>preserveRawMessage = keep the original message</b>: the detail carries the quota values
+   * and the exit guidance ("(delete old snapshots via DELETE /api/snapshots/{id})") — the javadoc's
+   * "message guides deleting old snapshots" promise is delivered to the response surface through
+   * verbatim pass-through.
    */
-  SNAPSHOT_QUOTA_EXCEEDED("SLOT", 1019, "kailash.slot.snapshot_quota_exceeded", 400),
+  SNAPSHOT_QUOTA_EXCEEDED("SLOT", 1019, "kailash.slot.snapshot_quota_exceeded", 400) {
+    @Override
+    public boolean preserveRawMessage() {
+      return true;
+    }
+  },
 
   /**
    * Snapshot template distribution is not supported by the category (501 Not Implemented, when
@@ -201,17 +233,31 @@ public enum SlotErrorCode implements StandardErrorCode {
   PROBE_LOGS_UNSUPPORTED("SLOT", 1023, "kailash.slot.probe_logs_unsupported", 501),
 
   /**
-   * This category does not support forceDrop=false release (400 Bad Request, redis-pinned /
-   * redis-ns delivery decision 34, workspace
-   * docs/superpowers/specs/2026-11-11-redis-pinned-ns-design.md §4): the data of these two
-   * categories is carried through Camellia proxy routing (pinned = a pinned db slot number / ns = a
-   * slotId prefix domain), and forceDrop=false deletes only the slot row without tearing down the
-   * backend resource — the leftover data then has no slot row to belong to (orphan data). The
-   * release entry point rejects both categories with 400 before any cleanup action (bridge teardown
-   * / row delete / audit), leaving the row state untouched; every valid release must clean up
-   * completely (forceDrop=true). Pre-existing categories (direct redis etc.) are unaffected.
+   * Spec field validation failed (400 Bad Request, a spec/seed field or a directly consumed
+   * configuration value on the slot lifecycle chain failed validation — identifier whitelist,
+   * timeout/version range, credential shape, snapshot/template match).
+   *
+   * <p><b>preserveRawMessage = keep the original message</b>: this code's response message is the
+   * throw point's detail verbatim (the preserveRawMessage branch of
+   * GlobalExceptionHandler.resolveMessage); the i18n text serves only as fallback and as the
+   * client-side localization source.
+   *
+   * <p><b>Three-part message rule (common to every preserveRawMessage code in this repository, the
+   * design-discipline anchor of kailash/AGENTS.md)</b>: the throw point's message must be
+   * self-sufficient in three parts — ① what went wrong ② which field/resource (with the actual
+   * value) ③ what is expected / what to do. Example: {@code schemaSuffix 'relay-cp-it' is invalid:
+   * PG unquoted identifiers must match ^[a-zA-Z_][a-zA-Z0-9_]{0,62}$; use underscores}. Rationale:
+   * a preserveRawMessage code's response message no longer falls back to i18n — a non
+   * self-sufficient message degrades the response surface directly, and a throw point without a
+   * detail degrades further to a messageKey string. Test: the reader knows what to fix from the
+   * message alone, without consulting any docs.
    */
-  FORCE_DROP_REQUIRED("SLOT", 1024, "kailash.slot.force_drop_required", 400);
+  SPEC_FIELD_INVALID("SLOT", 1025, "kailash.slot.spec_field_invalid", 400) {
+    @Override
+    public boolean preserveRawMessage() {
+      return true;
+    }
+  };
 
   private final String modulePrefix;
   private final int sequence;

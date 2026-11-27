@@ -70,8 +70,7 @@ export default class SlotControllerApi {
       );
     }
 
-    release(slotId, opts, callback) {
-      opts = opts || {};
+    release(slotId, callback) {
       let postBody = null;
 
       if (slotId === undefined || slotId === null) {
@@ -82,7 +81,6 @@ export default class SlotControllerApi {
         'slotId': slotId
       };
       let queryParams = {
-        'forceDrop': opts['forceDrop']
       };
       let headerParams = {
       };

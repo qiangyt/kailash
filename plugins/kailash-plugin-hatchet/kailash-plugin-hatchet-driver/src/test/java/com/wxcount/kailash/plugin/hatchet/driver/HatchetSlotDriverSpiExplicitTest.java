@@ -5,6 +5,7 @@
 package com.wxcount.kailash.plugin.hatchet.driver;
 
 import com.wxcount.hatchet.sdk.HatchetClient;
+import com.wxcount.kailash.plugin.hatchet.HatchetConnection;
 import com.wxcount.kailash.plugin.hatchet.InMemorySnapshotStore;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
@@ -56,7 +57,7 @@ class HatchetSlotDriverSpiExplicitTest {
           "slot-1",
           "kg-abcdef01-x",
           new SlotCredentials("u", "p", null),
-          "http://ut:17077",
+          new HatchetConnection(null, "ut", 17077, null),
           INSTANCE_HANDLE);
 
   private static HatchetSlotDriver newDriver() {

@@ -105,19 +105,16 @@ public final class SlotDrivers {
 
   /**
    * Assembles the phase-two request from the shell request + the acquire write-back —
-   * resourceName/credentials come from the write-back final values; the endpoint and instance come
-   * from the shell request's instance handle (null for instanceless).
+   * resourceName/credentials/connection come from the write-back final values (the connection the
+   * driver itself returned at acquire, slot-connection redesign design 2026-11-24 §5); the instance
+   * handle comes from the shell request (null for instanceless).
    *
    * @param req shell request (source of slotId + the instance handle)
-   * @param out the acquire write-back (final resourceName/credentials)
+   * @param out the acquire write-back (final resourceName/credentials/connection)
    * @return the phase-two request
    */
   private static SeedRequest seedRequestOf(ShellRequest req, AcquireResult out) {
     return new SeedRequest(
-        req.slotId(),
-        out.resourceName(),
-        out.credentials(),
-        req.instance() == null ? null : req.instance().endpoint(),
-        req.instance());
+        req.slotId(), out.resourceName(), out.credentials(), out.connection(), req.instance());
   }
 }

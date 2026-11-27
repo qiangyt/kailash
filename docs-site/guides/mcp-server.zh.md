@@ -5,7 +5,7 @@ tags: [guide]
 # MCP 服务端
 
 kailash 内嵌了一个 [MCP](https://modelcontextprotocol.io) 服务器（streamable HTTP 传输）——
-与 REST API 完全相同的 15 个工具，ZCode、Claude、Codex 以及任何会说 streamable HTTP 的
+与 REST API 完全相同的 16 个工具，ZCode、Claude、Codex 以及任何会说 streamable HTTP 的
 MCP 客户端都能调。
 
 ## 连接 { #connect }
@@ -39,7 +39,7 @@ MCP 端点在服务端**不保存任何会话状态**：
 
 工具清单与 REST API 一一对应——发现类（`list_categories`、`describe_category`）、slot
 生命周期（`acquire_slot`、`release_slot`、`provision_slot`、`snapshot_slot`、
-`restore_snapshot`），以及只读查询（`list_slots`、`get_slot_health`、`get_slot_logs`、
+`restore_snapshot`、`delete_snapshot`），以及只读查询（`list_slots`、`get_slot_health`、`get_slot_logs`、
 `get_slot_stats`、`list_snapshots`、`get_slot_history`、`search_audit_events`、
 `list_instances`）。不确定某个 category 怎么 acquire 时先调 `describe_category`——它
 返回 spec 字段清单和一份可直接复制的 acquire 示例。

@@ -54,7 +54,6 @@ isolation (per-slot CPU, memory, connections or QPS are unlimited).
 | `PUBSUB` management queries | available | denied (direct and inside Lua) | denied (direct and inside Lua) |
 | `MULTI` / `EXEC` | available | available | available |
 | Capacity per instance | 16 (db indexes 0–15) | 16 (db indexes 0–15) | operator-declared (no db-index ceiling) |
-| `forceDrop=false` release | allowed (row-only delete) | rejected — `400 SLOT-1024` | rejected — `400 SLOT-1024` |
 | BYOC (agent-registered instances) | supported | not offered | not offered |
 
 ## Choosing a tier
@@ -86,23 +85,24 @@ are unchanged:
 1. **Change the `category`** in the acquire spec. Field shape is the same:
    a `seed.entries` list of `key`/`value`/`ttlSeconds` (ns expects logical
    keys — no prefix).
-2. **Point the client at the response's `endpoint`** — it is now the proxy
-   (`redis://<host>:<proxy-port>`). Drop the `/db` suffix from the URL and
-   any `SELECT` logic: both proxy tiers answer `SELECT` locally (`+OK`) and
+2. **Point the client at the response's `urls`** — the target is now the
+   proxy (`redis://<host>:<proxy-port>`, no `/db` segment on either proxy
+   tier). Drop any `SELECT` logic: both proxy tiers answer `SELECT` locally
+   (`+OK`) and
    it never reaches the backend (the pinned tier routes to one fixed db; the
    ns tier keeps everything in db0 — an in-script `SELECT` is additionally
    denied there by the backend ACL).
-3. **Delete the channel-prefix plumbing.** On `redis` you concatenate the
-   response's `channelPrefix` into your channel names; on both proxy tiers
-   `channelPrefix` is `null` and you use bare channel names — the proxy
-   namespaces them.
+3. **Delete the channel-prefix plumbing.** On `redis` you concatenate
+   `connection.channelPrefix` into your channel names; on both proxy tiers
+   the connection carries no channel prefix and you use bare channel names —
+   the proxy namespaces them.
 4. **Re-check every Lua script** if moving to `redis-pinned`: anything
    outside the pre-registered Redisson families fails with
    `ERR lua script is not registered` until an operator registers a rule
    for it. On `redis-ns` scripts run, but audit them for the key-name
    boundary.
-5. **Always release with `forceDrop=true`.** Both proxy tiers reject
-   `forceDrop=false` with `400 SLOT-1024`.
+5. **Release as usual.** Release is identical on every tier — the proxy
+   routes and the backend data are torn down with the slot.
 6. **Snapshots do not cross tiers.** A snapshot taken on one tier restores
    into slots of that tier (same-category rollback and distribution); plan
    a data reload if you need to move a dataset across tiers.

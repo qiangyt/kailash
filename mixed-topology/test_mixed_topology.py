@@ -222,7 +222,6 @@ def test_05_disconnect_fails_fast_without_resource(topology: Topology) -> None:
     topology.wait_b_health(False, timeout=20)
     failed = topology.user.delete(
         f"{topology.base_url}/api/slots/{slot['slotId']}",
-        params={"forceDrop": "true"},
         timeout=45,
     )
     assert failed.status_code == 503, response_summary(failed)

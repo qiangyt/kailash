@@ -7,7 +7,6 @@ package com.wxcount.kailash.plugin.es.driver;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
@@ -87,12 +86,18 @@ final class EsSecurity {
   static String validateSecurityName(String name, String kind) {
     if (name == null || name.isEmpty()) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT, "es security " + kind + " must not be blank");
+          SlotErrorCode.SPEC_FIELD_INVALID, "es security " + kind + " must not be blank");
     }
     if (name.length() > 64) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
-          "es security " + kind + " too long: " + name.length() + " > 64");
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "es security "
+              + kind
+              + " '"
+              + name
+              + "' is invalid: too long ("
+              + name.length()
+              + " > 64); shorten the name");
     }
     for (int i = 0; i < name.length(); i++) {
       char c = name.charAt(i);
@@ -106,12 +111,13 @@ final class EsSecurity {
               || c == '@';
       if (!ok) {
         throw new BadRequestException(
-            KailashErrorCode.INVALID_ARGUMENT,
+            SlotErrorCode.SPEC_FIELD_INVALID,
             "es security "
                 + kind
-                + " invalid: "
+                + " '"
                 + name
-                + " (only alphanumeric and _ - . @ allowed, used in URL path and DDL concatenation, whitelist fail-fast)");
+                + "' is invalid: only alphanumeric and _ - . @ allowed (used in URL path and DDL"
+                + " concatenation, whitelist fail-fast); use [a-zA-Z0-9_\\-.@]");
       }
     }
     return name;

@@ -4,7 +4,7 @@ tags: [category]
 
 # Redis（钉库）
 
-`redis-pinned` slot = 共享 Redis 实例上的一个 db index（0–15）——与直连的 [Redis](redis.zh.md) 同类，但消费方**不直连后端**。slot 的 endpoint 是一个 **proxy**，proxy 把该 slot 的所有连接钉死在分到的 db 上：凭证物理上到不了别的 db，发 `SELECT` 也不行。隔离由服务端强制（proxy 路由 + 后端 ACL），不靠 db index 纪律；key 原文经 proxy 不改写。本页是该 category 的手册；三档 redis 隔离形态的横向对照见 [Redis 隔离三档](../concepts/redis-isolation-tiers.zh.md)。
+`redis-pinned` slot = 共享 Redis 实例上的一个 db index（0–15）——与直连的 [Redis](redis.zh.md) 同类，但消费方**不直连后端**。slot 经 **proxy** 连接，proxy 把该 slot 的所有连接钉死在分到的 db 上：凭证物理上到不了别的 db，发 `SELECT` 也不行。隔离由服务端强制（proxy 路由 + 后端 ACL），不靠 db index 纪律；key 原文经 proxy 不改写。本页是该 category 的手册；三档 redis 隔离形态的横向对照见 [Redis 隔离三档](../concepts/redis-isolation-tiers.zh.md)。
 
 ## spec 字段 { #spec-fields }
 
@@ -40,10 +40,14 @@ tags: [category]
 
 acquire 响应里有：
 
-- `resourceName`——钉死的 db index 十进制字符串，如 `"3"`。仅供参考：db 已经钉在 proxy 路由里，你切不了。
-- `endpoint`——**proxy 的**数据面 URL，如 `redis://<your-host>:<proxy-port>`。直连后端 Redis 不在本类别契约内。
+- `resourceName`——钉死的 db index 十进制字符串，如 `"3"`。
+- `connection`——结构化连接字段：`scheme: redis`、`host`/`port`（**proxy 的**数据面地址）、`db`——钉死的 db index，**仅供参考**：路由在服务端钉死，你切不了。
+- `urls`——无密键 `redis`（刻意**不带** `/db` 段——带 db 后缀会暗示你可以自己选 db）、带密键 `redisAuth`（凭证在 URL userinfo 里）：
+
+  ```text
+  redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:<proxy-port>
+  ```
 - `credentials`——per-slot ACL 用户的 `username` + `password`（`slot-<slotId>`，密码来自 `ACL GENPASS`）。
-- `channelPrefix`——**`null`**。channel 不是消费方要操心的事：proxy 把每个 channel 在线路上改写成 `1|<slotId>|<name>`，后端 ACL 只放行该 pattern。用你自己的 channel 名收发即可；别的 slot 的 channel 不可见。
 - `status`、`expiresAt`——常规的 slot 账目字段。
 
 连接规则：
@@ -70,26 +74,32 @@ JSON
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "redis-pinned",
   "resourceName": "3",
-  "endpoint": "redis://<your-host>:<proxy-port>",
+  "connection": {
+    "category": "redis-pinned", "scheme": "redis",
+    "host": "<your-host>", "port": 16380, "db": 3
+  },
+  "urls": {
+    "redis": "redis://<your-host>:<proxy-port>",
+    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:<proxy-port>"
+  },
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
-  "channelPrefix": null,
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
-使用——注意 URL 没有 `/3` db 后缀、也没有 channel 前缀要拼：
+使用——URL 没有 `/3` db 后缀、也没有 channel 前缀要拼：
 
 ```bash
 redis-cli -u 'redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:<proxy-port>' GET greeting
 "hello"
 ```
 
-用完释放——本类别**强制 `forceDrop=true`**（传 `false` 报 `400 SLOT-1024`，见[注意事项](#notes)）：
+用完释放——路由、ACL 用户、db 内容都随 slot 一起拆掉：
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 命令面 { #command-surface }
@@ -138,7 +148,7 @@ proxy 无法判断任意 Lua 脚本里的 `KEYS[n]` 是 key 还是 channel，所
 ## 注意事项 { #notes }
 
 - **acquire 会清库。** 分到的 db index 在 acquire 时先清干净再灌 seed；release 按序删 proxy 路由、ACL 用户、db 内容。不会给下一个拿到这个 db 号的 slot 留任何东西。
-- **不支持 `forceDrop=false`**：以 `forceDrop=false` release 会答 `400 SLOT-1024`（`kailash.slot.force_drop_required`），什么都不改——行、路由、凭证全部原样。只删行不拆资源会留下无主数据，后续 acquire 不允许假设它的存在，所以每次有效释放都是完整清理。
+- **release 永远是完整清理**：proxy 路由、ACL 用户、db 内容按序随 slot 一起删。「只删行不拆资源」这条路不存在——那样会留下无主数据，而后续 acquire 不允许假设它的存在。
 - **容量 = 每台实例 16 个 slot**（db index 0–15，协议硬限制）；实例占满后第 17 个并发 acquire 报 `503`。
 - **快照**抓走钉死 db 里的全部 key（value 字节 + 各自剩余 TTL），restore 重灌时 TTL 原样保留。payload 上限 `kailash.plugin.redis-pinned.snapshot-max-bytes`（缺省 512 MB）——超限快照直接报错拒绝，不做静默截断。见[快照](../concepts/snapshots.zh.md)。
 - **实例注册是 proxy 形态的**（运维侧的事，但它解释了你可能撞上的报错）：注册 endpoint 是 proxy 数据面端口而不是后端；注册信息还带后端地址、proxy 管理 API 坐标、两阶段认证的辅助凭证。注册配错会在 acquire 探针处以 `400` 失败，而不是等你用 slot 时才炸。

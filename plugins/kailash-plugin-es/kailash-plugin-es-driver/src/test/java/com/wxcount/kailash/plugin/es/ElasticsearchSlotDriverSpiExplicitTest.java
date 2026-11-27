@@ -61,7 +61,7 @@ class ElasticsearchSlotDriverSpiExplicitTest {
           "slot-1",
           "kg-abcdef01-x",
           new SlotCredentials("u", "p", null),
-          "http://ut:9200",
+          new EsConnection("http", "ut", 9200),
           INSTANCE_HANDLE);
 
   private static ElasticsearchSlotDriver newDriver() {

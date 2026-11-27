@@ -4,16 +4,30 @@
  */
 package com.wxcount.kailash.plugin.redisns;
 
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
+import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
+import java.util.Map;
 
 public class RedisNsSpecModule implements SpecModule {
   @Override
   public Class<? extends SlotSpec> slotSpecType() {
     return RedisNsSlotSpec.class;
+  }
+
+  @Override
+  public Class<? extends ResourceConnection> connectionType() {
+    return RedisNsConnection.class;
+  }
+
+  @Override
+  public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+
+    return ((RedisNsConnection) connection).deriveUrls(credentials);
   }
 
   @Override
@@ -58,8 +72,8 @@ public class RedisNsSpecModule implements SpecModule {
   public String usage() {
     return """
         Acquire example: {"spec": {"category": "redis-ns", "timeoutSeconds": 900, "callerApp": "my-suite", "callerRun": "run-1"}}
-        Returns: endpoint = the proxy address, resourceName = the slotId itself, channelPrefix = null.
-        Usage: connect to endpoint with a redis client using username+password (both required), keys and channels are your own logical names - the proxy transparently isolates them per slot.
-        Notes: no resource entity and no db concept - any non-null precreateResource value (true/false) -> 400; credential groups not supported (non-null requestedCredentials -> 400); DATABASE/SELECT config is inert (answered locally, never switches db); PUBSUB admin queries (CHANNELS/NUMSUB/SHARDCHANNELS/SHARDNUMSUB/NUMPAT) are denied; scripts (EVAL) can enumerate other slots' key NAMES but never read their values (honest boundary); release requires forceDrop=true.""";
+        Returns: connection = structured fields (scheme=redis, host/port = the proxy address), urls = redis (no credentials, no /db segment - there is no db) and redisAuth (credentials in the URL userinfo); resourceName = the slotId itself.
+        Usage: connect to the proxy with the redis/redisAuth url using username+password (both required - password-only AUTH is rejected outright), keys and channels are your own logical names - the proxy transparently isolates them per slot.
+        Notes: no resource entity and no db concept - any non-null precreateResource value (true/false) -> 400; credential groups not supported (non-null requestedCredentials -> 400); DATABASE/SELECT config is inert (answered locally, never switches db); PUBSUB admin queries (CHANNELS/NUMSUB/SHARDCHANNELS/SHARDNUMSUB/NUMPAT) are denied; scripts (EVAL) can enumerate other slots' key NAMES but never read their values (honest boundary).""";
   }
 }

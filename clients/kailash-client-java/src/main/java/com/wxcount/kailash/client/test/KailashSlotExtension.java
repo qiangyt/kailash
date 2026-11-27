@@ -4,8 +4,10 @@
  */
 package com.wxcount.kailash.client.test;
 
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
+import java.util.Map;
 import org.junit.jupiter.api.extension.AfterAllCallback;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
@@ -107,12 +109,12 @@ public final class KailashSlotExtension
         .orElse(false);
   }
 
-  public String endpoint() {
-    return slot == null ? null : slot.endpoint();
+  public ResourceConnection connection() {
+    return slot == null ? null : slot.connection();
   }
 
-  public String managementUrl() {
-    return slot == null ? null : slot.managementUrl();
+  public Map<String, String> urls() {
+    return slot == null ? null : slot.urls();
   }
 
   public SlotCredentials credentials() {

@@ -41,9 +41,13 @@ tags: [category]
 acquire 响应里有：
 
 - `resourceName`——**slotId 本身**。slot 的 namespace *就是* slotId：物理前缀 `1|<slotId>|` 由它派生，且前缀不当作秘密（见下方诚实边界——它不需要保密）。
-- `endpoint`——**proxy 的**数据面 URL，如 `redis://<your-host>:<proxy-port>`。直连后端 Redis 不在本类别契约内。
+- `connection`——结构化连接字段：`scheme: redis`、`host`/`port`（**proxy 的**数据面地址）。直连后端 Redis 不在本类别契约内。没有 `db` 字段——本类别没有 db 概念。
+- `urls`——无密键 `redis`（刻意**不带** `/db` 段）、带密键 `redisAuth`（凭证在 URL userinfo 里）：
+
+  ```text
+  redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:<proxy-port>
+  ```
 - `credentials`——per-slot ACL 用户的 `username` + `password`（`slot-<slotId>`，密码来自 `ACL GENPASS`）。
-- `channelPrefix`——**`null`**。channel 与 key 完全同款在线路加前缀；用你自己的 channel 名收发，别的 slot 的 channel 不可见。
 - `status`、`expiresAt`——常规的 slot 账目字段。
 
 连接规则：
@@ -63,16 +67,22 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
 JSON
 ```
 
-响应 `200`（值有省略）——注意 `resourceName` 就是 slotId、`channelPrefix` 为 `null`：
+响应 `200`（值有省略）——注意 `resourceName` 就是 slotId、urls 不带 `/db` 段：
 
 ```json
 {
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "redis-ns",
   "resourceName": "slot-V1StGXR8-Z5jdHi6B-myT",
-  "endpoint": "redis://<your-host>:<proxy-port>",
+  "connection": {
+    "category": "redis-ns", "scheme": "redis",
+    "host": "<your-host>", "port": 16390
+  },
+  "urls": {
+    "redis": "redis://<your-host>:<proxy-port>",
+    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:<proxy-port>"
+  },
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
-  "channelPrefix": null,
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
 }
@@ -85,11 +95,11 @@ redis-cli -u 'redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:<pr
 "hello"
 ```
 
-用完释放——本类别**强制 `forceDrop=true`**（传 `false` 报 `400 SLOT-1024`，见[注意事项](#notes)）：
+用完释放——路由、ACL 用户、前缀下全部 key 都随 slot 一起拆掉：
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 命令面 { #command-surface }
@@ -133,7 +143,7 @@ key/channel 全量改写覆盖你命令里**显式点名**的每个 key——但
 ## 注意事项 { #notes }
 
 - **acquire 从空 namespace 开始。** slot 前缀下的残留数据在 acquire 时清掉；release 按序删 proxy 路由、ACL 用户、前缀下全部 key。什么都不留。
-- **不支持 `forceDrop=false`**：以 `forceDrop=false` release 会答 `400 SLOT-1024`（`kailash.slot.force_drop_required`），什么都不改。只删行不拆资源会留下无主前缀域，后续 acquire 不允许假设它的存在，所以每次有效释放都是完整清理。
+- **release 永远是完整清理**：proxy 路由、ACL 用户、前缀下全部 key 按序随 slot 一起删。「只删行不拆资源」这条路不存在——那样会留下无主前缀域，而后续 acquire 不允许假设它的存在。
 - **容量没有 16 上限。** 本档没有会用完的 db index：天花板是运维方按实例申报的值（driver 护栏缺省 100 个 slot、可配置——真实上限是后端内存，且不承诺任何按 slot 的用量限制）。
 - **快照**按前缀域抓取、payload 存**逻辑 key**（前缀剥掉），所以同一份快照既可回滚进同 namespace、也可分发进跨 namespace（目标 slot 自己的前缀会被应用）。payload 上限 `kailash.plugin.redis-ns.snapshot-max-bytes`（缺省 512 MB）——超限直接报错。见[快照](../concepts/snapshots.zh.md)。
 - **实例注册是 proxy 形态的**（运维侧的事，但它解释了你可能撞上的报错）：注册 endpoint 是 proxy 数据面端口，注册信息带后端地址与 proxy 管理 API 坐标。注册配错会在 acquire 探针处以 `400` 失败，而不是等你用 slot 时才炸。

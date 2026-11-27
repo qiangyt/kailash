@@ -826,7 +826,18 @@ class MysqlSlotDriverSnapshotTest {
   private Slot newSlot(String id, String resourceName) {
 
     return new Slot(
-        id, "mysql", resourceName, null, null, SlotStatus.PROVISIONED, null, null, INSTANCE);
+        id,
+        "mysql",
+        resourceName,
+        null,
+        null,
+        null,
+        SlotStatus.PROVISIONED,
+        null,
+        null,
+        null,
+        null,
+        INSTANCE);
   }
 
   private static MysqlSnapshot legacyPayload() {

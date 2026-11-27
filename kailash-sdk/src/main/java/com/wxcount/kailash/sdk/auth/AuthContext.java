@@ -18,13 +18,15 @@ import com.wxcount.kailash.sdk.error.AuthErrorCode;
  * → fail fast with 401, never returns {@code null} — missing authentication is a programming or
  * configuration error; returning null would push the problem downstream as an NPE.
  *
- * <p><b>Why in the sdk rather than the engine</b> (decided by the user 2026-09-02): the main side
- * of plugin drivers (e.g. the ROOT check of hatchet {@code AdminController} needs to read the
- * current user role, while plugin drivers depend on kailash-app only at test scope and cannot
- * reference engine classes at compile time — the authentication context is an "authorization
- * contract shared by the engine and plugin drivers", so it lives in the sdk (dependency direction
- * sdk ← engine/plugin-driver; the sdk already hosts {@code CredentialGroupRegistry} and other
- * runtime common pieces as precedent).
+ * <p><b>Why in the sdk rather than the engine</b> (decided by the user 2026-09-02): the sdk's own
+ * contract surface references this vocabulary at compile time (e.g. {@code UserApi} method
+ * signatures take a {@link UserRole} and their javadoc speaks in AuthContext terms), while the sdk
+ * cannot depend on the engine (dependency direction sdk ← engine) — the authentication context is
+ * an "authorization contract shared by the sdk api layer and the engine", so it lives in the sdk
+ * (the sdk already hosts {@code CredentialGroupRegistry} and other runtime common pieces as
+ * precedent). Historically plugin-driver main code also consumed it (the ROOT check of the hatchet
+ * admin REST endpoint); that consumer was removed together with the hatchet admin endpoint
+ * (2026-11-25).
  *
  * @author kailash-sdk
  * @since 1.0

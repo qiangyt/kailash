@@ -6,7 +6,7 @@ package com.wxcount.kailash.plugin.es;
 
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.util.List;
 import java.util.Map;
 import tools.jackson.databind.JsonNode;
@@ -38,11 +38,11 @@ public final class EsSpecTranslator {
     String suffix =
         spec.indexSuffix() == null || spec.indexSuffix().isEmpty()
             ? null
-            : EsIndexSuffixValidator.validate(spec.indexSuffix());
+            : EsIndexSuffixValidator.validate(spec.indexSuffix(), "indexSuffix");
 
     if (suffix == null && Boolean.TRUE.equals(spec.precreateResource())) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "elasticsearch driver: precreateResource=true requires indexSuffix (no name to materialize)");
     }
     return new ShellSpec(
@@ -65,7 +65,7 @@ public final class EsSpecTranslator {
     if (spec.indexSuffix() == null
         && (spec.indexConfig() != null || (spec.seed() != null && !spec.seed().isEmpty()))) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           spec.indexConfig() != null
               ? "elasticsearch driver: indexConfig requires indexSuffix (structure belongs to a named index)"
               : "elasticsearch driver: seed requires indexSuffix (seed belongs to a named index)");
@@ -124,7 +124,7 @@ public final class EsSpecTranslator {
       return List.of();
     }
     for (EsTemplateDeclaration template : templates) {
-      EsIndexSuffixValidator.validate(template.name());
+      EsIndexSuffixValidator.validate(template.name(), "templates[].name");
     }
     return templates;
   }

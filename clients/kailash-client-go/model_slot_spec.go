@@ -3,7 +3,6 @@ package kailashclient
 import (
 	"encoding/json"
 	"fmt"
-	"gopkg.in/validator.v2"
 )
 
 type SlotSpec struct {
@@ -88,204 +87,135 @@ func RedisSlotSpecAsSlotSpec(v *RedisSlotSpec) SlotSpec {
 
 func (dst *SlotSpec) UnmarshalJSON(data []byte) error {
 	var err error
-	match := 0
 
-	err = newStrictDecoder(data).Decode(&dst.ChromeSlotSpec)
-	if err == nil {
-		jsonChromeSlotSpec, _ := json.Marshal(dst.ChromeSlotSpec)
-		if string(jsonChromeSlotSpec) == "{}" {
+	var jsonDict map[string]interface{}
+	err = newStrictDecoder(data).Decode(&jsonDict)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal JSON into map for the discriminator lookup")
+	}
+
+	if jsonDict["category"] == "chrome" {
+
+		err = newStrictDecoder(data).Decode(&dst.ChromeSlotSpec)
+		if err == nil {
+			return nil
+		} else {
 			dst.ChromeSlotSpec = nil
-		} else {
-			if err = validator.Validate(dst.ChromeSlotSpec); err != nil {
-				dst.ChromeSlotSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SlotSpec as ChromeSlotSpec: %s", err.Error())
 		}
-	} else {
-		dst.ChromeSlotSpec = nil
 	}
 
-	err = newStrictDecoder(data).Decode(&dst.DemoSlotSpec)
-	if err == nil {
-		jsonDemoSlotSpec, _ := json.Marshal(dst.DemoSlotSpec)
-		if string(jsonDemoSlotSpec) == "{}" {
+	if jsonDict["category"] == "demo" {
+
+		err = newStrictDecoder(data).Decode(&dst.DemoSlotSpec)
+		if err == nil {
+			return nil
+		} else {
 			dst.DemoSlotSpec = nil
-		} else {
-			if err = validator.Validate(dst.DemoSlotSpec); err != nil {
-				dst.DemoSlotSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SlotSpec as DemoSlotSpec: %s", err.Error())
 		}
-	} else {
-		dst.DemoSlotSpec = nil
 	}
 
-	err = newStrictDecoder(data).Decode(&dst.EsSlotSpec)
-	if err == nil {
-		jsonEsSlotSpec, _ := json.Marshal(dst.EsSlotSpec)
-		if string(jsonEsSlotSpec) == "{}" {
+	if jsonDict["category"] == "elasticsearch" {
+
+		err = newStrictDecoder(data).Decode(&dst.EsSlotSpec)
+		if err == nil {
+			return nil
+		} else {
 			dst.EsSlotSpec = nil
-		} else {
-			if err = validator.Validate(dst.EsSlotSpec); err != nil {
-				dst.EsSlotSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SlotSpec as EsSlotSpec: %s", err.Error())
 		}
-	} else {
-		dst.EsSlotSpec = nil
 	}
 
-	err = newStrictDecoder(data).Decode(&dst.HatchetSlotSpec)
-	if err == nil {
-		jsonHatchetSlotSpec, _ := json.Marshal(dst.HatchetSlotSpec)
-		if string(jsonHatchetSlotSpec) == "{}" {
+	if jsonDict["category"] == "hatchet" {
+
+		err = newStrictDecoder(data).Decode(&dst.HatchetSlotSpec)
+		if err == nil {
+			return nil
+		} else {
 			dst.HatchetSlotSpec = nil
-		} else {
-			if err = validator.Validate(dst.HatchetSlotSpec); err != nil {
-				dst.HatchetSlotSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SlotSpec as HatchetSlotSpec: %s", err.Error())
 		}
-	} else {
-		dst.HatchetSlotSpec = nil
 	}
 
-	err = newStrictDecoder(data).Decode(&dst.MinioSlotSpec)
-	if err == nil {
-		jsonMinioSlotSpec, _ := json.Marshal(dst.MinioSlotSpec)
-		if string(jsonMinioSlotSpec) == "{}" {
+	if jsonDict["category"] == "minio" {
+
+		err = newStrictDecoder(data).Decode(&dst.MinioSlotSpec)
+		if err == nil {
+			return nil
+		} else {
 			dst.MinioSlotSpec = nil
-		} else {
-			if err = validator.Validate(dst.MinioSlotSpec); err != nil {
-				dst.MinioSlotSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SlotSpec as MinioSlotSpec: %s", err.Error())
 		}
-	} else {
-		dst.MinioSlotSpec = nil
 	}
 
-	err = newStrictDecoder(data).Decode(&dst.MysqlSlotSpec)
-	if err == nil {
-		jsonMysqlSlotSpec, _ := json.Marshal(dst.MysqlSlotSpec)
-		if string(jsonMysqlSlotSpec) == "{}" {
+	if jsonDict["category"] == "mysql" {
+
+		err = newStrictDecoder(data).Decode(&dst.MysqlSlotSpec)
+		if err == nil {
+			return nil
+		} else {
 			dst.MysqlSlotSpec = nil
-		} else {
-			if err = validator.Validate(dst.MysqlSlotSpec); err != nil {
-				dst.MysqlSlotSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SlotSpec as MysqlSlotSpec: %s", err.Error())
 		}
-	} else {
-		dst.MysqlSlotSpec = nil
 	}
 
-	err = newStrictDecoder(data).Decode(&dst.PgSlotSpec)
-	if err == nil {
-		jsonPgSlotSpec, _ := json.Marshal(dst.PgSlotSpec)
-		if string(jsonPgSlotSpec) == "{}" {
+	if jsonDict["category"] == "postgresql" {
+
+		err = newStrictDecoder(data).Decode(&dst.PgSlotSpec)
+		if err == nil {
+			return nil
+		} else {
 			dst.PgSlotSpec = nil
-		} else {
-			if err = validator.Validate(dst.PgSlotSpec); err != nil {
-				dst.PgSlotSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SlotSpec as PgSlotSpec: %s", err.Error())
 		}
-	} else {
-		dst.PgSlotSpec = nil
 	}
 
-	err = newStrictDecoder(data).Decode(&dst.RabbitmqSlotSpec)
-	if err == nil {
-		jsonRabbitmqSlotSpec, _ := json.Marshal(dst.RabbitmqSlotSpec)
-		if string(jsonRabbitmqSlotSpec) == "{}" {
+	if jsonDict["category"] == "rabbitmq" {
+
+		err = newStrictDecoder(data).Decode(&dst.RabbitmqSlotSpec)
+		if err == nil {
+			return nil
+		} else {
 			dst.RabbitmqSlotSpec = nil
-		} else {
-			if err = validator.Validate(dst.RabbitmqSlotSpec); err != nil {
-				dst.RabbitmqSlotSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SlotSpec as RabbitmqSlotSpec: %s", err.Error())
 		}
-	} else {
-		dst.RabbitmqSlotSpec = nil
 	}
 
-	err = newStrictDecoder(data).Decode(&dst.RedisNsSlotSpec)
-	if err == nil {
-		jsonRedisNsSlotSpec, _ := json.Marshal(dst.RedisNsSlotSpec)
-		if string(jsonRedisNsSlotSpec) == "{}" {
-			dst.RedisNsSlotSpec = nil
-		} else {
-			if err = validator.Validate(dst.RedisNsSlotSpec); err != nil {
-				dst.RedisNsSlotSpec = nil
-			} else {
-				match++
-			}
-		}
-	} else {
-		dst.RedisNsSlotSpec = nil
-	}
+	if jsonDict["category"] == "redis" {
 
-	err = newStrictDecoder(data).Decode(&dst.RedisPinnedSlotSpec)
-	if err == nil {
-		jsonRedisPinnedSlotSpec, _ := json.Marshal(dst.RedisPinnedSlotSpec)
-		if string(jsonRedisPinnedSlotSpec) == "{}" {
-			dst.RedisPinnedSlotSpec = nil
+		err = newStrictDecoder(data).Decode(&dst.RedisSlotSpec)
+		if err == nil {
+			return nil
 		} else {
-			if err = validator.Validate(dst.RedisPinnedSlotSpec); err != nil {
-				dst.RedisPinnedSlotSpec = nil
-			} else {
-				match++
-			}
-		}
-	} else {
-		dst.RedisPinnedSlotSpec = nil
-	}
-
-	err = newStrictDecoder(data).Decode(&dst.RedisSlotSpec)
-	if err == nil {
-		jsonRedisSlotSpec, _ := json.Marshal(dst.RedisSlotSpec)
-		if string(jsonRedisSlotSpec) == "{}" {
 			dst.RedisSlotSpec = nil
-		} else {
-			if err = validator.Validate(dst.RedisSlotSpec); err != nil {
-				dst.RedisSlotSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SlotSpec as RedisSlotSpec: %s", err.Error())
 		}
-	} else {
-		dst.RedisSlotSpec = nil
 	}
 
-	if match > 1 {
+	if jsonDict["category"] == "redis-ns" {
 
-		dst.ChromeSlotSpec = nil
-		dst.DemoSlotSpec = nil
-		dst.EsSlotSpec = nil
-		dst.HatchetSlotSpec = nil
-		dst.MinioSlotSpec = nil
-		dst.MysqlSlotSpec = nil
-		dst.PgSlotSpec = nil
-		dst.RabbitmqSlotSpec = nil
-		dst.RedisNsSlotSpec = nil
-		dst.RedisPinnedSlotSpec = nil
-		dst.RedisSlotSpec = nil
-
-		return fmt.Errorf("data matches more than one schema in oneOf(SlotSpec)")
-	} else if match == 1 {
-		return nil
-	} else {
-		return fmt.Errorf("data failed to match schemas in oneOf(SlotSpec)")
+		err = newStrictDecoder(data).Decode(&dst.RedisNsSlotSpec)
+		if err == nil {
+			return nil
+		} else {
+			dst.RedisNsSlotSpec = nil
+			return fmt.Errorf("failed to unmarshal SlotSpec as RedisNsSlotSpec: %s", err.Error())
+		}
 	}
+
+	if jsonDict["category"] == "redis-pinned" {
+
+		err = newStrictDecoder(data).Decode(&dst.RedisPinnedSlotSpec)
+		if err == nil {
+			return nil
+		} else {
+			dst.RedisPinnedSlotSpec = nil
+			return fmt.Errorf("failed to unmarshal SlotSpec as RedisPinnedSlotSpec: %s", err.Error())
+		}
+	}
+
+	return fmt.Errorf("failed to unmarshal SlotSpec: oneOf discriminator 'category' value %v not in mapping", jsonDict["category"])
 }
 
 func (src SlotSpec) MarshalJSON() ([]byte, error) {

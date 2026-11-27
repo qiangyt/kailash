@@ -196,7 +196,8 @@ class SnapshotFacadeTest {
 
     assertThatThrownBy(() -> facade.restore("snap-1"))
         .isInstanceOf(NotFoundException.class)
-        .hasMessageContaining("snapshot_not_found");
+
+        .hasMessage("snapshot not found: snap-1");
 
     verify(slotService, never()).lockSlotOrThrow( anyString());
 

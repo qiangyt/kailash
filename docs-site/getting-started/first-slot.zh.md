@@ -28,7 +28,15 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "postgresql",
   "resourceName": "kg_a1b2c3d4_demo",
-  "endpoint": "jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+  "connection": {
+    "category": "postgresql", "scheme": "postgresql",
+    "host": "<your-host>", "port": 15432, "database": "kailash",
+    "searchPath": "kg_a1b2c3d4_demo,public", "parameters": {}
+  },
+  "urls": {
+    "jdbc": "jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "libpqAuth": "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"
+  },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "ALLOCATED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -36,7 +44,8 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
 ```
 
 - `resourceName`——实际为你建好的 schema。
-- `endpoint`——你的 schema 落在哪个实例上（JDBC URL）。URL 已把 `search_path` 钉在你的 schema，裸 SQL 直接落进去。
+- `connection`——结构化连接事实（这里：host、port、database，以及 schema 的 `searchPath`）。客户端用不了现成 URL 时从这里取字段。
+- `urls`——拿来即用的连接串；上面展示的 `jdbc` 键已把 `search_path` 钉在你的 schema，`libpqAuth` 是同一条 URL 的 libpq 形态且凭证已带上（无密键如 `libpq` 不含凭证——单独传）。完整键集见 [category 页](../categories/postgresql.zh.md)。
 - `credentials`——slot 专属的数据库角色，不是实例管理员。
 - `status: ALLOCATED`——壳已建好，还没灌任何数据。
 - `expiresAt`——死期（acquire 受理时刻 + `timeoutSeconds`）。
@@ -60,7 +69,7 @@ JSON
 
 ## 3. 用一下
 
-`endpoint` 是 JDBC 形态；去掉 `jdbc:` 前缀直接喂给 `psql`。URL 已把 `search_path` 钉在你的 schema——裸 SQL 默认直接落进去；下面的例子还是把表名带上 schema（`resourceName`）限定，两种写法等效：
+`urls.libpqAuth` 就是下面这条 `psql` 命令——URL 已把 `search_path` 钉在你的 schema，裸 SQL 默认直接落进去；下面的例子还是把表名带上 schema（`resourceName`）限定，两种写法等效：
 
 ```bash
 psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
@@ -96,7 +105,7 @@ PostgreSQL 快照把 schema 里的建表定义和行数据抓到服务端存储�
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 schema `kg_a1b2c3d4_demo` 随 slot 一起被删掉；快照不受影响——因为它建的时候就带了 `autoDeleteOnRelease: false`。
@@ -129,7 +138,7 @@ psql "postgresql://ku_e5f6a7b8:<password>@<your-host>:15432/kailash?options=-c%2
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/<secondSlotId>?forceDrop=true'
+  'http://<your-host>:18080/api/slots/<secondSlotId>'
 curl -sS -u <user>:<password> -X DELETE \
   'http://<your-host>:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB'
 ```

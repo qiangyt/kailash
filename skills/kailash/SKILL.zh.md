@@ -65,14 +65,27 @@ found）。对客户端的唯一要求来自 MCP streamable HTTP 规范：每个
 
 ```text
 需要资源 → describe_category（字段清单 + 可复制示例）→ acquire
-         → 用 endpoint + credentials → 需要已知状态时 snapshot / restore
-         → release（forceDrop）
+         → 用 urls + credentials → 需要已知状态时 snapshot / restore
+         → release
 ```
 
 acquire 的响应带着后续每一步要用的全部东西：`slotId`（之后每次调用的句柄）、`resourceName`
-（实际给你建的 schema/index/bucket）、`endpoint` + `credentials`（怎么连——slot 专属账号，绝不是
-实例管理员）、`status`（`ALLOCATED` = 只有空壳、`PROVISIONED` = 已灌数据就绪、`FAILED` = 终态，
-release 掉）、`expiresAt`（死期）。
+（实际给你建的 schema/index/bucket）、`connection` + `urls` + `credentials`（怎么连——`connection`
+是结构化事实，`urls` 是按客户端分键的现成连接串，无密键不含凭证、`Auth` 后缀键已带；`credentials`
+是 slot 专属账号，绝不是实例管理员）、`status`（`ALLOCATED` = 只有空壳、`PROVISIONED` = 已灌数据就绪、
+`FAILED` = 终态，release 掉）、`expiresAt`（死期）。
+
+**选 `urls` 键**——完整键集从 `describe_category` 拿；下面只列猜错就连不上的条目：
+
+- PostgreSQL：两个 SQLAlchemy 键只给 psycopg2/psycopg——asyncpg 方言不接受 URL 里的 `options`，
+  改用 `libpqAuth` 或用 `connection.searchPath` 自己设 `search_path`；node-postgres 在无密 URL
+  旁边传的 `user`/`password` 可能被忽略——用 `libpqAuth`。
+- MySQL：Go 的 `database/sql` 驱动不认 `mysql://` URL——用 `connection.host`/`port`/`database`
+  自己拼 DSN。
+- MinIO：AWS SDK 系客户端必须设 `forcePathStyle: true`（否则桶名被拼进主机名）；minio-py/minio-js
+  不收完整 URL——读 `connection.host`/`port`，桶名单独传。
+- Chrome：用 `ws` 键（Playwright/Puppeteer/chromedp）——`http` 键只作调试用；它们的 HTTP 自动发现
+  与 relay 的路径不兼容。
 
 每个 acquire spec 必须带三个引擎级字段：`callerApp`（哪个套件）、`callerRun`（哪一轮）、
 `timeoutSeconds`（TTL——不传 → 400；上限 `kailash.slot.max-timeout`，默认 1h）。其余都是
@@ -95,7 +108,8 @@ category 特有的：字段清单从 `describe_category` 拿，不要靠记忆�
 `acquire_slot` 带 `snapshotId`，返回的就是已 `PROVISIONED` 的新 slot。一次 acquire 里
 `snapshotId` + 内联 `seed` 也允许——快照打底，seed 往上叠。想在测试间把同一个 slot 重置而不是
 stamp 新的，把它滚回自己的快照（`restore_snapshot`）。快照没有 TTL、没有任何东西自动删——不再
-stamp 的要手动删：仅 REST `DELETE /api/snapshots/{id}`（MCP 没有删快照工具；每 owner 配额，默认 20）。
+stamp 的要手动删：MCP `delete_snapshot {snapshotId}` 或 REST `DELETE /api/snapshots/{id}`
+（每 owner 配额，默认 20）。
 
 **3——多个资源、一套登录。** 每个 spec 都带 `requestedCredentials {username, password}`：组内所有
 slot 在基础设施上共享一个账号——典型场景是被测应用只配一对用户名密码，同时连 postgres + minio。
@@ -114,7 +128,7 @@ sweeper 在测试中途回收 slot 就是经典的"一分钟前还好用"事故�
 ### 交付物是测试代码时
 
 把 slot 生命周期放进测试里，而不是你的 shell：Java client 的 `KailashSlotExtension` 在
-`beforeAll` acquire + 打基线快照、`beforeEach` 恢复基线、`afterAll` force-drop 释放（要手动控制用
+`beforeAll` acquire + 打基线快照、`beforeEach` 恢复基线、`afterAll` 释放（要手动控制用
 `KailashSlot`）；Python client 不带插件，自己把 `KailashClient` 包进 fixture。详见下面的「在代码里
 用各语言的 kailash client」。
 
@@ -122,28 +136,29 @@ sweeper 在测试中途回收 slot 就是经典的"一分钟前还好用"事故�
 
 当 slot 生命周期属于某个测试套件或工具、而不是你的 shell 时，用你所用语言的官方 client。六个 client
 是同一个往返：用服务端 URL + Basic 凭证构造 → acquire 一个带 `callerApp` / `callerRun` /
-`timeoutSeconds` 的 spec → 用返回的 `endpoint` + `credentials` 连 → 在每条退出路径上 force-drop 释放。
+`timeoutSeconds` 的 spec → 用返回的 `urls` + `credentials` 连 → 在每条退出路径上 释放。
 
-| 语言 | 安装 | 构造 | force-drop 释放 |
+| 语言 | 安装 | 构造 | 释放 |
 |---|---|---|---|
-| Java | `com.wxcount:kailash-client-java`（Maven） | `new SlotControllerApi(ApiClient.builder().baseUrl(url).basicAuth(u, p).build())` | `finally` 里 `slots.release(slotId, true)` |
-| Python | `pip install kailash-client` | `KailashClient(url, auth=(u, p))` | `finally` 里 `client.slots.release(id, force_drop=True)` |
-| TypeScript | `npm i kailash-client-ts` | `new KailashClient(url, [u, p])` | `await client.slots.release({slotId, forceDrop: true})` |
+| Java | `com.wxcount:kailash-client-java`（Maven） | `new SlotControllerApi(KailashApiClient.builder().baseUrl(url).basicAuth(u, p).build())` | `finally` 里 `slots.release(slotId)` |
+| Python | `pip install kailash-client` | `KailashClient(url, auth=(u, p))` | `finally` 里 `client.slots.release(id)` |
+| TypeScript | `npm i kailash-client-ts` | `new KailashClient(url, [u, p])` | `await client.slots.release({slotId})` |
 | JavaScript | `npm i kailash-client-js` | 同一个 facade；纯 Node 用深层导入 `kailash-client-js/wrapper` | 回调式——包一层 Promise，形状相同 |
-| Go | `go get github.com/qiangyt/kailash/clients/kailash-client-go` | `NewKailashClient(url, u, p)` | `defer` 里 `client.SlotControllerAPI.Release(ctx, id).ForceDrop(true).Execute()` |
-| Rust | `kailash-client = "X.Y.Z"`（cargo） | `KailashClient::new(url, Some((u, p)))` | `slot_controller_api::release(&cfg, &id, Some(true))`——没有 `finally`，每条退出路径都要调 |
+| Go | `go get github.com/qiangyt/kailash/clients/kailash-client-go` | `NewKailashClient(url, u, p)` | `defer` 里 `client.SlotControllerAPI.Release(ctx, id).Execute()` |
+| Rust | `kailash-client = "X.Y.Z"`（cargo） | `KailashClient::new(url, Some((u, p)))` | `slot_controller_api::release(&cfg, &id)`——没有 `finally`，每条退出路径都要调 |
 
 端到端的往返（以 redis 为例；换成你的 category 的 spec——字段形状以 `describe_category` 为准）：
 
 ```java
 // Java——model 不生成：DTO 来自 kailash-sdk + 该 category 的 plugin sdk artifact
-ApiClient apiClient = ApiClient.builder().baseUrl(url).basicAuth(u, p).build();
+// KailashApiClient 工厂预挂 connection 多态子类 serializer——勿用裸 ApiClient.builder()（遇 connection 抛 InvalidTypeIdException）
+ApiClient apiClient = KailashApiClient.builder().baseUrl(url).basicAuth(u, p).build();
 SlotControllerApi slots = new SlotControllerApi(apiClient);
 RedisSlotSpec spec = new RedisSlotSpec(null);   // PgSlotSpec 的 schemaSuffix 走构造函数
 spec.setCallerApp("my-app"); spec.setCallerRun("run-1"); spec.setTimeoutSeconds(600);
 Slot slot = slots.acquire(new AcquireRequest(spec));
-try { /* 用 slot.endpoint() + slot.credentials() 连 */ }
-finally { slots.release(slot.slotId(), true); }
+try { /* 用 slot.urls() + slot.credentials() 连 */ }
+finally { slots.release(slot.slotId()); }
 ```
 
 ```python
@@ -154,18 +169,18 @@ client = KailashClient(url, auth=(u, p))
 slot = client.slots.acquire(AcquireRequest(spec=SlotSpec(RedisSlotSpec(
     caller_app="my-app", caller_run="run-1", timeout_seconds=600))))
 try:
-    print(slot.slot_id, slot.endpoint)
+    print(slot.slot_id, slot.urls["redis"])
 finally:
-    client.slots.release(slot.slot_id, force_drop=True)
+    client.slots.release(slot.slot_id)
 ```
 
-TypeScript、JavaScript、Go、Rust 是同一个形状——构造、acquire、用、force-drop 释放——构造函数形式见上
+TypeScript、JavaScript、Go、Rust 是同一个形状——构造、acquire、用、释放——构造函数形式见上
 表；docs site 的 [clients 总览](https://qiangyt.github.io/kailash/clients/) 有六种语言并排的端到端例子。
 
 **测试套件**：Java client 自带替你把整套生命周期跑起来的 JUnit 5 fixtures——`KailashSlot`（手动式，
 `AutoCloseable`：一次调用完成 acquire + 打快照，`restore()` 在每个测试前滚回，`close()` 释放）和
 `KailashSlotExtension`（声明式：`forSpec(url, spec, u, p)` 把 acquire+快照 → restore → 释放接进
-`beforeAll`/`beforeEach`/`afterAll`；只要 endpoint、不要快照/恢复时用
+`beforeAll`/`beforeEach`/`afterAll`；只要连接信息、不要快照/恢复时用
 `forSpecWithoutSnapshot`）。Python 不带插件——自己把 `KailashClient` 包进 fixture（函数级 acquire、
 teardown 释放）；docs site 有这个模式。
 
@@ -174,7 +189,7 @@ teardown 释放）；docs site 有这个模式。
 - **版本跟随发版**——用与你 kailash 服务端匹配的 client 版本。
 - **认证**：构造时带 Basic（每个请求都发），或 `login()` 换 Bearer token（服务端 TTL 12h）、
   `logout()` 吊销。Java：`AuthControllerApi.login(...)`，然后
-  `ApiClient.builder().bearerToken(token)`。
+  `KailashApiClient.builder().bearerToken(token)`。
 - **错误**归一化为 `status` / `message` / `messageKey` 三元组（Java：带 `RemoteErrorCode` 的异常）——
   按 `messageKey` 分支，不要按消息文本。
 - **没有内置超时和重试**——自己注入（per-call 选项、自定义 HTTP client / `fetch`、或 context
@@ -198,7 +213,7 @@ shell 脚本、CI 里的一句话、没有 client 的语言、以及 MCP 不覆�
 - `POST /api/slots/{id}/provision`——给 ALLOCATED 的 slot 灌种子
 - `POST /api/slots/{id}/snapshot`——打快照（`{"autoDeleteOnRelease": false}` 留可复用模板）
 - `POST /api/snapshots/{snapshotId}/restore`——把 slot 滚回自己的快照
-- `DELETE /api/slots/{id}?forceDrop=true`——release（连底层资源一起删）
+- `DELETE /api/slots/{id}`——release（连底层资源一起删）
 - `GET /api/slots?callerApp=...&callerRun=...`——列表/过滤（清理用）
 - `GET /api/categories` · `GET /api/categories/{cat}/instances`——发现与实例健康
 - ROOT 管理操作：`POST /api/categories/{cat}/enable`（实例清单不是 API——它在归属 agent 的
@@ -218,21 +233,23 @@ curl -sS -u <user>:<password> -X POST http://<host>:18080/api/slots \
 
 ## MCP 工具——意图到工具的映射
 
-服务端暴露 15 个自描述工具，schema 自带参数说明：发现（`list_categories`、`describe_category`、
+服务端暴露 16 个自描述工具，schema 自带参数说明：发现（`list_categories`、`describe_category`、
 `list_instances`）、slot 生命周期（`acquire_slot`、`release_slot`、`provision_slot`、`snapshot_slot`、
-`restore_snapshot`）、查询（`list_slots`、`list_snapshots`、`get_slot_health`、`get_slot_logs`、
-`get_slot_stats`）、审计（`get_slot_history`、`search_audit_events`）。`describe_category` 是单资源的
-权威文档——带约束的字段清单、可复制的 acquire 示例、凭证用法。
+`restore_snapshot`、`delete_snapshot`）、查询（`list_slots`、`list_snapshots`、`get_slot_health`、
+`get_slot_logs`、`get_slot_stats`）、审计（`get_slot_history`、`search_audit_events`）。
+`describe_category` 是单资源的权威文档——带约束的字段清单、可复制的 acquire 示例、凭证用法。
 
-> 客户端注记（2026-11-17，ZCode 修复后移除）：ZCode（0.16.x）注入模型的可能只有 15 个工具中的 14
-> 个——丢的是字母序最后的 `snapshot_slot`；服务端本身始终暴露全部 15 个。工具清单里没有
-> `snapshot_slot` 时，改走 REST 打快照：`POST /api/slots/{id}/snapshot`。
+> 客户端注记（2026-11-17，ZCode 修复后移除）：ZCode（0.16.x）注入模型的工具可能少于服务端实际
+> 暴露的（实测：16 个中只进 14 个；截至 2026-11-27 缺的是 `delete_snapshot`）；服务端本身始终暴露
+> 全部 16 个。工具清单里缺你要用的工具时，改走 REST 调用——例如 `snapshot_slot` 对应
+> `POST /api/slots/{id}/snapshot`。
 
 schema 告诉不了你的是：一句话该用哪个工具：
 
 - "清理昨天残留的 postgresql slot" → `list_slots {category: "postgresql", callerRun: "<昨天>"}` → 逐个 `release_slot`
 - "给我一个 MySQL 8.4 做实验" → `describe_category {category: "mysql"}` → `acquire_slot {category: "mysql", timeoutSeconds: 900, specJson: "{\"version\": \"8.4\"}"}`
-- "把这个 slot 重置到刚开好的样子" → `restore_snapshot {snapshotId}`（只滚它自己的源 slot）；要从那个快照开一个*新* slot → `acquire_slot` 带 `snapshotId`
+- "把这个 slot 重置到刚开好的样子" → `restore_snapshot {snapshotId}`（数据级回滚，只滚它自己的源 slot——快照后新建的表保留，被 ALTER 过的表会因列不匹配而失败）；要从那个快照开一个*新* slot → `acquire_slot` 带 `snapshotId`
+- "删掉这个快照 / 回收模板配额" → `delete_snapshot {snapshotId}`（模板快照的唯一回收路径——没有 TTL，没有任何自动淘汰）
 - "这个 slot 是谁建的" → `get_slot_history {slotId}` 或 `search_audit_events {slotId}`
 
 经 MCP acquire 的 slot 带 `callerApp=kailash-mcp`（`callerRun` 缺省为当天日期）——清理时按这两个字段
@@ -279,7 +296,7 @@ docs site 的 [Plugin Development](https://qiangyt.github.io/kailash/plugin-deve
 | 你看到 | 含义 | 做 |
 |---|---|---|
 | `400 wxcount.validation.failed` | spec 缺必填字段 / 值非法（`timeoutSeconds` 没传、`callerApp`/`callerRun` 超 64 字符） | 对照 `describe_category` 的字段清单核一遍；消息里点名了被拒的字段 |
-| `400 kailash.invalid_argument` | 边界检查失败（TTL 传 0 / 负数 / 超上限） | 改值；上限 = `kailash.slot.max-timeout`（默认 1h） |
+| `400 SLOT-1025 kailash.slot.spec_field_invalid` | spec 字段校验失败（TTL 传 0 / 负数 / 超上限、标识符白名单、凭证形状……） | 读消息——它逐字带字段名、被拒值与期望规则（例：`timeoutSeconds must be in [1, 3600], got: 0`）；改值；上限 = `kailash.slot.max-timeout`（默认 1h） |
 | `400 SLOT-1008 CATEGORY_DISABLED` | category 存在但被禁用（插件缺省一律 disabled；参考栈起栈即全量启用） | ROOT 用户 enable 它（`POST /api/categories/{cat}/enable`）——不在 MCP 职责内 |
 | `409 SLOT-1002` | 不会自愈的状态冲突（例如带着活跃 slot 去 disable） | 解决冲突；别无脑重试 |
 | `409 SLOT-1017 SLOT_TRANSITIONAL` | slot 上有另一个操作在飞（allocating/provisioning/releasing/...） | 退避后重试同一个请求——它会自愈 |
@@ -317,7 +334,7 @@ docs site 的 [Plugin Development](https://qiangyt.github.io/kailash/plugin-deve
 
 `list_slots`（按 callerApp/callerRun/createdAt 过滤）→ 逐个 `release_slot`。只清理
 `callerApp=kailash-mcp` 的 slot 或确认已死的批次（旧的 `callerRun` 日期）；**绝不碰正在运行的测试套件
-acquire 的 slot**。release 默认 force-drop，连底层资源一起 deprovision。
+acquire 的 slot**。release 永远连底层资源一起 deprovision。
 
 ## 文档与参考
 

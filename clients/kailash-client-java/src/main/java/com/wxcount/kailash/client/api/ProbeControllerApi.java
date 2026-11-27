@@ -38,19 +38,16 @@ public class ProbeControllerApi implements com.wxcount.kailash.sdk.api.ProbeApi 
         .append(queryBuilder.length() == 0 ? "?page=" : "&page=")
         .append(
             URLEncoder.encode(String.valueOf(page), StandardCharsets.UTF_8).replace("+", "%20"));
-
     queryBuilder
         .append(queryBuilder.length() == 0 ? "?size=" : "&size=")
         .append(
             URLEncoder.encode(String.valueOf(size), StandardCharsets.UTF_8).replace("+", "%20"));
-
     if (query != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?query=" : "&query=")
           .append(
               URLEncoder.encode(String.valueOf(query), StandardCharsets.UTF_8).replace("+", "%20"));
     }
-
     if (queryBuilder.length() > 0) {
       path = path + queryBuilder;
     }

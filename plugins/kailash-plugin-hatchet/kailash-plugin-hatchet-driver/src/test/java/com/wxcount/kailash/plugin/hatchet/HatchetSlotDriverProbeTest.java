@@ -109,7 +109,10 @@ class HatchetSlotDriverProbeTest {
         TENANT_ID,
         null,
         null,
+        null,
         SlotStatus.PROVISIONED,
+        null,
+        null,
         null,
         null,
         new InstanceDescriptor(INSTANCE_NAME, "hatchet", null, null, null, true, 0, 1, null));

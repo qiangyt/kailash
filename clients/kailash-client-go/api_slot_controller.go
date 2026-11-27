@@ -200,12 +200,6 @@ type ApiReleaseRequest struct {
 	ctx        context.Context
 	ApiService *SlotControllerAPIService
 	slotId     string
-	forceDrop  *bool
-}
-
-func (r ApiReleaseRequest) ForceDrop(forceDrop bool) ApiReleaseRequest {
-	r.forceDrop = &forceDrop
-	return r
 }
 
 func (r ApiReleaseRequest) Execute() (*http.Response, error) {
@@ -238,14 +232,6 @@ func (a *SlotControllerAPIService) ReleaseExecute(r ApiReleaseRequest) (*http.Re
 	localVarHeaderParams := make(map[string]string)
 	localVarQueryParams := url.Values{}
 	localVarFormParams := url.Values{}
-
-	if r.forceDrop != nil {
-		parameterAddToHeaderOrQuery(localVarQueryParams, "forceDrop", r.forceDrop, "form", "")
-	} else {
-		var defaultValue bool = true
-		parameterAddToHeaderOrQuery(localVarQueryParams, "forceDrop", defaultValue, "form", "")
-		r.forceDrop = &defaultValue
-	}
 
 	localVarHTTPContentTypes := []string{}
 

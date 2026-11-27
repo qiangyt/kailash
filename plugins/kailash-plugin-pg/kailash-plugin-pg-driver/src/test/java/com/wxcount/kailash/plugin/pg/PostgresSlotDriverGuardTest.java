@@ -160,8 +160,11 @@ class PostgresSlotDriverGuardTest {
             "postgresql",
             "kg_" + DERIVED_HEX + "_it_x",
             null,
+            null,
             new SlotCredentials("u1", "p1", null),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             null);
@@ -942,8 +945,11 @@ class PostgresSlotDriverGuardTest {
         "postgresql",
         resourceName,
         null,
+        null,
         credentials,
         SlotStatus.PROVISIONED,
+        null,
+        null,
         null,
         null,
         INSTANCE);
@@ -951,7 +957,18 @@ class PostgresSlotDriverGuardTest {
 
   private Slot newSlot(String id, String resourceName) {
     return new Slot(
-        id, "postgresql", resourceName, null, null, SlotStatus.PROVISIONED, null, null, INSTANCE);
+        id,
+        "postgresql",
+        resourceName,
+        null,
+        null,
+        null,
+        SlotStatus.PROVISIONED,
+        null,
+        null,
+        null,
+        null,
+        INSTANCE);
   }
 
   @Test
@@ -1555,7 +1572,7 @@ class PostgresSlotDriverGuardTest {
         slot.slotId(),
         slot.resourceName(),
         slot.credentials(),
-        "jdbc:postgresql://ut:5432/kailash",
+        new PgConnection("postgresql", "ut", 5432, "kailash", null, null),
         INSTANCE_HANDLE);
   }
 }

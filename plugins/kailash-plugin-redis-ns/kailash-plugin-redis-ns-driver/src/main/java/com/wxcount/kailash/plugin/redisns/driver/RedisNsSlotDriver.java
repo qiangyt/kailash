@@ -7,6 +7,7 @@ package com.wxcount.kailash.plugin.redisns.driver;
 import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
+import com.wxcount.kailash.plugin.redisns.RedisNsConnection;
 import com.wxcount.kailash.plugin.redisns.RedisNsSeedPayload;
 import com.wxcount.kailash.plugin.redisns.RedisNsSeedSpec;
 import com.wxcount.kailash.redis.common.AclPersistence;
@@ -39,6 +40,7 @@ import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import com.wxcount.kailash.sdk.spi.SnapshotNotFoundException;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import com.wxcount.kailash.sdk.spi.SnapshotStoreException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -54,6 +56,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import redis.clients.jedis.HostAndPort;
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.params.RestoreParams;
 import redis.clients.jedis.params.ScanParams;
@@ -202,6 +205,8 @@ public class RedisNsSlotDriver implements SlotDriver {
               + " no resource entity to create)");
     }
     InstanceHandle instance = requireShellInstance(req);
+
+    HostAndPort address = registeredAddress(instance);
     String aclUser = aclUserName(req.slotId());
     String prefix = AclRuleComposer.slotPrefix(req.slotId());
 
@@ -235,7 +240,10 @@ public class RedisNsSlotDriver implements SlotDriver {
             instance.name(),
             aclUser);
 
-        return new AcquireResult(slotCredentials, req.slotId(), null, null, null);
+        return new AcquireResult(
+            slotCredentials,
+            req.slotId(),
+            new RedisNsConnection("redis", address.getHost(), address.getPort()));
       } catch (RuntimeException e) {
         log.error(
             "[redis-ns-driver] acquire failed: slotId={}, instance={}",
@@ -267,7 +275,8 @@ public class RedisNsSlotDriver implements SlotDriver {
       return;
     }
 
-    try (Jedis jedis = new Jedis(req.endpoint())) {
+    RedisNsConnection connection = (RedisNsConnection) req.connection();
+    try (Jedis jedis = new Jedis(connection.host(), connection.port())) {
       SlotCredentials cred = req.slotCredentials();
       jedis.auth(cred.username(), cred.password());
       for (RedisNsSeedSpec.SeedEntry entry : nsSeed.entries()) {
@@ -292,6 +301,8 @@ public class RedisNsSlotDriver implements SlotDriver {
   @Override
   public void deprovision(ShellRequest req) {
     InstanceHandle instance = requireShellInstance(req);
+
+    registeredAddress(instance);
     String aclUser = aclUserName(req.slotId());
     String prefix = AclRuleComposer.slotPrefix(req.slotId());
 
@@ -515,12 +526,13 @@ public class RedisNsSlotDriver implements SlotDriver {
           SystemErrorCode.ILLEGAL_STATE,
           "slot " + slot.slotId() + " has no credentials (data corruption)");
     }
-    if (slot.endpoint() == null) {
+    if (slot.connection() == null) {
       throw new InternalErrorException(
           SystemErrorCode.ILLEGAL_STATE,
-          "slot " + slot.slotId() + " has no endpoint (proxy address missing)");
+          "slot " + slot.slotId() + " has no connection (proxy address missing)");
     }
-    try (Jedis jedis = new Jedis(slot.endpoint())) {
+    RedisNsConnection connection = (RedisNsConnection) slot.connection();
+    try (Jedis jedis = new Jedis(connection.host(), connection.port())) {
       jedis.auth(cred.username(), cred.password());
       String probeKey = PROBE_KEY_PREFIX + UUID.randomUUID();
       jedis.set(probeKey, "kailash");
@@ -840,6 +852,22 @@ public class RedisNsSlotDriver implements SlotDriver {
           "slot " + req.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return req.instance();
+  }
+
+  static HostAndPort registeredAddress(InstanceHandle instance) {
+    URI uri = URI.create(instance.endpoint());
+    if (!"redis".equals(uri.getScheme())) {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "invalid redis-ns instance endpoint (scheme must be redis): " + instance.endpoint());
+    }
+    if (uri.getHost() == null || uri.getHost().isEmpty() || uri.getPort() < 0) {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "invalid redis-ns instance endpoint (registered form is redis://<host>:<port>): "
+              + instance.endpoint());
+    }
+    return new HostAndPort(uri.getHost(), uri.getPort());
   }
 
   private InstanceHandle requireInstance(Slot slot) {

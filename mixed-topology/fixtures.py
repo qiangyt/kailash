@@ -472,7 +472,7 @@ class Topology:
 
     def release(self, slot: dict[str, Any]) -> None:
         response = self.user.delete(
-            f"{self.base_url}/api/slots/{slot['slotId']}", params={"forceDrop": "true"}, timeout=45
+            f"{self.base_url}/api/slots/{slot['slotId']}", timeout=45
         )
         assert response.status_code == 200, response_summary(response)
         self.slot_ids.remove(slot["slotId"])
@@ -481,7 +481,7 @@ class Topology:
         for slot_id in list(self.slot_ids):
             try:
                 response = self.user.delete(
-                    f"{self.base_url}/api/slots/{slot_id}", params={"forceDrop": "true"}, timeout=45
+                    f"{self.base_url}/api/slots/{slot_id}", timeout=45
                 )
                 if response.status_code in (200, 404):
                     self.slot_ids.remove(slot_id)

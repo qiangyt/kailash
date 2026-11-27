@@ -43,17 +43,17 @@ published.
 
 ## Minimal example
 
-Acquire a `redis` slot, print its endpoint, release in `finally` with
-`forceDrop=true` (the form that also deprovisions the underlying resource):
+Acquire a `redis` slot, print its connection URL, release in `finally` (the form that also deprovisions the underlying resource):
 
 ```java
 import com.wxcount.common.rest.ApiClient;
+import com.wxcount.kailash.client.KailashApiClient;
 import com.wxcount.kailash.client.api.SlotControllerApi;
 import com.wxcount.kailash.plugin.redis.RedisSlotSpec;
 import com.wxcount.kailash.sdk.dto.AcquireRequest;
 import com.wxcount.kailash.sdk.dto.Slot;
 
-ApiClient apiClient = ApiClient.builder()
+ApiClient apiClient = KailashApiClient.builder()
     .baseUrl("http://<your-host>:18080")
     .basicAuth("<user>", "<password>")
     .build();
@@ -66,9 +66,9 @@ spec.setTimeoutSeconds(600);
 
 Slot slot = slots.acquire(new AcquireRequest(spec));
 try {
-    System.out.println(slot.slotId() + " -> " + slot.endpoint());
+    System.out.println(slot.slotId() + " -> " + slot.urls().get("redis"));
 } finally {
-    slots.release(slot.slotId(), true);
+    slots.release(slot.slotId());
 }
 ```
 
@@ -76,6 +76,16 @@ The concrete spec classes are ordinary DTOs with a per-category constructor
 plus the base-field setters shown above — e.g. `PgSlotSpec` takes its
 `schemaSuffix` in the constructor. Every category's spec shape is documented
 under [Categories](../categories/redis.md).
+
+`KailashApiClient.builder()` is the default entry point: it pre-mounts the
+serializer that registers the `Slot.connection` polymorphic subclasses (each
+category's connection class lives in its plugin sdk). A bare
+`ApiClient.builder()` — the generic wxcount-common transport — knows nothing
+about those subclasses and throws `InvalidTypeIdException` on any payload
+carrying `connection`, so do not construct the client that way. With no
+plugin sdk on the classpath the mounted serializer degrades gracefully:
+`connection` reads back as `null` (the pre-connection-redesign shape) instead
+of throwing.
 
 ## Generated apis and the test fixtures
 
@@ -107,11 +117,11 @@ is `forSpecWithoutSnapshot`.
 
 All `/api/*` endpoints require authentication (Basic or Bearer):
 
-- `ApiClient.builder().basicAuth(username, password)` sends HTTP Basic on
+- `KailashApiClient.builder().basicAuth(username, password)` sends HTTP Basic on
   every request.
 - `new AuthControllerApi(apiClient).login(new LoginRequest(username, password))`
   returns a Bearer token (12h TTL on the server) — apply it with
-  `ApiClient.builder().bearerToken(token)`; `logout()` revokes it.
+  `KailashApiClient.builder().bearerToken(token)`; `logout()` revokes it.
 
 The full model — ROOT/USER/AGENT roles, slot ownership, the external auth mode — is
 in [Auth & Ownership](../concepts/auth-ownership.md).
@@ -125,4 +135,4 @@ read `getErrorCode().messageKey()` for branching or i18n — the same
 `status` / `message` / `messageKey` triple the other clients normalize to.
 
 The client imposes no timeouts or retries of its own; set one on the
-transport with `ApiClient.builder().timeout(...)`.
+transport with `KailashApiClient.builder().timeout(...)`.

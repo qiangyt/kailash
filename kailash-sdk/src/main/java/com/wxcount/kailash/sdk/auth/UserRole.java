@@ -13,12 +13,14 @@ package com.wxcount.kailash.sdk.auth;
  * and read-only queries (authorize/alive, and the phase-three agent instruction queue), never the
  * public slot REST surface.
  *
- * <p><b>Why in the sdk rather than the engine</b> (decided by the user 2026-09-02): the main side
- * of plugin drivers (e.g. the ROOT check of hatchet {@code AdminController} needs to reference the
- * role enum, while plugin drivers depend on kailash-app only at test scope and cannot reference
- * engine classes at compile time — roles are an "authorization contract shared by the engine and
- * plugin drivers", so they live in the sdk (dependency direction sdk ← engine/plugin-driver; the
- * sdk already hosts {@code CredentialGroupRegistry} and other runtime common pieces as precedent).
+ * <p><b>Why in the sdk rather than the engine</b> (decided by the user 2026-09-02): the sdk's own
+ * contract surface references the role enum at compile time (e.g. {@code UserApi} method signatures
+ * take a {@code UserRole}), while the sdk cannot depend on the engine (dependency direction sdk ←
+ * engine) — roles are an "authorization contract shared by the sdk api layer and the engine", so
+ * they live in the sdk (the sdk already hosts {@code CredentialGroupRegistry} and other runtime
+ * common pieces as precedent). Historically plugin-driver main code also consumed it (the ROOT
+ * check of the hatchet admin REST endpoint); that consumer was removed together with the hatchet
+ * admin endpoint (2026-11-25).
  *
  * <p><b>AGENT generation in external mode (from phase-three Task 5 of the control-plane/data-plane
  * separation)</b>: in external mode JWT roles map to the three levels — tokens matching {@code

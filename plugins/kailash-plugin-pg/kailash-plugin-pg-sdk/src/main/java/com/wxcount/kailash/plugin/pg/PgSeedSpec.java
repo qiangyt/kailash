@@ -37,7 +37,7 @@ import java.util.List;
  * List} element runs **independently, in order**: the driver commits each one separately with
  * {@code jdbc.execute(sql)}; if any element fails, the already-successful elements are already
  * committed, the slot is marked FAILED, and the leftover dirty schema is cleaned up explicitly via
- * {@code release(forceDrop=true)} ({@code DROP IF EXISTS CASCADE}).
+ * {@code release} ({@code DROP IF EXISTS CASCADE}).
  *
  * @author kailash-sdk
  * @since 1.0

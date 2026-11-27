@@ -14,6 +14,7 @@ import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.InstanceHealth;
 import com.wxcount.kailash.sdk.dto.ProbeResult;
 import com.wxcount.kailash.sdk.dto.ReconcileResult;
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedRequest;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
@@ -84,7 +85,7 @@ public class RemoteAgentDispatcher implements SlotDriver {
     node.put("category", req.instance().category());
     node.put("resourceName", req.resourceName());
     putSlotCredentials(node, req.slotCredentials());
-    node.put("endpoint", req.endpoint());
+    putConnection(node, req.connection());
     if (payload != null) {
       node.set("seed", mapper.valueToTree(payload));
     }
@@ -135,7 +136,7 @@ public class RemoteAgentDispatcher implements SlotDriver {
     node.put("category", req.instance().category());
     node.put("resourceName", req.resourceName());
     putSlotCredentials(node, req.slotCredentials());
-    node.put("endpoint", req.endpoint());
+    putConnection(node, req.connection());
     node.put("snapshotRef", snapshotRef);
     node.put("step", RESTORE_STEP_SEED);
     operations.executeAndAwait(
@@ -280,6 +281,15 @@ public class RemoteAgentDispatcher implements SlotDriver {
     } else if (credentials.token() != null) {
       node.put("slotToken", credentials.token());
     }
+  }
+
+  private void putConnection(ObjectNode node, ResourceConnection connection) {
+    if (connection == null) {
+      return;
+    }
+    node.set(
+        "connection",
+        mapper.readTree(mapper.writerFor(ResourceConnection.class).writeValueAsString(connection)));
   }
 
   private static String op(OperationType operationType) {

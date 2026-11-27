@@ -45,8 +45,8 @@ JSON
 
 Both responses come back with `credentials.username == "it-suite"` and the
 group password — one login, two resources. Point the app at each slot's
-`endpoint` with that single pair — the PostgreSQL slot's URL pins
-`search_path` to its schema, and the MinIO slot is scoped to its own bucket,
+`urls` with that single pair — the PostgreSQL slot's URLs pin
+`search_path` to their schema, and the MinIO slot is scoped to its own bucket,
 so the shared login still keeps each connection in its own slot's data.
 
 ## Rules that matter
@@ -75,7 +75,7 @@ so the shared login still keeps each connection in its own slot's data.
 
 ## Cleaning up
 
-Release each slot as usual (`DELETE /api/slots/{slotId}?forceDrop=true`, or
+Release each slot as usual (`DELETE /api/slots/{slotId}`, or
 your client fixture's teardown) — group teardown is automatic once the count
 returns to zero. There is nothing group-specific to delete.
 

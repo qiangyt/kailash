@@ -5,7 +5,7 @@ tags: [guide]
 # MCP Server
 
 kailash embeds an [MCP](https://modelcontextprotocol.io) server (streamable HTTP) — the same
-15 tools as the REST API, callable from ZCode, Claude, Codex and any MCP client that speaks
+16 tools as the REST API, callable from ZCode, Claude, Codex and any MCP client that speaks
 streamable HTTP.
 
 ## Connect
@@ -39,7 +39,7 @@ handshake.
 
 The tool list mirrors the REST API one-to-one — discovery (`list_categories`,
 `describe_category`), slot lifecycle (`acquire_slot`, `release_slot`, `provision_slot`,
-`snapshot_slot`, `restore_snapshot`), and read-only queries (`list_slots`, `get_slot_health`,
+`snapshot_slot`, `restore_snapshot`, `delete_snapshot`), and read-only queries (`list_slots`, `get_slot_health`,
 `get_slot_logs`, `get_slot_stats`, `list_snapshots`, `get_slot_history`,
 `search_audit_events`, `list_instances`). Call `describe_category` first when unsure how to
 acquire a category — it returns the spec field list and a copy-paste acquire example.

@@ -6,9 +6,6 @@ package com.wxcount.kailash.plugin.hatchet.driver;
 
 import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.InternalErrorException;
-import com.wxcount.kailash.plugin.hatchet.admin.controller.AdminController;
-import com.wxcount.kailash.plugin.hatchet.admin.facade.AdminFacade;
-import com.wxcount.kailash.plugin.hatchet.admin.service.AdminService;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import org.springframework.beans.factory.ObjectProvider;
@@ -16,11 +13,9 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 
 @AutoConfiguration
 @ConditionalOnClass(name = "com.wxcount.kailash.engine.KailashEngineAutoConfiguration")
-@Import({AdminController.class, AdminFacade.class, AdminService.class})
 @EnableConfigurationProperties(HatchetPluginProperties.class)
 public class HatchetPluginAutoConfiguration {
 

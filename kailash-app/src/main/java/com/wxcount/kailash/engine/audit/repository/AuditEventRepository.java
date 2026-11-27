@@ -6,6 +6,7 @@ package com.wxcount.kailash.engine.audit.repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
@@ -17,6 +18,10 @@ public interface AuditEventRepository
 
   boolean existsBySlotIdAndEventTypeAndOperatorAndOutcome(
       String slotId, String eventType, String operator, String outcome);
+
+  Optional<AuditEventEntity>
+      findFirstBySlotIdAndEventTypeAndTriggerSourceAndOutcomeOrderByOccurredAtDesc(
+          String slotId, String eventType, String triggerSource, String outcome);
 
   boolean existsByEventTypeAndResourceNameAndOccurredAtAfter(
       String eventType, String resourceName, Instant after);

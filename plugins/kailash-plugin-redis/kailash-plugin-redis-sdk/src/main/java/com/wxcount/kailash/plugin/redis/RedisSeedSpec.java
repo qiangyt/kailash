@@ -6,9 +6,9 @@ package com.wxcount.kailash.plugin.redis;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonTypeName;
-import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -52,10 +52,10 @@ public class RedisSeedSpec extends SeedSpec {
   public record SeedEntry(String key, byte[] value, Long ttlSeconds) {
     public SeedEntry {
       if (key == null || key.isEmpty()) {
-        throw new BadRequestException(SystemErrorCode.INVALID_ARGUMENT, "key must not be blank");
+        throw new BadRequestException(SlotErrorCode.SPEC_FIELD_INVALID, "key must not be blank");
       }
       if (value == null) {
-        throw new BadRequestException(SystemErrorCode.INVALID_ARGUMENT, "value must not be null");
+        throw new BadRequestException(SlotErrorCode.SPEC_FIELD_INVALID, "value must not be null");
       }
     }
   }

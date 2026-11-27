@@ -25,14 +25,14 @@ API，前面加了个登录页。
 ![slot 列表](../assets/images/ui-slots.png)
 
 登录后落在 slots 页。它列出你的 slot（ROOT 看全部），带搜索（id / 资源名 /
-endpoint）、过滤（category / 状态 / owner / caller app / caller run）、每行实时 TTL
+连接 URL）、过滤（category / 状态 / owner / caller app / caller run）、每行实时 TTL
 倒计时和分页。每行操作从左到右：
 
 - **probe**——抽屉里看 slot 的健康、日志和统计；
 - **provision**——给 `ALLOCATED` 状态的 slot 灌 seed（只在该状态下出现）；
 - **snapshot**——把 slot 拍成快照（`FAILED` 状态不提供）；
-- **credentials**——凭证弹窗：endpoint、username、password，逐项可复制，密码默认
-  打码、点开才显示；
+- **credentials**——凭证弹窗：连接 URL（无密键——带密的 `Auth` 后缀键默认永不展示）、
+  username、password，逐项可复制，密码默认打码、点开才显示；
 - **history**——该 slot 的事件轨迹；
 - **connectivity test**——跑该 slot 的健康检查并报告结果（连接成功，或失败详情）；
 - **release**——带确认气泡；底层资源一并删除。

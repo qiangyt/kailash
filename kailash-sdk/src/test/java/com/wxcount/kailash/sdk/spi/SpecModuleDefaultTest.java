@@ -4,7 +4,10 @@
  */
 package com.wxcount.kailash.sdk.spi;
 
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
+import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -18,6 +21,17 @@ class SpecModuleDefaultTest {
           @Override
           public Class<? extends SlotSpec> slotSpecType() {
             return null;
+          }
+
+          @Override
+          public Class<? extends ResourceConnection> connectionType() {
+            return null;
+          }
+
+          @Override
+          public Map<String, String> urlsOf(
+              ResourceConnection connection, SlotCredentials credentials) {
+            return Map.of();
           }
 
           @Override

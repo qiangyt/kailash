@@ -9,7 +9,6 @@ import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.plugin.pg.PgIdentifierValidator;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.spi.SnapshotNotFoundException;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
@@ -58,7 +57,7 @@ final class PgSnapshotManager {
   }
 
   String snapshot(ShellRequest req) {
-    String schema = PgIdentifierValidator.validate(req.resourceName());
+    String schema = PgIdentifierValidator.validate(req.resourceName(), "resourceName");
     String ref = SNAPSHOT_REF_PREFIX + UUID.randomUUID();
     Map<String, String> tableDumps = new ConcurrentHashMap<>();
     Map<String, PgSequenceState> sequences = new ConcurrentHashMap<>();
@@ -88,7 +87,7 @@ final class PgSnapshotManager {
 
       for (String table : tables) {
 
-        PgIdentifierValidator.validate(table);
+        PgIdentifierValidator.validate(table, "table");
         String qualifiedName = schema + "." + table;
         StringWriter writer = new StringWriter();
         copyManager.copyOut(
@@ -103,7 +102,7 @@ final class PgSnapshotManager {
               schema);
       for (String seqName : seqNames) {
 
-        PgIdentifierValidator.validate(seqName);
+        PgIdentifierValidator.validate(seqName, "sequence");
         Map<String, Object> row =
             jdbc.queryForMap("SELECT last_value, is_called FROM " + schema + "." + seqName);
         Object lastValue = row.get("last_value");
@@ -191,12 +190,12 @@ final class PgSnapshotManager {
       throws SQLException {
     try (Statement stmt = conn.createStatement()) {
       for (String seqName : snap.sequences().keySet()) {
-        PgIdentifierValidator.validate(seqName);
+        PgIdentifierValidator.validate(seqName, "sequence");
         stmt.execute("CREATE SEQUENCE IF NOT EXISTS \"" + seqName + "\"");
       }
       for (Map.Entry<String, PgSequenceState> entry : snap.sequences().entrySet()) {
         String seqName = entry.getKey();
-        PgIdentifierValidator.validate(seqName);
+        PgIdentifierValidator.validate(seqName, "sequence");
         PgSequenceState state = entry.getValue();
         stmt.execute(
             "SELECT setval('"
@@ -217,7 +216,7 @@ final class PgSnapshotManager {
       justification =
           "Schema/sequence/table names are validated by PgIdentifierValidator; restore requires manual transaction boundary (setAutoCommit/rollback/commit) and cannot rely on try-with-resources auto-close")
   void restoreSameNamespace(ShellRequest req, String snapshotRef) {
-    String schema = PgIdentifierValidator.validate(req.resourceName());
+    String schema = PgIdentifierValidator.validate(req.resourceName(), "resourceName");
     PgSnapshot snap = loadSnapshot(snapshotRef);
 
     JdbcTemplate jdbc = connections.forInstance(PgInstanceConnections.requireShellInstance(req));
@@ -239,7 +238,7 @@ final class PgSnapshotManager {
         for (int i = snap.insertOrder().size() - 1; i >= 0; i--) {
           String table = snap.insertOrder().get(i);
 
-          PgIdentifierValidator.validate(table);
+          PgIdentifierValidator.validate(table, "table");
           String qualifiedName = schema + "." + table;
           stmt.execute("TRUNCATE TABLE " + qualifiedName + " CASCADE");
         }
@@ -293,12 +292,12 @@ final class PgSnapshotManager {
       justification =
           "DDL text is pg_dump server-generated output, rewritten by PgSchemaDdlRewriter (schema names validated by PgIdentifierValidator); restore requires manual transaction boundary")
   void restoreCrossNamespace(ShellRequest req, String snapshotRef) {
-    String schema = PgIdentifierValidator.validate(req.resourceName());
+    String schema = PgIdentifierValidator.validate(req.resourceName(), "resourceName");
     PgSnapshot snap = loadSnapshot(snapshotRef);
 
     if (snap.schemaDdl() == null || snap.schemaDdl().isBlank()) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "snapshot payload is pre-pg_dump format (no schema DDL in payload), template distribution"
               + " requires re-snapshot: ref="
               + snapshotRef);

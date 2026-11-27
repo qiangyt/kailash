@@ -31,7 +31,6 @@ public class SlotListControllerApi {
     String path = "/api/slots";
 
     StringBuilder queryBuilder = new StringBuilder(256);
-
     if (category != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?category=" : "&category=")
@@ -39,7 +38,6 @@ public class SlotListControllerApi {
               URLEncoder.encode(String.valueOf(category), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (status != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?status=" : "&status=")
@@ -47,7 +45,6 @@ public class SlotListControllerApi {
               URLEncoder.encode(String.valueOf(status), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (ownerUsername != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?ownerUsername=" : "&ownerUsername=")
@@ -55,7 +52,6 @@ public class SlotListControllerApi {
               URLEncoder.encode(String.valueOf(ownerUsername), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (callerApp != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?callerApp=" : "&callerApp=")
@@ -63,7 +59,6 @@ public class SlotListControllerApi {
               URLEncoder.encode(String.valueOf(callerApp), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (callerRun != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?callerRun=" : "&callerRun=")
@@ -71,30 +66,25 @@ public class SlotListControllerApi {
               URLEncoder.encode(String.valueOf(callerRun), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (q != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?q=" : "&q=")
           .append(URLEncoder.encode(String.valueOf(q), StandardCharsets.UTF_8).replace("+", "%20"));
     }
-
     queryBuilder
         .append(queryBuilder.length() == 0 ? "?page=" : "&page=")
         .append(
             URLEncoder.encode(String.valueOf(page), StandardCharsets.UTF_8).replace("+", "%20"));
-
     queryBuilder
         .append(queryBuilder.length() == 0 ? "?size=" : "&size=")
         .append(
             URLEncoder.encode(String.valueOf(size), StandardCharsets.UTF_8).replace("+", "%20"));
-
     if (sort != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?sort=" : "&sort=")
           .append(
               URLEncoder.encode(String.valueOf(sort), StandardCharsets.UTF_8).replace("+", "%20"));
     }
-
     if (queryBuilder.length() > 0) {
       path = path + queryBuilder;
     }
@@ -107,7 +97,6 @@ public class SlotListControllerApi {
     String path = "/api/snapshots";
 
     StringBuilder queryBuilder = new StringBuilder(256);
-
     if (slotId != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?slotId=" : "&slotId=")
@@ -115,30 +104,25 @@ public class SlotListControllerApi {
               URLEncoder.encode(String.valueOf(slotId), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (q != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?q=" : "&q=")
           .append(URLEncoder.encode(String.valueOf(q), StandardCharsets.UTF_8).replace("+", "%20"));
     }
-
     queryBuilder
         .append(queryBuilder.length() == 0 ? "?page=" : "&page=")
         .append(
             URLEncoder.encode(String.valueOf(page), StandardCharsets.UTF_8).replace("+", "%20"));
-
     queryBuilder
         .append(queryBuilder.length() == 0 ? "?size=" : "&size=")
         .append(
             URLEncoder.encode(String.valueOf(size), StandardCharsets.UTF_8).replace("+", "%20"));
-
     if (sort != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?sort=" : "&sort=")
           .append(
               URLEncoder.encode(String.valueOf(sort), StandardCharsets.UTF_8).replace("+", "%20"));
     }
-
     if (queryBuilder.length() > 0) {
       path = path + queryBuilder;
     }

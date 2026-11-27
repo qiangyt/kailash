@@ -20,7 +20,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -58,14 +57,13 @@ class SlotTimeoutSweeperTest {
   }
 
   @Test
-  @DisplayName(
-      "expired slot: releaseInternal(forceDrop=true, SWEEPER) called for each scanned slot")
+  @DisplayName("expired slot: releaseInternal(slotId, SWEEPER) called for each scanned slot")
   void sweep_expiredSlot_reclaimed() {
     stubExpired(List.of(expiredSlot("slot-old")));
 
     sweeper.sweep();
 
-    verify(slotFacade).releaseInternal("slot-old", true, TriggerSource.SWEEPER);
+    verify(slotFacade).releaseInternal("slot-old", TriggerSource.SWEEPER);
   }
 
   @Test
@@ -76,9 +74,9 @@ class SlotTimeoutSweeperTest {
 
     sweeper.sweep();
 
-    verify(slotFacade).releaseInternal("slot-x", true, TriggerSource.SWEEPER);
+    verify(slotFacade).releaseInternal("slot-x", TriggerSource.SWEEPER);
 
-    verify(slotFacade, never()).release( anyString(), anyBoolean());
+    verify(slotFacade, never()).release( anyString());
 
   }
 
@@ -99,13 +97,11 @@ class SlotTimeoutSweeperTest {
 
     capped.sweep();
 
-    verify(slotFacade).releaseInternal("slot-a", true, TriggerSource.SWEEPER);
-    verify(slotFacade).releaseInternal("slot-b", true, TriggerSource.SWEEPER);
+    verify(slotFacade).releaseInternal("slot-a", TriggerSource.SWEEPER);
+    verify(slotFacade).releaseInternal("slot-b", TriggerSource.SWEEPER);
     verify(slotFacade, never())
         .releaseInternal(
-            org.mockito.ArgumentMatchers.eq("slot-c"),
-            org.mockito.ArgumentMatchers.anyBoolean(),
-            org.mockito.ArgumentMatchers.any());
+            org.mockito.ArgumentMatchers.eq("slot-c"), org.mockito.ArgumentMatchers.any());
   }
 
   @Test
@@ -117,7 +113,7 @@ class SlotTimeoutSweeperTest {
 
     verify(slotFacade).listExpiredSlots();
 
-    verify(slotFacade, never()).releaseInternal( anyString(), anyBoolean(), any());
+    verify(slotFacade, never()).releaseInternal( anyString(), any());
 
   }
 
@@ -127,11 +123,11 @@ class SlotTimeoutSweeperTest {
     stubExpired(List.of(expiredSlot("slot-gone")));
     doThrow(new NotFoundException(SlotErrorCode.SLOT_NOT_FOUND))
         .when(slotFacade)
-        .releaseInternal("slot-gone", true, TriggerSource.SWEEPER);
+        .releaseInternal("slot-gone", TriggerSource.SWEEPER);
 
     sweeper.sweep();
 
-    verify(slotFacade).releaseInternal("slot-gone", true, TriggerSource.SWEEPER);
+    verify(slotFacade).releaseInternal("slot-gone", TriggerSource.SWEEPER);
   }
 
   @Test
@@ -143,12 +139,12 @@ class SlotTimeoutSweeperTest {
                 SlotErrorCode.SLOT_TRANSITIONAL,
                 "slot slot-releasing is in transitional state RELEASING, retry later"))
         .when(slotFacade)
-        .releaseInternal("slot-releasing", true, TriggerSource.SWEEPER);
+        .releaseInternal("slot-releasing", TriggerSource.SWEEPER);
 
     sweeper.sweep();
 
-    verify(slotFacade).releaseInternal("slot-releasing", true, TriggerSource.SWEEPER);
-    verify(slotFacade).releaseInternal("slot-next", true, TriggerSource.SWEEPER);
+    verify(slotFacade).releaseInternal("slot-releasing", TriggerSource.SWEEPER);
+    verify(slotFacade).releaseInternal("slot-next", TriggerSource.SWEEPER);
   }
 
   @Test
@@ -157,12 +153,12 @@ class SlotTimeoutSweeperTest {
     stubExpired(List.of(expiredSlot("slot-bad"), expiredSlot("slot-good")));
     doThrow(new IllegalStateException("boom"))
         .when(slotFacade)
-        .releaseInternal("slot-bad", true, TriggerSource.SWEEPER);
+        .releaseInternal("slot-bad", TriggerSource.SWEEPER);
 
     sweeper.sweep();
 
-    verify(slotFacade).releaseInternal("slot-bad", true, TriggerSource.SWEEPER);
-    verify(slotFacade).releaseInternal("slot-good", true, TriggerSource.SWEEPER);
+    verify(slotFacade).releaseInternal("slot-bad", TriggerSource.SWEEPER);
+    verify(slotFacade).releaseInternal("slot-good", TriggerSource.SWEEPER);
 
     SlotFacade recoveredFacade = mock(SlotFacade.class);
     when(recoveredFacade.listExpiredSlots())
@@ -173,8 +169,8 @@ class SlotTimeoutSweeperTest {
             new SlotTimeoutProperties(),
             org.mockito.Mockito.mock(KailashMetrics.class));
     secondRound.sweep();
-    verify(recoveredFacade).releaseInternal("slot-bad", true, TriggerSource.SWEEPER);
-    verify(recoveredFacade).releaseInternal("slot-good", true, TriggerSource.SWEEPER);
+    verify(recoveredFacade).releaseInternal("slot-bad", TriggerSource.SWEEPER);
+    verify(recoveredFacade).releaseInternal("slot-good", TriggerSource.SWEEPER);
   }
 
   @Test

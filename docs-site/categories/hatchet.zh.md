@@ -21,15 +21,19 @@ tags: [category]
 acquire 响应里有：
 
 - `resourceName`——租户 UUID（不是 slug）。
-- `endpoint`——consumer gRPC 地址，`host:port` 无 scheme——worker 和 client 往这里连。
-- `managementUrl`——REST 地址，如 `http://<your-host>:18888`。这个字段只有 hatchet 非 null。REST 端口与 gRPC 端口相互独立——别试图从一个推另一个。
+- `connection`——结构化连接字段：`host`/`port`，`scheme` 恒为 `null`（裸 gRPC 地址没有 URL scheme），外加 `managementUrl`（REST 地址，如 `http://<your-host>:18888`；实例没注册时为 `null`）。REST 端口与 gRPC 端口相互独立——别试图从一个推另一个。
+- `urls`——`grpc`：裸 `host:port`——本类别唯一的键，没有带密变体（token 是凭证参数，不进 URL）：
+
+  ```text
+  <your-host>:17077
+  ```
 - `credentials`——只有 `token`（`username`/`password` 为 `null`）：acquire 时铸的租户范围 token。
 - `status`、`expiresAt`——常规的 slot 账目字段。
 
 两种接法：
 
-- **worker 和 SDK client** 连 `endpoint`（gRPC）带 token——Hatchet 标准环境变量 `HATCHET_CLIENT_HOST_PORT` + `HATCHET_CLIENT_TOKEN` 就够。
-- **REST 调用** 走 `managementUrl`，带 `Authorization: Bearer <token>`。租户级端点的路径里带租户 id（`/api/v1/tenants/{tenant}/...`）——租户 id 就是 `resourceName`。
+- **worker 和 SDK client** 连 `urls.grpc`（gRPC）带 token——Hatchet 标准环境变量 `HATCHET_CLIENT_HOST_PORT` + `HATCHET_CLIENT_TOKEN` 就够。
+- **REST 调用** 走 `connection.managementUrl`，带 `Authorization: Bearer <token>`。租户级端点的路径里带租户 id（`/api/v1/tenants/{tenant}/...`）——租户 id 就是 `resourceName`。
 
 ## 最小例子
 
@@ -48,8 +52,12 @@ JSON
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "hatchet",
   "resourceName": "7f3d9c2e-1a2b-4c5d-8e9f-0a1b2c3d4e5f",
-  "endpoint": "<your-host>:17077",
-  "managementUrl": "http://<your-host>:18888",
+  "connection": {
+    "category": "hatchet", "scheme": null,
+    "host": "<your-host>", "port": 17077,
+    "managementUrl": "http://<your-host>:18888"
+  },
+  "urls": { "grpc": "<your-host>:17077" },
   "credentials": { "token": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -68,7 +76,7 @@ export HATCHET_CLIENT_TOKEN='<token>'
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 快照与恢复

@@ -8,9 +8,9 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
+import com.wxcount.kailash.plugin.chrome.ChromeConnection;
 import com.wxcount.kailash.plugin.chrome.ChromeSlotSpec;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
@@ -25,6 +25,7 @@ import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.error.KailashErrorCode;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import java.util.ArrayList;
 import java.util.List;
@@ -81,7 +82,19 @@ class ChromeSlotDriverTest {
     InstanceDescriptor descriptor =
         new InstanceDescriptor(
             "chrome-1", "chrome", null, INSTANCE_ENDPOINT, null, true, 0L, 50, null);
-    return new Slot(slotId, "chrome", resourceName, null, null, status, null, null, descriptor);
+    return new Slot(
+        slotId,
+        "chrome",
+        resourceName,
+        null,
+        null,
+        null,
+        status,
+        null,
+        null,
+        null,
+        null,
+        descriptor);
   }
 
   private static Slot slotForAcquire(String slotId) {
@@ -123,7 +136,11 @@ class ChromeSlotDriverTest {
 
   private static SeedRequest seedReq(Slot slot) {
     return new SeedRequest(
-        slot.slotId(), slot.resourceName(), null, INSTANCE_ENDPOINT, chromeInstance());
+        slot.slotId(),
+        slot.resourceName(),
+        null,
+        new ChromeConnection("http", "chrome-test", 9222, "/api/slots/" + slot.slotId() + "/cdp"),
+        chromeInstance());
   }
 
   private static final class RecordingCatalog implements InstanceCatalog {
@@ -193,8 +210,15 @@ class ChromeSlotDriverTest {
     assertThat(catalog.required).isEmpty();
     assertThat(result.credentials()).isNull();
     assertThat(result.resourceName()).isEqualTo("CTX1");
-    assertThat(result.endpoint()).isEqualTo("http://kailash-test:18080/api/slots/slot-1/cdp");
-    assertThat(result.managementUrl()).isNull();
+
+    assertThat(result.connection()).isInstanceOf(ChromeConnection.class);
+    ChromeConnection connection = (ChromeConnection) result.connection();
+    assertThat(connection.scheme()).isEqualTo("http");
+    assertThat(connection.host()).isEqualTo("kailash-test");
+    assertThat(connection.port()).isEqualTo(18080);
+    assertThat(connection.path()).isEqualTo("/api/slots/slot-1/cdp");
+    assertThat(connection.deriveUrls(null).get("http"))
+        .isEqualTo("http://kailash-test:18080/api/slots/slot-1/cdp");
   }
 
   @Test
@@ -209,7 +233,10 @@ class ChromeSlotDriverTest {
 
     AcquireResult result = driver.acquire(shell(slotForAcquire("slot-ep1"), instance));
 
-    assertThat(result.endpoint()).isEqualTo("http://agent-a:18081/api/slots/slot-ep1/cdp");
+    assertThat(((ChromeConnection) result.connection()).host()).isEqualTo("agent-a");
+    assertThat(((ChromeConnection) result.connection()).port()).isEqualTo(18081);
+    assertThat(((ChromeConnection) result.connection()).path())
+        .isEqualTo("/api/slots/slot-ep1/cdp");
   }
 
   @Test
@@ -231,10 +258,12 @@ class ChromeSlotDriverTest {
                 slotForAcquire("slot-ep3"),
                 chromeInstance(Map.of(InstanceHandle.PUBLIC_BASE_URL_ATTRIBUTE, " "))));
 
-    assertThat(withoutAttribute.endpoint())
-        .isEqualTo("http://kailash-test:18080/api/slots/slot-ep2/cdp");
-    assertThat(blankAttribute.endpoint())
-        .isEqualTo("http://kailash-test:18080/api/slots/slot-ep3/cdp");
+    assertThat(((ChromeConnection) withoutAttribute.connection()).host()).isEqualTo("kailash-test");
+    assertThat(((ChromeConnection) blankAttribute.connection()).host()).isEqualTo("kailash-test");
+    assertThat(((ChromeConnection) withoutAttribute.connection()).path())
+        .isEqualTo("/api/slots/slot-ep2/cdp");
+    assertThat(((ChromeConnection) blankAttribute.connection()).path())
+        .isEqualTo("/api/slots/slot-ep3/cdp");
   }
 
   @Test
@@ -331,7 +360,18 @@ class ChromeSlotDriverTest {
         newDriver(new RecordingCatalog(), propertiesWith("http://kb:1"), admin);
     Slot orphan =
         new Slot(
-            "slot-9", "chrome", "ctx-slot-9", null, null, SlotStatus.ALLOCATED, null, null, null);
+            "slot-9",
+            "chrome",
+            "ctx-slot-9",
+            null,
+            null,
+            null,
+            SlotStatus.ALLOCATED,
+            null,
+            null,
+            null,
+            null,
+            null);
 
     assertThatThrownBy(
             () ->
@@ -364,7 +404,7 @@ class ChromeSlotDriverTest {
         .satisfies(
             e ->
                 assertThat(((BadRequestException) e).getErrorCode())
-                    .isEqualTo(SystemErrorCode.INVALID_ARGUMENT));
+                    .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID));
     verifyNoInteractions(admin);
     assertThat(catalog.required).isEmpty();
   }
@@ -386,7 +426,7 @@ class ChromeSlotDriverTest {
         .satisfies(
             e ->
                 assertThat(((BadRequestException) e).getErrorCode())
-                    .isEqualTo(SystemErrorCode.INVALID_ARGUMENT));
+                    .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID));
     verifyNoInteractions(admin);
     assertThat(catalog.required).isEmpty();
   }
@@ -745,7 +785,19 @@ class ChromeSlotDriverTest {
   @Test
   void probeStats_slotWithoutBoundInstance_throwsInternalError() {
     Slot legacy =
-        new Slot("slot-legacy", "kg-x", null, null, null, SlotStatus.PROVISIONED, null, null, null);
+        new Slot(
+            "slot-legacy",
+            "chrome",
+            null,
+            null,
+            null,
+            null,
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            null,
+            null,
+            null);
 
     assertThatThrownBy(
             () ->

@@ -164,6 +164,14 @@ class RabbitmqSlotDriverTest {
     assertThat(result.resourceName()).isEqualTo("kg-" + DERIVED_HEX + "-it_x");
     assertThat(result.credentials().username()).isEqualTo("ku_" + DERIVED_HEX);
     assertThat(result.credentials().password()).isNotBlank();
+
+    assertThat(result.connection()).isInstanceOf(RabbitmqConnection.class);
+    RabbitmqConnection connection = (RabbitmqConnection) result.connection();
+    assertThat(connection.scheme()).isEqualTo("amqp");
+    assertThat(connection.host()).isEqualTo("ut");
+    assertThat(connection.port()).isEqualTo(5672);
+    assertThat(connection.vhost()).isEqualTo(result.resourceName());
+    assertThat(connection.managementUrl()).isEqualTo("http://ut:15672");
     InOrder order = inOrder(admin);
     order.verify(admin).createVhost("kg-" + DERIVED_HEX + "-it_x");
     order.verify(admin).createUser(eq("ku_" + DERIVED_HEX), any(char[].class));
@@ -371,8 +379,11 @@ class RabbitmqSlotDriverTest {
             "rabbitmq",
             vhost,
             null,
+            null,
             new SlotCredentials("ku_" + DERIVED_HEX, "somepass", null),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             INSTANCE);
@@ -391,7 +402,18 @@ class RabbitmqSlotDriverTest {
   private Slot newSlot(String id, String resourceName) {
 
     return new Slot(
-        id, "rabbitmq", resourceName, null, null, SlotStatus.PROVISIONED, null, null, INSTANCE);
+        id,
+        "rabbitmq",
+        resourceName,
+        null,
+        null,
+        null,
+        SlotStatus.PROVISIONED,
+        null,
+        null,
+        null,
+        null,
+        INSTANCE);
   }
 
   private Slot persistedSlot(String id, AcquireResult result) {
@@ -400,8 +422,11 @@ class RabbitmqSlotDriverTest {
         "rabbitmq",
         result.resourceName(),
         null,
+        null,
         result.credentials(),
         SlotStatus.PROVISIONED,
+        null,
+        null,
         null,
         null,
         INSTANCE);

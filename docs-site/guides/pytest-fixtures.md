@@ -12,8 +12,7 @@ the facade itself are covered in [Python](../clients/python.md).
 ## A function-scoped slot fixture
 
 The complete, copyable pattern: one fresh slot per test, released in teardown
-even when the test fails (`force_drop=True` also drops the underlying
-resource):
+even when the test fails (releasing also drops the underlying resource):
 
 ```python
 import pytest
@@ -47,7 +46,7 @@ def pg_slot(kailash_client: KailashClient) -> Slot:
     try:
         yield slot
     finally:
-        kailash_client.slots.release(slot.slot_id, force_drop=True)
+        kailash_client.slots.release(slot.slot_id)
 ```
 
 A test just asks for it:
@@ -55,13 +54,15 @@ A test just asks for it:
 ```python
 def test_lists_seeded_rows(pg_slot: Slot) -> None:
     assert pg_slot.resource_name.startswith("kg_")
-    # connect with pg_slot.endpoint / pg_slot.credentials and assert away
+    # connect with pg_slot.urls / pg_slot.credentials and assert away
 ```
 
-Connecting needs nothing extra: hand `pg_slot.endpoint` and
-`pg_slot.credentials` to your driver as returned — the endpoint URL has
-`search_path` injected, so unqualified SQL lands in the slot's schema. Only
-if you decompose the URL into host/port/db do you set `search_path` yourself.
+Connecting needs nothing extra: pick the `urls` key matching your driver and
+hand it over with `pg_slot.credentials` as returned —
+`pg_slot.urls["sqlalchemyPsycopg2"]` for SQLAlchemy, `pg_slot.urls["libpqAuth"]`
+for psycopg/psql — and every URL has `search_path` injected, so unqualified
+SQL lands in the slot's schema. Only if you build the connection from
+`pg_slot.connection` fields (host/port/db) do you set `search_path` yourself.
 
 Three things are already right in this pattern:
 
@@ -103,7 +104,7 @@ def shared_pg(kailash_client: KailashClient) -> dict:
     try:
         yield {"slot": slot, "snapshot_id": snapshot.snapshot_id}
     finally:
-        kailash_client.slots.release(slot.slot_id, force_drop=True)
+        kailash_client.slots.release(slot.slot_id)
 
 @pytest.fixture
 def pg(kailash_client: KailashClient, shared_pg: dict) -> Slot:

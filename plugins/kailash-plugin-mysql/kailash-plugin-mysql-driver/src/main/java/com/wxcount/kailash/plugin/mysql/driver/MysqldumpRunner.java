@@ -7,6 +7,9 @@ package com.wxcount.kailash.plugin.mysql.driver;
 import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
+import com.wxcount.common.jdbc.JdbcUrl;
+import com.wxcount.common.jdbc.JdbcUrlParseException;
+import com.wxcount.common.jdbc.JdbcUrlParser;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.io.ByteArrayOutputStream;
@@ -22,6 +25,8 @@ import java.util.function.Consumer;
 public final class MysqldumpRunner {
 
   public static final Duration DEFAULT_TIMEOUT = Duration.ofMinutes(10);
+
+  private static final String MYSQL_URL_PREFIX = "jdbc:mysql://";
 
   public interface ProcessStarter {
     Process start(ProcessBuilder processBuilder) throws IOException;
@@ -170,46 +175,30 @@ public final class MysqldumpRunner {
 
   @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
   public static String hostOf(String endpoint) {
-    String rest = hostPortSegment(endpoint);
-    int portSep = rest.lastIndexOf(':');
-    String host = portSep < 0 ? rest : rest.substring(0, portSep);
+    String host = parseEndpoint(endpoint).host();
 
     return "localhost".equals(host) ? "127.0.0.1" : host;
   }
 
   public static int portOf(String endpoint) {
-    String rest = hostPortSegment(endpoint);
-    int portSep = rest.lastIndexOf(':');
-    if (portSep < 0) {
-      return 3306;
-    }
-    try {
-      return Integer.parseInt(rest.substring(portSep + 1));
-    } catch (NumberFormatException e) {
-      throw new BadRequestException(
-          SystemErrorCode.INVALID_ARGUMENT,
-          "mysql instance endpoint carries non-numeric port: " + endpoint,
-          e);
-    }
+    Integer port = parseEndpoint(endpoint).port();
+    return port == null ? 3306 : port;
   }
 
-  private static String hostPortSegment(String endpoint) {
-    String prefix = "jdbc:mysql://";
-    if (endpoint == null || !endpoint.startsWith(prefix)) {
+  private static JdbcUrl parseEndpoint(String endpoint) {
+    if (endpoint == null || !endpoint.startsWith(MYSQL_URL_PREFIX)) {
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT,
           "mysql instance endpoint is not a jdbc:mysql:// URL: " + endpoint);
     }
-    String rest = endpoint.substring(prefix.length());
-    int cut = rest.indexOf('/');
-    if (cut >= 0) {
-      rest = rest.substring(0, cut);
+    try {
+      return JdbcUrlParser.parse(endpoint);
+    } catch (JdbcUrlParseException e) {
+      throw new BadRequestException(
+          SystemErrorCode.INVALID_ARGUMENT,
+          "invalid mysql instance endpoint: " + e.getMessage(),
+          e);
     }
-    cut = rest.indexOf('?');
-    if (cut >= 0) {
-      rest = rest.substring(0, cut);
-    }
-    return rest;
   }
 
   private static Thread drainThread(

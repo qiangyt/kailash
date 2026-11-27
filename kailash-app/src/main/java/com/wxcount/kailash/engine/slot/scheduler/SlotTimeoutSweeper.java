@@ -56,7 +56,7 @@ public class SlotTimeoutSweeper implements SchedulingConfigurer {
       }
       for (SlotEntity slot : batch) {
         try {
-          slotFacade.releaseInternal(slot.getSlotId(), true, TriggerSource.SWEEPER);
+          slotFacade.releaseInternal(slot.getSlotId(), TriggerSource.SWEEPER);
           metrics.incrementSweeperReclaimed();
           log.info(
               "[slot-timeout] reclaimed expired slot: slotId={}, category={}, createdAt={}, expiresAt={}",

@@ -67,15 +67,30 @@ give it back when done. The whole job is one loop:
 
 ```text
 need infra → describe_category (fields + copy-paste example) → acquire
-           → use endpoint + credentials → snapshot / restore when a known state is needed
-           → release (forceDrop)
+           → use urls + credentials → snapshot / restore when a known state is needed
+           → release
 ```
 
 The acquire response carries everything the later steps need: `slotId` (the handle for every
-subsequent call), `resourceName` (the actual schema/index/bucket created for you), `endpoint` +
-`credentials` (how to connect — a dedicated per-slot account, never the instance admin), `status`
+subsequent call), `resourceName` (the actual schema/index/bucket created for you), `connection` +
+`urls` + `credentials` (how to connect — `connection` is the structured facts, `urls` holds
+ready-made connection strings keyed per client, plain keys without credentials and `Auth`-suffixed
+keys with them; `credentials` is a dedicated per-slot account, never the instance admin), `status`
 (`ALLOCATED` = shell only, `PROVISIONED` = seeded and ready, `FAILED` = terminal, release it) and
 `expiresAt` (the hard deadline).
+
+**Picking a `urls` key** — the full key set comes from `describe_category`; the entries below are
+the ones that connect wrongly if you guess:
+
+- PostgreSQL: the two SQLAlchemy keys are for psycopg2/psycopg only — the asyncpg dialect rejects
+  URL `options`, so use `libpqAuth` or set `search_path` from `connection.searchPath`;
+  node-postgres may ignore `user`/`password` passed beside a credential-less URL — use `libpqAuth`.
+- MySQL: Go's `database/sql` driver rejects `mysql://` URLs — build the DSN from
+  `connection.host`/`port`/`database`.
+- MinIO: set `forcePathStyle: true` on AWS-SDK clients (else the bucket lands in the hostname);
+  minio-py/minio-js take no full URL — read `connection.host`/`port` and pass the bucket separately.
+- Chrome: use the `ws` key (Playwright/Puppeteer/chromedp) — the `http` key is for debugging only;
+  their HTTP auto-discovery does not fit the relay path.
 
 Every acquire spec must carry three engine-level fields: `callerApp` (which suite), `callerRun`
 (which run), `timeoutSeconds` (the TTL — omit → 400; cap `kailash.slot.max-timeout`, default 1h).
@@ -103,8 +118,8 @@ the source slot → from then on `acquire_slot` with `snapshotId` returns a bran
 `PROVISIONED`. `snapshotId` + inline `seed` in one acquire is allowed too — the snapshot is the
 base, the seed applies on top. To reset one slot in place between tests instead of stamping new
 ones, roll it back to its own snapshot (`restore_snapshot`). Snapshots have no TTL and nothing
-auto-deletes them — delete the ones you no longer stamp from via REST `DELETE /api/snapshots/{id}`
-(no MCP tool for it; per-owner quota, default 20).
+auto-deletes them — delete the ones you no longer stamp from via MCP `delete_snapshot {snapshotId}`
+or REST `DELETE /api/snapshots/{id}` (per-owner quota, default 20).
 
 **3 — Several resources, one login.** Pass `requestedCredentials {username, password}` on each
 spec: all slots in the group share one account on the infrastructure — the classic case being an
@@ -127,7 +142,7 @@ classic "it worked a minute ago" failure (see Diagnosing problems below).
 ### When the deliverable is test code
 
 Put the slot lifecycle inside the test, not in your shell: the Java client's `KailashSlotExtension`
-does acquire + baseline snapshot in `beforeAll`, restore-to-baseline in `beforeEach` and force-drop
+does acquire + baseline snapshot in `beforeAll`, restore-to-baseline in `beforeEach` and
 release in `afterAll` (or `KailashSlot` for manual control); the Python client ships no plugin, so
 wrap `KailashClient` in your own fixture. Details under Using the kailash clients below.
 
@@ -136,29 +151,31 @@ wrap `KailashClient` in your own fixture. Details under Using the kailash client
 When the slot lifecycle belongs inside a test suite or a tool — not in your shell — use the official
 client for your language. All six do the same round trip: construct with the server URL + Basic
 credentials → acquire a spec carrying `callerApp` / `callerRun` / `timeoutSeconds` → connect with the
-returned `endpoint` + `credentials` → release with force-drop on every exit path.
+returned `urls` + `credentials` → release on every exit path.
 
-| Language | Install | Construct | Release with force-drop |
+| Language | Install | Construct | Release |
 |---|---|---|---|
-| Java | `com.wxcount:kailash-client-java` (Maven) | `new SlotControllerApi(ApiClient.builder().baseUrl(url).basicAuth(u, p).build())` | `slots.release(slotId, true)` in `finally` |
-| Python | `pip install kailash-client` | `KailashClient(url, auth=(u, p))` | `client.slots.release(id, force_drop=True)` in `finally` |
-| TypeScript | `npm i kailash-client-ts` | `new KailashClient(url, [u, p])` | `await client.slots.release({slotId, forceDrop: true})` |
+| Java | `com.wxcount:kailash-client-java` (Maven) | `new SlotControllerApi(KailashApiClient.builder().baseUrl(url).basicAuth(u, p).build())` | `slots.release(slotId)` in `finally` |
+| Python | `pip install kailash-client` | `KailashClient(url, auth=(u, p))` | `client.slots.release(id)` in `finally` |
+| TypeScript | `npm i kailash-client-ts` | `new KailashClient(url, [u, p])` | `await client.slots.release({slotId})` |
 | JavaScript | `npm i kailash-client-js` | same facade; from plain Node use the deep import `kailash-client-js/wrapper` | callback-style — wrap in a Promise, same shape |
-| Go | `go get github.com/qiangyt/kailash/clients/kailash-client-go` | `NewKailashClient(url, u, p)` | `client.SlotControllerAPI.Release(ctx, id).ForceDrop(true).Execute()` in `defer` |
-| Rust | `kailash-client = "X.Y.Z"` (cargo) | `KailashClient::new(url, Some((u, p)))` | `slot_controller_api::release(&cfg, &id, Some(true))` — no `finally`, call on every exit path |
+| Go | `go get github.com/qiangyt/kailash/clients/kailash-client-go` | `NewKailashClient(url, u, p)` | `client.SlotControllerAPI.Release(ctx, id).Execute()` in `defer` |
+| Rust | `kailash-client = "X.Y.Z"` (cargo) | `KailashClient::new(url, Some((u, p)))` | `slot_controller_api::release(&cfg, &id)` — no `finally`, call on every exit path |
 
 The round trip end to end (redis as the example; swap in your category's spec — the field shapes come
 from `describe_category`):
 
 ```java
 // Java — models are not generated: DTOs come from kailash-sdk + the category's plugin sdk artifact
-ApiClient apiClient = ApiClient.builder().baseUrl(url).basicAuth(u, p).build();
+// The KailashApiClient factory pre-mounts the connection-polymorphism serializer — never a bare
+// ApiClient.builder() (it throws InvalidTypeIdException on any payload carrying connection)
+ApiClient apiClient = KailashApiClient.builder().baseUrl(url).basicAuth(u, p).build();
 SlotControllerApi slots = new SlotControllerApi(apiClient);
 RedisSlotSpec spec = new RedisSlotSpec(null);   // PgSlotSpec takes schemaSuffix in its constructor
 spec.setCallerApp("my-app"); spec.setCallerRun("run-1"); spec.setTimeoutSeconds(600);
 Slot slot = slots.acquire(new AcquireRequest(spec));
-try { /* connect with slot.endpoint() + slot.credentials() */ }
-finally { slots.release(slot.slotId(), true); }
+try { /* connect with slot.urls() + slot.credentials() */ }
+finally { slots.release(slot.slotId()); }
 ```
 
 ```python
@@ -169,12 +186,12 @@ client = KailashClient(url, auth=(u, p))
 slot = client.slots.acquire(AcquireRequest(spec=SlotSpec(RedisSlotSpec(
     caller_app="my-app", caller_run="run-1", timeout_seconds=600))))
 try:
-    print(slot.slot_id, slot.endpoint)
+    print(slot.slot_id, slot.urls["redis"])
 finally:
-    client.slots.release(slot.slot_id, force_drop=True)
+    client.slots.release(slot.slot_id)
 ```
 
-TypeScript, JavaScript, Go and Rust follow the same shape — construct, acquire, use, force-drop
+TypeScript, JavaScript, Go and Rust follow the same shape — construct, acquire, use,
 release — with the constructor forms in the table above; the docs site
 [clients overview](https://qiangyt.github.io/kailash/clients/) has all six side by side, end to end.
 
@@ -182,7 +199,7 @@ release — with the constructor forms in the table above; the docs site
 `KailashSlot` (manual, `AutoCloseable`: one call acquires and snapshots, `restore()` rolls back before
 each test, `close()` releases) and `KailashSlotExtension` (declarative:
 `forSpec(url, spec, u, p)` wires acquire+snapshot → restore → release into
-`beforeAll`/`beforeEach`/`afterAll`; `forSpecWithoutSnapshot` when you only need the endpoint).
+`beforeAll`/`beforeEach`/`afterAll`; `forSpecWithoutSnapshot` when you only need the connection).
 Python ships no plugin — wrap `KailashClient` in your own fixture (function-scoped acquire, release
 in teardown); the docs site has the pattern.
 
@@ -191,7 +208,7 @@ What every client shares:
 - **Version tracks the release** — use the client version that matches your kailash server.
 - **Auth**: Basic at construction (sent on every request), or `login()` → Bearer token (12h TTL
   server-side), `logout()` to revoke. Java: `AuthControllerApi.login(...)`, then
-  `ApiClient.builder().bearerToken(token)`.
+  `KailashApiClient.builder().bearerToken(token)`.
 - **Errors** normalize to a `status` / `message` / `messageKey` triple (Java: exceptions carrying a
   `RemoteErrorCode`) — branch on `messageKey`, never on message text.
 - **No built-in timeouts or retries** — inject your own (per-call option, custom HTTP client /
@@ -216,7 +233,7 @@ Core endpoints:
 - `POST /api/slots/{id}/provision` — seed an ALLOCATED slot
 - `POST /api/slots/{id}/snapshot` — snapshot (`{"autoDeleteOnRelease": false}` keeps a reusable template)
 - `POST /api/snapshots/{snapshotId}/restore` — roll a slot back to its own snapshot
-- `DELETE /api/slots/{id}?forceDrop=true` — release (drops the underlying resource too)
+- `DELETE /api/slots/{id}` — release (drops the underlying resource too)
 - `GET /api/slots?callerApp=...&callerRun=...` — list/filter for cleanup
 - `GET /api/categories` · `GET /api/categories/{cat}/instances` — discovery and instance health
 - ROOT admin: `POST /api/categories/{cat}/enable` (instance inventory is not an API — it is the
@@ -237,23 +254,24 @@ without any client, and generating your own client from the OpenAPI spec:
 
 ## MCP tools — mapping intent to tools
 
-The server exposes 15 self-describing tools whose schemas explain their own parameters: discovery
+The server exposes 16 self-describing tools whose schemas explain their own parameters: discovery
 (`list_categories`, `describe_category`, `list_instances`), slot lifecycle (`acquire_slot`,
-`release_slot`, `provision_slot`, `snapshot_slot`, `restore_snapshot`), query (`list_slots`,
-`list_snapshots`, `get_slot_health`, `get_slot_logs`, `get_slot_stats`), audit (`get_slot_history`,
-`search_audit_events`). `describe_category` is the authoritative per-resource doc — field list with
-constraints, copy-paste acquire example, credential usage.
+`release_slot`, `provision_slot`, `snapshot_slot`, `restore_snapshot`, `delete_snapshot`), query
+(`list_slots`, `list_snapshots`, `get_slot_health`, `get_slot_logs`, `get_slot_stats`), audit
+(`get_slot_history`, `search_audit_events`). `describe_category` is the authoritative per-resource
+doc — field list with constraints, copy-paste acquire example, credential usage.
 
-> Client note (2026-11-17, remove once ZCode fixes it): ZCode (0.16.x) may inject only 14 of the 15
-> tools — `snapshot_slot` (alphabetically last) is the one dropped; the server itself always exposes
-> all 15. If `snapshot_slot` is missing from your toolset, snapshot over REST instead:
-> `POST /api/slots/{id}/snapshot`.
+> Client note (2026-11-17, remove once ZCode fixes it): ZCode (0.16.x) may inject fewer tools than
+> the server exposes (observed: 14 of 16; as of 2026-11-27 the missing one is `delete_snapshot`); the
+> server itself always exposes all 16. If a tool you need is missing from your toolset, call it
+> over REST instead — e.g. `POST /api/slots/{id}/snapshot` for `snapshot_slot`.
 
 What a schema cannot tell you is which tool a sentence needs:
 
 - "clean up yesterday's leftover postgresql slots" → `list_slots {category: "postgresql", callerRun: "<yesterday>"}` → `release_slot` each
 - "give me a MySQL 8.4 to experiment with" → `describe_category {category: "mysql"}` → `acquire_slot {category: "mysql", timeoutSeconds: 900, specJson: "{\"version\": \"8.4\"}"}`
-- "reset this slot to how it started" → `restore_snapshot {snapshotId}` (rolls its own source slot back); a *new* slot from that snapshot → `acquire_slot` with `snapshotId`
+- "reset this slot to how it started" → `restore_snapshot {snapshotId}` (data-level rollback of its own source slot — tables created after the snapshot are kept; ALTERed tables fail on column mismatch); a *new* slot from that snapshot → `acquire_slot` with `snapshotId`
+- "delete this snapshot / reclaim template quota" → `delete_snapshot {snapshotId}` (the only reclaim path for template snapshots — no TTL, nothing evicted automatically)
 - "who created this slot" → `get_slot_history {slotId}` or `search_audit_events {slotId}`
 
 Slots acquired via MCP carry `callerApp=kailash-mcp` (`callerRun` defaults to today's date) —
@@ -307,7 +325,7 @@ Basic auth) when no MCP client is at hand. Work the questions in order:
 | You see | It means | Do |
 |---|---|---|
 | `400 wxcount.validation.failed` | spec missing a required field / illegal value (`timeoutSeconds` absent, `callerApp`/`callerRun` over 64 chars) | cross-check the field list with `describe_category`; the message names the rejected field |
-| `400 kailash.invalid_argument` | bound check failed (TTL 0 / negative / above the cap) | fix the value; cap = `kailash.slot.max-timeout` (default 1h) |
+| `400 SLOT-1025 kailash.slot.spec_field_invalid` | a spec field failed validation (TTL 0 / negative / above the cap, identifier whitelist, credential shape, ...) | read the message — it carries the field, the rejected value and the expected rule (verbatim, e.g. `timeoutSeconds must be in [1, 3600], got: 0`); fix the value; cap = `kailash.slot.max-timeout` (default 1h) |
 | `400 SLOT-1008 CATEGORY_DISABLED` | category exists but is disabled (plugins start disabled by default; the reference stack enables them) | a ROOT user enables it (`POST /api/categories/{cat}/enable`) — outside MCP's scope |
 | `409 SLOT-1002` | a state conflict that will not heal by itself (e.g. disable with active slots) | resolve the conflict; do not blind-retry |
 | `409 SLOT-1017 SLOT_TRANSITIONAL` | another operation is in flight on the slot (allocating/provisioning/releasing/...) | back off and retry the same request — it heals itself |
@@ -350,8 +368,7 @@ a declarative full-replacement upsert, not a REST call.
 
 `list_slots` (filter by callerApp/callerRun/createdAt) → `release_slot` each. Only clean
 `callerApp=kailash-mcp` slots or batches confirmed dead (old `callerRun` dates); **never touch slots
-acquired by a running test suite**. Release force-drops by default, which also deprovisions the
-underlying resource.
+acquired by a running test suite**. Release always deprovisions the underlying resource too.
 
 ## Docs & references
 

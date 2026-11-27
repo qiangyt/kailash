@@ -54,12 +54,16 @@ public class KailashProxySecurityPlugin implements ProxyPlugin {
 
   @Override
   public ProxyPluginOrder order() {
-    return new ProxyPluginOrder() {
-      @Override
-      public int request() {
-        return REQUEST_ORDER;
-      }
-    };
+    return SecurityPluginOrder.INSTANCE;
+  }
+
+  private static final class SecurityPluginOrder implements ProxyPluginOrder {
+    static final SecurityPluginOrder INSTANCE = new SecurityPluginOrder();
+
+    @Override
+    public int request() {
+      return REQUEST_ORDER;
+    }
   }
 
   @SuppressFBWarnings(

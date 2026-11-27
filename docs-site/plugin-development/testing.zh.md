@@ -93,8 +93,8 @@ javadoc 里逐步标注）跑一段 11 步序列，每步之后断言通用契�
    `requiresAdminCredentials` / `maxCapacity` 的形状与 profile 一致性；
 2. `pickResourceSlot`——纯函数幂等；永不返回已占用的槽位；
 3. `probeInstanceHealth`——容器健康时 up（instanceless 类目跳过）；
-4. `acquire`——非空**终值** `resourceName`、凭证形状、按 profile 断言 `channelPrefix`
-   形状；
+4. `acquire`——非空**终值** `resourceName`、凭证形状（connection 的字段形状是 category
+   专属事实——在你的 `onProvisioned` 钩子里按自己的 connection 子类断言）；
 5. `provision`——seed 轮（触发 `onProvisioned` 钩子）加一个必须是 no-op 的
    null-payload 轮；
 6. 只读探针——`probeHealth` / `probeStats` / `probeLogs` 按 profile 断言；
@@ -129,7 +129,6 @@ profile 告诉 harness 你的 driver 支持什么，harness 据此裁剪序列�
 | `statsFailure(StatsFailureStyle)` | `EITHER` | `probeStats` 失败语义：`SENTINEL`（docCount −1）/ `THROW` / `EITHER`（只断言成功形状） |
 | `instanceless(boolean)` | `false` | 无实例概念（demo 形态）：传 `null` 句柄；此时 `requiresInstances()` 必须为 false |
 | `credentialsNullable(boolean)` | `false` | `acquire` 可返回 null 凭证（无认证资源） |
-| `channelPrefix(boolean)` | `false` | `acquire` 写回非空频道前缀（redis 类 pub/sub） |
 
 缺省值刻意偏保守：留在「不支持」上的声明项会触发对应的 UOE 断言，所以请如实声明能力。
 

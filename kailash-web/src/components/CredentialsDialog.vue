@@ -18,9 +18,10 @@
 
     <a-empty v-if="slot && slot.credentials === null" :description="$t('credentials.noAuth')" />
     <a-descriptions v-else-if="slot && slot.credentials !== null" :column="1" size="small" bordered>
-      <a-descriptions-item :label="$t('credentials.endpoint')">
+      <a-descriptions-item :label="$t('credentials.connection')">
+
         <a-typography-paragraph copyable class="mono copyable">
-          {{ slot.credentials.endpoint }}
+          {{ secretFreeUrl(slot) }}
         </a-typography-paragraph>
       </a-descriptions-item>
       <a-descriptions-item :label="$t('credentials.username')">
@@ -56,6 +57,7 @@ export const MASKED_PASSWORD = "••••••••••••";
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import type { SlotView } from "../lib/types";
+import { secretFreeUrl } from "../lib/connection";
 
 const props = defineProps<{ visible: boolean; slot: SlotView | null }>();
 const emit = defineEmits<{ "update:visible": [visible: boolean] }>();

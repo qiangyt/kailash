@@ -5,6 +5,7 @@
 package com.wxcount.kailash.plugin.redis.driver;
 
 import com.wxcount.kailash.plugin.redis.InMemorySnapshotStore;
+import com.wxcount.kailash.plugin.redis.RedisConnection;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.SeedRequest;
@@ -44,7 +45,11 @@ class RedisSlotDriverSpiExplicitTest {
 
   private static final SeedRequest SEED =
       new SeedRequest(
-          "slot-1", "3", new SlotCredentials("u", "p", null), "redis://ut:6379", INSTANCE_HANDLE);
+          "slot-1",
+          "3",
+          new SlotCredentials("u", "p", null),
+          new RedisConnection("redis", "ut", 6379, 3, null),
+          INSTANCE_HANDLE);
 
   private static RedisSlotDriver newDriver() {
     InstanceCatalog catalog = mock(InstanceCatalog.class);

@@ -6,6 +6,13 @@ import {
     SlotCredentialsToJSON,
     SlotCredentialsToJSONTyped,
 } from './SlotCredentials';
+import type { ResourceConnection } from './ResourceConnection';
+import {
+    ResourceConnectionFromJSON,
+    ResourceConnectionFromJSONTyped,
+    ResourceConnectionToJSON,
+    ResourceConnectionToJSONTyped,
+} from './ResourceConnection';
 
 export interface SlotView {
 
@@ -15,17 +22,13 @@ export interface SlotView {
 
     category?: string;
 
-    channelPrefix?: string;
+    connection?: ResourceConnection;
 
     createdAt?: Date;
 
     credentials?: SlotCredentials;
 
-    endpoint?: string;
-
     expiresAt?: Date;
-
-    managementUrl?: string;
 
     ownerNickName?: string;
 
@@ -42,6 +45,8 @@ export interface SlotView {
     status?: SlotViewStatusEnum;
 
     tenantId?: string;
+
+    urls?: { [key: string]: string; };
 }
 
 export const SlotViewStatusEnum = {
@@ -73,12 +78,10 @@ export function SlotViewFromJSONTyped(json: any, ignoreDiscriminator: boolean): 
         'callerApp': json['callerApp'] == null ? undefined : json['callerApp'],
         'callerRun': json['callerRun'] == null ? undefined : json['callerRun'],
         'category': json['category'] == null ? undefined : json['category'],
-        'channelPrefix': json['channelPrefix'] == null ? undefined : json['channelPrefix'],
+        'connection': json['connection'] == null ? undefined : ResourceConnectionFromJSON(json['connection']),
         'createdAt': json['createdAt'] == null ? undefined : (new Date(json['createdAt'])),
         'credentials': json['credentials'] == null ? undefined : SlotCredentialsFromJSON(json['credentials']),
-        'endpoint': json['endpoint'] == null ? undefined : json['endpoint'],
         'expiresAt': json['expiresAt'] == null ? undefined : (new Date(json['expiresAt'])),
-        'managementUrl': json['managementUrl'] == null ? undefined : json['managementUrl'],
         'ownerNickName': json['ownerNickName'] == null ? undefined : json['ownerNickName'],
         'ownerUsername': json['ownerUsername'] == null ? undefined : json['ownerUsername'],
         'provider': json['provider'] == null ? undefined : json['provider'],
@@ -87,6 +90,7 @@ export function SlotViewFromJSONTyped(json: any, ignoreDiscriminator: boolean): 
         'slotId': json['slotId'] == null ? undefined : json['slotId'],
         'status': json['status'] == null ? undefined : json['status'],
         'tenantId': json['tenantId'] == null ? undefined : json['tenantId'],
+        'urls': json['urls'] == null ? undefined : json['urls'],
     };
 }
 
@@ -104,12 +108,10 @@ export function SlotViewToJSONTyped(value?: SlotView | null, ignoreDiscriminator
         'callerApp': value['callerApp'],
         'callerRun': value['callerRun'],
         'category': value['category'],
-        'channelPrefix': value['channelPrefix'],
+        'connection': ResourceConnectionToJSON(value['connection']),
         'createdAt': value['createdAt'] == null ? value['createdAt'] : value['createdAt'].toISOString(),
         'credentials': SlotCredentialsToJSON(value['credentials']),
-        'endpoint': value['endpoint'],
         'expiresAt': value['expiresAt'] == null ? value['expiresAt'] : value['expiresAt'].toISOString(),
-        'managementUrl': value['managementUrl'],
         'ownerNickName': value['ownerNickName'],
         'ownerUsername': value['ownerUsername'],
         'provider': value['provider'],
@@ -118,5 +120,6 @@ export function SlotViewToJSONTyped(value?: SlotView | null, ignoreDiscriminator
         'slotId': value['slotId'],
         'status': value['status'],
         'tenantId': value['tenantId'],
+        'urls': value['urls'],
     };
 }

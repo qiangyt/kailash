@@ -9,6 +9,7 @@ import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.SystemException;
 import com.wxcount.kailash.plugin.minio.MinioBucketSuffixValidator;
+import com.wxcount.kailash.plugin.minio.MinioConnection;
 import com.wxcount.kailash.plugin.minio.MinioSeedPayload;
 import com.wxcount.kailash.plugin.minio.MinioSlotSpec;
 import com.wxcount.kailash.plugin.minio.driver.MinioInstanceClients.InstanceContext;
@@ -215,6 +216,8 @@ public class MinioSlotDriver implements SlotDriver {
     ShellSpec spec = req.spec();
 
     InstanceHandle instance = requireShellInstance(req);
+
+    MinioConnection connection = MinioInstanceClients.connectionOf(instance);
     InstanceContext ctx = contextFor(instance);
     String instanceName = instance.name();
     String suffix = spec.suffix();
@@ -307,7 +310,8 @@ public class MinioSlotDriver implements SlotDriver {
           instanceName,
           accessKey,
           bucket);
-      return new AcquireResult(new SlotCredentials(accessKey, secretKey, null), bucket);
+
+      return new AcquireResult(new SlotCredentials(accessKey, secretKey, null), bucket, connection);
     }
   }
 
@@ -327,10 +331,10 @@ public class MinioSlotDriver implements SlotDriver {
 
     MinioClient slotClient =
         MinioClient.builder()
-            .endpoint(req.endpoint())
+            .endpoint(MinioInstanceClients.slotBaseUrl(req))
             .credentials(req.slotCredentials().username(), req.slotCredentials().password())
             .build();
-    String bucket = MinioBucketSuffixValidator.validate(req.resourceName());
+    String bucket = MinioBucketSuffixValidator.validate(req.resourceName(), "resourceName");
     try {
       MinioBucketOps.seedBucket(slotClient, bucket, minioSeed.entries());
       log.info(
@@ -351,7 +355,7 @@ public class MinioSlotDriver implements SlotDriver {
     InstanceHandle instance = requireShellInstance(req);
     InstanceContext ctx = contextFor(instance);
     String instanceName = instance.name();
-    String bucket = MinioBucketSuffixValidator.validate(req.resourceName());
+    String bucket = MinioBucketSuffixValidator.validate(req.resourceName(), "resourceName");
     String accessKey = groupState.resolveAccessKey(req, bucket, instanceName);
     try {
       MinioBucketOps.emptyAndRemoveBucket(ctx.dataClient(), bucket);
@@ -448,7 +452,7 @@ public class MinioSlotDriver implements SlotDriver {
   @Override
   public String snapshot(ShellRequest req) {
     MinioClient dataClient = clients.dataClientFor(requireShellInstance(req));
-    String bucket = MinioBucketSuffixValidator.validate(req.resourceName());
+    String bucket = MinioBucketSuffixValidator.validate(req.resourceName(), "resourceName");
     return snapshotOps.takeSnapshot(dataClient, bucket, req.slotId(), req.instance().name());
   }
 
@@ -456,7 +460,7 @@ public class MinioSlotDriver implements SlotDriver {
   public void restoreSameNamespace(ShellRequest req, String snapshotRef) {
 
     snapshotOps.decodeSnapshot(snapshotRef);
-    String bucket = MinioBucketSuffixValidator.validate(req.resourceName());
+    String bucket = MinioBucketSuffixValidator.validate(req.resourceName(), "resourceName");
     MinioClient dataClient = clients.dataClientFor(requireShellInstance(req));
     try {
       MinioBucketOps.ensureBucket(dataClient, bucket);
@@ -480,10 +484,10 @@ public class MinioSlotDriver implements SlotDriver {
   @Override
   public void restoreSameNamespace(SeedRequest req, String snapshotRef) {
     MinioSnapshotCodec.Decoded decoded = snapshotOps.decodeSnapshot(snapshotRef);
-    String bucket = MinioBucketSuffixValidator.validate(req.resourceName());
+    String bucket = MinioBucketSuffixValidator.validate(req.resourceName(), "resourceName");
     MinioClient slotClient =
         MinioClient.builder()
-            .endpoint(req.endpoint())
+            .endpoint(MinioInstanceClients.slotBaseUrl(req))
             .credentials(req.slotCredentials().username(), req.slotCredentials().password())
             .build();
     snapshotOps.restoreAll(slotClient, bucket, decoded, req.slotId(), snapshotRef);
@@ -522,7 +526,7 @@ public class MinioSlotDriver implements SlotDriver {
     String bucket =
         slot.resourceName() == null
             ? null
-            : MinioBucketSuffixValidator.validate(slot.resourceName());
+            : MinioBucketSuffixValidator.validate(slot.resourceName(), "resourceName");
     MinioClient dataClient = probeDataClient(slot);
     try {
       long count = 0;

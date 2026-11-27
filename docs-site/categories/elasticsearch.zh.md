@@ -62,11 +62,16 @@ tags: [category]
 acquire 响应里有：
 
 - `resourceName`——全索引名 `kg-a1b2c3d4-docs`，纯命名空间 slot 则是裸前缀 `kg-a1b2c3d4-`。
-- `endpoint`——集群 URL，如 `http://<your-host>:19200`。
+- `connection`——结构化连接字段：`scheme: http` + `host`/`port`（集群地址）。客户端用不了现成 URL 时从这里取字段。
+- `urls`——`http`：集群基址——本类别唯一的键，没有带密变体（ES 客户端的凭证走 basic auth 参数，不进 URL）：
+
+  ```text
+  http://<your-host>:19200
+  ```
 - `credentials`——slot 用户的 `username` + `password`（独立 slot 是 `ku_<8hex>`，组内 slot 是你的组 username）。背后的角色（`kr_<8hex>`）把索引权限授到 `kg-<8hex>-*`——同一个 8 位 hex 组标识同时出现在用户名、角色名和索引前缀里。
 - `status`、`expiresAt`——常规的 slot 账目字段。
 
-用 basic auth 走普通 HTTP 直连集群即可。
+用 basic auth 走普通 HTTP 连 `urls.http` 即可。
 
 ## 最小例子
 
@@ -89,7 +94,11 @@ JSON
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "elasticsearch",
   "resourceName": "kg-a1b2c3d4-docs",
-  "endpoint": "http://<your-host>:19200",
+  "connection": {
+    "category": "elasticsearch", "scheme": "http",
+    "host": "<your-host>", "port": 19200
+  },
+  "urls": { "http": "http://<your-host>:19200" },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"

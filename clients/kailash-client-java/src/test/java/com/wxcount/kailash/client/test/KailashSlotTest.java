@@ -15,6 +15,7 @@ import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.dto.Snapshot;
 import java.time.Instant;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -55,6 +56,22 @@ class KailashSlotTest {
     return new SlotCredentials(null, null, "jwt-token");
   }
 
+  private static Slot esSlot(String slotId, String resourceName) {
+    return new Slot(
+        slotId,
+        "elasticsearch",
+        resourceName,
+        ClientTestConnection.of("http", "es", 9200),
+        Map.of("http", "http://es:9200"),
+        userPassCredentials(),
+        SlotStatus.PROVISIONED,
+        null,
+        null,
+        null,
+        Boolean.TRUE,
+        null);
+  }
+
   private static KailashSlot freshKailashSlot(
       SlotControllerApi slotApi,
       SnapshotControllerApi snapshotApi,
@@ -73,17 +90,7 @@ class KailashSlotTest {
     SnapshotControllerApi snapshotApi = mock(SnapshotControllerApi.class);
     ApiClient apiClient = mock(ApiClient.class);
 
-    Slot slotStub =
-        new Slot(
-            "slot-1",
-            "elasticsearch",
-            "tenant_demo_kb",
-            "http://es:9200",
-            userPassCredentials(),
-            SlotStatus.PROVISIONED,
-            null,
-            null,
-            null);
+    Slot slotStub = esSlot("slot-1", "tenant_demo_kb");
     SlotSpec spec = esSpec();
     KailashSlot kailashSlot =
         freshKailashSlot(
@@ -102,22 +109,12 @@ class KailashSlotTest {
   }
 
   @Test
-  void acquire_returnsSlotWithResourceName_accessibleViaResourceNameAccessor() {
+  void acquire_returnsSlotWithResourceName_connectionAndUrlsPassThrough() {
     SlotControllerApi slotApi = mock(SlotControllerApi.class);
     SnapshotControllerApi snapshotApi = mock(SnapshotControllerApi.class);
     ApiClient apiClient = mock(ApiClient.class);
 
-    Slot slotStub =
-        new Slot(
-            "slot-1",
-            "elasticsearch",
-            "tenant_demo_resource",
-            "http://es:9200",
-            userPassCredentials(),
-            SlotStatus.PROVISIONED,
-            null,
-            null,
-            null);
+    Slot slotStub = esSlot("slot-1", "tenant_demo_resource");
     KailashSlot kailashSlot =
         freshKailashSlot(
             slotApi,
@@ -128,11 +125,16 @@ class KailashSlotTest {
             new Snapshot("snap-1", "slot-1", FIXED_INSTANT, true));
 
     assertThat(kailashSlot.resourceName()).isEqualTo("tenant_demo_resource");
-    assertThat(kailashSlot.endpoint()).isEqualTo("http://es:9200");
+
+    assertThat(kailashSlot.connection()).isSameAs(slotStub.connection());
+    assertThat(kailashSlot.connection().scheme()).isEqualTo("http");
+    assertThat(kailashSlot.connection().host()).isEqualTo("es");
+    assertThat(kailashSlot.connection().port()).isEqualTo(9200);
+    assertThat(kailashSlot.urls()).containsExactlyEntriesOf(Map.of("http", "http://es:9200"));
   }
 
   @Test
-  void acquire_failsIfEndpointMissing() {
+  void acquire_failsIfConnectionMissing() {
     SlotControllerApi slotApi = mock(SlotControllerApi.class);
     SnapshotControllerApi snapshotApi = mock(SnapshotControllerApi.class);
     ApiClient apiClient = mock(ApiClient.class);
@@ -143,17 +145,20 @@ class KailashSlotTest {
             "elasticsearch",
             "tenant_demo_kb",
             null,
+            null,
             userPassCredentials(),
             SlotStatus.PROVISIONED,
             null,
             null,
+            null,
+            Boolean.TRUE,
             null);
 
     when(slotApi.acquire(any(AcquireRequest.class))).thenReturn(slotStub);
 
     assertThatThrownBy(() -> KailashSlot.forTesting(apiClient, slotApi, snapshotApi, esSpec()))
         .isInstanceOf(AssertionError.class)
-        .hasMessageContaining("endpoint");
+        .hasMessageContaining("connection");
   }
 
   @Test
@@ -162,17 +167,7 @@ class KailashSlotTest {
     SnapshotControllerApi snapshotApi = mock(SnapshotControllerApi.class);
     ApiClient apiClient = mock(ApiClient.class);
 
-    Slot slotStub =
-        new Slot(
-            "slot-1",
-            "elasticsearch",
-            "tenant_demo_kb",
-            "http://es:9200",
-            userPassCredentials(),
-            SlotStatus.PROVISIONED,
-            null,
-            null,
-            null);
+    Slot slotStub = esSlot("slot-1", "tenant_demo_kb");
     KailashSlot kailashSlot =
         freshKailashSlot(
             slotApi,
@@ -192,17 +187,7 @@ class KailashSlotTest {
     SnapshotControllerApi snapshotApi = mock(SnapshotControllerApi.class);
     ApiClient apiClient = mock(ApiClient.class);
 
-    Slot slotStub =
-        new Slot(
-            "slot-1",
-            "elasticsearch",
-            "tenant_demo_kb",
-            "http://es:9200",
-            userPassCredentials(),
-            SlotStatus.PROVISIONED,
-            null,
-            null,
-            null);
+    Slot slotStub = esSlot("slot-1", "tenant_demo_kb");
     when(slotApi.acquire(any(AcquireRequest.class))).thenReturn(slotStub);
     when(slotApi.snapshot(eq("slot-1"), any()))
         .thenReturn(new Snapshot(null, "slot-1", FIXED_INSTANT, true));
@@ -218,17 +203,7 @@ class KailashSlotTest {
     SnapshotControllerApi snapshotApi = mock(SnapshotControllerApi.class);
     ApiClient apiClient = mock(ApiClient.class);
 
-    Slot slotStub =
-        new Slot(
-            "slot-1",
-            "elasticsearch",
-            "tenant_demo_kb",
-            "http://es:9200",
-            userPassCredentials(),
-            SlotStatus.PROVISIONED,
-            null,
-            null,
-            null);
+    Slot slotStub = esSlot("slot-1", "tenant_demo_kb");
     KailashSlot kailashSlot =
         freshKailashSlot(
             slotApi,
@@ -245,22 +220,12 @@ class KailashSlotTest {
   }
 
   @Test
-  void close_callsReleaseWithForceDropTrue() throws Exception {
+  void close_callsReleaseSlotId() throws Exception {
     SlotControllerApi slotApi = mock(SlotControllerApi.class);
     SnapshotControllerApi snapshotApi = mock(SnapshotControllerApi.class);
     ApiClient apiClient = mock(ApiClient.class);
 
-    Slot slotStub =
-        new Slot(
-            "slot-1",
-            "elasticsearch",
-            "tenant_demo_kb",
-            "http://es:9200",
-            userPassCredentials(),
-            SlotStatus.PROVISIONED,
-            null,
-            null,
-            null);
+    Slot slotStub = esSlot("slot-1", "tenant_demo_kb");
     KailashSlot kailashSlot =
         freshKailashSlot(
             slotApi,
@@ -272,7 +237,7 @@ class KailashSlotTest {
 
     kailashSlot.close();
 
-    verify(slotApi).release("slot-1", true);
+    verify(slotApi).release("slot-1");
   }
 
   @Test
@@ -286,11 +251,14 @@ class KailashSlotTest {
             "slot-pg-1",
             KailashSlot.CATEGORY_POSTGRESQL,
             "tenant_demo_kb",
-            "jdbc:postgresql://pg:5432/tenant_demo_kb",
+            ClientTestConnection.of("postgresql", "pg", 5432),
+            Map.of("jdbc", "jdbc:postgresql://pg:5432/tenant_demo_kb"),
             userPassCredentials(),
             SlotStatus.PROVISIONED,
             null,
             null,
+            null,
+            Boolean.TRUE,
             null);
     KailashSlot kailashSlot =
         freshKailashSlot(
@@ -302,14 +270,15 @@ class KailashSlotTest {
             new Snapshot("snap-pg-1", "slot-pg-1", FIXED_INSTANT, true));
 
     assertThat(kailashSlot.resourceName()).isEqualTo("tenant_demo_kb");
-    assertThat(kailashSlot.endpoint()).isEqualTo("jdbc:postgresql://pg:5432/tenant_demo_kb");
+    assertThat(kailashSlot.urls().get("jdbc"))
+        .isEqualTo("jdbc:postgresql://pg:5432/tenant_demo_kb");
     kailashSlot.close();
 
     ArgumentCaptor<AcquireRequest> acquired = ArgumentCaptor.forClass(AcquireRequest.class);
     verify(slotApi).acquire(acquired.capture());
 
     assertThat(acquired.getValue().spec().category()).isEqualTo(KailashSlot.CATEGORY_POSTGRESQL);
-    verify(slotApi).release("slot-pg-1", true);
+    verify(slotApi).release("slot-pg-1");
   }
 
   @Test
@@ -330,11 +299,14 @@ class KailashSlotTest {
             "slot-hatchet-1",
             "hatchet",
             "tenant-uuid-1",
-            "hatchet:7077",
+            ClientTestConnection.of(null, "hatchet", 7077),
+            Map.of("grpc", "hatchet:7077"),
             tokenCredentials(),
             SlotStatus.PROVISIONED,
             null,
             null,
+            null,
+            Boolean.TRUE,
             null);
     KailashSlot kailashSlot =
         freshKailashSlot(
@@ -360,11 +332,14 @@ class KailashSlotTest {
             "slot-redis-1",
             "redis",
             "0",
-            "redis://redis:6379",
+            ClientTestConnection.of("redis", "redis", 6379),
+            Map.of("redis", "redis://redis:6379"),
             null,
             SlotStatus.PROVISIONED,
             null,
             null,
+            null,
+            Boolean.TRUE,
             null);
     KailashSlot kailashSlot =
         freshKailashSlot(
@@ -379,95 +354,6 @@ class KailashSlotTest {
   }
 
   @Test
-  void hatchetRestUrl_derivesFromGrpcEndpoint() {
-    SlotControllerApi slotApi = mock(SlotControllerApi.class);
-    SnapshotControllerApi snapshotApi = mock(SnapshotControllerApi.class);
-    ApiClient apiClient = mock(ApiClient.class);
-
-    Slot slotStub =
-        new Slot(
-            "slot-hatchet-1",
-            "hatchet",
-            "tenant-uuid-1",
-            "hatchet:7077",
-            tokenCredentials(),
-            SlotStatus.PROVISIONED,
-            null,
-            null,
-            null);
-    KailashSlot kailashSlot =
-        freshKailashSlot(
-            slotApi,
-            snapshotApi,
-            apiClient,
-            hatchetSpec(),
-            slotStub,
-            new Snapshot("snap-h-1", "slot-hatchet-1", FIXED_INSTANT, true));
-
-    assertThat(kailashSlot.hatchetRestUrl()).isEqualTo("http://hatchet:8888");
-  }
-
-  @Test
-  void hatchetRestUrl_failsIfEndpointHasNoHost() {
-    SlotControllerApi slotApi = mock(SlotControllerApi.class);
-    SnapshotControllerApi snapshotApi = mock(SnapshotControllerApi.class);
-    ApiClient apiClient = mock(ApiClient.class);
-
-    Slot slotStub =
-        new Slot(
-            "slot-hatchet-1",
-            "hatchet",
-            "tenant-uuid-1",
-            "hatchet",
-            tokenCredentials(),
-            SlotStatus.PROVISIONED,
-            null,
-            null,
-            null);
-    KailashSlot kailashSlot =
-        freshKailashSlot(
-            slotApi,
-            snapshotApi,
-            apiClient,
-            hatchetSpec(),
-            slotStub,
-            new Snapshot("snap-h-1", "slot-hatchet-1", FIXED_INSTANT, true));
-
-    assertThatThrownBy(kailashSlot::hatchetRestUrl)
-        .isInstanceOf(AssertionError.class)
-        .hasMessageContaining("hatchet");
-  }
-
-  @Test
-  void hatchetRestUrl_failsIfEndpointColonAtStart() {
-    SlotControllerApi slotApi = mock(SlotControllerApi.class);
-    SnapshotControllerApi snapshotApi = mock(SnapshotControllerApi.class);
-    ApiClient apiClient = mock(ApiClient.class);
-
-    Slot slotStub =
-        new Slot(
-            "slot-hatchet-1",
-            "hatchet",
-            "tenant-uuid-1",
-            ":7077",
-            tokenCredentials(),
-            SlotStatus.PROVISIONED,
-            null,
-            null,
-            null);
-    KailashSlot kailashSlot =
-        freshKailashSlot(
-            slotApi,
-            snapshotApi,
-            apiClient,
-            hatchetSpec(),
-            slotStub,
-            new Snapshot("snap-h-1", "slot-hatchet-1", FIXED_INSTANT, true));
-
-    assertThatThrownBy(kailashSlot::hatchetRestUrl).isInstanceOf(AssertionError.class);
-  }
-
-  @Test
   void acquireWithoutSnapshot_doesNotCallSnapshot_accessorsWork() throws Exception {
     SlotControllerApi slotApi = mock(SlotControllerApi.class);
     SnapshotControllerApi snapshotApi = mock(SnapshotControllerApi.class);
@@ -478,11 +364,14 @@ class KailashSlotTest {
             "slot-hatchet-1",
             "hatchet",
             "tenant-uuid-1",
-            "172.17.0.1:47434",
+            ClientTestConnection.of(null, "172.17.0.1", 47434),
+            Map.of("grpc", "172.17.0.1:47434"),
             tokenCredentials(),
             SlotStatus.PROVISIONED,
-            "http://172.17.0.1:47435",
             null,
+            null,
+            null,
+            Boolean.TRUE,
             null);
     when(slotApi.acquire(any(AcquireRequest.class))).thenReturn(slotStub);
 
@@ -491,12 +380,13 @@ class KailashSlotTest {
 
     verify(slotApi, org.mockito.Mockito.never()).snapshot( any(), any());
 
-    assertThat(kailashSlot.endpoint()).isEqualTo("172.17.0.1:47434");
-    assertThat(kailashSlot.managementUrl()).isEqualTo("http://172.17.0.1:47435");
+    assertThat(kailashSlot.connection().host()).isEqualTo("172.17.0.1");
+    assertThat(kailashSlot.connection().port()).isEqualTo(47434);
+    assertThat(kailashSlot.urls()).containsExactlyEntriesOf(Map.of("grpc", "172.17.0.1:47434"));
     assertThat(kailashSlot.resourceName()).isEqualTo("tenant-uuid-1");
 
     kailashSlot.close();
-    verify(slotApi).release("slot-hatchet-1", true);
+    verify(slotApi).release("slot-hatchet-1");
   }
 
   @Test
@@ -510,11 +400,14 @@ class KailashSlotTest {
             "slot-hatchet-1",
             "hatchet",
             "tenant-uuid-1",
-            "172.17.0.1:47434",
+            ClientTestConnection.of(null, "172.17.0.1", 47434),
+            Map.of("grpc", "172.17.0.1:47434"),
             tokenCredentials(),
             SlotStatus.PROVISIONED,
-            "http://172.17.0.1:47435",
             null,
+            null,
+            null,
+            Boolean.TRUE,
             null);
     when(slotApi.acquire(any(AcquireRequest.class))).thenReturn(slotStub);
 

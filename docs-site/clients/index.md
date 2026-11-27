@@ -12,8 +12,8 @@ six languages side by side, then points you at the per-language page. If your
 language is not listed, the [REST API](rest-api.md) page shows how to drive
 the API directly and how to generate your own client from the spec.
 
-All examples acquire a `redis` slot, print its endpoint, and release it in a
-`finally` (or the language's equivalent) with `forceDrop=true` — the form that
+All examples acquire a `redis` slot, print its connection URL, and release it in a
+`finally` (or the language's equivalent) — the form that
 also deprovisions the underlying resource. Replace `http://<your-host>:18080`
 with your server's address and `<user>` / `<password>` with your account.
 
@@ -23,12 +23,13 @@ with your server's address and `<user>` / `<password>` with your account.
 
     ```java
     import com.wxcount.common.rest.ApiClient;
+    import com.wxcount.kailash.client.KailashApiClient;
     import com.wxcount.kailash.client.api.SlotControllerApi;
     import com.wxcount.kailash.plugin.redis.RedisSlotSpec;
     import com.wxcount.kailash.sdk.dto.AcquireRequest;
     import com.wxcount.kailash.sdk.dto.Slot;
 
-    ApiClient apiClient = ApiClient.builder()
+    ApiClient apiClient = KailashApiClient.builder()
         .baseUrl("http://<your-host>:18080")
         .basicAuth("<user>", "<password>")
         .build();
@@ -41,7 +42,7 @@ with your server's address and `<user>` / `<password>` with your account.
 
     Slot slot = slots.acquire(new AcquireRequest(spec));
     try {
-        System.out.println(slot.slotId() + " -> " + slot.endpoint());
+        System.out.println(slot.slotId() + " -> " + slot.urls().get("redis"));
     } finally {
         slots.release(slot.slotId(), true);
     }
@@ -62,9 +63,9 @@ with your server's address and `<user>` / `<password>` with your account.
         )
     )
     try:
-        print(slot.slot_id, slot.endpoint)
+        print(slot.slot_id, slot.urls["redis"])
     finally:
-        client.slots.release(slot.slot_id, force_drop=True)
+        client.slots.release(slot.slot_id)
     ```
 
 === "TypeScript"
@@ -80,9 +81,9 @@ with your server's address and `<user>` / `<password>` with your account.
       },
     });
     try {
-      console.log(slot.slotId, slot.endpoint);
+      console.log(slot.slotId, slot.urls.redis);
     } finally {
-      await client.slots.release({ slotId: slot.slotId!, forceDrop: true });
+      await client.slots.release({ slotId: slot.slotId! });
     }
     ```
 
@@ -100,12 +101,10 @@ with your server's address and `<user>` / `<password>` with your account.
       );
     });
     try {
-      console.log(slot.slotId, slot.endpoint);
+      console.log(slot.slotId, slot.urls.redis);
     } finally {
       await new Promise((resolve, reject) => {
-        client.slots.release(slot.slotId, { forceDrop: true }, (err) =>
-          err ? reject(err) : resolve(),
-        );
+        client.slots.release(slot.slotId, (err) => (err ? reject(err) : resolve()));
       });
     }
     ```
@@ -138,7 +137,7 @@ with your server's address and `<user>` / `<password>` with your account.
         }
         defer func() {
             if _, err := client.SlotControllerAPI.Release(ctx, slot.GetSlotId()).
-                ForceDrop(true).Execute(); err != nil {
+            Execute(); err != nil {
                 log.Print(err)
             }
         }()
@@ -165,7 +164,7 @@ with your server's address and `<user>` / `<password>` with your account.
             600,
         ))));
         let slot = slot_controller_api::acquire(&client.configuration, request).await?;
-        println!("{:?} {:?}", slot.slot_id, slot.endpoint);
+        println!("{:?} {:?}", slot.slot_id, slot.urls);
 
         let slot_id = slot.slot_id.clone().unwrap_or_default();
         slot_controller_api::release(&client.configuration, &slot_id, Some(true)).await?;

@@ -121,7 +121,6 @@ class RabbitmqSlotDriverSnapshotTest {
     verify(applier)
         .apply(
             eq(seedReq(slot)),
-            eq(VHOST),
             eq(
                 new RabbitmqTopology(
                     List.of(
@@ -138,7 +137,7 @@ class RabbitmqSlotDriverSnapshotTest {
     RabbitmqSeedPayload seed =
         new RabbitmqSeedPayload(
             List.of(new ExchangeDecl("ex1", "topic", true, Map.of())), List.of(), List.of());
-    doThrow(new java.io.IOException("amqp down")).when(applier).apply(any(), anyString(), any());
+    doThrow(new java.io.IOException("amqp down")).when(applier).apply(any(), any());
 
     assertThatThrownBy(() -> driver.provision(seedReq(slot), seed))
         .isInstanceOf(InternalErrorException.class);
@@ -190,7 +189,6 @@ class RabbitmqSlotDriverSnapshotTest {
     verify(applier)
         .apply(
             eq(seedReq(slot)),
-            eq(VHOST),
             eq(
                 new RabbitmqTopology(
                     List.of(
@@ -253,7 +251,6 @@ class RabbitmqSlotDriverSnapshotTest {
     verify(applier)
         .apply(
             eq(seedReq(slot)),
-            eq(VHOST),
             eq(
                 new RabbitmqTopology(
                     List.of(
@@ -271,7 +268,7 @@ class RabbitmqSlotDriverSnapshotTest {
     when(admin.listDeclaredQueues(VHOST)).thenReturn(List.of());
     when(admin.listDeclaredBindings(VHOST)).thenReturn(List.of());
     String ref = driver.snapshot(shell(slot));
-    doThrow(new java.io.IOException("amqp down")).when(applier).apply(any(), anyString(), any());
+    doThrow(new java.io.IOException("amqp down")).when(applier).apply(any(), any());
 
     assertThatThrownBy(() -> driver.restoreSameNamespace(seedReq(slot), ref))
         .isInstanceOf(InternalErrorException.class)
@@ -304,7 +301,18 @@ class RabbitmqSlotDriverSnapshotTest {
             mock(RabbitmqTopologyApplier.class));
     Slot slot =
         new Slot(
-            SLOT_ID, "rabbitmq", VHOST, null, null, SlotStatus.PROVISIONED, null, null, INSTANCE);
+            SLOT_ID,
+            "rabbitmq",
+            VHOST,
+            null,
+            null,
+            null,
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            null,
+            null,
+            INSTANCE);
 
     assertThatThrownBy(
             () -> corruptDriver.restoreSameNamespace(shell(slot), "rabbitmq-snap-corrupt"))
@@ -317,15 +325,29 @@ class RabbitmqSlotDriverSnapshotTest {
   private Slot acquireOk() {
     Slot slot =
         new Slot(
-            SLOT_ID, "rabbitmq", null, null, null, SlotStatus.PROVISIONED, null, null, INSTANCE);
+            SLOT_ID,
+            "rabbitmq",
+            null,
+            null,
+            null,
+            null,
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            null,
+            null,
+            INSTANCE);
     AcquireResult result = driver.acquire(shell(slot, new RabbitmqSlotSpec(null, null)));
     return new Slot(
         SLOT_ID,
         "rabbitmq",
         result.resourceName(),
         null,
+        null,
         result.credentials(),
         SlotStatus.PROVISIONED,
+        null,
+        null,
         null,
         null,
         INSTANCE);
@@ -354,7 +376,7 @@ class RabbitmqSlotDriverSnapshotTest {
         slot.slotId(),
         slot.resourceName(),
         slot.credentials(),
-        "amqp://127.0.0.1:1",
+        new RabbitmqConnection("amqp", "127.0.0.1", 1, slot.resourceName(), null),
         INSTANCE_HANDLE);
   }
 }

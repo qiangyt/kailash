@@ -31,7 +31,7 @@ typing the URL directly is redirected back to Slots (and the API would answer
 ![The slots list](../assets/images/ui-slots.png)
 
 The slots page is where you land after signing in. It lists your slots (ROOT:
-everyone's) with search (id / resource / endpoint), filters
+everyone's) with search (id / resource / connection URL), filters
 (category / status / owner / caller app / caller run), a live TTL countdown
 per row, and pagination. Per-row actions, left to right:
 
@@ -39,8 +39,10 @@ per row, and pagination. Per-row actions, left to right:
 - **provision** — apply a seed to an `ALLOCATED` slot (shown only in that
   state);
 - **snapshot** — capture the slot into a snapshot (not offered for `FAILED`);
-- **credentials** — the credentials dialog: endpoint, username and password,
-  each individually copyable, the password masked until you reveal it;
+- **credentials** — the credentials dialog: connection URLs (plain keys —
+  credential-carrying `Auth` keys are never shown by default), username and
+  password, each individually copyable, the password masked until you reveal
+  it;
 - **history** — the slot's event trail;
 - **connectivity test** — runs the slot's health check and reports the result
   (connected, or the failure detail);

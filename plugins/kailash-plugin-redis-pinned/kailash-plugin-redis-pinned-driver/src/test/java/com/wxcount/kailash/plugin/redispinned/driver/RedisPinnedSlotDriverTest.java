@@ -11,6 +11,7 @@ import ch.qos.logback.core.read.ListAppender;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.SystemException;
+import com.wxcount.kailash.plugin.redispinned.RedisPinnedConnection;
 import com.wxcount.kailash.plugin.redispinned.RedisPinnedSeedPayload;
 import com.wxcount.kailash.plugin.redispinned.RedisPinnedSeedSpec;
 import com.wxcount.kailash.redis.common.CamelliaAdminBackendException;
@@ -234,9 +235,12 @@ class RedisPinnedSlotDriverTest {
     assertThat(out.credentials().username()).isEqualTo("slot-s-acq-1");
     assertThat(out.credentials().password()).isEqualTo(UT_ACL_GEN_PASS);
     assertThat(out.resourceName()).isEqualTo("3");
-    assertThat(out.endpoint()).isNull();
-    assertThat(out.managementUrl()).isNull();
-    assertThat(out.channelPrefix()).isNull();
+    assertThat(out.connection()).isInstanceOf(RedisPinnedConnection.class);
+    RedisPinnedConnection connection = (RedisPinnedConnection) out.connection();
+    assertThat(connection.scheme()).isEqualTo("redis");
+    assertThat(connection.host()).isEqualTo("127.0.0.1");
+    assertThat(connection.port()).isEqualTo(1);
+    assertThat(connection.db()).isEqualTo(3);
 
     ArgumentCaptor<String[]> helperRules = ArgumentCaptor.forClass(String[].class);
     ArgumentCaptor<String[]> slotRules = ArgumentCaptor.forClass(String[].class);
@@ -349,6 +353,23 @@ class RedisPinnedSlotDriverTest {
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("precreateResource");
     verify(jedis, never()).select(anyInt());
+  }
+
+  @Test
+  void registeredAddress_malformedEndpoint_throwsBadRequest() {
+    InstanceHandle badScheme = handleWith("ftp://127.0.0.1:1", fullAttributes());
+    assertThatThrownBy(() -> RedisPinnedSlotDriver.registeredAddress(badScheme))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("invalid redis-pinned instance endpoint")
+        .extracting("errorCode")
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
+
+    InstanceHandle missingPort = handleWith("redis://127.0.0.1", fullAttributes());
+    assertThatThrownBy(() -> RedisPinnedSlotDriver.registeredAddress(missingPort))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("registered form is redis://<host>:<port>")
+        .extracting("errorCode")
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
   }
 
   @Test
@@ -757,7 +778,7 @@ class RedisPinnedSlotDriverTest {
             "s-prov-fail",
             "3",
             new SlotCredentials("slot-s-prov-fail", "pw", null),
-            "redis://127.0.0.1:1",
+            new RedisPinnedConnection("redis", "127.0.0.1", 1, 3),
             instanceHandle);
 
     assertThatThrownBy(() -> driver.provision(unreachable, payload))
@@ -949,9 +970,8 @@ class RedisPinnedSlotDriverTest {
             "3",
             null,
             null,
+            null,
             SlotStatus.PROVISIONED,
-            null,
-            null,
             null,
             null,
             null,
@@ -985,15 +1005,14 @@ class RedisPinnedSlotDriverTest {
             "s-noinst",
             "redis-pinned",
             "3",
-            PROXY_ENDPOINT,
+            new RedisPinnedConnection("redis", "127.0.0.1", 1, 3),
+            null,
             new SlotCredentials("slot-s-noinst", "pw", null),
             SlotStatus.PROVISIONED,
             null,
             null,
             null,
             null,
-            null,
-            false,
             null);
     assertThatThrownBy(() -> driver.probeStats(noInstance))
         .isInstanceOf(InternalErrorException.class)
@@ -1264,11 +1283,10 @@ class RedisPinnedSlotDriverTest {
             "s-corrupt",
             "redis-pinned",
             "redis-pinned-db-not-a-number",
-            PROXY_ENDPOINT,
+            new RedisPinnedConnection("redis", "127.0.0.1", 1, null),
+            null,
             new SlotCredentials("slot-s-corrupt", "pw", null),
             SlotStatus.PROVISIONED,
-            null,
-            null,
             null,
             null,
             null,
@@ -1327,11 +1345,10 @@ class RedisPinnedSlotDriverTest {
             "s-corrupt",
             "redis-pinned",
             "redis-pinned-db-not-a-number",
-            PROXY_ENDPOINT,
+            new RedisPinnedConnection("redis", "127.0.0.1", 1, null),
+            null,
             new SlotCredentials("slot-s-corrupt", "pw", null),
             SlotStatus.PROVISIONED,
-            null,
-            null,
             null,
             null,
             null,
@@ -1454,9 +1471,8 @@ class RedisPinnedSlotDriverTest {
             null,
             null,
             null,
+            null,
             SlotStatus.PROVISIONED,
-            null,
-            null,
             null,
             null,
             null,
@@ -1491,7 +1507,7 @@ class RedisPinnedSlotDriverTest {
         slotId,
         resourceName,
         new SlotCredentials("slot-" + slotId, "pw", null),
-        PROXY_ENDPOINT,
+        new RedisPinnedConnection("redis", "127.0.0.1", 1, Integer.parseInt(resourceName)),
         instanceHandle);
   }
 
@@ -1500,11 +1516,11 @@ class RedisPinnedSlotDriverTest {
         slotId,
         "redis-pinned",
         resourceName,
-        PROXY_ENDPOINT,
+        new RedisPinnedConnection(
+            "redis", "127.0.0.1", 1, resourceName == null ? null : Integer.parseInt(resourceName)),
+        null,
         new SlotCredentials("slot-" + slotId, "pw", null),
         SlotStatus.PROVISIONED,
-        null,
-        null,
         null,
         null,
         null,
@@ -1562,11 +1578,10 @@ class RedisPinnedSlotDriverTest {
               "s-del-fail",
               "redis-pinned",
               "3",
-              "redis://127.0.0.1:" + stub.port(),
+              new RedisPinnedConnection("redis", "127.0.0.1", stub.port(), 3),
+              null,
               new SlotCredentials("slot-s-del-fail", "pw", null),
               SlotStatus.PROVISIONED,
-              null,
-              null,
               null,
               null,
               null,

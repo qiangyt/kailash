@@ -17,6 +17,7 @@ import com.wxcount.kailash.cdprelay.remote.RemoteErrors;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedRequest;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
@@ -529,7 +530,7 @@ public class AgentOperationExecutor {
             operation.slotId(),
             textOrThrow(payload, "resourceName", operation),
             slotCredentialsOf(payload),
-            textOrNull(payload.get("endpoint")),
+            connectionOf(operation, payload),
             instance);
     log.info(
         "[kailash-agent] kernel provision slotId={}, category={}, resource={}, identity=slot",
@@ -586,7 +587,7 @@ public class AgentOperationExecutor {
               operation.slotId(),
               shellRequest.resourceName(),
               slotCredentialsOf(payload),
-              textOrNull(payload.get("endpoint")),
+              connectionOf(operation, payload),
               instance),
           snapshotRef);
       return;
@@ -623,14 +624,13 @@ public class AgentOperationExecutor {
         category,
         textOrNull(payload.get("resourceName")),
         null,
+        null,
         slotCredentialsOf(payload),
         SlotStatus.valueOf(textOrThrow(payload, "status", operation)),
         null,
         null,
         null,
         null,
-        null,
-        false,
         descriptor);
   }
 
@@ -680,9 +680,24 @@ public class AgentOperationExecutor {
 
   private static SeedRequest inlineSeedRequest(
       AgentMessages.OperationView operation, AcquireResult out, InstanceHandle instance) {
-    String endpoint = out.endpoint() != null ? out.endpoint() : instance.endpoint();
     return new SeedRequest(
-        operation.slotId(), out.resourceName(), out.credentials(), endpoint, instance);
+        operation.slotId(), out.resourceName(), out.credentials(), out.connection(), instance);
+  }
+
+  private ResourceConnection connectionOf(AgentMessages.OperationView operation, JsonNode payload) {
+    JsonNode node = payload.get("connection");
+    if (node == null || node.isNull()) {
+      throw new BadRequestException(
+          KailashErrorCode.INVALID_ARGUMENT,
+          "operation "
+              + operation.op()
+              + " for slot "
+              + operation.slotId()
+              + " cannot be executed: the instruction payload carries no connection"
+              + " - the control plane must include the persisted slot connection for"
+              + " seed-side operations (older control plane version?)");
+    }
+    return mapper.treeToValue(node, ResourceConnection.class);
   }
 
   private SpecModule specModuleOf(String category) {

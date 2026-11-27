@@ -6,6 +6,7 @@ import json
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
+from kailash_client.generated.models.resource_connection import ResourceConnection
 from kailash_client.generated.models.slot_credentials import SlotCredentials
 from typing import Optional, Set
 from typing_extensions import Self
@@ -16,12 +17,10 @@ class SlotView(BaseModel):
     caller_app: Optional[StrictStr] = Field(default=None, alias="callerApp")
     caller_run: Optional[StrictStr] = Field(default=None, alias="callerRun")
     category: Optional[StrictStr] = None
-    channel_prefix: Optional[StrictStr] = Field(default=None, alias="channelPrefix")
+    connection: Optional[ResourceConnection] = None
     created_at: Optional[datetime] = Field(default=None, alias="createdAt")
     credentials: Optional[SlotCredentials] = None
-    endpoint: Optional[StrictStr] = None
     expires_at: Optional[datetime] = Field(default=None, alias="expiresAt")
-    management_url: Optional[StrictStr] = Field(default=None, alias="managementUrl")
     owner_nick_name: Optional[StrictStr] = Field(default=None, alias="ownerNickName")
     owner_username: Optional[StrictStr] = Field(default=None, alias="ownerUsername")
     provider: Optional[StrictBool] = None
@@ -30,7 +29,8 @@ class SlotView(BaseModel):
     slot_id: Optional[StrictStr] = Field(default=None, alias="slotId")
     status: Optional[StrictStr] = None
     tenant_id: Optional[StrictStr] = Field(default=None, alias="tenantId")
-    __properties: ClassVar[List[str]] = ["callerApp", "callerRun", "category", "channelPrefix", "createdAt", "credentials", "endpoint", "expiresAt", "managementUrl", "ownerNickName", "ownerUsername", "provider", "resourceName", "site", "slotId", "status", "tenantId"]
+    urls: Optional[Dict[str, StrictStr]] = None
+    __properties: ClassVar[List[str]] = ["callerApp", "callerRun", "category", "connection", "createdAt", "credentials", "expiresAt", "ownerNickName", "ownerUsername", "provider", "resourceName", "site", "slotId", "status", "tenantId", "urls"]
 
     @field_validator('status')
     def status_validate_enum(cls, value):
@@ -73,6 +73,9 @@ class SlotView(BaseModel):
             exclude_none=True,
         )
 
+        if self.connection:
+            _dict['connection'] = self.connection.to_dict()
+
         if self.credentials:
             _dict['credentials'] = self.credentials.to_dict()
         return _dict
@@ -90,12 +93,10 @@ class SlotView(BaseModel):
             "callerApp": obj.get("callerApp"),
             "callerRun": obj.get("callerRun"),
             "category": obj.get("category"),
-            "channelPrefix": obj.get("channelPrefix"),
+            "connection": ResourceConnection.from_dict(obj["connection"]) if obj.get("connection") is not None else None,
             "createdAt": obj.get("createdAt"),
             "credentials": SlotCredentials.from_dict(obj["credentials"]) if obj.get("credentials") is not None else None,
-            "endpoint": obj.get("endpoint"),
             "expiresAt": obj.get("expiresAt"),
-            "managementUrl": obj.get("managementUrl"),
             "ownerNickName": obj.get("ownerNickName"),
             "ownerUsername": obj.get("ownerUsername"),
             "provider": obj.get("provider"),
@@ -103,6 +104,7 @@ class SlotView(BaseModel):
             "site": obj.get("site"),
             "slotId": obj.get("slotId"),
             "status": obj.get("status"),
-            "tenantId": obj.get("tenantId")
+            "tenantId": obj.get("tenantId"),
+            "urls": obj.get("urls")
         })
         return _obj

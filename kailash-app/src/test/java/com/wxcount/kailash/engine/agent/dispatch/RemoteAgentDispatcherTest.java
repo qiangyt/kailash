@@ -7,6 +7,7 @@ package com.wxcount.kailash.engine.agent.dispatch;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
+import com.wxcount.kailash.plugin.pg.PgConnection;
 import com.wxcount.kailash.plugin.pg.PgSlotSpec;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
@@ -74,7 +75,7 @@ class RemoteAgentDispatcherTest {
         "slot-1",
         "kg-abcd1234-0",
         new SlotCredentials("kg_abcd1234", "secret-pw", null),
-        "10.0.0.1:5432",
+        new PgConnection("postgresql", "10.0.0.1", 5432, null, null, null),
         handle());
   }
 
@@ -83,12 +84,14 @@ class RemoteAgentDispatcherTest {
         "slot-1",
         "postgresql",
         "kg-abcd1234-0",
-        "10.0.0.1:5432",
+        null,
+        null,
         new SlotCredentials("kg_abcd1234", "secret-pw", null),
         SlotStatus.ALLOCATED,
-        null,
-        null,
         Instant.parse("2026-12-01T00:00:00Z"),
+        null,
+        null,
+        null,
         new InstanceDescriptor(
             "pg-1",
             "postgresql",
@@ -192,7 +195,9 @@ class RemoteAgentDispatcherTest {
     JsonNode payload = capturedPayload();
     assertThat(payload.path("slotUsername").asString()).isEqualTo("kg_abcd1234");
     assertThat(payload.path("slotPassword").asString()).isEqualTo("secret-pw");
-    assertThat(payload.path("endpoint").asString()).isEqualTo("10.0.0.1:5432");
+    assertThat(payload.path("connection").path("category").asString()).isEqualTo("postgresql");
+    assertThat(payload.path("connection").path("host").asString()).isEqualTo("10.0.0.1");
+    assertThat(payload.path("connection").path("port").asInt()).isEqualTo(5432);
     assertThat(payload.path("seed").path("statements"))
         .isEqualTo(mapper.valueToTree(List.of("INSERT 1", "INSERT 2")));
   }
@@ -234,7 +239,9 @@ class RemoteAgentDispatcherTest {
     assertThat(seedStep.path("snapshotRef").asString()).isEqualTo("snap-1");
     assertThat(seedStep.path("step").asString()).isEqualTo("seed");
     assertThat(seedStep.path("slotPassword").asString()).isEqualTo("secret-pw");
-    assertThat(seedStep.path("endpoint").asString()).isEqualTo("10.0.0.1:5432");
+    assertThat(seedStep.path("connection").path("category").asString()).isEqualTo("postgresql");
+    assertThat(seedStep.path("connection").path("host").asString()).isEqualTo("10.0.0.1");
+    assertThat(seedStep.path("connection").path("port").asInt()).isEqualTo(5432);
   }
 
   @Test

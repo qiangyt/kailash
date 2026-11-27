@@ -9,18 +9,14 @@ pub struct SlotView {
     pub caller_run: Option<String>,
     #[serde(rename = "category", skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
-    #[serde(rename = "channelPrefix", skip_serializing_if = "Option::is_none")]
-    pub channel_prefix: Option<String>,
+    #[serde(rename = "connection", skip_serializing_if = "Option::is_none")]
+    pub connection: Option<Box<models::ResourceConnection>>,
     #[serde(rename = "createdAt", skip_serializing_if = "Option::is_none")]
     pub created_at: Option<chrono::DateTime<chrono::FixedOffset>>,
     #[serde(rename = "credentials", skip_serializing_if = "Option::is_none")]
     pub credentials: Option<Box<models::SlotCredentials>>,
-    #[serde(rename = "endpoint", skip_serializing_if = "Option::is_none")]
-    pub endpoint: Option<String>,
     #[serde(rename = "expiresAt", skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<chrono::DateTime<chrono::FixedOffset>>,
-    #[serde(rename = "managementUrl", skip_serializing_if = "Option::is_none")]
-    pub management_url: Option<String>,
     #[serde(rename = "ownerNickName", skip_serializing_if = "Option::is_none")]
     pub owner_nick_name: Option<String>,
     #[serde(rename = "ownerUsername", skip_serializing_if = "Option::is_none")]
@@ -37,6 +33,8 @@ pub struct SlotView {
     pub status: Option<Status>,
     #[serde(rename = "tenantId", skip_serializing_if = "Option::is_none")]
     pub tenant_id: Option<String>,
+    #[serde(rename = "urls", skip_serializing_if = "Option::is_none")]
+    pub urls: Option<std::collections::HashMap<String, String>>,
 }
 
 impl SlotView {
@@ -45,12 +43,10 @@ impl SlotView {
             caller_app: None,
             caller_run: None,
             category: None,
-            channel_prefix: None,
+            connection: None,
             created_at: None,
             credentials: None,
-            endpoint: None,
             expires_at: None,
-            management_url: None,
             owner_nick_name: None,
             owner_username: None,
             provider: None,
@@ -59,6 +55,7 @@ impl SlotView {
             slot_id: None,
             status: None,
             tenant_id: None,
+            urls: None,
         }
     }
 }

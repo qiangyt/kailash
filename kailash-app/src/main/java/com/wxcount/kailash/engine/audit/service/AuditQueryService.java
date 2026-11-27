@@ -22,12 +22,14 @@ import com.wxcount.kailash.sdk.dto.audit.Granularity;
 import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import jakarta.persistence.criteria.Predicate;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
@@ -297,6 +299,47 @@ public class AuditQueryService {
   public boolean acquiredBy(String slotId, String operator) {
     return repository.existsBySlotIdAndEventTypeAndOperatorAndOutcome(
         slotId, AuditEventType.ACQUIRE.name(), operator, AuditEventRecord.OUTCOME_SUCCESS);
+  }
+
+  public Optional<SweeperReclaim> sweeperReclaimOf(String slotId) {
+    return repository
+        .findFirstBySlotIdAndEventTypeAndTriggerSourceAndOutcomeOrderByOccurredAtDesc(
+            slotId,
+            AuditEventType.RELEASE.name(),
+            TriggerSource.SWEEPER.name(),
+            AuditEventRecord.OUTCOME_SUCCESS)
+        .map(AuditQueryService::toSweeperReclaim);
+  }
+
+  public record SweeperReclaim(Instant occurredAt, Instant expiresAt) {}
+
+  private static SweeperReclaim toSweeperReclaim(AuditEventEntity entity) {
+    return new SweeperReclaim(entity.getOccurredAt(), parseReclaimExpiresAt(entity));
+  }
+
+  private static Instant parseReclaimExpiresAt(AuditEventEntity entity) {
+    String detailJson = entity.getDetailJson();
+    if (detailJson == null) {
+      return null;
+    }
+    try {
+      JsonNode node = KailashMetaJson.mapper().readTree(detailJson).get("expiresAt");
+      if (node == null || node.isNull()) {
+        return null;
+      }
+      String expiresAtText = node.asText();
+      if (expiresAtText.isBlank()) {
+        return null;
+      }
+      return Instant.parse(expiresAtText);
+    } catch (JacksonException | DateTimeParseException e) {
+      log.warn(
+          "[audit-query] reclaim detail expiresAt unparsable, slotId={}, raw={}",
+          entity.getSlotId(),
+          detailJson,
+          e);
+      return null;
+    }
   }
 
   public long purge(Instant before) {

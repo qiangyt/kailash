@@ -34,16 +34,17 @@ client 版本跟随 kailash 发版版本——用与你服务器一致的那个�
 
 ## 最小例子 { #minimal-example }
 
-acquire 一个 `redis` slot、打印 endpoint、在 `finally` 里以 `forceDrop=true` release（这种形态会把底层资源一起清掉）：
+acquire 一个 `redis` slot、打印连接 URL、在 `finally` 里 release（这种形态会把底层资源一起清掉）：
 
 ```java
 import com.wxcount.common.rest.ApiClient;
+import com.wxcount.kailash.client.KailashApiClient;
 import com.wxcount.kailash.client.api.SlotControllerApi;
 import com.wxcount.kailash.plugin.redis.RedisSlotSpec;
 import com.wxcount.kailash.sdk.dto.AcquireRequest;
 import com.wxcount.kailash.sdk.dto.Slot;
 
-ApiClient apiClient = ApiClient.builder()
+ApiClient apiClient = KailashApiClient.builder()
     .baseUrl("http://<your-host>:18080")
     .basicAuth("<user>", "<password>")
     .build();
@@ -56,13 +57,15 @@ spec.setTimeoutSeconds(600);
 
 Slot slot = slots.acquire(new AcquireRequest(spec));
 try {
-    System.out.println(slot.slotId() + " -> " + slot.endpoint());
+    System.out.println(slot.slotId() + " -> " + slot.urls().get("redis"));
 } finally {
-    slots.release(slot.slotId(), true);
+    slots.release(slot.slotId());
 }
 ```
 
 具体 spec 类是普通 DTO：构造器收 category 专属字段，基类字段用上面的 setter——比如 `PgSlotSpec` 的 `schemaSuffix` 走构造器。各 category 的 spec 形态见 [Categories 章](../categories/redis.zh.md)。
+
+`KailashApiClient.builder()` 是默认入口：它预挂了注册 `Slot.connection` 多态子类的 serializer（各 category 的 connection 类住在对应插件 sdk 里）。裸 `ApiClient.builder()`——wxcount-common 的通用传输层——不知道这些子类，遇到携带 `connection` 的 payload 就抛 `InvalidTypeIdException`，所以别那样构造 client。classpath 上一个插件 sdk 都没有时，挂上的 serializer 平滑退化：`connection` 读回来是 `null`（connection 重塑前的旧形态），不抛。
 
 ## 生成的 api 与测试设施 { #generated-apis-and-the-test-fixtures }
 
@@ -85,8 +88,8 @@ static KailashSlotExtension kailash =
 
 所有 `/api/*` 端点都要认证（Basic 或 Bearer）：
 
-- `ApiClient.builder().basicAuth(username, password)` 每请求带 HTTP Basic。
-- `new AuthControllerApi(apiClient).login(new LoginRequest(username, password))` 换 Bearer token（服务端 TTL 12h）——用 `ApiClient.builder().bearerToken(token)` 应用；`logout()` 吊销。
+- `KailashApiClient.builder().basicAuth(username, password)` 每请求带 HTTP Basic。
+- `new AuthControllerApi(apiClient).login(new LoginRequest(username, password))` 换 Bearer token（服务端 TTL 12h）——用 `KailashApiClient.builder().bearerToken(token)` 应用；`logout()` 吊销。
 
 完整模型——ROOT/USER/AGENT 三级角色、slot ownership、external 认证模式——见[认证与归属](../concepts/auth-ownership.zh.md)。
 
@@ -94,4 +97,4 @@ static KailashSlotExtension kailash =
 
 4xx/5xx 响应被映射成异常类型（`UnauthorizedException`、`ForbiddenException` 等），携带 `RemoteErrorCode`（code、messageKey、httpStatus）：catch `BaseException` 后读 `getErrorCode().messageKey()` 做分支或 i18n——与其他 client 归一出的 `status` / `message` / `messageKey` 三个字段相同。
 
-client 不托管超时与重试；在传输层上设：`ApiClient.builder().timeout(...)`。
+client 不托管超时与重试；在传输层上设：`KailashApiClient.builder().timeout(...)`。

@@ -22,8 +22,7 @@ published.
 
 ## Minimal example
 
-Acquire a `redis` slot, print its endpoint, release in `finally` with
-`force_drop=True` (the form that also deprovisions the underlying resource):
+Acquire a `redis` slot, print its connection URL, release in `finally` (the form that also deprovisions the underlying resource):
 
 ```python
 from kailash_client import AcquireRequest, KailashClient, RedisSlotSpec, Slot, SlotSpec
@@ -38,9 +37,9 @@ slot: Slot = client.slots.acquire(
     )
 )
 try:
-    print(slot.slot_id, slot.endpoint)
+    print(slot.slot_id, slot.urls["redis"])
 finally:
-    client.slots.release(slot.slot_id, force_drop=True)
+    client.slots.release(slot.slot_id)
 ```
 
 `SlotSpec(...)` wraps one concrete spec (a polymorphic oneOf); every category

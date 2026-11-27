@@ -14,6 +14,7 @@ import com.wxcount.common.misc.NanoIdGenerator;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
+import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
@@ -44,7 +45,6 @@ import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.VersionMatcher;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
@@ -60,6 +60,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -80,6 +81,8 @@ public class SlotService {
   private static final Set<SlotStatus> RECONCILE_FAILED_ELIGIBLE =
       EnumSet.of(SlotStatus.ALLOCATED, SlotStatus.PROVISIONED);
 
+  private static final Pattern SLOT_ID_PATTERN = Pattern.compile("^slot-[A-Za-z0-9_-]{21}$");
+
   private final SlotRepository slotRepository;
   private final SnapshotRepository snapshotRepository;
   private final ObjectProvider<SnapshotStore> snapshotStoreProvider;
@@ -94,6 +97,7 @@ public class SlotService {
   private final AgentOperationService agentOperationService;
   private final InstanceRepository instanceRepository;
   private final AffinityService affinityService;
+  private final AuditQueryService auditQueryService;
   private final SlotDriverResolver driverResolver;
 
   @SuppressWarnings("PMD.ExcessiveParameterList")
@@ -112,6 +116,7 @@ public class SlotService {
       ObjectProvider<RelayLifecycle> relayLifecycleProvider,
       SnapshotQuotaGuard snapshotQuotaGuard,
       AffinityService affinityService,
+      AuditQueryService auditQueryService,
       SlotDriverResolver driverResolver) {
     this.specModules = specModules;
     this.slotRepository = slotRepository;
@@ -126,9 +131,10 @@ public class SlotService {
     this.relayLifecycleProvider = relayLifecycleProvider;
     this.snapshotQuotaGuard = snapshotQuotaGuard;
     this.affinityService = affinityService;
+    this.auditQueryService = auditQueryService;
     this.instanceRepository = instanceRepository;
     this.driverResolver = driverResolver;
-    this.assembler = new SlotRequestAssembler(specModules, instanceRepository, instanceService);
+    this.assembler = new SlotRequestAssembler(specModules, instanceRepository);
   }
 
   private void checkEnabled(String category) {
@@ -152,7 +158,7 @@ public class SlotService {
     SlotSpec spec = request.spec();
     if (spec == null) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT, "acquire request must contain spec");
+          SlotErrorCode.SPEC_FIELD_INVALID, "acquire request must contain spec");
     }
 
     String category = spec.category();
@@ -176,7 +182,7 @@ public class SlotService {
         && instanceAdmin != null
         && requested.username().equals(instanceAdmin.username())) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "requestedCredentials.username is reserved (instance admin account)");
     }
     SlotEntity slot = assembleSlot(spec, placed, owner, identity);
@@ -228,8 +234,7 @@ public class SlotService {
     slot.setCredentials(out.credentials());
     slot.setResourceName(out.resourceName());
 
-    slot.setChannelPrefix(out.channelPrefix());
-    assembler.applyEndpoints(slot, out);
+    assembler.applyConnection(slot, out);
 
     if (snapshotRef == null && payload != null && !driver.performsInlineSeedProvision()) {
       log.info(
@@ -253,8 +258,7 @@ public class SlotService {
     slot.setCredentials(out.credentials());
     slot.setResourceName(out.resourceName());
 
-    slot.setChannelPrefix(out.channelPrefix());
-    assembler.applyEndpoints(slot, out);
+    assembler.applyConnection(slot, out);
     slot.setStatus(seeded ? SlotStatus.PROVISIONED : SlotStatus.ALLOCATED);
     slot.setPrevStatus(null);
     slot.setStateChangedAt(Instant.now());
@@ -309,7 +313,7 @@ public class SlotService {
     if (timeoutSeconds != null
         && (timeoutSeconds < 1 || timeoutSeconds > timeoutProperties.getMaxTimeout().toSeconds())) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "timeoutSeconds must be in [1, "
               + timeoutProperties.getMaxTimeout().toSeconds()
               + "], got: "
@@ -333,12 +337,12 @@ public class SlotService {
     if (supported.isEmpty()) {
       if (spec.version() != null) {
         throw new BadRequestException(
-            KailashErrorCode.INVALID_ARGUMENT,
+            SlotErrorCode.SPEC_FIELD_INVALID,
             "category " + category + " does not support version selection");
       }
     } else if (!VersionMatcher.matches(supported, spec.version())) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "category "
               + category
               + " supported versions: "
@@ -416,7 +420,7 @@ public class SlotService {
     SeedSpec seed = request == null ? null : request.spec();
     if (seed != null && !seed.category().equals(slot.getCategory())) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "provision seed category ["
               + seed.category()
               + "] does not match slot category ["
@@ -572,26 +576,15 @@ public class SlotService {
                 triggerSource,
                 startMillis)
             .failureReason(cause.toString())
-            .detailJson(releaseDetailJson(slot, true))
+            .detailJson(releaseDetailJson(slot))
             .build());
   }
 
   public void finalizeRelease(String slotId, TriggerSource triggerSource, long startMillis) {
     SlotEntity slot = requireStatus(slotId, SlotStatus.RELEASING, "finalize");
     deleteSlotRow(slot);
-    recordReleaseSuccess(slot, triggerSource, startMillis, true);
-    log.info("[slot-service] return slotId={}, forceDrop={}", slotId, true);
-  }
-
-  public void dropFalseRelease(SlotEntity slot, TriggerSource triggerSource, long startMillis) {
-    String slotId = slot.getSlotId();
-    checkEnabled(slot.getCategory());
-    logIfFailedRelease(slot);
-    requireStable(slotId, slot.getStatus());
-    closeRelayBridge(slotId, triggerSource);
-    deleteSlotRow(slot);
-    recordReleaseSuccess(slot, triggerSource, startMillis, false);
-    log.info("[slot-service] return slotId={}, forceDrop={}", slotId, false);
+    recordReleaseSuccess(slot, triggerSource, startMillis);
+    log.info("[slot-service] return slotId={}", slotId);
   }
 
   private void deleteSlotRow(SlotEntity slot) {
@@ -634,7 +627,7 @@ public class SlotService {
   }
 
   private void recordReleaseSuccess(
-      SlotEntity slot, TriggerSource triggerSource, long startMillis, boolean forceDrop) {
+      SlotEntity slot, TriggerSource triggerSource, long startMillis) {
     auditService.record(
         auditRecord(
                 AuditEventType.RELEASE,
@@ -643,7 +636,7 @@ public class SlotService {
                 triggerSource,
                 startMillis)
             .slotLifetimeMs(Duration.between(slot.getCreatedAt(), Instant.now()).toMillis())
-            .detailJson(releaseDetailJson(slot, forceDrop))
+            .detailJson(releaseDetailJson(slot))
             .build());
   }
 
@@ -888,7 +881,7 @@ public class SlotService {
 
   public ProbeResult.HealthProbe probeHealth(SlotEntity slot) {
     checkEnabled(slot.getCategory());
-    return driverResolver.resolve(slot).probeHealth(toSlot(slot));
+    return driverResolver.resolve(slot).probeHealth(assembler.toSlotForProbe(slot));
   }
 
   public ProbeResult.LogsProbe probeLogs(SlotEntity slot, int page, int size, String query) {
@@ -900,7 +893,7 @@ public class SlotService {
 
   public ProbeResult.StatsProbe probeStats(SlotEntity slot) {
     checkEnabled(slot.getCategory());
-    return driverResolver.resolve(slot).probeStats(toSlot(slot));
+    return driverResolver.resolve(slot).probeStats(assembler.toSlotForProbe(slot));
   }
 
   public Optional<SlotEntity> findSlot(String slotId) {
@@ -917,22 +910,51 @@ public class SlotService {
         .collect(Collectors.toSet());
   }
 
+  public NotFoundException slotNotFound(String slotId) {
+    if (slotId == null || !SLOT_ID_PATTERN.matcher(slotId).matches()) {
+      return new NotFoundException(SlotErrorCode.SLOT_NOT_FOUND, "slot not found: " + slotId);
+    }
+    Optional<AuditQueryService.SweeperReclaim> reclaim = auditQueryService.sweeperReclaimOf(slotId);
+    if (reclaim.isEmpty()) {
+      return new NotFoundException(SlotErrorCode.SLOT_NOT_FOUND, "slot not found: " + slotId);
+    }
+    AuditQueryService.SweeperReclaim sweeperReclaim = reclaim.get();
+    boolean expiredAtReclaim =
+        sweeperReclaim.expiresAt() != null
+            && !sweeperReclaim.expiresAt().isAfter(sweeperReclaim.occurredAt());
+    if (expiredAtReclaim) {
+      return new NotFoundException(
+          SlotErrorCode.SLOT_NOT_FOUND,
+          "slot not found: "
+              + slotId
+              + "; slot expired (TTL) and was reclaimed by the sweeper at "
+              + sweeperReclaim.occurredAt()
+              + "; acquire a new slot (TTL is set by acquire timeoutSeconds)");
+    }
+    return new NotFoundException(
+        SlotErrorCode.SLOT_NOT_FOUND,
+        "slot not found: "
+            + slotId
+            + "; a release was in flight and the sweeper completed the reclaim at "
+            + sweeperReclaim.occurredAt()
+            + "; acquire a new slot if still needed");
+  }
+
   public SlotEntity findSlotOrThrow(String slotId) {
-    return slotRepository
-        .findById(slotId)
-        .orElseThrow(() -> new NotFoundException(SlotErrorCode.SLOT_NOT_FOUND));
+    return slotRepository.findById(slotId).orElseThrow(() -> slotNotFound(slotId));
   }
 
   public SnapshotEntity findSnapshotOrThrow(String snapshotId) {
     return snapshotRepository
         .findById(snapshotId)
-        .orElseThrow(() -> new NotFoundException(SlotErrorCode.SNAPSHOT_NOT_FOUND));
+        .orElseThrow(
+            () ->
+                new NotFoundException(
+                    SlotErrorCode.SNAPSHOT_NOT_FOUND, "snapshot not found: " + snapshotId));
   }
 
   public SlotEntity lockSlotOrThrow(String slotId) {
-    return slotRepository
-        .findBySlotIdForUpdate(slotId)
-        .orElseThrow(() -> new NotFoundException(SlotErrorCode.SLOT_NOT_FOUND));
+    return slotRepository.findBySlotIdForUpdate(slotId).orElseThrow(() -> slotNotFound(slotId));
   }
 
   public static Set<SlotStatus> transitionalStates() {
@@ -946,13 +968,7 @@ public class SlotService {
   }
 
   public void requireClaimable(String slotId, SlotStatus expected) {
-    SlotEntity slot =
-        slotRepository
-            .findById(slotId)
-            .orElseThrow(
-                () ->
-                    new NotFoundException(
-                        SlotErrorCode.SLOT_NOT_FOUND, "slot not found: " + slotId));
+    SlotEntity slot = slotRepository.findById(slotId).orElseThrow(() -> slotNotFound(slotId));
     requireStable(slotId, slot.getStatus());
     throw new ConflictException(
         SlotErrorCode.SLOT_STATE_CONFLICT,
@@ -1057,9 +1073,8 @@ public class SlotService {
   }
 
   @SuppressWarnings("PMD.UseConcurrentHashMap")
-  private String releaseDetailJson(SlotEntity slot, boolean forceDrop) {
+  private String releaseDetailJson(SlotEntity slot) {
     Map<String, Object> detail = new LinkedHashMap<>();
-    detail.put("forceDrop", forceDrop);
     detail.put("expiresAt", slot.getExpiresAt() == null ? null : slot.getExpiresAt().toString());
     return KailashMetaJson.mapper().writeValueAsString(detail);
   }

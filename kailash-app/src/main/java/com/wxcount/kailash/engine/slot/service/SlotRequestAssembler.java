@@ -7,35 +7,32 @@ package com.wxcount.kailash.engine.slot.service;
 import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
-import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.InstanceEntity;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
 import com.wxcount.kailash.engine.slot.repository.SlotEntity;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedRequest;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
+import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
+import java.util.Map;
 
 final class SlotRequestAssembler {
 
   private final SpecModuleRegistry specModules;
   private final InstanceRepository instanceRepository;
-  private final InstanceService instanceService;
 
-  SlotRequestAssembler(
-      SpecModuleRegistry specModules,
-      InstanceRepository instanceRepository,
-      InstanceService instanceService) {
+  SlotRequestAssembler(SpecModuleRegistry specModules, InstanceRepository instanceRepository) {
     this.specModules = specModules;
     this.instanceRepository = instanceRepository;
-    this.instanceService = instanceService;
   }
 
   ShellRequest shellRequestOf(SlotEntity slot) {
@@ -53,13 +50,13 @@ final class SlotRequestAssembler {
         slot.getSlotId(),
         slot.getResourceName(),
         slot.getCredentials(),
-        slot.getEndpoint(),
+        slot.getConnection(),
         routingHandleOf(slot));
   }
 
   SeedRequest seedRequestOf(SlotEntity slot, AcquireResult out, InstanceHandle instance) {
     return new SeedRequest(
-        slot.getSlotId(), out.resourceName(), out.credentials(), slot.getEndpoint(), instance);
+        slot.getSlotId(), out.resourceName(), out.credentials(), slot.getConnection(), instance);
   }
 
   SeedPayload payloadOf(SlotSpec spec) {
@@ -70,17 +67,22 @@ final class SlotRequestAssembler {
     return specModuleOf(slot.getCategory()).toSeedPayload(slot.getSpec(), requestSeed);
   }
 
-  void applyEndpoints(SlotEntity slot, AcquireResult out) {
-    InstanceDescriptor bound = boundOf(slot);
-    slot.setEndpoint(
-        out.endpoint() != null ? out.endpoint() : bound != null ? bound.endpoint() : null);
-    slot.setManagementUrl(
-        out.managementUrl() != null
-            ? out.managementUrl()
-            : bound != null ? bound.managementUrl() : null);
+  void applyConnection(SlotEntity slot, AcquireResult out) {
+    slot.setConnection(out.connection());
   }
 
   Slot toSlot(SlotEntity entity) {
+    ResourceConnection connection = requireConnection(entity);
+    return assemble(
+        entity, connection, urlsOf(entity.getCategory(), connection, entity.getCredentials()));
+  }
+
+  Slot toSlotForProbe(SlotEntity entity) {
+    return assemble(entity, entity.getConnection(), Map.of());
+  }
+
+  private Slot assemble(
+      SlotEntity entity, ResourceConnection connection, Map<String, String> urls) {
     InstanceDescriptor instance =
         entity.getInstanceName() == null
             ? null
@@ -92,11 +94,10 @@ final class SlotRequestAssembler {
         entity.getSlotId(),
         entity.getCategory(),
         entity.getResourceName(),
-        entity.getEndpoint(),
+        connection,
+        urls,
         entity.getCredentials(),
         entity.getStatus(),
-        entity.getManagementUrl(),
-        entity.getChannelPrefix(),
         entity.getExpiresAt(),
         entity.getTenantId(),
         entity.getSite(),
@@ -104,22 +105,22 @@ final class SlotRequestAssembler {
         instance);
   }
 
-  private InstanceDescriptor boundOf(SlotEntity slot) {
-    if (slot.getInstanceName() == null) {
-      return null;
+  private static ResourceConnection requireConnection(SlotEntity entity) {
+    ResourceConnection connection = entity.getConnection();
+    if (connection == null) {
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
+          "slot "
+              + entity.getSlotId()
+              + " has no persisted connection (data corruption or an un-finalized ALLOCATING row"
+              + " read at the exit?)");
     }
-    InstanceEntity instance =
-        instanceService
-            .findInstance(slot.getCategory(), slot.getInstanceName())
-            .orElseThrow(
-                () ->
-                    new InternalErrorException(
-                        SystemErrorCode.ILLEGAL_STATE,
-                        "bound instance row missing for slot "
-                            + slot.getSlotId()
-                            + " (manually deleted from DB?): "
-                            + slot.getInstanceName()));
-    return descriptorOf(instance, true);
+    return connection;
+  }
+
+  private Map<String, String> urlsOf(
+      String category, ResourceConnection connection, SlotCredentials credentials) {
+    return specModuleOf(category).urlsOf(connection, credentials);
   }
 
   private static InstanceHandle routingHandleOf(SlotEntity slot) {

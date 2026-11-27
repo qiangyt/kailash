@@ -4,11 +4,14 @@
  */
 package com.wxcount.kailash.plugin.chrome;
 
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
+import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
+import java.util.Map;
 
 /**
  * chrome plugin DTO registration (no seed — seedSpecType() uses the interface default null, same as
@@ -18,6 +21,17 @@ public class ChromeSpecModule implements SpecModule {
   @Override
   public Class<? extends SlotSpec> slotSpecType() {
     return ChromeSlotSpec.class;
+  }
+
+  @Override
+  public Class<? extends ResourceConnection> connectionType() {
+    return ChromeConnection.class;
+  }
+
+  @Override
+  public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+
+    return ((ChromeConnection) connection).deriveUrls(credentials);
   }
 
   /**
@@ -93,8 +107,8 @@ public class ChromeSpecModule implements SpecModule {
   public String usage() {
     return """
         Acquire example: {"spec": {"category": "chrome", "timeoutSeconds": 900, "callerApp": "my-suite", "callerRun": "run-1"}}
-        Returns: credentials = null (CDP has no credential semantics); the deliverable is endpoint = <kailash-base>/api/slots/{slotId}/cdp - connect to CDP through the relay with a Bearer token (Authorization header, or ?token= query as fallback).
-        Usage: point a CDP client (e.g. agent-browser/playwright) at the relay address given by endpoint.
+        Returns: connection = structured fields (scheme=http(s), host/port = the CDP relay, path = /api/slots/{slotId}/cdp), urls = ws (the WebSocket CDP endpoint - use this one) and http (debugging/HTTP discovery only); credentials = null (CDP has no credential semantics - the relay authorizes with your kailash account: Authorization header, or ?token= query as fallback).
+        Usage: point a CDP client (e.g. agent-browser/playwright/puppeteer) at the ws url - mainstream clients' HTTP auto-discovery does not fit the relay path, so the ws key is the supported entry.
         Notes: proxyPort optional - when set, this context reaches the network through the tunnel socks5 proxy; precreateResource/version/requestedCredentials not applicable (any non-null value -> 400; the context is created on acquire); no seed.""";
   }
 }

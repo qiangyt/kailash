@@ -4,7 +4,9 @@
  */
 package com.wxcount.kailash.engine.slot.service;
 
+import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory;
 import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory.DirectorySnapshot;
@@ -12,16 +14,19 @@ import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory.DirectoryUse
 import com.wxcount.kailash.engine.auth.repository.UserEntity;
 import com.wxcount.kailash.engine.auth.repository.UserRepository;
 import com.wxcount.kailash.engine.config.SlotSortWhitelist;
+import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.slot.repository.SlotEntity;
 import com.wxcount.kailash.engine.slot.repository.SlotRepository;
 import com.wxcount.kailash.engine.slot.repository.SnapshotEntity;
 import com.wxcount.kailash.engine.slot.repository.SnapshotRepository;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.auth.UserRole;
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.dto.SlotView;
 import com.wxcount.kailash.sdk.dto.Snapshot;
 import com.wxcount.kailash.sdk.error.KailashErrorCode;
+import com.wxcount.kailash.sdk.spi.SpecModule;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -51,16 +56,20 @@ public class SlotQueryService {
   private final SnapshotRepository snapshotRepository;
   private final UserRepository userRepository;
 
+  private final SpecModuleRegistry specModules;
+
   private final ObjectProvider<RemoteUserDirectory> remoteUserDirectory;
 
   public SlotQueryService(
       SlotRepository slotRepository,
       SnapshotRepository snapshotRepository,
       UserRepository userRepository,
+      SpecModuleRegistry specModules,
       ObjectProvider<RemoteUserDirectory> remoteUserDirectory) {
     this.slotRepository = slotRepository;
     this.snapshotRepository = snapshotRepository;
     this.userRepository = userRepository;
+    this.specModules = specModules;
     this.remoteUserDirectory = remoteUserDirectory;
   }
 
@@ -102,7 +111,6 @@ public class SlotQueryService {
                 cb.or(
                     cb.like(cb.lower(root.get("slotId")), like),
                     cb.like(cb.lower(root.get("resourceName")), like),
-                    cb.like(cb.lower(root.get("endpoint")), like),
                     cb.like(cb.lower(root.get("callerApp")), like),
                     cb.like(cb.lower(root.get("callerRun")), like)));
           }
@@ -238,16 +246,32 @@ public class SlotQueryService {
     return "ownerUsername".equals(sortField) ? "owner" : sortField;
   }
 
-  private static SlotView toView(SlotEntity slot, OwnerView owner) {
+  private SlotView toView(SlotEntity slot, OwnerView owner) {
+    ResourceConnection connection = slot.getConnection();
+    if (connection == null) {
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
+          "slot "
+              + slot.getSlotId()
+              + " has no persisted connection (data corruption or an un-finalized ALLOCATING row"
+              + " read at the list exit?)");
+    }
+    SpecModule module =
+        specModules
+            .byCategory(slot.getCategory())
+            .orElseThrow(
+                () ->
+                    new InternalErrorException(
+                        SystemErrorCode.ILLEGAL_STATE,
+                        "no SpecModule registered for category: " + slot.getCategory()));
     return new SlotView(
         slot.getSlotId(),
         slot.getCategory(),
         slot.getResourceName(),
-        slot.getEndpoint(),
+        connection,
+        module.urlsOf(connection, slot.getCredentials()),
         slot.getCredentials(),
         slot.getStatus(),
-        slot.getManagementUrl(),
-        slot.getChannelPrefix(),
         slot.getExpiresAt(),
         slot.getTenantId(),
         slot.getSite(),

@@ -18,7 +18,7 @@ client 版本跟随 kailash 发版版本——用与你服务器一致的那个�
 
 ## 最小例子 { #minimal-example }
 
-acquire 一个 `redis` slot、打印 endpoint、在 `finally` 里以 `forceDrop: true` release（这种形态会把底层资源一起清掉）。生成的 api 方法是回调风格——要 `await` 就自己包一层 Promise：
+acquire 一个 `redis` slot、打印连接 URL、在 `finally` 里 release（这种形态会把底层资源一起清掉）。生成的 api 方法是回调风格——要 `await` 就自己包一层 Promise：
 
 ```js
 import { KailashClient } from "kailash-client-js/wrapper";
@@ -32,12 +32,10 @@ const slot = await new Promise((resolve, reject) => {
   );
 });
 try {
-  console.log(slot.slotId, slot.endpoint);
+  console.log(slot.slotId, slot.urls.redis);
 } finally {
   await new Promise((resolve, reject) => {
-    client.slots.release(slot.slotId, { forceDrop: true }, (err) =>
-      err ? reject(err) : resolve(),
-    );
+    client.slots.release(slot.slotId, (err) => (err ? reject(err) : resolve()));
   });
 }
 ```

@@ -4,11 +4,14 @@
  */
 package com.wxcount.kailash.plugin.redis;
 
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
+import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
+import java.util.Map;
 
 /** Redis plugin DTO registration. */
 public class RedisSpecModule implements SpecModule {
@@ -25,6 +28,17 @@ public class RedisSpecModule implements SpecModule {
   @Override
   public Class<? extends SlotSpec> slotSpecType() {
     return RedisSlotSpec.class;
+  }
+
+  @Override
+  public Class<? extends ResourceConnection> connectionType() {
+    return RedisConnection.class;
+  }
+
+  @Override
+  public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+
+    return ((RedisConnection) connection).deriveUrls(credentials);
   }
 
   @Override
@@ -68,8 +82,8 @@ public class RedisSpecModule implements SpecModule {
   public String usage() {
     return """
         Acquire example: {"spec": {"category": "redis", "timeoutSeconds": 900, "callerApp": "my-suite", "callerRun": "run-1"}}
-        Returns: endpoint = the Redis address (host:port), resourceName = the db index number.
-        Usage: connect to endpoint with any redis client, SELECT the db number given by resourceName, and use it.
+        Returns: connection = structured fields (scheme=redis, host/port, db = your db index, channelPrefix = the pub/sub channel prefix), urls = redis (no credentials, carries the /db segment) and redisAuth (credentials in the URL userinfo); resourceName = the db index number.
+        Usage: connect with the redis/redisAuth url - it already selects your db (SELECT stays available for clients like Lettuce); always AUTH with both username and password (password-only AUTH authenticates as the default user and fails with WRONGPASS); derive physical pub/sub channel names from connection.channelPrefix.
         Notes: no resource entity - any non-null precreateResource value (true/false) -> 400; credential groups not supported (non-null requestedCredentials -> 400); seed can load key/value entries on provision.""";
   }
 }

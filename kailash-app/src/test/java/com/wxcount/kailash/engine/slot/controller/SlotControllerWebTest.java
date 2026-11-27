@@ -7,6 +7,7 @@ package com.wxcount.kailash.engine.slot.controller;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.framework.tenant.TenantContext;
 import com.wxcount.framework.web.FrameworkExceptionProperties;
+import com.wxcount.kailash.engine.slot.EngineTestConnection;
 import com.wxcount.kailash.engine.slot.EngineTestSeedSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
 import com.wxcount.kailash.engine.slot.facade.SlotFacade;
@@ -65,17 +66,7 @@ class SlotControllerWebTest {
 
   @Test
   void acquire_returnsSlot() throws Exception {
-    Slot slot =
-        new Slot(
-            "s1",
-            "engine-test",
-            "tenant_demo_knowledge",
-            "http://localhost:19200",
-            new SlotCredentials("elastic", "pw", null),
-            SlotStatus.PROVISIONED,
-            null,
-            null,
-            null);
+    Slot slot = slotOf("s1", "tenant_demo_knowledge", SlotStatus.PROVISIONED);
     when(facade.acquireWithWait(any(), any())).thenReturn(slot);
 
     AcquireRequest req =
@@ -120,17 +111,7 @@ class SlotControllerWebTest {
   @Test
   void acquire_emptySeedSpec_returnsAllocatedSlot() throws Exception {
 
-    Slot slot =
-        new Slot(
-            "s2",
-            "engine-test",
-            null,
-            "http://localhost:19200",
-            new SlotCredentials("elastic", "pw", null),
-            SlotStatus.ALLOCATED,
-            null,
-            null,
-            null);
+    Slot slot = slotOf("s2", null, SlotStatus.ALLOCATED);
     when(facade.acquireWithWait(any(), any())).thenReturn(slot);
 
     AcquireRequest req = new AcquireRequest(buildSpec("idx-empty", new EngineTestSeedSpec(true)));
@@ -143,20 +124,11 @@ class SlotControllerWebTest {
   }
 
   @Test
-  void release_noForceParam_defaultsToTrue() throws Exception {
+  void release_noParam_callsFacadeRelease() throws Exception {
 
-    doNothing().when(facade).release("s1", true);
+    doNothing().when(facade).release("s1");
 
     mvc.perform(delete("/api/slots/{slotId}", "s1")).andExpect(status().isOk());
-  }
-
-  @Test
-  void release_forceDropFalse_passesFalse() throws Exception {
-
-    doNothing().when(facade).release("s1", false);
-
-    mvc.perform(delete("/api/slots/{slotId}", "s1").param("forceDrop", "false"))
-        .andExpect(status().isOk());
   }
 
   @Test
@@ -197,5 +169,21 @@ class SlotControllerWebTest {
     spec.setCallerApp("kailash-test");
     spec.setCallerRun("slot-controller-test-" + System.currentTimeMillis());
     return spec;
+  }
+
+  private static Slot slotOf(String slotId, String resourceName, SlotStatus status) {
+    return new Slot(
+        slotId,
+        "engine-test",
+        resourceName,
+        new EngineTestConnection(),
+        java.util.Map.of(),
+        new SlotCredentials("elastic", "pw", null),
+        status,
+        Instant.parse("2026-08-05T01:00:00Z"),
+        null,
+        null,
+        Boolean.FALSE,
+        null);
   }
 }

@@ -28,7 +28,7 @@ public final class MinioSpecTranslator {
    */
   public static ShellSpec toShellSpec(MinioSlotSpec spec) {
     String suffix =
-        spec.bucket() == null ? null : MinioBucketSuffixValidator.validate(spec.bucket());
+        spec.bucket() == null ? null : MinioBucketSuffixValidator.validate(spec.bucket(), "bucket");
     return new ShellSpec(
         suffix, spec.precreateResource(), spec.requestedCredentials(), spec.version(), null, null);
   }

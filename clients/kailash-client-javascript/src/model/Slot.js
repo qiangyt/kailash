@@ -1,5 +1,6 @@
 import ApiClient from '../ApiClient';
 import InstanceDescriptor from './InstanceDescriptor';
+import ResourceConnection from './ResourceConnection';
 import SlotCredentials from './SlotCredentials';
 
 class Slot {
@@ -19,23 +20,17 @@ class Slot {
             if (data.hasOwnProperty('category')) {
                 obj['category'] = ApiClient.convertToType(data['category'], 'String');
             }
-            if (data.hasOwnProperty('channelPrefix')) {
-                obj['channelPrefix'] = ApiClient.convertToType(data['channelPrefix'], 'String');
+            if (data.hasOwnProperty('connection')) {
+                obj['connection'] = ResourceConnection.constructFromObject(data['connection']);
             }
             if (data.hasOwnProperty('credentials')) {
                 obj['credentials'] = SlotCredentials.constructFromObject(data['credentials']);
-            }
-            if (data.hasOwnProperty('endpoint')) {
-                obj['endpoint'] = ApiClient.convertToType(data['endpoint'], 'String');
             }
             if (data.hasOwnProperty('expiresAt')) {
                 obj['expiresAt'] = ApiClient.convertToType(data['expiresAt'], 'Date');
             }
             if (data.hasOwnProperty('instance')) {
                 obj['instance'] = InstanceDescriptor.constructFromObject(data['instance']);
-            }
-            if (data.hasOwnProperty('managementUrl')) {
-                obj['managementUrl'] = ApiClient.convertToType(data['managementUrl'], 'String');
             }
             if (data.hasOwnProperty('provider')) {
                 obj['provider'] = ApiClient.convertToType(data['provider'], 'Boolean');
@@ -55,6 +50,9 @@ class Slot {
             if (data.hasOwnProperty('tenantId')) {
                 obj['tenantId'] = ApiClient.convertToType(data['tenantId'], 'String');
             }
+            if (data.hasOwnProperty('urls')) {
+                obj['urls'] = ApiClient.convertToType(data['urls'], {'String': 'String'});
+            }
         }
         return obj;
     }
@@ -65,24 +63,16 @@ class Slot {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
 
-        if (data['channelPrefix'] && !(typeof data['channelPrefix'] === 'string' || data['channelPrefix'] instanceof String)) {
-            throw new Error("Expected the field `channelPrefix` to be a primitive type in the JSON string but got " + data['channelPrefix']);
+        if (data['connection']) {
+          ResourceConnection.validateJSON(data['connection']);
         }
 
         if (data['credentials']) {
           SlotCredentials.validateJSON(data['credentials']);
         }
 
-        if (data['endpoint'] && !(typeof data['endpoint'] === 'string' || data['endpoint'] instanceof String)) {
-            throw new Error("Expected the field `endpoint` to be a primitive type in the JSON string but got " + data['endpoint']);
-        }
-
         if (data['instance']) {
           InstanceDescriptor.validateJSON(data['instance']);
-        }
-
-        if (data['managementUrl'] && !(typeof data['managementUrl'] === 'string' || data['managementUrl'] instanceof String)) {
-            throw new Error("Expected the field `managementUrl` to be a primitive type in the JSON string but got " + data['managementUrl']);
         }
 
         if (data['resourceName'] && !(typeof data['resourceName'] === 'string' || data['resourceName'] instanceof String)) {
@@ -112,17 +102,13 @@ class Slot {
 
 Slot.prototype['category'] = undefined;
 
-Slot.prototype['channelPrefix'] = undefined;
+Slot.prototype['connection'] = undefined;
 
 Slot.prototype['credentials'] = undefined;
-
-Slot.prototype['endpoint'] = undefined;
 
 Slot.prototype['expiresAt'] = undefined;
 
 Slot.prototype['instance'] = undefined;
-
-Slot.prototype['managementUrl'] = undefined;
 
 Slot.prototype['provider'] = undefined;
 
@@ -135,6 +121,8 @@ Slot.prototype['slotId'] = undefined;
 Slot.prototype['status'] = undefined;
 
 Slot.prototype['tenantId'] = undefined;
+
+Slot.prototype['urls'] = undefined;
 
 Slot['StatusEnum'] = {
 

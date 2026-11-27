@@ -12,7 +12,7 @@ import com.wxcount.kailash.engine.slot.repository.SnapshotEntity;
 import com.wxcount.kailash.engine.slot.service.SlotService;
 import com.wxcount.kailash.sdk.api.SnapshotApi;
 import com.wxcount.kailash.sdk.auth.AuthContext;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectFactory;
@@ -82,7 +82,7 @@ public class SnapshotFacade implements SnapshotApi {
       return;
     }
     throw new BadRequestException(
-        KailashErrorCode.INVALID_ARGUMENT,
+        SlotErrorCode.SPEC_FIELD_INVALID,
         "snapshot "
             + snap.getSnapshotId()
             + " belongs to "

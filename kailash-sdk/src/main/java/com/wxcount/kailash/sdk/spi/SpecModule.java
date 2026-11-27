@@ -4,10 +4,13 @@
  */
 package com.wxcount.kailash.sdk.spi;
 
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
+import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
+import java.util.Map;
 
 /**
  * Plugin DTO registration: registers the plugin's spec/seed classes with the engine (pure category
@@ -33,6 +36,43 @@ public interface SpecModule {
 
   /** The slot provisioning spec type (required). */
   Class<? extends SlotSpec> slotSpecType();
+
+  /**
+   * The slot connection type (required): the concrete {@link ResourceConnection} subclass this
+   * category's driver writes back at acquire (annotated {@code @JsonTypeName}) — registered into
+   * the ObjectMapper the same way as {@link #slotSpecType()}, from three consumers of the same
+   * single source: the engine ({@code KailashSpecRegistrar}, so {@code AcquireResult} / {@code
+   * SeedRequest} round-trip to the concrete subclass), the agent ({@code AgentBeanConfiguration},
+   * so an agent-executed {@code AcquireResult} restores from JSON), and the slot-row connection
+   * JSON converter.
+   *
+   * @return the category's {@code ResourceConnection} subclass (never {@code null} — every category
+   *     with a driver has a connection shape; {@code demo} carries all-null base fields but still
+   *     has a class)
+   */
+  Class<? extends ResourceConnection> connectionType();
+
+  /**
+   * Computes the category's connection URL set ({@code urls} on {@code Slot}/{@code SlotView}) from
+   * the persisted connection + this call's credentials — <b>computed at the exit, never
+   * persisted</b>: the slot row stores only the connection JSON; acquire responses and the {@code
+   * GET /api/slots} list call this on the fly wherever slots are returned to clients.
+   *
+   * <p>Keys and formats are category-owned (slot-connection redesign design 2026-11-24 §3.3; {@code
+   * Auth}-suffixed keys = the credential-carrying variants of the same-named plain keys).
+   * Assembly/encoding/masking goes through the shared {@code
+   * com.wxcount.kailash.sdk.dto.ConnectionUrls} utility — plugins provide keys and formats only,
+   * never their own encoder, so userinfo/query encoding and {@code toString()} redaction stay
+   * single-sourced.
+   *
+   * @param connection the slot's persisted connection (the concrete subclass registered by {@link
+   *     #connectionType()})
+   * @param credentials the slot's credentials ({@code null} = unauthenticated category — omit the
+   *     {@code Auth} keys entirely)
+   * @return ordered key → URL map (never {@code null}; a category without any URL — demo — returns
+   *     an empty map; iteration order is the client-facing key order)
+   */
+  Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials);
 
   /**
    * The slot seed spec type (nullable — categories without a seed such as hatchet return {@code

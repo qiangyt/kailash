@@ -96,23 +96,23 @@ Two behavior notes:
 The acquire response carries:
 
 - `resourceName` — the vhost actually created, e.g. `kg-a1b2c3d4-demo`.
-- `endpoint` — the AMQP URL of the instance your vhost landed on, e.g.
-  `amqp://<your-host>:15672`.
-- `managementUrl` — the management API/UI base URL of that instance, e.g.
-  `http://<your-host>:19672`.
+- `connection` — the structured connection: `scheme: amqp`, `host`/`port`,
+  `vhost` (your vhost) and `managementUrl` (the instance's management API/UI
+  base URL, e.g. `http://<your-host>:19672`). Read fields from here when
+  your client cannot use a ready-made URL.
+- `urls` — ready-made AMQP connection strings, computed fresh on every
+  response, your vhost already carried as the path segment: `amqp` (no
+  credentials) and `amqpAuth` (credentials in the URL userinfo):
+
+  ```text
+  amqp://ku_a1b2c3d4:<password>@<your-host>:15672/kg-a1b2c3d4-demo
+  ```
 - `credentials` — `username` + `password` of the group AMQP user
   (`ku_<8hex>` for a standalone slot, or your group username). This is never
   the instance admin account, and it carries **no user tags** — it cannot log
-  into the management UI; use the AMQP endpoint. (Browse the topology as an
-  administrator if you need visuals.)
+  into the management UI; `connection.managementUrl` is for browsing the
+  topology as an administrator.
 - `status`, `expiresAt` — the usual slot bookkeeping.
-
-AMQP clients take the broker URL with your vhost (`resourceName`) as the path
-segment:
-
-```text
-amqp://ku_a1b2c3d4:<password>@<your-host>:15672/kg-a1b2c3d4-demo
-```
 
 ## Minimal example
 
@@ -138,16 +138,22 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "rabbitmq",
   "resourceName": "kg-a1b2c3d4-demo",
-  "endpoint": "amqp://<your-host>:15672",
-  "managementUrl": "http://<your-host>:19672",
+  "connection": {
+    "category": "rabbitmq", "scheme": "amqp",
+    "host": "<your-host>", "port": 15672,
+    "vhost": "kg-a1b2c3d4-demo", "managementUrl": "http://<your-host>:19672"
+  },
+  "urls": {
+    "amqp": "amqp://<your-host>:15672/kg-a1b2c3d4-demo",
+    "amqpAuth": "amqp://ku_a1b2c3d4:<password>@<your-host>:15672/kg-a1b2c3d4-demo"
+  },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
-Point any AMQP 0-9-1 client at
-`amqp://ku_a1b2c3d4:<password>@<your-host>:15672/kg-a1b2c3d4-demo` — publish
+Point any AMQP 0-9-1 client at `urls.amqpAuth` — publish
 to the `orders` exchange with a routing key under `orders.#` and it lands in
 `orders-q`.
 
@@ -156,7 +162,7 @@ deleted, and the last slot of a group also deletes the group user:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Notes

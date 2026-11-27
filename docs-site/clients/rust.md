@@ -25,8 +25,7 @@ published.
 
 ## Minimal example
 
-Acquire a `redis` slot, print its endpoint, then release with `forceDrop` set
-(the form that also deprovisions the underlying resource). Rust has no
+Acquire a `redis` slot, print its connection URL, then release (the form that also deprovisions the underlying resource). Rust has no
 `finally` — release explicitly on every exit path you take (here: the end of
 `main`):
 
@@ -47,10 +46,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         600,
     ))));
     let slot = slot_controller_api::acquire(&client.configuration, request).await?;
-    println!("{:?} {:?}", slot.slot_id, slot.endpoint);
+    println!("{:?} {:?}", slot.slot_id, slot.urls);
 
     let slot_id = slot.slot_id.clone().unwrap_or_default();
-    slot_controller_api::release(&client.configuration, &slot_id, Some(true)).await?;
+    slot_controller_api::release(&client.configuration, &slot_id).await?;
     Ok(())
 }
 ```

@@ -27,17 +27,21 @@ tags: [category]
 acquire 响应里有：
 
 - `resourceName`——chrome 分配的浏览器 contextId（32 个十六进制字符）。
-- `endpoint`——**为该 slot 服务的 CDP relay** 上的 `http(s)` URL，如 `http://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp`。它指向 relay，不是 chrome 自己的端口。基址是 agent 侧配置（`KAILASH_AGENT_PUBLIC_BASE_URL`，参考栈缺省 `http://127.0.0.1:18082`；chrome 实例的 `public_base_url` 属性可逐实例覆盖）——把它配成消费方实际能拨的宿主地址和端口。
+- `connection`——结构化连接字段：`scheme`（`http`/`https`）、`host`/`port`（**为该 slot 服务的 CDP relay**，不是 chrome 自己的端口；基址是 agent 侧配置——`KAILASH_AGENT_PUBLIC_BASE_URL`，参考栈缺省 `http://127.0.0.1:18082`，chrome 实例的 `public_base_url` 属性可逐实例覆盖——把它配成消费方实际能拨的宿主地址和端口）、`path`（`/api/slots/<slotId>/cdp`，两条 url 键都完整携带）。
+- `urls`——同一 authority + path 上的两个键：`ws`（WebSocket CDP 端点——主流客户端用这个）和 `http`（调试与 HTTP 发现用——Playwright/Puppeteer/chromedp 的 HTTP 自动发现与 relay 的路径不兼容）：
+
+  ```text
+  ws://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp
+  ```
 - `credentials`——`null`。CDP 没有凭证语义；认证改在 relay 上做，用你的 kailash 账号（见下）。
 - `status`、`expiresAt`——常规的 slot 账目字段。
 
-连接分三步：
+连接分两步：
 
-1. **换协议头**——CDP 是 WebSocket 协议，把 endpoint 的 `http://` 换成 `ws://`（`https://` 换成 `wss://`）。
-2. **用你的 kailash 账号认证**——就是你调 API 用的那套用户名/密码，放在 WebSocket 握手的 `Authorization` 头里：`Basic base64(<user>:<password>)`，或用 `POST /api/auth/login` 换来的 `Bearer <token>`。
-3. **讲 CDP**——relay 会改写和过滤命令与事件，让你的客户端只看到一个浏览器、一个 context：你的那个。
+1. **用你的 kailash 账号认证**——就是你调 API 用的那套用户名/密码，放在 WebSocket 握手的 `Authorization` 头里：`Basic base64(<user>:<password>)`，或用 `POST /api/auth/login` 换来的 `Bearer <token>`。
+2. **讲 CDP**——relay 会改写和过滤命令与事件，让你的客户端只看到一个浏览器、一个 context：你的那个。
 
-relay 还在同一路径下代理 chrome 的 HTTP 发现端点（如 `GET {endpoint}/json/list`），所以先探测这些端点的工具链照常工作。
+relay 还在同一路径下代理 chrome 的 HTTP 发现端点（如 `GET {urls.http}/json/list`），所以先探测这些端点的工具链照常工作。
 
 ## 最小例子
 
@@ -56,20 +60,28 @@ JSON
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "chrome",
   "resourceName": "A1B2C3D4E5F60718293A4B5C6D7E8F90",
-  "endpoint": "http://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp",
+  "connection": {
+    "category": "chrome", "scheme": "http",
+    "host": "<your-host>", "port": 18082,
+    "path": "/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"
+  },
+  "urls": {
+    "http": "http://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp",
+    "ws": "ws://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"
+  },
   "credentials": null,
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
-用任意支持 CDP 的客户端连——比如 Playwright：
+用任意支持 CDP 的客户端连 `urls.ws`——比如 Playwright：
 
 ```python
 import base64
 from playwright.sync_api import sync_playwright
 
-ws_url = "ws://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"
+ws_url = slot.urls["ws"]
 auth = base64.b64encode(b"<user>:<password>").decode()
 
 with sync_playwright() as p:
@@ -86,7 +98,7 @@ with sync_playwright() as p:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 注意事项 { #notes }

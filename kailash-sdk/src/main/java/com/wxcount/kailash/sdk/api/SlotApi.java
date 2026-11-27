@@ -32,7 +32,7 @@ import com.wxcount.kailash.sdk.dto.SnapshotCreateRequest;
  *   <li>No Spring types, no entity dependencies — exposes DTOs only
  *   <li>Exceptions are propagated via {@code com.wxcount.common.exception.BaseException} subclasses
  *   <li>The {@code deprovision} endpoint has been removed — its "delete the resource" semantics are
- *       covered by {@link #release} ({@code forceDrop=true})
+ *       covered by {@link #release}
  * </ul>
  *
  * @author kailash-sdk
@@ -71,31 +71,18 @@ public interface SlotApi {
   /**
    * release: releases a slot (physically deletes the slot).
    *
-   * <p>{@code forceDrop} controls whether the underlying driver is asked to delete the resource
-   * (default true):
-   *
-   * <ul>
-   *   <li>{@code true} (default): driver.deprovision deletes the resource + slotStore.remove
-   *       (physically deletes the slot)
-   *   <li>{@code false}: slotStore.remove only (physically deletes the slot; the resource is kept
-   *       for the client to manage/inspect/debug)
-   *   <li><b>redis-pinned / redis-ns exception</b> (final review Important-16): the data of these
-   *       two categories is carried by Camellia proxy routing, where {@code forceDrop=false} would
-   *       only delete the slot row without tearing down the route/ACL/prefix domain, leaving data
-   *       no slot row can own (orphan data) — for them {@code forceDrop=false} always yields 400
-   *       {@code kailash.slot.force_drop_required} (the rejection happens before any cleanup
-   *       action, with zero row-state change); {@code forceDrop=true} is required for full cleanup
-   * </ul>
+   * <p>There is exactly one behavior: the underlying resource is dropped together with the slot —
+   * {@code driver.deprovision} deletes the resource and the slot row is removed. To keep the data
+   * for inspection after the release, take a snapshot first with {@code autoDeleteOnRelease=false}
+   * (see {@link #snapshot}): the snapshot row and its payload survive the release and are reclaimed
+   * later by an explicit {@code DELETE /api/snapshots/{id}}.
    *
    * <p>Precondition: the slot must exist (ALLOCATED/PROVISIONED/FAILED can all be released); a
    * missing slot → {@code SLOT_NOT_FOUND}.
    *
    * @param slotId unique identifier of the slot to release
-   * @param forceDrop true asks the underlying driver to clean up the resource; false only removes
-   *     the slot metadata and keeps the resource (rejected for redis-pinned / redis-ns — see the
-   *     exception above, 400)
    */
-  void release(String slotId, boolean forceDrop);
+  void release(String slotId);
 
   /**
    * provision: provisions an ALLOCATED slot to a usable state (executes the seed subset — performs

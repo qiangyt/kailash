@@ -16,7 +16,7 @@ client 版本跟随 kailash 发版版本——用与你服务器一致的那个�
 
 ## 最小例子 { #minimal-example }
 
-acquire 一个 `redis` slot、打印 endpoint、在 `finally` 里以 `forceDrop: true` release（这种形态会把底层资源一起清掉）：
+acquire 一个 `redis` slot、打印连接 URL、在 `finally` 里 release（这种形态会把底层资源一起清掉）：
 
 ```ts
 import { KailashClient } from "kailash-client-ts";
@@ -29,9 +29,9 @@ const slot = await client.slots.acquire({
   },
 });
 try {
-  console.log(slot.slotId, slot.endpoint);
+  console.log(slot.slotId, slot.urls!.redis);
 } finally {
-  await client.slots.release({ slotId: slot.slotId!, forceDrop: true });
+  await client.slots.release({ slotId: slot.slotId! });
 }
 ```
 

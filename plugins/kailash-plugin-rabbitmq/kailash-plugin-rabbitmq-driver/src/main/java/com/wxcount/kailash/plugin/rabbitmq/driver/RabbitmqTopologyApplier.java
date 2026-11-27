@@ -7,6 +7,7 @@ package com.wxcount.kailash.plugin.rabbitmq.driver;
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Connection;
 import com.rabbitmq.client.ConnectionFactory;
+import com.wxcount.kailash.plugin.rabbitmq.RabbitmqConnection;
 import com.wxcount.kailash.plugin.rabbitmq.RabbitmqSeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedRequest;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -40,14 +41,14 @@ public class RabbitmqTopologyApplier {
       value = "THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION",
       justification =
           "rabbitmq-client has a wide checked-exception surface; the uniform Exception surface is caught by callers and wrapped as PROVISION_FAILED/RESTORE_FAILED")
-  public void apply(SeedRequest req, String vhost, RabbitmqTopology topology) throws Exception {
+  public void apply(SeedRequest req, RabbitmqTopology topology) throws Exception {
     ConnectionFactory factory = new ConnectionFactory();
+    RabbitmqConnection slotConnection = (RabbitmqConnection) req.connection();
 
-    factory.setUri(req.endpoint());
+    factory.setUri(slotConnection.deriveUrls(null).get("amqp"));
 
     factory.setUsername(req.slotCredentials().username());
     factory.setPassword(req.slotCredentials().password());
-    factory.setVirtualHost(vhost);
     try (Connection connection = factory.newConnection();
         Channel channel = connection.createChannel()) {
       for (RabbitmqTopology.ExchangeDecl e : topology.exchanges()) {

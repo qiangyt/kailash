@@ -8,6 +8,7 @@ import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.SystemException;
+import com.wxcount.kailash.plugin.redispinned.RedisPinnedConnection;
 import com.wxcount.kailash.plugin.redispinned.RedisPinnedSeedPayload;
 import com.wxcount.kailash.plugin.redispinned.RedisPinnedSeedSpec;
 import com.wxcount.kailash.redis.common.AclPersistence;
@@ -40,6 +41,7 @@ import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import com.wxcount.kailash.sdk.spi.SnapshotNotFoundException;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import com.wxcount.kailash.sdk.spi.SnapshotStoreException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -56,6 +58,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import lombok.extern.slf4j.Slf4j;
+import redis.clients.jedis.HostAndPort;
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.params.RestoreParams;
 import redis.clients.jedis.params.ScanParams;
@@ -181,17 +184,19 @@ public class RedisPinnedSlotDriver implements SlotDriver {
 
     if (spec.requestedCredentials() != null) {
       throw new BadRequestException(
-          SystemErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "redis-pinned driver does not support credential groups (requestedCredentials); route-"
               + "based category with per-slot ACL users only");
     }
     if (spec.precreateResource() != null) {
       throw new BadRequestException(
-          SystemErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "redis-pinned driver does not support precreateResource override (shared backend with"
               + " db index isolation, no resource entity to create)");
     }
     InstanceHandle instance = requireShellInstance(req);
+
+    HostAndPort address = registeredAddress(instance);
     int dbIndex = lookupDbIndex(req.resourceName());
 
     String helperPassword = requiredAttr(instance, CamelliaInstanceAttributes.HELPER_PASSWORD);
@@ -234,9 +239,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
         return new AcquireResult(
             new SlotCredentials(aclUser, slotPassword, null),
             String.valueOf(dbIndex),
-            null,
-            null,
-            null);
+            new RedisPinnedConnection("redis", address.getHost(), address.getPort(), dbIndex));
       } catch (RuntimeException e) {
         log.error(
             "[redis-pinned-driver] acquire failed: slotId={}, instance={}, dbIndex={}",
@@ -270,7 +273,9 @@ public class RedisPinnedSlotDriver implements SlotDriver {
     if (pinnedSeed.entries().isEmpty()) {
       return;
     }
-    try (Jedis jedis = new Jedis(req.endpoint())) {
+
+    RedisPinnedConnection connection = (RedisPinnedConnection) req.connection();
+    try (Jedis jedis = new Jedis(connection.host(), connection.port())) {
       SlotCredentials cred = req.slotCredentials();
 
       jedis.auth(cred.username(), cred.password());
@@ -817,6 +822,22 @@ public class RedisPinnedSlotDriver implements SlotDriver {
           "slot " + req.slotId() + " has no bound instance (pre-instance-pool slot?)");
     }
     return req.instance();
+  }
+
+  static HostAndPort registeredAddress(InstanceHandle instance) {
+    URI uri = URI.create(instance.endpoint());
+    if (!"redis".equals(uri.getScheme())) {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "invalid redis-pinned instance endpoint (scheme must be redis): " + instance.endpoint());
+    }
+    if (uri.getHost() == null || uri.getHost().isEmpty() || uri.getPort() < 0) {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "invalid redis-pinned instance endpoint (registered form is redis://<host>:<port>): "
+              + instance.endpoint());
+    }
+    return new HostAndPort(uri.getHost(), uri.getPort());
   }
 
   private InstanceHandle requireInstance(Slot slot) {

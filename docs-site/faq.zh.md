@@ -33,7 +33,7 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
 
 **处置：** 稍等片刻原样重试——`SLOT-1017` 的语义就是*稍后重试*，在途操作结束后自愈。测试里撞上就退避重试，别直接判失败。细节：[slot 与生命周期](concepts/slots-lifecycle.zh.md#why-you-sometimes-get-409-slot_transitional)。
 
-**release** 在放弃前已内置短重试：force-drop 释放先等过渡态窗口结束（最多 `kailash.slot.claim-retry-attempts` × `claim-retry-backoff`，缺省 3 × 5s）让对手操作提交，窗口结束后仍处过渡态才答 `409`——release 上见到 `409` 说明窗口真的卡住了，查 `GET /api/slots/{id}` 与服务端日志。
+**release** 在放弃前已内置短重试：release 先等过渡态窗口结束（最多 `kailash.slot.claim-retry-attempts` × `claim-retry-backoff`，缺省 3 × 5s）让对手操作提交，窗口结束后仍处过渡态才答 `409`——release 上见到 `409` 说明窗口真的卡住了，查 `GET /api/slots/{id}` 与服务端日志。
 
 ## acquire 报 400 SLOT-1008 CATEGORY_DISABLED { #acquire-fails-with-400-slot-1008-category_disabled }
 
@@ -80,25 +80,18 @@ curl -sS -u <user>:<password> \
   'http://<your-host>:18080/api/slots?callerApp=my-app&callerRun=run-42&size=100'
 
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
-`forceDrop=true` 会连底层资源一起 deprovision，基础设施侧不留任何东西。想还原某个 slot 经历过什么，读它的审计轨迹：`GET /api/slots/{slotId}/history`。
+release 会连底层资源一起 deprovision，基础设施侧不留任何东西。想还原某个 slot 经历过什么，读它的审计轨迹：`GET /api/slots/{slotId}/history`。
 
-## release 报 400 SLOT-1024 FORCE_DROP_REQUIRED { #release-fails-with-400-slot-1024-force_drop_required }
+## 想让 slot 的数据活过 release { #keep-a-slots-data-past-release }
 
-**你看到：** 对 `redis-pinned` / `redis-ns` 的 slot 发 `DELETE /api/slots/{slotId}?forceDrop=false`，答 `400` + code `SLOT-1024`（`kailash.slot.force_drop_required`）。
+**你看到：** 你想让数据（schema 内容、key、对象……）在 slot 释放后继续存在，但 release 总是把底层资源一起拆掉。
 
-**原因：** 这两个类别不支持只删行的 release。它们的数据活在 proxy 路由 + 后端一个限定的 namespace 里；不拆资源只删行会留下无主数据——后续 acquire 不允许假设它的存在——所以 release 在改动任何东西之前就被拒了：slot、路由、凭证全部原样。
+**原因：** release 是完整清理——行、资源、凭证一起走，没有「只删行」这条退路。
 
-**处置：** 带 `forceDrop=true` release（或不带参数——缺省就是 `true`）：
-
-```bash
-curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
-```
-
-想保留数据就先打快照——那是把状态带过一次 release 的正道。注意一个坑：快照缺省会随 slot 一起在 release 时级联删除（`autoDeleteOnRelease` 缺省 `true`），想让快照**活过** release，创建时必须显式 opt-out：
+**处置：** 给 slot 打快照时带 `autoDeleteOnRelease: false`——模板快照与 slot 的日常清理解耦，能活过 release，之后还能分发到新 slot 上：
 
 ```bash
 curl -sS -u <user>:<password> -X POST \
@@ -107,7 +100,7 @@ curl -sS -u <user>:<password> -X POST \
   --data '{"autoDeleteOnRelease": false}'
 ```
 
-哪些类别限制 `forceDrop` 见错误码表（[API 参考](api-reference.zh.md#error-codes)）。
+然后再 release slot。缺省值（`autoDeleteOnRelease: true`）给的是随 slot 一起消亡的基线快照——适合做逐测重置，做不了模板。模板要显式 opt-in、永远不会被自动删除、由 per-owner 配额兜底而不是过期；回收它的唯一途径是显式 `DELETE /api/snapshots/{snapshotId}`。
 
 ## EVAL 报 `ERR lua script is not registered`（redis-pinned） { #eval-fails-with-err-lua-script-is-not-registered-redis-pinned }
 
@@ -153,6 +146,21 @@ curl -sS -u <user>:<password> -X POST \
 **处置：** `timeoutSeconds` 按这次 acquire 的实际所需给——不要一刀切给个巨大值，也不要无脑顶到 1h 上限。TTL 是兜底不是计划：测试做完主动 release；长场景跑过了死期就重新 acquire 换新 slot。如果整套测试的 slot 总是提前死，查一下是不是有复制粘贴来的 TTL 和它的实际使用阶段对不上。
 
 TTL 与 sweeper 的完整模型：[slot 与生命周期](concepts/slots-lifecycle.zh.md#ttl-every-slot-has-a-deadline)。
+
+## 404 写着 "reclaimed by the sweeper"（slot TTL 到期被回收） { #404-says-reclaimed-by-the-sweeper-slot-expired }
+
+**你看到：** 对早先 acquire 的 slot 做操作，答 `404 SLOT-1001`，message 是 `slot not found: <id>; slot expired (TTL) and was reclaimed by the sweeper at <time>; acquire a new slot (TTL is set by acquire timeoutSeconds)`。
+
+**原因：** slot 有 TTL（acquire 时的 `timeoutSeconds`）。到期后 sweeper 回收该 slot 并删行——后续调用答 `404 SLOT-1001`。审计轨迹里还留着 sweeper 的 RELEASE 行时，404 message 会带上回收事实——`<time>` 是 ISO-8601 UTC，取自审计行。归因分两档：上面的 TTL 文案只在回收时 slot 已过 `expiresAt` 时出现；message 是 `a release was in flight and the sweeper completed the reclaim at <time>; acquire a new slot if still needed` 则是中性档——一次卡死的在途 release 被 sweeper 对账收尾，不是 TTL 到期。纯 `slot not found: <id>`（没有 reclaimed 段）说明该 slot 从未存在、被手动 release 过、审计行已过保留期（缺省 30 天）、或审计被 ROOT 手动 purge（purge 会删 slot 的 RELEASE 行——只有 purge/export 自身留痕行豁免）。回收刚完成的极短窗口内审计行可能尚未可见，message 会短暂保持普通文案。
+
+**处置：** 重新 acquire 一个新 slot；如果 slot 总比测试先到期，下次 acquire 调大 `timeoutSeconds`。想还原该 slot 的完整生命周期，读它的审计轨迹——owner 能查的前提是审计里还留着该 slot 的 ACQUIRE 成功行（slot 行删除后归属判定靠它）；审计行清空（过保留期或被 purge）后只有 ROOT 能查——ROOT 拿到（多半为空的）列表，原 owner 会 403：
+
+```bash
+curl -sS -u <user>:<password> \
+  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/history
+```
+
+`timeoutSeconds` 怎么取值见[slot 用到一半消失了](#your-slot-vanished-mid-test-ttl-and-the-sweeper)。
 
 ## 还是没解决？ { #still-stuck }
 

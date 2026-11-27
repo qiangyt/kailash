@@ -9,6 +9,7 @@ import com.wxcount.common.exception.ConflictException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
+import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
@@ -115,6 +116,7 @@ class CategoryAdmissionConcurrencyTest {
             noRelay(),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             slot -> driver);
 
     SpecModuleRegistry specModules = mock(SpecModuleRegistry.class);
@@ -317,6 +319,7 @@ class CategoryAdmissionConcurrencyTest {
         noRelay(),
         mock(SnapshotQuotaGuard.class),
         StubPlacementInputs.affinityService(),
+        mock(AuditQueryService.class),
         slot -> driver);
   }
 

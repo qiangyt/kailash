@@ -49,7 +49,7 @@ export default {
     oidcCallbackFailed: "OIDC sign-in rejected by the identity service: {message}",
   },
   slots: {
-    searchPlaceholder: "Search ID / resource / endpoint",
+    searchPlaceholder: "Search ID / resource / caller app / run",
     acquire: "+ Acquire Slot",
     empty: "No slots yet — click “+ Acquire Slot” at the top right to create one; if empty due to filters, click “Reset”",
     emptyFiltered: "No matching results — click “Reset” to clear filters",
@@ -57,7 +57,7 @@ export default {
       slotId: "Slot ID",
       category: "Category",
       resource: "Resource",
-      endpoint: "Endpoint",
+      connection: "Connection",
       status: "Status",
       owner: "Owner",
       callerApp: "Caller App",
@@ -195,7 +195,7 @@ export default {
   },
   credentials: {
     title: "Credentials",
-    endpoint: "Endpoint",
+    connection: "Connection",
     username: "Username",
     password: "Password",
     noAuth: "This category requires no credentials",

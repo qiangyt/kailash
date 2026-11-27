@@ -6,19 +6,26 @@
 export type SlotStatus = "PROVISIONED" | "ALLOCATED" | "FAILED";
 
 export interface SlotCredentials {
-  endpoint: string;
   username: string;
   password: string;
+}
+
+export interface SlotConnection {
+  category: string;
+  scheme?: string | null;
+  host?: string | null;
+  port?: number | null;
+  [extension: string]: unknown;
 }
 
 export interface SlotView {
   slotId: string;
   category: string;
   resourceName: string;
-  endpoint: string;
+  connection: SlotConnection | null;
+  urls: Record<string, string>;
   credentials: SlotCredentials | null;
   status: SlotStatus;
-  managementUrl: string;
   expiresAt: string;
   ownerUsername: string;
   ownerNickName: string;

@@ -8,19 +8,18 @@ import (
 var _ MappedNullable = &Slot{}
 
 type Slot struct {
-	Category      *string             `json:"category,omitempty"`
-	ChannelPrefix *string             `json:"channelPrefix,omitempty"`
-	Credentials   *SlotCredentials    `json:"credentials,omitempty"`
-	Endpoint      *string             `json:"endpoint,omitempty"`
-	ExpiresAt     *time.Time          `json:"expiresAt,omitempty"`
-	Instance      *InstanceDescriptor `json:"instance,omitempty"`
-	ManagementUrl *string             `json:"managementUrl,omitempty"`
-	Provider      *bool               `json:"provider,omitempty"`
-	ResourceName  *string             `json:"resourceName,omitempty"`
-	Site          *string             `json:"site,omitempty"`
-	SlotId        *string             `json:"slotId,omitempty"`
-	Status        *string             `json:"status,omitempty"`
-	TenantId      *string             `json:"tenantId,omitempty"`
+	Category     *string             `json:"category,omitempty"`
+	Connection   *ResourceConnection `json:"connection,omitempty"`
+	Credentials  *SlotCredentials    `json:"credentials,omitempty"`
+	ExpiresAt    *time.Time          `json:"expiresAt,omitempty"`
+	Instance     *InstanceDescriptor `json:"instance,omitempty"`
+	Provider     *bool               `json:"provider,omitempty"`
+	ResourceName *string             `json:"resourceName,omitempty"`
+	Site         *string             `json:"site,omitempty"`
+	SlotId       *string             `json:"slotId,omitempty"`
+	Status       *string             `json:"status,omitempty"`
+	TenantId     *string             `json:"tenantId,omitempty"`
+	Urls         map[string]string   `json:"urls,omitempty"`
 }
 
 func NewSlot() *Slot {
@@ -60,31 +59,31 @@ func (o *Slot) SetCategory(v string) {
 	o.Category = &v
 }
 
-func (o *Slot) GetChannelPrefix() string {
-	if o == nil || IsNil(o.ChannelPrefix) {
-		var ret string
+func (o *Slot) GetConnection() ResourceConnection {
+	if o == nil || IsNil(o.Connection) {
+		var ret ResourceConnection
 		return ret
 	}
-	return *o.ChannelPrefix
+	return *o.Connection
 }
 
-func (o *Slot) GetChannelPrefixOk() (*string, bool) {
-	if o == nil || IsNil(o.ChannelPrefix) {
+func (o *Slot) GetConnectionOk() (*ResourceConnection, bool) {
+	if o == nil || IsNil(o.Connection) {
 		return nil, false
 	}
-	return o.ChannelPrefix, true
+	return o.Connection, true
 }
 
-func (o *Slot) HasChannelPrefix() bool {
-	if o != nil && !IsNil(o.ChannelPrefix) {
+func (o *Slot) HasConnection() bool {
+	if o != nil && !IsNil(o.Connection) {
 		return true
 	}
 
 	return false
 }
 
-func (o *Slot) SetChannelPrefix(v string) {
-	o.ChannelPrefix = &v
+func (o *Slot) SetConnection(v ResourceConnection) {
+	o.Connection = &v
 }
 
 func (o *Slot) GetCredentials() SlotCredentials {
@@ -112,33 +111,6 @@ func (o *Slot) HasCredentials() bool {
 
 func (o *Slot) SetCredentials(v SlotCredentials) {
 	o.Credentials = &v
-}
-
-func (o *Slot) GetEndpoint() string {
-	if o == nil || IsNil(o.Endpoint) {
-		var ret string
-		return ret
-	}
-	return *o.Endpoint
-}
-
-func (o *Slot) GetEndpointOk() (*string, bool) {
-	if o == nil || IsNil(o.Endpoint) {
-		return nil, false
-	}
-	return o.Endpoint, true
-}
-
-func (o *Slot) HasEndpoint() bool {
-	if o != nil && !IsNil(o.Endpoint) {
-		return true
-	}
-
-	return false
-}
-
-func (o *Slot) SetEndpoint(v string) {
-	o.Endpoint = &v
 }
 
 func (o *Slot) GetExpiresAt() time.Time {
@@ -193,33 +165,6 @@ func (o *Slot) HasInstance() bool {
 
 func (o *Slot) SetInstance(v InstanceDescriptor) {
 	o.Instance = &v
-}
-
-func (o *Slot) GetManagementUrl() string {
-	if o == nil || IsNil(o.ManagementUrl) {
-		var ret string
-		return ret
-	}
-	return *o.ManagementUrl
-}
-
-func (o *Slot) GetManagementUrlOk() (*string, bool) {
-	if o == nil || IsNil(o.ManagementUrl) {
-		return nil, false
-	}
-	return o.ManagementUrl, true
-}
-
-func (o *Slot) HasManagementUrl() bool {
-	if o != nil && !IsNil(o.ManagementUrl) {
-		return true
-	}
-
-	return false
-}
-
-func (o *Slot) SetManagementUrl(v string) {
-	o.ManagementUrl = &v
 }
 
 func (o *Slot) GetProvider() bool {
@@ -384,6 +329,33 @@ func (o *Slot) SetTenantId(v string) {
 	o.TenantId = &v
 }
 
+func (o *Slot) GetUrls() map[string]string {
+	if o == nil || IsNil(o.Urls) {
+		var ret map[string]string
+		return ret
+	}
+	return o.Urls
+}
+
+func (o *Slot) GetUrlsOk() (map[string]string, bool) {
+	if o == nil || IsNil(o.Urls) {
+		return map[string]string{}, false
+	}
+	return o.Urls, true
+}
+
+func (o *Slot) HasUrls() bool {
+	if o != nil && !IsNil(o.Urls) {
+		return true
+	}
+
+	return false
+}
+
+func (o *Slot) SetUrls(v map[string]string) {
+	o.Urls = v
+}
+
 func (o Slot) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -397,23 +369,17 @@ func (o Slot) ToMap() (map[string]interface{}, error) {
 	if !IsNil(o.Category) {
 		toSerialize["category"] = o.Category
 	}
-	if !IsNil(o.ChannelPrefix) {
-		toSerialize["channelPrefix"] = o.ChannelPrefix
+	if !IsNil(o.Connection) {
+		toSerialize["connection"] = o.Connection
 	}
 	if !IsNil(o.Credentials) {
 		toSerialize["credentials"] = o.Credentials
-	}
-	if !IsNil(o.Endpoint) {
-		toSerialize["endpoint"] = o.Endpoint
 	}
 	if !IsNil(o.ExpiresAt) {
 		toSerialize["expiresAt"] = o.ExpiresAt
 	}
 	if !IsNil(o.Instance) {
 		toSerialize["instance"] = o.Instance
-	}
-	if !IsNil(o.ManagementUrl) {
-		toSerialize["managementUrl"] = o.ManagementUrl
 	}
 	if !IsNil(o.Provider) {
 		toSerialize["provider"] = o.Provider
@@ -432,6 +398,9 @@ func (o Slot) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.TenantId) {
 		toSerialize["tenantId"] = o.TenantId
+	}
+	if !IsNil(o.Urls) {
+		toSerialize["urls"] = o.Urls
 	}
 	return toSerialize, nil
 }

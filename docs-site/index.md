@@ -8,8 +8,9 @@ everything is reclaimed automatically.
 
 **In 30 seconds:**
 
-- **One call, one resource.** Acquire returns the resource's endpoint and a
-  per-slot credential in the same response; optional seed data can ride along
+- **One call, one resource.** Acquire returns the resource's connection facts
+  and ready-made connection URLs plus a per-slot credential in the same
+  response; optional seed data can ride along
   in the same call, so the resource is usable the moment the request returns.
 - **Isolated and reproducible.** Resources get random names under your
   ownership only; snapshots capture a slot's data so the next acquire can

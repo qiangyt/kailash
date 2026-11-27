@@ -58,9 +58,11 @@ public class SlotReadMcpTools implements McpToolProvider {
         McpSchema.Tool.builder(
                 "list_slots", McpToolSupport.schema(slotFilterProperties(), List.of()))
             .description(
-                "List slots with pagination (USER sees only slots they acquired; ROOT sees all). First step "
-                    + "for troubleshooting and cleaning up leftover slots: filter by callerApp/callerRun/status, "
-                    + "then use the slotIds for follow-up operations.")
+                "List slots with pagination (USER sees only slots they acquired; ROOT sees all). Each row "
+                    + "carries connection (structured fields) + urls (ready-made connection strings; "
+                    + "Auth-suffixed keys carry credentials) + credentials for connecting directly. First "
+                    + "step for troubleshooting and cleaning up leftover slots: filter by "
+                    + "callerApp/callerRun/status, then use the slotIds for follow-up operations.")
             .build();
     return SyncToolSpecification.builder()
         .tool(tool)
@@ -122,8 +124,7 @@ public class SlotReadMcpTools implements McpToolProvider {
         "callerRun",
         McpToolSupport.str(
             "Filter by run identifier (comma-separated); date prefixes like 2026-09-23 work"));
-    props.put(
-        "q", McpToolSupport.str("Fuzzy search (slotId/resourceName/endpoint/callerApp/callerRun)"));
+    props.put("q", McpToolSupport.str("Fuzzy search (slotId/resourceName/callerApp/callerRun)"));
     props.put("page", McpToolSupport.integer("Page number (0-based, default 0)"));
     props.put("size", McpToolSupport.integer("Page size (default 20, max 100)"));
     props.put("sort", McpToolSupport.str("Sort, like createdAt,desc (default) / expiresAt,asc"));

@@ -15,6 +15,7 @@ import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.SystemException;
+import com.wxcount.kailash.plugin.es.EsConnection;
 import com.wxcount.kailash.plugin.es.EsIndexSuffixValidator;
 import com.wxcount.kailash.plugin.es.EsSeedPayload;
 import com.wxcount.kailash.plugin.es.EsSlotSpec;
@@ -31,7 +32,6 @@ import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.CredentialGroupRegistry;
 import com.wxcount.kailash.sdk.slot.CredentialGroupStore;
@@ -219,9 +219,12 @@ public class ElasticsearchSlotDriver implements SlotDriver {
   public AcquireResult acquire(ShellRequest req) {
     ShellSpec spec = req.spec();
 
-    String suffix = spec.suffix() == null ? null : EsIndexSuffixValidator.validate(spec.suffix());
+    String suffix =
+        spec.suffix() == null ? null : EsIndexSuffixValidator.validate(spec.suffix(), "suffix");
 
     InstanceHandle instance = requireShellInstance(req);
+
+    EsConnection connection = EsRuntime.connectionOf(instance);
     ElasticsearchClient client = runtime.clientFor(instance);
     CredentialGroupRegistry groups = groupState.groupsFor(instance);
     ConcurrentMap<String, String> groupHexes = groupState.groupHexesFor(instance.name());
@@ -263,8 +266,9 @@ public class ElasticsearchSlotDriver implements SlotDriver {
               username,
               role,
               index);
+
           return new AcquireResult(
-              new SlotCredentials(username, membership.password(), null), index);
+              new SlotCredentials(username, membership.password(), null), index, connection);
         });
   }
 
@@ -287,7 +291,7 @@ public class ElasticsearchSlotDriver implements SlotDriver {
         && security.userExists(instance, membership.username())) {
       groups.abandonGroup(membership.username());
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "requestedCredentials.username already exists on the instance (foreign or"
               + " infrastructure account): "
               + membership.username());

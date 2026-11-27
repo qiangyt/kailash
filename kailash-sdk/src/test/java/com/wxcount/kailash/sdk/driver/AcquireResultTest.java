@@ -4,6 +4,8 @@
  */
 package com.wxcount.kailash.sdk.driver;
 
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
+import com.wxcount.kailash.sdk.dto.SdkTestConnection;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import org.junit.jupiter.api.Test;
 
@@ -13,47 +15,25 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class AcquireResultTest {
 
   @Test
-  void fourArgConvenienceConstructor_allComponents() {
-    SlotCredentials creds = new SlotCredentials("user", "pass", null);
-    AcquireResult result =
-        new AcquireResult(creds, "kg_ab12", "http://es:9200", "http://mgmt:9200");
+  void canonicalConstructor_carriesConnection() {
+    SlotCredentials creds = new SlotCredentials("ku_a1b2c3d4", "pass", null);
+    ResourceConnection connection = new SdkTestConnection("postgresql", "h", 15432, "kailash");
+    AcquireResult result = new AcquireResult(creds, "kg_ab12", connection);
     assertEquals(creds, result.credentials());
     assertEquals("kg_ab12", result.resourceName());
-    assertEquals("http://es:9200", result.endpoint());
-    assertEquals("http://mgmt:9200", result.managementUrl());
-
-    assertNull(result.channelPrefix());
+    assertEquals(connection, result.connection());
+    assertEquals("sdk-test", result.connection().category());
+    assertEquals("postgresql", result.connection().scheme());
   }
 
   @Test
-  void canonicalConstructor_carriesChannelPrefix() {
+  void twoArgConstructor_connectionNull() {
 
-    AcquireResult result =
-        new AcquireResult(
-            new SlotCredentials("default", "pass", null), "3", null, null, "kg_ab12cd34");
-    assertEquals("kg_ab12cd34", result.channelPrefix());
-    assertEquals("3", result.resourceName());
-    assertEquals("default", result.credentials().username());
-  }
-
-  @Test
-  void canonicalConstructor_channelPrefixNullable() {
-
-    AcquireResult result =
-        new AcquireResult(new SlotCredentials("elastic", "pw", null), "kg-x", null, null, null);
-    assertNull(result.channelPrefix());
-  }
-
-  @Test
-  void twoArgConstructor_endpointsNull() {
     SlotCredentials creds = new SlotCredentials("user", "pass", null);
     AcquireResult result = new AcquireResult(creds, "kg_ab12");
     assertEquals(creds, result.credentials());
     assertEquals("kg_ab12", result.resourceName());
-    assertNull(result.endpoint());
-    assertNull(result.managementUrl());
-
-    assertNull(result.channelPrefix());
+    assertNull(result.connection());
   }
 
   @Test

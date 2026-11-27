@@ -128,6 +128,46 @@ class SeedSpec(BaseModel):
         error_messages = []
         match = 0
 
+        _data_type = json.loads(json_str).get("category")
+        if not _data_type:
+            raise ValueError("Failed to lookup data type from the field `category` in the input.")
+
+        if _data_type == "demo":
+            instance.actual_instance = DemoSeedSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "elasticsearch":
+            instance.actual_instance = EsSeedSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "minio":
+            instance.actual_instance = MinioSeedSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "mysql":
+            instance.actual_instance = MysqlSeedSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "postgresql":
+            instance.actual_instance = PgSeedSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "rabbitmq":
+            instance.actual_instance = RabbitmqSeedSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "redis":
+            instance.actual_instance = RedisSeedSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "redis-ns":
+            instance.actual_instance = RedisNsSeedSpec.from_json(json_str)
+            return instance
+
+        if _data_type == "redis-pinned":
+            instance.actual_instance = RedisPinnedSeedSpec.from_json(json_str)
+            return instance
+
         try:
             instance.actual_instance = DemoSeedSpec.from_json(json_str)
             match += 1

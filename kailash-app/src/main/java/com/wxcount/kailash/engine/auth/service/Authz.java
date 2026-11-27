@@ -52,6 +52,8 @@ public final class Authz {
         || (snapshot.getOwner() != null && current.userId().equals(snapshot.getOwner()))) {
       return;
     }
-    throw new NotFoundException(SlotErrorCode.SNAPSHOT_NOT_FOUND);
+
+    throw new NotFoundException(
+        SlotErrorCode.SNAPSHOT_NOT_FOUND, "snapshot not found: " + snapshot.getSnapshotId());
   }
 }

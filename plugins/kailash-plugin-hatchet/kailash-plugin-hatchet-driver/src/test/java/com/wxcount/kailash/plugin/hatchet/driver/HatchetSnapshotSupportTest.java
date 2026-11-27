@@ -110,8 +110,11 @@ class HatchetSnapshotSupportTest {
         "hatchet",
         TENANT_ID,
         null,
+        null,
         new SlotCredentials(null, null, SLOT_TOKEN),
         SlotStatus.ALLOCATED,
+        null,
+        null,
         null,
         null,
         new InstanceDescriptor(INSTANCE_NAME, "hatchet", null, null, null, true, 0, 1, null));

@@ -5,7 +5,7 @@
 package com.wxcount.kailash.plugin.pg;
 
 import com.wxcount.common.exception.BadRequestException;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.util.regex.Pattern;
 
 /**
@@ -22,8 +22,10 @@ import java.util.regex.Pattern;
  * limit).
  *
  * <p><b>Failure semantics</b>: an illegal name throws {@link BadRequestException} directly ({@link
- * KailashErrorCode#INVALID_ARGUMENT}, HTTP 400). The DDL never reaches PG - this is fail-fast by
- * design: no fallback (no fixing on the user's behalf, no default value, no swallowing errors).
+ * SlotErrorCode#SPEC_FIELD_INVALID}, HTTP 400, preserveRawMessage — the three-part message reaches
+ * the response surface verbatim: field name + actual value / expected rule / fix guidance). The DDL
+ * never reaches PG - this is fail-fast by design: no fallback (no fixing on the user's behalf, no
+ * default value, no swallowing errors).
  *
  * <p><b>Where it is used</b>: {@link PostgresSlotDriver#acquire} (shell creation, validates
  * spec.schemaSuffix and the derived full schema name) + {@link PostgresSlotDriver#deprovision}
@@ -63,13 +65,26 @@ public final class PgIdentifierValidator {
    * directly.
    *
    * @param name identifier to validate (external input, e.g. a schema name)
+   * @param fieldName field name in the caller's context (feeds the first part of the three-part
+   *     message — the translation layer passes the spec field name such as {@code schemaSuffix},
+   *     the driver's defense-in-depth passes {@code suffix}, the resourceName chain passes {@code
+   *     resourceName})
    * @return the input itself (returned as-is when legal)
    * @throws BadRequestException illegal input (null/empty/regex mismatch) - HTTP 400
    */
-  public static String validate(String name) {
-    if (name == null || !PG_IDENTIFIER.matcher(name).matches()) {
+  public static String validate(String name, String fieldName) {
+    if (name == null || name.isEmpty()) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT, "invalid identifier: " + name);
+          SlotErrorCode.SPEC_FIELD_INVALID, fieldName + " must not be blank");
+    }
+    if (!PG_IDENTIFIER.matcher(name).matches()) {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          fieldName
+              + " '"
+              + name
+              + "' is invalid: PG unquoted identifiers must match"
+              + " ^[a-zA-Z_][a-zA-Z0-9_]{0,62}$; use underscores");
     }
     return name;
   }

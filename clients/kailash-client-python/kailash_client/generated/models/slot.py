@@ -7,6 +7,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from kailash_client.generated.models.instance_descriptor import InstanceDescriptor
+from kailash_client.generated.models.resource_connection import ResourceConnection
 from kailash_client.generated.models.slot_credentials import SlotCredentials
 from typing import Optional, Set
 from typing_extensions import Self
@@ -15,19 +16,18 @@ from pydantic_core import to_jsonable_python
 class Slot(BaseModel):
 
     category: Optional[StrictStr] = None
-    channel_prefix: Optional[StrictStr] = Field(default=None, alias="channelPrefix")
+    connection: Optional[ResourceConnection] = None
     credentials: Optional[SlotCredentials] = None
-    endpoint: Optional[StrictStr] = None
     expires_at: Optional[datetime] = Field(default=None, alias="expiresAt")
     instance: Optional[InstanceDescriptor] = None
-    management_url: Optional[StrictStr] = Field(default=None, alias="managementUrl")
     provider: Optional[StrictBool] = None
     resource_name: Optional[StrictStr] = Field(default=None, alias="resourceName")
     site: Optional[StrictStr] = None
     slot_id: Optional[StrictStr] = Field(default=None, alias="slotId")
     status: Optional[StrictStr] = None
     tenant_id: Optional[StrictStr] = Field(default=None, alias="tenantId")
-    __properties: ClassVar[List[str]] = ["category", "channelPrefix", "credentials", "endpoint", "expiresAt", "instance", "managementUrl", "provider", "resourceName", "site", "slotId", "status", "tenantId"]
+    urls: Optional[Dict[str, StrictStr]] = None
+    __properties: ClassVar[List[str]] = ["category", "connection", "credentials", "expiresAt", "instance", "provider", "resourceName", "site", "slotId", "status", "tenantId", "urls"]
 
     @field_validator('status')
     def status_validate_enum(cls, value):
@@ -70,6 +70,9 @@ class Slot(BaseModel):
             exclude_none=True,
         )
 
+        if self.connection:
+            _dict['connection'] = self.connection.to_dict()
+
         if self.credentials:
             _dict['credentials'] = self.credentials.to_dict()
 
@@ -88,17 +91,16 @@ class Slot(BaseModel):
 
         _obj = cls.model_validate({
             "category": obj.get("category"),
-            "channelPrefix": obj.get("channelPrefix"),
+            "connection": ResourceConnection.from_dict(obj["connection"]) if obj.get("connection") is not None else None,
             "credentials": SlotCredentials.from_dict(obj["credentials"]) if obj.get("credentials") is not None else None,
-            "endpoint": obj.get("endpoint"),
             "expiresAt": obj.get("expiresAt"),
             "instance": InstanceDescriptor.from_dict(obj["instance"]) if obj.get("instance") is not None else None,
-            "managementUrl": obj.get("managementUrl"),
             "provider": obj.get("provider"),
             "resourceName": obj.get("resourceName"),
             "site": obj.get("site"),
             "slotId": obj.get("slotId"),
             "status": obj.get("status"),
-            "tenantId": obj.get("tenantId")
+            "tenantId": obj.get("tenantId"),
+            "urls": obj.get("urls")
         })
         return _obj

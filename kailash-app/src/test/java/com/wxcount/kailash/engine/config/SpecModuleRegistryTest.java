@@ -5,6 +5,7 @@
 package com.wxcount.kailash.engine.config;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 import java.util.List;
@@ -18,6 +19,17 @@ class SpecModuleRegistryTest {
     @Override
     public Class<? extends SlotSpec> slotSpecType() {
       return FakeSpec.class;
+    }
+
+    @Override
+    public Class<? extends ResourceConnection> connectionType() {
+      return FakeConnection.class;
+    }
+
+    @Override
+    public java.util.Map<String, String> urlsOf(
+        ResourceConnection connection, com.wxcount.kailash.sdk.dto.SlotCredentials credentials) {
+      return java.util.Map.of();
     }
 
     @Override
@@ -41,6 +53,14 @@ class SpecModuleRegistryTest {
     @Override
     public String resourceName(String slotId) {
       return "fake-" + slotId;
+    }
+  }
+
+  @JsonTypeName("fake-cat")
+  static class FakeConnection extends ResourceConnection {
+    @Override
+    public String category() {
+      return "fake-cat";
     }
   }
 

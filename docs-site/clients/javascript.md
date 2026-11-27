@@ -29,8 +29,7 @@ extensionless imports to the corresponding `.js` files.
 
 ## Minimal example
 
-Acquire a `redis` slot, print its endpoint, release in `finally` with
-`forceDrop: true` (the form that also deprovisions the underlying resource).
+Acquire a `redis` slot, print its connection URL, release in `finally` (the form that also deprovisions the underlying resource).
 The generated api methods are callback-style; wrap them in a Promise for
 `await`:
 
@@ -46,12 +45,10 @@ const slot = await new Promise((resolve, reject) => {
   );
 });
 try {
-  console.log(slot.slotId, slot.endpoint);
+  console.log(slot.slotId, slot.urls.redis);
 } finally {
   await new Promise((resolve, reject) => {
-    client.slots.release(slot.slotId, { forceDrop: true }, (err) =>
-      err ? reject(err) : resolve(),
-    );
+    client.slots.release(slot.slotId, (err) => (err ? reject(err) : resolve()));
   });
 }
 ```

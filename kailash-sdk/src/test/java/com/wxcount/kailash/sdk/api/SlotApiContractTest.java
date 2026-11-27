@@ -23,7 +23,7 @@ class SlotApiContractTest {
     Method acquire = SlotApi.class.getMethod("acquire", AcquireRequest.class);
     assertEquals(Slot.class, acquire.getReturnType(), "acquire should release");
 
-    Method release = SlotApi.class.getMethod("release", String.class, boolean.class);
+    Method release = SlotApi.class.getMethod("release", String.class);
     assertEquals(void.class, release.getReturnType(), "release should return void");
 
     Method provision = SlotApi.class.getMethod("provision", String.class, ProvisionRequest.class);
@@ -36,7 +36,7 @@ class SlotApiContractTest {
     assertEquals(
         false,
         methodExists(SlotApi.class, "deprovision", String.class),
-        "deprovision method should have been removed (covered by release(forceDrop=true))");
+        "deprovision method should have been removed (covered by release)");
   }
 
   private static boolean methodExists(Class<?> klass, String name, Class<?>... paramTypes) {

@@ -59,14 +59,18 @@ The acquire response carries:
   slotId: the physical prefix `1|<slotId>|` is derived from it, and the
   prefix is not treated as a secret (see the honest boundary below — it
   doesn't need to be).
-- `endpoint` — the **proxy's** data-plane URL, e.g.
-  `redis://<your-host>:<proxy-port>`. Connecting to a backend Redis directly
-  is not part of the contract.
+- `connection` — the structured connection: `scheme: redis`, `host`/`port`
+  (the **proxy's** data-plane address). Connecting to a backend Redis
+  directly is not part of the contract. There is no `db` field — the
+  category has no db concept.
+- `urls` — `redis` (no credentials, deliberately **no** `/db` segment) and
+  `redisAuth` (credentials in the URL userinfo):
+
+  ```text
+  redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:<proxy-port>
+  ```
 - `credentials` — `username` + `password` of the per-slot ACL user
   (`slot-<slotId>`, password from `ACL GENPASS`).
-- `channelPrefix` — **`null`**. Channels are prefixed on the wire exactly
-  like keys; publish and subscribe with your own channel names and other
-  slots' channels are invisible.
 - `status`, `expiresAt` — the usual slot bookkeeping.
 
 Connection rules:
@@ -74,7 +78,8 @@ Connection rules:
 1. **Always AUTH with both username and password** (three-argument `AUTH`,
    or `HELLO` with auth). Password-only AUTH is rejected outright — the
    proxy binds each connection's identity to the slot route and re-verifies
-   it on re-authentication.
+   it on re-authentication (`redisAuth` already carries the two-argument
+   form).
 2. **There is no db.** A `redis://.../3` suffix or a client-side database
    setting has no effect, and `SELECT` is answered locally with `+OK` — the
    proxy acknowledges it but it never reaches the backend (an in-script
@@ -96,16 +101,22 @@ JSON
 ```
 
 Response `200` (values abbreviated) — note `resourceName` is the slotId and
-`channelPrefix` is `null`:
+the urls carry no `/db` segment:
 
 ```json
 {
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "redis-ns",
   "resourceName": "slot-V1StGXR8-Z5jdHi6B-myT",
-  "endpoint": "redis://<your-host>:<proxy-port>",
+  "connection": {
+    "category": "redis-ns", "scheme": "redis",
+    "host": "<your-host>", "port": 16390
+  },
+  "urls": {
+    "redis": "redis://<your-host>:<proxy-port>",
+    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:<proxy-port>"
+  },
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
-  "channelPrefix": null,
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
 }
@@ -118,12 +129,12 @@ redis-cli -u 'redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:<pr
 "hello"
 ```
 
-Release when done — **`forceDrop=true` is mandatory on this category**
-(`false` is rejected with `400 SLOT-1024`; see [Notes](#notes)):
+Release when done — the route, the ACL user and every key under the prefix are
+torn down with the slot:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Command surface
@@ -186,11 +197,10 @@ registered rules instead.
   slot's prefix is removed at acquire; release deletes the proxy route, the
   ACL user, and every key under the prefix (in that order). Nothing carries
   over.
-- **`forceDrop=false` is not supported**: releasing with `forceDrop=false`
-  answers `400 SLOT-1024` (`kailash.slot.force_drop_required`) and changes
-  nothing. A dropped row without teardown would leave an orphaned prefix
-  domain no future acquire is allowed to assume, so every valid release is
-  a full one.
+- **Release is always a full teardown**: the proxy route, the ACL user and
+  every key under the prefix are deleted with the slot, in that order. A
+  row-only delete is not a thing — it would leave an orphaned prefix domain no
+  future acquire is allowed to assume.
 - **Capacity is not capped at 16.** This tier has no db indexes to run out
   of: the ceiling is what the operator declares per instance (the driver's
   guard rail defaults to 100 slots and is configurable — the real limit is

@@ -8,6 +8,7 @@ import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.sdk.driver.SlotDriver;
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 import java.util.List;
@@ -96,6 +97,17 @@ class AgentDriverRegistryTest {
     }
 
     @Override
+    public Class<? extends ResourceConnection> connectionType() {
+      return AnnotatedConnection.class;
+    }
+
+    @Override
+    public java.util.Map<String, String> urlsOf(
+        ResourceConnection connection, com.wxcount.kailash.sdk.dto.SlotCredentials credentials) {
+      return java.util.Map.of();
+    }
+
+    @Override
     public String description() {
       return "annotated test category";
     }
@@ -103,6 +115,15 @@ class AgentDriverRegistryTest {
     @Override
     public String usage() {
       return "test";
+    }
+  }
+
+  @JsonTypeName("annotated")
+  static class AnnotatedConnection extends ResourceConnection {
+
+    @Override
+    public String category() {
+      return "annotated";
     }
   }
 

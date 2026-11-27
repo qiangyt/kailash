@@ -372,6 +372,9 @@ class MysqldumpRunnerTest {
     assertThat(MysqldumpRunner.hostOf("jdbc:mysql://h:3307/db?useSSL=false")).isEqualTo("h");
     assertThat(MysqldumpRunner.portOf("jdbc:mysql://h:3307/db?useSSL=false")).isEqualTo(3307);
 
+    assertThat(MysqldumpRunner.hostOf("jdbc:mysql://[::1]:3307/")).isEqualTo("::1");
+    assertThat(MysqldumpRunner.portOf("jdbc:mysql://[::1]:3307/")).isEqualTo(3307);
+
     assertThat(MysqldumpRunner.hostOf("jdbc:mysql://localhost:33471/")).isEqualTo("127.0.0.1");
   }
 

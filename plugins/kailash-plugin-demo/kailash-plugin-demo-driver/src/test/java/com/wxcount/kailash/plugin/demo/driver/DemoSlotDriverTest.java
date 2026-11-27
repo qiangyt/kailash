@@ -11,6 +11,7 @@ import ch.qos.logback.core.read.ListAppender;
 import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
+import com.wxcount.kailash.plugin.demo.DemoConnection;
 import com.wxcount.kailash.plugin.demo.DemoSeedPayload;
 import com.wxcount.kailash.plugin.demo.DemoSlotSpec;
 import com.wxcount.kailash.plugin.demo.DemoSpecTranslator;
@@ -60,7 +61,18 @@ class DemoSlotDriverTest {
 
   private static Slot slot(String slotId) {
     return new Slot(
-        slotId, "demo", "demo-" + slotId, null, null, SlotStatus.ALLOCATED, null, null, null);
+        slotId,
+        "demo",
+        "demo-" + slotId,
+        null,
+        null,
+        null,
+        SlotStatus.ALLOCATED,
+        null,
+        null,
+        null,
+        null,
+        null);
   }
 
   private static ShellRequest shell(Slot slot, DemoSlotSpec spec) {
@@ -81,7 +93,7 @@ class DemoSlotDriverTest {
         .satisfies(
             e ->
                 assertThat(((BadRequestException) e).getErrorCode())
-                    .isEqualTo(SystemErrorCode.INVALID_ARGUMENT));
+                    .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID));
   }
 
   @Test
@@ -97,14 +109,14 @@ class DemoSlotDriverTest {
         .satisfies(
             e ->
                 assertThat(((BadRequestException) e).getErrorCode())
-                    .isEqualTo(SystemErrorCode.INVALID_ARGUMENT));
+                    .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID));
   }
 
   @Test
   @DisplayName("provision guard: payload not DemoSeedPayload → PROVISION_FAILED")
   void provision_rejectsForeignPayloadType() {
     DemoSlotDriver driver = new DemoSlotDriver(new DemoPluginProperties());
-    SeedRequest req = new SeedRequest("slot-p1", "demo-slot-p1", null, "demo://in-memory", null);
+    SeedRequest req = new SeedRequest("slot-p1", "demo-slot-p1", null, new DemoConnection(), null);
 
     assertThatThrownBy(() -> driver.provision(req, new SeedPayload() {}))
         .isInstanceOf(InternalErrorException.class)

@@ -11,6 +11,7 @@ import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.SlotRepository;
 import com.wxcount.kailash.sdk.dto.CategoryInfo;
 import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.spi.SpecModule;
@@ -49,6 +50,17 @@ class CategoryServiceTest {
     }
 
     @Override
+    public Class<? extends ResourceConnection> connectionType() {
+      return FakeConnection.class;
+    }
+
+    @Override
+    public java.util.Map<String, String> urlsOf(
+        ResourceConnection connection, com.wxcount.kailash.sdk.dto.SlotCredentials credentials) {
+      return java.util.Map.of();
+    }
+
+    @Override
     public String description() {
       return "Test fake module (fake-cat): for the listCategories five-source merge UTs, no real resource semantics.";
     }
@@ -56,6 +68,14 @@ class CategoryServiceTest {
     @Override
     public String usage() {
       return "Only for CategoryService UTs; cannot be acquired.";
+    }
+  }
+
+  @JsonTypeName("fake-cat")
+  static class FakeConnection extends ResourceConnection {
+    @Override
+    public String category() {
+      return "fake-cat";
     }
   }
 

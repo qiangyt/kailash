@@ -419,8 +419,11 @@ class ElasticsearchSlotDriverProbeRestoreTest {
             "elasticsearch",
             "kg-" + DERIVED_HEX + "-it_x",
             null,
+            null,
             persisted,
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             instance);
@@ -448,31 +451,31 @@ class ElasticsearchSlotDriverProbeRestoreTest {
 
   @Test
   void suffixValidator_nullOrBlank_throws() {
-    assertThatThrownBy(() -> EsIndexSuffixValidator.validate(null))
+    assertThatThrownBy(() -> EsIndexSuffixValidator.validate(null, "indexSuffix"))
         .isInstanceOf(BadRequestException.class);
-    assertThatThrownBy(() -> EsIndexSuffixValidator.validate(""))
+    assertThatThrownBy(() -> EsIndexSuffixValidator.validate("", "indexSuffix"))
         .isInstanceOf(BadRequestException.class);
   }
 
   @Test
   void suffixValidator_tooLong_throws() {
     String tooLong = "a".repeat(244);
-    assertThatThrownBy(() -> EsIndexSuffixValidator.validate(tooLong))
+    assertThatThrownBy(() -> EsIndexSuffixValidator.validate(tooLong, "indexSuffix"))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("too long");
   }
 
   @Test
   void suffixValidator_startsWithHyphenOrUnderscore_throws() {
-    assertThatThrownBy(() -> EsIndexSuffixValidator.validate("-abc"))
+    assertThatThrownBy(() -> EsIndexSuffixValidator.validate("-abc", "indexSuffix"))
         .isInstanceOf(BadRequestException.class);
-    assertThatThrownBy(() -> EsIndexSuffixValidator.validate("_abc"))
+    assertThatThrownBy(() -> EsIndexSuffixValidator.validate("_abc", "indexSuffix"))
         .isInstanceOf(BadRequestException.class);
   }
 
   @Test
   void suffixValidator_valid_returnsSame() {
-    assertThat(EsIndexSuffixValidator.validate("it_x-1")).isEqualTo("it_x-1");
+    assertThat(EsIndexSuffixValidator.validate("it_x-1", "indexSuffix")).isEqualTo("it_x-1");
   }
 
   private Slot newSlot(String id, String resourceName) {
@@ -482,7 +485,10 @@ class ElasticsearchSlotDriverProbeRestoreTest {
         resourceName,
         null,
         null,
+        null,
         SlotStatus.PROVISIONED,
+        null,
+        null,
         null,
         null,
         instance);
@@ -494,8 +500,11 @@ class ElasticsearchSlotDriverProbeRestoreTest {
         "elasticsearch",
         resourceName,
         null,
+        null,
         new SlotCredentials(username, "somepass", null),
         SlotStatus.PROVISIONED,
+        null,
+        null,
         null,
         null,
         instance);
@@ -512,11 +521,11 @@ class ElasticsearchSlotDriverProbeRestoreTest {
 
   private SeedRequest seedReq(Slot slot) {
     return new SeedRequest(
-        slot.slotId(), slot.resourceName(), slot.credentials(), mockEsEndpoint(), instanceHandle);
+        slot.slotId(), slot.resourceName(), slot.credentials(), mockEsConnection(), instanceHandle);
   }
 
-  private String mockEsEndpoint() {
-    return "http://127.0.0.1:" + mockEs.getAddress().getPort();
+  private EsConnection mockEsConnection() {
+    return new EsConnection("http", "127.0.0.1", mockEs.getAddress().getPort());
   }
 
   @Test

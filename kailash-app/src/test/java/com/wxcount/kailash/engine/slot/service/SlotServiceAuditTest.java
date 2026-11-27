@@ -8,6 +8,7 @@ import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
+import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
@@ -37,7 +38,7 @@ import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.dto.WhenFull;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -136,6 +137,7 @@ class SlotServiceAuditTest {
             relayLifecycleProvider,
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             slot -> driver);
   }
 
@@ -279,7 +281,7 @@ class SlotServiceAuditTest {
   @Test
   void acquire_driverBadRequest_recordsFailureWithoutSlotRow() {
     when(driver.acquire(any(ShellRequest.class)))
-        .thenThrow(new BadRequestException(KailashErrorCode.INVALID_ARGUMENT, "bad spec"));
+        .thenThrow(new BadRequestException(SlotErrorCode.SPEC_FIELD_INVALID, "bad spec"));
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
     spec.setTimeoutSeconds(600);
 
@@ -319,6 +321,7 @@ class SlotServiceAuditTest {
             relayLifecycleProvider,
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             slot -> driver);
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
     spec.setTimeoutSeconds(600);
@@ -396,7 +399,7 @@ class SlotServiceAuditTest {
     slot.setExpiresAt(slot.getCreatedAt().plus(Duration.ofHours(2)));
     when(slotRepository.findBySlotIdForUpdate("slot-1")).thenReturn(Optional.of(slot));
 
-    releaseForceDrop("slot-1", TriggerSource.SWEEPER);
+    release("slot-1", TriggerSource.SWEEPER);
 
     verify(snapshotRepository).findBySlotId("slot-1");
 
@@ -411,7 +414,8 @@ class SlotServiceAuditTest {
     assertThat(rec.operator()).isEqualTo("system");
     assertDurationBounded(rec);
     assertThat(rec.slotLifetimeMs()).isBetween(3_500_000L, 3_700_000L);
-    assertThat(rec.detailJson()).contains("\"forceDrop\":true").contains("\"expiresAt\":");
+
+    assertThat(rec.detailJson()).contains("\"expiresAt\":");
   }
 
   @Test
@@ -423,7 +427,7 @@ class SlotServiceAuditTest {
         .deprovision(any(ShellRequest.class));
     when(slotRepository.findBySlotIdForUpdate("slot-1")).thenReturn(Optional.of(slot));
 
-    assertThatThrownBy(() -> releaseForceDrop("slot-1", TriggerSource.API))
+    assertThatThrownBy(() -> release("slot-1", TriggerSource.API))
         .isInstanceOf(IllegalStateException.class)
         .hasMessage("cleanup-failed");
 
@@ -596,7 +600,7 @@ class SlotServiceAuditTest {
     service.finalizeProvision(slot.getSlotId(), seed, startMillis);
   }
 
-  private void releaseForceDrop(String slotId, TriggerSource triggerSource) {
+  private void release(String slotId, TriggerSource triggerSource) {
     long startMillis = System.currentTimeMillis();
     SlotEntity slot = slotRepository.findBySlotIdForUpdate(slotId).orElseThrow();
     service.claimRelease(slot);

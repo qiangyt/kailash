@@ -5,7 +5,7 @@
 package com.wxcount.kailash.plugin.rabbitmq;
 
 import com.wxcount.common.exception.BadRequestException;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.util.regex.Pattern;
 
 /**
@@ -29,7 +29,8 @@ import java.util.regex.Pattern;
  * </ul>
  *
  * <p><b>Failure semantics</b>: illegal input throws {@link BadRequestException} directly ({@link
- * KailashErrorCode#INVALID_ARGUMENT}, HTTP 400) — fail-fast, no fallback.
+ * SlotErrorCode#SPEC_FIELD_INVALID}, HTTP 400, preserveRawMessage — the three-part message reaches
+ * the response surface verbatim) — fail-fast, no fallback.
  *
  * <p>Static utility class, stateless, thread-safe.
  *
@@ -56,13 +57,25 @@ public final class RabbitmqIdentifierValidator {
    * BadRequestException} when illegal (including null/empty).
    *
    * @param suffix the suffix to validate (external input, e.g. {@code it_shared})
+   * @param fieldName field name in the caller's context (feeds the first part of the three-part
+   *     message, e.g. {@code vhostName})
    * @return the input itself (returned as-is when legal)
    * @throws BadRequestException the input is illegal (null/empty/regex mismatch) — HTTP 400
    */
-  public static String validateSuffix(String suffix) {
-    if (suffix == null || !SUFFIX.matcher(suffix).matches()) {
+  public static String validateSuffix(String suffix, String fieldName) {
+    if (suffix == null || suffix.isEmpty()) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT, "invalid rabbitmq vhost name suffix: " + suffix);
+          SlotErrorCode.SPEC_FIELD_INVALID, fieldName + " must not be blank");
+    }
+    if (!SUFFIX.matcher(suffix).matches()) {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          fieldName
+              + " '"
+              + suffix
+              + "' is invalid: rabbitmq vhost suffix must match"
+              + " ^[a-z][a-z0-9_-]{0,50}$ (lowercase first, then lowercase/digits/_/-, <= 51);"
+              + " use lowercase/digits/_/-");
     }
     return suffix;
   }
@@ -72,13 +85,25 @@ public final class RabbitmqIdentifierValidator {
    * names). Throws {@link BadRequestException} when illegal (including null/empty).
    *
    * @param name the identifier to validate (e.g. {@code kg-abc12345-it_x})
+   * @param fieldName field name in the caller's context (feeds the first part of the three-part
+   *     message, e.g. {@code resourceName})
    * @return the input itself (returned as-is when legal)
    * @throws BadRequestException the input is illegal (null/empty/regex mismatch) — HTTP 400
    */
-  public static String validateIdentifier(String name) {
-    if (name == null || !IDENTIFIER.matcher(name).matches()) {
+  public static String validateIdentifier(String name, String fieldName) {
+    if (name == null || name.isEmpty()) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT, "invalid rabbitmq identifier: " + name);
+          SlotErrorCode.SPEC_FIELD_INVALID, fieldName + " must not be blank");
+    }
+    if (!IDENTIFIER.matcher(name).matches()) {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          fieldName
+              + " '"
+              + name
+              + "' is invalid: rabbitmq identifier must match"
+              + " ^[a-z][a-z0-9_-]{0,62}$ (lowercase first, then lowercase/digits/_/-, <= 63);"
+              + " use lowercase/digits/_/-");
     }
     return name;
   }

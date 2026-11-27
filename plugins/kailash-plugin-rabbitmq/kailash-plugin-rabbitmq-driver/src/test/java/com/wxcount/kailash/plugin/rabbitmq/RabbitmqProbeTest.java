@@ -78,7 +78,18 @@ class RabbitmqProbeTest {
 
   private static Slot slotWithVhost() {
     return new Slot(
-        SLOT_ID, "rabbitmq", VHOST, null, null, SlotStatus.PROVISIONED, null, null, INSTANCE);
+        SLOT_ID,
+        "rabbitmq",
+        VHOST,
+        null,
+        null,
+        null,
+        SlotStatus.PROVISIONED,
+        null,
+        null,
+        null,
+        null,
+        INSTANCE);
   }
 
   @Test
@@ -162,7 +173,18 @@ class RabbitmqProbeTest {
   void probeStats_nullResourceName_throwsSystemException() {
     Slot slot =
         new Slot(
-            SLOT_ID, "rabbitmq", null, null, null, SlotStatus.PROVISIONED, null, null, INSTANCE);
+            SLOT_ID,
+            "rabbitmq",
+            null,
+            null,
+            null,
+            null,
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            null,
+            null,
+            INSTANCE);
     assertThatThrownBy(() -> RabbitmqProbe.probeStats(slot, s -> admin))
         .isInstanceOf(SystemException.class)
         .hasMessageContaining("no vhost name mapping");

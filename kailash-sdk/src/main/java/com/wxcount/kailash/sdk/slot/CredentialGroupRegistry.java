@@ -4,9 +4,9 @@
  */
 package com.wxcount.kailash.sdk.slot;
 
-import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.CredentialGroupStore.GroupCredentials;
 import java.util.Optional;
 import java.util.Set;
@@ -79,7 +79,7 @@ public final class CredentialGroupRegistry {
       }
       if (requested.username() == null || requested.password() == null) {
         throw new BadRequestException(
-            SystemErrorCode.INVALID_ARGUMENT,
+            SlotErrorCode.SPEC_FIELD_INVALID,
             "requestedCredentials must carry username+password, got: " + requested);
       }
       Optional<GroupCredentials> existing =
@@ -87,7 +87,7 @@ public final class CredentialGroupRegistry {
       if (existing.isPresent()) {
         if (!existing.get().password().equals(requested.password())) {
           throw new BadRequestException(
-              SystemErrorCode.INVALID_ARGUMENT,
+              SlotErrorCode.SPEC_FIELD_INVALID,
               "credential group "
                   + requested.username()
                   + " already exists and password does not match (slots in the same group must share the same credentials)");

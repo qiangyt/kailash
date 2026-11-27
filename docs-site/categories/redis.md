@@ -53,14 +53,23 @@ Entry shape (`SeedEntry`):
 The acquire response carries:
 
 - `resourceName` — the db index as a decimal string, e.g. `"3"`.
-- `endpoint` — the instance URL, e.g. `redis://<your-host>:16379`.
+- `connection` — the structured connection: `scheme: redis`, `host`/`port`,
+  `db` (your db index) and `channelPrefix` (a random `kg_<8hex>` prefix — the
+  `<8hex>` part is 8 random hexadecimal characters, derived by kailash; pub/sub
+  channels are restricted server-side to patterns derived from it, see
+  [Notes](#notes)).
+- `urls` — ready-made connection strings, computed fresh on every response:
+  `redis` (no credentials) carries the `/db` segment, `redisAuth` adds the
+  credentials as URL userinfo:
+
+  ```text
+  redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3
+  ```
 - `credentials` — `username` + `password` of the per-slot ACL user. The
   username is `slot-<slotId>` — with a slotId of
   `slot-V1StGXR8-Z5jdHi6B-myT` the username is
   `slot-slot-V1StGXR8-Z5jdHi6B-myT` (yes, doubled prefix). The password comes
   from Redis's own `ACL GENPASS`.
-- `channelPrefix` — a random `kg_<8hex>` prefix (the `<8hex>` part is 8 random hexadecimal characters, derived by kailash); pub/sub channels are
-  restricted server-side to patterns derived from it (see [Notes](#notes)).
 - `status`, `expiresAt` — the usual slot bookkeeping.
 
 Two connection rules that bite if ignored:
@@ -68,11 +77,11 @@ Two connection rules that bite if ignored:
 1. **Always AUTH with both username and password.** The slot user is not the
    `default` user — a password-only AUTH (single-argument, or a
    `redis://:<password>@...` URL) authenticates against `default` and fails
-   with `WRONGPASS`.
-2. **Select your db.** Connect with the db number from `resourceName` (a
-   `redis://<user>:<password>@<host>:<port>/<db>` URL, or `SELECT` after
-   connecting — `SELECT` is deliberately allowed for slot users; clients like
-   Lettuce need it).
+   with `WRONGPASS` (`redisAuth` already carries the two-argument form).
+2. **Select your db.** The `redis`/`redisAuth` urls already carry the `/db`
+   segment; if your client ignores the URL db (e.g. Lettuce), `SELECT` the db
+   number from `connection.db` after connecting — `SELECT` is deliberately
+   allowed for slot users.
 
 ## Minimal example
 
@@ -94,15 +103,21 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "redis",
   "resourceName": "3",
-  "endpoint": "redis://<your-host>:16379",
+  "connection": {
+    "category": "redis", "scheme": "redis",
+    "host": "<your-host>", "port": 16379, "db": 3, "channelPrefix": "kg_a1b2c3d4"
+  },
+  "urls": {
+    "redis": "redis://<your-host>:16379/3",
+    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3"
+  },
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
-  "channelPrefix": "kg_a1b2c3d4",
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
-Use it:
+Use it — `urls.redisAuth` is the `redis-cli -u` argument below:
 
 ```bash
 redis-cli -u 'redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3' GET greeting
@@ -113,7 +128,7 @@ Release when done — the db is flushed and the ACL user deleted:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Notes

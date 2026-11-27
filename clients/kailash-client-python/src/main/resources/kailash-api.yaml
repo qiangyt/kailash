@@ -251,6 +251,24 @@ components:
       required:
         - "newPassword"
       type: "object"
+    ChromeConnection:
+      properties:
+        category:
+          default: "chrome"
+          type: "string"
+        host:
+          description: "Host of the resource endpoint (null for categories without a network resource)."
+          type: "string"
+        path:
+          description: "The slot's CDP relay endpoint path (/api/slots/<slotId>/cdp) - carried in full by both the http and ws URL keys."
+          type: "string"
+        port:
+          description: "Port of the resource endpoint (null for categories without a network resource)."
+          format: "int32"
+          type: "integer"
+        scheme:
+          description: "URL scheme for the resource protocol (postgresql / mysql / amqp / redis / http; null for schemes-less categories such as hatchet gRPC)."
+          type: "string"
     ChromeSlotSpec:
       properties:
         callerApp:
@@ -336,6 +354,21 @@ components:
         - "role"
         - "username"
       type: "object"
+    DemoConnection:
+      properties:
+        category:
+          default: "demo"
+          type: "string"
+        host:
+          description: "Host of the resource endpoint (null for categories without a network resource)."
+          type: "string"
+        port:
+          description: "Port of the resource endpoint (null for categories without a network resource)."
+          format: "int32"
+          type: "integer"
+        scheme:
+          description: "URL scheme for the resource protocol (postgresql / mysql / amqp / redis / http; null for schemes-less categories such as hatchet gRPC)."
+          type: "string"
     DemoSeedSpec:
       properties:
         category:
@@ -394,6 +427,21 @@ components:
         contentType:
           type: "string"
         objectKey:
+          type: "string"
+    EsConnection:
+      properties:
+        category:
+          default: "elasticsearch"
+          type: "string"
+        host:
+          description: "Host of the resource endpoint (null for categories without a network resource)."
+          type: "string"
+        port:
+          description: "Port of the resource endpoint (null for categories without a network resource)."
+          format: "int32"
+          type: "integer"
+        scheme:
+          description: "URL scheme for the resource protocol (postgresql / mysql / amqp / redis / http; null for schemes-less categories such as hatchet gRPC)."
           type: "string"
     EsSeedSpec:
       properties:
@@ -479,6 +527,24 @@ components:
       required:
         - "name"
         - "type"
+    HatchetConnection:
+      properties:
+        category:
+          default: "hatchet"
+          type: "string"
+        host:
+          description: "Host of the resource endpoint (null for categories without a network resource)."
+          type: "string"
+        managementUrl:
+          description: "The instance's management address (complete URL, passed through verbatim; nullable)."
+          type: "string"
+        port:
+          description: "Port of the resource endpoint (null for categories without a network resource)."
+          format: "int32"
+          type: "integer"
+        scheme:
+          description: "URL scheme for the resource protocol (postgresql / mysql / amqp / redis / http; null for schemes-less categories such as hatchet gRPC)."
+          type: "string"
     HatchetSlotSpec:
       properties:
         callerApp:
@@ -659,6 +725,21 @@ components:
           format: "int64"
           type: "integer"
       type: "object"
+    MinioConnection:
+      properties:
+        category:
+          default: "minio"
+          type: "string"
+        host:
+          description: "Host of the resource endpoint (null for categories without a network resource)."
+          type: "string"
+        port:
+          description: "Port of the resource endpoint (null for categories without a network resource)."
+          format: "int32"
+          type: "integer"
+        scheme:
+          description: "URL scheme for the resource protocol (postgresql / mysql / amqp / redis / http; null for schemes-less categories such as hatchet gRPC)."
+          type: "string"
     MinioSeedSpec:
       properties:
         category:
@@ -707,6 +788,24 @@ components:
         - "callerApp"
         - "callerRun"
         - "timeoutSeconds"
+    MysqlConnection:
+      properties:
+        category:
+          default: "mysql"
+          type: "string"
+        database:
+          description: "Database name the slot connects to (the slot's resource name)."
+          type: "string"
+        host:
+          description: "Host of the resource endpoint (null for categories without a network resource)."
+          type: "string"
+        port:
+          description: "Port of the resource endpoint (null for categories without a network resource)."
+          format: "int32"
+          type: "integer"
+        scheme:
+          description: "URL scheme for the resource protocol (postgresql / mysql / amqp / redis / http; null for schemes-less categories such as hatchet gRPC)."
+          type: "string"
     MysqlSeedSpec:
       properties:
         category:
@@ -792,6 +891,33 @@ components:
         page:
           "$ref": "#/components/schemas/PageMetadata"
       type: "object"
+    PgConnection:
+      properties:
+        category:
+          default: "postgresql"
+          type: "string"
+        database:
+          description: "Database name the slot connects to (from the instance URL's path)."
+          type: "string"
+        host:
+          description: "Host of the resource endpoint (null for categories without a network resource)."
+          type: "string"
+        parameters:
+          additionalProperties:
+            description: "Query parameters carried by the instance URL itself (e.g. sslmode), emitted before the slot's options parameter on every URL key."
+            type: "string"
+          description: "Query parameters carried by the instance URL itself (e.g. sslmode), emitted before the slot's options parameter on every URL key."
+          type: "object"
+        port:
+          description: "Port of the resource endpoint (null for categories without a network resource)."
+          format: "int32"
+          type: "integer"
+        scheme:
+          description: "URL scheme for the resource protocol (postgresql / mysql / amqp / redis / http; null for schemes-less categories such as hatchet gRPC)."
+          type: "string"
+        searchPath:
+          description: "The slot's search_path (<resourceName>,public); when null no options parameter is emitted."
+          type: "string"
     PgSeedSpec:
       properties:
         category:
@@ -869,6 +995,27 @@ components:
           type: "string"
       required:
         - "name"
+    RabbitmqConnection:
+      properties:
+        category:
+          default: "rabbitmq"
+          type: "string"
+        host:
+          description: "Host of the resource endpoint (null for categories without a network resource)."
+          type: "string"
+        managementUrl:
+          description: "The instance's management-plugin address (complete URL, passed through verbatim; nullable)."
+          type: "string"
+        port:
+          description: "Port of the resource endpoint (null for categories without a network resource)."
+          format: "int32"
+          type: "integer"
+        scheme:
+          description: "URL scheme for the resource protocol (postgresql / mysql / amqp / redis / http; null for schemes-less categories such as hatchet gRPC)."
+          type: "string"
+        vhost:
+          description: "The slot's vhost (the slot's resource name; \"/\" = the default vhost)."
+          type: "string"
     RabbitmqSeedSpec:
       properties:
         bindings:
@@ -927,6 +1074,43 @@ components:
         - "callerApp"
         - "callerRun"
         - "timeoutSeconds"
+    RedisConnection:
+      properties:
+        category:
+          default: "redis"
+          type: "string"
+        channelPrefix:
+          description: "The pub/sub channel prefix the driver writes back (kg_<8hex> — 8 random hex chars with hyphens replaced by underscores; nullable = none)."
+          type: "string"
+        db:
+          description: "The slot's db index (the resource name as a number)."
+          format: "int32"
+          type: "integer"
+        host:
+          description: "Host of the resource endpoint (null for categories without a network resource)."
+          type: "string"
+        port:
+          description: "Port of the resource endpoint (null for categories without a network resource)."
+          format: "int32"
+          type: "integer"
+        scheme:
+          description: "URL scheme for the resource protocol (postgresql / mysql / amqp / redis / http; null for schemes-less categories such as hatchet gRPC)."
+          type: "string"
+    RedisNsConnection:
+      properties:
+        category:
+          default: "redis-ns"
+          type: "string"
+        host:
+          description: "Host of the resource endpoint (null for categories without a network resource)."
+          type: "string"
+        port:
+          description: "Port of the resource endpoint (null for categories without a network resource)."
+          format: "int32"
+          type: "integer"
+        scheme:
+          description: "URL scheme for the resource protocol (postgresql / mysql / amqp / redis / http; null for schemes-less categories such as hatchet gRPC)."
+          type: "string"
     RedisNsSeedSpec:
       properties:
         category:
@@ -972,6 +1156,25 @@ components:
         - "callerApp"
         - "callerRun"
         - "timeoutSeconds"
+    RedisPinnedConnection:
+      properties:
+        category:
+          default: "redis-pinned"
+          type: "string"
+        db:
+          description: "The pinned db index (the resource name) - view-only routing information; the proxy pins the db server-side and rejects SELECT, so the redis URL key carries no /db segment."
+          format: "int32"
+          type: "integer"
+        host:
+          description: "Host of the resource endpoint (null for categories without a network resource)."
+          type: "string"
+        port:
+          description: "Port of the resource endpoint (null for categories without a network resource)."
+          format: "int32"
+          type: "integer"
+        scheme:
+          description: "URL scheme for the resource protocol (postgresql / mysql / amqp / redis / http; null for schemes-less categories such as hatchet gRPC)."
+          type: "string"
     RedisPinnedSeedSpec:
       properties:
         category:
@@ -1062,6 +1265,33 @@ components:
         - "callerApp"
         - "callerRun"
         - "timeoutSeconds"
+    ResourceConnection:
+      discriminator:
+        mapping:
+          chrome: "#/components/schemas/ChromeConnection"
+          demo: "#/components/schemas/DemoConnection"
+          elasticsearch: "#/components/schemas/EsConnection"
+          hatchet: "#/components/schemas/HatchetConnection"
+          minio: "#/components/schemas/MinioConnection"
+          mysql: "#/components/schemas/MysqlConnection"
+          postgresql: "#/components/schemas/PgConnection"
+          rabbitmq: "#/components/schemas/RabbitmqConnection"
+          redis: "#/components/schemas/RedisConnection"
+          redis-ns: "#/components/schemas/RedisNsConnection"
+          redis-pinned: "#/components/schemas/RedisPinnedConnection"
+        propertyName: "category"
+      oneOf:
+        - "$ref": "#/components/schemas/ChromeConnection"
+        - "$ref": "#/components/schemas/DemoConnection"
+        - "$ref": "#/components/schemas/EsConnection"
+        - "$ref": "#/components/schemas/HatchetConnection"
+        - "$ref": "#/components/schemas/MinioConnection"
+        - "$ref": "#/components/schemas/MysqlConnection"
+        - "$ref": "#/components/schemas/PgConnection"
+        - "$ref": "#/components/schemas/RabbitmqConnection"
+        - "$ref": "#/components/schemas/RedisConnection"
+        - "$ref": "#/components/schemas/RedisNsConnection"
+        - "$ref": "#/components/schemas/RedisPinnedConnection"
     SeedEntry:
       description: "Key/value entries loaded into the db at provision."
       properties:
@@ -1096,31 +1326,19 @@ components:
         - "$ref": "#/components/schemas/RedisSeedSpec"
         - "$ref": "#/components/schemas/RedisNsSeedSpec"
         - "$ref": "#/components/schemas/RedisPinnedSeedSpec"
-      properties:
-        category:
-          type: "string"
-        empty:
-          type: "boolean"
-      required:
-        - "category"
-      type: "object"
     Slot:
       properties:
         category:
           type: "string"
-        channelPrefix:
-          type: "string"
+        connection:
+          "$ref": "#/components/schemas/ResourceConnection"
         credentials:
           "$ref": "#/components/schemas/SlotCredentials"
-        endpoint:
-          type: "string"
         expiresAt:
           format: "date-time"
           type: "string"
         instance:
           "$ref": "#/components/schemas/InstanceDescriptor"
-        managementUrl:
-          type: "string"
         provider:
           type: "boolean"
         resourceName:
@@ -1142,6 +1360,10 @@ components:
           type: "string"
         tenantId:
           type: "string"
+        urls:
+          additionalProperties:
+            type: "string"
+          type: "object"
       type: "object"
     SlotCredentials:
       properties:
@@ -1179,38 +1401,6 @@ components:
         - "$ref": "#/components/schemas/RedisSlotSpec"
         - "$ref": "#/components/schemas/RedisNsSlotSpec"
         - "$ref": "#/components/schemas/RedisPinnedSlotSpec"
-      properties:
-        callerApp:
-          description: "Required caller application id (max 64 chars) - which suite is using the slot, e.g. qc-e2e / code-it; audit attribution dimension."
-          maxLength: 64
-          minLength: 0
-          type: "string"
-        callerRun:
-          description: "Required caller run id (max 64 chars) - which run of the suite is using the slot (pytest run / mvn IT / CI run); audit attribution dimension."
-          maxLength: 64
-          minLength: 0
-          type: "string"
-        category:
-          type: "string"
-        precreateResource:
-          description: "Whether the driver materializes the primary resource at acquire. Tri-state Boolean: null = driver default (per-driver, documented in each plugin README); explicit true/false = consumer override, unsupported values fail fast with 400."
-          type: "boolean"
-        requestedCredentials:
-          "$ref": "#/components/schemas/SlotCredentials"
-          description: "Optional credential group to join: slots acquired with the same username share one account (sharing semantics per driver). Drivers that do not support groups fail fast on a non-null value."
-        timeoutSeconds:
-          description: "Required slot TTL in seconds (min 1; capped by kailash.slot.max-timeout, default 1h). The slot is reclaimed automatically when its deadline expires."
-          format: "int32"
-          type: "integer"
-        version:
-          description: "Optional resource version (null = plugin default), e.g. \"8.4\" for mysql. Validated against the driver's supportedVersions() and used as a placement filter on matching healthy instances."
-          type: "string"
-      required:
-        - "callerApp"
-        - "callerRun"
-        - "category"
-        - "timeoutSeconds"
-      type: "object"
     SlotView:
       properties:
         callerApp:
@@ -1219,19 +1409,15 @@ components:
           type: "string"
         category:
           type: "string"
-        channelPrefix:
-          type: "string"
+        connection:
+          "$ref": "#/components/schemas/ResourceConnection"
         createdAt:
           format: "date-time"
           type: "string"
         credentials:
           "$ref": "#/components/schemas/SlotCredentials"
-        endpoint:
-          type: "string"
         expiresAt:
           format: "date-time"
-          type: "string"
-        managementUrl:
           type: "string"
         ownerNickName:
           type: "string"
@@ -1258,6 +1444,10 @@ components:
           type: "string"
         tenantId:
           type: "string"
+        urls:
+          additionalProperties:
+            type: "string"
+          type: "object"
       type: "object"
     Snapshot:
       properties:
@@ -1369,7 +1559,7 @@ info:
     name: "Business Source License 1.1"
     url: "https://spdx.org/licenses/BUSL-1.1.html"
   title: "Kailash API"
-  version: "0.8.3"
+  version: "0.9.1"
 openapi: "3.1.0"
 paths:
   "/api/audit/events":
@@ -1811,12 +2001,6 @@ paths:
           required: true
           schema:
             type: "string"
-        - in: "query"
-          name: "forceDrop"
-          required: false
-          schema:
-            default: true
-            type: "boolean"
       responses:
         200:
           description: "OK"

@@ -9,6 +9,7 @@ import com.wxcount.common.exception.ForbiddenException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
+import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
@@ -108,6 +109,7 @@ class SlotFacadeProvisionFailureTest {
             noRelay(),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             slot -> driver);
     AtomicReference<SlotFacade> self = new AtomicReference<>();
     facade =

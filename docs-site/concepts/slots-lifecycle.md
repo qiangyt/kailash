@@ -29,12 +29,9 @@ The transitions:
   (seed given inline)
 - **provision** → `ALLOCATED` → `PROVISIONING` → `PROVISIONED`, or `FAILED`
   on driver error
-- **release** with `forceDrop=true` → any steady state → `RELEASING` → the row
-  is physically deleted, together with the underlying resource; with
-  `forceDrop=false` there is no driver IO and the row is deleted directly —
-  except on `redis-pinned` / `redis-ns`, which reject `forceDrop=false` with
-  `400 SLOT-1024` before anything changes (their data cannot outlive the
-  slot row that owns it)
+- **release** → any steady state → `RELEASING` → the row
+  is physically deleted, together with the underlying resource (schema,
+  index, bucket, vhost, …) — there is no row-only path
 - **snapshot / restore** are state-neutral detours: the engine records the
   previous status, flips to `SNAPSHOTTING` / `RESTORING`, and returns to the
   previous status when done — an `ALLOCATED` slot is never "promoted" by a
@@ -62,7 +59,7 @@ A background sweeper runs every `kailash.slot.scan-interval` (default **60s**)
 and does two things:
 
 1. **Expiry reclaim** — every slot whose `expiresAt` has passed is released
-   automatically, with the same semantics as a manual `forceDrop=true`
+   automatically, with the same semantics as a manual
    release: the underlying resource (schema, index, bucket…) is deprovisioned
    and the audit event is recorded with trigger source `SWEEPER`. (A slot
    caught mid-transition when its deadline passes is skipped for that round
@@ -94,6 +91,32 @@ resources), then the final state is settled. The driver's IO holds no
 database locks, so an acquire whose driver takes 20 seconds never blocks API
 calls on other slots. The transitional states above are exactly the visible
 trace of a step being in flight.
+
+## Connecting: `connection` and `urls`
+
+Every slot response (the acquire response and every list row) tells you how
+to reach the resource with two fields:
+
+- **`connection`** — the structured facts: common fields
+  `scheme`/`host`/`port` plus per-category fields (`database`/`searchPath`
+  on PostgreSQL, `db`/`channelPrefix` on redis, `vhost` on rabbitmq, ...).
+  The shape is polymorphic, keyed by its own `category` discriminator. If
+  your client cannot use a ready-made URL, build the connection from these
+  fields — do not parse URL strings.
+- **`urls`** — ready-made connection strings computed from `connection` +
+  `credentials` on every response (never persisted). Pick the key matching
+  your client (`jdbc` for a JDBC driver, `libpq`/`libpqAuth` for psql,
+  `sqlalchemyPsycopg2` for SQLAlchemy, `ws` for a CDP client, ...) and use
+  it as-is. Plain keys carry no credentials — pass
+  `credentials.username`/`password` separately; the same key with an `Auth`
+  suffix carries them inside the URL.
+
+Which keys exist and which client each key fits is category-owned: the full
+per-key table is on each [category page](../categories/postgresql.md), and
+`describe_category` returns the same usage notes at runtime. A few keys have
+client-specific caveats (asyncpg rejects PostgreSQL URL `options`; the Go
+MySQL driver rejects `mysql://` URLs; MinIO needs path-style addressing;
+CDP clients want the chrome `ws` key) — each category page names them.
 
 ## One command channel: the agent
 

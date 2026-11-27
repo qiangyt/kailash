@@ -30,18 +30,19 @@ tags: [category]
 | --- | --- | --- | --- | --- |
 | `seedSql` | string[] | 否 | `[]` | 按顺序执行的 SQL 语句，在你的 schema 内、以你的 slot 角色执行。任意 SQL：建表、建扩展、灌数据。 |
 
-每条语句**独立提交**——PostgreSQL 里 DDL 隐含提交，且语句是任意 SQL，所以不会包成一个事务。某条失败时，前面已成功的留在原地，slot 标 `FAILED`；用 `release?forceDrop=true` 清理（`DROP ... CASCADE` 删 schema）。
+每条语句**独立提交**——PostgreSQL 里 DDL 隐含提交，且语句是任意 SQL，所以不会包成一个事务。某条失败时，前面已成功的留在原地，slot 标 `FAILED`；用 `release` 清理（`DROP ... CASCADE` 删 schema）。
 
 ## 凭证与连接
 
 acquire 响应里有：
 
 - `resourceName`——实际建好的 schema 名，如 `kg_a1b2c3d4_demo`。
-- `endpoint`——schema 落在的那台实例的 JDBC URL，如 `jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic`。URL 已把 `search_path` 钉在你的 schema。
+- `connection`——结构化连接字段：`scheme`/`host`/`port`、`database`（schema 所在的实例库）、`searchPath`（`kg_a1b2c3d4_demo,public`）、`parameters`（实例 URL 自带的 query 参数，如 `sslmode`）。客户端用不了现成 URL 时从这里取字段，不要去解析 URL 字符串。
+- `urls`——拿来即用的连接串，每次响应现算。无密键不含凭证：`jdbc`、`libpq`、`sqlalchemyPsycopg2`、`sqlalchemyPsycopg`，凭证（`credentials.username`/`password`）单独传；带密键（`jdbcAuth`、`libpqAuth`）凭证已带上——`jdbcAuth` 把 `user`/`password` 放 query（pgjdbc 会忽略 URL userinfo），`libpqAuth` 走 userinfo。每条 URL 都把 `search_path` 钉在你的 schema，不带 schema 前缀的 SQL 默认就落在你的 schema。
 - `credentials`——slot 角色的 `username` + `password`（独立 slot 是 `ku_<8hex>`，组内 slot 是你的组 username）。绝不是实例管理员账号。
 - `status`、`expiresAt`——常规的 slot 账目字段。
 
-endpoint 是 JDBC 形态；给 `psql` 用就去掉 `jdbc:` 前缀。URL 已把 `search_path` 钉在你的 schema，不带前缀的 SQL 默认就落在你的 schema；只有把 URL 拆成 host/port/db 来连时，才需要表名带前缀（`resourceName`）或连上后自己设 `search_path`。
+两个客户端坑：SQLAlchemy 两个键只适配 psycopg2/psycopg（3）方言——asyncpg 方言不接受 URL 里的 `options`，请改用 `libpqAuth`，或连上后用 `connection.searchPath` 自己设 `search_path`；node-postgres 在无密 `connectionString` 旁边传的 `user`/`password` 可能被忽略——请用 `libpqAuth`。
 
 ## 最小例子
 
@@ -65,14 +66,26 @@ JSON
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "postgresql",
   "resourceName": "kg_a1b2c3d4_demo",
-  "endpoint": "jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+  "connection": {
+    "category": "postgresql", "scheme": "postgresql",
+    "host": "<your-host>", "port": 15432, "database": "kailash",
+    "searchPath": "kg_a1b2c3d4_demo,public", "parameters": {}
+  },
+  "urls": {
+    "jdbc": "jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "jdbcAuth": "jdbc:postgresql://<your-host>:15432/kailash?user=ku_a1b2c3d4&password=<password>&options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "libpq": "postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "libpqAuth": "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "sqlalchemyPsycopg2": "postgresql+psycopg2://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "sqlalchemyPsycopg": "postgresql+psycopg://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"
+  },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
-使用：
+使用——`urls.libpqAuth` 就是下面这条 `psql` 命令（或取无密键、凭证单独传）：
 
 ```bash
 psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
@@ -83,7 +96,7 @@ psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%2
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 注意事项 { #notes }

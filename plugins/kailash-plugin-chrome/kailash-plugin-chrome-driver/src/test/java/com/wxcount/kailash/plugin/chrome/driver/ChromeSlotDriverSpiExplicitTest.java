@@ -5,6 +5,7 @@
 package com.wxcount.kailash.plugin.chrome.driver;
 
 import com.wxcount.common.exception.InternalErrorException;
+import com.wxcount.kailash.plugin.chrome.ChromeConnection;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.dto.SeedRequest;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
@@ -30,7 +31,8 @@ class ChromeSlotDriverSpiExplicitTest {
           "slot-1", "ctx-x", null, new ShellSpec(null, null, null, null, null, null), null);
 
   private static final SeedRequest SEED =
-      new SeedRequest("slot-1", "ctx-x", null, "http://ut:9222", null);
+      new SeedRequest(
+          "slot-1", "ctx-x", null, new ChromeConnection("http", "ut", 9222, "/p"), null);
 
   @Test
   void restoreSameNamespace_seed_rejectedExplicitly() {

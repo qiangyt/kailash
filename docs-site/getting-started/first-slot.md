@@ -33,7 +33,15 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "postgresql",
   "resourceName": "kg_a1b2c3d4_demo",
-  "endpoint": "jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+  "connection": {
+    "category": "postgresql", "scheme": "postgresql",
+    "host": "<your-host>", "port": 15432, "database": "kailash",
+    "searchPath": "kg_a1b2c3d4_demo,public", "parameters": {}
+  },
+  "urls": {
+    "jdbc": "jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "libpqAuth": "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"
+  },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "ALLOCATED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -41,8 +49,14 @@ Response `200` (values abbreviated):
 ```
 
 - `resourceName` — the schema actually created for you.
-- `endpoint` — the JDBC URL of the instance your schema landed on. The URL
-  pins `search_path` to your schema, so unqualified SQL lands there.
+- `connection` — the structured connection facts (here: host, port,
+  database, and the schema's `searchPath`). Read fields from here when your
+  client cannot use a ready-made URL.
+- `urls` — ready-made connection strings; the `jdbc` key shown above pins
+  `search_path` to your schema already, and `libpqAuth` is the same URL in
+  libpq shape with the credentials in it (plain keys like `libpq` carry no
+  credentials — pass them separately). The full key set is on the
+  [category page](../categories/postgresql.md).
 - `credentials` — a per-slot database role, not the instance admin.
 - `status: ALLOCATED` — the shell exists but nothing has been seeded.
 - `expiresAt` — the hard deadline (acquire time + `timeoutSeconds`).
@@ -70,10 +84,10 @@ at `PROVISIONED` in one step. Two paths, same destination.
 
 ## 3. Use it
 
-`endpoint` is JDBC-shaped; strip the `jdbc:` prefix and hand it to `psql`
-directly. The URL pins `search_path` to your schema, so unqualified SQL lands
-there by default; the example below still qualifies the table with your
-schema (`resourceName`), which works the same:
+`urls.libpqAuth` is exactly the `psql` invocation below — the URL pins
+`search_path` to your schema, so unqualified SQL lands there by default; the
+example still qualifies the table with your schema (`resourceName`), which
+works the same:
 
 ```bash
 psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
@@ -116,7 +130,7 @@ only the owner (or ROOT) can see or use them.
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 The schema `kg_a1b2c3d4_demo` is dropped with the slot; the snapshot is
@@ -154,7 +168,7 @@ only way snapshots are reclaimed:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/<secondSlotId>?forceDrop=true'
+  'http://<your-host>:18080/api/slots/<secondSlotId>'
 curl -sS -u <user>:<password> -X DELETE \
   'http://<your-host>:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB'
 ```

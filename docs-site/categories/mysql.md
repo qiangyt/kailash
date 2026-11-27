@@ -58,20 +58,29 @@ Three things to know:
 - Each statement commits **independently** — DDL implies commits in MySQL and
   the statements are arbitrary SQL, so they are not wrapped in one
   transaction. A failing statement leaves the earlier ones in place and marks
-  the slot `FAILED`; clean up with `release?forceDrop=true`.
+  the slot `FAILED`; clean up with `release`.
 
 ## Credentials and connecting
 
 The acquire response carries:
 
 - `resourceName` — the database actually created, e.g. `kg-a1b2c3d4-demo`.
-- `endpoint` — the JDBC URL of the instance your database landed on, e.g.
-  `jdbc:mysql://<your-host>:13306/`. The URL has **no database segment** —
-  append your `resourceName` when connecting.
+- `connection` — the structured connection: `scheme`/`host`/`port` and
+  `database` (your database). Read fields from here when your client cannot
+  use a ready-made URL.
+- `urls` — ready-made connection strings, computed fresh on every response,
+  every one already ending at your database. Plain keys carry no
+  credentials: `jdbc`, `mysql`, `sqlalchemyPymysql`, `sqlalchemyMysqldb`,
+  `sqlalchemyMysqlconnector`; `jdbcAuth`/`mysqlAuth` carry them in the URL
+  userinfo (MySQL Connector/J reads credentials from JDBC userinfo — no
+  query pair needed, unlike PostgreSQL).
 - `credentials` — `username` + `password` of the slot user
   (`ku_<8hex>` for a standalone slot, or your group username). This is never
   the instance admin account.
 - `status`, `expiresAt` — the usual slot bookkeeping.
+
+One client caveat: Go's `database/sql` MySQL driver rejects `mysql://` URLs —
+build the DSN from `connection.host`/`port`/`database` instead.
 
 ## Minimal example
 
@@ -96,7 +105,19 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "mysql",
   "resourceName": "kg-a1b2c3d4-demo",
-  "endpoint": "jdbc:mysql://<your-host>:13306/",
+  "connection": {
+    "category": "mysql", "scheme": "mysql",
+    "host": "<your-host>", "port": 13306, "database": "kg-a1b2c3d4-demo"
+  },
+  "urls": {
+    "jdbc": "jdbc:mysql://<your-host>:13306/kg-a1b2c3d4-demo",
+    "jdbcAuth": "jdbc:mysql://ku_a1b2c3d4:<password>@<your-host>:13306/kg-a1b2c3d4-demo",
+    "mysql": "mysql://<your-host>:13306/kg-a1b2c3d4-demo",
+    "mysqlAuth": "mysql://ku_a1b2c3d4:<password>@<your-host>:13306/kg-a1b2c3d4-demo",
+    "sqlalchemyPymysql": "mysql+pymysql://<your-host>:13306/kg-a1b2c3d4-demo",
+    "sqlalchemyMysqldb": "mysql+mysqldb://<your-host>:13306/kg-a1b2c3d4-demo",
+    "sqlalchemyMysqlconnector": "mysql+mysqlconnector://<your-host>:13306/kg-a1b2c3d4-demo"
+  },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -114,7 +135,7 @@ Release when done:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Notes

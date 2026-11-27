@@ -25,7 +25,6 @@ redis 有三个 category，对应三种隔离模型：`redis`（最早的直连�
 | `PUBSUB` 管理查询 | 可用 | 禁（直接与 Lua 内一致） | 禁（直接与 Lua 内一致） |
 | `MULTI` / `EXEC` | 可用 | 可用 | 可用 |
 | 单实例容量 | 16（db index 0–15） | 16（db index 0–15） | 运维申报（无 db index 上限） |
-| `forceDrop=false` release | 允许（只删行） | 拒——`400 SLOT-1024` | 拒——`400 SLOT-1024` |
 | BYOC（agent 注册实例） | 支持 | 不提供 | 不提供 |
 
 ## 怎么选档
@@ -40,10 +39,10 @@ redis 有三个 category，对应三种隔离模型：`redis`（最早的直连�
 把消费方从 `redis` 迁到 `redis-pinned` 或 `redis-ns`，动的是连接装配和几个习惯——acquire/release 调用本身不变：
 
 1. **改 acquire spec 里的 `category`。** 字段形态相同：`seed.entries` 的 `key`/`value`/`ttlSeconds` 列表（ns 期望逻辑 key——不带前缀）。
-2. **客户端指向响应里的 `endpoint`**——现在是 proxy（`redis://<host>:<proxy-port>`）。URL 里的 `/db` 后缀和所有 `SELECT` 逻辑删掉：两个 proxy 档都本地应答 `SELECT`（`+OK`）、到不了后端（钉库档路由钉死一个 db；前缀隔离档一切都在 db0——该档脚本内的 `SELECT` 另被后端 ACL 拒）。
-3. **删掉 channel 前缀拼装。** `redis` 上你要把响应里的 `channelPrefix` 拼进 channel 名；两个 proxy 档的 `channelPrefix` 都是 `null`，直接用裸 channel 名——proxy 负责 namespace。
+2. **客户端指向响应里的 `urls`**——目标是 proxy（`redis://<host>:<proxy-port>`，两个 proxy 档的 URL 都不带 `/db` 段）。删掉所有 `SELECT` 逻辑：两个 proxy 档都本地应答 `SELECT`（`+OK`）、到不了后端（钉库档路由钉死一个 db；前缀隔离档一切都在 db0——该档脚本内的 `SELECT` 另被后端 ACL 拒）。
+3. **删掉 channel 前缀拼装。** `redis` 上你要把 `connection.channelPrefix` 拼进 channel 名；两个 proxy 档的 connection 都不带 channel 前缀，直接用裸 channel 名——proxy 负责 namespace。
 4. **迁 `redis-pinned` 前把每个 Lua 脚本过一遍**：预置 Redisson 脚本族之外的任何脚本都报 `ERR lua script is not registered`，直到运维登记了匹配规则。`redis-ns` 上脚本能跑，但要按 key 名边界审计一遍。
-5. **release 永远带 `forceDrop=true`。** 两个 proxy 档都以 `400 SLOT-1024` 拒绝 `forceDrop=false`。
+5. **照常 release。** 每一档的 release 都一样——proxy 路由与后端数据随 slot 一起拆掉。
 6. **快照不跨档。** 一档上拍的快照恢复进该档的 slot（同 category 回滚与分发）；要把数据集搬到另一档，安排一次数据重灌。
 
 ownership、TTL、sweeper、probe 端点一概不变——那些与 category 无关（见 [slot 与生命周期](slots-lifecycle.zh.md)）。

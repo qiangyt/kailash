@@ -675,8 +675,11 @@ class PostgresSlotDriverSnapshotTest {
         "postgresql",
         resourceName,
         null,
+        null,
         new SlotCredentials(TEST_SLOT_ROLE, "p", null),
         SlotStatus.PROVISIONED,
+        null,
+        null,
         null,
         null,
         instance);
@@ -705,7 +708,7 @@ class PostgresSlotDriverSnapshotTest {
         slot.slotId(),
         slot.resourceName(),
         slot.credentials(),
-        "jdbc:postgresql://ut:5432/kailash",
+        new PgConnection("postgresql", "ut", 5432, "kailash", null, null),
         handle);
   }
 }

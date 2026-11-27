@@ -157,8 +157,6 @@
                             <typeMappings>
                                 <typeMapping>integer+int32=int</typeMapping>
                                 <typeMapping>int=int</typeMapping>
-
-                                <typeMapping>Boolean=boolean</typeMapping>
                                 <typeMapping>AcquireRequest=com.wxcount.kailash.sdk.dto.AcquireRequest</typeMapping>
                                 <typeMapping>Slot=com.wxcount.kailash.sdk.dto.Slot</typeMapping>
                                 <typeMapping>Snapshot=com.wxcount.kailash.sdk.dto.Snapshot</typeMapping>

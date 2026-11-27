@@ -4,17 +4,31 @@
  */
 package com.wxcount.kailash.plugin.mysql;
 
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
+import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
+import java.util.Map;
 
 /** DTO registration for the MySQL plugin. */
 public class MysqlSpecModule implements SpecModule {
   @Override
   public Class<? extends SlotSpec> slotSpecType() {
     return MysqlSlotSpec.class;
+  }
+
+  @Override
+  public Class<? extends ResourceConnection> connectionType() {
+    return MysqlConnection.class;
+  }
+
+  @Override
+  public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+
+    return ((MysqlConnection) connection).deriveUrls(credentials);
   }
 
   @Override
@@ -54,8 +68,8 @@ public class MysqlSpecModule implements SpecModule {
   public String usage() {
     return """
         Acquire example: {"spec": {"category": "mysql", "databaseName": "mydb", "version": "8.4", "timeoutSeconds": 900, "callerApp": "my-suite", "callerRun": "run-1"}}
-        Returns: endpoint = a JDBC URL (jdbc:mysql://host:port/, no default database segment), resourceName = the database name (kg-<8hex>-mydb), credentials.username/password = the dedicated account (GRANT ALL).
-        Usage: connect any MySQL client to endpoint with the returned credentials and use it directly.
+        Returns: connection = structured fields (scheme/host/port, database = your database), urls = ready-made connection strings - plain keys (jdbc/mysql/sqlalchemyPymysql/sqlalchemyMysqldb/sqlalchemyMysqlconnector) carry no credentials, jdbcAuth/mysqlAuth carry them in the URL userinfo; resourceName = the database name (kg-<8hex>-mydb), credentials.username/password = the dedicated account (GRANT ALL).
+        Usage: pick the urls key matching your client and pass credentials separately for the plain keys - every key already ends at your database; Go's database/sql driver rejects mysql:// URLs - build the DSN from connection.host/port/database instead.
         Notes: databaseName optional (empty = purely random name); version optional (empty = the plugin's default version; see describe_category's supportedVersions for legal values); explicit precreateResource false -> 400; createSchemaPrivilege: true grants wildcard create-database privilege (not granted by default); seed can carry create-table SQL.""";
   }
 }

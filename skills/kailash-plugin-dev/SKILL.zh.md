@@ -2,7 +2,7 @@
 
 ---
 name: kailash-plugin-dev
-description: 编写或修改 kailash 插件（新增一种资源 category）——sdk+driver 两个 jar、SpecModule/SlotDriver 注册、21 方法两阶段 driver 契约（19 个抽象方法 + supportsAgent/reconcile 两个能力 default；ShellRequest 管理员凭证 vs SeedRequest slot 凭证）、打包与 /plugins 加载（Kailash-Sdk-Version manifest、启动对账）、四级测试。新增 kailash category 或修改插件的 acquire/provision/snapshot/restore/probe/reconcile 行为时使用。
+description: 编写或修改 kailash 插件（新增一种资源 category）——sdk+driver 两个 jar、SpecModule/SlotDriver 注册、22 方法两阶段 driver 契约（19 个抽象方法 + supportsAgent/performsInlineSeedProvision/reconcile 三个能力 default；ShellRequest 管理员凭证 vs SeedRequest slot 凭证）、打包与 /plugins 加载（Kailash-Sdk-Version manifest、启动对账）、四级测试。新增 kailash category 或修改插件的 acquire/provision/snapshot/restore/probe/reconcile 行为时使用。
 ---
 
 # kailash-plugin-dev
@@ -80,14 +80,22 @@ fail-fast 报 400，绝不静默忽略：
 
 ## SpecModule
 
-纯元数据、零容器依赖：`slotSpecType()` / `seedSpecType()`（默认 null）、
+纯元数据、零容器依赖：`slotSpecType()` / `seedSpecType()`（默认 null）、`connectionType()`——本
+category 的 driver 在 acquire 时写回的 `ResourceConnection` 具体子类（标 `@JsonTypeName`；engine、
+agent、slot 行 JSON converter 三处都从它注册）——`urlsOf(connection, credentials)`，在出口给消费方
+现算 `urls` 键集（委托你子类的 `deriveUrls`；拼装/编码/脱敏走 sdk 共享的 `ConnectionUrls` 工具——
+绝不自写编码器；无密键不含凭证，`Auth` 后缀键带凭证）、
 `toShellSpec(SlotSpec)` / `toSeedPayload(SlotSpec)` 翻译器（非法标识符在这里拒——翻译期就 fail-fast，
 永远到不了 driver）、`description()` / `usage()`——这两个喂给 `GET /api/categories/{cat}` 和
 `describe_category` MCP 工具，所以是写给消费方看的。
 
-## SlotDriver——契约（21 个方法，两个能力 default）
+connection 子类是值对象：`equals`/`hashCode` 必须**全字段**实现（`getClass()` 判型，基类
+`scheme`/`host`/`port` 三字段经 getter 比较——基类两个方法都不声明），且必须带与 spec 鉴别名一致的
+`@JsonTypeName("yourcat")`。
 
-19 个抽象方法 + 恰好两个接口 default（`supportsAgent()`、`reconcile()`），两个都是能力声明——default
+## SlotDriver——契约（22 个方法，三个能力 default）
+
+19 个抽象方法 + 恰好三个接口 default（`supportsAgent()`、`performsInlineSeedProvision()`、`reconcile()`），三个都是能力声明——default
 是一个明确的回答（接受 / 拒绝），绝不是静默的空操作。抽象方法那边，"这个 category 没有这一步"要用带注释的
 空方法体显式声明，绝不是静默继承的空操作。
 
@@ -101,7 +109,7 @@ fail-fast 报 400，绝不静默忽略：
 能力声明（全部抽象）：
 
 - `requiresInstances()`——仅无实例 category（demo）返回 false；此时 `slot.instance()` 为 null，你的
-  `AcquireResult` 必须自己写 endpoint
+  `AcquireResult` 必须自己写 connection（demo 即基础字段全 null 的子类）
 - `requiresAdminCredentials()`——仅接受无认证实例时返回 false（driver 把 null 当无认证）
 - `pickResourceSlot(Collection<String>)`——纯函数，在引擎事务内调用，传入该实例上已被占用的资源名；
   `OptionalInt` = 要分配的空闲槽位（redis：db 序号），空 = 资源名随机派生
@@ -112,13 +120,16 @@ fail-fast 报 400，绝不静默忽略：
   `GET _cluster/health`、PostgreSQL `SELECT 1`、redis `PING`，或普通端口用 sdk 助手
   `InstanceTcpProbe.probe(endpoint, 2000)`）。复用按实例缓存的连接——每次探测新建连接是连接泄露的成因。
 
-两个接口 default（能力声明——default = 明确回答，绝不静默成功）：
+三个接口 default（能力声明——default = 明确回答，绝不静默成功）：
 
 - `supportsAgent()`——default `true`（"欢迎 BYOC 实例"，既有 driver 零改动）。仅当 slot 交付在 agent
   申报的裸实例上真的跑不通时才覆写为 `false`（redis-pinned/redis-ns 就是——它们的交付依赖栈内 proxy
   及其管理面）。该覆写如今只是声明性的：注册闸门不再读它（agent-only 拓扑下 `agent.register` 是唯一
   注册通道），注册照样成功——申报错的裸实例会在 acquire 时 fail-fast，因为 driver 在那里要求栈内
   管理面属性（`CamelliaInstanceAttributes`），裸 agent 宿主给不出来。
+- `performsInlineSeedProvision()`——default `false`（进程内形态：裸 acquire 后由引擎/内嵌 kernel 续调
+  显式 `provision`）。远端 agent dispatcher 覆写为 `true`：agent 侧执行器在 ACQUIRE 指令内联完成 seed
+  灌入，引擎侧再续调会双灌——引擎对该实现跳过续调（防双灌）。
 - `reconcile(InstanceHandle, Collection<Slot>)`——default 抛 `InternalErrorException`
   （`sys.illegal_state`，"本 category 不支持对账"）。覆写它来实现实例级对账：引擎**启动时跑一次、
   之后周期性跑**，把该实例全部未删的 slot 行交给你。你检查基础设施侧，把事实装进 `ReconcileResult`
@@ -132,8 +143,10 @@ fail-fast 报 400，绝不静默忽略：
 生命周期第一阶段（管理员，`ShellRequest`）：
 
 - `acquire(ShellRequest)`——先清掉同名的残留资源，建空壳（index/schema/数据库/bucket/vhost）+ slot
-  凭证。返回 `AcquireResult(credentials, resourceName)`（两参 = 两个 endpoint 都取自放置到的注册实例；
-  四参自己写 endpoint，给无实例 driver 用；`channelPrefix` 只有 redis 类 driver 会回写）。
+  凭证。返回 `AcquireResult(credentials, resourceName, connection)`——`connection` 是本 category 完整的
+  `ResourceConnection` 子类，由你自己从 `req.instance().endpoint()` / `req.instance().managementUrl()`
+  构造（engine 不解析实例地址、不知道任何 category 的连接规则；record 上 connection 可空的形态只给测试
+  夹具用）。
   **失败自清理**：抛异常前，拆掉本次已建的全部半成品资源——引擎的事务回滚只能撤销 meta DB 行。
 - `acquireWithSnapshot(ShellRequest, SeedPayload, snapshotRef)`——模板分发；标准实现是一行委托给
   `SlotDrivers.acquireWithSnapshotComposition(...)`（建壳 → 跨命名空间 restore 管理员步 → 跨命名空间
@@ -254,7 +267,7 @@ driver，每步之后做通用契约断言；类目专属的数据面检查放�
 自动配置）、`rest` `TestRestTemplate` 以每套件用户认证（ROOT 专用端点用 `rootRest()`）、
 `@BeforeEach` 里 `enableAllCategories()`、`@AfterEach` 里 `resetMetaDb()`、真 SQLite
 meta DB（Flyway + JPA——完整持久化路径，不是假货）。只钉第二级看不到的东西：装配/发现、引擎对
-driver 返回值的处理（资源名写回、endpoint 兜底、状态机、REST 状态码）、acquire-abort 失败腿
+driver 返回值的处理（资源名写回、connection 落库 + 出口现算 urls、状态机、REST 状态码）、acquire-abort 失败腿
 （零 meta 行 + 零基础设施残骸）、sweeper/超时清扫时序、引擎侧持久化与日志脱敏。用
 `@Import(RecordingDriverConfiguration.class)` 钉引擎调用序（把每个 driver bean 包成记录代理——
 driver 必须按**接口**注入，代理只实现 `SlotDriver`），按 slot id 过滤记录，与 harness 用的同一组

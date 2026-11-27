@@ -3,7 +3,6 @@ package kailashclient
 import (
 	"encoding/json"
 	"fmt"
-	"gopkg.in/validator.v2"
 )
 
 type SeedSpec struct {
@@ -74,170 +73,113 @@ func RedisSeedSpecAsSeedSpec(v *RedisSeedSpec) SeedSpec {
 
 func (dst *SeedSpec) UnmarshalJSON(data []byte) error {
 	var err error
-	match := 0
 
-	err = newStrictDecoder(data).Decode(&dst.DemoSeedSpec)
-	if err == nil {
-		jsonDemoSeedSpec, _ := json.Marshal(dst.DemoSeedSpec)
-		if string(jsonDemoSeedSpec) == "{}" {
+	var jsonDict map[string]interface{}
+	err = newStrictDecoder(data).Decode(&jsonDict)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal JSON into map for the discriminator lookup")
+	}
+
+	if jsonDict["category"] == "demo" {
+
+		err = newStrictDecoder(data).Decode(&dst.DemoSeedSpec)
+		if err == nil {
+			return nil
+		} else {
 			dst.DemoSeedSpec = nil
-		} else {
-			if err = validator.Validate(dst.DemoSeedSpec); err != nil {
-				dst.DemoSeedSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SeedSpec as DemoSeedSpec: %s", err.Error())
 		}
-	} else {
-		dst.DemoSeedSpec = nil
 	}
 
-	err = newStrictDecoder(data).Decode(&dst.EsSeedSpec)
-	if err == nil {
-		jsonEsSeedSpec, _ := json.Marshal(dst.EsSeedSpec)
-		if string(jsonEsSeedSpec) == "{}" {
+	if jsonDict["category"] == "elasticsearch" {
+
+		err = newStrictDecoder(data).Decode(&dst.EsSeedSpec)
+		if err == nil {
+			return nil
+		} else {
 			dst.EsSeedSpec = nil
-		} else {
-			if err = validator.Validate(dst.EsSeedSpec); err != nil {
-				dst.EsSeedSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SeedSpec as EsSeedSpec: %s", err.Error())
 		}
-	} else {
-		dst.EsSeedSpec = nil
 	}
 
-	err = newStrictDecoder(data).Decode(&dst.MinioSeedSpec)
-	if err == nil {
-		jsonMinioSeedSpec, _ := json.Marshal(dst.MinioSeedSpec)
-		if string(jsonMinioSeedSpec) == "{}" {
+	if jsonDict["category"] == "minio" {
+
+		err = newStrictDecoder(data).Decode(&dst.MinioSeedSpec)
+		if err == nil {
+			return nil
+		} else {
 			dst.MinioSeedSpec = nil
-		} else {
-			if err = validator.Validate(dst.MinioSeedSpec); err != nil {
-				dst.MinioSeedSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SeedSpec as MinioSeedSpec: %s", err.Error())
 		}
-	} else {
-		dst.MinioSeedSpec = nil
 	}
 
-	err = newStrictDecoder(data).Decode(&dst.MysqlSeedSpec)
-	if err == nil {
-		jsonMysqlSeedSpec, _ := json.Marshal(dst.MysqlSeedSpec)
-		if string(jsonMysqlSeedSpec) == "{}" {
+	if jsonDict["category"] == "mysql" {
+
+		err = newStrictDecoder(data).Decode(&dst.MysqlSeedSpec)
+		if err == nil {
+			return nil
+		} else {
 			dst.MysqlSeedSpec = nil
-		} else {
-			if err = validator.Validate(dst.MysqlSeedSpec); err != nil {
-				dst.MysqlSeedSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SeedSpec as MysqlSeedSpec: %s", err.Error())
 		}
-	} else {
-		dst.MysqlSeedSpec = nil
 	}
 
-	err = newStrictDecoder(data).Decode(&dst.PgSeedSpec)
-	if err == nil {
-		jsonPgSeedSpec, _ := json.Marshal(dst.PgSeedSpec)
-		if string(jsonPgSeedSpec) == "{}" {
+	if jsonDict["category"] == "postgresql" {
+
+		err = newStrictDecoder(data).Decode(&dst.PgSeedSpec)
+		if err == nil {
+			return nil
+		} else {
 			dst.PgSeedSpec = nil
-		} else {
-			if err = validator.Validate(dst.PgSeedSpec); err != nil {
-				dst.PgSeedSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SeedSpec as PgSeedSpec: %s", err.Error())
 		}
-	} else {
-		dst.PgSeedSpec = nil
 	}
 
-	err = newStrictDecoder(data).Decode(&dst.RabbitmqSeedSpec)
-	if err == nil {
-		jsonRabbitmqSeedSpec, _ := json.Marshal(dst.RabbitmqSeedSpec)
-		if string(jsonRabbitmqSeedSpec) == "{}" {
+	if jsonDict["category"] == "rabbitmq" {
+
+		err = newStrictDecoder(data).Decode(&dst.RabbitmqSeedSpec)
+		if err == nil {
+			return nil
+		} else {
 			dst.RabbitmqSeedSpec = nil
-		} else {
-			if err = validator.Validate(dst.RabbitmqSeedSpec); err != nil {
-				dst.RabbitmqSeedSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SeedSpec as RabbitmqSeedSpec: %s", err.Error())
 		}
-	} else {
-		dst.RabbitmqSeedSpec = nil
 	}
 
-	err = newStrictDecoder(data).Decode(&dst.RedisNsSeedSpec)
-	if err == nil {
-		jsonRedisNsSeedSpec, _ := json.Marshal(dst.RedisNsSeedSpec)
-		if string(jsonRedisNsSeedSpec) == "{}" {
-			dst.RedisNsSeedSpec = nil
-		} else {
-			if err = validator.Validate(dst.RedisNsSeedSpec); err != nil {
-				dst.RedisNsSeedSpec = nil
-			} else {
-				match++
-			}
-		}
-	} else {
-		dst.RedisNsSeedSpec = nil
-	}
+	if jsonDict["category"] == "redis" {
 
-	err = newStrictDecoder(data).Decode(&dst.RedisPinnedSeedSpec)
-	if err == nil {
-		jsonRedisPinnedSeedSpec, _ := json.Marshal(dst.RedisPinnedSeedSpec)
-		if string(jsonRedisPinnedSeedSpec) == "{}" {
-			dst.RedisPinnedSeedSpec = nil
+		err = newStrictDecoder(data).Decode(&dst.RedisSeedSpec)
+		if err == nil {
+			return nil
 		} else {
-			if err = validator.Validate(dst.RedisPinnedSeedSpec); err != nil {
-				dst.RedisPinnedSeedSpec = nil
-			} else {
-				match++
-			}
-		}
-	} else {
-		dst.RedisPinnedSeedSpec = nil
-	}
-
-	err = newStrictDecoder(data).Decode(&dst.RedisSeedSpec)
-	if err == nil {
-		jsonRedisSeedSpec, _ := json.Marshal(dst.RedisSeedSpec)
-		if string(jsonRedisSeedSpec) == "{}" {
 			dst.RedisSeedSpec = nil
-		} else {
-			if err = validator.Validate(dst.RedisSeedSpec); err != nil {
-				dst.RedisSeedSpec = nil
-			} else {
-				match++
-			}
+			return fmt.Errorf("failed to unmarshal SeedSpec as RedisSeedSpec: %s", err.Error())
 		}
-	} else {
-		dst.RedisSeedSpec = nil
 	}
 
-	if match > 1 {
+	if jsonDict["category"] == "redis-ns" {
 
-		dst.DemoSeedSpec = nil
-		dst.EsSeedSpec = nil
-		dst.MinioSeedSpec = nil
-		dst.MysqlSeedSpec = nil
-		dst.PgSeedSpec = nil
-		dst.RabbitmqSeedSpec = nil
-		dst.RedisNsSeedSpec = nil
-		dst.RedisPinnedSeedSpec = nil
-		dst.RedisSeedSpec = nil
-
-		return fmt.Errorf("data matches more than one schema in oneOf(SeedSpec)")
-	} else if match == 1 {
-		return nil
-	} else {
-		return fmt.Errorf("data failed to match schemas in oneOf(SeedSpec)")
+		err = newStrictDecoder(data).Decode(&dst.RedisNsSeedSpec)
+		if err == nil {
+			return nil
+		} else {
+			dst.RedisNsSeedSpec = nil
+			return fmt.Errorf("failed to unmarshal SeedSpec as RedisNsSeedSpec: %s", err.Error())
+		}
 	}
+
+	if jsonDict["category"] == "redis-pinned" {
+
+		err = newStrictDecoder(data).Decode(&dst.RedisPinnedSeedSpec)
+		if err == nil {
+			return nil
+		} else {
+			dst.RedisPinnedSeedSpec = nil
+			return fmt.Errorf("failed to unmarshal SeedSpec as RedisPinnedSeedSpec: %s", err.Error())
+		}
+	}
+
+	return fmt.Errorf("failed to unmarshal SeedSpec: oneOf discriminator 'category' value %v not in mapping", jsonDict["category"])
 }
 
 func (src SeedSpec) MarshalJSON() ([]byte, error) {

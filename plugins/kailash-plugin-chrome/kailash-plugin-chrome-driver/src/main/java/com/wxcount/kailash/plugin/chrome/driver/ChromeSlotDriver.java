@@ -7,6 +7,7 @@ package com.wxcount.kailash.plugin.chrome.driver;
 import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
+import com.wxcount.kailash.plugin.chrome.ChromeConnection;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.driver.SlotDrivers;
@@ -19,7 +20,9 @@ import com.wxcount.kailash.sdk.dto.SeedRequest;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
+import java.net.URI;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -30,6 +33,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.StringUtils;
 
 @Slf4j
+
+@SuppressWarnings("PMD.CouplingBetweenObjects")
 public class ChromeSlotDriver implements SlotDriver {
 
   static final String CATEGORY_ID = "chrome";
@@ -125,13 +130,13 @@ public class ChromeSlotDriver implements SlotDriver {
 
     if (spec.requestedCredentials() != null) {
       throw new BadRequestException(
-          SystemErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "chrome driver does not support credential groups (requestedCredentials); supported by"
               + " the minio, postgresql, elasticsearch, mysql and rabbitmq drivers");
     }
     if (spec.precreateResource() != null) {
       throw new BadRequestException(
-          SystemErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "chrome driver does not support precreateResource override (shared resident instance with"
               + " browser context isolation, no resource entity to create)");
     }
@@ -140,14 +145,14 @@ public class ChromeSlotDriver implements SlotDriver {
     try {
 
       String contextId = admin.createShell(instance.endpoint(), proxyPort);
-      String publicBaseUrl = publicBaseUrlOf(instance);
-      String endpoint = publicBaseUrl + "/api/slots/" + req.slotId() + "/cdp";
+
+      ChromeConnection connection = connectionOf(publicBaseUrlOf(instance), req.slotId());
       log.info(
           "[chrome-driver] acquire ok: slotId={}, instance={}, contextId={}",
           req.slotId(),
           instance.name(),
           contextId);
-      return new AcquireResult(null, contextId, endpoint, null);
+      return new AcquireResult(null, contextId, connection);
     } catch (ChromeCdpAdmin.ShellBuildException e) {
 
       disposeHalfBuiltContext(req, instance, e.contextId(), e.cause());
@@ -158,6 +163,28 @@ public class ChromeSlotDriver implements SlotDriver {
   private String publicBaseUrlOf(InstanceHandle instance) {
     String fromInstance = instance.attributes().get(InstanceHandle.PUBLIC_BASE_URL_ATTRIBUTE);
     return StringUtils.hasText(fromInstance) ? fromInstance : properties.getPublicBaseUrl();
+  }
+
+  static ChromeConnection connectionOf(String publicBaseUrl, String slotId) {
+    URI uri = URI.create(publicBaseUrl);
+    String scheme = uri.getScheme();
+    if (!"http".equals(scheme) && !"https".equals(scheme)) {
+      throw badPublicBaseUrl(publicBaseUrl, "scheme must be http or https");
+    }
+    if (uri.getHost() == null || uri.getHost().isEmpty()) {
+      throw badPublicBaseUrl(publicBaseUrl, "missing host");
+    }
+    if (uri.getPort() < 0) {
+      throw badPublicBaseUrl(
+          publicBaseUrl, "missing port (configured form is http://<host>:<port>)");
+    }
+    return new ChromeConnection(
+        scheme, uri.getHost(), uri.getPort(), "/api/slots/" + slotId + "/cdp");
+  }
+
+  private static IllegalArgumentException badPublicBaseUrl(String publicBaseUrl, String detail) {
+    return new IllegalArgumentException(
+        "invalid chrome public-base-url: " + detail + ": " + publicBaseUrl);
   }
 
   @Override

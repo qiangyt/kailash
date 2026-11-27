@@ -72,4 +72,15 @@ class SlotEntityTest {
     slot.setSpec(other);
     assertThat(slot.getSpec()).isSameAs(other);
   }
+
+  @Test
+  @SuppressWarnings("deprecation")
+  void idAndDeprecatedColumnAccessorsRoundTrip() {
+    SlotEntity slot = new SlotEntity();
+    slot.setId(42L);
+    assertThat(slot.getId()).isEqualTo(42L);
+
+    slot.setManagementUrl("http://hatchet-mgmt:18888");
+    assertThat(slot.getManagementUrl()).isEqualTo("http://hatchet-mgmt:18888");
+  }
 }

@@ -16,7 +16,7 @@ client 版本跟随 kailash 发版版本——用与你服务器一致的那个�
 
 ## 最小例子 { #minimal-example }
 
-acquire 一个 `redis` slot、打印 endpoint、在 `finally` 里以 `force_drop=True` release（这种形态会把底层资源一起清掉）：
+acquire 一个 `redis` slot、打印连接 URL、在 `finally` 里 release（这种形态会把底层资源一起清掉）：
 
 ```python
 from kailash_client import AcquireRequest, KailashClient, RedisSlotSpec, Slot, SlotSpec
@@ -31,9 +31,9 @@ slot: Slot = client.slots.acquire(
     )
 )
 try:
-    print(slot.slot_id, slot.endpoint)
+    print(slot.slot_id, slot.urls["redis"])
 finally:
-    client.slots.release(slot.slot_id, force_drop=True)
+    client.slots.release(slot.slot_id)
 ```
 
 `SlotSpec(...)` 包一个具体 spec（多态 oneOf）；每个 category 有自己的 pydantic model——`PgSlotSpec`、`EsSlotSpec`、`RedisSlotSpec`、`RedisPinnedSlotSpec`、`RedisNsSlotSpec` 等——从包顶层或 `kailash_client.generated.models` 导入均可（较新 category 的 model 随与服务器版本配套的那次 client 发版落地）。各 category 的字段形态见 [Categories 章](../categories/redis.zh.md)。

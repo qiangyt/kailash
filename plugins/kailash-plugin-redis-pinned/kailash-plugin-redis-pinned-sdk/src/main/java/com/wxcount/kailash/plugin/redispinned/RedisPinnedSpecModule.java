@@ -4,17 +4,31 @@
  */
 package com.wxcount.kailash.plugin.redispinned;
 
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
+import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
+import java.util.Map;
 
 public class RedisPinnedSpecModule implements SpecModule {
 
   @Override
   public Class<? extends SlotSpec> slotSpecType() {
     return RedisPinnedSlotSpec.class;
+  }
+
+  @Override
+  public Class<? extends ResourceConnection> connectionType() {
+    return RedisPinnedConnection.class;
+  }
+
+  @Override
+  public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+
+    return ((RedisPinnedConnection) connection).deriveUrls(credentials);
   }
 
   @Override
@@ -68,8 +82,8 @@ public class RedisPinnedSpecModule implements SpecModule {
   public String usage() {
     return """
         Acquire example: {"spec": {"category": "redis-pinned", "timeoutSeconds": 900, "callerApp": "my-suite", "callerRun": "run-1"}}
-        Returns: endpoint = the proxy address (host:port), resourceName = the pinned db index number, credentials = slot-<slotId> + password (strict two-arg AUTH).
-        Usage: connect to endpoint with the returned username+password (never SELECT - the route pins the db; the proxy answers SELECT locally).
-        Notes: channelPrefix = null (channels are prefixed 1|<slotId>| by the proxy); EVAL/EVALSHA only runs registered Lua rules (Redisson families are pre-registered); PUBSUB management queries are disabled; no resource entity - any non-null precreateResource value -> 400; credential groups not supported (non-null requestedCredentials -> 400).""";
+        Returns: connection = structured fields (scheme=redis, host/port = the proxy address, db = the pinned db index, view-only), urls = redis (no credentials, deliberately no /db segment - the route pins the db) and redisAuth (credentials in the URL userinfo); resourceName = the pinned db index number, credentials = slot-<slotId> + password (strict two-arg AUTH).
+        Usage: connect with the redis/redisAuth url (never SELECT - the route pins the db; the proxy answers SELECT locally; a client-side db setting is inert).
+        Notes: EVAL/EVALSHA only runs registered Lua rules (Redisson families are pre-registered); PUBSUB management queries are disabled; no resource entity - any non-null precreateResource value -> 400; credential groups not supported (non-null requestedCredentials -> 400).""";
   }
 }

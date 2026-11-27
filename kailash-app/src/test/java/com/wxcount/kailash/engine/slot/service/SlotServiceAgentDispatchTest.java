@@ -8,11 +8,13 @@ import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
+import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
+import com.wxcount.kailash.engine.slot.EngineTestConnection;
 import com.wxcount.kailash.engine.slot.EngineTestSeedPayload;
 import com.wxcount.kailash.engine.slot.EngineTestSeedSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
@@ -123,6 +125,7 @@ class SlotServiceAgentDispatchTest {
             fixedProvider(null),
             quotaGuard,
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             slot -> driver);
   }
 
@@ -180,18 +183,16 @@ class SlotServiceAgentDispatchTest {
             new AcquireResult(
                 new SlotCredentials("slot-u", "slot-p", null),
                 "agent-renamed",
-                "http://agent-ep",
-                "http://agent-mgmt",
-                "kg_agent"));
+                new EngineTestConnection()));
 
     AcquireResult out = service.driverAcquire(slot, null);
 
     assertThat(out.resourceName()).isEqualTo("agent-renamed");
 
     assertThat(slot.getResourceName()).isEqualTo("agent-renamed");
-    assertThat(slot.getChannelPrefix()).isEqualTo("kg_agent");
-    assertThat(slot.getEndpoint()).isEqualTo("http://agent-ep");
-    assertThat(slot.getManagementUrl()).isEqualTo("http://agent-mgmt");
+    assertThat(slot.getConnection())
+        .as("the acquired connection is the driver write-back, final as-is")
+        .isInstanceOf(EngineTestConnection.class);
 
     ArgumentCaptor<ShellRequest> shell = ArgumentCaptor.forClass(ShellRequest.class);
     verify(driver).acquire(shell.capture());
@@ -280,21 +281,6 @@ class SlotServiceAgentDispatchTest {
     service.driverDeprovision(slot);
 
     verify(driver).deprovision(argThat(req -> req != null && req.spec() != null));
-  }
-
-  @Test
-  @DisplayName("driverAcquire bound instance view missing: InternalErrorException (no fallback)")
-  void driverAcquire_boundInstanceMissing_failsFast() {
-    when(instanceService.findInstance(anyString(), anyString())).thenReturn(Optional.empty());
-    SlotEntity slot = boundSlot();
-    when(driver.acquire(any(ShellRequest.class)))
-        .thenAnswer(
-            inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
-
-    assertThatThrownBy(() -> service.driverAcquire(slot, null))
-        .isInstanceOf(InternalErrorException.class)
-        .hasMessageContaining("bound instance row missing")
-        .hasMessageContaining(INSTANCE_NAME);
   }
 
   @Test

@@ -11,12 +11,15 @@ import co.elastic.clients.transport.rest5_client.low_level.Rest5Client;
 import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
+import com.wxcount.kailash.plugin.es.EsConnection;
+import com.wxcount.kailash.sdk.dto.ConnectionUrls;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.SeedRequest;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.concurrent.ConcurrentHashMap;
@@ -62,10 +65,44 @@ final class EsRuntime {
 
   static ElasticsearchClient slotClientFor(SeedRequest req) {
     Rest5Client rest5Client =
-        Rest5Client.builder(URI.create(req.endpoint()))
+        Rest5Client.builder(URI.create(slotBaseUrl(req)))
             .setDefaultHeaders(new Header[] {basicAuthHeader(req.slotCredentials())})
             .build();
     return new ElasticsearchClient(new Rest5ClientTransport(rest5Client, new JacksonJsonpMapper()));
+  }
+
+  static String slotBaseUrl(SeedRequest req) {
+    EsConnection connection = (EsConnection) req.connection();
+    return connection.scheme()
+        + "://"
+        + ConnectionUrls.hostPort(connection.host(), connection.port());
+  }
+
+  static EsConnection connectionOf(InstanceHandle instance) {
+    URI uri;
+    try {
+      uri = new URI(instance.endpoint());
+    } catch (URISyntaxException e) {
+      throw badEndpoint(instance.endpoint(), e.getMessage());
+    }
+    String scheme = uri.getScheme();
+    if (!"http".equals(scheme) && !"https".equals(scheme)) {
+      throw badEndpoint(instance.endpoint(), "scheme must be http or https");
+    }
+    if (uri.getHost() == null || uri.getHost().isEmpty()) {
+      throw badEndpoint(instance.endpoint(), "missing host");
+    }
+    if (uri.getPort() < 0) {
+      throw badEndpoint(
+          instance.endpoint(), "missing port (registered form is http://<host>:<port>)");
+    }
+    return new EsConnection(scheme, uri.getHost(), uri.getPort());
+  }
+
+  private static BadRequestException badEndpoint(String endpoint, String detail) {
+    return new BadRequestException(
+        SlotErrorCode.SPEC_FIELD_INVALID,
+        "invalid elasticsearch instance endpoint: " + detail + ": " + endpoint);
   }
 
   static String performRawRequestWithBody(ShellRequest req, String method, String path)
@@ -157,7 +194,7 @@ final class EsRuntime {
   }
 
   static int performRawRequest(SeedRequest req, String method, String path, String body) {
-    return performRawRequest(req.endpoint(), req.slotCredentials(), method, path, body);
+    return performRawRequest(slotBaseUrl(req), req.slotCredentials(), method, path, body);
   }
 
   static int performRawRequest(

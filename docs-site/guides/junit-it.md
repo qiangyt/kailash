@@ -41,7 +41,7 @@ class OrdersRepositoryIT {
   static KailashSlotExtension kailash =
       KailashSlotExtension.forSpec("http://<your-host>:18080", spec(), "<user>", "<password>");
 
-  // @BeforeAll: build your own JDBC / ES / ... client from kailash.endpoint(),
+  // @BeforeAll: build your own JDBC / ES / ... client from kailash.urls(),
   // kailash.credentials() and kailash.resourceName() — the fixtures deliberately
   // do not construct business clients for you.
 }
@@ -54,16 +54,15 @@ What the callbacks do, in order:
   starts from.
 - `beforeEach` — restore the slot to the baseline snapshot, so every test
   method sees the seeded state no matter what earlier tests did.
-- `afterAll` — release with `forceDrop=true` (the underlying schema/index/… is
+- `afterAll` — release (the underlying schema/index/… is
   dropped too) and close the HTTP client.
 
-Accessors you use in your own `@BeforeAll`: `endpoint()` (cluster URL / JDBC
-URL), `resourceName()` (schema / index / tenant name), `credentials()`
-(username+password, or token for hatchet), `managementUrl()` (hatchet only),
-and `slot()` for the underlying `KailashSlot` fixture (whose own `slot()`
-returns the raw DTO). `endpoint()`, `credentials()` and
-`managementUrl()` return `null` before the acquire happens — which is normally
-`beforeAll`.
+Accessors you use in your own `@BeforeAll`: `urls()` (the ready-made
+connection strings, keyed per client), `connection()` (the structured
+connection fields), `resourceName()` (schema / index / tenant name), and
+`credentials()` (username+password, or token for hatchet). `urls()`,
+`connection()` and `credentials()` return `null` before the acquire happens —
+which is normally `beforeAll`.
 
 Two deliberate variations:
 
@@ -71,13 +70,13 @@ Two deliberate variations:
   acquire, but skips the per-test restore. For suites that seed their own
   per-class fixture in `@BeforeAll` and share it across tests.
 - `forSpecWithoutSnapshot(baseUrl, spec, user, password)` — no snapshot at
-  all. For suites that only need the endpoint and the lifecycle (e.g. tests of
+  all. For suites that only need the connection and the lifecycle (e.g. tests of
   the management surface itself). Calling `restore()` on such a slot fails
   fast.
 
 Behavior worth knowing:
 
-- **Failures are loud.** A missing `endpoint`/`snapshotId` in the server
+- **Failures are loud.** A missing `slotId`/`snapshotId` in the server
   response is an `AssertionError`; a failing release propagates out of
   `afterAll`. Nothing is swallowed or retried behind your back.
 - **`@Nested` classes share the outer slot.** A static `@RegisterExtension` is
@@ -85,7 +84,7 @@ Behavior worth knowing:
   outermost container finishes — so inner classes never see a half-closed
   client.
 - **Spring `@DynamicPropertySource` runs before `beforeAll`.** If a property
-  (say, a datasource URL) needs the slot endpoint at context-refresh time,
+  (say, a datasource URL) needs the slot's connection at context-refresh time,
   call `kailash.acquireNow()` inside the `@DynamicPropertySource` method first
   — it acquires immediately and is idempotent, so `beforeAll` later skips.
 
@@ -100,10 +99,10 @@ import com.wxcount.kailash.client.test.KailashSlot;
 KailashSlot slot = KailashSlot.acquire(
     "http://<your-host>:18080", spec(), "<user>", "<password>");
 try {
-  // slot.endpoint(), slot.resourceName(), slot.credentials() ...
+  // slot.urls(), slot.resourceName(), slot.credentials() ...
   slot.restore();   // roll back to the acquire-time snapshot
 } finally {
-  slot.close();     // release(forceDrop=true) + close the HTTP client
+  slot.close();     // release + close the HTTP client
 }
 ```
 

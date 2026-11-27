@@ -519,6 +519,12 @@ class ElasticsearchSlotDriverTest {
     AcquireResult out = driver.acquire(shell(slot, spec));
 
     assertThat(out.resourceName()).matches("kg-[0-9a-f]{8}-it_x");
+
+    assertThat(out.connection()).isInstanceOf(EsConnection.class);
+    EsConnection connection = (EsConnection) out.connection();
+    assertThat(connection.scheme()).isEqualTo("http");
+    assertThat(connection.host()).isEqualTo("127.0.0.1");
+    assertThat(connection.port()).isEqualTo(mockEs.getAddress().getPort());
     assertThat(requests).noneMatch(r -> r.startsWith("PUT /kg-") || r.startsWith("DELETE /kg-"));
     assertThat(requests).anyMatch(r -> r.contains("/_security/user/"));
   }
@@ -668,8 +674,11 @@ class ElasticsearchSlotDriverTest {
             "elasticsearch",
             out.resourceName(),
             null,
+            null,
             out.credentials(),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             instance);
@@ -702,8 +711,11 @@ class ElasticsearchSlotDriverTest {
                 "elasticsearch",
                 out1.resourceName(),
                 null,
+                null,
                 out1.credentials(),
                 SlotStatus.PROVISIONED,
+                null,
+                null,
                 null,
                 null,
                 instance)));
@@ -721,8 +733,11 @@ class ElasticsearchSlotDriverTest {
                 "elasticsearch",
                 out2.resourceName(),
                 null,
+                null,
                 out2.credentials(),
                 SlotStatus.PROVISIONED,
+                null,
+                null,
                 null,
                 null,
                 instance)));
@@ -741,8 +756,11 @@ class ElasticsearchSlotDriverTest {
             "elasticsearch",
             index,
             null,
+            null,
             persisted,
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             instance);
@@ -806,8 +824,11 @@ class ElasticsearchSlotDriverTest {
             "elasticsearch",
             out.resourceName(),
             null,
+            null,
             out.credentials(),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             instance);
@@ -826,8 +847,11 @@ class ElasticsearchSlotDriverTest {
         "elasticsearch",
         resourceName,
         null,
+        null,
         new SlotCredentials("ku_" + DERIVED_HEX, "somepass", null),
         SlotStatus.PROVISIONED,
+        null,
+        null,
         null,
         null,
         instance);
@@ -1011,8 +1035,11 @@ class ElasticsearchSlotDriverTest {
             "elasticsearch",
             "kg-" + DERIVED_HEX + "-it_x",
             null,
+            null,
             persisted,
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             instance);
@@ -1517,8 +1544,11 @@ class ElasticsearchSlotDriverTest {
             "elasticsearch",
             out.resourceName(),
             null,
+            null,
             out.credentials(),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             instance);
@@ -1624,7 +1654,11 @@ class ElasticsearchSlotDriverTest {
     Slot slot = newSlotWithCredentials("ku_" + DERIVED_HEX, "kg-" + DERIVED_HEX + "-it_x");
     SeedRequest instanceless =
         new SeedRequest(
-            slot.slotId(), slot.resourceName(), slot.credentials(), mockEsEndpoint, null);
+            slot.slotId(),
+            slot.resourceName(),
+            slot.credentials(),
+            new EsConnection("http", "ut", 9200),
+            null);
     EsSlotSpec spec =
         new EsSlotSpec(
             "it_x",
@@ -1658,8 +1692,11 @@ class ElasticsearchSlotDriverTest {
             "elasticsearch",
             out.resourceName(),
             null,
+            null,
             out.credentials(),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             instance);
@@ -1732,8 +1769,11 @@ class ElasticsearchSlotDriverTest {
             "elasticsearch",
             out.resourceName(),
             null,
+            null,
             out.credentials(),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             instance);
@@ -1988,8 +2028,11 @@ class ElasticsearchSlotDriverTest {
                 "elasticsearch",
                 "kg-" + DERIVED_HEX + "-it_x",
                 null,
+                null,
                 new SlotCredentials("u1", "p1", null),
                 SlotStatus.PROVISIONED,
+                null,
+                null,
                 null,
                 null,
                 instance)));
@@ -2151,7 +2194,10 @@ class ElasticsearchSlotDriverTest {
         resourceName,
         null,
         null,
+        null,
         SlotStatus.PROVISIONED,
+        null,
+        null,
         null,
         null,
         instance);
@@ -2163,8 +2209,11 @@ class ElasticsearchSlotDriverTest {
         "elasticsearch",
         resourceName,
         null,
+        null,
         new SlotCredentials(username, "somepass", null),
         SlotStatus.PROVISIONED,
+        null,
+        null,
         null,
         null,
         instance);
@@ -2189,8 +2238,13 @@ class ElasticsearchSlotDriverTest {
   }
 
   private SeedRequest seedReq(Slot slot) {
+    java.net.URI uri = java.net.URI.create(mockEsEndpoint);
     return new SeedRequest(
-        slot.slotId(), slot.resourceName(), slot.credentials(), mockEsEndpoint, instanceHandle);
+        slot.slotId(),
+        slot.resourceName(),
+        slot.credentials(),
+        new EsConnection("http", uri.getHost(), uri.getPort()),
+        instanceHandle);
   }
 
   @Test
@@ -2211,6 +2265,17 @@ class ElasticsearchSlotDriverTest {
 
   private Slot legacySlotWithoutInstance() {
     return new Slot(
-        "s-legacy", "elasticsearch", "kg_x", null, null, SlotStatus.PROVISIONED, null, null, null);
+        "s-legacy",
+        "elasticsearch",
+        "kg_x",
+        null,
+        null,
+        null,
+        SlotStatus.PROVISIONED,
+        null,
+        null,
+        null,
+        null,
+        null);
   }
 }

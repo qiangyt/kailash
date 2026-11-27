@@ -51,7 +51,9 @@ The acquire response carries:
 
 - `resourceName` — `demo-<slotId>` — a placeholder; there is no real resource
   to name.
-- `endpoint` — the fixed string `demo://in-memory`.
+- `connection` — all base fields (`scheme`/`host`/`port`) are `null` — there
+  is no network resource behind the slot.
+- `urls` — an empty object; there is nothing to connect to.
 - `credentials` — `null`.
 - `status`, `expiresAt` — the usual slot bookkeeping; TTL and timeout
   reclamation work exactly like any other category.
@@ -80,7 +82,8 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "demo",
   "resourceName": "demo-slot-V1StGXR8-Z5jdHi6B-myT",
-  "endpoint": "demo://in-memory",
+  "connection": { "category": "demo", "scheme": null, "host": null, "port": null },
+  "urls": {},
   "credentials": null,
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -104,7 +107,7 @@ curl -sS -u <user>:<password> -X DELETE \
 
 # release the slot
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Notes
@@ -134,5 +137,5 @@ curl -sS -u <user>:<password> -X DELETE \
 - **Probes are constant**: health is always `UP` (there is nothing to
   fail), logs return an empty page, and stats report the current entry count.
 - **Release clears the entries** — the in-memory shell is idempotent to
-  clean, so TTL sweeping and `forceDrop` behave exactly like on a real
+  clean, so TTL sweeping and release behave exactly like on a real
   category.

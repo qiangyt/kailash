@@ -13,7 +13,6 @@ import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.CredentialGroupRegistry;
 import com.wxcount.kailash.sdk.slot.CredentialGroupStore;
@@ -195,7 +194,7 @@ final class MinioGroupState {
     if (spec.requestedCredentials() != null
         && userExistsOnInstance(ctx.adminClient(), spec.requestedCredentials().username())) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
+          SlotErrorCode.SPEC_FIELD_INVALID,
           "requestedCredentials.username already exists on the instance (foreign or"
               + " infrastructure account): "
               + spec.requestedCredentials().username());

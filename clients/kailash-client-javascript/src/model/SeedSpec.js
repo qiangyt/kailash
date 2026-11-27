@@ -270,7 +270,7 @@ class SeedSpec {
     }
 }
 
-SeedSpec.prototype['category'] = undefined;
+SeedSpec.prototype['category'] = 'redis-pinned';
 
 SeedSpec.prototype['empty'] = undefined;
 

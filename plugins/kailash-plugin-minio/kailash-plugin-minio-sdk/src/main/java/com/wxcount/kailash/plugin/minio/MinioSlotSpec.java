@@ -50,7 +50,7 @@ public class MinioSlotSpec extends SlotSpec {
 
   public MinioSlotSpec(
       @JsonProperty("bucket") String bucket, @JsonProperty("seed") MinioSeedSpec seed) {
-    this.bucket = MinioBucketSuffixValidator.validate(bucket);
+    this.bucket = MinioBucketSuffixValidator.validate(bucket, "bucket");
     this.seed = seed;
   }
 

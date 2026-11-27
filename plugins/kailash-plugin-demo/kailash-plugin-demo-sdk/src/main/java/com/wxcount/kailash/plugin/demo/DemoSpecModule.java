@@ -4,11 +4,14 @@
  */
 package com.wxcount.kailash.plugin.demo;
 
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
+import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
+import java.util.Map;
 
 /**
  * DTO registration for the demo plugin (pure metadata mapping category → spec classes, zero
@@ -21,6 +24,17 @@ public class DemoSpecModule implements SpecModule {
   @Override
   public Class<? extends SlotSpec> slotSpecType() {
     return DemoSlotSpec.class;
+  }
+
+  @Override
+  public Class<? extends ResourceConnection> connectionType() {
+    return DemoConnection.class;
+  }
+
+  @Override
+  public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+
+    return ((DemoConnection) connection).deriveUrls(credentials);
   }
 
   @Override
@@ -55,7 +69,7 @@ public class DemoSpecModule implements SpecModule {
   public String usage() {
     return """
         Acquire example: {"spec": {"category": "demo", "label": "tryout", "timeoutSeconds": 300, "callerApp": "my-suite", "callerRun": "run-1"}}
-        Returns: an in-memory state (no real infra); label is stored verbatim in the spec (pass-through; the driver does not act on it).
+        Returns: an in-memory state (no real infra) - connection carries all-null fields and urls is an empty object (nothing to connect to); label is stored verbatim in the spec (pass-through; the driver does not act on it).
         Usage: walk the full lifecycle (acquire -> provision to load entries -> snapshot/restore -> release) to verify engine behavior.
         Notes: zero external side effects; precreateResource fails with 400 when set (not supported - purely in-memory state, no resource entity); seed = the entries string list loaded on provision.""";
   }

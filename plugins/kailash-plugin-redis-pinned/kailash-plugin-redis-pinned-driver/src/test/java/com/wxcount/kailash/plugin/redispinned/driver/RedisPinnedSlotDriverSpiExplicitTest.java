@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.redispinned.driver;
 
+import com.wxcount.kailash.plugin.redispinned.RedisPinnedConnection;
 import com.wxcount.kailash.redis.common.CamelliaAdminClient;
 import com.wxcount.kailash.redis.common.CamelliaInstanceAttributes;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
@@ -54,7 +55,11 @@ class RedisPinnedSlotDriverSpiExplicitTest {
 
   private static final SeedRequest SEED =
       new SeedRequest(
-          "slot-1", "3", new SlotCredentials("u", "p", null), "redis://ut:16400", INSTANCE_HANDLE);
+          "slot-1",
+          "3",
+          new SlotCredentials("u", "p", null),
+          new RedisPinnedConnection("redis", "ut", 16400, 3),
+          INSTANCE_HANDLE);
 
   private static RedisPinnedSlotDriver newDriver() {
     InstanceCatalog catalog = mock(InstanceCatalog.class);

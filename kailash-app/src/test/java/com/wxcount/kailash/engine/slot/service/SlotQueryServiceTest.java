@@ -9,10 +9,13 @@ import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory;
 import com.wxcount.kailash.engine.auth.repository.UserEntity;
 import com.wxcount.kailash.engine.auth.repository.UserRepository;
+import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.slot.repository.SlotEntity;
 import com.wxcount.kailash.engine.slot.repository.SlotRepository;
 import com.wxcount.kailash.engine.slot.repository.SnapshotEntity;
 import com.wxcount.kailash.engine.slot.repository.SnapshotRepository;
+import com.wxcount.kailash.plugin.redis.RedisConnection;
+import com.wxcount.kailash.plugin.redis.RedisSpecModule;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.auth.UserRole;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
@@ -67,7 +70,12 @@ class SlotQueryServiceTest {
     snapshotRepository = mock(SnapshotRepository.class);
     userRepository = mock(UserRepository.class);
     service =
-        new SlotQueryService(slotRepository, snapshotRepository, userRepository, emptyProvider());
+        new SlotQueryService(
+            slotRepository, snapshotRepository, userRepository, specModules(), emptyProvider());
+  }
+
+  private static SpecModuleRegistry specModules() {
+    return new SpecModuleRegistry(List.of(new RedisSpecModule()));
   }
 
   @SuppressWarnings("unchecked")
@@ -99,7 +107,7 @@ class SlotQueryServiceTest {
     slot.setSlotId(slotId);
     slot.setCategory("redis");
     slot.setResourceName("idx-" + slotId);
-    slot.setEndpoint("redis://127.0.0.1:6379/3");
+    slot.setConnection(new RedisConnection("redis", "127.0.0.1", 6379, 3, "kg_ab12cd34"));
     slot.setCredentials(new SlotCredentials("u", "p", null));
     slot.setStatus(SlotStatus.ALLOCATED);
     slot.setOwner(owner);
@@ -108,6 +116,54 @@ class SlotQueryServiceTest {
     slot.setCreatedAt(Instant.parse("2026-09-20T00:00:00Z"));
     slot.setExpiresAt(Instant.parse("2026-09-20T01:00:00Z"));
     return slot;
+  }
+
+  @Test
+  @DisplayName("pageSlots fail-fast: null connection row and unknown category row both throw ISE")
+  void pageSlots_failFast_nullConnection_and_unknownCategory() {
+    SlotEntity noConnection = slotEntity("kg-nocx", null);
+    noConnection.setConnection(null);
+    SlotEntity unknownCategory = slotEntity("kg-unkn", null);
+    unknownCategory.setCategory("category-no-module");
+    when(slotRepository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(noConnection)))
+        .thenReturn(new PageImpl<>(List.of(unknownCategory)));
+
+    assertThatThrownBy(
+            () ->
+                service.pageSlots(
+                    new SlotListQuery(
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        null,
+                        0,
+                        20,
+                        "createdAt",
+                        true),
+                    ROOT))
+        .isInstanceOf(com.wxcount.common.exception.InternalErrorException.class)
+        .hasMessageContaining("has no persisted connection");
+
+    assertThatThrownBy(
+            () ->
+                service.pageSlots(
+                    new SlotListQuery(
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        null,
+                        0,
+                        20,
+                        "createdAt",
+                        true),
+                    ROOT))
+        .isInstanceOf(com.wxcount.common.exception.InternalErrorException.class)
+        .hasMessageContaining("no SpecModule registered");
   }
 
   private static UserEntity userEntity(String id, String username) {
@@ -374,6 +430,7 @@ class SlotQueryServiceTest {
             slotRepository,
             snapshotRepository,
             userRepository,
+            specModules(),
             providerOf(directoryReturning(Optional.of(snapshot))));
     when(slotRepository.findAll(any(Specification.class), any(Pageable.class)))
         .thenReturn(new PageImpl<>(List.of(slotEntity("s-1", "u7"))));
@@ -396,6 +453,7 @@ class SlotQueryServiceTest {
             slotRepository,
             snapshotRepository,
             userRepository,
+            specModules(),
             providerOf(directoryReturning(Optional.empty())));
     when(slotRepository.findAll(any(Specification.class), any(Pageable.class)))
         .thenReturn(new PageImpl<>(List.of(slotEntity("s-1", "u7"))));
@@ -416,6 +474,7 @@ class SlotQueryServiceTest {
             slotRepository,
             snapshotRepository,
             userRepository,
+            specModules(),
             providerOf(directoryReturning(Optional.empty())));
     when(slotRepository.findAll(any(Specification.class), any(Pageable.class)))
         .thenReturn(new PageImpl<>(List.of()));
@@ -461,6 +520,7 @@ class SlotQueryServiceTest {
             slotRepository,
             snapshotRepository,
             userRepository,
+            specModules(),
             providerOf(directoryReturning(Optional.of(snapshot))));
     when(slotRepository.findAll(any(Specification.class), any(Pageable.class)))
         .thenReturn(new PageImpl<>(List.of()));
@@ -496,6 +556,39 @@ class SlotQueryServiceTest {
         new SlotListQuery(
             List.of(), List.of(), List.of(), List.of(), List.of(), null, 0, 20, "createdAt", true),
         USER);
+  }
+
+  @Test
+  @DisplayName("pageSlots: urls computed at the exit by the real RedisSpecModule (keys + values)")
+  void pageSlots_computesUrlsWithRealSpecModule() {
+    when(slotRepository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(slotEntity("s-1", "u7"))));
+
+    Page<SlotView> page = pageSlotsAsUser();
+
+    SlotView view = page.getContent().get(0);
+
+    assertThat(view.connection()).isInstanceOf(RedisConnection.class);
+    assertThat(view.connection().host()).isEqualTo("127.0.0.1");
+    assertThat(((RedisConnection) view.connection()).channelPrefix()).isEqualTo("kg_ab12cd34");
+
+    assertThat(view.urls().keySet()).containsExactly("redis", "redisAuth");
+    assertThat(view.urls().get("redis")).isEqualTo("redis://127.0.0.1:6379/3");
+    assertThat(view.urls().get("redisAuth")).isEqualTo("redis://u:p@127.0.0.1:6379/3");
+  }
+
+  @Test
+  @DisplayName(
+      "pageSlots: a row without persisted connection -> fail-fast ISE (no silent null row)")
+  void pageSlots_nullConnectionFailsFast() {
+    SlotEntity legacy = slotEntity("s-null", "u7");
+    legacy.setConnection(null);
+    when(slotRepository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(legacy)));
+
+    assertThatThrownBy(() -> pageSlotsAsUser())
+        .isInstanceOf(com.wxcount.common.exception.InternalErrorException.class)
+        .hasMessageContaining("has no persisted connection");
   }
 
   private static <T> Root<T> deepRoot() {

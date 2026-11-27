@@ -21,7 +21,7 @@ slot 就是引擎 meta 数据库里的一行，带一个 `status` 列。三个�
 
 - **acquire** → `ALLOCATING` → `ALLOCATED`（没给 seed）或 `PROVISIONED`（acquire 内联了 seed）
 - **provision** → `ALLOCATED` → `PROVISIONING` → `PROVISIONED`，driver 出错则 `FAILED`
-- **release** 带 `forceDrop=true` → 任意稳态 → `RELEASING` → 行被物理删除，底层资源一起拆掉；`forceDrop=false` 没有 driver IO，直接删行——例外：`redis-pinned` / `redis-ns` 直接以 `400 SLOT-1024` 拒绝 `forceDrop=false`，什么都不改（它们的数据不允许比拥有它的 slot 行活得更久）
+- **release** → 任意稳态 → `RELEASING` → 行被物理删除，底层资源一起拆掉（schema、index、bucket、vhost……）——没有"只删行"这条路径
 - **snapshot / restore** 是状态中性旁路：引擎记下前态，翻成 `SNAPSHOTTING` / `RESTORING`，做完回到前态——`ALLOCATED` 的 slot 不会因为一次失败的 restore 被"提升"成别的状态。
 
 ## TTL：每个 slot 都有死期 { #ttl-every-slot-has-a-deadline }
@@ -37,7 +37,7 @@ acquire spec 里的 `timeoutSeconds` 是**必填**——没有"永不过期"这�
 
 后台 sweeper 每隔 `kailash.slot.scan-interval`（默认 **60s**）跑一轮，做两件事：
 
-1. **到期回收**——所有 `expiresAt` 已过的 slot 被自动 release，语义与手动 `forceDrop=true` 完全一致：底层资源（schema、index、bucket……）被拆掉，审计事件以触发源 `SWEEPER` 落行。（死期到来时恰好卡在过渡态的 slot 本轮跳过，交给第二段对账收敛。）
+1. **到期回收**——所有 `expiresAt` 已过的 slot 被自动 release，语义与手动 release 完全一致：底层资源（schema、index、bucket……）被拆掉，审计事件以触发源 `SWEEPER` 落行。（死期到来时恰好卡在过渡态的 slot 本轮跳过，交给第二段对账收敛。）
 2. **过渡态对账**——一行卡在过渡态超过 `kailash.slot.transition-reconcile`（默认 **10min**）说明引擎在 driver IO 中途崩了。sweeper 按状态收敛它：`ALLOCATING`/`RELEASING` 行拆掉资源后删行，`PROVISIONING` 置 `FAILED`，`SNAPSHOTTING`/`RESTORING` 回到记下的前态。
 
 slot 元数据存在 meta 数据库里而不是内存里——kailash 重启什么都不丢，sweeper 照常继续巡。
@@ -49,6 +49,15 @@ slot 元数据存在 meta 数据库里而不是内存里——kailash 重启什�
 ## 为什么 driver 慢不会卡住 API
 
 每个写操作分三步：slot 先翻进过渡态 → 执行 driver 的 IO（建 schema、灌 seed、拆资源）→ 落定终态。driver 的 IO 不占数据库锁，所以一个 driver 花 20 秒的 acquire，不会卡住其他 slot 上的 API 调用。上面那几个过渡态，正是「某一步在飞」的可见痕迹。
+
+## 连接：`connection` 与 `urls`
+
+每个 slot 响应（acquire 响应与每条列表行）用两个字段告诉你怎么连上资源：
+
+- **`connection`**——结构化事实：公共字段 `scheme`/`host`/`port`，加各 category 专属字段（PostgreSQL 的 `database`/`searchPath`、redis 的 `db`/`channelPrefix`、rabbitmq 的 `vhost`……）。形态是多态的，以自身的 `category` 字段为鉴别键。客户端用不了现成 URL 时，用这些字段自己拼——不要解析 URL 字符串。
+- **`urls`**——拿来即用的连接串，每次响应由 `connection` + `credentials` 现算（不落库）。按你的客户端选键（JDBC 驱动用 `jdbc`，psql 用 `libpq`/`libpqAuth`，SQLAlchemy 用 `sqlalchemyPsycopg2`，CDP 客户端用 `ws`……），拿来即用。无密键不含凭证——`credentials.username`/`password` 单独传；同名键加 `Auth` 后缀即带密键，凭证已在 URL 里。
+
+有哪些键、每个键适配哪个客户端，由 category 自有：逐键完整表格在各 [category 页](../categories/postgresql.zh.md)，运行时 `describe_category` 返回同样的用法说明。少数键有客户端特定坑（asyncpg 不接受 PostgreSQL URL 的 `options`；Go 的 MySQL 驱动不认 `mysql://`；MinIO 必须开 path-style 寻址；CDP 客户端该用 chrome 的 `ws` 键）——各 category 页都点名了。
 
 ## 指令通道统一：都在 agent 上执行
 

@@ -6,9 +6,9 @@ package com.wxcount.kailash.plugin.minio;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonTypeName;
-import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -57,10 +57,10 @@ public class MinioSeedSpec extends SeedSpec {
     public Entry {
       if (objectKey == null || objectKey.isEmpty()) {
         throw new BadRequestException(
-            SystemErrorCode.INVALID_ARGUMENT, "objectKey must not be empty");
+            SlotErrorCode.SPEC_FIELD_INVALID, "objectKey must not be empty");
       }
       if (content == null) {
-        throw new BadRequestException(SystemErrorCode.INVALID_ARGUMENT, "content must not be null");
+        throw new BadRequestException(SlotErrorCode.SPEC_FIELD_INVALID, "content must not be null");
       }
     }
   }

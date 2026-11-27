@@ -238,15 +238,7 @@ public final class DriverContractHarness {
             "step4 acquire", "credentials must contain exactly one group: " + credentials, null);
       }
     }
-    if (!profile.channelPrefix() && out.channelPrefix() != null) {
-      report.failure(
-          "step4 acquire",
-          "channelPrefix must be null for non-channel categories: " + out.channelPrefix(),
-          null);
-    }
-    if (profile.channelPrefix() && (out.channelPrefix() == null || out.channelPrefix().isBlank())) {
-      report.failure("step4 acquire", "channelPrefix must be non-blank per profile", null);
-    }
+
   }
 
   private void step5Provision(
@@ -532,11 +524,7 @@ public final class DriverContractHarness {
 
   private static SeedRequest seedRequestOf(ShellRequest req, AcquireResult out) {
     return new SeedRequest(
-        req.slotId(),
-        out.resourceName(),
-        out.credentials(),
-        req.instance() == null ? null : req.instance().endpoint(),
-        req.instance());
+        req.slotId(), out.resourceName(), out.credentials(), out.connection(), req.instance());
   }
 
   private static ShellRequest materializedShellOf(ShellRequest req, AcquireResult out) {
@@ -549,20 +537,18 @@ public final class DriverContractHarness {
   }
 
   private Slot slotViewOf(ShellRequest shellReq, AcquireResult out) {
-    String endpoint =
-        out.endpoint() != null
-            ? out.endpoint()
-            : shellReq.instance() == null ? null : shellReq.instance().endpoint();
     return new Slot(
         shellReq.slotId(),
         driver.categoryId(),
         out.resourceName(),
-        endpoint,
+        out.connection(),
+        null,
         out.credentials(),
         SlotStatus.ALLOCATED,
-        null,
-        out.channelPrefix(),
         Instant.now().plusSeconds(600),
+        null,
+        null,
+        false,
         shellReq.instance() == null
             ? null
             : shellReq.instance().toDescriptor(true, 0, driver.maxCapacity()));

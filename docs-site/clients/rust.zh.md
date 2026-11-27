@@ -18,7 +18,7 @@ client 版本跟随 kailash 发版版本——用与你服务器一致的那个�
 
 ## 最小例子 { #minimal-example }
 
-acquire 一个 `redis` slot、打印 endpoint，然后带 `forceDrop` release（这种形态会把底层资源一起清掉）。Rust 没有 `finally`——在你走的每条退出路径上显式 release（这里：`main` 末尾）：
+acquire 一个 `redis` slot、打印连接 URL，然后release（这种形态会把底层资源一起清掉）。Rust 没有 `finally`——在你走的每条退出路径上显式 release（这里：`main` 末尾）：
 
 ```rust
 use kailash_client::apis::slot_controller_api;
@@ -37,10 +37,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         600,
     ))));
     let slot = slot_controller_api::acquire(&client.configuration, request).await?;
-    println!("{:?} {:?}", slot.slot_id, slot.endpoint);
+    println!("{:?} {:?}", slot.slot_id, slot.urls);
 
     let slot_id = slot.slot_id.clone().unwrap_or_default();
-    slot_controller_api::release(&client.configuration, &slot_id, Some(true)).await?;
+    slot_controller_api::release(&client.configuration, &slot_id).await?;
     Ok(())
 }
 ```

@@ -49,30 +49,36 @@ The acquire response carries:
 
 - `resourceName` — the browser contextId chrome assigned (a 32-hex-character
   string).
-- `endpoint` — an `http(s)` URL on the **CDP relay that serves the slot**,
-  e.g. `http://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp`.
-  This points at the relay, not at chrome's own port. The base is agent-side
-  configuration (`KAILASH_AGENT_PUBLIC_BASE_URL`, default
-  `http://127.0.0.1:18082` in the reference stack; the chrome instance's
-  `public_base_url` attribute overrides it per instance) — set it to the
-  host-and-port your consumers actually dial.
+- `connection` — the structured connection: `scheme` (`http`/`https`),
+  `host`/`port` (the **CDP relay that serves the slot**, not chrome's own
+  port; the base is agent-side configuration — `KAILASH_AGENT_PUBLIC_BASE_URL`,
+  default `http://127.0.0.1:18082` in the reference stack — overridable per
+  instance via the chrome instance's `public_base_url` attribute; set it to the
+  host-and-port your consumers actually dial) and `path`
+  (`/api/slots/<slotId>/cdp`, carried in full by both url keys).
+- `urls` — two keys over the same authority and path: `ws` (the WebSocket CDP
+  endpoint — the one mainstream clients use) and `http` (debugging and HTTP
+  discovery only — Playwright/Puppeteer/chromedp HTTP auto-discovery does not
+  fit the relay path):
+
+  ```text
+  ws://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp
+  ```
 - `credentials` — `null`. CDP has no credential semantics; authentication
   happens at the relay with your kailash account instead (see below).
 - `status`, `expiresAt` — the usual slot bookkeeping.
 
-Connecting is three steps:
+Connecting is two steps:
 
-1. **Swap the scheme** — CDP is a WebSocket protocol, so turn the endpoint's
-   `http://` into `ws://` (or `https://` into `wss://`).
-2. **Authenticate with your kailash account** — the same user/password you
+1. **Authenticate with your kailash account** — the same user/password you
    call the API with, as an `Authorization` header on the WebSocket
    handshake: `Basic base64(<user>:<password>)`, or `Bearer <token>` from
    `POST /api/auth/login`.
-3. **Speak CDP** — the relay rewrites and filters commands and events so your
+2. **Speak CDP** — the relay rewrites and filters commands and events so your
    client sees exactly one browser and one context: yours.
 
 The relay also proxies chrome's HTTP discovery endpoints under the same path
-(e.g. `GET {endpoint}/json/list`), so tooling that probes those first keeps
+(e.g. `GET {urls.http}/json/list`), so tooling that probes those first keeps
 working.
 
 ## Minimal example
@@ -92,20 +98,28 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "chrome",
   "resourceName": "A1B2C3D4E5F60718293A4B5C6D7E8F90",
-  "endpoint": "http://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp",
+  "connection": {
+    "category": "chrome", "scheme": "http",
+    "host": "<your-host>", "port": 18082,
+    "path": "/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"
+  },
+  "urls": {
+    "http": "http://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp",
+    "ws": "ws://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"
+  },
   "credentials": null,
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
-Use it with any CDP-capable client — Playwright, for example:
+Use it with any CDP-capable client on `urls.ws` — Playwright, for example:
 
 ```python
 import base64
 from playwright.sync_api import sync_playwright
 
-ws_url = "ws://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"
+ws_url = slot.urls["ws"]
 auth = base64.b64encode(b"<user>:<password>").decode()
 
 with sync_playwright() as p:
@@ -122,7 +136,7 @@ Release when done — the browser context and every page in it are disposed:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Notes

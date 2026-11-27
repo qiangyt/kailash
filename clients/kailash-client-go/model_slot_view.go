@@ -8,23 +8,22 @@ import (
 var _ MappedNullable = &SlotView{}
 
 type SlotView struct {
-	CallerApp     *string          `json:"callerApp,omitempty"`
-	CallerRun     *string          `json:"callerRun,omitempty"`
-	Category      *string          `json:"category,omitempty"`
-	ChannelPrefix *string          `json:"channelPrefix,omitempty"`
-	CreatedAt     *time.Time       `json:"createdAt,omitempty"`
-	Credentials   *SlotCredentials `json:"credentials,omitempty"`
-	Endpoint      *string          `json:"endpoint,omitempty"`
-	ExpiresAt     *time.Time       `json:"expiresAt,omitempty"`
-	ManagementUrl *string          `json:"managementUrl,omitempty"`
-	OwnerNickName *string          `json:"ownerNickName,omitempty"`
-	OwnerUsername *string          `json:"ownerUsername,omitempty"`
-	Provider      *bool            `json:"provider,omitempty"`
-	ResourceName  *string          `json:"resourceName,omitempty"`
-	Site          *string          `json:"site,omitempty"`
-	SlotId        *string          `json:"slotId,omitempty"`
-	Status        *string          `json:"status,omitempty"`
-	TenantId      *string          `json:"tenantId,omitempty"`
+	CallerApp     *string             `json:"callerApp,omitempty"`
+	CallerRun     *string             `json:"callerRun,omitempty"`
+	Category      *string             `json:"category,omitempty"`
+	Connection    *ResourceConnection `json:"connection,omitempty"`
+	CreatedAt     *time.Time          `json:"createdAt,omitempty"`
+	Credentials   *SlotCredentials    `json:"credentials,omitempty"`
+	ExpiresAt     *time.Time          `json:"expiresAt,omitempty"`
+	OwnerNickName *string             `json:"ownerNickName,omitempty"`
+	OwnerUsername *string             `json:"ownerUsername,omitempty"`
+	Provider      *bool               `json:"provider,omitempty"`
+	ResourceName  *string             `json:"resourceName,omitempty"`
+	Site          *string             `json:"site,omitempty"`
+	SlotId        *string             `json:"slotId,omitempty"`
+	Status        *string             `json:"status,omitempty"`
+	TenantId      *string             `json:"tenantId,omitempty"`
+	Urls          map[string]string   `json:"urls,omitempty"`
 }
 
 func NewSlotView() *SlotView {
@@ -118,31 +117,31 @@ func (o *SlotView) SetCategory(v string) {
 	o.Category = &v
 }
 
-func (o *SlotView) GetChannelPrefix() string {
-	if o == nil || IsNil(o.ChannelPrefix) {
-		var ret string
+func (o *SlotView) GetConnection() ResourceConnection {
+	if o == nil || IsNil(o.Connection) {
+		var ret ResourceConnection
 		return ret
 	}
-	return *o.ChannelPrefix
+	return *o.Connection
 }
 
-func (o *SlotView) GetChannelPrefixOk() (*string, bool) {
-	if o == nil || IsNil(o.ChannelPrefix) {
+func (o *SlotView) GetConnectionOk() (*ResourceConnection, bool) {
+	if o == nil || IsNil(o.Connection) {
 		return nil, false
 	}
-	return o.ChannelPrefix, true
+	return o.Connection, true
 }
 
-func (o *SlotView) HasChannelPrefix() bool {
-	if o != nil && !IsNil(o.ChannelPrefix) {
+func (o *SlotView) HasConnection() bool {
+	if o != nil && !IsNil(o.Connection) {
 		return true
 	}
 
 	return false
 }
 
-func (o *SlotView) SetChannelPrefix(v string) {
-	o.ChannelPrefix = &v
+func (o *SlotView) SetConnection(v ResourceConnection) {
+	o.Connection = &v
 }
 
 func (o *SlotView) GetCreatedAt() time.Time {
@@ -199,33 +198,6 @@ func (o *SlotView) SetCredentials(v SlotCredentials) {
 	o.Credentials = &v
 }
 
-func (o *SlotView) GetEndpoint() string {
-	if o == nil || IsNil(o.Endpoint) {
-		var ret string
-		return ret
-	}
-	return *o.Endpoint
-}
-
-func (o *SlotView) GetEndpointOk() (*string, bool) {
-	if o == nil || IsNil(o.Endpoint) {
-		return nil, false
-	}
-	return o.Endpoint, true
-}
-
-func (o *SlotView) HasEndpoint() bool {
-	if o != nil && !IsNil(o.Endpoint) {
-		return true
-	}
-
-	return false
-}
-
-func (o *SlotView) SetEndpoint(v string) {
-	o.Endpoint = &v
-}
-
 func (o *SlotView) GetExpiresAt() time.Time {
 	if o == nil || IsNil(o.ExpiresAt) {
 		var ret time.Time
@@ -251,33 +223,6 @@ func (o *SlotView) HasExpiresAt() bool {
 
 func (o *SlotView) SetExpiresAt(v time.Time) {
 	o.ExpiresAt = &v
-}
-
-func (o *SlotView) GetManagementUrl() string {
-	if o == nil || IsNil(o.ManagementUrl) {
-		var ret string
-		return ret
-	}
-	return *o.ManagementUrl
-}
-
-func (o *SlotView) GetManagementUrlOk() (*string, bool) {
-	if o == nil || IsNil(o.ManagementUrl) {
-		return nil, false
-	}
-	return o.ManagementUrl, true
-}
-
-func (o *SlotView) HasManagementUrl() bool {
-	if o != nil && !IsNil(o.ManagementUrl) {
-		return true
-	}
-
-	return false
-}
-
-func (o *SlotView) SetManagementUrl(v string) {
-	o.ManagementUrl = &v
 }
 
 func (o *SlotView) GetOwnerNickName() string {
@@ -496,6 +441,33 @@ func (o *SlotView) SetTenantId(v string) {
 	o.TenantId = &v
 }
 
+func (o *SlotView) GetUrls() map[string]string {
+	if o == nil || IsNil(o.Urls) {
+		var ret map[string]string
+		return ret
+	}
+	return o.Urls
+}
+
+func (o *SlotView) GetUrlsOk() (map[string]string, bool) {
+	if o == nil || IsNil(o.Urls) {
+		return map[string]string{}, false
+	}
+	return o.Urls, true
+}
+
+func (o *SlotView) HasUrls() bool {
+	if o != nil && !IsNil(o.Urls) {
+		return true
+	}
+
+	return false
+}
+
+func (o *SlotView) SetUrls(v map[string]string) {
+	o.Urls = v
+}
+
 func (o SlotView) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -515,8 +487,8 @@ func (o SlotView) ToMap() (map[string]interface{}, error) {
 	if !IsNil(o.Category) {
 		toSerialize["category"] = o.Category
 	}
-	if !IsNil(o.ChannelPrefix) {
-		toSerialize["channelPrefix"] = o.ChannelPrefix
+	if !IsNil(o.Connection) {
+		toSerialize["connection"] = o.Connection
 	}
 	if !IsNil(o.CreatedAt) {
 		toSerialize["createdAt"] = o.CreatedAt
@@ -524,14 +496,8 @@ func (o SlotView) ToMap() (map[string]interface{}, error) {
 	if !IsNil(o.Credentials) {
 		toSerialize["credentials"] = o.Credentials
 	}
-	if !IsNil(o.Endpoint) {
-		toSerialize["endpoint"] = o.Endpoint
-	}
 	if !IsNil(o.ExpiresAt) {
 		toSerialize["expiresAt"] = o.ExpiresAt
-	}
-	if !IsNil(o.ManagementUrl) {
-		toSerialize["managementUrl"] = o.ManagementUrl
 	}
 	if !IsNil(o.OwnerNickName) {
 		toSerialize["ownerNickName"] = o.OwnerNickName
@@ -556,6 +522,9 @@ func (o SlotView) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.TenantId) {
 		toSerialize["tenantId"] = o.TenantId
+	}
+	if !IsNil(o.Urls) {
+		toSerialize["urls"] = o.Urls
 	}
 	return toSerialize, nil
 }

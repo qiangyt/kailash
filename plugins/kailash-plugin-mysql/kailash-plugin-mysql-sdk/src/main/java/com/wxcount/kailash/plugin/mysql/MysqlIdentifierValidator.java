@@ -5,7 +5,7 @@
 package com.wxcount.kailash.plugin.mysql;
 
 import com.wxcount.common.exception.BadRequestException;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.util.regex.Pattern;
 
 /**
@@ -40,7 +40,8 @@ import java.util.regex.Pattern;
  * that reaches it is rejected (fail-fast, no fallback).
  *
  * <p><b>Failure semantics</b>: invalid input throws {@link BadRequestException} directly ({@link
- * KailashErrorCode#INVALID_ARGUMENT}, HTTP 400). The SQL never reaches MySQL.
+ * SlotErrorCode#SPEC_FIELD_INVALID}, HTTP 400, preserveRawMessage — the three-part message reaches
+ * the response surface verbatim). The SQL never reaches MySQL.
  *
  * <p>Static utility class: stateless and thread-safe.
  *
@@ -75,10 +76,20 @@ public final class MysqlIdentifierValidator {
    * @return the input itself (returned unchanged when valid)
    * @throws BadRequestException if the input is invalid (null/empty/regex mismatch) — HTTP 400
    */
-  public static String validateSuffix(String suffix) {
-    if (suffix == null || !SUFFIX.matcher(suffix).matches()) {
+  public static String validateSuffix(String suffix, String fieldName) {
+    if (suffix == null || suffix.isEmpty()) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT, "invalid mysql database name suffix: " + suffix);
+          SlotErrorCode.SPEC_FIELD_INVALID, fieldName + " must not be blank");
+    }
+    if (!SUFFIX.matcher(suffix).matches()) {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          fieldName
+              + " '"
+              + suffix
+              + "' is invalid: mysql database suffix must match"
+              + " ^[a-z][a-z0-9_-]{0,50}$ (lowercase first, then lowercase/digits/_/-, <= 51);"
+              + " use lowercase/digits/_/-");
     }
     return suffix;
   }
@@ -93,10 +104,20 @@ public final class MysqlIdentifierValidator {
    * @return the input itself (returned unchanged when valid)
    * @throws BadRequestException if the input is invalid (null/empty/regex mismatch) — HTTP 400
    */
-  public static String validateIdentifier(String name) {
-    if (name == null || !IDENTIFIER.matcher(name).matches()) {
+  public static String validateIdentifier(String name, String fieldName) {
+    if (name == null || name.isEmpty()) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT, "invalid mysql identifier: " + name);
+          SlotErrorCode.SPEC_FIELD_INVALID, fieldName + " must not be blank");
+    }
+    if (!IDENTIFIER.matcher(name).matches()) {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          fieldName
+              + " '"
+              + name
+              + "' is invalid: mysql identifier must match"
+              + " ^[a-z][a-z0-9_-]{0,62}$ (lowercase first, then lowercase/digits/_/-, <= 63);"
+              + " use lowercase/digits/_/-");
     }
     return name;
   }

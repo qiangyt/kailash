@@ -16,6 +16,7 @@ import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.InstanceHealth;
 import com.wxcount.kailash.sdk.dto.ProbeResult;
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedRequest;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
@@ -53,7 +54,8 @@ class AgentOperationExecutorTest {
 
   private static final JsonMapper MAPPER =
       JsonMapper.builder()
-          .registerSubtypes(TestSlotSpec.class, TestSeedSpec.class, TestSeedPayload.class)
+          .registerSubtypes(
+              TestSlotSpec.class, TestSeedSpec.class, TestSeedPayload.class, TestConnection.class)
           .build();
 
   @TempDir Path tempDir;
@@ -153,7 +155,8 @@ class AgentOperationExecutorTest {
     SeedRequest seedReq = driver.provisionCalls.get(0).request();
     assertThat(seedReq.resourceName()).isEqualTo("kg-final");
     assertThat(seedReq.slotCredentials().username()).isEqualTo("slot-user");
-    assertThat(seedReq.endpoint()).isEqualTo("inst-1:5432");
+
+    assertThat(seedReq.connection()).isNull();
 
     var result = resultOf(response);
     assertThat(result.status()).isEqualTo("SUCCEEDED");
@@ -240,7 +243,7 @@ class AgentOperationExecutorTest {
             """
             {"category":"testcat","seed":{"category":"testcat"},
              "resourceName":"kg-final","slotUsername":"slot-user","slotPassword":"slot-pass",
-             "endpoint":"slot-row-addr:5432"}\
+             "connection":{"category":"testcat"}}\
             """);
 
     assertThat(driver.provisionCalls).hasSize(1);
@@ -248,9 +251,9 @@ class AgentOperationExecutorTest {
     assertThat(req.resourceName()).isEqualTo("kg-final");
     assertThat(req.slotCredentials().username()).isEqualTo("slot-user");
     assertThat(req.slotCredentials().password()).isEqualTo("slot-pass");
-    assertThat(req.endpoint())
-        .as("endpoint 取 payload 携带的 slot 行值（R2-4——实例重注册改 endpoint 后两拓扑不分叉）")
-        .isEqualTo("slot-row-addr:5432");
+    assertThat(req.connection())
+        .as("connection 取 payload 携带的 slot 行值（R2-4——实例重注册改地址后两拓扑不分叉）")
+        .isInstanceOf(TestConnection.class);
     assertThat(driver.provisionCalls.get(0).payload()).isInstanceOf(TestSeedPayload.class);
     assertThat(resultOf(response).status()).isEqualTo("SUCCEEDED");
   }
@@ -280,7 +283,8 @@ class AgentOperationExecutorTest {
             "slot-5c",
             """
             {"category":"testcat","seed":{"category":"testcat"},
-             "resourceName":"kg-final","slotUsername":"slot-user","slotToken":"tok-123"}\
+             "resourceName":"kg-final","slotUsername":"slot-user","slotToken":"tok-123",
+             "connection":{"category":"testcat"}}\
             """);
 
     assertThat(driver.provisionCalls).hasSize(1);
@@ -308,7 +312,7 @@ class AgentOperationExecutorTest {
             """
             {"category":"testcat","spec":{"category":"testcat"},
              "resourceName":"kg-final","slotUsername":"slot-user","slotPassword":"slot-pass",
-             "endpoint":"slot-row-addr:5432","snapshotRef":"ref-1","step":"seed"}\
+             "connection":{"category":"testcat"},"snapshotRef":"ref-1","step":"seed"}\
             """);
 
     assertThat(driver.restoreCalls).hasSize(1);
@@ -317,9 +321,9 @@ class AgentOperationExecutorTest {
     assertThat(driver.restoreSeedCalls.get(0).snapshotRef()).isEqualTo("ref-1");
     assertThat(driver.restoreSeedCalls.get(0).request().slotCredentials().username())
         .isEqualTo("slot-user");
-    assertThat(driver.restoreSeedCalls.get(0).request().endpoint())
-        .as("restore seed 步 endpoint 同取 payload 携带的 slot 行值（R2-4）")
-        .isEqualTo("slot-row-addr:5432");
+    assertThat(driver.restoreSeedCalls.get(0).request().connection())
+        .as("restore seed 步 connection 同取 payload 携带的 slot 行值（R2-4）")
+        .isInstanceOf(TestConnection.class);
     assertThat(resultOf(shellStep).status()).isEqualTo("SUCCEEDED");
     assertThat(resultOf(seedStep).status()).isEqualTo("SUCCEEDED");
   }
@@ -354,7 +358,8 @@ class AgentOperationExecutorTest {
             "slot-9",
             """
             {"category":"testcat","spec":{"category":"testcat"},
-             "resourceName":"kg-final","snapshotRef":"ref-1","step":"seed"}\
+             "resourceName":"kg-final","connection":{"category":"testcat"},"snapshotRef":"ref-1",
+             "step":"seed"}\
             """);
     JsonRpcResponse provision =
         dispatch(
@@ -363,7 +368,7 @@ class AgentOperationExecutorTest {
             "slot-9b",
             """
             {"category":"testcat","seed":{"category":"testcat"},
-             "resourceName":"kg-final"}\
+             "resourceName":"kg-final","connection":{"category":"testcat"}}\
             """);
 
     assertThat(driver.restoreSeedCalls).hasSize(1);
@@ -1070,6 +1075,23 @@ class AgentOperationExecutorTest {
   }
 
   @Test
+  void provisionWithoutSpecBaseStillSeeds() {
+    JsonRpcResponse response =
+        dispatch(
+            "slot.provision",
+            "op-no-spec-base",
+            "slot-ps",
+            """
+            {"category":"testcat","seed":{"category":"testcat"},
+             "resourceName":"kg-final","slotUsername":"slot-user","slotPassword":"slot-pass",
+             "connection":{"category":"testcat"}}\
+            """);
+
+    assertThat(driver.provisionCalls).hasSize(1);
+    assertThat(resultOf(response).status()).isEqualTo("SUCCEEDED");
+  }
+
+  @Test
   void deprovisionWithoutResourceNameReportsFailed() {
     JsonRpcResponse response =
         dispatch(
@@ -1084,13 +1106,47 @@ class AgentOperationExecutorTest {
   }
 
   @Test
-  void acquireInlineProvisionPrefersDriverWrittenEndpoint() {
-    driver.acquireEndpointToReturn = "driver-written:5432";
+  void acquireInlineProvisionUsesDriverWrittenConnection() {
+    driver.acquireConnectionToReturn = new TestConnection();
 
     dispatch("slot.acquire", "op-ep", "slot-ep", acquirePayload());
 
     assertThat(driver.provisionCalls).hasSize(1);
-    assertThat(driver.provisionCalls.get(0).request().endpoint()).isEqualTo("driver-written:5432");
+    assertThat(driver.provisionCalls.get(0).request().connection())
+        .isInstanceOf(TestConnection.class);
+  }
+
+  @Test
+  void provisionAndRestoreWithoutConnectionReportFailed() {
+    JsonRpcResponse provisionResponse =
+        dispatch(
+            "slot.provision",
+            "op-no-conn-p",
+            "slot-np",
+            """
+            {"category":"testcat","spec":{"category":"testcat"},"seed":{"category":"testcat"},
+             "resourceName":"kg-final","slotUsername":"slot-user","slotPassword":"slot-pass"}\
+            """);
+    JsonRpcResponse restoreResponse =
+        dispatch(
+            "slot.restore",
+            "op-no-conn-r",
+            "slot-nr",
+            """
+            {"category":"testcat","spec":{"category":"testcat"},
+             "resourceName":"kg-final","slotUsername":"slot-user","slotPassword":"slot-pass",
+             "snapshotRef":"ref-1","step":"seed"}\
+            """);
+
+    assertThat(driver.provisionCalls).isEmpty();
+    assertThat(driver.restoreCalls).isEmpty();
+    assertThat(driver.restoreSeedCalls).isEmpty();
+    assertThat(resultOf(provisionResponse).status()).isEqualTo("FAILED");
+    assertThat(MAPPER.readTree(resultOf(provisionResponse).result()).get("message").asString())
+        .contains("carries no connection");
+    assertThat(resultOf(restoreResponse).status()).isEqualTo("FAILED");
+    assertThat(MAPPER.readTree(resultOf(restoreResponse).result()).get("message").asString())
+        .contains("carries no connection");
   }
 
   @Test
@@ -1229,6 +1285,15 @@ class AgentOperationExecutorTest {
   }
 
   @JsonTypeName("testcat")
+  static class TestConnection extends ResourceConnection {
+
+    @Override
+    public String category() {
+      return "testcat";
+    }
+  }
+
+  @JsonTypeName("testcat")
   record TestSeedPayload() implements SeedPayload {}
 
   static class TestSpecModule implements SpecModule {
@@ -1236,6 +1301,16 @@ class AgentOperationExecutorTest {
     @Override
     public Class<? extends SlotSpec> slotSpecType() {
       return TestSlotSpec.class;
+    }
+
+    @Override
+    public Class<? extends ResourceConnection> connectionType() {
+      return TestConnection.class;
+    }
+
+    @Override
+    public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+      return Map.of();
     }
 
     @Override
@@ -1303,7 +1378,7 @@ class AgentOperationExecutorTest {
 
     CountDownLatch probeHealthBlocker;
 
-    String acquireEndpointToReturn;
+    TestConnection acquireConnectionToReturn;
 
     @Override
     public String categoryId() {
@@ -1360,13 +1435,12 @@ class AgentOperationExecutorTest {
       if (acquireFailure != null) {
         throw acquireFailure;
       }
-      return acquireEndpointToReturn == null
+      return acquireConnectionToReturn == null
           ? new AcquireResult(new SlotCredentials("slot-user", "slot-pass", null), "kg-final")
           : new AcquireResult(
               new SlotCredentials("slot-user", "slot-pass", null),
               "kg-final",
-              acquireEndpointToReturn,
-              null);
+              acquireConnectionToReturn);
     }
 
     @Override

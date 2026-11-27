@@ -1,4 +1,5 @@
 import ApiClient from '../ApiClient';
+import ResourceConnection from './ResourceConnection';
 import SlotCredentials from './SlotCredentials';
 
 class SlotView {
@@ -24,8 +25,8 @@ class SlotView {
             if (data.hasOwnProperty('category')) {
                 obj['category'] = ApiClient.convertToType(data['category'], 'String');
             }
-            if (data.hasOwnProperty('channelPrefix')) {
-                obj['channelPrefix'] = ApiClient.convertToType(data['channelPrefix'], 'String');
+            if (data.hasOwnProperty('connection')) {
+                obj['connection'] = ResourceConnection.constructFromObject(data['connection']);
             }
             if (data.hasOwnProperty('createdAt')) {
                 obj['createdAt'] = ApiClient.convertToType(data['createdAt'], 'Date');
@@ -33,14 +34,8 @@ class SlotView {
             if (data.hasOwnProperty('credentials')) {
                 obj['credentials'] = SlotCredentials.constructFromObject(data['credentials']);
             }
-            if (data.hasOwnProperty('endpoint')) {
-                obj['endpoint'] = ApiClient.convertToType(data['endpoint'], 'String');
-            }
             if (data.hasOwnProperty('expiresAt')) {
                 obj['expiresAt'] = ApiClient.convertToType(data['expiresAt'], 'Date');
-            }
-            if (data.hasOwnProperty('managementUrl')) {
-                obj['managementUrl'] = ApiClient.convertToType(data['managementUrl'], 'String');
             }
             if (data.hasOwnProperty('ownerNickName')) {
                 obj['ownerNickName'] = ApiClient.convertToType(data['ownerNickName'], 'String');
@@ -66,6 +61,9 @@ class SlotView {
             if (data.hasOwnProperty('tenantId')) {
                 obj['tenantId'] = ApiClient.convertToType(data['tenantId'], 'String');
             }
+            if (data.hasOwnProperty('urls')) {
+                obj['urls'] = ApiClient.convertToType(data['urls'], {'String': 'String'});
+            }
         }
         return obj;
     }
@@ -84,20 +82,12 @@ class SlotView {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
 
-        if (data['channelPrefix'] && !(typeof data['channelPrefix'] === 'string' || data['channelPrefix'] instanceof String)) {
-            throw new Error("Expected the field `channelPrefix` to be a primitive type in the JSON string but got " + data['channelPrefix']);
+        if (data['connection']) {
+          ResourceConnection.validateJSON(data['connection']);
         }
 
         if (data['credentials']) {
           SlotCredentials.validateJSON(data['credentials']);
-        }
-
-        if (data['endpoint'] && !(typeof data['endpoint'] === 'string' || data['endpoint'] instanceof String)) {
-            throw new Error("Expected the field `endpoint` to be a primitive type in the JSON string but got " + data['endpoint']);
-        }
-
-        if (data['managementUrl'] && !(typeof data['managementUrl'] === 'string' || data['managementUrl'] instanceof String)) {
-            throw new Error("Expected the field `managementUrl` to be a primitive type in the JSON string but got " + data['managementUrl']);
         }
 
         if (data['ownerNickName'] && !(typeof data['ownerNickName'] === 'string' || data['ownerNickName'] instanceof String)) {
@@ -139,17 +129,13 @@ SlotView.prototype['callerRun'] = undefined;
 
 SlotView.prototype['category'] = undefined;
 
-SlotView.prototype['channelPrefix'] = undefined;
+SlotView.prototype['connection'] = undefined;
 
 SlotView.prototype['createdAt'] = undefined;
 
 SlotView.prototype['credentials'] = undefined;
 
-SlotView.prototype['endpoint'] = undefined;
-
 SlotView.prototype['expiresAt'] = undefined;
-
-SlotView.prototype['managementUrl'] = undefined;
 
 SlotView.prototype['ownerNickName'] = undefined;
 
@@ -166,6 +152,8 @@ SlotView.prototype['slotId'] = undefined;
 SlotView.prototype['status'] = undefined;
 
 SlotView.prototype['tenantId'] = undefined;
+
+SlotView.prototype['urls'] = undefined;
 
 SlotView['StatusEnum'] = {
 

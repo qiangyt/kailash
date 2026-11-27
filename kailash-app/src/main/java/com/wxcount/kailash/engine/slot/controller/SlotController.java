@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -40,9 +39,8 @@ public class SlotController implements SlotApi {
 
   @Operation(operationId = "release")
   @DeleteMapping("/slots/{slotId}")
-  public void releaseEndpoint(
-      @PathVariable String slotId, @RequestParam(defaultValue = "true") boolean forceDrop) {
-    release(slotId, forceDrop);
+  public void releaseEndpoint(@PathVariable String slotId) {
+    release(slotId);
   }
 
   @Operation(operationId = "provision")
@@ -65,8 +63,8 @@ public class SlotController implements SlotApi {
   }
 
   @Override
-  public void release(String slotId, boolean forceDrop) {
-    facade.release(slotId, forceDrop);
+  public void release(String slotId) {
+    facade.release(slotId);
   }
 
   @Override

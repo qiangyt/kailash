@@ -38,7 +38,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
     String path = "/api/audit/events";
 
     StringBuilder queryBuilder = new StringBuilder(256);
-
     if (slotId != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?slotId=" : "&slotId=")
@@ -46,7 +45,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(slotId), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (callerApp != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?callerApp=" : "&callerApp=")
@@ -54,7 +52,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(callerApp), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (callerRun != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?callerRun=" : "&callerRun=")
@@ -62,7 +59,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(callerRun), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (category != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?category=" : "&category=")
@@ -70,7 +66,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(category), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (operator != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?operator=" : "&operator=")
@@ -78,7 +73,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(operator), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (eventType != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?eventType=" : "&eventType=")
@@ -86,7 +80,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(eventType), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (outcome != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?outcome=" : "&outcome=")
@@ -94,7 +87,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(outcome), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (triggerSource != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?triggerSource=" : "&triggerSource=")
@@ -102,38 +94,32 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(triggerSource), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (from != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?from=" : "&from=")
           .append(
               URLEncoder.encode(String.valueOf(from), StandardCharsets.UTF_8).replace("+", "%20"));
     }
-
     if (to != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?to=" : "&to=")
           .append(
               URLEncoder.encode(String.valueOf(to), StandardCharsets.UTF_8).replace("+", "%20"));
     }
-
     queryBuilder
         .append(queryBuilder.length() == 0 ? "?page=" : "&page=")
         .append(
             URLEncoder.encode(String.valueOf(page), StandardCharsets.UTF_8).replace("+", "%20"));
-
     queryBuilder
         .append(queryBuilder.length() == 0 ? "?size=" : "&size=")
         .append(
             URLEncoder.encode(String.valueOf(size), StandardCharsets.UTF_8).replace("+", "%20"));
-
     if (sort != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?sort=" : "&sort=")
           .append(
               URLEncoder.encode(String.valueOf(sort), StandardCharsets.UTF_8).replace("+", "%20"));
     }
-
     if (queryBuilder.length() > 0) {
       path = path + queryBuilder;
     }
@@ -156,7 +142,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
     String path = "/api/audit/events/export";
 
     StringBuilder queryBuilder = new StringBuilder(256);
-
     if (slotId != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?slotId=" : "&slotId=")
@@ -164,7 +149,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(slotId), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (callerApp != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?callerApp=" : "&callerApp=")
@@ -172,7 +156,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(callerApp), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (callerRun != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?callerRun=" : "&callerRun=")
@@ -180,7 +163,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(callerRun), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (category != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?category=" : "&category=")
@@ -188,7 +170,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(category), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (operator != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?operator=" : "&operator=")
@@ -196,7 +177,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(operator), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (eventType != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?eventType=" : "&eventType=")
@@ -204,7 +184,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(eventType), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (outcome != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?outcome=" : "&outcome=")
@@ -212,7 +191,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(outcome), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (triggerSource != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?triggerSource=" : "&triggerSource=")
@@ -220,21 +198,18 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(triggerSource), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (from != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?from=" : "&from=")
           .append(
               URLEncoder.encode(String.valueOf(from), StandardCharsets.UTF_8).replace("+", "%20"));
     }
-
     if (to != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?to=" : "&to=")
           .append(
               URLEncoder.encode(String.valueOf(to), StandardCharsets.UTF_8).replace("+", "%20"));
     }
-
     if (queryBuilder.length() > 0) {
       path = path + queryBuilder;
     }
@@ -248,7 +223,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
     String path = "/api/audit/events";
 
     StringBuilder queryBuilder = new StringBuilder(256);
-
     if (before != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?before=" : "&before=")
@@ -256,7 +230,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(before), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (queryBuilder.length() > 0) {
       path = path + queryBuilder;
     }
@@ -284,7 +257,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
     String path = "/api/audit/stats";
 
     StringBuilder queryBuilder = new StringBuilder(256);
-
     if (groupBy != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?groupBy=" : "&groupBy=")
@@ -292,21 +264,18 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(groupBy), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (from != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?from=" : "&from=")
           .append(
               URLEncoder.encode(String.valueOf(from), StandardCharsets.UTF_8).replace("+", "%20"));
     }
-
     if (to != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?to=" : "&to=")
           .append(
               URLEncoder.encode(String.valueOf(to), StandardCharsets.UTF_8).replace("+", "%20"));
     }
-
     if (granularity != null) {
       queryBuilder
           .append(queryBuilder.length() == 0 ? "?granularity=" : "&granularity=")
@@ -314,7 +283,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
               URLEncoder.encode(String.valueOf(granularity), StandardCharsets.UTF_8)
                   .replace("+", "%20"));
     }
-
     if (queryBuilder.length() > 0) {
       path = path + queryBuilder;
     }

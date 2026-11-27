@@ -10,9 +10,8 @@ package com.wxcount.kailash.sdk.dto;
  * <p>Transitions (2026-09-19 short-transaction refactor,
  * kailash/docs/superpowers/specs/2026-09-19-kailash-meta-db-short-tx-design.md §2.1): acquire
  * creates an ALLOCATING row → (driver IO outside the transaction) → ALLOCATED (no seed) /
- * PROVISIONED (with seed); provision: ALLOCATED → PROVISIONING → PROVISIONED | FAILED;
- * release(forceDrop=true): any non-transitional state → RELEASING → physical row deletion;
- * release(forceDrop=false) deletes the row directly without IO; snapshot/restore are state-neutral
+ * PROVISIONED (with seed); provision: ALLOCATED → PROVISIONING → PROVISIONED | FAILED; release: any
+ * non-transitional state → RELEASING → physical row deletion; snapshot/restore are state-neutral
  * side paths: record the prior state → SNAPSHOTTING/RESTORING → restore the prior state. Write
  * operations on a transitional state always yield 409 SLOT_TRANSITIONAL; if a transitional state
  * exceeds {@code kailash.slot.transition-reconcile} (default 10min) without moving on, the sweeper

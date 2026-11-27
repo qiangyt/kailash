@@ -7,6 +7,7 @@ package com.wxcount.kailash.engine.slot.facade;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
+import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
@@ -75,6 +76,7 @@ class SlotFacadeReservedNameTest {
             noRelay(),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             slot -> driver);
   }
 
@@ -164,7 +166,9 @@ class SlotFacadeReservedNameTest {
             noRelay(),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             slot -> driverForUnknown);
+
     assertThatThrownBy(
             () ->
                 service2.assembleAndPersistAllocating(

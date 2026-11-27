@@ -29,7 +29,7 @@ class AuditEventEntityTest {
     e.setSnapshotId("snap-xyz");
     e.setSlotLifetimeMs(3600000L);
     e.setFailureReason(null);
-    e.setDetailJson("{\"forceDrop\":true}");
+    e.setDetailJson("{\"expiresAt\":\"2026-09-02T11:00:00Z\"}");
     e.setId(42L);
     e.setClientIp("192.0.2.10");
     assertThat(e.getId()).isEqualTo(42L);

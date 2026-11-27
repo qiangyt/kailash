@@ -41,17 +41,18 @@ class PgSpecModuleTest {
   }
 
   @Test
-  void usage_describesEndpointAsJdbcUrl() {
+  void usage_describesConnectionAndUrls() {
     String usage = module.usage();
-    assertTrue(usage.contains("endpoint = the PG instance JDBC URL"), usage);
-    assertFalse(usage.contains("(host:port)"), usage);
+    assertTrue(usage.contains("connection = structured fields"), usage);
+    assertTrue(usage.contains("urls = ready-made connection strings"), usage);
+    assertFalse(usage.contains("endpoint ="), usage);
   }
 
   @Test
   void usage_documentsSearchPathInjection() {
     String usage = module.usage();
     assertTrue(usage.contains("search_path"), usage);
-    assertTrue(usage.contains("decompose"), usage);
+    assertTrue(usage.contains("asyncpg"), usage);
   }
 
   @Test

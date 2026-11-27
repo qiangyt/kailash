@@ -13,22 +13,25 @@ import {
     SlotCredentialsToJSON,
     SlotCredentialsToJSONTyped,
 } from './SlotCredentials';
+import type { ResourceConnection } from './ResourceConnection';
+import {
+    ResourceConnectionFromJSON,
+    ResourceConnectionFromJSONTyped,
+    ResourceConnectionToJSON,
+    ResourceConnectionToJSONTyped,
+} from './ResourceConnection';
 
 export interface Slot {
 
     category?: string;
 
-    channelPrefix?: string;
+    connection?: ResourceConnection;
 
     credentials?: SlotCredentials;
-
-    endpoint?: string;
 
     expiresAt?: Date;
 
     instance?: InstanceDescriptor;
-
-    managementUrl?: string;
 
     provider?: boolean;
 
@@ -41,6 +44,8 @@ export interface Slot {
     status?: SlotStatusEnum;
 
     tenantId?: string;
+
+    urls?: { [key: string]: string; };
 }
 
 export const SlotStatusEnum = {
@@ -70,18 +75,17 @@ export function SlotFromJSONTyped(json: any, ignoreDiscriminator: boolean): Slot
     return {
 
         'category': json['category'] == null ? undefined : json['category'],
-        'channelPrefix': json['channelPrefix'] == null ? undefined : json['channelPrefix'],
+        'connection': json['connection'] == null ? undefined : ResourceConnectionFromJSON(json['connection']),
         'credentials': json['credentials'] == null ? undefined : SlotCredentialsFromJSON(json['credentials']),
-        'endpoint': json['endpoint'] == null ? undefined : json['endpoint'],
         'expiresAt': json['expiresAt'] == null ? undefined : (new Date(json['expiresAt'])),
         'instance': json['instance'] == null ? undefined : InstanceDescriptorFromJSON(json['instance']),
-        'managementUrl': json['managementUrl'] == null ? undefined : json['managementUrl'],
         'provider': json['provider'] == null ? undefined : json['provider'],
         'resourceName': json['resourceName'] == null ? undefined : json['resourceName'],
         'site': json['site'] == null ? undefined : json['site'],
         'slotId': json['slotId'] == null ? undefined : json['slotId'],
         'status': json['status'] == null ? undefined : json['status'],
         'tenantId': json['tenantId'] == null ? undefined : json['tenantId'],
+        'urls': json['urls'] == null ? undefined : json['urls'],
     };
 }
 
@@ -97,17 +101,16 @@ export function SlotToJSONTyped(value?: Slot | null, ignoreDiscriminator: boolea
     return {
 
         'category': value['category'],
-        'channelPrefix': value['channelPrefix'],
+        'connection': ResourceConnectionToJSON(value['connection']),
         'credentials': SlotCredentialsToJSON(value['credentials']),
-        'endpoint': value['endpoint'],
         'expiresAt': value['expiresAt'] == null ? value['expiresAt'] : value['expiresAt'].toISOString(),
         'instance': InstanceDescriptorToJSON(value['instance']),
-        'managementUrl': value['managementUrl'],
         'provider': value['provider'],
         'resourceName': value['resourceName'],
         'site': value['site'],
         'slotId': value['slotId'],
         'status': value['status'],
         'tenantId': value['tenantId'],
+        'urls': value['urls'],
     };
 }

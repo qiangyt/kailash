@@ -14,11 +14,13 @@ import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
+import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
+import com.wxcount.kailash.engine.slot.EngineTestConnection;
 import com.wxcount.kailash.engine.slot.EngineTestSeedPayload;
 import com.wxcount.kailash.engine.slot.EngineTestSeedSpec;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
@@ -45,7 +47,6 @@ import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import java.time.Duration;
@@ -144,6 +145,7 @@ class SlotServiceTest {
         relayProvider,
         mock(SnapshotQuotaGuard.class),
         StubPlacementInputs.affinityService(),
+        mock(AuditQueryService.class),
         row -> driver);
   }
 
@@ -242,22 +244,20 @@ class SlotServiceTest {
   }
 
   @Test
-  @DisplayName("acquire slot.endpoint comes from AcquireResult write-back, not hardcoded")
-  void acquire_endpointFromAcquireResult_notHardcoded() {
+  @DisplayName("acquire slot.connection comes from AcquireResult write-back, not hardcoded")
+  void acquire_connectionFromAcquireResult_notHardcoded() {
+    EngineTestConnection connection = new EngineTestConnection();
     when(driver.acquire(any(ShellRequest.class)))
         .thenAnswer(
             inv ->
                 new AcquireResult(
-                    null,
-                    inv.getArgument(0, ShellRequest.class).resourceName(),
-                    "http://driver-endpoint",
-                    null));
-    EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-endpoint", null);
+                    null, inv.getArgument(0, ShellRequest.class).resourceName(), connection));
+    EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-connection", null);
     spec.setTimeoutSeconds(600);
 
     SlotEntity result = acquire(new AcquireRequest(spec), OWNER_ID);
 
-    assertThat(result.getEndpoint()).isEqualTo("http://driver-endpoint");
+    assertThat(result.getConnection()).isSameAs(connection);
   }
 
   @Test
@@ -298,7 +298,7 @@ class SlotServiceTest {
 
   @Test
   @DisplayName(
-      "provision seed category mismatches slot category: 400 INVALID_ARGUMENT, driver not called, state unchanged")
+      "provision seed category mismatches slot category: 400 SPEC_FIELD_INVALID, driver not called, state unchanged")
   void provision_mismatchedSeedCategory_throwsBadRequest() {
     SlotEntity allocated = acquireAllocated();
 
@@ -310,7 +310,7 @@ class SlotServiceTest {
         .satisfies(
             t ->
                 assertThat(((BadRequestException) t).getErrorCode())
-                    .isEqualTo(KailashErrorCode.INVALID_ARGUMENT));
+                    .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID));
 
     verify(driver, never()).provision( any(), any());
 
@@ -337,16 +337,15 @@ class SlotServiceTest {
   }
 
   @Test
-  @DisplayName(
-      "return(forceDrop=true) PROVISIONED slot: driver.deprovision + physical slot deletion")
-  void return_provisionedSlot_withForceDropTrue_callsDeprovision_andDeletesSlot() {
+  @DisplayName("return PROVISIONED slot: driver.deprovision + physical slot deletion")
+  void return_provisionedSlot_callsDeprovision_andDeletesSlot() {
     EngineTestSeedSpec seed = new EngineTestSeedSpec(true);
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", seed);
     spec.setTimeoutSeconds(600);
     SlotEntity slot = acquire(new AcquireRequest(spec), OWNER_ID);
     String slotId = slot.getSlotId();
 
-    release(slotId, true, TriggerSource.API);
+    release(slotId, TriggerSource.API);
 
     verify(driver, times(1)).deprovision(argThat(e -> e != null && slotId.equals(e.slotId())));
     assertThat(slotStore.findById(slotId)).isEmpty();
@@ -354,15 +353,15 @@ class SlotServiceTest {
 
   @Test
   @DisplayName(
-      "return FAILED slot + forceDrop=true + driver.deprovision throws: revert leg restores FAILED, not deleted + rethrow")
-  void return_failedSlot_withForceDropTrue_cleansResource_butKeepsSlotIfCleanupFails() {
+      "return FAILED slot + driver.deprovision throws: revert leg restores FAILED, not deleted + rethrow")
+  void return_failedSlot_cleansResource_butKeepsSlotIfCleanupFails() {
     String slotId = persistFailedSlot();
 
     doThrow(new IllegalStateException("cleanup-failed"))
         .when(driver)
         .deprovision(any(ShellRequest.class));
 
-    assertThatThrownBy(() -> release(slotId, true, TriggerSource.API))
+    assertThatThrownBy(() -> release(slotId, TriggerSource.API))
         .isInstanceOf(IllegalStateException.class)
         .hasMessage("cleanup-failed");
 
@@ -378,11 +377,11 @@ class SlotServiceTest {
   }
 
   @Test
-  @DisplayName("return FAILED slot + forceDrop=true + driver.deprovision OK: physical deletion")
-  void return_failedSlot_withForceDropTrue_succeeds_deletesSlot() {
+  @DisplayName("return FAILED slot + driver.deprovision OK: physical deletion")
+  void return_failedSlot_succeeds_deletesSlot() {
     String slotId = persistFailedSlot();
 
-    release(slotId, true, TriggerSource.API);
+    release(slotId, TriggerSource.API);
 
     assertThat(slotStore.findById(slotId)).isEmpty();
   }
@@ -390,7 +389,7 @@ class SlotServiceTest {
   @Test
   @DisplayName("return non-existent slotId: throws NotFoundException(SLOT_NOT_FOUND)")
   void return_nonExistentSlotId_throwsNotFound() {
-    assertThatThrownBy(() -> release("nonexistent", true, TriggerSource.API))
+    assertThatThrownBy(() -> release("nonexistent", TriggerSource.API))
         .isInstanceOf(NotFoundException.class)
         .satisfies(
             t ->
@@ -399,8 +398,7 @@ class SlotServiceTest {
   }
 
   @Test
-  @DisplayName(
-      "return(forceDrop=true): cascades auto-delete snapshots, keeps template snapshots (D1')")
+  @DisplayName("return: cascades auto-delete snapshots, keeps template snapshots (D1')")
   void return_deletesSlotRow_cascadesAutoDeleteSnapshotsKeepsTemplate() {
     SlotRepository slotMeta = mock(SlotRepository.class);
     SnapshotRepository snapshotMeta = mock(SnapshotRepository.class);
@@ -439,6 +437,7 @@ class SlotServiceTest {
             fixedProvider(relayLifecycle),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             row -> driver);
 
     SnapshotEntity baseline = new SnapshotEntity();
@@ -453,7 +452,7 @@ class SlotServiceTest {
     template.setAutoDeleteOnRelease(false);
     when(snapshotMeta.findBySlotId("order-1")).thenReturn(List.of(baseline, template));
 
-    release(orderService, "order-1", true, TriggerSource.API);
+    release(orderService, "order-1", TriggerSource.API);
 
     verify(slotMeta).deleteById("order-1");
 
@@ -462,8 +461,7 @@ class SlotServiceTest {
   }
 
   @Test
-  @DisplayName(
-      "return(forceDrop=true): closeSlot BEFORE deprovision and BEFORE row deletion (api reason)")
+  @DisplayName("return: closeSlot BEFORE deprovision and BEFORE row deletion (api reason)")
   void return_closesRelayBridgeBeforeDeprovisionAndRowDeletion() {
     SlotRepository slotMeta = mock(SlotRepository.class);
     SnapshotRepository snapshotMeta = mock(SnapshotRepository.class);
@@ -500,9 +498,10 @@ class SlotServiceTest {
             fixedProvider(relayLifecycle),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             row -> driver);
 
-    release(relayOrderService, "order-relay", true, TriggerSource.API);
+    release(relayOrderService, "order-relay", TriggerSource.API);
 
     InOrder inOrder = inOrder(relayLifecycle, driver, slotMeta);
     inOrder.verify(relayLifecycle).closeSlot("order-relay", "slot returned");
@@ -552,9 +551,10 @@ class SlotServiceTest {
             fixedProvider(relayLifecycle),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             row -> driver);
 
-    release(ttlService, "order-ttl", true, TriggerSource.SWEEPER);
+    release(ttlService, "order-ttl", TriggerSource.SWEEPER);
 
     verify(relayLifecycle).closeSlot("order-ttl", "slot ttl expired");
   }
@@ -565,7 +565,7 @@ class SlotServiceTest {
     SlotService noRelayService = newService(absentProvider());
     SlotEntity slot = acquireAllocated();
 
-    release(noRelayService, slot.getSlotId(), false, TriggerSource.API);
+    release(noRelayService, slot.getSlotId(), TriggerSource.API);
 
     assertThat(slotStore.findById(slot.getSlotId())).isEmpty();
   }
@@ -604,6 +604,7 @@ class SlotServiceTest {
             fixedProvider(relayLifecycle),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             row -> driver);
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
     spec.setTimeoutSeconds(600);
@@ -621,7 +622,7 @@ class SlotServiceTest {
   }
 
   @Test
-  @DisplayName("acquire timeoutSeconds=0: 400 INVALID_ARGUMENT, driver.acquire not called")
+  @DisplayName("acquire timeoutSeconds=0: 400 SPEC_FIELD_INVALID, driver.acquire not called")
   void acquire_timeoutZero_throwsBadRequest() {
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-timeout", null);
     spec.setTimeoutSeconds(0);
@@ -635,7 +636,7 @@ class SlotServiceTest {
   }
 
   @Test
-  @DisplayName("acquire timeoutSeconds=-5: 400 INVALID_ARGUMENT")
+  @DisplayName("acquire timeoutSeconds=-5: 400 SPEC_FIELD_INVALID")
   void acquire_timeoutNegative_throwsBadRequest() {
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-timeout", null);
     spec.setTimeoutSeconds(-5);
@@ -646,7 +647,7 @@ class SlotServiceTest {
   }
 
   @Test
-  @DisplayName("acquire timeoutSeconds=3601 (> max 1h): 400 INVALID_ARGUMENT")
+  @DisplayName("acquire timeoutSeconds=3601 (> max 1h): 400 SPEC_FIELD_INVALID")
   void acquire_timeoutAboveMax_throwsBadRequest() {
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-timeout", null);
     spec.setTimeoutSeconds(3601);
@@ -717,6 +718,7 @@ class SlotServiceTest {
             fixedProvider(relayLifecycle),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             row -> driver);
     SlotEntity slot = acquireAllocated();
 
@@ -735,7 +737,7 @@ class SlotServiceTest {
         .isInstanceOfSatisfying(
             BadRequestException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.CATEGORY_DISABLED));
-    assertThatThrownBy(() -> release(disabled, slot.getSlotId(), false, TriggerSource.API))
+    assertThatThrownBy(() -> release(disabled, slot.getSlotId(), TriggerSource.API))
         .isInstanceOfSatisfying(
             BadRequestException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.CATEGORY_DISABLED));
@@ -765,12 +767,13 @@ class SlotServiceTest {
             fixedProvider(relayLifecycle),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
+            mock(AuditQueryService.class),
             row -> driver);
     SlotEntity slot = acquireAllocated();
     slot.setInstanceName("pg-1");
     slotStore.save(slot);
 
-    release(locking, slot.getSlotId(), false, TriggerSource.API);
+    release(locking, slot.getSlotId(), TriggerSource.API);
 
     verify(instanceService).lockInstance("engine-test", "pg-1");
     assertThat(slotStore.findById(slot.getSlotId())).isEmpty();
@@ -785,7 +788,7 @@ class SlotServiceTest {
     serviceLogger.addAppender(events);
     try {
       String failedId = persistFailedSlot();
-      release(failedId, true, TriggerSource.API);
+      release(failedId, TriggerSource.API);
       assertThat(events.list)
           .anySatisfy(
               e -> {
@@ -797,7 +800,7 @@ class SlotServiceTest {
       SlotEntity provisioned = acquireAllocated();
       provisioned.setStatus(SlotStatus.PROVISIONED);
       slotStore.save(provisioned);
-      release(provisioned.getSlotId(), true, TriggerSource.API);
+      release(provisioned.getSlotId(), TriggerSource.API);
       assertThat(events.list)
           .noneMatch(e -> e.getFormattedMessage().contains("returning FAILED slot"));
     } finally {
@@ -973,14 +976,9 @@ class SlotServiceTest {
     service.finalizeProvision(slot.getSlotId(), seed, startMillis);
   }
 
-  private void release(
-      SlotService svc, String slotId, boolean forceDrop, TriggerSource triggerSource) {
+  private void release(SlotService svc, String slotId, TriggerSource triggerSource) {
     long startMillis = System.currentTimeMillis();
     SlotEntity slot = svc.lockSlotOrThrow(slotId);
-    if (!forceDrop) {
-      svc.dropFalseRelease(slot, triggerSource, startMillis);
-      return;
-    }
     svc.claimRelease(slot);
     svc.closeRelayBridge(slotId, triggerSource);
     try {
@@ -992,8 +990,8 @@ class SlotServiceTest {
     svc.finalizeRelease(slotId, triggerSource, startMillis);
   }
 
-  private void release(String slotId, boolean forceDrop, TriggerSource triggerSource) {
-    release(service, slotId, forceDrop, triggerSource);
+  private void release(String slotId, TriggerSource triggerSource) {
+    release(service, slotId, triggerSource);
   }
 
   private SlotEntity acquireAllocated() {
@@ -1003,7 +1001,7 @@ class SlotServiceTest {
     slot.setOwner(OWNER_ID);
     slot.setResourceName("idx-alloc");
     slot.setSpec(new EngineTestSlotSpec("idx-alloc", null));
-    slot.setEndpoint("http://driver-endpoint");
+    slot.setConnection(new EngineTestConnection());
     slot.setStatus(SlotStatus.ALLOCATED);
     slot.setCreatedAt(Instant.now());
     slotStore.save(slot);

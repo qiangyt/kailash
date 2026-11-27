@@ -5,8 +5,12 @@
 package com.wxcount.kailash.sdk.error;
 
 import com.wxcount.common.error.ErrorCodeRegistry;
+import java.util.Arrays;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -72,9 +76,7 @@ class SlotErrorCodeTest {
 
   @Test
   void placementConflictPreservesRawMessage() {
-    org.assertj.core.api.Assertions.assertThat(
-            SlotErrorCode.SLOT_PLACEMENT_CONFLICT.preserveRawMessage())
-        .isTrue();
+    assertThat(SlotErrorCode.SLOT_PLACEMENT_CONFLICT.preserveRawMessage()).isTrue();
   }
 
   @Test
@@ -86,11 +88,29 @@ class SlotErrorCodeTest {
   }
 
   @Test
-  void forceDropRequired_codeAndHttpStatus() {
+  void specFieldInvalid_contract() {
+    assertEquals("SLOT-1025", SlotErrorCode.SPEC_FIELD_INVALID.code());
+    assertEquals(400, SlotErrorCode.SPEC_FIELD_INVALID.httpStatus());
+    assertEquals("kailash.slot.spec_field_invalid", SlotErrorCode.SPEC_FIELD_INVALID.messageKey());
+    assertThat(SlotErrorCode.SPEC_FIELD_INVALID.preserveRawMessage()).isTrue();
+  }
 
-    assertEquals("SLOT-1024", SlotErrorCode.FORCE_DROP_REQUIRED.code());
-    assertEquals(400, SlotErrorCode.FORCE_DROP_REQUIRED.httpStatus());
-    assertEquals(
-        "kailash.slot.force_drop_required", SlotErrorCode.FORCE_DROP_REQUIRED.messageKey());
+  @Test
+  void preserveRawMessage_exactFiveCodes() {
+
+    Set<String> preserving =
+        Arrays.stream(SlotErrorCode.values())
+            .filter(ErrorCode -> ErrorCode.preserveRawMessage())
+            .map(ErrorCode -> ErrorCode.code())
+            .collect(Collectors.toSet());
+    assertThat(preserving)
+        .containsExactlyInAnyOrder("SLOT-1001", "SLOT-1018", "SLOT-1019", "SLOT-1022", "SLOT-1025");
+  }
+
+  @Test
+  void notFoundFamily_preservesRawMessage() {
+    assertThat(SlotErrorCode.SLOT_NOT_FOUND.preserveRawMessage()).isTrue();
+    assertThat(SlotErrorCode.SNAPSHOT_NOT_FOUND.preserveRawMessage()).isTrue();
+    assertThat(SlotErrorCode.SNAPSHOT_QUOTA_EXCEEDED.preserveRawMessage()).isTrue();
   }
 }

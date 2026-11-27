@@ -37,18 +37,23 @@ entry 形态：
 | `content` | string（base64） | 是 | — | 对象内容字节。JSON 里是 **base64 字符串**（DTO 字段是字节数组）；如 `aGVsbG8=` 表示 `hello`。null 被 `400` 拒掉。 |
 | `contentType` | string | 否 | `null` | 对象 content type；`null` 时用 client 库默认值（`application/octet-stream`）。 |
 
-灌 seed 以 **slot 的组凭证**执行——policy 本来就允许对组内桶 `s3:*`，admin 凭证不碰你的对象。某条 entry 失败会中止 provision 并把 slot 标 `FAILED`；用 `release?forceDrop=true` 清理。
+灌 seed 以 **slot 的组凭证**执行——policy 本来就允许对组内桶 `s3:*`，admin 凭证不碰你的对象。某条 entry 失败会中止 provision 并把 slot 标 `FAILED`；用 `release` 清理。
 
 ## 凭证与连接
 
 acquire 响应里有：
 
 - `resourceName`——全桶名，如 `kg-a1b2c3d4-main`。
-- `endpoint`——实例的 S3 URL，如 `http://<your-host>:19000`。
+- `connection`——结构化连接字段：`scheme: http` + `host`/`port`（S3 API 地址）。minio-py/minio-js 不收完整 URL——host、port 从这里取，桶名（`resourceName`）单独传。
+- `urls`——`http`：实例基址——本类别唯一的键，没有带密变体（S3 客户端的 AK/SK 走参数，不进 URL）：
+
+  ```text
+  http://<your-host>:19000
+  ```
 - `credentials`——`username` + `password` 即组的 access key / secret key（独立 slot 是 `ku-<8hex>`，组内 slot 是你的组 username）。绝不是实例 root 账号。
 - `status`、`expiresAt`——常规的 slot 账目字段。
 
-用任意 S3 client 配 AK/SK 连接——比如 `mc`：
+用任意 S3 client 配 AK/SK 连接，注意 **必须开 path-style 寻址**（`forcePathStyle: true`——否则桶名会被拼进主机名）——比如 `mc`：
 
 ```bash
 mc alias set slot http://<your-host>:19000 <accessKey> <secretKey>
@@ -76,7 +81,11 @@ JSON
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "minio",
   "resourceName": "kg-a1b2c3d4-main",
-  "endpoint": "http://<your-host>:19000",
+  "connection": {
+    "category": "minio", "scheme": "http",
+    "host": "<your-host>", "port": 19000
+  },
+  "urls": { "http": "http://<your-host>:19000" },
   "credentials": { "username": "ku-a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -87,7 +96,7 @@ JSON
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 注意事项 { #notes }

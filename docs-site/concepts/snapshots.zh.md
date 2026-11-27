@@ -28,7 +28,7 @@
 
 两种快照的生命周期相反：
 
-- **基线（`autoDeleteOnRelease: true`，缺省）**——随源 slot 一起删除，覆盖全部 slot 消亡路径：显式 `release`（`forceDrop=true` 和 `false` 两路）和 sweeper 对到期 slot 的 TTL 回收。构造上零泄漏：测试进程被杀死也一样，残留不超过 slot 自己的 TTL（有帽、缺省 1 小时）。
+- **基线（`autoDeleteOnRelease: true`，缺省）**——随源 slot 一起删除，覆盖全部 slot 消亡路径：显式 `release` 和 sweeper 对到期 slot 的 TTL 回收。构造上零泄漏：测试进程被杀死也一样，残留不超过 slot 自己的 TTL（有帽、缺省 1 小时）。想让数据在 slot 释放后留下来，就打成模板。
 - **模板（`autoDeleteOnRelease: false`）**——刻意与 slot 的日常清理解耦：`release` **不会**级联删，快照自身**没有 TTL**，唯一的回收途径是 owner（或 ROOT）显式调 `DELETE /api/snapshots/{snapshotId}`。
 
 既然模板永远不会被自动删除，它的创建就由 **per-owner 配额**兜底代替过期：`kailash.snapshot.max-per-owner`（个数，缺省 **20**）、`kailash.snapshot.max-bytes-per-owner`（字节数，缺省不限）、全局兜底 `kailash.snapshot.max-total-bytes`（缺省 **20 GB**）。三个键一个都不配**不等于**不限：个数和全局字节的缺省值照样生效——认证用户反复打快照不能把盘打满。要放开就显式配更大的值。撞上限时创建被拒（`400 SLOT-1019`），错误消息会指引你去 `DELETE`——配额只拒绝新快照，绝不淘汰已有快照。
@@ -70,6 +70,19 @@ agent（否则 `400`）。引擎会把权威的快照 ref 清单推给各 agent 
 这两种语义的 driver 实现者注意：`SlotDriver.restore` 的目标 = engine 传入的 slot——
 restore 端点传源 slot，acquire-with-snapshot 传新建的 slot。）
 
+### restore 是数据级回滚，不是干净重置
+
+restore 重灌的是**数据**，不是结构。对快照时已存在的每张表，引擎清空数据（TRUNCATE，
+结构保留）后按快照重灌行数据，再把序列复位——全程不执行建表/删表 DDL（CREATE/DROP
+TABLE）。（唯一例外：外键环批里含不可延迟约束时，会把这些约束临时 DROP 再 ADD。）
+两个直接推论：
+
+- **快照之后新建的对象保留。** 拍快照之后你在 schema 里新加的表、视图等不在快照
+  payload 里，restore 既不删它也不碰它。
+- **结构漂移会响亮报错。** 如果你拍完快照后 ALTER 过快照内的表（加列、删列、改列
+  类型），重灌的列清单与表对不上，restore 会失败（`500 SLOT-1007`）而不是瞎猜。要
+  真正干净的起点？release 后重新 acquire（可选带快照模板）。
+
 ## restore 的超时预算
 
 restore 被派发为**发给 agent 的两条按序指令，按凭证通道分步**：先 admin 步（壳参数 +
@@ -80,6 +93,7 @@ restore 被派发为**发给 agent 的两条按序指令，按凭证通道分步
 PostgreSQL/MySQL/Redis 重灌在 admin 步；Elasticsearch/MinIO 的重灌与 RabbitMQ 的拓扑回放
 在 slot 步——所以实际总耗时接近单步预算。acquire-with-snapshot 是单条指令（agent 在
 指令内部连调两段恢复），因此只有一个 1800 秒预算，按时限档位按 restore 计。
+>>>>>>> 58ff74f20faba084c964f768bc24c3e5793a1fa3
 
 ## 接下来
 

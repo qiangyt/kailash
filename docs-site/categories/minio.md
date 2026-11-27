@@ -61,14 +61,22 @@ Entry shape:
 Seeding runs **as the slot's group credentials** — the policy already allows
 `s3:*` on the group's buckets, and admin credentials never touch your
 objects. A failing entry aborts the provision and marks the slot `FAILED`;
-clean up with `release?forceDrop=true`.
+clean up with `release`.
 
 ## Credentials and connecting
 
 The acquire response carries:
 
 - `resourceName` — the full bucket name, e.g. `kg-a1b2c3d4-main`.
-- `endpoint` — the instance S3 URL, e.g. `http://<your-host>:19000`.
+- `connection` — the structured connection: `scheme: http` and `host`/`port`
+  (the S3 API address). minio-py/minio-js take no full URL — read host and
+  port from here and pass the bucket (`resourceName`) separately.
+- `urls` — `http`: the instance base URL — the category's only key, and
+  there is no `Auth` variant (S3 clients take the AK/SK as options):
+
+  ```text
+  http://<your-host>:19000
+  ```
 - `credentials` — `username` + `password` are the group's access key and
   secret key (`ku-<8hex>` for a standalone slot, or your group username).
   This is never the instance root account.
@@ -102,7 +110,11 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "minio",
   "resourceName": "kg-a1b2c3d4-main",
-  "endpoint": "http://<your-host>:19000",
+  "connection": {
+    "category": "minio", "scheme": "http",
+    "host": "<your-host>", "port": 19000
+  },
+  "urls": { "http": "http://<your-host>:19000" },
   "credentials": { "username": "ku-a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -113,7 +125,7 @@ Release when done:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Notes

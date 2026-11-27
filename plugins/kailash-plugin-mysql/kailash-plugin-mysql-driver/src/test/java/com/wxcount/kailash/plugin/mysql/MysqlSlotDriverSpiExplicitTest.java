@@ -59,7 +59,7 @@ class MysqlSlotDriverSpiExplicitTest {
           "slot-1",
           "kg-abcdef01-x",
           new SlotCredentials("u", "p", null),
-          "jdbc:mysql://ut:3306/",
+          new MysqlConnection("mysql", "ut", 3306, "kg-abcdef01-x"),
           INSTANCE_HANDLE);
 
   private static MysqlSlotDriver newDriver() {

@@ -41,15 +41,19 @@ tags: [category]
 acquire 响应里有：
 
 - `resourceName`——db index 的十进制字符串，如 `"3"`。
-- `endpoint`——实例 URL，如 `redis://<your-host>:16379`。
+- `connection`——结构化连接字段：`scheme: redis`、`host`/`port`、`db`（你的 db index）、`channelPrefix`（随机派生的 `kg_<8hex>` 前缀——其中 `<8hex>` 是 kailash 随机派生的 8 个十六进制字符；pub/sub channel 在服务端被限制在由它派生的 pattern 内，见[注意事项](#notes)）。
+- `urls`——拿来即用的连接串，每次响应现算：无密键 `redis` 带 `/db` 段；带密键 `redisAuth` 把凭证放在 URL userinfo 里：
+
+  ```text
+  redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3
+  ```
 - `credentials`——per-slot ACL 用户的 `username` + `password`。用户名是 `slot-<slotId>`——slotId 为 `slot-V1StGXR8-Z5jdHi6B-myT` 时，用户名就是 `slot-slot-V1StGXR8-Z5jdHi6B-myT`（没看错，双前缀）。密码来自 Redis 自己的 `ACL GENPASS`。
-- `channelPrefix`——随机派生的 `kg_<8hex>` 前缀（其中 `<8hex>` 是 kailash 随机派生的 8 个十六进制字符）；pub/sub channel 在服务端被限制在由它派生的 pattern 内（见[注意事项](#notes)）。
 - `status`、`expiresAt`——常规的 slot 账目字段。
 
 两条不注意就会踩的连接规则：
 
-1. **永远用 username + password 双值 AUTH。** slot 用户不是 `default` 用户——只带密码的单参 AUTH（或 `redis://:<password>@...` 这种 URL）会打到 `default` 上，必吃 `WRONGPASS`。
-2. **选好你的 db。** 连接时带上 `resourceName` 里的 db 号（`redis://<user>:<password>@<host>:<port>/<db>` 形态的 URL，或连上后 `SELECT`——`SELECT` 是刻意放行的，Lettuce 这类客户端需要它）。
+1. **永远用 username + password 双值 AUTH。** slot 用户不是 `default` 用户——只带密码的单参 AUTH（或 `redis://:<password>@...` 这种 URL）会打到 `default` 上，必吃 `WRONGPASS`（`redisAuth` 已是双参形态）。
+2. **选好你的 db。** `redis`/`redisAuth` 两条 URL 已带 `/db` 段；你的客户端若不理会 URL 里的 db（如 Lettuce），连上后按 `connection.db` `SELECT`——`SELECT` 是刻意放行的。
 
 ## 最小例子
 
@@ -71,15 +75,21 @@ JSON
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "redis",
   "resourceName": "3",
-  "endpoint": "redis://<your-host>:16379",
+  "connection": {
+    "category": "redis", "scheme": "redis",
+    "host": "<your-host>", "port": 16379, "db": 3, "channelPrefix": "kg_a1b2c3d4"
+  },
+  "urls": {
+    "redis": "redis://<your-host>:16379/3",
+    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3"
+  },
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
-  "channelPrefix": "kg_a1b2c3d4",
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
 
-使用：
+使用——`urls.redisAuth` 就是下面 `redis-cli -u` 的参数：
 
 ```bash
 redis-cli -u 'redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3' GET greeting
@@ -90,7 +100,7 @@ redis-cli -u 'redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:163
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 注意事项 { #notes }

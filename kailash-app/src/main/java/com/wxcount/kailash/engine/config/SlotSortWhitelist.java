@@ -15,7 +15,6 @@ public final class SlotSortWhitelist {
           "slotId",
           "category",
           "resourceName",
-          "endpoint",
           "status",
           "ownerUsername",
           "callerApp",

@@ -235,16 +235,19 @@ class RedisSlotDriverTest {
     assertThat(out.credentials().username()).isEqualTo("slot-s-acl-core");
     assertThat(out.credentials().password()).isEqualTo(UT_ACL_GEN_PASS);
 
-    assertThat(out.channelPrefix()).isNotBlank();
-    assertThat(out.channelPrefix()).matches("kg_[0-9a-f]{8}");
-    assertThat(out.endpoint()).isNull();
-    assertThat(out.managementUrl()).isNull();
+    assertThat(out.connection()).isInstanceOf(RedisConnection.class);
+    RedisConnection connection = (RedisConnection) out.connection();
+    assertThat(connection.host()).isEqualTo("localhost");
+    assertThat(connection.port()).isEqualTo(6379);
+    assertThat(connection.db()).isEqualTo(Integer.parseInt(slot.resourceName()));
+    assertThat(connection.channelPrefix()).isNotBlank();
+    assertThat(connection.channelPrefix()).matches("kg_[0-9a-f]{8}");
     assertThat(out.resourceName()).isEqualTo(slot.resourceName());
 
     ArgumentCaptor<String[]> rulesCaptor = ArgumentCaptor.forClass(String[].class);
     verify(jedis).aclSetUser(eq("slot-s-acl-core"), rulesCaptor.capture());
     String[] rules = rulesCaptor.getValue();
-    String prefix = out.channelPrefix();
+    String prefix = ((RedisConnection) out.connection()).channelPrefix();
     assertThat(rules)
         .containsExactlyInAnyOrder(
 
@@ -319,7 +322,10 @@ class RedisSlotDriverTest {
             "redis-db-s-acl-orphan",
             null,
             null,
+            null,
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             instance);
@@ -341,7 +347,10 @@ class RedisSlotDriverTest {
             "redis-db-s-corrupt-chan",
             null,
             null,
+            null,
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             instance);
@@ -388,7 +397,19 @@ class RedisSlotDriverTest {
   @Test
   void acquire_slotWithoutInstance_throwsInternalError() {
     Slot legacy =
-        new Slot("s-legacy", "redis", null, null, null, SlotStatus.PROVISIONED, null, null, null);
+        new Slot(
+            "s-legacy",
+            "redis",
+            null,
+            null,
+            null,
+            null,
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            null,
+            null,
+            null);
     RedisSlotSpec spec = new RedisSlotSpec(new RedisSeedSpec(List.of()));
 
     assertThatThrownBy(
@@ -411,7 +432,18 @@ class RedisSlotDriverTest {
   void snapshot_slotWithoutInstance_throwsInternalError() {
     Slot legacy =
         new Slot(
-            "s-snap-legacy", "redis", "7", null, null, SlotStatus.PROVISIONED, null, null, null);
+            "s-snap-legacy",
+            "redis",
+            "7",
+            null,
+            null,
+            null,
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            null,
+            null,
+            null);
 
     assertThatThrownBy(
             () ->
@@ -456,7 +488,7 @@ class RedisSlotDriverTest {
             slot.slotId(),
             slot.resourceName(),
             slot.credentials(),
-            "redis://127.0.0.1:1",
+            new RedisConnection("redis", "127.0.0.1", 1, null, null),
             instanceHandle);
     RedisSeedPayload payload =
         new RedisSeedPayload(
@@ -942,7 +974,10 @@ class RedisSlotDriverTest {
             "redis-db-s-corrupt",
             null,
             null,
+            null,
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             instance);
@@ -959,7 +994,19 @@ class RedisSlotDriverTest {
   @Test
   void acquire_resourceNameOutOfRange_failsFastWithoutTouchingRedis() {
     Slot corrupted =
-        new Slot("s-oob", "redis", "16", null, null, SlotStatus.PROVISIONED, null, null, instance);
+        new Slot(
+            "s-oob",
+            "redis",
+            "16",
+            null,
+            null,
+            null,
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            null,
+            null,
+            instance);
 
     assertThatThrownBy(
             () -> driver.acquire(shell(corrupted, new RedisSlotSpec(new RedisSeedSpec(List.of())))))
@@ -1175,6 +1222,43 @@ class RedisSlotDriverTest {
   }
 
   @Test
+  void acquire_malformedRegisteredEndpoint_throwsBadRequest() {
+    Slot slot = newSlot("s-bad-ep", "redis");
+    InstanceHandle badScheme =
+        new InstanceHandle(INSTANCE_NAME, "redis", "8", "ftp://ut:6379", null, null, null);
+    InstanceHandle missingPort =
+        new InstanceHandle(INSTANCE_NAME, "redis", "8", "redis://ut", null, null, null);
+
+    assertThatThrownBy(
+            () ->
+                driver.acquire(
+                    new ShellRequest(
+                        slot.slotId(),
+                        slot.resourceName(),
+                        null,
+                        new ShellSpec(null, null, null, null, null, null),
+                        badScheme)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("invalid redis instance endpoint")
+        .extracting("errorCode")
+        .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID);
+    assertThatThrownBy(
+            () ->
+                driver.acquire(
+                    new ShellRequest(
+                        slot.slotId(),
+                        slot.resourceName(),
+                        null,
+                        new ShellSpec(null, null, null, null, null, null),
+                        missingPort)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("registered form is redis://<host>:<port>");
+
+    verify(jedis, never()).select(anyInt());
+
+  }
+
+  @Test
   @DisplayName("per-verb connection: concurrent verbs each open their own connection, closed once")
   void perVerbConnection_concurrentVerbs_eachOpensOwnConnection() throws Exception {
     AtomicInteger built = new AtomicInteger();
@@ -1244,7 +1328,18 @@ class RedisSlotDriverTest {
       occupiedResourceNames.add(resourceName);
     }
     return new Slot(
-        id, category, resourceName, null, null, SlotStatus.PROVISIONED, null, null, instance);
+        id,
+        category,
+        resourceName,
+        null,
+        null,
+        null,
+        SlotStatus.PROVISIONED,
+        null,
+        null,
+        null,
+        null,
+        instance);
   }
 
   private Slot withAcquire(Slot base, AcquireResult out) {
@@ -1252,10 +1347,13 @@ class RedisSlotDriverTest {
         base.slotId(),
         base.category(),
         out.resourceName(),
-        base.endpoint(),
+        out.connection(),
+        null,
         out.credentials(),
         base.status(),
-        base.managementUrl(),
+        null,
+        null,
+        null,
         null,
         base.instance());
   }
@@ -1316,7 +1414,18 @@ class RedisSlotDriverTest {
   void lookupDbIndex_throwsWhenResourceNameNull() {
     Slot orphan =
         new Slot(
-            "s-i6-orphan", "redis", null, null, null, SlotStatus.PROVISIONED, null, null, instance);
+            "s-i6-orphan",
+            "redis",
+            null,
+            null,
+            null,
+            null,
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            null,
+            null,
+            instance);
 
     assertThatThrownBy(() -> driver.snapshot(shell(orphan)))
         .isInstanceOf(SystemException.class)
@@ -1343,7 +1452,11 @@ class RedisSlotDriverTest {
 
   private SeedRequest seedReq(Slot slot) {
     return new SeedRequest(
-        slot.slotId(), slot.resourceName(), slot.credentials(), "redis://ut:6379", instanceHandle);
+        slot.slotId(),
+        slot.resourceName(),
+        slot.credentials(),
+        new RedisConnection("redis", "ut", 6379, Integer.parseInt(slot.resourceName()), null),
+        instanceHandle);
   }
 
   @Test
@@ -1371,7 +1484,19 @@ class RedisSlotDriverTest {
   @Test
   void probeHealth_nullInstance_throwsIllegalState() {
     Slot legacy =
-        new Slot("s-legacy", "redis", "kg_x", null, null, SlotStatus.PROVISIONED, null, null, null);
+        new Slot(
+            "s-legacy",
+            "redis",
+            "kg_x",
+            null,
+            null,
+            null,
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            null,
+            null,
+            null);
     assertThatThrownBy(() -> driver.probeHealth(legacy))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");

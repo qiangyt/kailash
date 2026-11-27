@@ -6,7 +6,7 @@ tags: [category]
 
 A `hatchet` slot is a tenant on a shared Hatchet workflow-engine instance,
 with its own API token: acquire creates a tenant, mints a tenant-scoped
-token, and hands you the gRPC endpoint, the REST management URL, and the
+token, and hands you the gRPC address, the REST management URL, and the
 token. Workflow definitions are not kailash's business — your workers
 register them with the token, exactly as they would against any Hatchet
 instance. This page is the reference for the category.
@@ -38,21 +38,27 @@ engine-wide fields are restricted here:
 The acquire response carries:
 
 - `resourceName` — the tenant UUID (not the slug).
-- `endpoint` — the consumer gRPC address, `host:port` with no scheme — where
-  workers and clients connect.
-- `managementUrl` — the REST address, e.g. `http://<your-host>:18888`. This
-  field is non-null only for hatchet. The REST port is independent of the
-  gRPC port — don't try to derive one from the other.
+- `connection` — the structured connection: `host`/`port` with `scheme` left
+  `null` — a bare gRPC address has no URL scheme — plus `managementUrl` (the
+  REST address, e.g. `http://<your-host>:18888`; `null` when the instance
+  registers none). The REST port is independent of the gRPC port — don't try
+  to derive one from the other.
+- `urls` — `grpc`: the bare `host:port` — the category's only key, and there
+  is no `Auth` variant (the token is a credential option, not URL material):
+
+  ```text
+  <your-host>:17077
+  ```
 - `credentials` — `token` only (`username`/`password` are `null`): a
   tenant-scoped token minted at acquire.
 - `status`, `expiresAt` — the usual slot bookkeeping.
 
 Two ways in:
 
-- **Workers and SDK clients** connect to `endpoint` (gRPC) with the token —
+- **Workers and SDK clients** connect to `urls.grpc` (gRPC) with the token —
   the standard Hatchet env vars `HATCHET_CLIENT_HOST_PORT` and
   `HATCHET_CLIENT_TOKEN` are all they need.
-- **REST calls** go to `managementUrl` with
+- **REST calls** go to `connection.managementUrl` with
   `Authorization: Bearer <token>`. Tenant-scoped endpoints carry the tenant
   id in the path (`/api/v1/tenants/{tenant}/...`) — the tenant id is
   `resourceName`.
@@ -74,8 +80,12 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "hatchet",
   "resourceName": "7f3d9c2e-1a2b-4c5d-8e9f-0a1b2c3d4e5f",
-  "endpoint": "<your-host>:17077",
-  "managementUrl": "http://<your-host>:18888",
+  "connection": {
+    "category": "hatchet", "scheme": null,
+    "host": "<your-host>", "port": 17077,
+    "managementUrl": "http://<your-host>:18888"
+  },
+  "urls": { "grpc": "<your-host>:17077" },
   "credentials": { "token": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -94,7 +104,7 @@ Release when done — all tokens are revoked and the tenant is deleted:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT?forceDrop=true'
+  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Snapshots and restore

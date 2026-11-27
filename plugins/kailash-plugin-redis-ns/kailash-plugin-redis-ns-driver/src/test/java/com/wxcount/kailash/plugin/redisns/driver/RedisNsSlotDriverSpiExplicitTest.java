@@ -5,6 +5,7 @@
 package com.wxcount.kailash.plugin.redisns.driver;
 
 import com.wxcount.kailash.plugin.redisns.InMemorySnapshotStore;
+import com.wxcount.kailash.plugin.redisns.RedisNsConnection;
 import com.wxcount.kailash.redis.common.CamelliaAdminClient;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
@@ -60,7 +61,7 @@ class RedisNsSlotDriverSpiExplicitTest {
           "slot-1",
           "slot-1",
           new SlotCredentials("u", "p", null),
-          "redis://ut-proxy:16401",
+          new RedisNsConnection("redis", "ut", 16400),
           INSTANCE_HANDLE);
 
   private static RedisNsSlotDriver newDriver() {

@@ -87,7 +87,16 @@ The acquire response carries:
 
 - `resourceName` — the full index name `kg-a1b2c3d4-docs`, or the bare prefix
   `kg-a1b2c3d4-` for a namespace-only slot.
-- `endpoint` — the cluster URL, e.g. `http://<your-host>:19200`.
+- `connection` — the structured connection: `scheme: http` and `host`/`port`
+  (the cluster address). Read fields from here when your client cannot use a
+  ready-made URL.
+- `urls` — `http`: the cluster base URL — the category's only key, and there
+  is no `Auth` variant (ES clients take credentials as basic auth options,
+  not in the URL):
+
+  ```text
+  http://<your-host>:19200
+  ```
 - `credentials` — `username` + `password` of the slot user
   (`ku_<8hex>` for a standalone slot, or your group username). The backing
   role (`kr_<8hex>`) grants index access to `kg-<8hex>-*` — the same 8-hex
@@ -118,7 +127,11 @@ Response `200` (values abbreviated):
   "slotId": "slot-V1StGXR8-Z5jdHi6B-myT",
   "category": "elasticsearch",
   "resourceName": "kg-a1b2c3d4-docs",
-  "endpoint": "http://<your-host>:19200",
+  "connection": {
+    "category": "elasticsearch", "scheme": "http",
+    "host": "<your-host>", "port": 19200
+  },
+  "urls": { "http": "http://<your-host>:19200" },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"

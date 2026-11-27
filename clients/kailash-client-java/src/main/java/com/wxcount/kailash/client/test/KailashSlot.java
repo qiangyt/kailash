@@ -7,14 +7,17 @@ package com.wxcount.kailash.client.test;
 import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.rest.ApiClient;
+import com.wxcount.kailash.client.KailashApiClient;
 import com.wxcount.kailash.client.api.SlotControllerApi;
 import com.wxcount.kailash.client.api.SnapshotControllerApi;
 import com.wxcount.kailash.sdk.dto.AcquireRequest;
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.dto.Snapshot;
 import com.wxcount.kailash.sdk.dto.SnapshotCreateRequest;
+import java.util.Map;
 import org.apache.hc.core5.util.Timeout;
 
 public final class KailashSlot implements AutoCloseable {
@@ -60,7 +63,7 @@ public final class KailashSlot implements AutoCloseable {
       String baseUrl, SlotAssembler terminal, SlotSpec spec, String authUser, String authPassword) {
 
     ApiClient apiClient =
-        ApiClient.builder()
+        KailashApiClient.builder()
             .baseUrl(baseUrl)
             .basicAuth(authUser, authPassword)
             .timeout(Timeout.ofSeconds(30))
@@ -94,9 +97,9 @@ public final class KailashSlot implements AutoCloseable {
       SnapshotControllerApi snapshotApi,
       SlotSpec spec) {
     Slot slot = slotApi.acquire(new AcquireRequest(spec));
-    if (slot.endpoint() == null || slot.endpoint().isBlank()) {
+    if (slot.connection() == null) {
 
-      throw new AssertionError("Kailash acquire response is missing endpoint, slot=" + slot);
+      throw new AssertionError("Kailash acquire response is missing connection, slot=" + slot);
     }
     return new KailashSlot(apiClient, slotApi, snapshotApi, slot, null);
   }
@@ -115,9 +118,9 @@ public final class KailashSlot implements AutoCloseable {
       SnapshotControllerApi snapshotApi,
       SlotSpec spec) {
     Slot slot = slotApi.acquire(new AcquireRequest(spec));
-    if (slot.endpoint() == null || slot.endpoint().isBlank()) {
+    if (slot.connection() == null) {
 
-      throw new AssertionError("Kailash acquire response is missing endpoint, slot=" + slot);
+      throw new AssertionError("Kailash acquire response is missing connection, slot=" + slot);
     }
     Snapshot snapshot = slotApi.snapshot(slot.slotId(), SnapshotCreateRequest.DEFAULT);
     if (snapshot.snapshotId() == null || snapshot.snapshotId().isBlank()) {
@@ -142,7 +145,7 @@ public final class KailashSlot implements AutoCloseable {
   public void close() throws Exception {
 
     try (apiClient) {
-      slotApi.release(slot.slotId(), true);
+      slotApi.release(slot.slotId());
     }
   }
 
@@ -150,35 +153,20 @@ public final class KailashSlot implements AutoCloseable {
     return slot;
   }
 
-  public String endpoint() {
-    return slot.endpoint();
+  public ResourceConnection connection() {
+    return slot.connection();
   }
 
-  public String managementUrl() {
-    return slot.managementUrl();
-  }
-
-  public String resourceName() {
-    return slot.resourceName();
-  }
-
-  public String channelPrefix() {
-    return slot.channelPrefix();
+  public Map<String, String> urls() {
+    return slot.urls();
   }
 
   public SlotCredentials credentials() {
     return slot.credentials();
   }
 
-  public String hatchetRestUrl() {
-    String endpoint = slot.endpoint();
-    int idx = endpoint == null ? -1 : endpoint.indexOf(':');
-    if (idx <= 0) {
-
-      throw new AssertionError(
-          "cannot derive REST address from hatchet endpoint (expected host:7077): " + endpoint);
-    }
-    return "http://" + endpoint.substring(0, idx) + ":8888";
+  public String resourceName() {
+    return slot.resourceName();
   }
 
   public Snapshot snapshot() {

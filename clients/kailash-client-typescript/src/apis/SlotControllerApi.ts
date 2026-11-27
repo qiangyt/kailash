@@ -36,7 +36,6 @@ export interface ProvisionOperationRequest {
 
 export interface ReleaseRequest {
     slotId: string;
-    forceDrop?: boolean;
 }
 
 export interface SnapshotRequest {
@@ -136,10 +135,6 @@ export class SlotControllerApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
-
-        if (requestParameters['forceDrop'] != null) {
-            queryParameters['forceDrop'] = requestParameters['forceDrop'];
-        }
 
         const headerParameters: runtime.HTTPHeaders = {};
 

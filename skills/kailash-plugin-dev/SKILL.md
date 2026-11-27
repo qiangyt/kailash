@@ -1,6 +1,6 @@
 ---
 name: kailash-plugin-dev
-description: Write or modify a kailash plugin (add a resource category) — the sdk+driver jar pair, SpecModule/SlotDriver registration, the 21-method two-phase driver contract (19 abstract methods + the supportsAgent/reconcile capability defaults; ShellRequest admin credentials vs SeedRequest slot credentials), packaging and /plugins loading (Kailash-Sdk-Version manifest, startup reconciliation), and the four test levels. Use when adding a category to kailash or changing a plugin's acquire/provision/snapshot/restore/probe/reconcile behavior.
+description: Write or modify a kailash plugin (add a resource category) — the sdk+driver jar pair, SpecModule/SlotDriver registration, the 22-method two-phase driver contract (19 abstract methods + the supportsAgent/performsInlineSeedProvision/reconcile capability defaults; ShellRequest admin credentials vs SeedRequest slot credentials), packaging and /plugins loading (Kailash-Sdk-Version manifest, startup reconciliation), and the four test levels. Use when adding a category to kailash or changing a plugin's acquire/provision/snapshot/restore/probe/reconcile behavior.
 ---
 
 # kailash-plugin-dev
@@ -83,15 +83,26 @@ seed). Base fields every consumer can set — support them or fail fast with 400
 ## SpecModule
 
 Pure metadata, zero container dependencies: `slotSpecType()` / `seedSpecType()` (defaults null),
-`toShellSpec(SlotSpec)` / `toSeedPayload(SlotSpec)` translators (reject illegal identifiers here, at
+`connectionType()` — the concrete `ResourceConnection` subclass your category's driver writes back
+at acquire (annotated `@JsonTypeName`; the engine, the agent and the slot-row JSON converter all
+register from it) — `urlsOf(connection, credentials)`, which computes the `urls` key set shown to
+clients at the exit (delegate to your subclass's `deriveUrls`; assembly/encoding/masking goes
+through the shared sdk `ConnectionUrls` utility — never your own encoder; plain keys carry no
+credentials, `Auth`-suffixed keys carry them), `toShellSpec(SlotSpec)` / `toSeedPayload(SlotSpec)`
+translators (reject illegal identifiers here, at
 translation time — they never reach the driver), and `description()` / `usage()` — these two feed
 `GET /api/categories/{cat}` and the `describe_category` MCP tool, so write them for consumers.
 
-## SlotDriver — the contract (21 methods, two capability defaults)
+The connection subclass is a value object: implement `equals`/`hashCode` over the **full** field
+set (`getClass()`-based, comparing the base `scheme`/`host`/`port` trio through the getters — the
+base declares neither method), and it must carry `@JsonTypeName("yourcat")` matching the spec's
+discriminator.
 
-19 abstract methods plus exactly two interface defaults (`supportsAgent()`, `reconcile()`), both
-capability declarations — the default is an explicit answer (accept / refuse), never a silent
-no-op. For the abstract side, "this category has no such step" is an explicit empty body with a
+## SlotDriver — the contract (22 methods, three capability defaults)
+
+19 abstract methods plus exactly three interface defaults (`supportsAgent()`,
+`performsInlineSeedProvision()`, `reconcile()`), all capability declarations — the default is an
+explicit answer (accept / refuse), never a silent no-op. For the abstract side, "this category has no such step" is an explicit empty body with a
 comment, never a silent inherited no-op.
 
 Identity & capacity:
@@ -105,7 +116,7 @@ Identity & capacity:
 Capability declarations (all abstract):
 
 - `requiresInstances()` — false only for instanceless categories (demo); then `slot.instance()` is null
-  and your `AcquireResult` must self-write the endpoint
+  and your `AcquireResult` must self-write the connection (for demo: the all-null-fields subclass)
 - `requiresAdminCredentials()` — false only for unauthenticated instances (driver treats null as no auth)
 - `pickResourceSlot(Collection<String>)` — pure function, called inside the engine transaction with the
   names already taken on that instance; `OptionalInt` = the free slot to allocate (redis: db index),
@@ -119,7 +130,7 @@ Capability declarations (all abstract):
   `InstanceTcpProbe.probe(endpoint, 2000)` for plain ports). Reuse a per-instance cached connection —
   dialing fresh per probe is how connection leaks happen.
 
-The two interface defaults (capability declarations — default = explicit answer, never silent
+The three interface defaults (capability declarations — default = explicit answer, never silent
 success):
 
 - `supportsAgent()` — default `true` ("BYOC instances welcome", existing drivers untouched).
@@ -130,6 +141,11 @@ success):
   the misdeclared bare instance fails fast at acquire time, where the driver requires the
   stack-local admin-plane attributes (`CamelliaInstanceAttributes`) a bare agent host cannot
   provide.
+- `performsInlineSeedProvision()` — default `false` (the in-process form: the engine / embedded
+  kernel consumer follows the bare acquire with an explicit `provision` call). The remote agent
+  dispatcher overrides it to `true`: the agent-side executor seeds inline within the ACQUIRE
+  instruction, so an engine-side follow-up would double-load the seed — the engine skips its
+  follow-up for such implementations.
 - `reconcile(InstanceHandle, Collection<Slot>)` — default throws `InternalErrorException`
   (`sys.illegal_state`)
   ("this category cannot reconcile"). Override to implement instance-level reconciliation: the
@@ -147,10 +163,11 @@ success):
 Lifecycle phase 1 (admin, `ShellRequest`):
 
 - `acquire(ShellRequest)` — drop any stale same-name resource, create the empty shell (index/schema/
-  database/bucket/vhost) + the slot's credentials. Return `AcquireResult(credentials, resourceName)`
-  (two-arg = both endpoints come from the placed registration; four-arg self-writes them for
-  instanceless drivers; `channelPrefix` only for the direct-connect redis driver — the proxy-backed
-  redis tiers leave it null because the proxy rewrites channels). **Failure self-cleanup**: before
+  database/bucket/vhost) + the slot's credentials. Return `AcquireResult(credentials, resourceName,
+  connection)` — `connection` is your category's full `ResourceConnection` subclass, built by you
+  from `req.instance().endpoint()` / `req.instance().managementUrl()` (the engine never parses
+  instance addresses or knows any category's connection rules; the record's nullable-connection
+  form is for test fixtures only). **Failure self-cleanup**: before
   throwing, tear down every half-built resource — engine rollback only undoes the meta DB row.
 - `acquireWithSnapshot(ShellRequest, SeedPayload, snapshotRef)` — template distribution; the standard
   implementation is a one-line delegation to `SlotDrivers.acquireWithSnapshotComposition(...)` (acquire
@@ -296,7 +313,8 @@ classpath auto-configuration as production), a `rest` `TestRestTemplate` authent
 user (`rootRest()` for ROOT-only endpoints), `enableAllCategories()` in `@BeforeEach`, `resetMetaDb()`
 in `@AfterEach`, and a real SQLite meta DB (Flyway + JPA — the full persistence path, not a fake). It
 pins only what Level 2 cannot see: wiring/discovery, engine handling of driver return values
-(resource-name write-back, endpoint fallback, state machine, REST status codes), the acquire-abort
+(resource-name write-back, connection persistence + `urls` computation at the exit, state machine,
+REST status codes), the acquire-abort
 failure leg (zero meta rows + zero infrastructure residue), sweeper/timeout cleanup timing,
 engine-side persistence and log redaction. Pin the engine's call order with
 `@Import(RecordingDriverConfiguration.class)` (wraps every driver bean in a recording proxy — inject

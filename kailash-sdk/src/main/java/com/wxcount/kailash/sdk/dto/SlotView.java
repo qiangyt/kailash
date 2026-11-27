@@ -5,40 +5,45 @@
 package com.wxcount.kailash.sdk.dto;
 
 import java.time.Instant;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * slot list view (an item of the {@code GET /api/slots} response —
  * kailash/docs/superpowers/specs/2026-09-02-kailash-simple-ui-design.md §2).
  *
- * <p>A list/batch view that omits the {@code instance} field; otherwise it is the full {@link Slot}
- * field set, plus the owner pair of identifiers + creation time + the caller pair — "Slot itself
- * untouched": Slot is the existing contract of endpoints such as acquire (being consumed by tangka
- * IT / qc e2e / kailash-client-java), so the list-specific view is a separate DTO and the contracts
- * of all other endpoints stay unchanged.
+ * <p>A list/batch view that omits the {@code instance} field; otherwise the full {@link Slot} field
+ * set (including {@code connection}/{@code urls}, the slot-connection redesign replacements of the
+ * former endpoint/managementUrl/channelPrefix trio), plus the owner pair of identifiers + creation
+ * time + the caller pair — the list-specific DTO so the single-slot contract stays a separate
+ * shape.
  *
  * <p>instance is deliberately not assembled: per-row list assembly would require a per-row lookup
  * in the instance registry, which is expensive; instance is assembled on the fly only at the
  * single-slot query exit — app-side {@code SlotService.toSlot} looks up {@code ka_instance} on the
  * fly by {@code instanceName} and stitches it in, while list assembly (app-side {@code
- * SlotQueryService.toView}) is pure field mapping and does no assembly.
+ * SlotQueryService.toView}) is pure field mapping plus the plugin {@code urlsOf} computation (the
+ * same exit-time URL computation as everywhere else — never persisted) and does no assembly.
  *
  * @param slotId slot unique identifier
  * @param category resource category
  * @param resourceName infrastructure instance identifier (redis-family three-category distinction:
  *     redis/redis-pinned are dbIndex strings, redis-ns is the slotId itself — same policy as {@link
  *     Slot#resourceName})
- * @param endpoint access endpoint
+ * @param connection structured connection base — same contract as {@link Slot#connection()} (the
+ *     concrete {@link ResourceConnection} subclass; driver write-back, persisted in the slot row,
+ *     returned as-is)
+ * @param urls ready-to-use connection URLs computed at the exit from connection + credentials —
+ *     same contract as {@link Slot#urls()}: order-preserving unmodifiable map, plain keys carry no
+ *     credentials, {@code Auth}-suffixed keys embed them, {@code null} when the payload predates
+ *     the field; {@link #toString()} masks the {@code Auth} keys via {@link
+ *     ConnectionUrls#maskAuthUrls(Map)} so the two records cannot drift
  * @param credentials connection credentials (redis is never null — per-slot ACL user {@code
  *     slot-<slotId>}, consumers connect with both username and password; the historical shape of
  *     "passwordless instances returning null" is gone with the deployment ACL hardening, same
  *     policy as {@link Slot#credentials})
  * @param status current status
- * @param managementUrl hatchet management-plane address (non-null only for hatchet)
- * @param channelPrefix channel prefix — the pub/sub channel prefix of redis-type slots (the exposed
- *     surface of the persisted {@code ka_slot.channel_prefix} column; non-null only for the
- *     direct-connection redis category, always null otherwise — redis-pinned/redis-ns channels are
- *     rewritten by the proxy and thus always null) — the read path by which consumers rebuild
- *     pub/sub connection parameters from the list after a kailash restart
  * @param expiresAt slot deadline
  * @param tenantId the tenant the slot belongs to (read-only; {@code null} = a ROOT platform-level
  *     acquire or a legacy row from before V014 — same policy as {@link Slot#tenantId}, multitenancy
@@ -59,15 +64,16 @@ import java.time.Instant;
  * @author kailash-sdk
  * @since 1.0
  */
+
+@SuppressWarnings("PMD.ExcessiveParameterList")
 public record SlotView(
     String slotId,
     String category,
     String resourceName,
-    String endpoint,
+    ResourceConnection connection,
+    Map<String, String> urls,
     SlotCredentials credentials,
     SlotStatus status,
-    String managementUrl,
-    String channelPrefix,
     Instant expiresAt,
     String tenantId,
     String site,
@@ -78,112 +84,47 @@ public record SlotView(
     String callerRun,
     Instant createdAt) {
 
-  /**
-   * Fourteen-argument convenience constructor (tenant trio defaulted: tenantId/site = null,
-   * provider = false) — a compatibility entry for existing call shapes; list assembly goes through
-   * the seventeen-argument canonical constructor with in-row truth values.
-   *
-   * @param slotId slot unique identifier
-   * @param category resource category
-   * @param resourceName infrastructure instance identifier
-   * @param endpoint access endpoint
-   * @param credentials connection credentials
-   * @param status current status
-   * @param managementUrl hatchet management-plane address (non-null only for hatchet)
-   * @param channelPrefix channel prefix (non-null only for redis-type)
-   * @param expiresAt slot deadline
-   * @param ownerUsername owner username (may be null)
-   * @param ownerNickName owner nickname (may be null)
-   * @param callerApp caller application (may be null)
-   * @param callerRun caller run identifier (may be null)
-   * @param createdAt creation time
-   */
+  @SuppressWarnings("PMD.NullAssignment")
+  public SlotView {
 
-  @SuppressWarnings("PMD.ExcessiveParameterList")
-  public SlotView(
-      String slotId,
-      String category,
-      String resourceName,
-      String endpoint,
-      SlotCredentials credentials,
-      SlotStatus status,
-      String managementUrl,
-      String channelPrefix,
-      Instant expiresAt,
-      String ownerUsername,
-      String ownerNickName,
-      String callerApp,
-      String callerRun,
-      Instant createdAt) {
-    this(
-        slotId,
-        category,
-        resourceName,
-        endpoint,
-        credentials,
-        status,
-        managementUrl,
-        channelPrefix,
-        expiresAt,
-        null,
-        null,
-        false,
-        ownerUsername,
-        ownerNickName,
-        callerApp,
-        callerRun,
-        createdAt);
+    urls = urls == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(urls));
   }
 
-  /**
-   * Thirteen-argument convenience constructor (channelPrefix = null + tenant trio defaulted) — a
-   * compatibility entry for existing call shapes; list assembly that needs to expose the channel
-   * prefix uses the fourteen-argument shape, production assembly the seventeen-argument canonical.
-   *
-   * @param slotId slot unique identifier
-   * @param category resource category
-   * @param resourceName infrastructure instance identifier
-   * @param endpoint access endpoint
-   * @param credentials connection credentials
-   * @param status current status
-   * @param managementUrl hatchet management-plane address (non-null only for hatchet)
-   * @param expiresAt slot deadline
-   * @param ownerUsername owner username (may be null)
-   * @param ownerNickName owner nickname (may be null)
-   * @param callerApp caller application (may be null)
-   * @param callerRun caller run identifier (may be null)
-   * @param createdAt creation time
-   */
+  @Override
+  public String toString() {
 
-  @SuppressWarnings("PMD.ExcessiveParameterList")
-  public SlotView(
-      String slotId,
-      String category,
-      String resourceName,
-      String endpoint,
-      SlotCredentials credentials,
-      SlotStatus status,
-      String managementUrl,
-      Instant expiresAt,
-      String ownerUsername,
-      String ownerNickName,
-      String callerApp,
-      String callerRun,
-      Instant createdAt) {
-    this(
-        slotId,
-        category,
-        resourceName,
-        endpoint,
-        credentials,
-        status,
-        managementUrl,
-        null,
-        expiresAt,
-        ownerUsername,
-        ownerNickName,
-        callerApp,
-        callerRun,
-        createdAt);
+    return "SlotView[slotId="
+        + slotId
+        + ", category="
+        + category
+        + ", resourceName="
+        + resourceName
+        + ", connection="
+        + connection
+        + ", urls="
+        + ConnectionUrls.maskAuthUrls(urls)
+        + ", credentials="
+        + credentials
+        + ", status="
+        + status
+        + ", expiresAt="
+        + expiresAt
+        + ", tenantId="
+        + tenantId
+        + ", site="
+        + site
+        + ", provider="
+        + provider
+        + ", ownerUsername="
+        + ownerUsername
+        + ", ownerNickName="
+        + ownerNickName
+        + ", callerApp="
+        + callerApp
+        + ", callerRun="
+        + callerRun
+        + ", createdAt="
+        + createdAt
+        + "]";
   }
 }

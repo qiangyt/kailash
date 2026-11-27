@@ -379,7 +379,7 @@ class PostgresSlotDriverTest {
 
     assertThatThrownBy(() -> driver.acquire(shell(slot, overlong)))
         .isInstanceOf(BadRequestException.class)
-        .hasMessageContaining("invalid identifier");
+        .hasMessageContaining("is invalid: PG unquoted identifiers must match");
 
     verify(jdbc, never()).execute( anyString());
 
@@ -430,13 +430,14 @@ class PostgresSlotDriverTest {
     assertThat(out.credentials().password()).isNotBlank();
     assertThat(out.credentials().token()).isNull();
 
-    assertThat(out.endpoint())
-        .isEqualTo(
-            "jdbc:postgresql://ut:5432/"
-                + DATABASE
-                + "?options=-c%20search_path%3D"
-                + schema
-                + "%2Cpublic");
+    assertThat(out.connection()).isInstanceOf(PgConnection.class);
+    PgConnection connection = (PgConnection) out.connection();
+    assertThat(connection.scheme()).isEqualTo("postgresql");
+    assertThat(connection.host()).isEqualTo("ut");
+    assertThat(connection.port()).isEqualTo(5432);
+    assertThat(connection.database()).isEqualTo(DATABASE);
+    assertThat(connection.searchPath()).isEqualTo(schema + ",public");
+    assertThat(connection.parameters()).isNull();
 
     verify(jdbc, never()).execute(startsWith("GRANT CREATE ON DATABASE"));
   }
@@ -651,8 +652,11 @@ class PostgresSlotDriverTest {
             "postgresql",
             "kg_" + DERIVED_HEX + "_it_x",
             null,
+            null,
             new SlotCredentials("ku_" + DERIVED_HEX, "slot-pass", null),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             INSTANCE);
@@ -709,8 +713,11 @@ class PostgresSlotDriverTest {
             "postgresql",
             out.resourceName(),
             null,
+            null,
             out.credentials(),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             INSTANCE);
@@ -764,8 +771,11 @@ class PostgresSlotDriverTest {
                 "postgresql",
                 out1.resourceName(),
                 null,
+                null,
                 out1.credentials(),
                 SlotStatus.PROVISIONED,
+                null,
+                null,
                 null,
                 null,
                 INSTANCE)));
@@ -783,8 +793,11 @@ class PostgresSlotDriverTest {
                 "postgresql",
                 out2.resourceName(),
                 null,
+                null,
                 out2.credentials(),
                 SlotStatus.PROVISIONED,
+                null,
+                null,
                 null,
                 null,
                 INSTANCE)));
@@ -811,8 +824,11 @@ class PostgresSlotDriverTest {
             "postgresql",
             out.resourceName(),
             null,
+            null,
             out.credentials(),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             INSTANCE);
@@ -888,8 +904,11 @@ class PostgresSlotDriverTest {
             "postgresql",
             schema,
             null,
+            null,
             persisted,
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             INSTANCE);
@@ -937,8 +956,11 @@ class PostgresSlotDriverTest {
             "postgresql",
             "a;b",
             null,
+            null,
             new SlotCredentials("u1", "p1", null),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             INSTANCE);
@@ -1151,8 +1173,11 @@ class PostgresSlotDriverTest {
             "postgresql",
             "kg_" + DERIVED_HEX + "_it_x",
             null,
+            null,
             new SlotCredentials("ku_" + DERIVED_HEX, "slot-pass", null),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             INSTANCE);
@@ -1190,8 +1215,11 @@ class PostgresSlotDriverTest {
             "postgresql",
             "kg_" + DERIVED_HEX + "_it_x",
             null,
+            null,
             new SlotCredentials("ku_" + DERIVED_HEX, "slot-pass", null),
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             INSTANCE);
@@ -1241,7 +1269,18 @@ class PostgresSlotDriverTest {
 
   private Slot newSlot(String id, String resourceName) {
     return new Slot(
-        id, "postgresql", resourceName, null, null, SlotStatus.PROVISIONED, null, null, INSTANCE);
+        id,
+        "postgresql",
+        resourceName,
+        null,
+        null,
+        null,
+        SlotStatus.PROVISIONED,
+        null,
+        null,
+        null,
+        null,
+        INSTANCE);
   }
 
   private static ShellRequest shell(Slot slot, PgSlotSpec spec) {
@@ -1271,7 +1310,7 @@ class PostgresSlotDriverTest {
         slot.slotId(),
         slot.resourceName(),
         slot.credentials(),
-        "jdbc:postgresql://ut:5432/kailash",
+        new PgConnection("postgresql", "ut", 5432, DATABASE, null, null),
         INSTANCE_HANDLE);
   }
 
@@ -1279,7 +1318,18 @@ class PostgresSlotDriverTest {
   void probeHealth_nullInstance_throwsInternalError() {
     Slot legacy =
         new Slot(
-            "s-legacy", "postgresql", "kg_x", null, null, SlotStatus.PROVISIONED, null, null, null);
+            "s-legacy",
+            "postgresql",
+            "kg_x",
+            null,
+            null,
+            null,
+            SlotStatus.PROVISIONED,
+            null,
+            null,
+            null,
+            null,
+            null);
     assertThatThrownBy(() -> driver.probeHealth(legacy))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");

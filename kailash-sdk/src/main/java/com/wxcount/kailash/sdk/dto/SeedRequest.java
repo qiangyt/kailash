@@ -34,7 +34,10 @@ package com.wxcount.kailash.sdk.dto;
  *     final name written back by the driver at acquire)
  * @param slotCredentials the slot's own credentials (written back at acquire, read by the engine
  *     from the slot row; the connection identity = the consumer permission domain itself)
- * @param endpoint instance address — <b>address only, no credentials</b> (a String field)
+ * @param connection the slot's structured connection (the {@link ResourceConnection} subclass the
+ *     driver wrote back at acquire, persisted in the slot row and re-read for provision/restore —
+ *     the former endpoint string's replacement; the driver reads its category-specific fields from
+ *     the concrete subclass instead of parsing a URL)
  * @param instance full handle of the bound instance (backfilled by the engine, with admin
  *     credentials — for the driver's trusted on-behalf installation to locate the instance only;
  *     null for instanceless categories)
@@ -45,5 +48,5 @@ public record SeedRequest(
     String slotId,
     String resourceName,
     SlotCredentials slotCredentials,
-    String endpoint,
+    ResourceConnection connection,
     InstanceHandle instance) {}

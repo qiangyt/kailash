@@ -4,6 +4,10 @@
  */
 package com.wxcount.kailash.engine.config;
 
+import com.fasterxml.jackson.annotation.JsonTypeName;
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
@@ -224,6 +228,8 @@ public class OpenApiConfig {
 
   private static final String SEED_SPEC_SCHEMA = SeedSpec.class.getSimpleName();
 
+  private static final String CONNECTION_SCHEMA = ResourceConnection.class.getSimpleName();
+
   private static final String SCHEMA_REF_PREFIX = "#/components/schemas/";
 
   @Bean
@@ -272,7 +278,33 @@ public class OpenApiConfig {
       if (!seedOneOf.isEmpty()) {
         applyPolymorphism(schemas.get(SEED_SPEC_SCHEMA), seedOneOf, seedMapping);
       }
+
+      List<SpecModule> connectionModules =
+          modules.stream()
+              .sorted(java.util.Comparator.comparing(m -> connectionTypeName(m.connectionType())))
+              .toList();
+
+      @SuppressWarnings("PMD.UseConcurrentHashMap")
+      Map<String, String> connectionMapping = new LinkedHashMap<>();
+      List<Schema> connectionOneOf = new java.util.ArrayList<>();
+      for (SpecModule module : connectionModules) {
+        String category = connectionTypeName(module.connectionType());
+        String ref = addSubtypeSchema(schemas, module.connectionType(), category);
+        connectionOneOf.add(refSchema(ref));
+        connectionMapping.put(category, ref);
+      }
+      applyPolymorphism(schemas.get(CONNECTION_SCHEMA), connectionOneOf, connectionMapping);
     };
+  }
+
+  private static String connectionTypeName(Class<? extends ResourceConnection> connectionType) {
+    JsonTypeName anno = connectionType.getAnnotation(JsonTypeName.class);
+    if (anno == null || anno.value().isBlank()) {
+      throw new InternalErrorException(
+          SystemErrorCode.ILLEGAL_STATE,
+          "SpecModule connection class is missing @JsonTypeName: " + connectionType.getName());
+    }
+    return anno.value();
   }
 
   private static String addSubtypeSchema(
@@ -311,6 +343,12 @@ public class OpenApiConfig {
     if (base == null) {
       return;
     }
+
+    base.setType(null);
+    base.setTypes(null);
+    base.setProperties(null);
+
+    base.setRequired(null);
     base.setOneOf(oneOf);
     Discriminator discriminator =
         base.getDiscriminator() != null ? base.getDiscriminator() : new Discriminator();

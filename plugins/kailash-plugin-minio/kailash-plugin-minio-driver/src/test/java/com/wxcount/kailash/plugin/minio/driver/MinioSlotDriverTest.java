@@ -13,6 +13,7 @@ import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.SystemException;
 import com.wxcount.kailash.plugin.minio.InMemorySnapshotStore;
+import com.wxcount.kailash.plugin.minio.MinioConnection;
 import com.wxcount.kailash.plugin.minio.MinioSeedPayload;
 import com.wxcount.kailash.plugin.minio.MinioSeedSpec;
 import com.wxcount.kailash.plugin.minio.MinioSlotSpec;
@@ -465,6 +466,12 @@ class MinioSlotDriverTest {
     verify(dataClient).makeBucket(bucketCaptor.capture());
     assertThat(bucketCaptor.getValue().bucket()).isEqualTo(out.resourceName());
     assertThat(out.resourceName()).matches("kg-[0-9a-f]{8}-main");
+
+    assertThat(out.connection()).isInstanceOf(MinioConnection.class);
+    MinioConnection connection = (MinioConnection) out.connection();
+    assertThat(connection.scheme()).isEqualTo("http");
+    assertThat(connection.host()).isEqualTo("ut");
+    assertThat(connection.port()).isEqualTo(9000);
   }
 
   @Test
@@ -844,8 +851,11 @@ class MinioSlotDriverTest {
             "minio",
             bucket,
             null,
+            null,
             cred,
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             INSTANCE);
@@ -868,7 +878,10 @@ class MinioSlotDriverTest {
             "kg-xxzz99ww-main",
             null,
             null,
+            null,
             SlotStatus.PROVISIONED,
+            null,
+            null,
             null,
             null,
             INSTANCE);
@@ -985,7 +998,7 @@ class MinioSlotDriverTest {
             slot.slotId(),
             slot.resourceName(),
             slot.credentials(),
-            "http://127.0.0.1:1",
+            new MinioConnection("http", "127.0.0.1", 1),
             INSTANCE_HANDLE);
     MinioSeedPayload payload =
         new MinioSeedPayload(List.of(new MinioSeedSpec.Entry("k1", "v1".getBytes(), null)));
@@ -1196,7 +1209,7 @@ class MinioSlotDriverTest {
             slot.slotId(),
             slot.resourceName(),
             slot.credentials(),
-            "http://127.0.0.1:1",
+            new MinioConnection("http", "127.0.0.1", 1),
             INSTANCE_HANDLE);
     assertThatThrownBy(() -> driver.restoreSameNamespace(unreachable, ref))
         .isInstanceOf(InternalErrorException.class)
@@ -1496,7 +1509,19 @@ class MinioSlotDriverTest {
   }
 
   private Slot newSlot(String id) {
-    return new Slot(id, "minio", null, null, null, SlotStatus.PROVISIONED, null, null, INSTANCE);
+    return new Slot(
+        id,
+        "minio",
+        null,
+        null,
+        null,
+        null,
+        SlotStatus.PROVISIONED,
+        null,
+        null,
+        null,
+        null,
+        INSTANCE);
   }
 
   private Slot slotWithInstance() {
@@ -1506,7 +1531,10 @@ class MinioSlotDriverTest {
         "kg-x",
         null,
         null,
+        null,
         SlotStatus.PROVISIONED,
+        null,
+        null,
         null,
         null,
         INSTANCE);
@@ -1519,10 +1547,13 @@ class MinioSlotDriverTest {
         base.slotId(),
         base.category(),
         out.resourceName(),
-        base.endpoint(),
+        out.connection(),
+        null,
         out.credentials(),
         base.status(),
-        base.managementUrl(),
+        null,
+        null,
+        null,
         null,
         base.instance());
   }
@@ -1532,10 +1563,13 @@ class MinioSlotDriverTest {
         base.slotId(),
         base.category(),
         resourceName,
-        base.endpoint(),
+        base.connection(),
+        null,
         base.credentials(),
         base.status(),
-        base.managementUrl(),
+        null,
+        null,
+        null,
         null,
         base.instance());
   }
@@ -1560,6 +1594,10 @@ class MinioSlotDriverTest {
 
   private static SeedRequest seedReq(Slot slot) {
     return new SeedRequest(
-        slot.slotId(), slot.resourceName(), slot.credentials(), "http://ut:9000", INSTANCE_HANDLE);
+        slot.slotId(),
+        slot.resourceName(),
+        slot.credentials(),
+        new MinioConnection("http", "ut", 9000),
+        INSTANCE_HANDLE);
   }
 }

@@ -90,10 +90,10 @@ agent 的 `/plugins` 挂载——同在一条 classpath 上，agent 的 driver �
 
 ## 参考实现 { #reference-implementations }
 
-- **`kailash-plugin-demo`**——最小模板：内存状态机、零容器、endpoint 自写。driver 经
-  `kailash.plugin.demo.instance-mode` 开关保留 instanceless 形态（缺省关），但 agent-only 拓扑下引擎对
-  一切 acquire 都做注册实例放置——部署形态开 instance-mode 并在 agent 的 `agent.yml` 里申报一个 demo 实例
-  （参考栈申报 `demo-1`；[Demo](../categories/demo.zh.md)）。
+- **`kailash-plugin-demo`**——最小模板：内存状态机、零容器、connection 自写（demo 无网络资源，
+  即基础字段全 null 的子类）。driver 经 `kailash.plugin.demo.instance-mode` 开关保留 instanceless 形态
+  （缺省关），但 agent-only 拓扑下引擎对一切 acquire 都做注册实例放置——部署形态开 instance-mode 并在
+  agent 的 `agent.yml` 里申报一个 demo 实例（参考栈申报 `demo-1`；[Demo](../categories/demo.zh.md)）。
 - **`kailash-plugin-pg` / `kailash-plugin-es`**——完整实例池范式：`InstanceHandle`
   为键的客户端缓存、凭证组、权限级隔离、`supportedVersions()` 与协议级健康探测
   （[PostgreSQL](../categories/postgresql.zh.md)、[Elasticsearch](../categories/elasticsearch.zh.md)）。

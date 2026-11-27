@@ -4,11 +4,14 @@
  */
 package com.wxcount.kailash.plugin.pg;
 
+import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
+import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
+import java.util.Map;
 
 /**
  * PG plugin DTO registration (ServiceLoader).
@@ -21,6 +24,17 @@ public class PgSpecModule implements SpecModule {
   @Override
   public Class<? extends SlotSpec> slotSpecType() {
     return PgSlotSpec.class;
+  }
+
+  @Override
+  public Class<? extends ResourceConnection> connectionType() {
+    return PgConnection.class;
+  }
+
+  @Override
+  public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+
+    return ((PgConnection) connection).deriveUrls(credentials);
   }
 
   @Override
@@ -60,8 +74,8 @@ public class PgSpecModule implements SpecModule {
   public String usage() {
     return """
         Acquire example: {"spec": {"category": "postgresql", "schemaSuffix": "mytest", "timeoutSeconds": 900, "callerApp": "my-suite", "callerRun": "run-1"}}
-        Returns: endpoint = the PG instance JDBC URL (jdbc:postgresql://<host>:<port>/<database>), resourceName = the schema name (kg_<8hex>_mytest), credentials.username/password = the dedicated account.
-        Usage: connect to the PG at endpoint with the returned credentials - the URL pins search_path to your schema (options=-c search_path=<schema>,public), so unqualified SQL lands in your schema by default; if you decompose the URL into host/port/db, qualify table names or set search_path yourself.
-        Notes: schemaSuffix is required; precreateResource omitted/true creates the schema (explicit false -> 400); pass createSchemaPrivilege: true to also get schema-create privilege (not granted by default); seed can carry create-table SQL, executed inside the schema on provision.""";
+        Returns: connection = structured fields (scheme/host/port/database, searchPath = your schema, parameters = the instance's own query params), urls = ready-made connection strings - plain keys (jdbc/libpq/sqlalchemyPsycopg2/sqlalchemyPsycopg) carry no credentials, the Auth keys (jdbcAuth/libpqAuth) carry them; resourceName = the schema name (kg_<8hex>_mytest), credentials.username/password = the dedicated account.
+        Usage: pick the urls key matching your client and pass credentials separately for the plain keys - every URL already pins search_path to your schema (options=-c search_path=<schema>,public), so unqualified SQL lands there; the SQLAlchemy keys are for psycopg2/psycopg only (the asyncpg dialect rejects URL options - use libpqAuth, or set search_path from connection.searchPath yourself), and jdbcAuth puts user/password in the query (pgjdbc ignores URL userinfo).
+        Notes: schemaSuffix is required; precreateResource omitted/true creates the schema (explicit false -> 400); pass createSchemaPrivilege: true to also get schema-create privilege (not granted by default); seed can carry create-table SQL, executed inside the schema on provision; restore_snapshot is a data-level rollback of the slot's own snapshot - tables created after the snapshot are kept, and a snapshotted table ALTERed afterwards fails the restore on column mismatch (release + re-acquire for a clean slate).""";
   }
 }

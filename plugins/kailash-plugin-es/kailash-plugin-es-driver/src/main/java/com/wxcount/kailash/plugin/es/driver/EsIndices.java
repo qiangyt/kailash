@@ -15,7 +15,6 @@ import com.wxcount.kailash.plugin.es.EsIndexSuffixValidator;
 import com.wxcount.kailash.plugin.es.EsTemplateDeclaration;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.SeedRequest;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.SlotNameDeriver;
 import java.util.ArrayList;
@@ -77,7 +76,7 @@ final class EsIndices {
     String body =
         indexConfig == null ? "{\"mappings\":{},\"settings\":{}}" : indexConfig.toString();
     EsRuntime.performRawRequest(
-        req.endpoint(), req.slotCredentials(), "PUT", "/" + indexName, body);
+        EsRuntime.slotBaseUrl(req), req.slotCredentials(), "PUT", "/" + indexName, body);
     log.info("[es-driver] ensureIndex materialized: index={}", indexName);
   }
 
@@ -86,7 +85,7 @@ final class EsIndices {
     String prefix = SlotNameDeriver.GROUP_PREFIX + groupHex + "-";
     List<TemplateInstall> installs = new ArrayList<>(templates.size());
     for (EsTemplateDeclaration template : templates) {
-      EsIndexSuffixValidator.validate(template.name());
+      EsIndexSuffixValidator.validate(template.name(), "templates[].name");
 
       boolean usedPlaceholder =
           template.body().contains(EsTemplateDeclaration.GROUP_PREFIX_PLACEHOLDER);
@@ -96,13 +95,13 @@ final class EsIndices {
         parsed = JSON_MAPPER.readTree(body);
       } catch (JacksonException e) {
         throw new BadRequestException(
-            KailashErrorCode.INVALID_ARGUMENT,
+            SlotErrorCode.SPEC_FIELD_INVALID,
             "template body must be valid JSON: name=" + template.name());
       }
       JsonNode patterns = parsed.path("index_patterns");
       if (!patterns.isArray() || patterns.isEmpty()) {
         throw new BadRequestException(
-            KailashErrorCode.INVALID_ARGUMENT,
+            SlotErrorCode.SPEC_FIELD_INVALID,
             "template body requires non-empty index_patterns: name=" + template.name());
       }
 
@@ -113,7 +112,7 @@ final class EsIndices {
       for (JsonNode pattern : patterns) {
         if (!pattern.asText().startsWith(prefix)) {
           throw new BadRequestException(
-              KailashErrorCode.INVALID_ARGUMENT,
+              SlotErrorCode.SPEC_FIELD_INVALID,
               "template index_patterns must stay within "
                   + prefix
                   + "* (got: "

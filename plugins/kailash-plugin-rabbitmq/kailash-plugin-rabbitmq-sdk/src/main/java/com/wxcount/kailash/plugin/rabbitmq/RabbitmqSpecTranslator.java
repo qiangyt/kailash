@@ -30,7 +30,7 @@ public final class RabbitmqSpecTranslator {
     String suffix =
         spec.vhostName() == null || spec.vhostName().isEmpty()
             ? null
-            : RabbitmqIdentifierValidator.validateSuffix(spec.vhostName());
+            : RabbitmqIdentifierValidator.validateSuffix(spec.vhostName(), "vhostName");
     return new ShellSpec(
         suffix, spec.precreateResource(), spec.requestedCredentials(), spec.version(), null, null);
   }

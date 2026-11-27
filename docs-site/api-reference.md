@@ -51,17 +51,34 @@ each a different `clientId`.
 | --- | --- | --- | --- |
 | `POST` | `/api/slots` | any user | Acquire a slot; body carries the spec (and optional `snapshotId`/`whenFull`/`clientId`). The caller becomes the slot's owner. |
 | `GET` | `/api/slots` | any user | Paged slot list, scoped to your own slots (ROOT sees all). Filters: `category`, `status`, `ownerUsername`, `callerApp`, `callerRun` (comma-separated, OR within a group), `q` (case-insensitive contains), `page` (0-based), `size` (default 20, max 100 — out of range is a 400), `sort` (default `createdAt,desc`, whitelisted fields). |
-| `DELETE` | `/api/slots/{slotId}?forceDrop=` | owner or ROOT | Release the slot. `forceDrop` defaults to `true`, which also deprovisions the underlying resource; `false` drops the row only — **except** on `redis-pinned`/`redis-ns`, where `false` is rejected with `400 SLOT-1024` (nothing changes; every valid release is a full one). |
+| `DELETE` | `/api/slots/{slotId}` | owner or ROOT | Release the slot — deprovisions the underlying resource and deletes the row. There is no row-only path: every release is a full one. |
 | `POST` | `/api/slots/{slotId}/provision` | owner or ROOT | Apply the seed from the request body, driving the slot to `PROVISIONED`. |
 | `POST` | `/api/slots/{slotId}/snapshot` | owner or ROOT | Snapshot the slot's data; returns the new snapshot object. Optional body: `autoDeleteOnRelease` (default `true` — the snapshot is deleted automatically when the slot is released, by either an explicit release or the slot-TTL sweeper; pass `false` to keep it as a long-lived template). |
 
-Every slot response (acquire response, single-slot reads and list rows) also
-carries three read-only placement fields: `tenantId` (the owning tenant;
-`null` for platform-level ROOT acquires and pre-existing rows), `site` (the
-site of the instance the slot landed on; `null` for provider-pool deliveries),
-and `provider` (`true` = the slot was served by the shared provider pool —
-you can tell when you are running on fallback capacity). The same fields
-appear on the embedded `instance` descriptor. See
+Every slot response (the acquire response and every list row) carries the
+connection payload alongside the usual bookkeeping:
+
+- `connection` — the structured connection facts, a polymorphic object keyed
+  by its own `category` discriminator field (one shape per category:
+  PostgreSQL adds `database`/`searchPath`, mysql `database`, rabbitmq
+  `vhost`/`managementUrl`, redis `db`/`channelPrefix`, hatchet
+  `managementUrl` with a scheme-less bare address, chrome `path`, ...).
+  Read fields from here when your client cannot use a ready-made URL — never
+  parse the URL strings.
+- `urls` — ready-made connection strings computed from `connection` +
+  `credentials` on every response (never persisted). Plain keys carry no
+  credentials; the same key with an `Auth` suffix carries them (e.g.
+  PostgreSQL `jdbc`/`jdbcAuth`, redis `redis`/`redisAuth`), in the shape the
+  client protocol expects (userinfo or query). Key sets are category-owned —
+  the per-key table lives on each [category page](categories/postgresql.md).
+- `credentials` — the slot's own account, never the instance admin.
+
+The same responses also carry three read-only placement fields: `tenantId`
+(the owning tenant; `null` for platform-level ROOT acquires and pre-existing
+rows), `site` (the site of the instance the slot landed on; `null` for
+provider-pool deliveries), and `provider` (`true` = the slot was served by
+the shared provider pool — you can tell when you are running on fallback
+capacity). The same fields appear on the embedded `instance` descriptor. See
 [Instances & Placement](concepts/instances-placement.md).
 
 The acquire-side spec fields that every category shares — `timeoutSeconds`
@@ -91,7 +108,7 @@ indistinguishable from one that does not exist (both get the identical 404 — a
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
 | `GET` | `/api/snapshots` | any user | Paged snapshot list, scoped to your own snapshots. Filters: `slotId` (exact), `q`, `page`/`size`/`sort` as above. |
-| `POST` | `/api/snapshots/{snapshotId}/restore` | owner or ROOT | Roll the snapshot's **source slot** back to the snapshot's data (slot-level checkpoint). The slot must still exist. To stamp a **new** slot from a snapshot, do not use this — acquire with `snapshotId` instead (see [Snapshots](concepts/snapshots.md)). Dispatched as two ordered instructions (admin step, then slot step), each with its own 1800s default budget — the nominal wait budgets of the two instructions total 3600s, in practice close to one step (see [Snapshots](concepts/snapshots.md#restore-timeout-budget)). |
+| `POST` | `/api/snapshots/{snapshotId}/restore` | owner or ROOT | Roll the snapshot's **source slot** back to the snapshot's data (slot-level checkpoint). Data-level rollback: post-snapshot tables/objects are kept; an ALTERed snapshotted table fails on column mismatch. The slot must still exist. To stamp a **new** slot from a snapshot, do not use this — acquire with `snapshotId` instead (see [Snapshots](concepts/snapshots.md)). Dispatched as two ordered instructions (admin step, then slot step), each with its own 1800s default budget — the nominal wait budgets of the two instructions total 3600s, in practice close to one step (see [Snapshots](concepts/snapshots.md#restore-timeout-budget)). |
 | `DELETE` | `/api/snapshots/{snapshotId}` | owner or ROOT | Delete the snapshot (payload included). |
 
 ## Categories
@@ -239,7 +256,7 @@ Treat `409 SLOT-1017` (transitional) as retry-later, and everything else in the
 
 | Code | HTTP | Meaning |
 | --- | --- | --- |
-| `SLOT-1001` | 404 | Slot does not exist (or is not yours — anti-enumeration). |
+| `SLOT-1001` | 404 | Slot does not exist (or is not yours — anti-enumeration); when the audit trail still holds the sweeper's RELEASE event, the message carries the reclaim — with the TTL-expiry attribution only when the slot was past its expiresAt at reclaim time (audit-anchored). |
 | `SLOT-1002` | 409 | Slot state does not satisfy the operation's precondition. Will **not** heal by itself (e.g. provisioning an already-`PROVISIONED` slot, disabling a category with active slots). |
 | `SLOT-1003` | 400 | Unknown category — the spec's `category` has no spec report on the classpath (typo, or the plugin's sdk jar is not mounted). |
 | `SLOT-1004` | 500 | Provision failed while the driver was setting up the resource. |
@@ -262,7 +279,6 @@ Treat `409 SLOT-1017` (transitional) as retry-later, and everything else in the
 | `SLOT-1021` | 409 | Snapshot placement has no candidate on the owning side — acquire-with-snapshot refuses rather than re-homing across owners. |
 | `SLOT-1022` | 409 | Placement conflict — the placement pipeline refuses (tenant sites exhausted with provider fallback disabled / credential-group pinned instance unavailable / provider-pool quota exhausted / provider snapshot with fallback disabled). The response `message` is the verbatim diagnostic sentence (instance name, tenant, quota numbers), not an i18n summary: consume it as `messageKey` + `message` together — the `messageKey` is stable for localization, the `message` names the concrete cause. |
 | `SLOT-1023` | 501 | The category does not support the logs probe (e.g. chrome — browser contexts carry no log semantics; the driver's design-unsupported answer, translated like SLOT-1020). |
-| `SLOT-1024` | 400 | This category does not support `forceDrop=false` release (redis-pinned / redis-ns): a row-only delete would leave data with no owning slot. Re-release with `forceDrop=true`; the failed attempt changes nothing. |
 
 **Auth (`AUTH-…`)**
 

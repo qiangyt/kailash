@@ -5,7 +5,7 @@
 package com.wxcount.kailash.plugin.es;
 
 import com.wxcount.common.exception.BadRequestException;
-import com.wxcount.kailash.sdk.error.KailashErrorCode;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.util.regex.Pattern;
 
 /**
@@ -48,30 +48,40 @@ public final class EsIndexSuffixValidator {
    * Validates the index suffix.
    *
    * @param suffix index suffix (relative to the group prefix {@code kg-<8hex>-})
+   * @param fieldName field name in the caller's context (feeds the first part of the three-part
+   *     message — the translation layer passes {@code indexSuffix}, the driver's defense-in-depth
+   *     passes {@code suffix}, template-name validation passes {@code templates[].name})
    * @return the original string (validation passed)
    * @throws BadRequestException invalid (null/empty/too long/illegal characters/leading hyphen or
    *     underscore)
    */
-  public static String validate(String suffix) {
+  public static String validate(String suffix, String fieldName) {
     if (suffix == null || suffix.isEmpty()) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT, "es index suffix must not be blank");
+          SlotErrorCode.SPEC_FIELD_INVALID, fieldName + " must not be blank");
     }
     if (suffix.length() > MAX_SUFFIX_LENGTH) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
-          "es index suffix too long: "
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          fieldName
+              + " '"
+              + suffix
+              + "' is invalid: es index suffix too long ("
               + suffix.length()
               + " > "
               + MAX_SUFFIX_LENGTH
-              + " (kg-<8hex>- prefix takes 12 chars, ES index name limit 255)");
+              + "; kg-<8hex>- prefix takes 12 chars, ES index name limit 255);"
+              + " shorten the suffix");
     }
     if (!SUFFIX_PATTERN.matcher(suffix).matches()) {
       throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
-          "es index suffix invalid: "
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          fieldName
+              + " '"
               + suffix
-              + " (only lowercase letters/digits/hyphens/underscores allowed, and must not start with hyphen/underscore)");
+              + "' is invalid: es index suffix must match ^[a-z0-9][a-z0-9_-]{0,242}$"
+              + " (lowercase letters/digits/hyphens/underscores, must not start with"
+              + " hyphen/underscore); use lowercase/digits/_/-");
     }
     return suffix;
   }
