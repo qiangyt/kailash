@@ -57,10 +57,11 @@ final class EsIndices {
   boolean indexExistsByCandidate(
       InstanceHandle instance, ElasticsearchClient client, String candidateFullName) {
     try {
-      return runtime
-          .executorFor(instance)
-          .submit(() -> client.indices().exists(e -> e.index(candidateFullName)).value())
-          .get();
+      return runtime.submitFor(
+          instance,
+          SlotErrorCode.PROVISION_FAILED,
+          EsRuntime.AWAIT_LIGHT_SECONDS,
+          () -> client.indices().exists(e -> e.index(candidateFullName)).value());
     } catch (Exception e) {
       log.error("[es-driver] indexExistsByCandidate failed, candidate={}", candidateFullName, e);
       throw new InternalErrorException(SlotErrorCode.PROVISION_FAILED, e);

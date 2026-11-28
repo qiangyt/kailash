@@ -316,19 +316,19 @@ public class ElasticsearchSlotDriver implements SlotDriver {
       String role,
       String groupHex) {
     try {
-      runtime
-          .executorFor(instance)
-          .submit(
-              () -> {
+      runtime.submitFor(
+          instance,
+          SlotErrorCode.PROVISION_FAILED,
+          EsRuntime.AWAIT_LIGHT_SECONDS,
+          () -> {
 
-                if (membership.newGroup()) {
-                  security.putRole(
-                      instance, role, Set.of(SlotNameDeriver.GROUP_PREFIX + groupHex + "-*"));
-                  security.putUser(instance, membership.username(), membership.password(), role);
-                }
-                return null;
-              })
-          .get();
+            if (membership.newGroup()) {
+              security.putRole(
+                  instance, role, Set.of(SlotNameDeriver.GROUP_PREFIX + groupHex + "-*"));
+              security.putUser(instance, membership.username(), membership.password(), role);
+            }
+            return null;
+          });
     } catch (Exception e) {
       rollbackAcquire(instance, client, groups, index, membership, role, e);
       throw new InternalErrorException(SlotErrorCode.PROVISION_FAILED, e);
@@ -368,50 +368,49 @@ public class ElasticsearchSlotDriver implements SlotDriver {
 
     ElasticsearchClient client = EsRuntime.slotClientFor(req);
     try {
-      runtime
-          .executorFor(req.instance())
-          .submit(
-              () -> {
+      runtime.submitFor(
+          req.instance(),
+          SlotErrorCode.PROVISION_FAILED,
+          EsRuntime.AWAIT_LONG_IO_SECONDS,
+          () -> {
 
-                for (EsIndices.TemplateInstall install : templateInstalls) {
-                  int code =
-                      EsRuntime.performRawRequest(
-                          req.instance(),
-                          "PUT",
-                          "/_index_template/" + install.finalName(),
-                          install.body());
-                  if (code >= 300) {
-                    throw new InternalErrorException(
-                        SlotErrorCode.PROVISION_FAILED,
-                        "install template failed: HTTP "
-                            + code
-                            + " template="
-                            + install.finalName());
-                  }
-                  log.info(
-                      "[es-driver] template installed (admin): template={}", install.finalName());
-                }
+            for (EsIndices.TemplateInstall install : templateInstalls) {
+              int code =
+                  EsRuntime.performRawRequest(
+                      req.instance(),
+                      "PUT",
+                      "/_index_template/" + install.finalName(),
+                      install.body());
+              if (code >= 300) {
+                throw new InternalErrorException(
+                    SlotErrorCode.PROVISION_FAILED,
+                    "install template failed: HTTP " + code + " template=" + install.finalName());
+              }
+              log.info("[es-driver] template installed (admin): template={}", install.finalName());
+            }
 
-                EsIndices.ensureIndex(indexName, indexConfig, client, req);
-                if (docs.isEmpty()) {
-                  return null;
-                }
-                List<BulkOperation> operations = new ArrayList<>(docs.size());
-                for (Map<String, Object> doc : docs) {
-                  operations.add(
-                      BulkOperation.of(
-                          o -> o.index(IndexOperation.of(i -> i.index(indexName).document(doc)))));
-                }
-                BulkResponse response = client.bulk(BulkRequest.of(b -> b.operations(operations)));
-                if (response.errors()) {
-                  throw new InternalErrorException(
-                      SlotErrorCode.PROVISION_FAILED,
-                      "bulk provision failed: " + response.items().size() + " items");
-                }
-                client.indices().refresh(r -> r.index(indexName));
-                return null;
-              })
-          .get();
+            EsIndices.ensureIndex(indexName, indexConfig, client, req);
+            if (docs.isEmpty()) {
+              return null;
+            }
+
+            ElasticsearchClient bulkClient =
+                EsRuntime.slotClientFor(req, EsRuntime.LONG_IO_TIMEOUT_CONFIG);
+            List<BulkOperation> operations = new ArrayList<>(docs.size());
+            for (Map<String, Object> doc : docs) {
+              operations.add(
+                  BulkOperation.of(
+                      o -> o.index(IndexOperation.of(i -> i.index(indexName).document(doc)))));
+            }
+            BulkResponse response = bulkClient.bulk(BulkRequest.of(b -> b.operations(operations)));
+            if (response.errors()) {
+              throw new InternalErrorException(
+                  SlotErrorCode.PROVISION_FAILED,
+                  "bulk provision failed: " + response.items().size() + " items");
+            }
+            client.indices().refresh(r -> r.index(indexName));
+            return null;
+          });
       log.info(
           "[es-driver] provision slotId={}, index={}, seedDocs={}, templates={}, identity=slot",
           req.slotId(),
@@ -435,14 +434,14 @@ public class ElasticsearchSlotDriver implements SlotDriver {
     ElasticsearchClient client = runtime.clientFor(instance);
     CredentialGroupRegistry groups = groupState.groupsFor(instance);
     try {
-      runtime
-          .executorFor(instance)
-          .submit(
-              () -> {
-                EsIndices.deleteIndexIfExists(client, req.slotId(), index);
-                return null;
-              })
-          .get();
+      runtime.submitFor(
+          instance,
+          SlotErrorCode.DEPROVISION_FAILED,
+          EsRuntime.AWAIT_LIGHT_SECONDS,
+          () -> {
+            EsIndices.deleteIndexIfExists(client, req.slotId(), index);
+            return null;
+          });
     } catch (Exception e) {
       log.error("[es-driver] deprovision failed, slotId={}, index={}", req.slotId(), index, e);
       throw new InternalErrorException(SlotErrorCode.DEPROVISION_FAILED, e);
@@ -460,17 +459,17 @@ public class ElasticsearchSlotDriver implements SlotDriver {
                     "[es-driver] deprovision group-row-missing recovery: group {} not in store (e.g. meta DB rebuilt while broker user/role remains), idempotent DELETE user/role",
                     username);
                 try {
-                  runtime
-                      .executorFor(instance)
-                      .submit(
-                          () -> {
-                            security.deleteSecurityQuietly(instance, "user", username);
-                            security.deleteSecurityQuietly(instance, "role", role);
-                            EsIndices.deleteGroupNamespaceIndices(client, req.slotId(), index);
-                            EsIndices.deleteGroupNamespaceTemplates(client, req.slotId(), index);
-                            return null;
-                          })
-                      .get();
+                  runtime.submitFor(
+                      instance,
+                      SlotErrorCode.DEPROVISION_FAILED,
+                      EsRuntime.AWAIT_LIGHT_SECONDS,
+                      () -> {
+                        security.deleteSecurityQuietly(instance, "user", username);
+                        security.deleteSecurityQuietly(instance, "role", role);
+                        EsIndices.deleteGroupNamespaceIndices(client, req.slotId(), index);
+                        EsIndices.deleteGroupNamespaceTemplates(client, req.slotId(), index);
+                        return null;
+                      });
                 } catch (Exception e) {
                   log.error(
                       "[es-driver] deprovision group-row-missing recovery group cleanup failed (orphan user/role/index may remain, manual cleanup needed): user={}, role={}",
@@ -491,17 +490,17 @@ public class ElasticsearchSlotDriver implements SlotDriver {
 
               if (groupEmpty) {
                 try {
-                  runtime
-                      .executorFor(instance)
-                      .submit(
-                          () -> {
-                            security.deleteSecurityQuietly(instance, "user", username);
-                            security.deleteSecurityQuietly(instance, "role", role);
-                            EsIndices.deleteGroupNamespaceIndices(client, req.slotId(), index);
-                            EsIndices.deleteGroupNamespaceTemplates(client, req.slotId(), index);
-                            return null;
-                          })
-                      .get();
+                  runtime.submitFor(
+                      instance,
+                      SlotErrorCode.DEPROVISION_FAILED,
+                      EsRuntime.AWAIT_LIGHT_SECONDS,
+                      () -> {
+                        security.deleteSecurityQuietly(instance, "user", username);
+                        security.deleteSecurityQuietly(instance, "role", role);
+                        EsIndices.deleteGroupNamespaceIndices(client, req.slotId(), index);
+                        EsIndices.deleteGroupNamespaceTemplates(client, req.slotId(), index);
+                        return null;
+                      });
                   groupState.removeGroupHex(instance.name(), username);
                 } catch (Exception e) {
                   log.error(
@@ -557,20 +556,29 @@ public class ElasticsearchSlotDriver implements SlotDriver {
 
   @Override
   public ProbeResult.HealthProbe probeHealth(Slot slot) {
+
+    Future<ProbeResult.HealthProbe> future = null;
     try {
       InstanceHandle instance = requireInstance(slot);
       ElasticsearchClient client = runtime.clientFor(instance);
-      return runtime
-          .executorFor(instance)
-          .submit(
-              () -> {
-                HealthResponse resp = client.cluster().health();
-                HealthStatus status = resp.status();
-                String healthStr = status.jsonValue();
-                return new ProbeResult.HealthProbe(
-                    slot.slotId(), slot.status(), healthStr, Instant.now());
-              })
-          .get();
+      future =
+          runtime
+              .executorFor(instance)
+              .submit(
+                  () -> {
+                    HealthResponse resp = client.cluster().health();
+                    HealthStatus status = resp.status();
+                    String healthStr = status.jsonValue();
+                    return new ProbeResult.HealthProbe(
+                        slot.slotId(), slot.status(), healthStr, Instant.now());
+                  });
+      return future.get(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    } catch (TimeoutException e) {
+      if (future != null) {
+        future.cancel(true);
+      }
+      log.warn("[es-driver] probeHealth timed out, slotId={}", slot.slotId());
+      return new ProbeResult.HealthProbe(slot.slotId(), slot.status(), "red", Instant.now());
     } catch (BadRequestException | InternalErrorException e) {
 
       throw e;
@@ -588,17 +596,26 @@ public class ElasticsearchSlotDriver implements SlotDriver {
 
   @Override
   public ProbeResult.StatsProbe probeStats(Slot slot) {
+
+    Future<ProbeResult.StatsProbe> future = null;
     try {
       InstanceHandle instance = requireInstance(slot);
       ElasticsearchClient client = runtime.clientFor(instance);
-      return runtime
-          .executorFor(instance)
-          .submit(
-              () -> {
-                long count = client.count(c -> c.index(slot.resourceName())).count();
-                return new ProbeResult.StatsProbe(slot.slotId(), count, "0b", Map.of());
-              })
-          .get();
+      future =
+          runtime
+              .executorFor(instance)
+              .submit(
+                  () -> {
+                    long count = client.count(c -> c.index(slot.resourceName())).count();
+                    return new ProbeResult.StatsProbe(slot.slotId(), count, "0b", Map.of());
+                  });
+      return future.get(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    } catch (TimeoutException e) {
+      if (future != null) {
+        future.cancel(true);
+      }
+      log.warn("[es-driver] probeStats timed out, slotId={}", slot.slotId());
+      return new ProbeResult.StatsProbe(slot.slotId(), -1, "unknown", Map.of());
     } catch (BadRequestException | InternalErrorException e) {
 
       throw e;
@@ -616,18 +633,16 @@ public class ElasticsearchSlotDriver implements SlotDriver {
     }
 
     try {
-      return runtime
-          .executorFor(instance)
-          .submit(
-              () ->
-                  client
-                      .indices()
-                      .exists(
-                          e ->
-                              e.index(SlotNameDeriver.GROUP_PREFIX + hex + "-*")
-                                  .allowNoIndices(false))
-                      .value())
-          .get();
+      return runtime.submitFor(
+          instance,
+          SlotErrorCode.PROVISION_FAILED,
+          EsRuntime.AWAIT_LIGHT_SECONDS,
+          () ->
+              client
+                  .indices()
+                  .exists(
+                      e -> e.index(SlotNameDeriver.GROUP_PREFIX + hex + "-*").allowNoIndices(false))
+                  .value());
     } catch (Exception e) {
       log.error("[es-driver] groupHexInUse index-prefix probe failed, hex={}", hex, e);
       throw new InternalErrorException(SlotErrorCode.PROVISION_FAILED, e);
@@ -650,14 +665,14 @@ public class ElasticsearchSlotDriver implements SlotDriver {
         membership.newGroup(),
         cause);
     try {
-      runtime
-          .executorFor(instance)
-          .submit(
-              () -> {
-                EsIndices.deleteIndexIfExists(client, slotIdPlaceholder(), index);
-                return null;
-              })
-          .get();
+      runtime.submitFor(
+          instance,
+          SlotErrorCode.PROVISION_FAILED,
+          EsRuntime.AWAIT_LIGHT_SECONDS,
+          () -> {
+            EsIndices.deleteIndexIfExists(client, slotIdPlaceholder(), index);
+            return null;
+          });
     } catch (Exception cleanupFailure) {
       log.error(
           "[es-driver] acquire rollback delete index failed (orphan index may remain, manual cleanup needed): index={}",
@@ -667,14 +682,14 @@ public class ElasticsearchSlotDriver implements SlotDriver {
     if (membership.newGroup()) {
 
       try {
-        runtime
-            .executorFor(instance)
-            .submit(
-                () -> {
-                  security.deleteSecurityQuietly(instance, "user", membership.username());
-                  return null;
-                })
-            .get();
+        runtime.submitFor(
+            instance,
+            SlotErrorCode.PROVISION_FAILED,
+            EsRuntime.AWAIT_LIGHT_SECONDS,
+            () -> {
+              security.deleteSecurityQuietly(instance, "user", membership.username());
+              return null;
+            });
       } catch (Exception cleanupFailure) {
         log.error(
             "[es-driver] acquire rollback delete user failed (orphan user may remain, manual cleanup needed): user={}",
@@ -682,14 +697,14 @@ public class ElasticsearchSlotDriver implements SlotDriver {
             cleanupFailure);
       }
       try {
-        runtime
-            .executorFor(instance)
-            .submit(
-                () -> {
-                  security.deleteSecurityQuietly(instance, "role", role);
-                  return null;
-                })
-            .get();
+        runtime.submitFor(
+            instance,
+            SlotErrorCode.PROVISION_FAILED,
+            EsRuntime.AWAIT_LIGHT_SECONDS,
+            () -> {
+              security.deleteSecurityQuietly(instance, "role", role);
+              return null;
+            });
       } catch (Exception cleanupFailure) {
         log.error(
             "[es-driver] acquire rollback delete role failed (orphan role may remain, manual cleanup needed): role={}",

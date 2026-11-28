@@ -125,15 +125,15 @@ final class EsSecurity {
 
   boolean userExists(InstanceHandle instance, String user) {
     try {
-      return runtime
-          .executorFor(instance)
-          .submit(
-              () -> {
-                int code =
-                    EsRuntime.performRawRequest(instance, "GET", "/_security/user/" + user, null);
-                return code == 200;
-              })
-          .get();
+      return runtime.submitFor(
+          instance,
+          SlotErrorCode.PROVISION_FAILED,
+          EsRuntime.AWAIT_LIGHT_SECONDS,
+          () -> {
+            int code =
+                EsRuntime.performRawRequest(instance, "GET", "/_security/user/" + user, null);
+            return code == 200;
+          });
     } catch (Exception e) {
       log.error("[es-driver] userExists failed, user={}", user, e);
       throw new InternalErrorException(SlotErrorCode.PROVISION_FAILED, e);

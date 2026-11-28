@@ -26,7 +26,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ExecutionException;
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -66,8 +65,13 @@ final class EsSnapshotOps {
 
     JsonNode capturedIndexConfig = captureIndexConfigRaw(req, indexName);
     try {
+
       List<EsSnapshotDoc> docs =
-          runtime.executorFor(instance).submit(() -> snapshotDocsByPit(client, indexName)).get();
+          runtime.submitFor(
+              instance,
+              SlotErrorCode.SNAPSHOT_FAILED,
+              EsRuntime.AWAIT_LONG_IO_SECONDS,
+              () -> snapshotDocsByPit(client, runtime.longIoClientFor(instance), indexName));
       snapshotStore.save(
           snapshotRef,
           EsSnapshotCodec.encode(new EsSnapshotBundle(req.slotId(), capturedIndexConfig, docs)));
@@ -78,19 +82,10 @@ final class EsSnapshotOps {
           snapshotRef,
           docs.size());
       return snapshotRef;
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      log.error(
-          "[es-driver] snapshot interrupted, slotId={}, index={}", req.slotId(), indexName, e);
-      throw new InternalErrorException(SlotErrorCode.SNAPSHOT_FAILED, e);
-    } catch (ExecutionException e) {
-      log.error("[es-driver] snapshot failed, slotId={}, index={}", req.slotId(), indexName, e);
+    } catch (InternalErrorException iee) {
 
-      if (e.getCause() instanceof InternalErrorException iee) {
-        throw iee;
-      }
-      throw new InternalErrorException(
-          SlotErrorCode.SNAPSHOT_FAILED, e.getCause() != null ? e.getCause() : e);
+      log.error("[es-driver] snapshot failed, slotId={}, index={}", req.slotId(), indexName, iee);
+      throw iee;
     } catch (RuntimeException e) {
 
       log.error("[es-driver] snapshot failed, slotId={}, index={}", req.slotId(), indexName, e);
@@ -98,7 +93,8 @@ final class EsSnapshotOps {
     }
   }
 
-  private List<EsSnapshotDoc> snapshotDocsByPit(ElasticsearchClient client, String indexName)
+  private List<EsSnapshotDoc> snapshotDocsByPit(
+      ElasticsearchClient client, ElasticsearchClient searchClient, String indexName)
       throws java.io.IOException {
     String pitId;
     try {
@@ -121,7 +117,7 @@ final class EsSnapshotOps {
 
         final List<FieldValue> after = searchAfter;
         SearchResponse<Map> resp =
-            client.search(
+            searchClient.search(
                 s -> {
 
                   s.pit(p -> p.id(pitId).keepAlive(t -> t.time(PIT_KEEP_ALIVE)))
@@ -218,52 +214,61 @@ final class EsSnapshotOps {
     List<EsSnapshotDoc> docs = bundle.docs();
 
     JsonNode indexConfig = stripAliases(bundle.indexConfig());
+
     ElasticsearchClient client = EsRuntime.slotClientFor(req);
     try {
-      runtime
-          .executorFor(req.instance())
-          .submit(
-              () -> {
 
-                EsIndices.deleteIndexIfExists(client, req.slotId(), indexName);
+      runtime.submitFor(
+          req.instance(),
+          SlotErrorCode.RESTORE_FAILED,
+          EsRuntime.AWAIT_LONG_IO_SECONDS,
+          () -> {
 
-                String body =
-                    indexConfig == null
-                        ? "{\"mappings\":{},\"settings\":{}}"
-                        : indexConfig.toString();
-                EsRuntime.performRawRequest(req, "PUT", "/" + indexName, body);
+            EsIndices.deleteIndexIfExists(client, req.slotId(), indexName);
 
-                if (!docs.isEmpty()) {
-                  List<BulkOperation> operations = new ArrayList<>(docs.size());
-                  for (EsSnapshotDoc doc : docs) {
-                    operations.add(
-                        BulkOperation.of(
-                            o ->
-                                o.index(
-                                    IndexOperation.of(
-                                        i ->
-                                            i.index(indexName)
-                                                .id(doc.id())
-                                                .document(doc.source())))));
-                  }
-                  BulkResponse response =
-                      client.bulk(BulkRequest.of(b -> b.operations(operations)));
-                  if (response.errors()) {
-                    throw new InternalErrorException(
-                        SlotErrorCode.RESTORE_FAILED,
-                        "bulk restore failed: " + response.items().size() + " items");
-                  }
-                  client.indices().refresh(r -> r.index(indexName));
-                }
-                return null;
-              })
-          .get();
+            String body =
+                indexConfig == null ? "{\"mappings\":{},\"settings\":{}}" : indexConfig.toString();
+            EsRuntime.performRawRequest(req, "PUT", "/" + indexName, body);
+
+            if (!docs.isEmpty()) {
+
+              ElasticsearchClient bulkClient =
+                  EsRuntime.slotClientFor(req, EsRuntime.LONG_IO_TIMEOUT_CONFIG);
+              List<BulkOperation> operations = new ArrayList<>(docs.size());
+              for (EsSnapshotDoc doc : docs) {
+                operations.add(
+                    BulkOperation.of(
+                        o ->
+                            o.index(
+                                IndexOperation.of(
+                                    i -> i.index(indexName).id(doc.id()).document(doc.source())))));
+              }
+              BulkResponse response =
+                  bulkClient.bulk(BulkRequest.of(b -> b.operations(operations)));
+              if (response.errors()) {
+                throw new InternalErrorException(
+                    SlotErrorCode.RESTORE_FAILED,
+                    "bulk restore failed: " + response.items().size() + " items");
+              }
+              client.indices().refresh(r -> r.index(indexName));
+            }
+            return null;
+          });
       log.info(
           "[es-driver] restore slotId={}, index={}, ref={}, docs={}",
           req.slotId(),
           indexName,
           snapshotRef,
           docs.size());
+    } catch (InternalErrorException iee) {
+
+      log.error(
+          "[es-driver] restore failed, slotId={}, index={}, ref={}",
+          req.slotId(),
+          indexName,
+          snapshotRef,
+          iee);
+      throw iee;
     } catch (Exception e) {
       log.error(
           "[es-driver] restore failed, slotId={}, index={}, ref={}",

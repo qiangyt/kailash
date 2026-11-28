@@ -16,6 +16,7 @@ import co.elastic.clients.elasticsearch.core.search.Hit;
 import co.elastic.clients.elasticsearch.core.search.HitsMetadata;
 import co.elastic.clients.elasticsearch.indices.ElasticsearchIndicesClient;
 import com.sun.net.httpserver.HttpServer;
+import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.plugin.es.driver.ElasticsearchSlotDriver;
@@ -30,6 +31,7 @@ import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.error.KailashErrorCode;
+import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import java.net.InetSocketAddress;
@@ -38,8 +40,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,8 +52,12 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ElasticsearchSlotDriverProbeRestoreTest {
@@ -110,8 +119,16 @@ class ElasticsearchSlotDriverProbeRestoreTest {
     doAnswer(
             invocation -> {
               Callable<?> callable = invocation.getArgument(0);
-              Object result = callable.call();
-              when(mockFuture.get()).thenReturn(result);
+              try {
+                Object result = callable.call();
+
+                doReturn(result).when(mockFuture).get();
+                doReturn(result).when(mockFuture).get(anyLong(), any(TimeUnit.class));
+              } catch (Exception e) {
+                ExecutionException wrapped = new ExecutionException(e);
+                doThrow(wrapped).when(mockFuture).get();
+                doThrow(wrapped).when(mockFuture).get(anyLong(), any(TimeUnit.class));
+              }
               return mockFuture;
             })
         .when(esExecutor)
@@ -318,6 +335,66 @@ class ElasticsearchSlotDriverProbeRestoreTest {
 
     assertThatThrownBy(() -> driver.restoreSameNamespace(seedReq(slot), ref))
         .isInstanceOf(InternalErrorException.class);
+  }
+
+  @Test
+  void restore_taskThrowsBadRequest_wrapsRestoreFailed() throws Exception {
+    Slot slot = newSlotWithCredentials("ku_" + DERIVED_HEX, "kg-" + DERIVED_HEX + "-it_x");
+
+    @SuppressWarnings("unchecked")
+    SearchResponse<Map> searchResp = mock(SearchResponse.class);
+    @SuppressWarnings("unchecked")
+    HitsMetadata<Map> hits = mock(HitsMetadata.class);
+    @SuppressWarnings("unchecked")
+    Hit<Map> hit = mock(Hit.class);
+    when(hit.id()).thenReturn("doc1");
+    when(hit.source()).thenReturn(Map.of("k", "v"));
+    when(hits.hits()).thenReturn(List.of(hit));
+    when(searchResp.hits()).thenReturn(hits);
+    when(esClient.search(any(java.util.function.Function.class), any(Class.class)))
+        .thenReturn(searchResp);
+    String ref = driver.snapshot(shell(slot));
+
+    @SuppressWarnings("unchecked")
+    Future<Object> failed = mock(Future.class);
+    when(failed.get(anyLong(), any(TimeUnit.class)))
+        .thenThrow(
+            new ExecutionException(
+                new BadRequestException(SystemErrorCode.INVALID_ARGUMENT, "ut-bad")));
+    doReturn(failed).when(esExecutor).submit(any(Callable.class));
+
+    assertThatThrownBy(() -> driver.restoreSameNamespace(seedReq(slot), ref))
+        .isInstanceOf(InternalErrorException.class)
+        .extracting(e -> ((InternalErrorException) e).getErrorCode())
+        .isEqualTo(SlotErrorCode.RESTORE_FAILED);
+  }
+
+  @Test
+  void probeHealth_futureTimeout_returnsRedAndCancels() throws Exception {
+    Slot slot = newSlot(SLOT_ID, "kg-" + DERIVED_HEX + "-it_x");
+    @SuppressWarnings("unchecked")
+    Future<Object> hanging = mock(Future.class);
+    when(hanging.get(anyLong(), any(TimeUnit.class))).thenThrow(new TimeoutException());
+    doReturn(hanging).when(esExecutor).submit(any(Callable.class));
+
+    ProbeResult.HealthProbe probe = driver.probeHealth(slot);
+
+    assertThat(probe.healthDetail()).isEqualTo("red");
+    verify(hanging).cancel(true);
+  }
+
+  @Test
+  void probeStats_futureTimeout_returnsUnknownAndCancels() throws Exception {
+    Slot slot = newSlot(SLOT_ID, "kg-" + DERIVED_HEX + "-it_x");
+    @SuppressWarnings("unchecked")
+    Future<Object> hanging = mock(Future.class);
+    when(hanging.get(anyLong(), any(TimeUnit.class))).thenThrow(new TimeoutException());
+    doReturn(hanging).when(esExecutor).submit(any(Callable.class));
+
+    ProbeResult.StatsProbe probe = driver.probeStats(slot);
+
+    assertThat(probe.docCount()).isEqualTo(-1L);
+    verify(hanging).cancel(true);
   }
 
   @Test

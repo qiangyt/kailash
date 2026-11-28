@@ -21,7 +21,9 @@ import co.elastic.clients.elasticsearch.core.search.HitsMetadata;
 import co.elastic.clients.elasticsearch.indices.DeleteIndexRequest;
 import co.elastic.clients.elasticsearch.indices.ElasticsearchIndicesClient;
 import co.elastic.clients.elasticsearch.indices.ExistsRequest;
+import co.elastic.clients.elasticsearch.indices.GetIndexRequest;
 import co.elastic.clients.elasticsearch.indices.GetIndexResponse;
+import co.elastic.clients.elasticsearch.indices.GetIndexTemplateRequest;
 import co.elastic.clients.elasticsearch.indices.RefreshRequest;
 import co.elastic.clients.transport.endpoints.BooleanResponse;
 import com.sun.net.httpserver.HttpServer;
@@ -50,8 +52,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -65,7 +69,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -133,13 +140,19 @@ class ElasticsearchSlotDriverGuardTest {
             });
 
     when(indicesClient.get(any(Function.class)))
-        .thenAnswer(inv -> GetIndexResponse.of(b -> b.indices(Map.of())));
+        .thenAnswer(
+            inv -> {
+              runCapturedFunction(inv, new GetIndexRequest.Builder());
+              return GetIndexResponse.of(b -> b.indices(Map.of()));
+            });
 
     when(indicesClient.getIndexTemplate(any(Function.class)))
         .thenAnswer(
-            inv ->
-                co.elastic.clients.elasticsearch.indices.GetIndexTemplateResponse.of(
-                    b -> b.indexTemplates(List.of())));
+            inv -> {
+              runCapturedFunction(inv, new GetIndexTemplateRequest.Builder());
+              return co.elastic.clients.elasticsearch.indices.GetIndexTemplateResponse.of(
+                  b -> b.indexTemplates(List.of()));
+            });
     CountResponse countResponse = mock(CountResponse.class);
     when(countResponse.count()).thenReturn(42L);
     when(esClient.count(any(Function.class)))
@@ -174,8 +187,16 @@ class ElasticsearchSlotDriverGuardTest {
     doAnswer(
             invocation -> {
               Callable<?> callable = invocation.getArgument(0);
-              Object result = callable.call();
-              when(mockFuture.get()).thenReturn(result);
+              try {
+                Object result = callable.call();
+
+                doReturn(result).when(mockFuture).get();
+                doReturn(result).when(mockFuture).get(anyLong(), any(TimeUnit.class));
+              } catch (Exception e) {
+                ExecutionException wrapped = new ExecutionException(e);
+                doThrow(wrapped).when(mockFuture).get();
+                doThrow(wrapped).when(mockFuture).get(anyLong(), any(TimeUnit.class));
+              }
               return mockFuture;
             })
         .when(esExecutor)
@@ -563,6 +584,30 @@ class ElasticsearchSlotDriverGuardTest {
         .isInstanceOf(InternalErrorException.class)
         .hasStackTraceContaining("put role failed");
 
+    assertThat(requests.stream().filter(r -> r.startsWith("DELETE /_security/")).count())
+        .isEqualTo(2);
+  }
+
+  @Test
+  void acquire_rollbackAllCleanupLegsFail_stillThrowsOriginal() throws Exception {
+    installStatusOverride(
+        (method, path) -> {
+          if ("PUT".equals(method) && path.startsWith("/_security/role/")) {
+            return 500;
+          }
+          if ("DELETE".equals(method) && path.startsWith("/_security/")) {
+            return 500;
+          }
+          return null;
+        });
+    doThrow(new RuntimeException("delete index boom"))
+        .when(indicesClient)
+        .delete(any(java.util.function.Function.class));
+
+    assertThatThrownBy(
+            () -> driver.acquire(shell(newSlot(SLOT_ID, "placeholder"), newEsSpec("it_x"))))
+        .isInstanceOf(InternalErrorException.class)
+        .hasStackTraceContaining("put role failed");
     assertThat(requests.stream().filter(r -> r.startsWith("DELETE /_security/")).count())
         .isEqualTo(2);
   }

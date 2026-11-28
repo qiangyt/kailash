@@ -44,6 +44,7 @@ import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.InMemoryCredentialGroupStore;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
+import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
@@ -67,12 +68,14 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -165,12 +168,13 @@ class ElasticsearchSlotDriverTest {
               Callable<?> callable = invocation.getArgument(0);
               try {
                 Object result = callable.call();
-                when(mockFuture.get()).thenReturn(result);
-                when(mockFuture.get(anyLong(), any(TimeUnit.class))).thenReturn(result);
+
+                doReturn(result).when(mockFuture).get();
+                doReturn(result).when(mockFuture).get(anyLong(), any(TimeUnit.class));
               } catch (Exception e) {
                 ExecutionException wrapped = new ExecutionException(e);
-                when(mockFuture.get()).thenThrow(wrapped);
-                when(mockFuture.get(anyLong(), any(TimeUnit.class))).thenThrow(wrapped);
+                doThrow(wrapped).when(mockFuture).get();
+                doThrow(wrapped).when(mockFuture).get(anyLong(), any(TimeUnit.class));
               }
               return mockFuture;
             })
@@ -1301,11 +1305,58 @@ class ElasticsearchSlotDriverTest {
   }
 
   @Test
+  void snapshot_storeSaveFails_wrapsSnapshotFailed() throws Exception {
+    Slot slot = newSlot(SLOT_ID, "kg-" + DERIVED_HEX + "-it_x");
+
+    Hit<Map> doc =
+        Hit.of(
+            h ->
+                h.index("idx")
+                    .id("doc1")
+                    .source(Map.of("k", "v"))
+                    .sort(List.of(FieldValue.of(1L))));
+    co.elastic.clients.elasticsearch.core.SearchResponse<Map> page = searchResponseOf(List.of(doc));
+    when(esClient.search(any(java.util.function.Function.class), any(Class.class)))
+        .thenReturn(page);
+    SnapshotStore failingStore =
+        new InMemorySnapshotStore() {
+          @Override
+          public void save(String snapshotRef, byte[] payload) {
+            throw new RuntimeException("disk full");
+          }
+        };
+    ElasticsearchSlotDriver failingDriver =
+        new ElasticsearchSlotDriver(
+            catalog,
+            new InMemoryCredentialGroupStore(),
+            new EsPluginProperties(),
+            failingStore,
+            h -> esClient,
+            h -> esExecutor);
+
+    assertThatThrownBy(() -> failingDriver.snapshot(shell(slot)))
+        .isInstanceOf(InternalErrorException.class)
+        .extracting(e -> ((InternalErrorException) e).getErrorCode())
+        .isEqualTo(SlotErrorCode.SNAPSHOT_FAILED);
+  }
+
+  @Test
+  void restoreSameNamespace_shellForm_isNoOp() {
+    assertThatCode(
+            () ->
+                driver.restoreSameNamespace(
+                    shell(newSlot(SLOT_ID, "kg-" + DERIVED_HEX + "-it_x")), "es-snap-any"))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
   @SuppressWarnings("unchecked")
   void snapshot_executorInterrupted_restoresFlagAndSnapshotFailed() throws Exception {
     Slot slot = newSlot(SLOT_ID, "kg-" + DERIVED_HEX + "-it_x");
     Future<Object> interrupted = mock(Future.class);
     when(interrupted.get()).thenThrow(new InterruptedException("ut-interrupted"));
+    when(interrupted.get(anyLong(), any(TimeUnit.class)))
+        .thenThrow(new InterruptedException("ut-interrupted"));
 
     doReturn(interrupted).when(esExecutor).submit(any(Callable.class));
 
@@ -1324,6 +1375,7 @@ class ElasticsearchSlotDriverTest {
     Future<Object> failed = mock(Future.class);
     ExecutionException noCause = new ExecutionException("boom without cause", null);
     when(failed.get()).thenThrow(noCause);
+    when(failed.get(anyLong(), any(TimeUnit.class))).thenThrow(noCause);
     doReturn(failed).when(esExecutor).submit(any(Callable.class));
 
     assertThatThrownBy(() -> driver.snapshot(shell(slot)))
@@ -1346,6 +1398,7 @@ class ElasticsearchSlotDriverTest {
         new InternalErrorException(SlotErrorCode.SNAPSHOT_FAILED, "typed internal boom");
     Future<Object> failed = mock(Future.class);
     when(failed.get()).thenThrow(new ExecutionException(typed));
+    when(failed.get(anyLong(), any(TimeUnit.class))).thenThrow(new ExecutionException(typed));
     doReturn(failed).when(esExecutor).submit(any(Callable.class));
 
     assertThatThrownBy(() -> driver.snapshot(shell(slot))).isSameAs(typed);
@@ -1358,6 +1411,7 @@ class ElasticsearchSlotDriverTest {
     Future<Object> failed = mock(Future.class);
     RuntimeException rootCause = new RuntimeException("es call boom");
     when(failed.get()).thenThrow(new ExecutionException(rootCause));
+    when(failed.get(anyLong(), any(TimeUnit.class))).thenThrow(new ExecutionException(rootCause));
     doReturn(failed).when(esExecutor).submit(any(Callable.class));
 
     assertThatThrownBy(() -> driver.snapshot(shell(slot)))

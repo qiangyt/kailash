@@ -22,11 +22,15 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import org.apache.hc.client5.http.config.RequestConfig;
@@ -34,6 +38,7 @@ import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.message.BasicHeader;
 import org.apache.hc.core5.util.Timeout;
 
+@SuppressWarnings("PMD.CouplingBetweenObjects")
 final class EsRuntime {
 
   static final int ES_EXECUTOR_POOL_SIZE = 8;
@@ -41,21 +46,40 @@ final class EsRuntime {
   static final Consumer<RequestConfig.Builder> REQUEST_TIMEOUT_CONFIG =
       b -> b.setConnectTimeout(Timeout.ofSeconds(5)).setResponseTimeout(Timeout.ofSeconds(10));
 
+  static final Consumer<RequestConfig.Builder> LONG_IO_TIMEOUT_CONFIG =
+      b -> b.setConnectTimeout(Timeout.ofSeconds(5)).setResponseTimeout(Timeout.ofSeconds(120));
+
   private final ConcurrentMap<InstanceHandle, ElasticsearchClient> clientByInstance =
+      new ConcurrentHashMap<>();
+
+  private final ConcurrentMap<InstanceHandle, ElasticsearchClient> longIoClientByInstance =
       new ConcurrentHashMap<>();
 
   private final Function<InstanceHandle, ElasticsearchClient> clientFactory;
 
+  private final Function<InstanceHandle, ElasticsearchClient> longIoClientFactory;
+
   private final Function<InstanceHandle, ExecutorService> executorFactory;
 
   EsRuntime() {
-    this(EsRuntime::adminClient, EsRuntime::sharedEsExecutor);
+    this(
+        EsRuntime::adminClient,
+        handle -> adminClient(handle, LONG_IO_TIMEOUT_CONFIG),
+        EsRuntime::sharedEsExecutor);
   }
 
   EsRuntime(
       Function<InstanceHandle, ElasticsearchClient> clientFactory,
       Function<InstanceHandle, ExecutorService> executorFactory) {
+    this(clientFactory, clientFactory, executorFactory);
+  }
+
+  EsRuntime(
+      Function<InstanceHandle, ElasticsearchClient> clientFactory,
+      Function<InstanceHandle, ElasticsearchClient> longIoClientFactory,
+      Function<InstanceHandle, ExecutorService> executorFactory) {
     this.clientFactory = clientFactory;
+    this.longIoClientFactory = longIoClientFactory;
     this.executorFactory = executorFactory;
   }
 
@@ -63,10 +87,51 @@ final class EsRuntime {
     return clientByInstance.computeIfAbsent(instance, k -> clientFactory.apply(instance));
   }
 
+  ElasticsearchClient longIoClientFor(InstanceHandle instance) {
+    return longIoClientByInstance.computeIfAbsent(
+        instance, k -> longIoClientFactory.apply(instance));
+  }
+
+  static final long AWAIT_LIGHT_SECONDS = 60;
+
+  static final long AWAIT_LONG_IO_SECONDS = 300;
+
+  <T> T submitFor(
+      InstanceHandle instance,
+      com.wxcount.common.error.ErrorCode errorCode,
+      long awaitSeconds,
+      Callable<T> task) {
+    Future<T> future = executorFor(instance).submit(task);
+    try {
+      return future.get(awaitSeconds, TimeUnit.SECONDS);
+    } catch (TimeoutException e) {
+      future.cancel(true);
+      throw new InternalErrorException(
+          errorCode, "ES operation timed out after " + awaitSeconds + "s", e);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new InternalErrorException(errorCode, e);
+    } catch (ExecutionException e) {
+      Throwable cause = e.getCause() != null ? e.getCause() : e;
+      if (cause instanceof InternalErrorException iee) {
+        throw iee;
+      }
+      if (cause instanceof BadRequestException bre) {
+        throw bre;
+      }
+      throw new InternalErrorException(errorCode, cause);
+    }
+  }
+
   static ElasticsearchClient slotClientFor(SeedRequest req) {
+    return slotClientFor(req, REQUEST_TIMEOUT_CONFIG);
+  }
+
+  static ElasticsearchClient slotClientFor(SeedRequest req, Consumer<RequestConfig.Builder> tier) {
     Rest5Client rest5Client =
         Rest5Client.builder(URI.create(slotBaseUrl(req)))
             .setDefaultHeaders(new Header[] {basicAuthHeader(req.slotCredentials())})
+            .setRequestConfigCallback(tier)
             .build();
     return new ElasticsearchClient(new Rest5ClientTransport(rest5Client, new JacksonJsonpMapper()));
   }
@@ -150,10 +215,15 @@ final class EsRuntime {
   }
 
   static ElasticsearchClient adminClient(InstanceHandle instance) {
+    return adminClient(instance, REQUEST_TIMEOUT_CONFIG);
+  }
+
+  static ElasticsearchClient adminClient(
+      InstanceHandle instance, Consumer<RequestConfig.Builder> tier) {
     Rest5Client rest5Client =
         Rest5Client.builder(URI.create(instance.endpoint()))
             .setDefaultHeaders(new Header[] {basicAuthHeader(instance)})
-            .setRequestConfigCallback(REQUEST_TIMEOUT_CONFIG)
+            .setRequestConfigCallback(tier)
             .build();
     return new ElasticsearchClient(new Rest5ClientTransport(rest5Client, new JacksonJsonpMapper()));
   }
