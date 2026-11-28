@@ -30,6 +30,7 @@ import org.springframework.web.socket.WebSocketSession;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -117,6 +118,53 @@ class AgentConnectionRegistryTest {
 
   private void connectionClosed(WebSocketSession session) throws Exception {
     observingHandler().afterConnectionClosed(session, CloseStatus.NORMAL);
+  }
+
+  @Test
+  void handleTransportError_removesConnectionAndForwards() throws Exception {
+    WebSocketSession session = establishedSession(AGENT_ID);
+    assertThat(registry.isConnected(AGENT_ID)).isTrue();
+
+    observingHandler().handleTransportError(session, new RuntimeException("conn reset"));
+
+    assertThat(registry.isConnected(AGENT_ID)).as("传输错误后摘登记").isFalse();
+  }
+
+  @Test
+  void established_withoutConnectionKey_skipsRegistration() throws Exception {
+    observingHandler().afterConnectionEstablished(keylessSession());
+
+    assertThat(registry.connectedAgentIds()).isEmpty();
+  }
+
+  @Test
+  void established_withBlankKey_skipsRegistration() throws Exception {
+    WebSocketSession blank = openSession(" ");
+    observingHandler().afterConnectionEstablished(blank);
+
+    assertThat(registry.connectedAgentIds()).isEmpty();
+  }
+
+  @Test
+  void closed_withoutConnectionKey_noOp() throws Exception {
+    observingHandler().afterConnectionClosed(keylessSession(), CloseStatus.GOING_AWAY);
+
+    assertThat(registry.connectedAgentIds()).isEmpty();
+  }
+
+  @Test
+  void disconnect_nullReason_doesNotThrow() throws Exception {
+    establishedSession(AGENT_ID);
+
+    assertThatCode(() -> registry.disconnect(AGENT_ID, null)).doesNotThrowAnyException();
+  }
+
+  private WebSocketSession keylessSession() {
+    WebSocketSession session = mock(WebSocketSession.class);
+    when(session.getAttributes()).thenReturn(new HashMap<>());
+    when(session.getId()).thenReturn("session-keyless");
+    when(session.isOpen()).thenReturn(true);
+    return session;
   }
 
   private void notify(String method, Object params) {
