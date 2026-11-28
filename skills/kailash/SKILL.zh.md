@@ -257,7 +257,8 @@ schema 告诉不了你的是：一句话该用哪个工具：
 
 ## 有哪些资源
 
-开箱自带九个 category：postgresql、elasticsearch、redis、hatchet、minio、mysql、chrome、demo（内存态、
+开箱自带十一个 category：postgresql、elasticsearch、redis、redis-ns、redis-pinned、hatchet、minio、mysql、
+chrome、demo（内存态、
 零容器——供集成/学习用）、rabbitmq。不要背它们的 spec 字段：`list_categories` 看运行时启用状态（版本、
 实例数、容量），`describe_category {category}` 拿单资源的权威文档——由每个插件的自我描述生成，永不与
 代码漂移。长篇细节在 docs site 的各 category 页面。
@@ -268,7 +269,7 @@ schema 告诉不了你的是：一句话该用哪个工具：
 jar——**sdk jar**（契约：`SlotSpec`/`SeedSpec` DTO + `SpecModule` 报到单）和 **driver jar**（运行时：
 `SlotDriver` 实现 + Spring 自动配置）。发现机制只有两个标准通道：`SpecModule` 走 `ServiceLoader`（sdk jar
 里的 `META-INF/services/...`），driver bean 走 Spring Boot 自动配置（driver jar 里的
-`AutoConfiguration.imports`）。第三方 jar 只读挂载到 agent 的 `/plugins`；九个第一方插件随
+`AutoConfiguration.imports`）。第三方 jar 只读挂载到 agent 的 `/plugins`；十一个第一方插件随
 `kailash-agent` 镜像发布（引擎镜像零 driver）。两者都只在重启时加载——没有热加载。
 
 Driver 从不起容器、不管容器：基础设施实例在归属 agent 的 `agent.yml` 里声明、运行时按名解析。新 category 默认 disabled

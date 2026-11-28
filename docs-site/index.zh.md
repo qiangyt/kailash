@@ -13,13 +13,15 @@ MySQL 库、RabbitMQ vhost 或无头 Chrome——各自带专属凭证和死期�
 
 ## 你能拿到什么
 
-开箱自带九类资源，每类在 [Categories 章](categories/postgresql.zh.md)下有专属页：
+开箱自带十一类资源，每类在 [Categories 章](categories/postgresql.zh.md)下有专属页：
 
 | Category | 一个 slot 是什么 |
 | --- | --- |
 | [PostgreSQL](categories/postgresql.zh.md) | 共享实例上的私有 schema，带专属数据库角色。 |
 | [Elasticsearch](categories/elasticsearch.zh.md) | 共享集群上的私有索引命名空间，带专属用户。 |
 | [Redis](categories/redis.zh.md) | 共享实例上的一个逻辑库，由 per-slot ACL 用户加固。 |
+| [Redis（钉库）](categories/redis-pinned.zh.md) | 共享实例上的一个钉死 db，连接经 proxy 钉死路由——`SELECT` 被拦截，凭证物理上到不了别的 db。 |
+| [Redis（前缀隔离）](categories/redis-ns.zh.md) | 共享 keyspace 上的一个 key 前缀域（`1|<slotId>|`），由 proxy 透明改写。 |
 | [Hatchet](categories/hatchet.zh.md) | 共享工作流引擎上的一个租户，带专属 API token。 |
 | [MinIO](categories/minio.zh.md) | 共享实例上恰好一个桶，由凭证组密钥守护。 |
 | [MySQL](categories/mysql.zh.md) | 共享实例上的私有数据库，带专属用户；8.4 与 9.x 双版本。 |

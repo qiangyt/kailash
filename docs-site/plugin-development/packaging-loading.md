@@ -117,7 +117,7 @@ multiple versions → fail-fast (this covers the `/plugins` mount on the agent).
    any plugin-specific runtime dependency jars).
 2. **Drop them into the plugin directory** — put all of them into a plugin
    directory next to the compose file (create it; in the bundled stack that is
-   `e2e/stack/plugins/`; the nine
+   `e2e/stack/plugins/`; the eleven
    first-party plugins ship inside the `kailash-agent` image and do
    not mix with it).
 3. **Uncomment the mount** — in the stack's `docker-compose.yml`, uncomment

@@ -66,7 +66,7 @@ possibly for a category that `GET /api/categories` clearly lists.
 
 **Why:** the category exists but is disabled. Every category ships disabled
 by default; a deployment enables the ones it needs (the repository's
-reference stack enables all nine at startup). Disabled
+reference stack enables all eleven at startup). Disabled
 categories remain visible and their instances keep registering — only acquire
 is gated.
 

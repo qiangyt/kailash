@@ -21,7 +21,7 @@ everything is reclaimed automatically.
 
 ## What you can get
 
-Nine resource types out of the box, each with its own page under
+Eleven resource types out of the box, each with its own page under
 [Categories](categories/postgresql.md):
 
 | Category | What one slot is |
@@ -29,6 +29,8 @@ Nine resource types out of the box, each with its own page under
 | [PostgreSQL](categories/postgresql.md) | A private schema on a shared instance, with its own database role. |
 | [Elasticsearch](categories/elasticsearch.md) | A private index namespace on a shared cluster, with its own user. |
 | [Redis](categories/redis.md) | One logical database on a shared instance, hardened by a per-slot ACL user. |
+| [Redis (Pinned)](categories/redis-pinned.md) | A pinned db behind a proxy — `SELECT` is intercepted, so credentials physically cannot reach another db. |
+| [Redis (Namespace)](categories/redis-ns.md) | A key-prefix domain (`1|<slotId>|`) on a shared keyspace, transparently rewritten by a proxy. |
 | [Hatchet](categories/hatchet.md) | A tenant on a shared workflow engine, with its own scoped API token. |
 | [MinIO](categories/minio.md) | Exactly one bucket on a shared instance, guarded by credential-group keys. |
 | [MySQL](categories/mysql.md) | A private database on a shared instance, with its own user; versions 8.4 and 9.x. |

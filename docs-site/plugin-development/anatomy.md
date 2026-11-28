@@ -12,7 +12,7 @@ to the kailash core. This page covers the deliverables and module layout; the
 server.
 
 A kailash plugin is an **in-process jar plugin** — plugin jars are mounted into
-the agent's `/plugins` directory (the nine first-party plugins ship inside the
+the agent's `/plugins` directory (the eleven first-party plugins ship inside the
 `kailash-agent` image), and the directory is loaded onto the agent's classpath
 by the Spring Boot `PropertiesLauncher` (`LOADER_PATH=/plugins`). Adding a
 category means adding one pair of jars — the agent discovers everything through

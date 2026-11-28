@@ -9,7 +9,7 @@ category，kailash core 零改动。本页讲交付物与模块布局；要写�
 [SPI 契约](spi-contract.zh.md)，jar 怎么进运行中的 server 见
 [打包与挂载](packaging-loading.zh.md)。
 
-kailash 的插件是**同进程 jar 插件**——插件 jar 挂载到 agent 的 `/plugins` 目录（九个第一方插件随
+kailash 的插件是**同进程 jar 插件**——插件 jar 挂载到 agent 的 `/plugins` 目录（十一个第一方插件随
 `kailash-agent` 镜像分发），目录经 Spring Boot `PropertiesLauncher`
 （`LOADER_PATH=/plugins`）加载到 agent 的 classpath。新增一种 category =
 新增一对 jar——agent 只经两个标准注册文件发现插件，**kailash core（engine/app）零改动**。引擎镜像本身

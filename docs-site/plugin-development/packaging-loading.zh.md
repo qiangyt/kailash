@@ -98,7 +98,7 @@ categories 端点把这个 manifest 值作为 `sdkVersion` 字段展示。
 
 1. **打 jar**——`mvn package` 产出 sdk jar + driver jar（+ 插件专属 runtime 依赖 jar）。
 2. **丢进插件目录**——全部放进 compose 文件旁的插件目录（目录需自建；自带栈里就是
-   `e2e/stack/plugins/`；九个第一方插件已内置镜像
+   `e2e/stack/plugins/`；十一个第一方插件已内置镜像
    `kailash-agent` 镜像，不与此目录混放）。
 3. **解开挂载**——栈的 `docker-compose.yml` 内 **kailash-agent** 服务的 `#- ./plugins:/plugins:ro`
    注释行解开（部署文件即配置；compose 把该目录只读挂到 agent 容器的 `/plugins`；无 CLI 开关）。driver 在

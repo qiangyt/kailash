@@ -1,6 +1,6 @@
 ---
 name: kailash
-description: "kailash test-resource manager — manage test resources: acquire/use/release isolated slots (pg/es/redis/hatchet/minio/mysql/chrome/demo/rabbitmq), seed/snapshot test data, share one login across slots, clean up leftovers; drive kailash from your code with the official clients (java/python/ts/js/go/rust); troubleshoot failures (slot leaks, instance DOWN, category disabled, acquire errors); diagnose via MCP tools or direct REST"
+description: "kailash test-resource manager — manage test resources: acquire/use/release isolated slots (pg/es/redis/redis-ns/redis-pinned/hatchet/minio/mysql/chrome/demo/rabbitmq), seed/snapshot test data, share one login across slots, clean up leftovers; drive kailash from your code with the official clients (java/python/ts/js/go/rust); troubleshoot failures (slot leaks, instance DOWN, category disabled, acquire errors); diagnose via MCP tools or direct REST"
 ---
 
 # kailash
@@ -125,8 +125,8 @@ or REST `DELETE /api/snapshots/{id}` (per-owner quota, default 20).
 spec: all slots in the group share one account on the infrastructure — the classic case being an
 app under test that holds a single configured pair for postgres + minio. The first acquire with a
 username creates the group and sets its password (later acquires must repeat it exactly); groups
-are keyed per category *and* per instance and pin their slots to that instance; `redis`, `hatchet`,
-`chrome` and `demo` reject the field with 400. Teardown is automatic when the last member slot is
+are keyed per category *and* per instance and pin their slots to that instance; `redis`, `redis-ns`,
+`redis-pinned`, `hatchet`, `chrome` and `demo` reject the field with 400. Teardown is automatic when the last member slot is
 released.
 
 **4 — Cleaning up after a crashed run.** `list_slots` filtered by your `callerApp` / `callerRun` →
@@ -279,8 +279,9 @@ filter on these when cleaning up so you never touch slots owned by a running tes
 
 ## Which resources exist
 
-Nine categories ship out of the box: postgresql, elasticsearch, redis, hatchet, minio, mysql,
-chrome, demo (in-memory, zero containers — for integration/learning), rabbitmq. Do not memorize
+Eleven categories ship out of the box: postgresql, elasticsearch, redis, redis-ns, redis-pinned,
+hatchet, minio, mysql, chrome, demo (in-memory, zero containers — for integration/learning),
+rabbitmq. Do not memorize
 their spec fields: `list_categories` shows what is enabled at runtime (versions, instance counts,
 capacity), and `describe_category {category}` returns the authoritative doc for one — generated
 from each plugin's self-description, so it never drifts from the code. The docs site category pages
@@ -294,7 +295,7 @@ with two nested modules producing two jars — an **sdk jar** (contract: `SlotSp
 auto-configuration). Discovery uses two standard mechanisms and nothing else: `SpecModule` via
 `ServiceLoader` (`META-INF/services/...` in the sdk jar), the driver bean via Spring Boot
 auto-configuration (`AutoConfiguration.imports` in the driver jar). Third-party jars mount read-only
-at the agent's `/plugins`; the nine first-party plugins ship inside the `kailash-agent` image (the
+at the agent's `/plugins`; the eleven first-party plugins ship inside the `kailash-agent` image (the
 engine image is driver-free). Both load
 on restart only — no hot reload.
 
