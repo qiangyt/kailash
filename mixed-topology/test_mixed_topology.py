@@ -13,7 +13,6 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 import requests
 import yaml
@@ -63,16 +62,15 @@ def redis_call(connection: socket.socket, reader: Any, *parts: object) -> Any:
 
 def assert_redis_round_trip(slot: dict[str, Any]) -> None:
 
-    parsed = urlparse(slot["endpoint"])
-    assert parsed.hostname and parsed.port
+    connection: dict[str, Any] = slot["connection"]
     credentials = slot["credentials"]
-    with socket.create_connection((parsed.hostname, parsed.port), timeout=5) as connection:
-        connection.settimeout(5)
-        reader = connection.makefile("rb")
-        assert redis_call(connection, reader, "AUTH", credentials["username"], credentials["password"]) == "OK"
-        assert redis_call(connection, reader, "SELECT", slot["resourceName"]) == "OK"
-        assert redis_call(connection, reader, "SET", "mixed-probe", "direct-ok") == "OK"
-        assert redis_call(connection, reader, "GET", "mixed-probe") == b"direct-ok"
+    with socket.create_connection((connection["host"], connection["port"]), timeout=5) as sock:
+        sock.settimeout(5)
+        reader = sock.makefile("rb")
+        assert redis_call(sock, reader, "AUTH", credentials["username"], credentials["password"]) == "OK"
+        assert redis_call(sock, reader, "SELECT", slot["resourceName"]) == "OK"
+        assert redis_call(sock, reader, "SET", "mixed-probe", "direct-ok") == "OK"
+        assert redis_call(sock, reader, "GET", "mixed-probe") == b"direct-ok"
 
 def wait_schema_count(topo: Topology, service: str, suffix: str, expected: int, timeout: int = 60) -> None:
     deadline = time.monotonic() + timeout
