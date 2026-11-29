@@ -417,6 +417,10 @@
                         <excludeArtifacts>
                             <excludeArtifact>kailash-app</excludeArtifact>
                             <excludeArtifact>kailash-web</excludeArtifact>
+                            <excludeArtifact>kailash-camellia</excludeArtifact>
+                            <excludeArtifact>kailash-cdp-relay-app</excludeArtifact>
+                            <excludeArtifact>kailash-agent-core</excludeArtifact>
+                            <excludeArtifact>kailash-agent</excludeArtifact>
                         </excludeArtifacts>
                     </configuration>
                 </plugin>
