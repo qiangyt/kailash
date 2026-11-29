@@ -81,8 +81,7 @@ class HatchetSlotDriverConnectionOfGuardTest {
   @Test
   @DisplayName("IPv4 不变式：192.0.2.1:17077 → host/port 原样，urls.grpc 不加括号")
   void ipv4HostPort_invariant() {
-    HatchetConnection connection =
-        HatchetSlotDriver.connectionOf(handle("192.0.2.1:17077", null));
+    HatchetConnection connection = HatchetSlotDriver.connectionOf(handle("192.0.2.1:17077", null));
 
     assertThat(connection.host()).isEqualTo("192.0.2.1");
     assertThat(connection.port()).isEqualTo(17077);
