@@ -6,6 +6,7 @@ package com.wxcount.kailash.plugin.chrome.driver;
 
 import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BaseException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.plugin.chrome.driver.TransientCdpClient.CdpCommandException;
 import java.io.IOException;
 import java.net.http.HttpClient;

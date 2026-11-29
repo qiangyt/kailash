@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.sdk.spi;
 
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import java.util.List;
 import java.util.Optional;

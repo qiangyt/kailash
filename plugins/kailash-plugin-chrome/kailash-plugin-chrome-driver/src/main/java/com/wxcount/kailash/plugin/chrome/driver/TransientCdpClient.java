@@ -6,6 +6,7 @@ package com.wxcount.kailash.plugin.chrome.driver;
 
 import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BaseException;
+import com.wxcount.common.exception.InternalErrorException;
 import java.time.Duration;
 
 public interface TransientCdpClient extends AutoCloseable {

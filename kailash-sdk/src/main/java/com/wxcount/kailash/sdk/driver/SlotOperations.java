@@ -107,7 +107,7 @@ public interface SlotOperations {
    * {@code SLOT_STATE_CONFLICT} on the engine side and never reaches this method.
    *
    * <p><b>Connection identity contract</b>: content execution must build its connection with {@link
-   * SeedRequest#slotCredentials()} (the slot's own credentials) + {@link SeedRequest#endpoint()}.
+   * SeedRequest#slotCredentials()} (the slot's own credentials) + {@link SeedRequest#connection()}.
    * The single exception since 2026-10-16 m6: when cluster-global objects are declared (e.g. an es
    * index template), the driver performs a <b>trusted on-behalf installation</b> via the admin
    * channel of {@link SeedRequest#instance()} — before installation the driver validates the

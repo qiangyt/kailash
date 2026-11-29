@@ -27,8 +27,8 @@ import java.util.regex.Pattern;
  * never reaches PG - this is fail-fast by design: no fallback (no fixing on the user's behalf, no
  * default value, no swallowing errors).
  *
- * <p><b>Where it is used</b>: {@link PostgresSlotDriver#acquire} (shell creation, validates
- * spec.schemaSuffix and the derived full schema name) + {@link PostgresSlotDriver#deprovision}
+ * <p><b>Where it is used</b>: {@code PostgresSlotDriver#acquire} (shell creation, validates
+ * spec.schemaSuffix and the derived full schema name) + {@code PostgresSlotDriver#deprovision}
  * (teardown, validates slot.resourceName). Other drivers that concatenate PG identifiers also go
  * through this class - keeping a single validation standard.
  *
