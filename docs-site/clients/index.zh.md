@@ -6,7 +6,7 @@ tags: [client]
 
 kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语言的 client 全部从服务端的 OpenAPI spec 生成、随仓入库，各自带一个手写的薄门面（推荐的入口）。本页把同一个「acquire → 用 → release」回合用六门语言并排摆出来，再指你去各语言专页。你的语言不在列？看 [REST API](rest-api.zh.md) 页——怎么直接驱动 API、怎么从 spec 自己生成 client 都在那里。
 
-下面的例子都是：acquire 一个 `redis` slot、打印连接 URL、在 `finally`（或该语言的等价物）里 release——这种形态会把底层资源一起清掉。把 `http://<your-host>:18080` 换成你的服务器地址，`<user>` / `<password>` 换成你的账号。
+下面的例子都是：acquire 一个 `redis` slot、打印连接 URL、在 `finally`（或该语言的等价物）里 release——这种形态会把底层资源一起清掉。把 `http://<your-host>:18080` 换成你的服务器地址，`<user>` / `<password>` 换成你的账号。每段示例还带了一个 `idempotencyKey`（Python 与 Rust 里是 `idempotency_key`）：你的键绑定的 slot 还活着时，同键 + 原样 spec 重发返回既有 slot，不会建第二个——见[幂等 acquire](../concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
 ## 同一个调用，六门语言 { #the-same-call-in-six-languages }
 
@@ -19,6 +19,7 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
     import com.wxcount.kailash.plugin.redis.RedisSlotSpec;
     import com.wxcount.kailash.sdk.dto.AcquireRequest;
     import com.wxcount.kailash.sdk.dto.Slot;
+    import com.wxcount.kailash.sdk.dto.WhenFull;
 
     ApiClient apiClient = KailashApiClient.builder()
         .baseUrl("http://<your-host>:18080")
@@ -31,7 +32,8 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
     spec.setCallerRun("run-1");
     spec.setTimeoutSeconds(600);
 
-    Slot slot = slots.acquire(new AcquireRequest(spec));
+    Slot slot = slots.acquire(
+        new AcquireRequest(spec, null, WhenFull.FAIL_FAST, null, "run-1:redis-main"));
     try {
         System.out.println(slot.slotId() + " -> " + slot.urls().get("redis"));
     } finally {
@@ -50,7 +52,8 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
         AcquireRequest(
             spec=SlotSpec(
                 RedisSlotSpec(caller_app="my-app", caller_run="run-1", timeout_seconds=600)
-            )
+            ),
+            idempotency_key="run-1:redis-main",
         )
     )
     try:
@@ -69,6 +72,7 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
     const slot = await client.slots.acquire({
       acquireRequest: {
         spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 },
+        idempotencyKey: "run-1:redis-main",
       },
     });
     try {
@@ -87,7 +91,10 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
 
     const slot = await new Promise((resolve, reject) => {
       client.slots.acquire(
-        { spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 } },
+        {
+          spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 },
+          idempotencyKey: "run-1:redis-main",
+        },
         (err, data) => (err ? reject(err) : resolve(data)),
       );
     });
@@ -121,6 +128,7 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
             Spec: kailashclient.RedisSlotSpecAsSlotSpec(
                 kailashclient.NewRedisSlotSpec("my-app", "run-1", 600),
             ),
+            IdempotencyKey: kailashclient.PtrString("run-1:redis-main"),
         }
         slot, _, err := client.SlotControllerAPI.Acquire(ctx).AcquireRequest(request).Execute()
         if err != nil {
@@ -149,11 +157,12 @@ kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语
             Some(("<user>", "<password>")),
         );
 
-        let request = AcquireRequest::new(SlotSpec::Redis(Box::new(RedisSlotSpec::new(
+        let mut request = AcquireRequest::new(SlotSpec::Redis(Box::new(RedisSlotSpec::new(
             "my-app".to_string(),
             "run-1".to_string(),
             600,
         ))));
+        request.idempotency_key = Some("run-1:redis-main".to_string());
         let slot = slot_controller_api::acquire(&client.configuration, request).await?;
         println!("{:?} {:?}", slot.slot_id, slot.urls);
 

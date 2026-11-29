@@ -62,6 +62,13 @@ public interface SlotApi {
    * single all-in-one transaction core) + {@code acquireWithWait} (the admission orchestration
    * entry, dispatching on whenFull) — the REST entry point always goes through the latter.
    *
+   * <p><b>Idempotency (optional {@code request.idempotencyKey()})</b>: a retry carrying the same
+   * key returns the already-bound slot instead of creating a new one — same key, same spec. A hit
+   * whose bound slot is in a transitional state fails with 409 {@code SLOT_TRANSITIONAL}; a hit
+   * whose bound slot is past its TTL deadline fails with 410 {@code SLOT_TTL_EXPIRED}; a different
+   * spec under the same key fails with 400 {@code SPEC_FIELD_INVALID}. The key is bound while the
+   * slot lives and becomes reusable after release/reclamation.
+   *
    * @param request acquire request (contains the required spec; category comes from {@code
    *     spec.category()}; whenFull defaults to FAIL_FAST)
    * @return the allocated slot (slotId / endpoint / status)

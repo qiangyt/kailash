@@ -22,6 +22,7 @@ export * from './EsSeedSpec';
 export * from './EsSlotSpec';
 export * from './EsTemplateDeclaration';
 export * from './ExchangeDecl';
+export * from './GaugeFieldDoc';
 export * from './HatchetConnection';
 export * from './HatchetSlotSpec';
 export * from './HealthProbe';

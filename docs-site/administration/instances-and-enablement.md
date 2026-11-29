@@ -105,6 +105,19 @@ Facts to know:
 - Removing an instance from `agent.yml` retires it at the next registration —
   refused (`409 SLOT-1013`) while it still holds active slots.
 
+## Viewing the pool: the web UI's Instances page
+
+The web UI has a dedicated **Instances** page (`/instances`) as a read-only
+window over this registry: every registered instance of a category with its
+live `healthy` flag, active-slot count and capacity, plus the
+latest probe's timestamp (`lastProbedAt`), detail text (`lastProbeDetail`)
+and resource gauges. Visibility follows the list endpoint's multi-tenant
+scope: USER accounts see their own tenant's instances; ROOT and tenant-less
+AGENT accounts (platform infrastructure) see all; AGENT accounts with a
+tenant see their own tenant's. It is view-only — changing the inventory
+still means editing `agent.yml` and cycling the agent, as above. See
+[Web UI](../guides/web-ui.md).
+
 ## Category enablement: the hot switch
 
 Every category has an enabled flag. The env keys

@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.sdk.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -33,7 +34,14 @@ import java.util.Map;
  *     Slot#resourceName})
  * @param connection structured connection base — same contract as {@link Slot#connection()} (the
  *     concrete {@link ResourceConnection} subclass; driver write-back, persisted in the slot row,
- *     returned as-is)
+ *     returned as-is). Nullable in one real shape: the list exit passes an ALLOCATING in-flight row
+ *     (driver IO has not written the connection back yet) through with the {@code connection} key
+ *     <b>omitted</b> from the JSON response ({@code NON_NULL} on the component — a missing
+ *     non-required field signals "still being acquired"; a serialized {@code null} would contradict
+ *     the published schema, which types the field as a {@code $ref}, not a nullable union) with
+ *     empty {@code urls} instead of failing the whole page (2026-11-28 list-exit leniency); the
+ *     single-slot exit fail-fasts on a missing connection instead, and a non-ALLOCATING row without
+ *     connection is engine-side data corruption (fail-fast, never passed through)
  * @param urls ready-to-use connection URLs computed at the exit from connection + credentials —
  *     same contract as {@link Slot#urls()}: order-preserving unmodifiable map, plain keys carry no
  *     credentials, {@code Auth}-suffixed keys embed them, {@code null} when the payload predates
@@ -70,7 +78,8 @@ public record SlotView(
     String slotId,
     String category,
     String resourceName,
-    ResourceConnection connection,
+
+    @JsonInclude(JsonInclude.Include.NON_NULL) ResourceConnection connection,
     Map<String, String> urls,
     SlotCredentials credentials,
     SlotStatus status,

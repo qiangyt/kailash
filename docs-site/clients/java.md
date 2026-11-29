@@ -52,6 +52,7 @@ import com.wxcount.kailash.client.api.SlotControllerApi;
 import com.wxcount.kailash.plugin.redis.RedisSlotSpec;
 import com.wxcount.kailash.sdk.dto.AcquireRequest;
 import com.wxcount.kailash.sdk.dto.Slot;
+import com.wxcount.kailash.sdk.dto.WhenFull;
 
 ApiClient apiClient = KailashApiClient.builder()
     .baseUrl("http://<your-host>:18080")
@@ -64,7 +65,8 @@ spec.setCallerApp("my-app");
 spec.setCallerRun("run-1");
 spec.setTimeoutSeconds(600);
 
-Slot slot = slots.acquire(new AcquireRequest(spec));
+Slot slot = slots.acquire(
+    new AcquireRequest(spec, null, WhenFull.FAIL_FAST, null, "run-1:redis-main"));
 try {
     System.out.println(slot.slotId() + " -> " + slot.urls().get("redis"));
 } finally {
@@ -76,6 +78,13 @@ The concrete spec classes are ordinary DTOs with a per-category constructor
 plus the base-field setters shown above — e.g. `PgSlotSpec` takes its
 `schemaSuffix` in the constructor. Every category's spec shape is documented
 under [Categories](../categories/redis.md).
+
+`AcquireRequest` is a record whose fifth component is the optional
+`idempotencyKey` (the shorter 1/2/3/4-argument constructors keep it null):
+while the slot bound to your key is alive, resending the same key with an
+unchanged spec returns the existing slot instead of creating a second one.
+One key per logical acquisition; semantics and recipes:
+[Idempotent acquire](../concepts/slots-lifecycle.md#idempotent-acquire).
 
 `KailashApiClient.builder()` is the default entry point: it pre-mounts the
 serializer that registers the `Slot.connection` polymorphic subclasses (each

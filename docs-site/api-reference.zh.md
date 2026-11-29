@@ -12,11 +12,11 @@ kailash 服务端暴露的全部端点，一页看完：method、path、谁能�
 
 ## slot { #slots }
 
-slot 生命周期写操作与列表。acquire 请求体是 `AcquireRequest`：`spec`（必填、多态——以 spec 内的 `category` 字段为鉴别键）、`snapshotId`（可选——acquire 直接进入快照状态）、`whenFull`（缺省 `FAIL_FAST`，或 `WAIT` 在池满时排队）、`clientId`（可选——请求方自报的逻辑 client 标识，≤128 个可打印字符；超长或含控制字符 → 400）。它**只影响放置亲和**：带租户的请求用同一个 `clientId` + category 反复 acquire，会尽量落回同一实例。它**不是安全边界**——伪造别人的 clientId 至多在**同租户内**抢占亲和偏好，不影响任何权限判定；多个 runner 共用一个账号时，必须给每个 runner 配不同的 `clientId`。
+slot 生命周期写操作与列表。acquire 请求体是 `AcquireRequest`：`spec`（必填、多态——以 spec 内的 `category` 字段为鉴别键）、`snapshotId`（可选——acquire 直接进入快照状态）、`whenFull`（缺省 `FAIL_FAST`，或 `WAIT` 在池满时排队）、`clientId`（可选——请求方自报的逻辑 client 标识，≤128 个可打印 ASCII 字符；超长、含控制字符或非 ASCII 字符（如重音字母）→ 400）。它**只影响放置亲和**：带租户的请求用同一个 `clientId` + category 反复 acquire，会尽量落回同一实例。它**不是安全边界**——伪造别人的 clientId 至多在**同租户内**抢占亲和偏好，不影响任何权限判定；多个 runner 共用一个账号时，必须给每个 runner 配不同的 `clientId`。`idempotencyKey`（可选——1–128 个 ASCII 可打印字符；空串、超长、含控制字符或非 ASCII 字符 → `400`）让**重试变安全**：你的键绑定的 slot 还活着时，同键 + 完全相同的 `spec` 重发返回那个既有 slot，不会建第二个——slot 被 release 或回收后键随之释放可复用；同键换*不同的* `spec` **或换*不同的* `snapshotId`**（键同时绑定两者；首次带快照的 acquire 会把该快照 ID 盖在 slot 上）重发是 `400`。见[幂等 acquire](concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
 | Method | Path | 谁能调 | 说明 |
 | --- | --- | --- | --- |
-| `POST` | `/api/slots` | any user | acquire 一个 slot；body 携带 spec（及可选 `snapshotId`/`whenFull`/`clientId`）。调用方成为 slot 的 owner。 |
+| `POST` | `/api/slots` | any user | acquire 一个 slot；body 携带 spec（及可选 `snapshotId`/`whenFull`/`clientId`/`idempotencyKey`）。调用方成为 slot 的 owner。 |
 | `GET` | `/api/slots` | any user | slot 分页列表，只可见自己的（ROOT 全见）。过滤：`category`、`status`、`ownerUsername`、`callerApp`、`callerRun`（逗号分隔多值、组内 OR）、`q`（大小写不敏感 contains）、`page`（0 起）、`size`（缺省 20、上限 100——越界 400）、`sort`（缺省 `createdAt,desc`，字段过白名单）。 |
 | `DELETE` | `/api/slots/{slotId}` | owner 或 ROOT | release。连底层资源一起 deprovision 并删行。没有「只删行」的路径——每次释放都是完整清理。 |
 | `POST` | `/api/slots/{slotId}/provision` | owner 或 ROOT | 灌请求体里的 seed，把 slot 推到 `PROVISIONED`。 |
@@ -60,7 +60,7 @@ category 发现对所有用户开放；enable/disable 热开关仅 ROOT（[实�
 | Method | Path | 谁能调 | 说明 |
 | --- | --- | --- | --- |
 | `GET` | `/api/categories` | any user | 列全部 category，含 `enabled`、`supportedVersions`（从已注册实例上报的版本清单聚合）、`sdkVersion` 与实例健康计数。**多租户口径**：`instanceCount`/`healthyCount`/`totalCapacity` 按「请求者可见实例」计数（USER 看本租户；ROOT 与无租户 AGENT 账号看全量）；`totalUsed` 维持全局口径（跨租户聚合的 slot 计数）。 |
-| `GET` | `/api/categories/{category}` | any user | 单个 category 详情：运行态 + spec/seed 字段内省。未知 category → 404。 |
+| `GET` | `/api/categories/{category}` | any user | 单个 category 详情：运行态 + spec/seed 字段内省。详情还带 `gaugeFields`——自描述清单（`name` + `description`），声明该 category 的实例探测会上报的资源水位键（比如 PG 上报 `connections`/`connections_limit`）；无水位采集的 category 返回空清单。未知 category → 404。 |
 | `POST` | `/api/categories/{category}/enable` | ROOT | 把 `enabled` 翻为 true。幂等；未知 → 404（`SLOT-1009`）。 |
 | `POST` | `/api/categories/{category}/disable` | ROOT | 把 `enabled` 翻为 false。幂等；未知 → 404；仍有活跃 slot → 409（`SLOT-1002`）。 |
 
@@ -70,7 +70,7 @@ category 发现对所有用户开放；enable/disable 热开关仅 ROOT（[实�
 
 | Method | Path | 谁能调 | 说明 |
 | --- | --- | --- | --- |
-| `GET` | `/api/categories/{category}/instances` | any user | 列该 category 的已注册实例，带实时 `healthy` 与活跃 slot 计数。**多租户过滤**：USER 只见本租户实例；ROOT 与无租户 AGENT 账号（平台基础设施）见全量；带租户的 AGENT 见本租户。每条带 `agentId`（归属 agent 账号），以及只读归属字段 `tenantId`/`site`。实例注册/摘除的 REST 端点已退役——实例在归属 agent 的 `agent.yml` 里声明，经 agent 的注册通道（全量替换语义）到达控制面。 |
+| `GET` | `/api/categories/{category}/instances` | any user | 列该 category 的已注册实例，带实时 `healthy` 与活跃 slot 计数。**多租户过滤**：USER 只见本租户实例；ROOT 与无租户 AGENT 账号（平台基础设施）见全量；带租户的 AGENT 见本租户。每条带 `agentId`（归属 agent 账号），以及只读归属字段 `tenantId`/`site`。每条还带三个只读探测字段：`lastProbedAt`（最近一次探测时刻，agent 心跳盖章；agent 断连时该时间戳被改写为断连时刻——判新鲜度以 `lastProbeDetail` 里的 agent down 标记为准）、`lastProbeDetail`（探测明细文本，三种形态：探测成功 = driver 的探测上下文，如 `SELECT 1 ok`；实例探测失败 = driver 的真实失败原因，如 `SELECT 1 failed: Connection refused ...`；agent 断连 = 带断连原因的 `agent down` 标记——实例离线的真实原因直接看这里，不用翻 agent 日志）、`gauges`（最近一拍采集的实例级资源水位读数，如 PG 的 `connections`/`connections_limit`；`null` = 该 category 无水位采集，或最后一拍采集失败（两种情况都写 `null`））。这三个字段只在本列表端点有值——slot 响应不带探测期数据。实例注册/摘除的 REST 端点已退役——实例在归属 agent 的 `agent.yml` 里声明，经 agent 的注册通道（全量替换语义）到达控制面。 |
 
 ## 认证 { #auth }
 
@@ -150,7 +150,7 @@ HTTP 面已随反向 JSON-RPC 改造删除（`kailash-agent` 只消费该 WebSoc
 
 ## 错误码 { #error-codes }
 
-code 是稳定的 `PREFIX-NNNN` 标识；每个 code 的 HTTP 状态固定。`409 SLOT-1017`（过渡态）按稍后重试对待，其余 4xx 一律「修请求或修前置条件」。
+code 是稳定的 `PREFIX-NNNN` 标识；每个 code 的 HTTP 状态固定。`409 SLOT-1017`（过渡态）按稍后重试对待——带 `idempotencyKey` 的 acquire 上拿到 `410 SLOT-1016`（键绑定的 slot 已过期、待回收）同样按稍后重试对待；其余 4xx 一律「修请求或修前置条件」。
 
 **slot（`SLOT-…`）**
 
@@ -171,14 +171,15 @@ code 是稳定的 `PREFIX-NNNN` 标识；每个 code 的 HTTP 状态固定。`40
 | `SLOT-1013` | 409 | 实例仍有活跃 slot——agent 的全量替换 register 拒绝将其退役。 |
 | `SLOT-1014` | 404 | 实例不存在（acquire-with-snapshot 钉住的来源实例已不在注册表）。 |
 | `SLOT-1015` | 503 | 有健康实例但候选全部满容。 |
-| `SLOT-1016` | 410 | slot TTL 已过（Chrome CDP relay 握手路径）。sweeper 很快会回收它。 |
-| `SLOT-1017` | 409 | slot 处于过渡态（`ALLOCATING`/`PROVISIONING`/`RELEASING`/`SNAPSHOTTING`/`RESTORING`）——另一操作的 IO 在途。稍后重试；自愈。 |
+| `SLOT-1016` | 410 | slot TTL 已过。两个出现面：Chrome CDP relay 握手路径，以及带 `idempotencyKey` 的 acquire 命中已过期的键绑定 slot（回收待执行——等 sweeper 释放键后重试，重试会新建 slot）。sweeper 很快会回收它。幂等面上的响应 `message` 是逐字诊断文案（slotId 与键），**不是 i18n 摘要**——按 `messageKey` + `message` 组合消费。 |
+| `SLOT-1017` | 409 | slot 处于过渡态（`ALLOCATING`/`PROVISIONING`/`RELEASING`/`SNAPSHOTTING`/`RESTORING`）——另一操作的 IO 在途。稍后重试；自愈。带 `idempotencyKey` 的 acquire 命中处于过渡态的键绑定 slot（同键的对手获取正在飞）时也答它——同样是稍后重试语义：键不变、原样重发。幂等面上的响应 `message` 是逐字诊断文案（slotId、键与当前状态），**不是 i18n 摘要**——按 `messageKey` + `message` 组合消费。 |
 | `SLOT-1018` | 404 | 快照不存在（或不属于你）。 |
 | `SLOT-1019` | 400 | 快照配额超限（per-owner 数量/字节或全局字节）。删旧快照；没有任何自动淘汰。 |
 | `SLOT-1020` | 501 | 该资源类别不支持快照模板分发（acquire 携带 `snapshotId`）——Chrome 与 Hatchet 在设计上声明不支持；其余类别均已支持。 |
 | `SLOT-1021` | 409 | 快照归属侧无可用实例——acquire-with-snapshot 宁拒不换台（不跨归属侧重放）。 |
 | `SLOT-1022` | 409 | 放置冲突——放置流水线拒绝（租户站点耗尽且 PROVIDER 兜底禁用 / 凭证组绑定实例不可用 / PROVIDER 配额耗尽 / PROVIDER 快照 × 兜底禁用）。响应体 `message` 是逐字诊断文案（实例名、租户、配额数字），**不是 i18n 摘要**：客户端按 `messageKey` + `message` 组合消费——`messageKey` 稳定可做本地化复刻，`message` 给出具体原因。 |
 | `SLOT-1023` | 501 | 该资源类别不支持日志探测（如 chrome——浏览器 context 没有日志语义；driver 的设计性不支持回答，与 SLOT-1020 同款转译）。 |
+| `SLOT-1025` | 400 | spec 字段校验失败——标识符、timeout/版本范围、凭证形态或快照/模板匹配没过校验，或非法的 `idempotencyKey`（MCP/直调入口 service 层复校；REST 入口已由 bean validation 注解先行拦截）；带 `idempotencyKey` 的 acquire 命中一个以*不同* `spec` 获取、或以与键绑定*不同*的 `snapshotId` 获取的键绑定 slot 时也答它（原样重发原请求、换新键、或先 release 绑定的 slot）。响应体 `message` 是逐字诊断文案，**不是 i18n 摘要**——按 `messageKey` + `message` 组合消费。 |
 
 **认证（`AUTH-…`）**
 

@@ -24,6 +24,7 @@ export default {
   nav: {
     slots: "Slots",
     snapshots: "Snapshots",
+    instances: "Instances",
     categories: "Categories",
     users: "Users",
     audit: "Audit",
@@ -115,6 +116,24 @@ export default {
     disableConfirm: "Confirm disabling this category? (409 if active slots exist)",
     filters: {
       status: "Status",
+    },
+  },
+  instances: {
+    categoryPlaceholder: "Select category",
+    empty: "No instances in this category (instances are declared by kailash-agent)",
+    loadFailed: "Failed to load categories — refresh to retry (instance list unavailable)",
+    healthy: "healthy",
+    unhealthy: "unhealthy",
+    noGauges: "No gauges",
+    lastProbeDetail: "Last Probe Detail",
+    columns: {
+      name: "Name",
+      version: "Version",
+      healthy: "Healthy",
+      lastProbedAt: "Last Probed",
+      gauges: "Gauges",
+      activeSlots: "Active Slots",
+      capacity: "Capacity",
     },
   },
   users: {

@@ -113,7 +113,7 @@ public final class EmbeddedAgentHost implements DisposableBean {
     Optional<SlotDriver> driver = drivers.tryGet(instance.getCategory());
     if (driver.isEmpty()) {
       return new AgentMessages.HeartbeatRequest.AgentInstanceHealth(
-          instance.getName(), instance.getCategory(), false, null);
+          instance.getName(), instance.getCategory(), false, null, null, null);
     }
     try {
       InstanceHealth health =
@@ -124,7 +124,9 @@ public final class EmbeddedAgentHost implements DisposableBean {
           instance.getName(),
           instance.getCategory(),
           health.up(),
-          health.up() ? health.discoveredContexts() : null);
+          health.up() ? health.discoveredContexts() : null,
+          health.gauges(),
+          health.detail());
     } catch (Exception e) {
       log.warn(
           "[embedded-agent] instance probe failed: {}/{}",
@@ -132,7 +134,7 @@ public final class EmbeddedAgentHost implements DisposableBean {
           instance.getName(),
           e);
       return new AgentMessages.HeartbeatRequest.AgentInstanceHealth(
-          instance.getName(), instance.getCategory(), false, null);
+          instance.getName(), instance.getCategory(), false, null, null, null);
     }
   }
 

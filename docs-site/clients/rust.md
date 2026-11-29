@@ -40,11 +40,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some(("<user>", "<password>")),
     );
 
-    let request = AcquireRequest::new(SlotSpec::Redis(Box::new(RedisSlotSpec::new(
+    let mut request = AcquireRequest::new(SlotSpec::Redis(Box::new(RedisSlotSpec::new(
         "my-app".to_string(),
         "run-1".to_string(),
         600,
     ))));
+    request.idempotency_key = Some("run-1:redis-main".to_string());
     let slot = slot_controller_api::acquire(&client.configuration, request).await?;
     println!("{:?} {:?}", slot.slot_id, slot.urls);
 
@@ -58,6 +59,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 `SlotSpec::Redis`, …) — every category has its own spec struct. The
 per-category field shapes are documented under
 [Categories](../categories/redis.md).
+
+`AcquireRequest` also carries the optional `idempotency_key` (snake_case
+here — every other client spells it `idempotencyKey`): while the slot bound
+to your key is alive, resending the same key with an unchanged spec returns
+the existing slot instead of creating a second one. One key per logical
+acquisition; semantics and recipes:
+[Idempotent acquire](../concepts/slots-lifecycle.md#idempotent-acquire).
 
 ## The `KailashClient` facade
 

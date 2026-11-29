@@ -83,4 +83,16 @@ class SlotEntityTest {
     slot.setManagementUrl("http://hatchet-mgmt:18888");
     assertThat(slot.getManagementUrl()).isEqualTo("http://hatchet-mgmt:18888");
   }
+
+  @Test
+  void idempotencyKeyRoundTrips() {
+    SlotEntity slot = new SlotEntity();
+    assertThat(slot.getIdempotencyKey()).as("keyless acquire leaves the column null").isNull();
+
+    slot.setIdempotencyKey("idem-20261128-1");
+    assertThat(slot.getIdempotencyKey()).isEqualTo("idem-20261128-1");
+
+    slot.setIdempotencyKey(null);
+    assertThat(slot.getIdempotencyKey()).isNull();
+  }
 }

@@ -27,7 +27,8 @@ slot: Slot = client.slots.acquire(
     AcquireRequest(
         spec=SlotSpec(
             RedisSlotSpec(caller_app="my-app", caller_run="run-1", timeout_seconds=600)
-        )
+        ),
+        idempotency_key="run-1:redis-main",
     )
 )
 try:
@@ -37,6 +38,8 @@ finally:
 ```
 
 `SlotSpec(...)` 包一个具体 spec（多态 oneOf）；每个 category 有自己的 pydantic model——`PgSlotSpec`、`EsSlotSpec`、`RedisSlotSpec`、`RedisPinnedSlotSpec`、`RedisNsSlotSpec` 等——从包顶层或 `kailash_client.generated.models` 导入均可（较新 category 的 model 随与服务器版本配套的那次 client 发版落地）。各 category 的字段形态见 [Categories 章](../categories/redis.zh.md)。
+
+`AcquireRequest` 还收可选的 `idempotency_key`（本语言蛇形命名——其余语言的 client 都拼作 `idempotencyKey`）：你的键绑定的 slot 还活着时，同键 + 原样 spec 重发返回既有 slot，不会建第二个。一次获取一个键；语义与用法见[幂等 acquire](../concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
 ## `KailashClient` 门面 { #the-kailashclient-facade }
 

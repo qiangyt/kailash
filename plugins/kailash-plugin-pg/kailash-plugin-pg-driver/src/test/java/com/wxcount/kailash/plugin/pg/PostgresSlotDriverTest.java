@@ -131,6 +131,9 @@ class PostgresSlotDriverTest {
     jdbc = mock(JdbcTemplate.class);
 
     when(jdbc.queryForObject("SELECT current_database()", String.class)).thenReturn(DATABASE);
+
+    when(jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity", Long.class)).thenReturn(3L);
+    when(jdbc.queryForObject("SHOW max_connections", String.class)).thenReturn("100");
     catalog = mock(InstanceCatalog.class);
     when(catalog.require("postgresql", INSTANCE_NAME)).thenReturn(INSTANCE_HANDLE);
     properties = new PgPluginProperties();
@@ -155,6 +158,16 @@ class PostgresSlotDriverTest {
   @Test
   void categoryId_isPostgresql() {
     assertThat(driver.categoryId()).isEqualTo("postgresql");
+  }
+
+  @Test
+  void requiresInstances_true() {
+    assertThat(driver.requiresInstances()).isTrue();
+  }
+
+  @Test
+  void requiresAdminCredentials_true() {
+    assertThat(driver.requiresAdminCredentials()).isTrue();
   }
 
   @Test
@@ -197,7 +210,71 @@ class PostgresSlotDriverTest {
   void probeInstanceHealth_select1Ok_returnsUp() {
     when(jdbc.queryForObject("SELECT 1", Integer.class)).thenReturn(1);
 
-    assertThat(driver.probeInstanceHealth(INSTANCE_HANDLE).up()).isTrue();
+    InstanceHealth health = driver.probeInstanceHealth(INSTANCE_HANDLE);
+
+    assertThat(health.up()).isTrue();
+    assertThat(health.gauges())
+        .containsEntry("connections", 3L)
+        .containsEntry("connections_limit", 100L);
+  }
+
+  @Test
+  void probeInstanceHealth_gaugeCollectionFails_stillUpWithNullGauges() {
+    when(jdbc.queryForObject("SELECT 1", Integer.class)).thenReturn(1);
+    when(jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity", Long.class))
+        .thenThrow(new DataAccessException("permission denied") {});
+
+    InstanceHealth health = driver.probeInstanceHealth(INSTANCE_HANDLE);
+
+    assertThat(health.up()).isTrue();
+    assertThat(health.gauges()).isNull();
+
+    assertThat(logEvents.list)
+        .anySatisfy(
+            event -> {
+              assertThat(event.getLevel()).isEqualTo(Level.WARN);
+              assertThat(event.getFormattedMessage()).contains("gauge collection failed");
+              assertThat(event.getThrowableProxy()).isNotNull();
+            });
+  }
+
+  @Test
+  void probeInstanceHealth_gaugeLimitNotNumeric_stillUpWithNullGauges() {
+    when(jdbc.queryForObject("SELECT 1", Integer.class)).thenReturn(1);
+    when(jdbc.queryForObject("SHOW max_connections", String.class)).thenReturn(" oops ");
+
+    InstanceHealth health = driver.probeInstanceHealth(INSTANCE_HANDLE);
+
+    assertThat(health.up()).isTrue();
+    assertThat(health.gauges()).isNull();
+    assertThat(logEvents.list)
+        .anySatisfy(
+            event -> {
+              assertThat(event.getLevel()).isEqualTo(Level.WARN);
+              assertThat(event.getFormattedMessage()).contains("gauge collection failed");
+              assertThat(event.getThrowableProxy()).isNotNull();
+            });
+  }
+
+  @Test
+  void probeInstanceHealth_gaugeRowIsNull_stillUpWithNullGauges() {
+    when(jdbc.queryForObject("SELECT 1", Integer.class)).thenReturn(1);
+    when(jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity", Long.class)).thenReturn(null);
+
+    InstanceHealth health = driver.probeInstanceHealth(INSTANCE_HANDLE);
+
+    assertThat(health.up()).isTrue();
+    assertThat(health.gauges()).isNull();
+    assertThat(logEvents.list)
+        .anySatisfy(
+            event -> {
+              assertThat(event.getLevel()).isEqualTo(Level.WARN);
+              assertThat(event.getFormattedMessage())
+                  .contains("gauge collection failed")
+                  .contains("null gauge row");
+
+              assertThat(event.getThrowableProxy()).isNull();
+            });
   }
 
   @Test
@@ -243,6 +320,10 @@ class PostgresSlotDriverTest {
     JdbcTemplate adminJdbc = mock(JdbcTemplate.class);
     JdbcTemplate probeJdbc = mock(JdbcTemplate.class);
     when(probeJdbc.queryForObject("SELECT 1", Integer.class)).thenReturn(1);
+
+    when(probeJdbc.queryForObject("SELECT count(*) FROM pg_stat_activity", Long.class))
+        .thenReturn(1L);
+    when(probeJdbc.queryForObject("SHOW max_connections", String.class)).thenReturn("100");
     PostgresSlotDriver twoPoolDriver =
         new PostgresSlotDriver(
             catalog,

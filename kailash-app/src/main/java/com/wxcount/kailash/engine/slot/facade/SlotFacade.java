@@ -55,6 +55,7 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -146,20 +147,34 @@ public class SlotFacade implements SlotApi {
 
   @Override
   public Slot acquire(AcquireRequest request) {
-    long startMillis = System.currentTimeMillis();
-    try {
-      return acquireWithWait(request, AuthContext.get().userId());
-    } finally {
-      metrics.recordAcquire(System.currentTimeMillis() - startMillis);
-    }
+    return acquireWithWait(request, AuthContext.get().userId());
   }
 
   private Slot acquireOnce(AcquireRequest request, String owner, PlacementIdentity identity) {
+    return acquireOnce(request, owner, identity, false);
+  }
+
+  private Slot acquireOnce(
+      AcquireRequest request, String owner, PlacementIdentity identity, boolean idempotencyRetry) {
     long startMillis = System.currentTimeMillis();
+
+    Slot idempotent = idempotentPrecheckOrNull(request, owner);
+    if (idempotent != null) {
+      return idempotent;
+    }
     ResolvedSnapshot snapshot =
         resolveSnapshotRef(request, identity.tenantId());
-    SlotEntity slot =
-        self.getObject().acquireClaimInTransaction(request, owner, snapshot.affinity(), identity);
+    SlotEntity slot;
+    try {
+      slot =
+          self.getObject().acquireClaimInTransaction(request, owner, snapshot.affinity(), identity);
+    } catch (DataIntegrityViolationException e) {
+
+      if (!SlotService.isIdempotencyKeyViolation(e)) {
+        throw e;
+      }
+      return onIdempotencyCollision(request, owner, identity, idempotencyRetry);
+    }
     try {
       AcquireResult out;
       try {
@@ -202,6 +217,46 @@ public class SlotFacade implements SlotApi {
       self.getObject().acquireAbortInTransaction(slot, e, startMillis);
       throw e;
     }
+  }
+
+  private Slot idempotentPrecheckOrNull(AcquireRequest request, String owner) {
+    String key = request.idempotencyKey();
+    if (key == null || request.spec() == null) {
+      return null;
+    }
+    slotService.validateIdempotencyKey(key);
+    return slotService
+        .findIdempotentSlot(owner, request.spec().category(), key)
+        .map(
+            hit -> {
+              Slot out =
+                  slotService.dispatchIdempotentHit(key, hit, request.spec(), request.snapshotId());
+
+              metrics.incrementIdempotentHit();
+              return out;
+            })
+        .orElse(null);
+  }
+
+  private Slot onIdempotencyCollision(
+      AcquireRequest request, String owner, PlacementIdentity identity, boolean retrying) {
+    metrics.incrementIdempotencyCollision();
+    log.info(
+        "[slot-facade] idempotent acquire collision: key={}, category={}",
+        request.idempotencyKey(),
+        request.spec().category());
+    Slot hit = idempotentPrecheckOrNull(request, owner);
+    if (hit != null) {
+      return hit;
+    }
+    if (retrying) {
+      throw new ConflictException(
+          SlotErrorCode.SLOT_TRANSITIONAL,
+          "idempotencyKey '"
+              + request.idempotencyKey()
+              + "' is under concurrent acquisition, retry later");
+    }
+    return acquireOnce(request, owner, identity, true);
   }
 
   static SystemException templateDistributionUnsupported(
@@ -274,49 +329,55 @@ public class SlotFacade implements SlotApi {
   }
 
   public Slot acquireWithWait(AcquireRequest request, String owner) {
+    long metricsStart = System.currentTimeMillis();
+    try {
 
-    PlacementIdentity identity =
-        new PlacementIdentity(Authz.tenantOf(AuthContext.get()), request.clientId());
-    if (request.whenFull() != WhenFull.WAIT) {
-      return acquireOnce(request, owner, identity);
-    }
-    Instant deadline = Instant.now().plus(waitProperties.getWaitTimeout());
-    ServiceUnavailableException last = null;
-    while (Instant.now().isBefore(deadline)) {
-      try {
+      PlacementIdentity identity =
+          new PlacementIdentity(Authz.tenantOf(AuthContext.get()), request.clientId());
+      if (request.whenFull() != WhenFull.WAIT) {
         return acquireOnce(request, owner, identity);
-      } catch (ServiceUnavailableException e) {
-        if (e.getErrorCode() != SlotErrorCode.NO_CAPACITY) {
-          throw e;
-        }
-        last = e;
-
-        log.info(
-            "[slot-facade] WAIT retry, category={}, capacity still full, message={}",
-            request.spec().category(),
-            e.getMessage());
+      }
+      Instant deadline = Instant.now().plus(waitProperties.getWaitTimeout());
+      ServiceUnavailableException last = null;
+      while (Instant.now().isBefore(deadline)) {
         try {
-          sleeper.sleep(waitProperties.getWaitPollInterval());
-        } catch (InterruptedException ie) {
+          return acquireOnce(request, owner, identity);
+        } catch (ServiceUnavailableException e) {
+          if (e.getErrorCode() != SlotErrorCode.NO_CAPACITY) {
+            throw e;
+          }
+          last = e;
 
-          Thread.currentThread().interrupt();
-          log.warn(
-              "[slot-facade] WAIT interrupted, category={}, giving up with last NO_CAPACITY",
+          log.info(
+              "[slot-facade] WAIT retry, category={}, capacity still full, message={}",
               request.spec().category(),
-              ie);
-          throw e;
+              e.getMessage());
+          try {
+            sleeper.sleep(waitProperties.getWaitPollInterval());
+          } catch (InterruptedException ie) {
+
+            Thread.currentThread().interrupt();
+            log.warn(
+                "[slot-facade] WAIT interrupted, category={}, giving up with last NO_CAPACITY",
+                request.spec().category(),
+                ie);
+            throw e;
+          }
         }
       }
-    }
 
-    log.warn(
-        "[slot-facade] WAIT timeout after {}, category={}",
-        waitProperties.getWaitTimeout(),
-        request.spec().category());
-    throw new ServiceUnavailableException(
-        SlotErrorCode.NO_CAPACITY,
-        "wait timeout after " + waitProperties.getWaitTimeout() + " (capacity still full)",
-        last);
+      log.warn(
+          "[slot-facade] WAIT timeout after {}, category={}",
+          waitProperties.getWaitTimeout(),
+          request.spec().category());
+      throw new ServiceUnavailableException(
+          SlotErrorCode.NO_CAPACITY,
+          "wait timeout after " + waitProperties.getWaitTimeout() + " (capacity still full)",
+          last);
+    } finally {
+
+      metrics.recordAcquire(System.currentTimeMillis() - metricsStart);
+    }
   }
 
   @Override
@@ -657,7 +718,8 @@ public class SlotFacade implements SlotApi {
     }
     if (slot.getExpiresAt().isBefore(Instant.now())) {
       throw new BusinessException(
-          SlotErrorCode.SLOT_TTL_EXPIRED, "slot " + slotId + " TTL expired, reclaim pending");
+          SlotErrorCode.SLOT_TTL_EXPIRED,
+          "slot " + slotId + " TTL expired, reclaim pending (retry after reclamation)");
     }
     slotService.requireStable(slotId, slot.getStatus());
     return slot;

@@ -96,6 +96,14 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
         "whenFull",
         McpToolSupport.str(
             "Behavior when capacity is full: FAIL_FAST (default, error immediately) or WAIT (queue until a slot frees up)"));
+    props.put(
+        "idempotencyKey",
+        McpToolSupport.str(
+            "Optional idempotency key: resending the SAME key with an UNCHANGED spec safely retries"
+                + " a lost acquire response - the existing slot is returned instead of creating a"
+                + " second one. One key per logical acquisition (use distinct keys when acquiring"
+                + " several slots of the same category in one run); the key frees up once the slot"
+                + " is released."));
     McpSchema.Tool tool =
         McpSchema.Tool.builder(
                 "acquire_slot", McpToolSupport.schema(props, List.of("category", "timeoutSeconds")))
@@ -106,7 +114,8 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
                     + "the credentials, plain keys do not) + credentials + resourceName, ready "
                     + "to use. Size timeoutSeconds to the actual need and always release_slot "
                     + "when done. Optional snapshotId stamps the new slot from a template "
-                    + "snapshot (it lands PROVISIONED with the snapshot's contents).")
+                    + "snapshot (it lands PROVISIONED with the snapshot's contents). An optional "
+                    + "idempotencyKey makes timed-out acquire retries safe.")
             .build();
     return SyncToolSpecification.builder()
         .tool(tool)
@@ -120,8 +129,12 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
                       McpToolSupport.validate(validator, spec);
                       WhenFull whenFull = parseWhenFull(args.get("whenFull"));
                       String snapshotId = (String) args.get("snapshotId");
+                      String idempotencyKey = (String) args.get("idempotencyKey");
                       return McpToolSupport.ok(
-                          mapper, slotApi.acquire(new AcquireRequest(spec, snapshotId, whenFull)));
+                          mapper,
+                          slotApi.acquire(
+                              new AcquireRequest(
+                                  spec, snapshotId, whenFull, null, idempotencyKey)));
                     }))
         .build();
   }

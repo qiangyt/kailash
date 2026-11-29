@@ -21,6 +21,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(
@@ -166,16 +167,17 @@ class JpaCredentialGroupStoreTest {
   @DisplayName("asConstraintViolation: only errorCode 19 classifies; others pass through")
   void asConstraintViolation_negativeBranches() {
     assertThat(
-            JpaCredentialGroupStore.asConstraintViolation(
+            SqliteConstraintViolations.asConstraintViolation(
                 new RuntimeException(
                     "wrapped", new SQLException("database is locked", "HY000", 5))))
         .as("non-constraint sqlite error (SQLITE_BUSY=5) must NOT be classified as DIVE")
         .isNull();
-    assertThat(JpaCredentialGroupStore.asConstraintViolation(new IllegalStateException("io gone")))
+    assertThat(
+            SqliteConstraintViolations.asConstraintViolation(new IllegalStateException("io gone")))
         .as("non-SQL exception chain must NOT be classified as DIVE")
         .isNull();
     assertThat(
-            JpaCredentialGroupStore.asConstraintViolation(
+            SqliteConstraintViolations.asConstraintViolation(
                 new RuntimeException("wrapped", new SQLException("constraint failed", null, 19))))
         .as("errorCode 19 (SQLITE_CONSTRAINT) classifies as DIVE")
         .isNotNull();
@@ -228,5 +230,38 @@ class JpaCredentialGroupStoreTest {
     assertThat(store.findGroupHex("cg-store-f", INSTANCE, "user-f"))
         .as("hex lives on the group row - gone when the row is gone")
         .isNull();
+  }
+
+  @Test
+  @DisplayName(
+      "delete is idempotent and removes the row; list returns usernames; increment missing group fails fast")
+  void deleteListAndIncrementNegativeBranch() {
+    transactionTemplate.executeWithoutResult(
+        tx -> {
+          store.create("cg-store-g", INSTANCE, "user-g1", "pass-g1");
+          store.create("cg-store-g", INSTANCE, "user-g2", "pass-g2");
+        });
+
+    assertThat(store.list("cg-store-g", INSTANCE)).containsExactlyInAnyOrder("user-g1", "user-g2");
+    assertThat(store.list("cg-store-none", INSTANCE)).isEmpty();
+
+    assertThatThrownBy(
+            () ->
+                transactionTemplate.executeWithoutResult(
+                    tx -> store.increment("cg-store-none", INSTANCE, "user-g1")))
+        .as("incrementing a missing group is inconsistent state, must fail fast")
+        .isInstanceOf(SystemException.class);
+
+    transactionTemplate.executeWithoutResult(tx -> store.delete("cg-store-g", INSTANCE, "user-g1"));
+    assertThat(store.find("cg-store-g", INSTANCE, "user-g1"))
+        .as("deleted group must be gone")
+        .isEmpty();
+    assertThat(store.list("cg-store-g", INSTANCE)).containsExactly("user-g2");
+
+    assertThatCode(
+            () ->
+                transactionTemplate.executeWithoutResult(
+                    tx -> store.delete("cg-store-g", INSTANCE, "user-g1")))
+        .doesNotThrowAnyException();
   }
 }

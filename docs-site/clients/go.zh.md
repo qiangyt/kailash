@@ -38,6 +38,7 @@ func main() {
 		Spec: kailashclient.RedisSlotSpecAsSlotSpec(
 			kailashclient.NewRedisSlotSpec("my-app", "run-1", 600),
 		),
+		IdempotencyKey: kailashclient.PtrString("run-1:redis-main"),
 	}
 	slot, _, err := client.SlotControllerAPI.Acquire(ctx).AcquireRequest(request).Execute()
 	if err != nil {
@@ -54,6 +55,8 @@ func main() {
 ```
 
 `SlotSpec` 是 oneOf 包装——用 `...AsSlotSpec` 帮手函数包一个具体 spec（`DemoSlotSpecAsSlotSpec`、`PgSlotSpecAsSlotSpec`、`RedisSlotSpecAsSlotSpec` 等）。各 category 的字段形态见 [Categories 章](../categories/redis.zh.md)。
+
+`AcquireRequest` 还带可选的 `IdempotencyKey`（`*string` 类型——用 `PtrString` 帮手函数赋值）：你的键绑定的 slot 还活着时，同键 + 原样 spec 重发返回既有 slot，不会建第二个。一次获取一个键；语义与用法见[幂等 acquire](../concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
 ## `KailashFacade` 门面 { #the-kailashfacade }
 

@@ -31,7 +31,12 @@ import org.hibernate.annotations.Mutability;
 @Entity
 @Table(
     name = "ka_slot",
-    uniqueConstraints = @UniqueConstraint(name = "uk_ka_slot_slot_id", columnNames = "slot_id"),
+    uniqueConstraints = {
+      @UniqueConstraint(name = "uk_ka_slot_slot_id", columnNames = "slot_id"),
+      @UniqueConstraint(
+          name = "uk_ka_slot_idempotency_key",
+          columnNames = {"owner", "category", "idempotency_key"})
+    },
     indexes = {
       @Index(name = "idx_ka_slot_category", columnList = "category"),
       @Index(name = "idx_ka_slot_expires_at", columnList = "expires_at")
@@ -110,6 +115,12 @@ public class SlotEntity {
 
   @Column(nullable = false)
   private boolean provider;
+
+  @Column(length = 128)
+  private String idempotencyKey;
+
+  @Column(length = 64)
+  private String boundSnapshotId;
 
   public SlotEntity() {
 
@@ -309,5 +320,21 @@ public class SlotEntity {
 
   public void setProvider(boolean provider) {
     this.provider = provider;
+  }
+
+  public String getIdempotencyKey() {
+    return idempotencyKey;
+  }
+
+  public void setIdempotencyKey(String idempotencyKey) {
+    this.idempotencyKey = idempotencyKey;
+  }
+
+  public String getBoundSnapshotId() {
+    return boundSnapshotId;
+  }
+
+  public void setBoundSnapshotId(String boundSnapshotId) {
+    this.boundSnapshotId = boundSnapshotId;
   }
 }

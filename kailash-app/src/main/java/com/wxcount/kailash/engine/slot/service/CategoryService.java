@@ -83,6 +83,7 @@ public class CategoryService {
         info.totalUsed(),
         SpecFieldIntrospector.introspect(module.slotSpecType()),
         seedFields,
+        module.gaugeFields(),
         module.description(),
         module.usage());
   }

@@ -5,6 +5,7 @@
 
 import type {
   CategoryInfo,
+  InstanceDescriptor,
   PagedModelSlotView,
   PagedModelSnapshot,
   PageMetadata,
@@ -14,6 +15,7 @@ import type {
 } from "kailash-client-ts";
 import type {
   CategoryView,
+  InstanceView,
   PageView,
   SlotConnection,
   SlotCredentials,
@@ -102,6 +104,20 @@ export function toViewCategory(info: CategoryInfo): CategoryView {
     enabled: info.enabled ?? false,
     supportedVersions: info.supportedVersions ?? [],
     sdkVersion: info.sdkVersion ?? "",
+  };
+}
+
+export function toViewInstance(d: InstanceDescriptor): InstanceView {
+  return {
+    name: d.name ?? "",
+    category: d.category ?? "",
+    version: d.version ?? "",
+    healthy: d.healthy ?? null,
+    lastProbedAt: iso(d.lastProbedAt),
+    gauges: d.gauges === undefined || d.gauges === null ? null : { ...d.gauges },
+    lastProbeDetail: d.lastProbeDetail ?? null,
+    activeSlots: d.activeSlots ?? null,
+    capacity: d.capacity ?? null,
   };
 }
 

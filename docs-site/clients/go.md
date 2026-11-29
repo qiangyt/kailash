@@ -44,6 +44,7 @@ func main() {
 		Spec: kailashclient.RedisSlotSpecAsSlotSpec(
 			kailashclient.NewRedisSlotSpec("my-app", "run-1", 600),
 		),
+		IdempotencyKey: kailashclient.PtrString("run-1:redis-main"),
 	}
 	slot, _, err := client.SlotControllerAPI.Acquire(ctx).AcquireRequest(request).Execute()
 	if err != nil {
@@ -63,6 +64,12 @@ func main() {
 helpers (`DemoSlotSpecAsSlotSpec`, `PgSlotSpecAsSlotSpec`,
 `RedisSlotSpecAsSlotSpec`, …). The per-category field shapes are documented
 under [Categories](../categories/redis.md).
+
+`AcquireRequest` also carries the optional `IdempotencyKey` (a `*string` —
+use the `PtrString` helper): while the slot bound to your key is alive,
+resending the same key with an unchanged spec returns the existing slot
+instead of creating a second one. One key per logical acquisition; semantics
+and recipes: [Idempotent acquire](../concepts/slots-lifecycle.md#idempotent-acquire).
 
 ## The `KailashFacade`
 

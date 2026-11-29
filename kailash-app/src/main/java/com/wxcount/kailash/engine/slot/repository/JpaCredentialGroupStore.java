@@ -9,7 +9,6 @@ import com.wxcount.common.exception.SystemException;
 import com.wxcount.kailash.sdk.slot.CredentialGroupStore;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import java.sql.SQLException;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -18,8 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class JpaCredentialGroupStore implements CredentialGroupStore {
-
-  private static final int SQLITE_CONSTRAINT_ERROR_CODE = 19;
 
   private final CredentialGroupRepository repository;
 
@@ -45,7 +42,8 @@ public class JpaCredentialGroupStore implements CredentialGroupStore {
 
       entityManager.flush();
     } catch (RuntimeException ex) {
-      DataIntegrityViolationException violation = asConstraintViolation(ex);
+      DataIntegrityViolationException violation =
+          SqliteConstraintViolations.asConstraintViolation(ex);
       if (violation != null) {
         throw violation;
       }
@@ -113,14 +111,5 @@ public class JpaCredentialGroupStore implements CredentialGroupStore {
             + "/"
             + username
             + " (inconsistent state, please investigate)");
-  }
-
-  static DataIntegrityViolationException asConstraintViolation(RuntimeException ex) {
-    for (Throwable t = ex; t != null; t = t.getCause()) {
-      if (t instanceof SQLException sql && sql.getErrorCode() == SQLITE_CONSTRAINT_ERROR_CODE) {
-        return new DataIntegrityViolationException(sql.getMessage(), ex);
-      }
-    }
-    return null;
   }
 }

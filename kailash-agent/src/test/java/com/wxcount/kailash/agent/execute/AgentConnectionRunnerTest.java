@@ -201,11 +201,22 @@ class AgentConnectionRunnerTest {
     AgentMessages.HeartbeatRequest sent = heartbeatPayload();
     assertThat(sent.instances().get(0).healthy()).isTrue();
     assertThat(sent.instances().get(0).discoveredContexts()).containsExactly("ctx-1");
+
+    assertThat(sent.instances().get(0).detail()).isEqualTo("ok");
+  }
+
+  @Test
+  void heartbeatOnceForwardsGaugesFromProbe() {
+    driver.nextHealth = InstanceHealth.up("ok", java.util.Map.of("connections", 26L));
+
+    runner.heartbeatOnce();
+
+    assertThat(heartbeatPayload().instances().get(0).gauges()).containsEntry("connections", 26L);
   }
 
   @Test
   void heartbeatOnceReportsDownWhenProbeSaysDown() {
-    driver.nextHealth = InstanceHealth.down("refused");
+    driver.nextHealth = InstanceHealth.down("SELECT 1 failed: Connection refused");
 
     runner.heartbeatOnce();
 
@@ -213,6 +224,8 @@ class AgentConnectionRunnerTest {
         heartbeatPayload().instances().get(0);
     assertThat(report.healthy()).isFalse();
     assertThat(report.discoveredContexts()).isNull();
+
+    assertThat(report.detail()).isEqualTo("SELECT 1 failed: Connection refused");
   }
 
   @Test
@@ -221,7 +234,11 @@ class AgentConnectionRunnerTest {
 
     assertThatCode(() -> runner.heartbeatOnce()).doesNotThrowAnyException();
 
-    assertThat(heartbeatPayload().instances().get(0).healthy()).isFalse();
+    AgentMessages.HeartbeatRequest.AgentInstanceHealth report =
+        heartbeatPayload().instances().get(0);
+    assertThat(report.healthy()).isFalse();
+
+    assertThat(report.detail()).isNull();
   }
 
   @Test
@@ -234,6 +251,8 @@ class AgentConnectionRunnerTest {
         heartbeatPayload().instances().get(0);
     assertThat(report.name()).isEqualTo("inst-2");
     assertThat(report.healthy()).isFalse();
+
+    assertThat(report.detail()).isNull();
   }
 
   @Test

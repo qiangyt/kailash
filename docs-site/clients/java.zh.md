@@ -43,6 +43,7 @@ import com.wxcount.kailash.client.api.SlotControllerApi;
 import com.wxcount.kailash.plugin.redis.RedisSlotSpec;
 import com.wxcount.kailash.sdk.dto.AcquireRequest;
 import com.wxcount.kailash.sdk.dto.Slot;
+import com.wxcount.kailash.sdk.dto.WhenFull;
 
 ApiClient apiClient = KailashApiClient.builder()
     .baseUrl("http://<your-host>:18080")
@@ -55,7 +56,8 @@ spec.setCallerApp("my-app");
 spec.setCallerRun("run-1");
 spec.setTimeoutSeconds(600);
 
-Slot slot = slots.acquire(new AcquireRequest(spec));
+Slot slot = slots.acquire(
+    new AcquireRequest(spec, null, WhenFull.FAIL_FAST, null, "run-1:redis-main"));
 try {
     System.out.println(slot.slotId() + " -> " + slot.urls().get("redis"));
 } finally {
@@ -64,6 +66,8 @@ try {
 ```
 
 具体 spec 类是普通 DTO：构造器收 category 专属字段，基类字段用上面的 setter——比如 `PgSlotSpec` 的 `schemaSuffix` 走构造器。各 category 的 spec 形态见 [Categories 章](../categories/redis.zh.md)。
+
+`AcquireRequest` 是 record，第 5 个组件是可选的 `idempotencyKey`（更短的 1/2/3/4 参构造器把它置 null）：你的键绑定的 slot 还活着时，同键 + 原样 spec 重发返回既有 slot，不会建第二个。一次获取一个键；语义与用法见[幂等 acquire](../concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
 `KailashApiClient.builder()` 是默认入口：它预挂了注册 `Slot.connection` 多态子类的 serializer（各 category 的 connection 类住在对应插件 sdk 里）。裸 `ApiClient.builder()`——wxcount-common 的通用传输层——不知道这些子类，遇到携带 `connection` 的 payload 就抛 `InvalidTypeIdException`，所以别那样构造 client。classpath 上一个插件 sdk 都没有时，挂上的 serializer 平滑退化：`connection` 读回来是 `null`（connection 重塑前的旧形态），不抛。
 

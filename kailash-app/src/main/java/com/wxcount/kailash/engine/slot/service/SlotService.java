@@ -6,6 +6,7 @@ package com.wxcount.kailash.engine.slot.service;
 
 import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
+import com.wxcount.common.exception.BusinessException;
 import com.wxcount.common.exception.ConflictException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.NotFoundException;
@@ -29,6 +30,7 @@ import com.wxcount.kailash.engine.slot.repository.SlotEntity;
 import com.wxcount.kailash.engine.slot.repository.SlotRepository;
 import com.wxcount.kailash.engine.slot.repository.SnapshotEntity;
 import com.wxcount.kailash.engine.slot.repository.SnapshotRepository;
+import com.wxcount.kailash.engine.slot.repository.SqliteConstraintViolations;
 import com.wxcount.kailash.sdk.audit.AuditEventType;
 import com.wxcount.kailash.sdk.audit.TriggerSource;
 import com.wxcount.kailash.sdk.auth.AuthContext;
@@ -65,6 +67,7 @@ import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.env.Environment;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -161,6 +164,8 @@ public class SlotService {
           SlotErrorCode.SPEC_FIELD_INVALID, "acquire request must contain spec");
     }
 
+    validateIdempotencyKey(request.idempotencyKey());
+
     String category = spec.category();
     validateTimeout(spec);
     requireKnownCategory(
@@ -186,9 +191,21 @@ public class SlotService {
           "requestedCredentials.username is reserved (instance admin account)");
     }
     SlotEntity slot = assembleSlot(spec, placed, owner, identity);
+    slot.setIdempotencyKey(request.idempotencyKey());
     slot.setStatus(SlotStatus.ALLOCATING);
     slot.setStateChangedAt(Instant.now());
-    slotRepository.save(slot);
+
+    try {
+      slotRepository.save(slot);
+    } catch (RuntimeException ex) {
+      DataIntegrityViolationException normalized =
+          SqliteConstraintViolations.asConstraintViolation(ex);
+
+      if (normalized != null) {
+        throw normalized;
+      }
+      throw ex;
+    }
     if (placed.providerFallback() && !identity.platform()) {
 
       auditService.record(
@@ -215,6 +232,118 @@ public class SlotService {
     detail.put("slotId", slot.getSlotId());
     detail.put("category", slot.getCategory());
     return KailashMetaJson.mapper().writeValueAsString(detail);
+  }
+
+  public void validateIdempotencyKey(String key) {
+    if (key == null) {
+      return;
+    }
+    boolean ok =
+        !key.isEmpty() && key.length() <= 128 && key.chars().allMatch(c -> c >= 0x20 && c <= 0x7E);
+    if (!ok) {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "idempotencyKey (length="
+              + key.length()
+              + ") is invalid: must be 1-128 printable"
+              + " ASCII characters");
+    }
+  }
+
+  public Optional<SlotEntity> findIdempotentSlot(String owner, String category, String key) {
+    return slotRepository.findByOwnerAndCategoryAndIdempotencyKey(owner, category, key);
+  }
+
+  public Slot dispatchIdempotentHit(
+      String key, SlotEntity hit, SlotSpec incoming, String requestSnapshotId) {
+    if (hit.getExpiresAt().isBefore(Instant.now())) {
+      log.info(
+          "[slot-service] idempotent acquire hit expired: key={}, slotId={}, expiresAt={}",
+          key,
+          hit.getSlotId(),
+          hit.getExpiresAt());
+      throw new BusinessException(
+          SlotErrorCode.SLOT_TTL_EXPIRED,
+          "slot "
+              + hit.getSlotId()
+              + " bound to idempotencyKey '"
+              + key
+              + "' has expired, reclamation pending; retry after reclamation to acquire a fresh slot");
+    }
+    if (hit.getStatus().isTransitional()) {
+      log.info(
+          "[slot-service] idempotent acquire hit transitional: key={}, slotId={}, status={}",
+          key,
+          hit.getSlotId(),
+          hit.getStatus());
+      throw new ConflictException(
+          SlotErrorCode.SLOT_TRANSITIONAL,
+          "slot "
+              + hit.getSlotId()
+              + " bound to idempotencyKey '"
+              + key
+              + "' is in transitional state "
+              + hit.getStatus()
+              + ", retry later");
+    }
+    if (!sameSpec(incoming, hit.getSpec())) {
+      log.info(
+          "[slot-service] idempotent acquire spec mismatch: key={}, slotId={}",
+          key,
+          hit.getSlotId());
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "idempotencyKey '"
+              + key
+              + "' is already bound to a different acquire request (slot "
+              + hit.getSlotId()
+              + "); resend the original request unchanged, use a new key, or"
+              + " release slot "
+              + hit.getSlotId()
+              + " first");
+    }
+
+    if (!java.util.Objects.equals(requestSnapshotId, hit.getBoundSnapshotId())) {
+      log.info(
+          "[slot-service] idempotent acquire snapshot binding mismatch: key={}, slotId={},"
+              + " boundSnapshot={}, requestSnapshot={}",
+          key,
+          hit.getSlotId(),
+          hit.getBoundSnapshotId(),
+          requestSnapshotId);
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "idempotencyKey '"
+              + key
+              + "' is bound to slot "
+              + hit.getSlotId()
+              + " acquired from snapshot "
+              + hit.getBoundSnapshotId()
+              + "; retrying with snapshot "
+              + requestSnapshotId
+              + " is a different request —"
+              + " use a new key or release the bound slot first");
+    }
+    log.info(
+        "[slot-service] idempotent acquire hit: key={}, slotId={}, status={}",
+        key,
+        hit.getSlotId(),
+        hit.getStatus());
+    return toSlot(hit);
+  }
+
+  public boolean sameSpec(SlotSpec incoming, SlotSpec persisted) {
+    if (incoming == null || persisted == null) {
+      return incoming == null && persisted == null;
+    }
+    return KailashMetaJson.mapper()
+        .valueToTree(incoming)
+        .equals(KailashMetaJson.mapper().valueToTree(persisted));
+  }
+
+  public static boolean isIdempotencyKeyViolation(DataIntegrityViolationException e) {
+    String msg = e.getMessage() == null ? "" : e.getMessage();
+    return msg.contains("uk_ka_slot_idempotency_key") || msg.contains("ka_slot.idempotency_key");
   }
 
   public AcquireResult driverAcquire(SlotEntity slot, String snapshotRef) {
@@ -262,6 +391,8 @@ public class SlotService {
     slot.setStatus(seeded ? SlotStatus.PROVISIONED : SlotStatus.ALLOCATED);
     slot.setPrevStatus(null);
     slot.setStateChangedAt(Instant.now());
+
+    slot.setBoundSnapshotId(snapshotId);
 
     slot.setResourceGeneration(slot.getResourceGeneration() + 1);
     slotRepository.save(slot);

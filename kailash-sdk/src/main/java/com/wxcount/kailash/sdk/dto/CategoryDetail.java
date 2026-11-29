@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * category detail ({@code GET /api/categories/{category}} response) = {@link CategoryInfo} runtime
- * fields + spec/seed field introspection + plugin self-description ({@code
+ * fields + spec/seed/gauge field introspection + plugin self-description ({@code
  * SpecModule.description()}/{@code usage()}). The single answer to the three meta-questions "which
  * resources exist / which features each has / how to call it".
  *
@@ -28,5 +28,6 @@ public record CategoryDetail(
     @JsonProperty("totalUsed") long totalUsed,
     @JsonProperty("specFields") List<SpecFieldDoc> specFields,
     @JsonProperty("seedFields") List<SpecFieldDoc> seedFields,
+    @JsonProperty("gaugeFields") List<GaugeFieldDoc> gaugeFields,
     @JsonProperty("description") String description,
     @JsonProperty("usage") String usage) {}

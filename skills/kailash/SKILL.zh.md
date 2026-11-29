@@ -248,6 +248,7 @@ schema 告诉不了你的是：一句话该用哪个工具：
 
 - "清理昨天残留的 postgresql slot" → `list_slots {category: "postgresql", callerRun: "<昨天>"}` → 逐个 `release_slot`
 - "给我一个 MySQL 8.4 做实验" → `describe_category {category: "mysql"}` → `acquire_slot {category: "mysql", timeoutSeconds: 900, specJson: "{\"version\": \"8.4\"}"}`
+- "acquire 超时了 / 响应丢了——重试但别再建第二个 slot" → `acquire_slot` 带 `idempotencyKey`（1-128 个可打印 ASCII 字符）：同一个键 + 未变的 spec 重发，返回既有 slot 而不是再建一个；slot 释放后键即释放（同键换了 spec 是 `400 SLOT-1025`，消息里点名被绑的 slot）
 - "把这个 slot 重置到刚开好的样子" → `restore_snapshot {snapshotId}`（数据级回滚，只滚它自己的源 slot——快照后新建的表保留，被 ALTER 过的表会因列不匹配而失败）；要从那个快照开一个*新* slot → `acquire_slot` 带 `snapshotId`
 - "删掉这个快照 / 回收模板配额" → `delete_snapshot {snapshotId}`（模板快照的唯一回收路径——没有 TTL，没有任何自动淘汰）
 - "这个 slot 是谁建的" → `get_slot_history {slotId}` 或 `search_audit_events {slotId}`

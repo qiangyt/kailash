@@ -34,6 +34,8 @@ kailash 引擎是纯控制面：自己不起容器、不持有任何基础设施
 - **实例健康**——每个 agent 按心跳节拍（默认 **10s**，`agent.heartbeat-interval`）在本地探测自己的实例，跑的是各 category driver 自己的检查（MySQL 是真发一次 `SELECT 1`；缺省是 TCP 连接），结果随 `agent.heartbeat` notify 上报。引擎对这些上报做**不对称防抖**：要连续 `kailash.agent.heartbeat-unhealthy-strikes`（默认 **3**）拍上报 unhealthy 才把实例翻成 DOWN——单拍探测抖动（管理面一次瞬时 503、GC 停顿）不再把实例踢出放置候选；这期间 acquire 仍会落到它头上、拿到的是驱动层真实错误，而不是 `503`「无健康实例」。恢复方向**不防抖**：第一拍 healthy 上报即时翻回 UP 并清零计数。翻成 DOWN 的实例被移出放置候选但**不会**被摘除——已有 slot 不受影响。
 - **agent 存活**——分离式 agent 的存活就是它的 WebSocket 连接：断连立即把该 agent 判 DOWN、名下实例全部翻不健康（落陈旧标记），重连后的 register 会恢复。一体式 agent 没有连接可断；它的健康循环只上报实测值。
 
+心跳探测也是**实例级水位（gauges）**的采集点。每一拍（默认 10s）agent 借该 category 自己的探测顺带采集资源水位读数——目前只有声明了水位采集的 category 有读数（当前仅 PostgreSQL 插件：上报当前连接数与 `max_connections` 上限，各键含义见 [category 页](../categories/postgresql.zh.md#instance-gauges)），其余 category 上报 `null`。读数与健康结果同拍上报、按实例持久化，以只读形态出现在实例列表的 `gauges` 字段里，与 `lastProbedAt`/`lastProbeDetail` 并排——键集由 category 详情的 `gaugeFields` 自描述。水位是**最后一拍的快照，不是实时值**：agent 断连不会清掉它（心跳只是不再更新），所以要和 `lastProbedAt` 一起读来判断新鲜度；离线的 BYOC 实例同样保留最后一拍读数。某拍采集失败则该拍上报为 null——不影响健康判定。
+
 DOWN 实例上的存量 slot 在自己的操作碰到资源之前照常可用；新的 acquire 会避开它（没有健康候选时 `503 SLOT-1010`）。
 
 ## 放置：你的 slot 落在哪台
@@ -47,6 +49,8 @@ acquire 时引擎跑一条固定流水线。租户是第一道：USER 的候选 
 5. **下一段，然后 PROVIDER 池**——某段候选耗尽（全满/全不健康/被过滤）就进下一站点；全部站点耗尽后，`providerFallback=ENABLED` 的租户落入共享 **PROVIDER 池**（PROVIDER 池 agent 的实例，无站点概念）——受该租户 `providerSlotQuota` 个活跃 PROVIDER slot 的配额约束。PROVIDER 池交付的 slot 带 `provider: true` 且 `site: null`——你的工具能看出自己跑在兜底容量上。兜底 `DISABLED`（或配额耗尽）时 acquire 失败：`409 SLOT-1022`。
 
 容量复核最后仍在行锁内进行，两个并发 acquire 不会把某台实例的 `capacity` 超卖。
+
+`clientId` 与 `idempotencyKey` 回答的是两个不同的问题。`clientId` 是**新 slot 的放置偏好**：带上它，一次全新 acquire 会尽量落回该 client 上次 acquire 的实例。`idempotencyKey`（见[slot 与生命周期](slots-lifecycle.zh.md#idempotent-acquire)）关心的是**同一个 slot**：它对一次获取的重试做去重，不参与放置。两者互不影响、可同传——键未命中时 `clientId` 照常参与放置；键命中时放置流水线根本不执行，返回的 slot 就停在它首次放置的实例上。
 
 错误形态：没有健康候选 → `503 SLOT-1010`（`NO_AVAILABLE_INSTANCE`）；有候选但全满 → `503 SLOT-1015`（`NO_CAPACITY`）；放置流水线拒绝（兜底禁用、钉住的组不可用、PROVIDER 配额耗尽）→ `409 SLOT-1022`，其 `message` 是逐字诊断文案。acquire 请求里传 `whenFull: "WAIT"` 可以排队等容量空出来，而不是立即失败。注意每种状态的 slot——包括 `FAILED`——在 release 之前都占着容量。
 

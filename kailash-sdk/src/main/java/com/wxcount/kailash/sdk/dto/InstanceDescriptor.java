@@ -5,6 +5,8 @@
 package com.wxcount.kailash.sdk.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.Instant;
+import java.util.Map;
 
 /**
  * sanitized description of a registered instance (safe for consumers — no credentials); appears in
@@ -15,6 +17,11 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * assembled on the fly at the engine egress, where the two fields are fixed placeholders (healthy
  * always true, activeSlots always 0 — see the {@code instance} component note on {@link Slot}), and
  * the five registration fields take the registration info at assembly time.
+ *
+ * <p>The same placeholder semantics apply to the three probe/gauge fields {@code
+ * lastProbedAt}/{@code lastProbeDetail}/{@code gauges}: only the instances list endpoint fills them
+ * (from the live {@code ka_instance} row); the slot egress and the data-plane driver view always
+ * carry {@code null} there — the egress and the handle hold no probe-time data.
  *
  * @param name instance name (unique at registration time, unique within the category)
  * @param category resource category
@@ -38,6 +45,15 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * @param site the site the instance resides in (read-only; inherited from the registering agent's
  *     site tag, one half of the isolation key {@code (tenantId, site)}; {@code null} for
  *     PROVIDER/platform-agent instances)
+ * @param lastProbedAt time of the most recent instance probe (reported by the agent heartbeat and
+ *     persisted in the {@code ka_instance} row; filled only on the instances list endpoint — see
+ *     the class javadoc)
+ * @param lastProbeDetail probe detail text (success context, or the DOWN reason on failure; same
+ *     list-endpoint-only timing as {@code lastProbedAt})
+ * @param gauges instance-level resource-watermark readings from the latest probe (PG =
+ *     connections/connections_limit; key meanings declared by {@code SpecModule#gaugeFields()});
+ *     {@code null} = the category collects no gauges; same list-endpoint-only timing as {@code
+ *     lastProbedAt}
  * @author kailash-sdk
  * @since 1.0
  */
@@ -52,14 +68,54 @@ public record InstanceDescriptor(
     @JsonProperty("capacity") int capacity,
     @JsonProperty("agentId") String agentId,
     @JsonProperty("tenantId") String tenantId,
-    @JsonProperty("site") String site) {
+    @JsonProperty("site") String site,
+    @JsonProperty("lastProbedAt") Instant lastProbedAt,
+    @JsonProperty("lastProbeDetail") String lastProbeDetail,
+    @JsonProperty("gauges") Map<String, Long> gauges) {
 
   /**
-   * nine-parameter convenience construction (the tenant/site ownership fields default to null) —
-   * compatibility entry for existing call forms; control-plane assembly (instances list / slot
-   * egress) uses the eleven-parameter canonical form with in-row values, and the data-plane driver
-   * view ({@link InstanceHandle#toDescriptor}) always uses this form — the handle carries no
-   * tenant/site info.
+   * eleven-parameter convenience construction — the three probe/gauge fields default to null. Used
+   * by the slot egress ({@code Slot#instance()}) and the data-plane driver view ({@link
+   * InstanceHandle#toDescriptor}), which carry no probe-time data; only the instances list endpoint
+   * fills them from the live {@code ka_instance} row.
+   */
+
+  @SuppressWarnings("PMD.ExcessiveParameterList")
+  public InstanceDescriptor(
+      String name,
+      String category,
+      String version,
+      String endpoint,
+      String managementUrl,
+      boolean healthy,
+      long activeSlots,
+      int capacity,
+      String agentId,
+      String tenantId,
+      String site) {
+    this(
+        name,
+        category,
+        version,
+        endpoint,
+        managementUrl,
+        healthy,
+        activeSlots,
+        capacity,
+        agentId,
+        tenantId,
+        site,
+        null,
+        null,
+        null);
+  }
+
+  /**
+   * nine-parameter convenience construction (the tenant/site ownership fields and the three
+   * probe/gauge fields default to null) — compatibility entry for existing call forms (plugin test
+   * fixtures / wire round-trip tests); the slot egress and the data-plane driver view ({@link
+   * InstanceHandle#toDescriptor}) use the eleven-parameter form above — the handle carries no
+   * tenant/site or probe-time info.
    *
    * @param name instance name
    * @param category resource category

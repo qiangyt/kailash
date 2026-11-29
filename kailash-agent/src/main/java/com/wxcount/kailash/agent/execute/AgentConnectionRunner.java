@@ -148,7 +148,7 @@ public class AgentConnectionRunner implements ApplicationRunner, DisposableBean 
     Optional<SlotDriver> driver = registry.tryGet(instance.getCategory());
     if (driver.isEmpty()) {
       return new AgentMessages.HeartbeatRequest.AgentInstanceHealth(
-          instance.getName(), instance.getCategory(), false, null);
+          instance.getName(), instance.getCategory(), false, null, null, null);
     }
     InstanceHandle handle = catalog.require(instance.getCategory(), instance.getName());
     try {
@@ -157,7 +157,9 @@ public class AgentConnectionRunner implements ApplicationRunner, DisposableBean 
           instance.getName(),
           instance.getCategory(),
           health.up(),
-          health.up() ? health.discoveredContexts() : null);
+          health.up() ? health.discoveredContexts() : null,
+          health.gauges(),
+          health.detail());
     } catch (Exception e) {
       log.warn(
           "[kailash-agent] instance probe failed: {}/{}",
@@ -165,7 +167,7 @@ public class AgentConnectionRunner implements ApplicationRunner, DisposableBean 
           instance.getName(),
           e);
       return new AgentMessages.HeartbeatRequest.AgentInstanceHealth(
-          instance.getName(), instance.getCategory(), false, null);
+          instance.getName(), instance.getCategory(), false, null, null, null);
     }
   }
 

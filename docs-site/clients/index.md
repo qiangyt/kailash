@@ -16,6 +16,11 @@ All examples acquire a `redis` slot, print its connection URL, and release it in
 `finally` (or the language's equivalent) — the form that
 also deprovisions the underlying resource. Replace `http://<your-host>:18080`
 with your server's address and `<user>` / `<password>` with your account.
+Every snippet also carries an `idempotencyKey` (`idempotency_key` in Python
+and Rust): while the slot bound to your key is alive, resending the same key
+with an unchanged spec returns the existing slot instead of creating a
+second one — see
+[Idempotent acquire](../concepts/slots-lifecycle.md#idempotent-acquire).
 
 ## The same call in six languages
 
@@ -28,6 +33,7 @@ with your server's address and `<user>` / `<password>` with your account.
     import com.wxcount.kailash.plugin.redis.RedisSlotSpec;
     import com.wxcount.kailash.sdk.dto.AcquireRequest;
     import com.wxcount.kailash.sdk.dto.Slot;
+    import com.wxcount.kailash.sdk.dto.WhenFull;
 
     ApiClient apiClient = KailashApiClient.builder()
         .baseUrl("http://<your-host>:18080")
@@ -40,7 +46,8 @@ with your server's address and `<user>` / `<password>` with your account.
     spec.setCallerRun("run-1");
     spec.setTimeoutSeconds(600);
 
-    Slot slot = slots.acquire(new AcquireRequest(spec));
+    Slot slot = slots.acquire(
+        new AcquireRequest(spec, null, WhenFull.FAIL_FAST, null, "run-1:redis-main"));
     try {
         System.out.println(slot.slotId() + " -> " + slot.urls().get("redis"));
     } finally {
@@ -59,7 +66,8 @@ with your server's address and `<user>` / `<password>` with your account.
         AcquireRequest(
             spec=SlotSpec(
                 RedisSlotSpec(caller_app="my-app", caller_run="run-1", timeout_seconds=600)
-            )
+            ),
+            idempotency_key="run-1:redis-main",
         )
     )
     try:
@@ -78,6 +86,7 @@ with your server's address and `<user>` / `<password>` with your account.
     const slot = await client.slots.acquire({
       acquireRequest: {
         spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 },
+        idempotencyKey: "run-1:redis-main",
       },
     });
     try {
@@ -96,7 +105,10 @@ with your server's address and `<user>` / `<password>` with your account.
 
     const slot = await new Promise((resolve, reject) => {
       client.slots.acquire(
-        { spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 } },
+        {
+          spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 },
+          idempotencyKey: "run-1:redis-main",
+        },
         (err, data) => (err ? reject(err) : resolve(data)),
       );
     });
@@ -130,6 +142,7 @@ with your server's address and `<user>` / `<password>` with your account.
             Spec: kailashclient.RedisSlotSpecAsSlotSpec(
                 kailashclient.NewRedisSlotSpec("my-app", "run-1", 600),
             ),
+            IdempotencyKey: kailashclient.PtrString("run-1:redis-main"),
         }
         slot, _, err := client.SlotControllerAPI.Acquire(ctx).AcquireRequest(request).Execute()
         if err != nil {
@@ -158,11 +171,12 @@ with your server's address and `<user>` / `<password>` with your account.
             Some(("<user>", "<password>")),
         );
 
-        let request = AcquireRequest::new(SlotSpec::Redis(Box::new(RedisSlotSpec::new(
+        let mut request = AcquireRequest::new(SlotSpec::Redis(Box::new(RedisSlotSpec::new(
             "my-app".to_string(),
             "run-1".to_string(),
             600,
         ))));
+        request.idempotency_key = Some("run-1:redis-main".to_string());
         let slot = slot_controller_api::acquire(&client.configuration, request).await?;
         println!("{:?} {:?}", slot.slot_id, slot.urls);
 

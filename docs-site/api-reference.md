@@ -39,17 +39,27 @@ Slot lifecycle writes and the list. The acquire body is an `AcquireRequest`:
 `snapshotId` (optional — acquire straight into a snapshot's state), `whenFull`
 (`FAIL_FAST` by default, or `WAIT` to queue while the pool is full), and
 `clientId` (optional — a self-declared logical client id, ≤ 128 printable
-characters; longer ids or ids containing control characters are a `400`). It
+ASCII characters; longer ids, control characters, or non-ASCII characters
+(e.g. accented letters) are a `400`). It
 steers **placement affinity** only: with a tenant-backed request, repeated
 acquires with the same `clientId` and category try to land on the same
 instance. It is **not a security boundary** — forging another client's id can
 at most take over its affinity preference within the same tenant and never
 changes any permission check; when several runners share one account, give
-each a different `clientId`.
+each a different `clientId`. `idempotencyKey` (optional — 1–128 printable
+ASCII characters; an empty value, a longer one, or one containing
+control/non-ASCII characters is a `400`) makes **retries safe**: while a slot
+acquired with your key is alive, resending the same key with an identical
+`spec` returns that existing slot instead of creating a second one — the key
+frees up when the slot is released or reclaimed, and resending with a
+*different* `spec` **or a different `snapshotId`** (the key binds both; the
+first acquire-with-snapshot stamps its snapshot id on the slot) under the
+same key is a `400`. See
+[Idempotent acquire](concepts/slots-lifecycle.md#idempotent-acquire).
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
-| `POST` | `/api/slots` | any user | Acquire a slot; body carries the spec (and optional `snapshotId`/`whenFull`/`clientId`). The caller becomes the slot's owner. |
+| `POST` | `/api/slots` | any user | Acquire a slot; body carries the spec (and optional `snapshotId`/`whenFull`/`clientId`/`idempotencyKey`). The caller becomes the slot's owner. |
 | `GET` | `/api/slots` | any user | Paged slot list, scoped to your own slots (ROOT sees all). Filters: `category`, `status`, `ownerUsername`, `callerApp`, `callerRun` (comma-separated, OR within a group), `q` (case-insensitive contains), `page` (0-based), `size` (default 20, max 100 — out of range is a 400), `sort` (default `createdAt,desc`, whitelisted fields). |
 | `DELETE` | `/api/slots/{slotId}` | owner or ROOT | Release the slot — deprovisions the underlying resource and deletes the row. There is no row-only path: every release is a full one. |
 | `POST` | `/api/slots/{slotId}/provision` | owner or ROOT | Apply the seed from the request body, driving the slot to `PROVISIONED`. |
@@ -121,7 +131,7 @@ Disabled categories remain visible and their instances keep registering —
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
 | `GET` | `/api/categories` | any user | List all categories with `enabled`, `supportedVersions` (aggregated from the registered instances' reported version lists), `sdkVersion` and instance health counts. **Multi-tenant scope**: `instanceCount`/`healthyCount`/`totalCapacity` count the instances *you can see* (USER: own tenant; ROOT and tenant-less AGENT accounts: all). `totalUsed` stays a global slot count across tenants. |
-| `GET` | `/api/categories/{category}` | any user | One category's detail: runtime state plus spec/seed field introspection. Unknown category → 404. |
+| `GET` | `/api/categories/{category}` | any user | One category's detail: runtime state plus spec/seed field introspection. The detail also carries `gaugeFields` — a self-describing list (`name` + `description`) of the instance-level watermark keys this category's probes report (PG, for example, reports `connections`/`connections_limit`); categories without gauge collection return an empty list. Unknown category → 404. |
 | `POST` | `/api/categories/{category}/enable` | ROOT | Flip `enabled` to true. Idempotent; unknown category → 404 (`SLOT-1009`). |
 | `POST` | `/api/categories/{category}/disable` | ROOT | Flip `enabled` to false. Idempotent; unknown → 404; active slots → 409 (`SLOT-1002`). |
 
@@ -133,7 +143,7 @@ report ([Instances & Enablement](administration/instances-and-enablement.md))
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
-| `GET` | `/api/categories/{category}/instances` | any user | List the category's registered instances with live `healthy` and active-slot counts. **Multi-tenant scope**: a USER sees only own-tenant instances; ROOT and tenant-less AGENT accounts (platform infrastructure) see all; AGENT accounts with a tenant see their own tenant's. Each entry carries `agentId` (owning agent account), plus the read-only `tenantId`/`site` ownership fields. Instance registration/deregistration REST endpoints are retired — instances are declared in the owning agent's `agent.yml` and reach the control plane through the agent's register channel (full-replacement semantics). |
+| `GET` | `/api/categories/{category}/instances` | any user | List the category's registered instances with live `healthy` and active-slot counts. **Multi-tenant scope**: a USER sees only own-tenant instances; ROOT and tenant-less AGENT accounts (platform infrastructure) see all; AGENT accounts with a tenant see their own tenant's. Each entry carries `agentId` (owning agent account), plus the read-only `tenantId`/`site` ownership fields. Each entry also carries three read-only probe fields: `lastProbedAt` (time of the most recent probe, stamped by the agent's heartbeat; when the agent disconnects, this timestamp is rewritten to the disconnect time — judge freshness by the agent-down marker in `lastProbeDetail` instead), `lastProbeDetail` (probe detail text, three shapes: probe success = the driver's probe context, e.g. `SELECT 1 ok`; instance probe failure = the driver's real failure reason, e.g. `SELECT 1 failed: Connection refused ...`; agent disconnect = the `agent down` marker carrying the close reason — so an offline instance's real cause is visible right here, no need to dig through agent logs), and `gauges` (instance-level resource-watermark readings taken at the latest probe, e.g. PG's `connections`/`connections_limit`; `null` = the category collects no gauges, or the latest probe's collection failed (both store `null`)). These three are filled only on this list endpoint — slot responses never carry probe-time data. Instance registration/deregistration REST endpoints are retired — instances are declared in the owning agent's `agent.yml` and reach the control plane through the agent's register channel (full-replacement semantics). |
 
 ## Auth
 
@@ -249,8 +259,10 @@ the spec instead ([REST API](clients/rest-api.md#generating-your-own-client)).
 ## Error codes
 
 Codes are stable `PREFIX-NNNN` identifiers; the HTTP status is fixed per code.
-Treat `409 SLOT-1017` (transitional) as retry-later, and everything else in the
-4xx range as "fix the request or the precondition".
+Treat `409 SLOT-1017` (transitional) as retry-later — and, on an acquire
+carrying an `idempotencyKey`, treat `410 SLOT-1016` (the key's bound slot has
+expired, reclamation pending) as retry-later too; everything else in the
+4xx range is "fix the request or the precondition".
 
 **Slot (`SLOT-…`)**
 
@@ -271,14 +283,15 @@ Treat `409 SLOT-1017` (transitional) as retry-later, and everything else in the
 | `SLOT-1013` | 409 | Instance still has active slots — the agent's full-replacement register refuses to retire it. |
 | `SLOT-1014` | 404 | Instance not found (an acquire-with-snapshot whose pinned source instance is no longer registered). |
 | `SLOT-1015` | 503 | Healthy instances exist but every candidate is at capacity. |
-| `SLOT-1016` | 410 | Slot TTL has expired (Chrome CDP relay handshake path). The sweeper reclaims it shortly. |
-| `SLOT-1017` | 409 | Slot is in a transitional state (`ALLOCATING`/`PROVISIONING`/`RELEASING`/`SNAPSHOTTING`/`RESTORING`) — another operation's I/O is in flight. Retry later; heals by itself. |
+| `SLOT-1016` | 410 | Slot TTL has expired. Two surfaces: the Chrome CDP relay handshake path, and an acquire carrying an `idempotencyKey` whose key is bound to an expired slot (reclamation pending — retry after the sweeper frees the key and the retry acquires a fresh slot). The sweeper reclaims it shortly. On the idempotent surface the response `message` is the verbatim diagnostic sentence (slot id and key), not an i18n summary — consume it as `messageKey` + `message` together. |
+| `SLOT-1017` | 409 | Slot is in a transitional state (`ALLOCATING`/`PROVISIONING`/`RELEASING`/`SNAPSHOTTING`/`RESTORING`) — another operation's I/O is in flight. Retry later; heals by itself. Also answered to an acquire carrying an `idempotencyKey` whose key is bound to a slot in a transitional state (a rival acquisition of the same key is in flight) — same retry-later semantics: keep the key and resend unchanged. On the idempotent surface the response `message` is the verbatim diagnostic sentence (slot id, key and current status), not an i18n summary — consume it as `messageKey` + `message` together. |
 | `SLOT-1018` | 404 | Snapshot not found (or not yours). |
 | `SLOT-1019` | 400 | Snapshot quota exceeded (per-owner count/bytes or global bytes). Delete old snapshots; nothing is evicted automatically. |
 | `SLOT-1020` | 501 | This category does not support snapshot template distribution (`acquire` with `snapshotId`) — Chrome and Hatchet declare it unsupported by design; all other categories support it. |
 | `SLOT-1021` | 409 | Snapshot placement has no candidate on the owning side — acquire-with-snapshot refuses rather than re-homing across owners. |
 | `SLOT-1022` | 409 | Placement conflict — the placement pipeline refuses (tenant sites exhausted with provider fallback disabled / credential-group pinned instance unavailable / provider-pool quota exhausted / provider snapshot with fallback disabled). The response `message` is the verbatim diagnostic sentence (instance name, tenant, quota numbers), not an i18n summary: consume it as `messageKey` + `message` together — the `messageKey` is stable for localization, the `message` names the concrete cause. |
 | `SLOT-1023` | 501 | The category does not support the logs probe (e.g. chrome — browser contexts carry no log semantics; the driver's design-unsupported answer, translated like SLOT-1020). |
+| `SLOT-1025` | 400 | Spec field validation failed — an identifier, timeout/version range, credential shape or snapshot/template match did not pass validation, or an invalid `idempotencyKey` (checked on MCP and direct-call entries; the REST entry pre-intercepts it via bean validation); also answered to an acquire whose `idempotencyKey` is already bound to a slot acquired with a different `spec` or a different `snapshotId` than the one the key is bound to (resend the original request unchanged, use a new key, or release the bound slot first). The `message` is the verbatim diagnostic sentence, not an i18n summary — consume it as `messageKey` + `message` together. |
 
 **Auth (`AUTH-…`)**
 

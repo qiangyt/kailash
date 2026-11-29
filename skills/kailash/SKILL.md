@@ -270,6 +270,7 @@ What a schema cannot tell you is which tool a sentence needs:
 
 - "clean up yesterday's leftover postgresql slots" → `list_slots {category: "postgresql", callerRun: "<yesterday>"}` → `release_slot` each
 - "give me a MySQL 8.4 to experiment with" → `describe_category {category: "mysql"}` → `acquire_slot {category: "mysql", timeoutSeconds: 900, specJson: "{\"version\": \"8.4\"}"}`
+- "the acquire timed out / response was lost — retry without creating a second slot" → pass `idempotencyKey` (1-128 printable ASCII characters) on `acquire_slot`: resending the SAME key with an UNCHANGED spec returns the existing slot instead of creating a second one; the key frees up once the slot is released (same key with a changed spec is a `400 SLOT-1025` naming the bound slot)
 - "reset this slot to how it started" → `restore_snapshot {snapshotId}` (data-level rollback of its own source slot — tables created after the snapshot are kept; ALTERed tables fail on column mismatch); a *new* slot from that snapshot → `acquire_slot` with `snapshotId`
 - "delete this snapshot / reclaim template quota" → `delete_snapshot {snapshotId}` (the only reclaim path for template snapshots — no TTL, nothing evicted automatically)
 - "who created this slot" → `get_slot_history {slotId}` or `search_audit_events {slotId}`

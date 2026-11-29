@@ -133,6 +133,33 @@ curl -sS -u <user>:<password> -X DELETE \
   'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
+## Instance gauges
+
+The agent's heartbeat probe (default every 10s) collects two watermark
+readings on the probe connection — right after its `SELECT 1` — and reports
+them with the health result. They surface read-only in the instances list
+(`GET /api/categories/postgresql/instances`, the `gauges` map), and this
+category's `gaugeFields` (on the `GET /api/categories/postgresql` detail)
+declares the same keys self-describingly:
+
+| Key | Meaning |
+| --- | --- |
+| `connections` | `pg_stat_activity` connection count within the instance admin credential's visibility scope — a superuser sees all sessions; a non-superuser only sees its visible rows, so the reading skews low but is still a valid watermark. The probe connection itself counts. |
+| `connections_limit` | The instance's `SHOW max_connections` value. |
+
+Readings are a last-tick snapshot, not live state, and the two failure layers
+behave differently: when the agent disconnects, the readings stay frozen at
+its last heartbeat; when the instance resource itself goes offline, the
+agent's next probe tick fails and the readings are cleared to null (the
+entry's `lastProbeDetail` then carries the driver's real failure reason, e.g.
+`agent report: SELECT 1 failed: Connection refused ...` — no need to dig
+through agent logs for why the instance went down). In either case, pair
+the readings with the entry's `lastProbedAt` timestamp. A tick whose
+collection fails
+reports the map as absent for that beat (logged on the agent, health verdict
+unaffected) — the next successful tick refills it. Compare `connections`
+against `connections_limit` to tell saturation from headroom at a glance.
+
 ## Notes
 
 - **Snapshots** capture the schema's full structure (`pg_dump --schema-only`:

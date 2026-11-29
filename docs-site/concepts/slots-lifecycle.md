@@ -81,7 +81,84 @@ the in-flight operation will finish and the slot will settle into a steady
 state on its own. It is deliberately a different code from
 `SLOT_STATE_CONFLICT` (SLOT-1002), which means the current state simply does
 not allow the operation (e.g. provisioning an already-`PROVISIONED` slot) and
-will *never* heal by waiting.
+will *never* heal by waiting. Acquire callers can make such retries safe
+against double-creation with an `idempotencyKey` — see
+[Idempotent acquire](#idempotent-acquire).
+
+## Idempotent acquire: safe retries with `idempotencyKey` { #idempotent-acquire }
+
+An acquire that times out leaves you with a question you cannot answer from
+your side: did the server create the slot, or did the response get lost?
+Resending blindly risks a second slot — the leak case, where the first slot
+sits there with its credentials until its TTL expires. The optional
+`idempotencyKey` on the acquire request makes retries safe:
+
+- The key is a string of **1–128 printable ASCII characters** (an empty
+  value, a longer one, or one containing control/non-ASCII characters →
+  `400`). The server does not interpret it — it only guarantees that the
+  triple (your account, the category, the key) is unique while the slot
+  acquired with it is alive.
+- **Resending the same key with an identical `spec` returns the existing
+  slot** instead of creating a second one. The response has exactly the
+  first acquire's shape; the TTL is **not** renewed — it stays fixed at the
+  first acceptance time.
+- The key is bound only while the slot row lives: a release, the sweeper's
+  reclamation or a crashed acquire's cleanup all free the key for reuse.
+  There is no separate key TTL and nothing to clean up.
+
+### One key per acquisition { #one-key-per-acquisition }
+
+A key identifies **one logical acquisition of one category**. In one run,
+every slot of the same category needs its own key: a run acquiring a main
+PostgreSQL and an IAM PostgreSQL performs two acquisitions, with keys
+`20261128-host-pid:pg-main` and `20261128-host-pid:pg-iam` —
+`callerRun + ":" + the resource's role` is a good default shape. Keys of
+different categories are independent, so the same key may be reused across
+categories.
+
+### What the server answers on a key hit { #what-the-server-answers-on-a-key-hit }
+
+A resend hits the slot bound to your key; the bound row's state decides the
+answer, checked in this order:
+
+| Bound slot state | Answer | What to do |
+| --- | --- | --- |
+| Past its `expiresAt` (any state, including mid-release) | `410 SLOT-1016` — expired, reclamation pending | Wait for the sweeper to free the key (usually 1–2 minutes; longer when the reclaim queue is backed up), then retry — the retry acquires a fresh slot. |
+| Transitional (`ALLOCATING`/`PROVISIONING`/`RELEASING`/`SNAPSHOTTING`/`RESTORING`) | `409 SLOT-1017` — a rival acquisition of the same key is in flight | Back off and resend **unchanged, same key** — do not switch keys. |
+| Steady and the `spec` matches and the `snapshotId` matches the key's snapshot binding | The existing slot is returned | Use it — the hit does not keep the slot alive: if a concurrent release removes it right after your hit, just re-acquire with the same key (you get a fresh slot). |
+| Steady but the `spec` differs, or the `snapshotId` differs from the key's snapshot binding (including a bare acquire retried with a snapshot and vice versa) | `400 SLOT-1025` — the key is bound to a different acquire request | Resend the original request unchanged, use a new key, or release the bound slot first. |
+| `FAILED` | Returned as-is, with `status: FAILED` | The only way out is `release(slotId)`; then retry with the same key. |
+
+`FAILED` is a steady state: it appears in the table separately because its
+handling is special, but the ordering rules above apply to it too (a
+matching resend returns it, a non-matching one gets the `400`).
+
+How long the wait branches can run: a plain acquire's driver I/O finishes
+within **≤ 60s**; an acquire with a `snapshotId` within **≤ 30min** (the
+snapshot restore is the slowest instruction); and when the engine crashed
+mid-acquire, the sweeper's transition reconcile converges the row within
+**≤ 12min**.
+
+### Retries must be verbatim { #retries-must-be-verbatim }
+
+A retry must resend the request unchanged — the `spec` includes
+`timeoutSeconds` and any seed, so *any* change (a longer TTL, a different
+seed) is a new acquisition and needs either a new key or a release of the
+bound slot first. The key also binds the `snapshotId`: the first
+acquire-with-snapshot stamps the slot with that snapshot's id, and a retry
+under the same key with a *different* `snapshotId` — including switching
+between a bare acquire and a snapshot acquire — is a `400 SLOT-1025` (the
+response message names both snapshot ids and the slot). `whenFull`/
+`clientId` are admission and placement choices, not part of what the key
+binds.
+
+### Upgrade order matters { #upgrade-order-matters }
+
+An older kailash server silently **drops the unknown `idempotencyKey`
+field**. Upgrade a generated client (which starts sending keys) before the
+server and retries keep creating second slots — while the client believes it
+is protected. **Always upgrade the kailash server first and the consuming
+code second.**
 
 ## Why a slow driver does not block the API
 

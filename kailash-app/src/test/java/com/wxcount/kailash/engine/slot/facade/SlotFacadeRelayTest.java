@@ -131,7 +131,7 @@ class SlotFacadeRelayTest {
   @Test
   @DisplayName(
       "410: TTL passed (expiresAt < now) BusinessException(SLOT_TTL_EXPIRED) (verbatim message"
-          + " \"TTL expired, reclaim pending\")")
+          + " \"TTL expired, reclaim pending (retry after reclamation)\")")
   void relayCheckConnect_expiredSlotGone410() {
     SlotEntity slot = activeBoundSlot();
     slot.setExpiresAt(Instant.now().minus(Duration.ofSeconds(1)));
@@ -145,7 +145,10 @@ class SlotFacadeRelayTest {
                   .isEqualTo(SlotErrorCode.SLOT_TTL_EXPIRED);
               assertThat(((BaseException) t).getHttpStatus()).isEqualTo(410);
               assertThat(t.getMessage())
-                  .isEqualTo("slot " + SLOT_ID + " TTL expired, reclaim pending");
+                  .isEqualTo(
+                      "slot "
+                          + SLOT_ID
+                          + " TTL expired, reclaim pending (retry after reclamation)");
             });
   }
 

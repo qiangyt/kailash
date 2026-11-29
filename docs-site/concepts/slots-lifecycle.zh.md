@@ -44,7 +44,43 @@ slot 元数据存在 meta 数据库里而不是内存里——kailash 重启什�
 
 ## 为什么有时会拿到 409 SLOT_TRANSITIONAL { #why-you-sometimes-get-409-slot_transitional }
 
-对处于过渡态的 slot 做任何非只读操作，都会收到 `409 SLOT_TRANSITIONAL`（SLOT-1017）。语义是**稍后重试**：在飞的操作会完成，slot 会自己落回稳态。它刻意与 `SLOT_STATE_CONFLICT`（SLOT-1002）分开编码——后者是当前状态本来就不允许该操作（比如对已 `PROVISIONED` 的 slot 再 provision），等多久都**不会**自愈。
+对处于过渡态的 slot 做任何非只读操作，都会收到 `409 SLOT_TRANSITIONAL`（SLOT-1017）。语义是**稍后重试**：在飞的操作会完成，slot 会自己落回稳态。它刻意与 `SLOT_STATE_CONFLICT`（SLOT-1002）分开编码——后者是当前状态本来就不允许该操作（比如对已 `PROVISIONED` 的 slot 再 provision），等多久都**不会**自愈。acquire 调用方可以用 `idempotencyKey` 让这类重试免于重复建 slot——见[幂等 acquire](#idempotent-acquire)。
+
+## 幂等 acquire：用 `idempotencyKey` 安全重试 { #idempotent-acquire }
+
+一次 acquire 超时后，你从自己这侧无法回答一个问题：服务端到底建没建 slot，还是响应丢了？盲目重发可能建出第二个 slot——泄漏形态：第一个 slot 带着凭证一直挂到 TTL 到期才被回收。acquire 请求上的可选 `idempotencyKey` 让重试变安全：
+
+- 键是 **1–128 个 ASCII 可打印字符**的字符串（空串、超长、含控制字符或非 ASCII 字符 → `400`）。服务端不解释键内容——只保证「你的账号 + 该 category + 该键」这个三元组在带键 slot 存活期间唯一。
+- **同键 + 完全相同的 `spec` 重发，返回既有 slot**，不会建第二个。响应与首次 acquire 完全同形；TTL **不续期**——维持首次受理时刻定型。
+- 键只在 slot 行存活期间被绑定：release、sweeper 的回收、崩溃 acquire 的清理都会释放键供复用。键没有独立 TTL，也没有清理任务。
+
+### 一次获取一个键 { #one-key-per-acquisition }
+
+一个键标识**对某一类资源的一次逻辑获取**。同一次运行里，同 category 的每个 slot 各要一个键：一次 run 同时要主 PG 和 IAM PG 是两次获取，用键 `20261128-host-pid:pg-main` 与 `20261128-host-pid:pg-iam`——`callerRun + ":" + 资源角色` 是个好拼法。不同 category 的键天然独立，同一键可跨 category 复用。
+
+### 命中键时服务端答什么 { #what-the-server-answers-on-a-key-hit }
+
+重发会命中你的键绑定的 slot；该行的状态决定应答，按此顺序判定：
+
+| 键绑定 slot 的状态 | 应答 | 处置 |
+| --- | --- | --- |
+| 已过 `expiresAt`（任何状态，含释放中途） | `410 SLOT-1016`——已过期、待回收 | 等 sweeper 释放键（通常 1–2 分钟；回收积压时更久）再重试——重试会新建 slot。 |
+| 过渡态（`ALLOCATING`/`PROVISIONING`/`RELEASING`/`SNAPSHOTTING`/`RESTORING`） | `409 SLOT-1017`——同键的对手获取正在飞 | 退避后**原样重发、键不变**——不要换键。 |
+| 稳态且 `spec` 一致、且 `snapshotId` 与键的快照绑定一致 | 返回既有 slot | 直接用——命中返回不构成后续使用的保活：若并发 release 恰在返回后删了该 slot，重新带同键 acquire 即可（会拿到新 slot）。 |
+| 稳态但 `spec` 不一致，或 `snapshotId` 与键的快照绑定不一致（含裸 acquire 换带快照重试、带快照换裸重试） | `400 SLOT-1025`——该键绑定的是另一笔获取请求 | 原样重发原请求、换新键、或先 release 绑定的 slot。 |
+| `FAILED` | 原样返回，带 `status: FAILED` | 唯一出路是 `release(slotId)`；之后带同键重试。 |
+
+`FAILED` 是稳态：单独列一行是因为它的处置特殊，但上表的判定顺序对它同样适用（`spec` 一致的重发原样返回它，不一致的重发拿 `400`）。
+
+等待类分支能有多长：裸 acquire 的 driver IO **≤ 60s** 内完成；带 `snapshotId` 的 acquire **≤ 30min**（快照恢复是最慢的指令）；引擎在 acquire 中途崩溃时，sweeper 的过渡态对账 **≤ 12min** 内收敛该行。
+
+### 重试必须逐字重发 { #retries-must-be-verbatim }
+
+重试必须原样重发请求——`spec` 里含 `timeoutSeconds` 与 seed，**任何**改动（加长 TTL、换 seed）都是一次新获取，要换新键或先 release 绑定的 slot。键同时绑定 `snapshotId`：首次带快照的 acquire 会把该快照 ID 盖在 slot 上，同键重试换了 `snapshotId`——包括裸 acquire 换带快照、带快照换裸 acquire——就是 `400 SLOT-1025`（响应消息带两个快照 ID 与 slotId）。`whenFull`/`clientId` 是受理策略与放置选择，不在键的绑定范围内。
+
+### 升级顺序有讲究 { #upgrade-order-matters }
+
+旧版 kailash 服务端会**静默丢弃未知的 `idempotencyKey` 字段**。先升生成 client（它开始带键）后升服务端，重发仍会建出第二个 slot——而 client 却以为有保护。**永远先升 kailash 服务端、后升消费方代码。**
 
 ## 为什么 driver 慢不会卡住 API
 

@@ -231,6 +231,11 @@ public class InstanceService {
         category, name, agentId, healthy, at, detail, failures, wasHealthy, wasFailures);
   }
 
+  public int updateAgentInstanceGauges(
+      String category, String name, String agentId, Map<String, Long> gauges) {
+    return instanceRepository.updateAgentGauges(category, name, agentId, gauges);
+  }
+
   public static HealthVerdict resolveHeartbeatHealth(
       boolean wasHealthy, int previousFailures, boolean reportedHealthy, int threshold) {
     if (reportedHealthy) {
@@ -302,7 +307,10 @@ public class InstanceService {
         entity.getCapacity(),
         entity.getAgentId(),
         entity.getTenantId(),
-        entity.getSite());
+        entity.getSite(),
+        entity.getLastProbeAt(),
+        entity.getLastProbeDetail(),
+        entity.getGauges());
   }
 
   public Optional<InstanceEntity> findInstance(String category, String name) {

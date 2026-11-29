@@ -51,10 +51,11 @@ public record InstanceHandle(
    * sanitized assembly: strips admin credentials and attributes and adds the health/count runtime
    * state to produce a consumer-safe description.
    *
-   * <p>{@code agentId}/{@code tenantId}/{@code site} are always {@code null} — this handle is the
-   * driver view inside a data-plane process and carries no ownership info (agent/tenant/site live
-   * in the control-plane {@code ka_instance} row; the engine takes the in-row values when
-   * assembling the egress).
+   * <p>{@code agentId}/{@code tenantId}/{@code site} and the three probe/gauge fields ({@code
+   * lastProbedAt}/{@code lastProbeDetail}/{@code gauges}) are always {@code null} — this handle is
+   * the driver view inside a data-plane process and carries no ownership or probe-time info
+   * (agent/tenant/site and the probe results live in the control-plane {@code ka_instance} row; the
+   * engine takes the in-row values when assembling the egress).
    *
    * @param healthy health status (value at probe time)
    * @param activeSlots active slot count
@@ -63,6 +64,16 @@ public record InstanceHandle(
    */
   public InstanceDescriptor toDescriptor(boolean healthy, long activeSlots, int capacity) {
     return new InstanceDescriptor(
-        name, category, version, endpoint, managementUrl, healthy, activeSlots, capacity, null);
+        name,
+        category,
+        version,
+        endpoint,
+        managementUrl,
+        healthy,
+        activeSlots,
+        capacity,
+        null,
+        null,
+        null);
   }
 }

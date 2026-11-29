@@ -31,9 +31,25 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
 
 **原因：** 该 slot 处于过渡态（`ALLOCATING`、`PROVISIONING`、`RELEASING`、`SNAPSHOTTING` 或 `RESTORING`）——另一个操作的 driver IO（建资源、灌 seed、清资源）正在进行，API 拒绝穿插。刻意与之相似的 `409 SLOT-1002` 正相反：状态冲突，**不会**自愈。
 
-**处置：** 稍等片刻原样重试——`SLOT-1017` 的语义就是*稍后重试*，在途操作结束后自愈。测试里撞上就退避重试，别直接判失败。细节：[slot 与生命周期](concepts/slots-lifecycle.zh.md#why-you-sometimes-get-409-slot_transitional)。
+**处置：** 稍等片刻原样重试——`SLOT-1017` 的语义就是*稍后重试*，在途操作结束后自愈。测试里撞上就退避重试，别直接判失败。若这个 409 来自带了 `idempotencyKey` 的 acquire，说明键绑定的 slot 上还有一次获取在飞——键不变、原样重发即可；等待上界就是那次在飞窗口（裸 acquire ≤ 60s，带 `snapshotId` ≤ 30min，引擎崩溃后 ≤ 12min）。细节：[slot 与生命周期](concepts/slots-lifecycle.zh.md#why-you-sometimes-get-409-slot_transitional)与[幂等 acquire](concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
 **release** 在放弃前已内置短重试：release 先等过渡态窗口结束（最多 `kailash.slot.claim-retry-attempts` × `claim-retry-backoff`，缺省 3 × 5s）让对手操作提交，窗口结束后仍处过渡态才答 `409`——release 上见到 `409` 说明窗口真的卡住了，查 `GET /api/slots/{id}` 与服务端日志。
+
+## acquire 超时了，重发会多建一个 slot 吗？ { #my-acquire-timed-out-will-resending-it-create-a-second-slot }
+
+**你看到：** acquire 调用撞上客户端超时（服务端 driver 可能还在建资源），你想重试——但不想重试出一个重复 slot、一直泄漏到 TTL 到期。
+
+**原因：** 没有保护时服务端分不清重试与新获取——第一次请求实际已成功、重发随后到达时，会建出第二个 slot，带自己的凭证与 TTL。
+
+**处置：** 从一开始 acquire 就带上 `idempotencyKey`，超时后原样重发即可。键绑定的 slot 还活着时，重发返回既有 slot 而不是建第二个；你能撞上的每个分支都会告诉你下一步做什么（在飞 `409` → 退避重发；已过期 `410` → 等键释放；参数不一致 `400` → 逐字重发、换键、或先 release）：
+
+```bash
+curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+  -H 'Content-Type: application/json' \
+  -d '{"spec":{"category":"redis","callerApp":"my-app","callerRun":"run-1","timeoutSeconds":600},"idempotencyKey":"run-1:redis-main"}'
+```
+
+一次获取一个键（`callerRun + ":" + 资源角色` 是个好拼法）；不同 category 的键天然独立、可共用。完整语义：[幂等 acquire](concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
 ## acquire 报 400 SLOT-1008 CATEGORY_DISABLED { #acquire-fails-with-400-slot-1008-category_disabled }
 

@@ -24,6 +24,7 @@ export default {
   nav: {
     slots: "Slots",
     snapshots: "Snapshots",
+    instances: "Instances",
     categories: "Categories",
     users: "Users",
     audit: "Audit",
@@ -115,6 +116,24 @@ export default {
     disableConfirm: "确认 disable 该 category？（有活跃 slot 将 409）",
     filters: {
       status: "状态",
+    },
+  },
+  instances: {
+    categoryPlaceholder: "选择 category",
+    empty: "该 category 暂无实例（实例由 kailash-agent 申报）",
+    loadFailed: "category 清单加载失败——刷新页面重试（实例列表暂不可用）",
+    healthy: "healthy",
+    unhealthy: "unhealthy",
+    noGauges: "无水位数据",
+    lastProbeDetail: "最近探测详情",
+    columns: {
+      name: "实例名",
+      version: "版本",
+      healthy: "健康",
+      lastProbedAt: "最近探测",
+      gauges: "连接水位",
+      activeSlots: "活跃 Slot",
+      capacity: "容量",
     },
   },
   users: {

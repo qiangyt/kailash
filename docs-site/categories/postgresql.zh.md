@@ -99,6 +99,17 @@ curl -sS -u <user>:<password> -X DELETE \
   'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
+## 实例水位 { #instance-gauges }
+
+agent 的心跳探测（默认每 10s 一拍）会在探测连接上——`SELECT 1` 通过之后——顺带采集两个水位读数，随健康结果一并上报。它们以只读形态出现在实例列表（`GET /api/categories/postgresql/instances` 的 `gauges` 字段），category 详情（`GET /api/categories/postgresql`）的 `gaugeFields` 用同一套键自描述：
+
+| 键 | 含义 |
+| --- | --- |
+| `connections` | `pg_stat_activity` 连接计数，范围 = 实例 admin 凭证的可见范围——superuser 见全量会话；非 superuser 只见其可见行，读数偏低但仍是有效水位。探测连接自身计入。 |
+| `connections_limit` | 实例的 `SHOW max_connections` 值。 |
+
+读数是最后一拍的快照，不是实时值，且两层故障行为不同：agent 断连时读数保留在它报的最后一拍不动；实例资源本身离线时，agent 下一拍探测失败、读数被清为 null（`lastProbeDetail` 能看到 driver 的真实失败原因，如 `agent report: SELECT 1 failed: Connection refused ...`——实例为什么离线直接看这里，不用翻 agent 日志）。两种情形都要和条目的 `lastProbedAt` 时间戳一起读。某拍采集失败则该拍 gauges 上报为 null——不是采到零值的空 map（agent 侧记日志，不影响健康判定）——下一拍采集成功即恢复。拿 `connections` 对比 `connections_limit`，一眼可判满载还是有余量。
+
 ## 注意事项 { #notes }
 
 - **快照**抓 schema 的完整结构（`pg_dump --schema-only`：identity 列、约束、索引、视图、自定义类型、生成列、注释）加 COPY 行数据——不含凭证和角色。从快照 acquire 会建一个全新的 schema 和一个全新的角色；快照源 schema 名会被改写成新 slot 的，引用不会指回模板。见[快照](../concepts/snapshots.zh.md)。

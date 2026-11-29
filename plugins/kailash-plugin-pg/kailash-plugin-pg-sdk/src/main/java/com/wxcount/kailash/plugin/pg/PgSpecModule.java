@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.pg;
 
+import com.wxcount.kailash.sdk.dto.GaugeFieldDoc;
 import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
@@ -11,6 +12,7 @@ import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -61,6 +63,22 @@ public class PgSpecModule implements SpecModule {
   public SeedPayload toSeedPayload(SlotSpec persistedSpec, SeedSpec requestSeed) {
 
     return PgSpecTranslator.toSeedPayload((PgSeedSpec) requestSeed);
+  }
+
+  /**
+   * Gauge keys the pg driver fills into {@code InstanceHealth#gauges} during instance probing. Both
+   * readings come from the probe's admin connection: {@code connections} is the pg_stat_activity
+   * row count within the admin credential's visibility scope (superuser = all; the probe connection
+   * itself counts), {@code connections_limit} is the instance's SHOW max_connections value.
+   */
+  @Override
+  public List<GaugeFieldDoc> gaugeFields() {
+    return List.of(
+        new GaugeFieldDoc(
+            "connections",
+            "pg_stat_activity connection count within the admin credential's visibility scope "
+                + "(superuser = all; the probe connection itself counts)"),
+        new GaugeFieldDoc("connections_limit", "the instance's SHOW max_connections value"));
   }
 
   @Override

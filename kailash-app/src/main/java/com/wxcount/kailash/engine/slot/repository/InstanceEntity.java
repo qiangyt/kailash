@@ -68,6 +68,10 @@ public class InstanceEntity {
   @Convert(converter = AttributesConverter.class)
   private Map<String, String> attributes;
 
+  @Column(name = "gauges_json")
+  @Convert(converter = GaugesConverter.class)
+  private Map<String, Long> gauges;
+
   @Column(nullable = false)
   private Instant registeredAt;
 
@@ -176,6 +180,14 @@ public class InstanceEntity {
     this.attributes = attributes;
   }
 
+  public Map<String, Long> getGauges() {
+    return gauges;
+  }
+
+  public void setGauges(Map<String, Long> gauges) {
+    this.gauges = gauges;
+  }
+
   public Instant getRegisteredAt() {
     return registeredAt;
   }
@@ -198,6 +210,10 @@ public class InstanceEntity {
 
   public void setHealthy(boolean healthy) {
     this.healthy = healthy;
+  }
+
+  public Instant getLastProbeAt() {
+    return lastProbeAt;
   }
 
   public void setLastProbeAt(Instant lastProbeAt) {
@@ -267,6 +283,32 @@ public class InstanceEntity {
 
         throw new InternalErrorException(
             SystemErrorCode.JSON_PARSE_ERROR, "corrupt attributes json in ka_instance: " + json, e);
+      }
+    }
+  }
+
+  @Converter
+  static class GaugesConverter implements AttributeConverter<Map<String, Long>, String> {
+
+    private static final TypeReference<Map<String, Long>> MAP_TYPE = new TypeReference<>() {};
+
+    @Override
+    public String convertToDatabaseColumn(Map<String, Long> gauges) {
+      return gauges == null ? null : KailashMetaJson.mapper().writeValueAsString(gauges);
+    }
+
+    @Override
+
+    @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
+    public Map<String, Long> convertToEntityAttribute(String json) {
+      if (json == null) {
+        return null;
+      }
+      try {
+        return KailashMetaJson.mapper().readValue(json, MAP_TYPE);
+      } catch (JacksonException e) {
+        throw new InternalErrorException(
+            SystemErrorCode.JSON_PARSE_ERROR, "corrupt gauges json in ka_instance: " + json, e);
       }
     }
   }

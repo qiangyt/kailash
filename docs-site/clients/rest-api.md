@@ -78,6 +78,13 @@ full acquire lifecycle (seed, snapshot, transitional states) in
 the slot lands at `ALLOCATED`; an inline `seed` object would reach
 `PROVISIONED` in the same call.
 
+Next to `spec` the body may carry optional top-level fields — `snapshotId`,
+`whenFull`, `clientId` and `idempotencyKey`. The last one makes retries
+safe: a 1–128 printable-ASCII string identifying one logical acquisition;
+while the slot bound to your key is alive, resending the same key with an
+unchanged `spec` returns the existing slot instead of creating a second one
+([Idempotent acquire](../concepts/slots-lifecycle.md#idempotent-acquire)).
+
 **Release** — `DELETE /api/slots/{slotId}`, which deprovisions the underlying
 resource together with the slot record:
 

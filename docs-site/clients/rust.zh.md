@@ -31,11 +31,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some(("<user>", "<password>")),
     );
 
-    let request = AcquireRequest::new(SlotSpec::Redis(Box::new(RedisSlotSpec::new(
+    let mut request = AcquireRequest::new(SlotSpec::Redis(Box::new(RedisSlotSpec::new(
         "my-app".to_string(),
         "run-1".to_string(),
         600,
     ))));
+    request.idempotency_key = Some("run-1:redis-main".to_string());
     let slot = slot_controller_api::acquire(&client.configuration, request).await?;
     println!("{:?} {:?}", slot.slot_id, slot.urls);
 
@@ -46,6 +47,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 `SlotSpec` 是 tagged enum（`SlotSpec::Demo`、`SlotSpec::Postgresql`、`SlotSpec::Redis` 等）——每个 category 有自己的 spec 结构体。各 category 的字段形态见 [Categories 章](../categories/redis.zh.md)。
+
+`AcquireRequest` 还带可选的 `idempotency_key`（本语言蛇形命名——其余语言的 client 都拼作 `idempotencyKey`）：你的键绑定的 slot 还活着时，同键 + 原样 spec 重发返回既有 slot，不会建第二个。一次获取一个键；语义与用法见[幂等 acquire](../concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
 ## `KailashClient` 门面 { #the-kailashclient-facade }
 

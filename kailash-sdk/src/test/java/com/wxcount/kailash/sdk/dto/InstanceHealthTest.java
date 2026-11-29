@@ -4,11 +4,13 @@
  */
 package com.wxcount.kailash.sdk.dto;
 
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InstanceHealthTest {
@@ -39,16 +41,28 @@ class InstanceHealthTest {
 
   @Test
   void nullContexts_normalizedToEmptySet() {
-    InstanceHealth h = new InstanceHealth(true, "ok", null);
+    InstanceHealth h = new InstanceHealth(true, "ok", null, null);
     assertTrue(h.discoveredContexts().isEmpty());
+
+    assertNull(h.gauges());
   }
 
   @Test
   void defensiveCopy_originalSetMutationDoesNotAffect() {
     Set<String> original = new java.util.HashSet<>(Set.of("a"));
-    InstanceHealth h = new InstanceHealth(true, "ok", original);
+    InstanceHealth h = new InstanceHealth(true, "ok", original, null);
     original.add("b");
     assertEquals(Set.of("a"), h.discoveredContexts());
+  }
+
+  @Test
+  void upWithGaugesCarriesWatermark() {
+    InstanceHealth h =
+        InstanceHealth.up("SELECT 1 ok", Map.of("connections", 26L, "connections_limit", 100L));
+    assertTrue(h.up());
+    assertEquals(26L, h.gauges().get("connections"));
+    assertEquals(100L, h.gauges().get("connections_limit"));
+    assertNull(InstanceHealth.up("ok").gauges());
   }
 
   @Test

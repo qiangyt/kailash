@@ -50,7 +50,13 @@ state conflict that will **not** go away on its own.
 **What to do:** retry the same request after a short wait — the semantics of
 `SLOT-1017` are *retry later* and it heals by itself when the in-flight
 operation finishes. If you hit it in tests, back off and retry instead of
-failing the test. Details: [Slots & Lifecycle](concepts/slots-lifecycle.md#why-you-sometimes-get-409-slot_transitional).
+failing the test. If the 409 came from an acquire that carried an
+`idempotencyKey`, the key is bound to a slot whose acquisition is still in
+flight — keep the same key and resend unchanged; the wait is bounded by the
+in-flight window (≤ 60s for a plain acquire, ≤ 30min with a `snapshotId`,
+≤ 12min after an engine crash). Details:
+[Slots & Lifecycle](concepts/slots-lifecycle.md#why-you-sometimes-get-409-slot_transitional)
+and [Idempotent acquire](concepts/slots-lifecycle.md#idempotent-acquire).
 
 **release** already retries internally before giving up: a
 release waits out a transitional window (up to
@@ -58,6 +64,34 @@ release waits out a transitional window (up to
 default) for the rival operation to commit, and only answers `409` when the
 slot is still transitional after that. If you see `409` on release, the
 window is genuinely stuck — check `GET /api/slots/{id}` and the server logs.
+
+## My acquire timed out — will resending it create a second slot?
+
+**You see:** your acquire call hit its client-side timeout (the server-side
+driver may still be creating the resource) and you want to retry — without
+creating a duplicate slot that leaks until its TTL expires.
+
+**Why:** without protection the server cannot tell a retry from a fresh
+acquire — a resend that arrives after the first request actually succeeded
+creates a second slot with its own credentials and TTL.
+
+**What to do:** acquire with an `idempotencyKey` from the start, then simply
+resend the request unchanged. While the slot bound to your key is alive, the
+resend returns the existing slot instead of creating a second one; every
+branch you can hit tells you what to do next (in-flight `409` → back off and
+resend; expired `410` → wait for the key to free up; mismatched `400` →
+resend verbatim, change the key, or release first):
+
+```bash
+curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+  -H 'Content-Type: application/json' \
+  -d '{"spec":{"category":"redis","callerApp":"my-app","callerRun":"run-1","timeoutSeconds":600},"idempotencyKey":"run-1:redis-main"}'
+```
+
+One key per logical acquisition (`callerRun + ":" + the resource's role` is
+a good shape); keys of different categories are independent and may be
+shared. Full semantics: [Idempotent
+acquire](concepts/slots-lifecycle.md#idempotent-acquire).
 
 ## Acquire fails with 400 SLOT-1008 CATEGORY_DISABLED
 

@@ -115,7 +115,8 @@ declare it in a request body — depends on the auth mode:
 
 ## The clientId placement hint { #the-clientid-placement-hint }
 
-The optional `clientId` on an acquire request (≤ 128 printable characters) is
+The optional `clientId` on an acquire request (≤ 128 printable ASCII
+characters) is
 a **placement preference**, keyed as (tenant, clientId, category): repeated
 acquires with the same id try to return to the same instance (useful when
 several runners share one service account — give each runner its own

@@ -21,9 +21,10 @@ switch, a dark-mode toggle, and your profile (own nickname/password) and
 sign-out.
 
 What you can open depends on your role: **Slots** and **Snapshots** are for
-everyone; **Categories**, **Users** and **Audit** are ROOT-only — a USER
-typing the URL directly is redirected back to Slots (and the API would answer
-`403` anyway). The full auth model is in
+everyone, and so is the **Instances** page (the backend scopes USER views to
+their own tenant); **Categories**, **Users** and **Audit** are ROOT-only — a
+USER typing the URL directly is redirected back to Slots (and the API would
+answer `403` anyway). The full auth model is in
 [Auth & Ownership](../concepts/auth-ownership.md).
 
 ## Slots: the landing page
@@ -62,6 +63,9 @@ seconds), and the advanced fields — `precreateResource`, `version`,
 
 ## The other pages
 
+- **Instances** — the read-only instance pool view: pick a category, see each
+  registered instance's live health, active-slot/capacity counts and resource
+  gauges, expand a row for the probe detail.
 - **Snapshots** — your snapshots with their source slot and age; restore one
   onto its slot. Deletion is not in the UI — use `DELETE /api/snapshots/{id}`
   (explicit delete is the only reclaim path — see

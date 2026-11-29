@@ -7,6 +7,7 @@ package com.wxcount.kailash.engine.slot.repository;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -69,4 +70,14 @@ public interface InstanceRepository extends JpaRepository<InstanceEntity, Long> 
       @Param("failures") int failures,
       @Param("wasHealthy") boolean wasHealthy,
       @Param("wasFailures") int wasFailures);
+
+  @Modifying
+  @Query(
+      "update InstanceEntity e set e.gauges = :gauges"
+          + " where e.category = :category and e.name = :name and e.agentId = :agentId")
+  int updateAgentGauges(
+      @Param("category") String category,
+      @Param("name") String name,
+      @Param("agentId") String agentId,
+      @Param("gauges") Map<String, Long> gauges);
 }

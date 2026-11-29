@@ -47,6 +47,12 @@ MCP 端点在服务端**不保存任何会话状态**：
 工具级错误以 `isError: true` 的结果返回，文本载荷形如 `ERROR <code> (<messageKey>):
 <message>`——错误码与 REST API 相同。
 
+`acquire_slot` 的参数：`category` 与 `timeoutSeconds`（都必填）、`specJson`
+（category 专属字段）、`callerRun`、`whenFull`（`FAIL_FAST`/`WAIT`）、
+`snapshotId`（模板流程）、`idempotencyKey`（可选）——只要超时后可能重试
+acquire 就把键带上：同键 + 原样 spec 重发返回既有 slot 而不是建第二个，
+slot 释放后键随之释放可复用。见[幂等 acquire](../concepts/slots-lifecycle.zh.md#idempotent-acquire)。
+
 ## 排障 { #troubleshooting }
 
 - **每次调用都 401**：Basic 凭证错了或过期了——重新生成那个头。

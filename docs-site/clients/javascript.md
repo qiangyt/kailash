@@ -40,7 +40,10 @@ const client = new KailashClient("http://<your-host>:18080", ["<user>", "<passwo
 
 const slot = await new Promise((resolve, reject) => {
   client.slots.acquire(
-    { spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 } },
+    {
+      spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 },
+      idempotencyKey: "run-1:redis-main",
+    },
     (err, data) => (err ? reject(err) : resolve(data)),
   );
 });
@@ -56,6 +59,12 @@ try {
 The `spec` object is a polymorphic payload keyed by `category` — every
 category has its own shape, documented under
 [Categories](../categories/redis.md).
+
+The acquire request also takes the optional `idempotencyKey`: while the slot
+bound to your key is alive, resending the same key with an unchanged spec
+returns the existing slot instead of creating a second one. One key per
+logical acquisition; semantics and recipes:
+[Idempotent acquire](../concepts/slots-lifecycle.md#idempotent-acquire).
 
 ## The `KailashClient` facade
 

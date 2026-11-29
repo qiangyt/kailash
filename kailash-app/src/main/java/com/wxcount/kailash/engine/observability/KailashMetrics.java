@@ -26,6 +26,8 @@ public class KailashMetrics {
   private final Timer slotAcquireTimer;
   private final Counter sweeperReclaimedCounter;
   private final Counter authFailuresCounter;
+  private final Counter idempotentHitCounter;
+  private final Counter idempotencyCollisionCounter;
 
   private final java.util.Map<String, Gauge> slotActiveGauges =
       new java.util.concurrent.ConcurrentHashMap<>();
@@ -38,6 +40,9 @@ public class KailashMetrics {
     this.slotAcquireTimer = Timer.builder("kailash.slot.acquire").register(registry);
     this.sweeperReclaimedCounter = Counter.builder("kailash.sweeper.reclaimed").register(registry);
     this.authFailuresCounter = Counter.builder("kailash.auth.failures").register(registry);
+    this.idempotentHitCounter = Counter.builder("kailash.slot.idempotent.hit").register(registry);
+    this.idempotencyCollisionCounter =
+        Counter.builder("kailash.slot.idempotent.collision").register(registry);
   }
 
   @jakarta.annotation.PostConstruct
@@ -58,6 +63,14 @@ public class KailashMetrics {
 
   public void incrementAuthFailure() {
     authFailuresCounter.increment();
+  }
+
+  public void incrementIdempotentHit() {
+    idempotentHitCounter.increment();
+  }
+
+  public void incrementIdempotencyCollision() {
+    idempotencyCollisionCounter.increment();
   }
 
   public Gauge slotActiveGauge(String category) {

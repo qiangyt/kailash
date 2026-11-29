@@ -96,7 +96,7 @@ class SlotErrorCodeTest {
   }
 
   @Test
-  void preserveRawMessage_exactFiveCodes() {
+  void preserveRawMessage_exactSevenCodes() {
 
     Set<String> preserving =
         Arrays.stream(SlotErrorCode.values())
@@ -104,7 +104,14 @@ class SlotErrorCodeTest {
             .map(ErrorCode -> ErrorCode.code())
             .collect(Collectors.toSet());
     assertThat(preserving)
-        .containsExactlyInAnyOrder("SLOT-1001", "SLOT-1018", "SLOT-1019", "SLOT-1022", "SLOT-1025");
+        .containsExactlyInAnyOrder(
+            "SLOT-1001",
+            "SLOT-1016",
+            "SLOT-1017",
+            "SLOT-1018",
+            "SLOT-1019",
+            "SLOT-1022",
+            "SLOT-1025");
   }
 
   @Test

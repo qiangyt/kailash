@@ -47,6 +47,18 @@ export interface CategoryView {
   sdkVersion: string;
 }
 
+export interface InstanceView {
+  name: string;
+  category: string;
+  version: string;
+  healthy: boolean | null;
+  lastProbedAt: string;
+  gauges: Record<string, number> | null;
+  lastProbeDetail: string | null;
+  activeSlots: number | null;
+  capacity: number | null;
+}
+
 export interface UserView {
   id: string;
   username: string;

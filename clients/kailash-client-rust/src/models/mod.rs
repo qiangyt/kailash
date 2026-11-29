@@ -46,6 +46,8 @@ pub mod es_template_declaration;
 pub use self::es_template_declaration::EsTemplateDeclaration;
 pub mod exchange_decl;
 pub use self::exchange_decl::ExchangeDecl;
+pub mod gauge_field_doc;
+pub use self::gauge_field_doc::GaugeFieldDoc;
 pub mod hatchet_connection;
 pub use self::hatchet_connection::HatchetConnection;
 pub mod hatchet_slot_spec;

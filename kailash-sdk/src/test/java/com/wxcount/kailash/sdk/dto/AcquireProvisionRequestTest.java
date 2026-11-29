@@ -36,6 +36,17 @@ class AcquireProvisionRequestTest {
   }
 
   @Test
+  void acquireRequest_fourArgsConstructor_idempotencyKeyNull() {
+
+    AcquireRequest req = new AcquireRequest(null, "snap-1", WhenFull.WAIT, "client-1");
+    assertNull(req.spec());
+    assertEquals("snap-1", req.snapshotId());
+    assertEquals(WhenFull.WAIT, req.whenFull());
+    assertEquals("client-1", req.clientId());
+    assertNull(req.idempotencyKey());
+  }
+
+  @Test
   void provisionRequest_components() {
     ProvisionRequest req = new ProvisionRequest(null);
     assertNull(req.spec());

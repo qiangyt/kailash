@@ -85,6 +85,12 @@ class SpecModuleDefaultMethodTest {
   }
 
   @Test
+  void gaugeFields_defaultIsEmptyList() {
+
+    assertThat(module.gaugeFields()).isEmpty();
+  }
+
+  @Test
   void toSeedPayload_defaultIsNull_bothForms() {
     assertThat(module.toSeedPayload(spec)).isNull();
     assertThat(

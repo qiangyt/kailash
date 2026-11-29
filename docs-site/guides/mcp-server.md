@@ -47,6 +47,14 @@ acquire a category — it returns the spec field list and a copy-paste acquire e
 Tool-level errors come back as `isError: true` results with an `ERROR <code> (<messageKey>):
 <message>` text payload — the same error codes as the REST API.
 
+`acquire_slot` takes: `category` and `timeoutSeconds` (both required),
+`specJson` (category-specific fields), `callerRun`, `whenFull`
+(`FAIL_FAST`/`WAIT`), `snapshotId` (template flow), and `idempotencyKey`
+(optional) — set the key when a timed-out acquire may be retried: resending
+the same key with an unchanged spec returns the existing slot instead of
+creating a second one, and the key frees up once the slot is released. See
+[Idempotent acquire](../concepts/slots-lifecycle.md#idempotent-acquire).
+
 ## Troubleshooting
 
 - **401 on every call**: wrong/stale Basic credentials — regenerate the header.

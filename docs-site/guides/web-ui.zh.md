@@ -16,7 +16,8 @@ API，前面加了个登录页。
 表单换成「Sign in with IAM」按钮，经配置的身份提供方跳转登录（OIDC）。每个页面右上角
 菜单里有语言切换、深色模式开关，以及你的个人资料（改自己的昵称/密码）和退出登录。
 
-能打开哪些页取决于角色：**Slots** 和 **Snapshots** 人人可用；**Categories**、
+能打开哪些页取决于角色：**Slots** 和 **Snapshots** 人人可用，**实例页（Instances）**
+同样对所有人可见（后端会把 USER 的视角过滤到自己的租户）；**Categories**、
 **Users**、**Audit** 是 ROOT 专属——USER 直接输 URL 也会被弹回 Slots（API 层本来也会
 回 `403`）。完整的认证模型见[认证与归属](../concepts/auth-ownership.zh.md)。
 
@@ -50,6 +51,8 @@ API，前面加了个登录页。
 
 ## 其他页面 { #the-other-pages }
 
+- **实例页（Instances）**——实例池的只读视图：按 category 选单类，看每台已注册实例的
+  实时健康、活跃 slot/容量计数与资源水位，行展开看探测明细。
 - **Snapshots**——你的快照列表，带来源 slot 和时长；可以把快照 restore 回它的
   slot。删除不在 UI 里——用 `DELETE /api/snapshots/{id}`（显式删除是唯一回收路径——见 [Seed 与快照](seeds-and-snapshots.zh.md)）。
 - **Categories**（ROOT）——全部已注册 category，含启用状态、支持的版本和 sdk 版本；

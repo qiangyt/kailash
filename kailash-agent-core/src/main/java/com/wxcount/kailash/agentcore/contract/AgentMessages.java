@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @SuppressWarnings("PMD.MissingStaticMethodInNonInstantiatableClass")
@@ -38,7 +39,9 @@ public final class AgentMessages {
         @NotBlank @Size(max = 64) String name,
         @NotBlank @Size(max = 64) String category,
         @NotNull Boolean healthy,
-        Set<String> discoveredContexts) {}
+        Set<String> discoveredContexts,
+        Map<String, Long> gauges,
+        String detail) {}
   }
 
   public record OperationView(

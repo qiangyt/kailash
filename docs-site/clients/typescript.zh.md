@@ -26,6 +26,7 @@ const client = new KailashClient("http://<your-host>:18080", ["<user>", "<passwo
 const slot = await client.slots.acquire({
   acquireRequest: {
     spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 },
+    idempotencyKey: "run-1:redis-main",
   },
 });
 try {
@@ -36,6 +37,8 @@ try {
 ```
 
 `spec` 字段是以 `category` 为鉴别键的 tagged union——每个 category 有自己的形态，如 `category: "postgresql"`、`category: "redis"`。各 category 的字段见 [Categories 章](../categories/redis.zh.md)。
+
+`AcquireRequest` 还收可选的 `idempotencyKey`：你的键绑定的 slot 还活着时，同键 + 原样 spec 重发返回既有 slot，不会建第二个。一次获取一个键；语义与用法见[幂等 acquire](../concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
 ## `KailashClient` 门面 { #the-kailashclient-facade }
 

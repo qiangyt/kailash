@@ -39,7 +39,9 @@ public class InstanceMcpTools implements McpToolProvider {
                     List.of("category")))
             .description(
                 "List all registered instances of one category (endpoint/version/health/capacity usage, "
-                    + "credentials redacted). Entry point for troubleshooting DOWN instances.")
+                    + "lastProbedAt/lastProbeDetail for DOWN triage, and resource-watermark gauges "
+                    + "such as PG connections/connections_limit; credentials redacted). Entry point "
+                    + "for troubleshooting DOWN instances and connection-pool saturation.")
             .build();
     return SyncToolSpecification.builder()
         .tool(tool)

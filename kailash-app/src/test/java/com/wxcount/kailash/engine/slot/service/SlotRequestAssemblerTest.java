@@ -5,6 +5,7 @@
 package com.wxcount.kailash.engine.slot.service;
 
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
+import com.wxcount.kailash.engine.slot.repository.InstanceEntity;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
 import com.wxcount.kailash.engine.slot.repository.SlotEntity;
 import com.wxcount.kailash.plugin.redis.RedisConnection;
@@ -14,12 +15,15 @@ import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class SlotRequestAssemblerTest {
 
@@ -49,6 +53,33 @@ class SlotRequestAssemblerTest {
         .isInstanceOf(com.wxcount.common.exception.InternalErrorException.class)
         .hasMessageContaining("kg-nocx-finalize")
         .hasMessageContaining("has no persisted connection");
+  }
+
+  @Test
+  @DisplayName(
+      "toSlot exit: bound-instance descriptor keeps lastProbedAt/lastProbeDetail/gauges null")
+  void toSlot_instanceDescriptor_probeFieldsStayNull() {
+    SlotEntity entity = entityWithoutConnection("kg-slot-exit");
+    entity.setStatus(SlotStatus.PROVISIONED);
+    entity.setConnection(new RedisConnection("redis", "127.0.0.1", 6379, 3, "kg_ab12cd34"));
+    entity.setInstanceName("redis-1");
+    InstanceEntity instance = new InstanceEntity();
+    instance.setName("redis-1");
+    instance.setCategory("redis");
+    instance.setHealthy(true);
+    instance.setCapacity(10);
+    instance.setLastProbeAt(Instant.parse("2026-11-29T00:00:00Z"));
+    instance.setLastProbeDetail("agent report: healthy=true");
+    instance.setGauges(Map.of("connections", 42L));
+    when(instanceRepository.findByCategoryAndName("redis", "redis-1"))
+        .thenReturn(Optional.of(instance));
+
+    Slot slot = assembler.toSlot(entity);
+
+    assertThat(slot.instance()).isNotNull();
+    assertThat(slot.instance().lastProbedAt()).isNull();
+    assertThat(slot.instance().lastProbeDetail()).isNull();
+    assertThat(slot.instance().gauges()).isNull();
   }
 
   @Test

@@ -87,6 +87,23 @@ Health has two layers:
   them. The embedded agent has no connection to lose; its health loop reports
   measured values only.
 
+The heartbeat probe is also where **instance-level gauges** are collected.
+Each tick (default every 10s) the agent rides the category's own probe and
+collects resource-watermark readings for categories whose plugin declares
+them — currently only the PostgreSQL plugin collects gauges (it reports the
+live connection count and the `max_connections` limit; see the
+[category page](../categories/postgresql.md#instance-gauges) for per-key
+meanings), while other categories report `null`. The readings travel with
+the health report in the same heartbeat, are persisted per instance, and
+surface read-only on the instances list as the `gauges` map alongside
+`lastProbedAt`/`lastProbeDetail` — the key set is self-described by the
+category detail's `gaugeFields`. Gauges are a **last-tick snapshot, not live
+state**: an agent disconnect does not clear them (the heartbeat simply stops
+updating them), so read them together with `lastProbedAt` to judge
+freshness; offline BYOC instances keep their last tick's readings the same
+way. A tick whose collection fails reports the map as absent for that beat —
+it never affects the health verdict.
+
 A DOWN instance's slots keep working until their own operations touch the
 resource; new acquires avoid it (`503 SLOT-1010` when no healthy candidate
 remains).
@@ -129,6 +146,16 @@ in the built-in `default` tenant) behave exactly as before.
 
 Capacity is still re-checked under a row lock at the end, so two concurrent
 acquires cannot oversell an instance's `capacity`.
+
+`clientId` and `idempotencyKey` answer different questions. `clientId` is a
+**placement preference for a new slot**: with it, a fresh acquire tries to
+land on the instance that client last acquired on. `idempotencyKey` (see
+[Slots & Lifecycle](slots-lifecycle.md#idempotent-acquire)) is about **the
+same slot**: it deduplicates retries of one acquisition instead of steering
+placement. The two are independent and may be sent together — on a key miss
+the `clientId` participates in placement as usual; on a key hit the
+placement pipeline does not run at all, and the returned slot simply stays
+on the instance it was first placed on.
 
 Errors: no healthy candidate → `503 SLOT-1010`
 (`NO_AVAILABLE_INSTANCE`); candidates exist but all full → `503 SLOT-1015`

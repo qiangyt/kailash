@@ -79,6 +79,15 @@ agent:
 - 从 `agent.yml` 删掉实例后，下次注册会摘除它——该实例还挂着活跃 slot 时拒绝
   （`409 SLOT-1013`）。
 
+## 看池子：web 界面的实例页 { #viewing-the-pool-the-web-uis-instances-page }
+
+web 界面有专门的**实例页（Instances）**（`/instances`），是这个注册表的只读窗口：按
+category 列每台已注册实例的实时 `healthy`、活跃 slot 计数与容量，外加最近
+一拍探测的时刻（`lastProbedAt`）、明细文本（`lastProbeDetail`）与资源水位。
+可见范围与列表端点的多租户口径一致：USER 账号只见本租户的实例；ROOT 与无租户的
+AGENT 账号（平台基础设施）见全量；带租户的 AGENT 账号见本租户。它只是看——改注册表仍然走上面的路：
+编辑 `agent.yml` 再重启 agent。见 [Web UI](../guides/web-ui.zh.md)。
+
 ## category 启用开关：热切换 { #category-enablement-the-hot-switch }
 
 每个 category 有一个 enabled 标志。env 键（`KAILASH_PLUGIN_<NAME>_ENABLED`）只是**基线**

@@ -11,6 +11,7 @@ import LoginView from "../views/LoginView.vue";
 import SlotsView from "../views/SlotsView.vue";
 import SnapshotsView from "../views/SnapshotsView.vue";
 import CategoriesView from "../views/CategoriesView.vue";
+import InstancesView from "../views/InstancesView.vue";
 import UsersView from "../views/UsersView.vue";
 import AuditView from "../views/AuditView.vue";
 
@@ -21,6 +22,7 @@ const router = createRouter({
     { path: "/slots", name: "slots", component: SlotsView },
     { path: "/snapshots", name: "snapshots", component: SnapshotsView },
     { path: "/categories", name: "categories", component: CategoriesView },
+    { path: "/instances", name: "instances", component: InstancesView },
     { path: "/users", name: "users", component: UsersView },
     { path: "/audit", name: "audit", component: AuditView },
     { path: "/", redirect: "/slots" },

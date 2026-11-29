@@ -249,12 +249,34 @@ public class SlotQueryService {
   private SlotView toView(SlotEntity slot, OwnerView owner) {
     ResourceConnection connection = slot.getConnection();
     if (connection == null) {
-      throw new InternalErrorException(
-          SystemErrorCode.ILLEGAL_STATE,
-          "slot "
-              + slot.getSlotId()
-              + " has no persisted connection (data corruption or an un-finalized ALLOCATING row"
-              + " read at the list exit?)");
+      if (slot.getStatus() != SlotStatus.ALLOCATING) {
+
+        throw new InternalErrorException(
+            SystemErrorCode.ILLEGAL_STATE,
+            "slot "
+                + slot.getSlotId()
+                + " in status "
+                + slot.getStatus()
+                + " has no persisted connection (data corruption)");
+      }
+
+      return new SlotView(
+          slot.getSlotId(),
+          slot.getCategory(),
+          slot.getResourceName(),
+          null,
+          Collections.emptyMap(),
+          slot.getCredentials(),
+          slot.getStatus(),
+          slot.getExpiresAt(),
+          slot.getTenantId(),
+          slot.getSite(),
+          slot.isProvider(),
+          owner == null ? null : owner.username(),
+          owner == null ? null : owner.nickName(),
+          slot.getCallerApp(),
+          slot.getCallerRun(),
+          slot.getCreatedAt());
     }
     SpecModule module =
         specModules

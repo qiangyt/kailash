@@ -48,7 +48,7 @@
 
 ## clientId 放置偏好 { #clientid-placement-hint }
 
-acquire 请求里可选的 `clientId`（≤128 个可打印字符）是**放置偏好**，亲和键为 (租户， clientId, category)：同一个 id 反复 acquire 会尽量回同一实例（多个 runner 共用一个服务账号时给每个 runner 配不同 `clientId` 就靠它）。它**不是安全边界**：不参与任何权限判定，伪造别人的 `clientId` 至多在**同租户内**抢占其亲和偏好。亲和记录是尽力而为——24h 不用即过期，目标实例不可用时会被改写。
+acquire 请求里可选的 `clientId`（≤128 个可打印 ASCII 字符）是**放置偏好**，亲和键为 (租户， clientId, category)：同一个 id 反复 acquire 会尽量回同一实例（多个 runner 共用一个服务账号时给每个 runner 配不同 `clientId` 就靠它）。它**不是安全边界**：不参与任何权限判定，伪造别人的 `clientId` 至多在**同租户内**抢占其亲和偏好。亲和记录是尽力而为——24h 不用即过期，目标实例不可用时会被改写。
 
 ## 归属隔离
 

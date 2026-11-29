@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.plugin.pg;
 
+import com.wxcount.kailash.sdk.dto.GaugeFieldDoc;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
@@ -83,5 +84,18 @@ class PgSpecModuleTest {
 
     assertEquals(PgSeedPayload.class, module.payloadType());
     assertTrue(SeedPayload.class.isAssignableFrom(module.payloadType()));
+  }
+
+  @Test
+  void gaugeFields_documentsConnectionWatermarkKeys() {
+
+    List<GaugeFieldDoc> fields = module.gaugeFields();
+    assertEquals(2, fields.size());
+    assertEquals("connections", fields.get(0).name());
+    assertTrue(
+        fields.get(0).description().contains("pg_stat_activity"), fields.get(0).description());
+    assertEquals("connections_limit", fields.get(1).name());
+    assertTrue(
+        fields.get(1).description().contains("max_connections"), fields.get(1).description());
   }
 }

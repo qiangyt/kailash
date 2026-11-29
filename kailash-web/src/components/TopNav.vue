@@ -14,6 +14,8 @@
       <router-link to="/slots">{{ $t("nav.slots") }}</router-link>
       <router-link to="/snapshots">{{ $t("nav.snapshots") }}</router-link>
 
+      <router-link to="/instances">{{ $t("nav.instances") }}</router-link>
+
       <router-link v-if="authStore.isRoot" to="/categories">{{ $t("nav.categories") }}</router-link>
       <router-link v-if="authStore.isRoot" to="/users">{{ $t("nav.users") }}</router-link>
       <router-link v-if="authStore.isRoot" to="/audit">{{ $t("nav.audit") }}</router-link>

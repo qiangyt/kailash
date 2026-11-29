@@ -119,15 +119,43 @@ class SlotQueryServiceTest {
   }
 
   @Test
-  @DisplayName("pageSlots fail-fast: null connection row and unknown category row both throw ISE")
-  void pageSlots_failFast_nullConnection_and_unknownCategory() {
+  @DisplayName(
+      "pageSlots: an ALLOCATING null-connection row is passed through (null connection + empty"
+          + " urls); a stable-state row without connection is data corruption (ISE); an unknown"
+          + " category row still fails fast with ISE")
+  void pageSlots_nullConnectionPassedThrough_unknownCategoryFailsFast() {
     SlotEntity noConnection = slotEntity("kg-nocx", null);
     noConnection.setConnection(null);
+
+    noConnection.setStatus(SlotStatus.ALLOCATING);
+    SlotEntity corrupted = slotEntity("kg-corrupt", null);
+    corrupted.setConnection(null);
     SlotEntity unknownCategory = slotEntity("kg-unkn", null);
     unknownCategory.setCategory("category-no-module");
     when(slotRepository.findAll(any(Specification.class), any(Pageable.class)))
         .thenReturn(new PageImpl<>(List.of(noConnection)))
+        .thenReturn(new PageImpl<>(List.of(corrupted)))
         .thenReturn(new PageImpl<>(List.of(unknownCategory)));
+
+    Page<SlotView> page =
+        service.pageSlots(
+            new SlotListQuery(
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                null,
+                0,
+                20,
+                "createdAt",
+                true),
+            ROOT);
+    assertThat(page.getContent()).hasSize(1);
+    SlotView view = page.getContent().get(0);
+    assertThat(view.slotId()).isEqualTo("kg-nocx");
+    assertThat(view.connection()).isNull();
+    assertThat(view.urls()).isNotNull().isEmpty();
 
     assertThatThrownBy(
             () ->
@@ -145,7 +173,8 @@ class SlotQueryServiceTest {
                         true),
                     ROOT))
         .isInstanceOf(com.wxcount.common.exception.InternalErrorException.class)
-        .hasMessageContaining("has no persisted connection");
+        .hasMessageContaining("kg-corrupt")
+        .hasMessageContaining("data corruption");
 
     assertThatThrownBy(
             () ->
@@ -575,20 +604,6 @@ class SlotQueryServiceTest {
     assertThat(view.urls().keySet()).containsExactly("redis", "redisAuth");
     assertThat(view.urls().get("redis")).isEqualTo("redis://127.0.0.1:6379/3");
     assertThat(view.urls().get("redisAuth")).isEqualTo("redis://u:p@127.0.0.1:6379/3");
-  }
-
-  @Test
-  @DisplayName(
-      "pageSlots: a row without persisted connection -> fail-fast ISE (no silent null row)")
-  void pageSlots_nullConnectionFailsFast() {
-    SlotEntity legacy = slotEntity("s-null", "u7");
-    legacy.setConnection(null);
-    when(slotRepository.findAll(any(Specification.class), any(Pageable.class)))
-        .thenReturn(new PageImpl<>(List.of(legacy)));
-
-    assertThatThrownBy(() -> pageSlotsAsUser())
-        .isInstanceOf(com.wxcount.common.exception.InternalErrorException.class)
-        .hasMessageContaining("has no persisted connection");
   }
 
   private static <T> Root<T> deepRoot() {

@@ -33,7 +33,8 @@ slot: Slot = client.slots.acquire(
     AcquireRequest(
         spec=SlotSpec(
             RedisSlotSpec(caller_app="my-app", caller_run="run-1", timeout_seconds=600)
-        )
+        ),
+        idempotency_key="run-1:redis-main",
     )
 )
 try:
@@ -49,6 +50,13 @@ or from `kailash_client.generated.models` (models for newer categories land
 with the client release that matches the server). The
 per-category field shapes are documented under
 [Categories](../categories/redis.md).
+
+`AcquireRequest` also takes the optional `idempotency_key` (snake_case here —
+every other client spells it `idempotencyKey`): while the slot bound to your
+key is alive, resending the same key with an unchanged spec returns the
+existing slot instead of creating a second one. One key per logical
+acquisition; semantics and recipes:
+[Idempotent acquire](../concepts/slots-lifecycle.md#idempotent-acquire).
 
 ## The `KailashClient` facade
 

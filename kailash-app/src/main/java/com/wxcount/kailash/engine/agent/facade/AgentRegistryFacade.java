@@ -46,6 +46,8 @@ import org.springframework.transaction.annotation.Transactional;
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class AgentRegistryFacade {
 
+  private static final int PROBE_DETAIL_MAX_LENGTH = 256;
+
   private final AgentRegistryService agentRegistryService;
   private final InstanceService instanceService;
   private final UserManagementService userManagementService;
@@ -275,6 +277,9 @@ public class AgentRegistryFacade {
               verdict.probeFailures(),
               instance.isHealthy(),
               instance.getProbeFailures());
+
+      instanceService.updateAgentInstanceGauges(
+          health.category(), health.name(), agentId, health.gauges());
       if (applied == 0) {
 
         log.warn(
@@ -528,6 +533,12 @@ public class AgentRegistryFacade {
   private record AccountOwnership(String pool, String tenantId) {}
 
   private static String heartbeatDetail(AgentMessages.HeartbeatRequest.AgentInstanceHealth health) {
+    if (health.detail() != null && !health.detail().isBlank()) {
+      String prefixed = "agent report: " + health.detail();
+      return prefixed.length() <= PROBE_DETAIL_MAX_LENGTH
+          ? prefixed
+          : prefixed.substring(0, PROBE_DETAIL_MAX_LENGTH - 3) + "...";
+    }
     return "agent report: healthy="
         + health.healthy()
         + (health.discoveredContexts() == null

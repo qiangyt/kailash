@@ -59,4 +59,35 @@ class InstanceEntityConverterTest {
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("corrupt supported_versions json");
   }
+
+  @Test
+  void gauges_nullRoundTrip_andJsonRoundTrip() {
+
+    InstanceEntity.GaugesConverter converter = new InstanceEntity.GaugesConverter();
+    assertThat(converter.convertToDatabaseColumn(null)).isNull();
+    assertThat(converter.convertToEntityAttribute(null)).isNull();
+    Map<String, Long> gauges = Map.of("connections", 12L, "connections_limit", 100L);
+    assertThat(converter.convertToEntityAttribute(converter.convertToDatabaseColumn(gauges)))
+        .isEqualTo(gauges);
+  }
+
+  @Test
+  void gauges_corruptJsonFailsFast() {
+
+    assertThatThrownBy(() -> new InstanceEntity.GaugesConverter().convertToEntityAttribute("{oops"))
+        .isInstanceOf(InternalErrorException.class)
+        .hasMessageContaining("corrupt gauges json");
+  }
+
+  @Test
+  void setGauges_storesAndClearsFieldValue() {
+
+    InstanceEntity entity = new InstanceEntity();
+    assertThat(entity.getGauges()).isNull();
+    Map<String, Long> gauges = Map.of("connections", 7L, "connections_limit", 50L);
+    entity.setGauges(gauges);
+    assertThat(entity.getGauges()).isSameAs(gauges);
+    entity.setGauges(null);
+    assertThat(entity.getGauges()).isNull();
+  }
 }

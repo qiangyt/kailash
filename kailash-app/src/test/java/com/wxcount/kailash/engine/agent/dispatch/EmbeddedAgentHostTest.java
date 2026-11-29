@@ -14,6 +14,7 @@ import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.InstanceHealth;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -79,7 +80,9 @@ class EmbeddedAgentHostTest {
   @DisplayName("healthy probe reports healthy=true via the same-JVM heartbeatEmbedded channel")
   void heartbeatOnce_reportsHealthyViaDirectCall() {
     when(catalog.require(CATEGORY, INSTANCE)).thenReturn(handle());
-    when(driver.probeInstanceHealth(any())).thenReturn(new InstanceHealth(true, null, null));
+
+    when(driver.probeInstanceHealth(any()))
+        .thenReturn(new InstanceHealth(true, "SELECT 1 ok", null, Map.of("connections", 5L)));
 
     host.heartbeatOnce();
 
@@ -88,6 +91,8 @@ class EmbeddedAgentHostTest {
     assertThat(request.instances().get(0).name()).isEqualTo(INSTANCE);
     assertThat(request.instances().get(0).category()).isEqualTo(CATEGORY);
     assertThat(request.instances().get(0).healthy()).isTrue();
+    assertThat(request.instances().get(0).gauges()).containsEntry("connections", 5L);
+    assertThat(request.instances().get(0).detail()).isEqualTo("SELECT 1 ok");
   }
 
   @Test
@@ -95,11 +100,15 @@ class EmbeddedAgentHostTest {
       "unhealthy probe reports healthy=false (engine flips ka_instance.healthy on this feed)")
   void heartbeatOnce_reportsUnhealthy() {
     when(catalog.require(CATEGORY, INSTANCE)).thenReturn(handle());
-    when(driver.probeInstanceHealth(any())).thenReturn(new InstanceHealth(false, null, null));
+
+    when(driver.probeInstanceHealth(any())).thenReturn(InstanceHealth.down("boom reason"));
 
     host.heartbeatOnce();
 
-    assertThat(capturedHeartbeat().instances().get(0).healthy()).isFalse();
+    AgentMessages.HeartbeatRequest.AgentInstanceHealth report =
+        capturedHeartbeat().instances().get(0);
+    assertThat(report.healthy()).isFalse();
+    assertThat(report.detail()).isEqualTo("boom reason");
   }
 
   @Test
@@ -109,8 +118,8 @@ class EmbeddedAgentHostTest {
         ArgumentCaptor.forClass(AgentMessages.HeartbeatRequest.class);
     when(catalog.require(CATEGORY, INSTANCE)).thenReturn(handle());
     when(driver.probeInstanceHealth(any()))
-        .thenReturn(new InstanceHealth(false, null, null))
-        .thenReturn(new InstanceHealth(true, null, null));
+        .thenReturn(new InstanceHealth(false, null, null, null))
+        .thenReturn(new InstanceHealth(true, null, null, null));
 
     host.heartbeatOnce();
     host.heartbeatOnce();
@@ -126,7 +135,10 @@ class EmbeddedAgentHostTest {
 
     host.heartbeatOnce();
 
-    assertThat(capturedHeartbeat().instances().get(0).healthy()).isFalse();
+    AgentMessages.HeartbeatRequest.AgentInstanceHealth report =
+        capturedHeartbeat().instances().get(0);
+    assertThat(report.healthy()).isFalse();
+    assertThat(report.detail()).isNull();
     verify(driver, never()).probeInstanceHealth(any());
   }
 
@@ -138,7 +150,11 @@ class EmbeddedAgentHostTest {
 
     host.heartbeatOnce();
 
-    assertThat(capturedHeartbeat().instances().get(0).healthy()).isFalse();
+    AgentMessages.HeartbeatRequest.AgentInstanceHealth report =
+        capturedHeartbeat().instances().get(0);
+    assertThat(report.healthy()).isFalse();
+
+    assertThat(report.detail()).isNull();
   }
 
   private static InstanceHandle handle() {
@@ -149,6 +165,6 @@ class EmbeddedAgentHostTest {
         null,
         null,
         null,
-        java.util.Map.of());
+        Map.of());
   }
 }

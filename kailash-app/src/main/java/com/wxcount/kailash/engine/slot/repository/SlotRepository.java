@@ -112,4 +112,7 @@ public interface SlotRepository
       String category, String instanceName, Collection<SlotStatus> statuses);
 
   List<SlotEntity> findBySlotIdIn(Collection<String> slotIds);
+
+  Optional<SlotEntity> findByOwnerAndCategoryAndIdempotencyKey(
+      String owner, String category, String idempotencyKey);
 }

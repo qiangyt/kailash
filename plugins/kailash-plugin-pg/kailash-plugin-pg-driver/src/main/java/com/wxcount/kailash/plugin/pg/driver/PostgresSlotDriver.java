@@ -37,6 +37,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -204,8 +205,9 @@ public class PostgresSlotDriver implements SlotDriver {
   @Override
   public InstanceHealth probeInstanceHealth(InstanceHandle instance) {
     try {
-      connections.forProbe(instance).queryForObject("SELECT 1", Integer.class);
-      return InstanceHealth.up("SELECT 1 ok");
+      JdbcTemplate jdbc = connections.forProbe(instance);
+      jdbc.queryForObject("SELECT 1", Integer.class);
+      return InstanceHealth.up("SELECT 1 ok", collectGauges(instance, jdbc));
     } catch (DataAccessException e) {
       log.warn(
           "[pg-driver] instance probe failed: instance={}, reason={}",
@@ -213,6 +215,30 @@ public class PostgresSlotDriver implements SlotDriver {
           e.getMessage(),
           e);
       return InstanceHealth.down("SELECT 1 failed: " + e.getMessage());
+    }
+  }
+
+  @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
+  private Map<String, Long> collectGauges(InstanceHandle instance, JdbcTemplate jdbc) {
+    try {
+      Long connections = jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity", Long.class);
+      String limit = jdbc.queryForObject("SHOW max_connections", String.class);
+
+      if (connections == null || limit == null) {
+        log.warn(
+            "[pg-driver] gauge collection failed: instance={}, reason=null gauge row (SQL NULL"
+                + " from a single-column query)",
+            instance.name());
+        return null;
+      }
+      return Map.of("connections", connections, "connections_limit", Long.parseLong(limit));
+    } catch (DataAccessException | NumberFormatException e) {
+      log.warn(
+          "[pg-driver] gauge collection failed: instance={}, reason={}",
+          instance.name(),
+          e.getMessage(),
+          e);
+      return null;
     }
   }
 

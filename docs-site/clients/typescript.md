@@ -32,6 +32,7 @@ const client = new KailashClient("http://<your-host>:18080", ["<user>", "<passwo
 const slot = await client.slots.acquire({
   acquireRequest: {
     spec: { category: "redis", callerApp: "my-app", callerRun: "run-1", timeoutSeconds: 600 },
+    idempotencyKey: "run-1:redis-main",
   },
 });
 try {
@@ -44,6 +45,12 @@ try {
 The `spec` field is a tagged union keyed by `category` — every category has
 its own shape, e.g. `category: "postgresql"`, `category: "redis"`. The
 per-category fields are documented under [Categories](../categories/redis.md).
+
+`AcquireRequest` also takes the optional `idempotencyKey`: while the slot
+bound to your key is alive, resending the same key with an unchanged spec
+returns the existing slot instead of creating a second one. One key per
+logical acquisition; semantics and recipes:
+[Idempotent acquire](../concepts/slots-lifecycle.md#idempotent-acquire).
 
 ## The `KailashClient` facade
 

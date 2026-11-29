@@ -25,6 +25,7 @@ import com.wxcount.kailash.sdk.auth.UserRole;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -134,7 +135,7 @@ class AgentRegistryFacadeTest {
         new AgentMessages.HeartbeatRequest(
             List.of(
                 new AgentMessages.HeartbeatRequest.AgentInstanceHealth(
-                    "ghost-1", "postgresql", true, null)));
+                    "ghost-1", "postgresql", true, null, null, null)));
 
     assertThatThrownBy(() -> facade.heartbeatInTransaction("agent-a", request.instances()))
         .isInstanceOf(BadRequestException.class)
@@ -154,7 +155,7 @@ class AgentRegistryFacadeTest {
         new AgentMessages.HeartbeatRequest(
             List.of(
                 new AgentMessages.HeartbeatRequest.AgentInstanceHealth(
-                    "pg-1", "postgresql", true, null)));
+                    "pg-1", "postgresql", true, null, null, null)));
 
     assertThatThrownBy(() -> facade.heartbeatInTransaction("agent-a", request.instances()))
         .isInstanceOf(BadRequestException.class)
@@ -358,6 +359,128 @@ class AgentRegistryFacadeTest {
 
   }
 
+  @Test
+  void heartbeat_persistsGaugesEvenWhenGuardMisses() {
+    AgentRegistryFacade facade = facade();
+    when(instanceService.findInstance("postgresql", "pg-1"))
+        .thenReturn(Optional.of(instanceRow(true, 1)));
+
+    when(instanceService.updateAgentInstanceHealthGuarded(
+            anyString(),
+            anyString(),
+            anyString(),
+            anyBoolean(),
+            any(Instant.class),
+            anyString(),
+            anyInt(),
+            anyBoolean(),
+            anyInt()))
+        .thenReturn(0);
+
+    facade.heartbeatInTransaction(
+        "agent-a", heartbeatRequest("pg-1", false, Map.of("connections", 42L)).instances());
+
+    verify(instanceService)
+        .updateAgentInstanceGauges(
+            eq("postgresql"), eq("pg-1"), eq("agent-a"), eq(Map.of("connections", 42L)));
+
+    verify(instanceService, never()).reconcileHeartbeatContexts( anyString(), anyString(), any());
+
+    assertThat(facadeLogEvents.list)
+        .anySatisfy(
+            event -> {
+              assertThat(event.getLevel()).isEqualTo(Level.WARN);
+              assertThat(event.getFormattedMessage())
+                  .contains("[agent-registry] heartbeat superseded by concurrent state change");
+            });
+  }
+
+  @Test
+  void heartbeat_forwardsGaugesOnAppliedBeat() {
+    AgentRegistryFacade facade = facade();
+    when(instanceService.findInstance("postgresql", "pg-1"))
+        .thenReturn(Optional.of(instanceRow(true, 0)));
+
+    facade.heartbeatInTransaction(
+        "agent-a", heartbeatRequest("pg-1", true, Map.of("connections", 7L)).instances());
+
+    verify(instanceService)
+        .updateAgentInstanceGauges(
+            eq("postgresql"), eq("pg-1"), eq("agent-a"), eq(Map.of("connections", 7L)));
+  }
+
+  @Test
+  void heartbeat_forwardsProbeDetailToGuardedWrite() {
+    AgentRegistryFacade facade = facade();
+    when(instanceService.findInstance("postgresql", "pg-1"))
+        .thenReturn(Optional.of(instanceRow(true, 2)));
+
+    facade.heartbeatInTransaction(
+        "agent-a",
+        heartbeatRequest("pg-1", false, null, "SELECT 1 failed: Connection refused").instances());
+
+    verify(instanceService)
+        .updateAgentInstanceHealthGuarded(
+            eq("postgresql"),
+            eq("pg-1"),
+            eq("agent-a"),
+            eq(false),
+            any(Instant.class),
+            eq("agent report: SELECT 1 failed: Connection refused"),
+            eq(3),
+            eq(true),
+            eq(2));
+  }
+
+  @Test
+  void heartbeat_nullDetailFallsBackToBooleanEcho() {
+    AgentRegistryFacade facade = facade();
+    when(instanceService.findInstance("postgresql", "pg-1"))
+        .thenReturn(Optional.of(instanceRow(true, 2)));
+
+    facade.heartbeatInTransaction("agent-a", heartbeatRequest("pg-1", false).instances());
+
+    verify(instanceService)
+        .updateAgentInstanceHealthGuarded(
+            eq("postgresql"),
+            eq("pg-1"),
+            eq("agent-a"),
+            eq(false),
+            any(Instant.class),
+            eq("agent report: healthy=false"),
+            eq(3),
+            eq(true),
+            eq(2));
+  }
+
+  @Test
+  void heartbeat_truncatesOversizedDetailToColumnWidth() {
+    AgentRegistryFacade facade = facade();
+    when(instanceService.findInstance("postgresql", "pg-1"))
+        .thenReturn(Optional.of(instanceRow(true, 2)));
+
+    String oversized = "x".repeat(300);
+
+    facade.heartbeatInTransaction(
+        "agent-a", heartbeatRequest("pg-1", false, null, oversized).instances());
+
+    verify(instanceService)
+        .updateAgentInstanceHealthGuarded(
+            eq("postgresql"),
+            eq("pg-1"),
+            eq("agent-a"),
+            eq(false),
+            any(Instant.class),
+            argThat(
+                detail ->
+                    detail.length() == 256
+                        && detail.startsWith("agent report: x")
+                        && detail.endsWith("...")),
+            eq(3),
+            eq(true),
+            eq(2));
+  }
+
   private static InstanceEntity instanceRow(boolean healthy, int probeFailures) {
     InstanceEntity instance = new InstanceEntity();
     instance.setCategory("postgresql");
@@ -369,10 +492,20 @@ class AgentRegistryFacadeTest {
   }
 
   private static AgentMessages.HeartbeatRequest heartbeatRequest(String name, boolean healthy) {
+    return heartbeatRequest(name, healthy, null);
+  }
+
+  private static AgentMessages.HeartbeatRequest heartbeatRequest(
+      String name, boolean healthy, Map<String, Long> gauges) {
+    return heartbeatRequest(name, healthy, gauges, null);
+  }
+
+  private static AgentMessages.HeartbeatRequest heartbeatRequest(
+      String name, boolean healthy, Map<String, Long> gauges, String detail) {
     return new AgentMessages.HeartbeatRequest(
         List.of(
             new AgentMessages.HeartbeatRequest.AgentInstanceHealth(
-                name, "postgresql", healthy, null)));
+                name, "postgresql", healthy, null, gauges, detail)));
   }
 
   @Test

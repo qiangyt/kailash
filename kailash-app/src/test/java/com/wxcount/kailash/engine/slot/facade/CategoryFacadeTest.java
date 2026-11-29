@@ -103,6 +103,7 @@ class CategoryFacadeTest {
             0L,
             List.of(),
             List.of(),
+            List.of(),
             "d",
             "u");
     when(categoryService.getCategoryDetail("fake-cat", null)).thenReturn(expected);

@@ -4,12 +4,14 @@
  */
 package com.wxcount.kailash.sdk.spi;
 
+import com.wxcount.kailash.sdk.dto.GaugeFieldDoc;
 import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SeedPayload;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -80,6 +82,16 @@ public interface SpecModule {
    */
   default Class<? extends SeedSpec> seedSpecType() {
     return null;
+  }
+
+  /**
+   * gauge key documentation (the keys this category's driver fills into {@code
+   * InstanceHealth#gauges} during instance probing — e.g. PG's connections/connections_limit).
+   * Surfaced via {@code GET /api/categories/{category}} detail's {@code gaugeFields} component.
+   * Categories without watermark collection inherit the default (empty list).
+   */
+  default List<GaugeFieldDoc> gaugeFields() {
+    return List.of();
   }
 
   /**
