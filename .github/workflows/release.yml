@@ -36,11 +36,23 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Enable pnpm (corepack)
+        run: corepack enable
+
       - name: Use npm 11+ for staged publishing
         run: |
           set -euo pipefail
           npm install -g npm@11
           npm --version
+
+      - name: Build TypeScript client dist
+
+        run: |
+          set -euo pipefail
+          cd clients/kailash-client-typescript
+          pnpm install
+          pnpm run build
+          ls dist/index.js dist/index.d.ts
 
       - name: Stage npm packages
         env:
@@ -73,6 +85,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up Node.js (pnpm for client modules' exec)
+
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Enable pnpm (corepack)
+        run: corepack enable
 
       - name: Set up JDK 25
         uses: actions/setup-java@v4
