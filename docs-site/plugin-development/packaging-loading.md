@@ -42,7 +42,7 @@ version you depend on and use that property instead:
 
 ```xml
 <properties>
-  <kailash.sdk.version>0.5.10</kailash.sdk.version>
+  <kailash.sdk.version>X.Y.Z</kailash.sdk.version>
 </properties>
 
 <Kailash-Sdk-Version>${kailash.sdk.version}</Kailash-Sdk-Version>
