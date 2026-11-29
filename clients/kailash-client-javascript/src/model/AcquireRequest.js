@@ -19,6 +19,9 @@ class AcquireRequest {
             if (data.hasOwnProperty('clientId')) {
                 obj['clientId'] = ApiClient.convertToType(data['clientId'], 'String');
             }
+            if (data.hasOwnProperty('idempotencyKey')) {
+                obj['idempotencyKey'] = ApiClient.convertToType(data['idempotencyKey'], 'String');
+            }
             if (data.hasOwnProperty('snapshotId')) {
                 obj['snapshotId'] = ApiClient.convertToType(data['snapshotId'], 'String');
             }
@@ -44,6 +47,10 @@ class AcquireRequest {
             throw new Error("Expected the field `clientId` to be a primitive type in the JSON string but got " + data['clientId']);
         }
 
+        if (data['idempotencyKey'] && !(typeof data['idempotencyKey'] === 'string' || data['idempotencyKey'] instanceof String)) {
+            throw new Error("Expected the field `idempotencyKey` to be a primitive type in the JSON string but got " + data['idempotencyKey']);
+        }
+
         if (data['snapshotId'] && !(typeof data['snapshotId'] === 'string' || data['snapshotId'] instanceof String)) {
             throw new Error("Expected the field `snapshotId` to be a primitive type in the JSON string but got " + data['snapshotId']);
         }
@@ -64,6 +71,8 @@ class AcquireRequest {
 AcquireRequest.RequiredProperties = ["spec"];
 
 AcquireRequest.prototype['clientId'] = undefined;
+
+AcquireRequest.prototype['idempotencyKey'] = undefined;
 
 AcquireRequest.prototype['snapshotId'] = undefined;
 

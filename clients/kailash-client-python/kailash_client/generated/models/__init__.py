@@ -22,6 +22,7 @@ from kailash_client.generated.models.es_seed_spec import EsSeedSpec
 from kailash_client.generated.models.es_slot_spec import EsSlotSpec
 from kailash_client.generated.models.es_template_declaration import EsTemplateDeclaration
 from kailash_client.generated.models.exchange_decl import ExchangeDecl
+from kailash_client.generated.models.gauge_field_doc import GaugeFieldDoc
 from kailash_client.generated.models.hatchet_connection import HatchetConnection
 from kailash_client.generated.models.hatchet_slot_spec import HatchetSlotSpec
 from kailash_client.generated.models.health_probe import HealthProbe
@@ -97,6 +98,7 @@ __all__ = [
     "EsSlotSpec",
     "EsTemplateDeclaration",
     "ExchangeDecl",
+    "GaugeFieldDoc",
     "HatchetConnection",
     "HatchetSlotSpec",
     "HealthProbe",

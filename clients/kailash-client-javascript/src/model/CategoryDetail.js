@@ -1,4 +1,5 @@
 import ApiClient from '../ApiClient';
+import GaugeFieldDoc from './GaugeFieldDoc';
 import SpecFieldDoc from './SpecFieldDoc';
 
 class CategoryDetail {
@@ -23,6 +24,9 @@ class CategoryDetail {
             }
             if (data.hasOwnProperty('enabled')) {
                 obj['enabled'] = ApiClient.convertToType(data['enabled'], 'Boolean');
+            }
+            if (data.hasOwnProperty('gaugeFields')) {
+                obj['gaugeFields'] = ApiClient.convertToType(data['gaugeFields'], [GaugeFieldDoc]);
             }
             if (data.hasOwnProperty('healthyCount')) {
                 obj['healthyCount'] = ApiClient.convertToType(data['healthyCount'], 'Number');
@@ -66,6 +70,16 @@ class CategoryDetail {
 
         if (data['description'] && !(typeof data['description'] === 'string' || data['description'] instanceof String)) {
             throw new Error("Expected the field `description` to be a primitive type in the JSON string but got " + data['description']);
+        }
+        if (data['gaugeFields']) {
+
+            if (!Array.isArray(data['gaugeFields'])) {
+                throw new Error("Expected the field `gaugeFields` to be an array in the JSON data but got " + data['gaugeFields']);
+            }
+
+            for (const item of data['gaugeFields']) {
+                GaugeFieldDoc.validateJSON(item);
+            };
         }
 
         if (data['sdkVersion'] && !(typeof data['sdkVersion'] === 'string' || data['sdkVersion'] instanceof String)) {
@@ -114,6 +128,8 @@ CategoryDetail.prototype['category'] = undefined;
 CategoryDetail.prototype['description'] = undefined;
 
 CategoryDetail.prototype['enabled'] = undefined;
+
+CategoryDetail.prototype['gaugeFields'] = undefined;
 
 CategoryDetail.prototype['healthyCount'] = undefined;
 

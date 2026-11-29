@@ -11,6 +11,8 @@ export interface AcquireRequest {
 
     clientId?: string;
 
+    idempotencyKey?: string;
+
     snapshotId?: string;
 
     spec: SlotSpec;
@@ -40,6 +42,7 @@ export function AcquireRequestFromJSONTyped(json: any, ignoreDiscriminator: bool
     return {
 
         'clientId': json['clientId'] == null ? undefined : json['clientId'],
+        'idempotencyKey': json['idempotencyKey'] == null ? undefined : json['idempotencyKey'],
         'snapshotId': json['snapshotId'] == null ? undefined : json['snapshotId'],
         'spec': SlotSpecFromJSON(json['spec']),
         'whenFull': json['whenFull'] == null ? undefined : json['whenFull'],
@@ -58,6 +61,7 @@ export function AcquireRequestToJSONTyped(value?: AcquireRequest | null, ignoreD
     return {
 
         'clientId': value['clientId'],
+        'idempotencyKey': value['idempotencyKey'],
         'snapshotId': value['snapshotId'],
         'spec': SlotSpecToJSON(value['spec']),
         'whenFull': value['whenFull'],

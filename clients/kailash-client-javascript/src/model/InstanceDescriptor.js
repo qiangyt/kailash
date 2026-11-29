@@ -29,8 +29,17 @@ class InstanceDescriptor {
             if (data.hasOwnProperty('endpoint')) {
                 obj['endpoint'] = ApiClient.convertToType(data['endpoint'], 'String');
             }
+            if (data.hasOwnProperty('gauges')) {
+                obj['gauges'] = ApiClient.convertToType(data['gauges'], {'String': 'Number'});
+            }
             if (data.hasOwnProperty('healthy')) {
                 obj['healthy'] = ApiClient.convertToType(data['healthy'], 'Boolean');
+            }
+            if (data.hasOwnProperty('lastProbeDetail')) {
+                obj['lastProbeDetail'] = ApiClient.convertToType(data['lastProbeDetail'], 'String');
+            }
+            if (data.hasOwnProperty('lastProbedAt')) {
+                obj['lastProbedAt'] = ApiClient.convertToType(data['lastProbedAt'], 'Date');
             }
             if (data.hasOwnProperty('managementUrl')) {
                 obj['managementUrl'] = ApiClient.convertToType(data['managementUrl'], 'String');
@@ -63,6 +72,10 @@ class InstanceDescriptor {
 
         if (data['endpoint'] && !(typeof data['endpoint'] === 'string' || data['endpoint'] instanceof String)) {
             throw new Error("Expected the field `endpoint` to be a primitive type in the JSON string but got " + data['endpoint']);
+        }
+
+        if (data['lastProbeDetail'] && !(typeof data['lastProbeDetail'] === 'string' || data['lastProbeDetail'] instanceof String)) {
+            throw new Error("Expected the field `lastProbeDetail` to be a primitive type in the JSON string but got " + data['lastProbeDetail']);
         }
 
         if (data['managementUrl'] && !(typeof data['managementUrl'] === 'string' || data['managementUrl'] instanceof String)) {
@@ -100,7 +113,13 @@ InstanceDescriptor.prototype['category'] = undefined;
 
 InstanceDescriptor.prototype['endpoint'] = undefined;
 
+InstanceDescriptor.prototype['gauges'] = undefined;
+
 InstanceDescriptor.prototype['healthy'] = undefined;
+
+InstanceDescriptor.prototype['lastProbeDetail'] = undefined;
+
+InstanceDescriptor.prototype['lastProbedAt'] = undefined;
 
 InstanceDescriptor.prototype['managementUrl'] = undefined;
 

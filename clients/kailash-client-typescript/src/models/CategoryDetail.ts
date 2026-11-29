@@ -1,4 +1,11 @@
 import { mapValues } from '../runtime';
+import type { GaugeFieldDoc } from './GaugeFieldDoc';
+import {
+    GaugeFieldDocFromJSON,
+    GaugeFieldDocFromJSONTyped,
+    GaugeFieldDocToJSON,
+    GaugeFieldDocToJSONTyped,
+} from './GaugeFieldDoc';
 import type { SpecFieldDoc } from './SpecFieldDoc';
 import {
     SpecFieldDocFromJSON,
@@ -14,6 +21,8 @@ export interface CategoryDetail {
     description?: string;
 
     enabled?: boolean;
+
+    gaugeFields?: Array<GaugeFieldDoc>;
 
     healthyCount?: number;
 
@@ -53,6 +62,7 @@ export function CategoryDetailFromJSONTyped(json: any, ignoreDiscriminator: bool
         'category': json['category'] == null ? undefined : json['category'],
         'description': json['description'] == null ? undefined : json['description'],
         'enabled': json['enabled'] == null ? undefined : json['enabled'],
+        'gaugeFields': json['gaugeFields'] == null ? undefined : ((json['gaugeFields'] as Array<any>).map(GaugeFieldDocFromJSON)),
         'healthyCount': json['healthyCount'] == null ? undefined : json['healthyCount'],
         'instanceCount': json['instanceCount'] == null ? undefined : json['instanceCount'],
         'sdkVersion': json['sdkVersion'] == null ? undefined : json['sdkVersion'],
@@ -80,6 +90,7 @@ export function CategoryDetailToJSONTyped(value?: CategoryDetail | null, ignoreD
         'category': value['category'],
         'description': value['description'],
         'enabled': value['enabled'],
+        'gaugeFields': value['gaugeFields'] == null ? undefined : ((value['gaugeFields'] as Array<any>).map(GaugeFieldDocToJSON)),
         'healthyCount': value['healthyCount'],
         'instanceCount': value['instanceCount'],
         'sdkVersion': value['sdkVersion'],

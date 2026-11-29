@@ -9,10 +9,11 @@ import (
 var _ MappedNullable = &AcquireRequest{}
 
 type AcquireRequest struct {
-	ClientId   *string  `json:"clientId,omitempty" validate:"regexp=\\\\P{C}*"`
-	SnapshotId *string  `json:"snapshotId,omitempty"`
-	Spec       SlotSpec `json:"spec"`
-	WhenFull   *string  `json:"whenFull,omitempty"`
+	ClientId       *string  `json:"clientId,omitempty" validate:"regexp=[\\\\x20-\\\\x7E]*"`
+	IdempotencyKey *string  `json:"idempotencyKey,omitempty" validate:"regexp=[\\\\x20-\\\\x7E]*"`
+	SnapshotId     *string  `json:"snapshotId,omitempty"`
+	Spec           SlotSpec `json:"spec"`
+	WhenFull       *string  `json:"whenFull,omitempty"`
 }
 
 type _AcquireRequest AcquireRequest
@@ -53,6 +54,33 @@ func (o *AcquireRequest) HasClientId() bool {
 
 func (o *AcquireRequest) SetClientId(v string) {
 	o.ClientId = &v
+}
+
+func (o *AcquireRequest) GetIdempotencyKey() string {
+	if o == nil || IsNil(o.IdempotencyKey) {
+		var ret string
+		return ret
+	}
+	return *o.IdempotencyKey
+}
+
+func (o *AcquireRequest) GetIdempotencyKeyOk() (*string, bool) {
+	if o == nil || IsNil(o.IdempotencyKey) {
+		return nil, false
+	}
+	return o.IdempotencyKey, true
+}
+
+func (o *AcquireRequest) HasIdempotencyKey() bool {
+	if o != nil && !IsNil(o.IdempotencyKey) {
+		return true
+	}
+
+	return false
+}
+
+func (o *AcquireRequest) SetIdempotencyKey(v string) {
+	o.IdempotencyKey = &v
 }
 
 func (o *AcquireRequest) GetSnapshotId() string {
@@ -141,6 +169,9 @@ func (o AcquireRequest) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	if !IsNil(o.ClientId) {
 		toSerialize["clientId"] = o.ClientId
+	}
+	if !IsNil(o.IdempotencyKey) {
+		toSerialize["idempotencyKey"] = o.IdempotencyKey
 	}
 	if !IsNil(o.SnapshotId) {
 		toSerialize["snapshotId"] = o.SnapshotId

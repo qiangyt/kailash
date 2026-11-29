@@ -14,10 +14,11 @@ from pydantic_core import to_jsonable_python
 class AcquireRequest(BaseModel):
 
     client_id: Optional[Annotated[str, Field(min_length=0, strict=True, max_length=128)]] = Field(default=None, alias="clientId")
+    idempotency_key: Optional[Annotated[str, Field(min_length=1, strict=True, max_length=128)]] = Field(default=None, alias="idempotencyKey")
     snapshot_id: Optional[StrictStr] = Field(default=None, alias="snapshotId")
     spec: SlotSpec
     when_full: Optional[StrictStr] = Field(default=None, alias="whenFull")
-    __properties: ClassVar[List[str]] = ["clientId", "snapshotId", "spec", "whenFull"]
+    __properties: ClassVar[List[str]] = ["clientId", "idempotencyKey", "snapshotId", "spec", "whenFull"]
 
     @field_validator('client_id')
     def client_id_validate_regular_expression(cls, value):
@@ -28,8 +29,21 @@ class AcquireRequest(BaseModel):
         if not isinstance(value, str):
             value = str(value)
 
-        if not re.match(r"\P{C}*", value):
-            raise ValueError(r"must validate the regular expression /\P{C}*/")
+        if not re.fullmatch(r"[\x20-\x7E]*", value):
+            raise ValueError(r"must validate the regular expression /[\x20-\x7E]*/")
+        return value
+
+    @field_validator('idempotency_key')
+    def idempotency_key_validate_regular_expression(cls, value):
+
+        if value is None:
+            return value
+
+        if not isinstance(value, str):
+            value = str(value)
+
+        if not re.fullmatch(r"[\x20-\x7E]*", value):
+            raise ValueError(r"must validate the regular expression /[\x20-\x7E]*/")
         return value
 
     @field_validator('when_full')
@@ -88,6 +102,7 @@ class AcquireRequest(BaseModel):
 
         _obj = cls.model_validate({
             "clientId": obj.get("clientId"),
+            "idempotencyKey": obj.get("idempotencyKey"),
             "snapshotId": obj.get("snapshotId"),
             "spec": SlotSpec.from_dict(obj["spec"]) if obj.get("spec") is not None else None,
             "whenFull": obj.get("whenFull")

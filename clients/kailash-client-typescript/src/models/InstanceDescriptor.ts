@@ -12,7 +12,13 @@ export interface InstanceDescriptor {
 
     endpoint?: string;
 
+    gauges?: { [key: string]: number; };
+
     healthy?: boolean;
+
+    lastProbeDetail?: string;
+
+    lastProbedAt?: Date;
 
     managementUrl?: string;
 
@@ -44,7 +50,10 @@ export function InstanceDescriptorFromJSONTyped(json: any, ignoreDiscriminator: 
         'capacity': json['capacity'] == null ? undefined : json['capacity'],
         'category': json['category'] == null ? undefined : json['category'],
         'endpoint': json['endpoint'] == null ? undefined : json['endpoint'],
+        'gauges': json['gauges'] == null ? undefined : json['gauges'],
         'healthy': json['healthy'] == null ? undefined : json['healthy'],
+        'lastProbeDetail': json['lastProbeDetail'] == null ? undefined : json['lastProbeDetail'],
+        'lastProbedAt': json['lastProbedAt'] == null ? undefined : (new Date(json['lastProbedAt'])),
         'managementUrl': json['managementUrl'] == null ? undefined : json['managementUrl'],
         'name': json['name'] == null ? undefined : json['name'],
         'site': json['site'] == null ? undefined : json['site'],
@@ -69,7 +78,10 @@ export function InstanceDescriptorToJSONTyped(value?: InstanceDescriptor | null,
         'capacity': value['capacity'],
         'category': value['category'],
         'endpoint': value['endpoint'],
+        'gauges': value['gauges'],
         'healthy': value['healthy'],
+        'lastProbeDetail': value['lastProbeDetail'],
+        'lastProbedAt': value['lastProbedAt'] == null ? value['lastProbedAt'] : value['lastProbedAt'].toISOString(),
         'managementUrl': value['managementUrl'],
         'name': value['name'],
         'site': value['site'],

@@ -5,6 +5,7 @@ import json
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
+from kailash_client.generated.models.gauge_field_doc import GaugeFieldDoc
 from kailash_client.generated.models.spec_field_doc import SpecFieldDoc
 from typing import Optional, Set
 from typing_extensions import Self
@@ -15,6 +16,7 @@ class CategoryDetail(BaseModel):
     category: Optional[StrictStr] = None
     description: Optional[StrictStr] = None
     enabled: Optional[StrictBool] = None
+    gauge_fields: Optional[List[GaugeFieldDoc]] = Field(default=None, alias="gaugeFields")
     healthy_count: Optional[StrictInt] = Field(default=None, alias="healthyCount")
     instance_count: Optional[StrictInt] = Field(default=None, alias="instanceCount")
     sdk_version: Optional[StrictStr] = Field(default=None, alias="sdkVersion")
@@ -25,7 +27,7 @@ class CategoryDetail(BaseModel):
     total_capacity: Optional[StrictInt] = Field(default=None, alias="totalCapacity")
     total_used: Optional[StrictInt] = Field(default=None, alias="totalUsed")
     usage: Optional[StrictStr] = None
-    __properties: ClassVar[List[str]] = ["category", "description", "enabled", "healthyCount", "instanceCount", "sdkVersion", "seedFields", "specFields", "specType", "supportedVersions", "totalCapacity", "totalUsed", "usage"]
+    __properties: ClassVar[List[str]] = ["category", "description", "enabled", "gaugeFields", "healthyCount", "instanceCount", "sdkVersion", "seedFields", "specFields", "specType", "supportedVersions", "totalCapacity", "totalUsed", "usage"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -59,6 +61,13 @@ class CategoryDetail(BaseModel):
         )
 
         _items = []
+        if self.gauge_fields:
+            for _item_gauge_fields in self.gauge_fields:
+                if _item_gauge_fields:
+                    _items.append(_item_gauge_fields.to_dict())
+            _dict['gaugeFields'] = _items
+
+        _items = []
         if self.seed_fields:
             for _item_seed_fields in self.seed_fields:
                 if _item_seed_fields:
@@ -86,6 +95,7 @@ class CategoryDetail(BaseModel):
             "category": obj.get("category"),
             "description": obj.get("description"),
             "enabled": obj.get("enabled"),
+            "gaugeFields": [GaugeFieldDoc.from_dict(_item) for _item in obj["gaugeFields"]] if obj.get("gaugeFields") is not None else None,
             "healthyCount": obj.get("healthyCount"),
             "instanceCount": obj.get("instanceCount"),
             "sdkVersion": obj.get("sdkVersion"),

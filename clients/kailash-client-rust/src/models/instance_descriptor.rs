@@ -13,8 +13,14 @@ pub struct InstanceDescriptor {
     pub category: Option<String>,
     #[serde(rename = "endpoint", skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<String>,
+    #[serde(rename = "gauges", skip_serializing_if = "Option::is_none")]
+    pub gauges: Option<std::collections::HashMap<String, i64>>,
     #[serde(rename = "healthy", skip_serializing_if = "Option::is_none")]
     pub healthy: Option<bool>,
+    #[serde(rename = "lastProbeDetail", skip_serializing_if = "Option::is_none")]
+    pub last_probe_detail: Option<String>,
+    #[serde(rename = "lastProbedAt", skip_serializing_if = "Option::is_none")]
+    pub last_probed_at: Option<chrono::DateTime<chrono::FixedOffset>>,
     #[serde(rename = "managementUrl", skip_serializing_if = "Option::is_none")]
     pub management_url: Option<String>,
     #[serde(rename = "name", skip_serializing_if = "Option::is_none")]
@@ -35,7 +41,10 @@ impl InstanceDescriptor {
             capacity: None,
             category: None,
             endpoint: None,
+            gauges: None,
             healthy: None,
+            last_probe_detail: None,
+            last_probed_at: None,
             management_url: None,
             name: None,
             site: None,

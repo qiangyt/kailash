@@ -5,7 +5,12 @@ components:
         clientId:
           maxLength: 128
           minLength: 0
-          pattern: "\\P{C}*"
+          pattern: "[\\x20-\\x7E]*"
+          type: "string"
+        idempotencyKey:
+          maxLength: 128
+          minLength: 1
+          pattern: "[\\x20-\\x7E]*"
           type: "string"
         snapshotId:
           type: "string"
@@ -171,6 +176,10 @@ components:
           type: "string"
         enabled:
           type: "boolean"
+        gaugeFields:
+          items:
+            "$ref": "#/components/schemas/GaugeFieldDoc"
+          type: "array"
         healthyCount:
           format: "int32"
           type: "integer"
@@ -527,6 +536,13 @@ components:
       required:
         - "name"
         - "type"
+    GaugeFieldDoc:
+      properties:
+        description:
+          type: "string"
+        name:
+          type: "string"
+      type: "object"
     HatchetConnection:
       properties:
         category:
@@ -611,8 +627,18 @@ components:
           type: "string"
         endpoint:
           type: "string"
+        gauges:
+          additionalProperties:
+            format: "int64"
+            type: "integer"
+          type: "object"
         healthy:
           type: "boolean"
+        lastProbeDetail:
+          type: "string"
+        lastProbedAt:
+          format: "date-time"
+          type: "string"
         managementUrl:
           type: "string"
         name:
@@ -1559,7 +1585,7 @@ info:
     name: "Business Source License 1.1"
     url: "https://spdx.org/licenses/BUSL-1.1.html"
   title: "Kailash API"
-  version: "0.9.4"
+  version: "0.9.5"
 openapi: "3.1.0"
 paths:
   "/api/audit/events":

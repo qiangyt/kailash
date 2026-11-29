@@ -9,6 +9,8 @@ pub struct CategoryDetail {
     pub description: Option<String>,
     #[serde(rename = "enabled", skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
+    #[serde(rename = "gaugeFields", skip_serializing_if = "Option::is_none")]
+    pub gauge_fields: Option<Vec<models::GaugeFieldDoc>>,
     #[serde(rename = "healthyCount", skip_serializing_if = "Option::is_none")]
     pub healthy_count: Option<i32>,
     #[serde(rename = "instanceCount", skip_serializing_if = "Option::is_none")]
@@ -37,6 +39,7 @@ impl CategoryDetail {
             category: None,
             description: None,
             enabled: None,
+            gauge_fields: None,
             healthy_count: None,
             instance_count: None,
             sdk_version: None,

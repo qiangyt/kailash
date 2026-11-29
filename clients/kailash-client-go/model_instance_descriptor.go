@@ -2,22 +2,26 @@ package kailashclient
 
 import (
 	"encoding/json"
+	"time"
 )
 
 var _ MappedNullable = &InstanceDescriptor{}
 
 type InstanceDescriptor struct {
-	ActiveSlots   *int64  `json:"activeSlots,omitempty"`
-	AgentId       *string `json:"agentId,omitempty"`
-	Capacity      *int32  `json:"capacity,omitempty"`
-	Category      *string `json:"category,omitempty"`
-	Endpoint      *string `json:"endpoint,omitempty"`
-	Healthy       *bool   `json:"healthy,omitempty"`
-	ManagementUrl *string `json:"managementUrl,omitempty"`
-	Name          *string `json:"name,omitempty"`
-	Site          *string `json:"site,omitempty"`
-	TenantId      *string `json:"tenantId,omitempty"`
-	Version       *string `json:"version,omitempty"`
+	ActiveSlots     *int64           `json:"activeSlots,omitempty"`
+	AgentId         *string          `json:"agentId,omitempty"`
+	Capacity        *int32           `json:"capacity,omitempty"`
+	Category        *string          `json:"category,omitempty"`
+	Endpoint        *string          `json:"endpoint,omitempty"`
+	Gauges          map[string]int64 `json:"gauges,omitempty"`
+	Healthy         *bool            `json:"healthy,omitempty"`
+	LastProbeDetail *string          `json:"lastProbeDetail,omitempty"`
+	LastProbedAt    *time.Time       `json:"lastProbedAt,omitempty"`
+	ManagementUrl   *string          `json:"managementUrl,omitempty"`
+	Name            *string          `json:"name,omitempty"`
+	Site            *string          `json:"site,omitempty"`
+	TenantId        *string          `json:"tenantId,omitempty"`
+	Version         *string          `json:"version,omitempty"`
 }
 
 func NewInstanceDescriptor() *InstanceDescriptor {
@@ -165,6 +169,33 @@ func (o *InstanceDescriptor) SetEndpoint(v string) {
 	o.Endpoint = &v
 }
 
+func (o *InstanceDescriptor) GetGauges() map[string]int64 {
+	if o == nil || IsNil(o.Gauges) {
+		var ret map[string]int64
+		return ret
+	}
+	return o.Gauges
+}
+
+func (o *InstanceDescriptor) GetGaugesOk() (map[string]int64, bool) {
+	if o == nil || IsNil(o.Gauges) {
+		return map[string]int64{}, false
+	}
+	return o.Gauges, true
+}
+
+func (o *InstanceDescriptor) HasGauges() bool {
+	if o != nil && !IsNil(o.Gauges) {
+		return true
+	}
+
+	return false
+}
+
+func (o *InstanceDescriptor) SetGauges(v map[string]int64) {
+	o.Gauges = v
+}
+
 func (o *InstanceDescriptor) GetHealthy() bool {
 	if o == nil || IsNil(o.Healthy) {
 		var ret bool
@@ -190,6 +221,60 @@ func (o *InstanceDescriptor) HasHealthy() bool {
 
 func (o *InstanceDescriptor) SetHealthy(v bool) {
 	o.Healthy = &v
+}
+
+func (o *InstanceDescriptor) GetLastProbeDetail() string {
+	if o == nil || IsNil(o.LastProbeDetail) {
+		var ret string
+		return ret
+	}
+	return *o.LastProbeDetail
+}
+
+func (o *InstanceDescriptor) GetLastProbeDetailOk() (*string, bool) {
+	if o == nil || IsNil(o.LastProbeDetail) {
+		return nil, false
+	}
+	return o.LastProbeDetail, true
+}
+
+func (o *InstanceDescriptor) HasLastProbeDetail() bool {
+	if o != nil && !IsNil(o.LastProbeDetail) {
+		return true
+	}
+
+	return false
+}
+
+func (o *InstanceDescriptor) SetLastProbeDetail(v string) {
+	o.LastProbeDetail = &v
+}
+
+func (o *InstanceDescriptor) GetLastProbedAt() time.Time {
+	if o == nil || IsNil(o.LastProbedAt) {
+		var ret time.Time
+		return ret
+	}
+	return *o.LastProbedAt
+}
+
+func (o *InstanceDescriptor) GetLastProbedAtOk() (*time.Time, bool) {
+	if o == nil || IsNil(o.LastProbedAt) {
+		return nil, false
+	}
+	return o.LastProbedAt, true
+}
+
+func (o *InstanceDescriptor) HasLastProbedAt() bool {
+	if o != nil && !IsNil(o.LastProbedAt) {
+		return true
+	}
+
+	return false
+}
+
+func (o *InstanceDescriptor) SetLastProbedAt(v time.Time) {
+	o.LastProbedAt = &v
 }
 
 func (o *InstanceDescriptor) GetManagementUrl() string {
@@ -352,8 +437,17 @@ func (o InstanceDescriptor) ToMap() (map[string]interface{}, error) {
 	if !IsNil(o.Endpoint) {
 		toSerialize["endpoint"] = o.Endpoint
 	}
+	if !IsNil(o.Gauges) {
+		toSerialize["gauges"] = o.Gauges
+	}
 	if !IsNil(o.Healthy) {
 		toSerialize["healthy"] = o.Healthy
+	}
+	if !IsNil(o.LastProbeDetail) {
+		toSerialize["lastProbeDetail"] = o.LastProbeDetail
+	}
+	if !IsNil(o.LastProbedAt) {
+		toSerialize["lastProbedAt"] = o.LastProbedAt
 	}
 	if !IsNil(o.ManagementUrl) {
 		toSerialize["managementUrl"] = o.ManagementUrl

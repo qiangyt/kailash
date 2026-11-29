@@ -7,19 +7,20 @@ import (
 var _ MappedNullable = &CategoryDetail{}
 
 type CategoryDetail struct {
-	Category          *string        `json:"category,omitempty"`
-	Description       *string        `json:"description,omitempty"`
-	Enabled           *bool          `json:"enabled,omitempty"`
-	HealthyCount      *int32         `json:"healthyCount,omitempty"`
-	InstanceCount     *int32         `json:"instanceCount,omitempty"`
-	SdkVersion        *string        `json:"sdkVersion,omitempty"`
-	SeedFields        []SpecFieldDoc `json:"seedFields,omitempty"`
-	SpecFields        []SpecFieldDoc `json:"specFields,omitempty"`
-	SpecType          *string        `json:"specType,omitempty"`
-	SupportedVersions []string       `json:"supportedVersions,omitempty"`
-	TotalCapacity     *int32         `json:"totalCapacity,omitempty"`
-	TotalUsed         *int64         `json:"totalUsed,omitempty"`
-	Usage             *string        `json:"usage,omitempty"`
+	Category          *string         `json:"category,omitempty"`
+	Description       *string         `json:"description,omitempty"`
+	Enabled           *bool           `json:"enabled,omitempty"`
+	GaugeFields       []GaugeFieldDoc `json:"gaugeFields,omitempty"`
+	HealthyCount      *int32          `json:"healthyCount,omitempty"`
+	InstanceCount     *int32          `json:"instanceCount,omitempty"`
+	SdkVersion        *string         `json:"sdkVersion,omitempty"`
+	SeedFields        []SpecFieldDoc  `json:"seedFields,omitempty"`
+	SpecFields        []SpecFieldDoc  `json:"specFields,omitempty"`
+	SpecType          *string         `json:"specType,omitempty"`
+	SupportedVersions []string        `json:"supportedVersions,omitempty"`
+	TotalCapacity     *int32          `json:"totalCapacity,omitempty"`
+	TotalUsed         *int64          `json:"totalUsed,omitempty"`
+	Usage             *string         `json:"usage,omitempty"`
 }
 
 func NewCategoryDetail() *CategoryDetail {
@@ -111,6 +112,33 @@ func (o *CategoryDetail) HasEnabled() bool {
 
 func (o *CategoryDetail) SetEnabled(v bool) {
 	o.Enabled = &v
+}
+
+func (o *CategoryDetail) GetGaugeFields() []GaugeFieldDoc {
+	if o == nil || IsNil(o.GaugeFields) {
+		var ret []GaugeFieldDoc
+		return ret
+	}
+	return o.GaugeFields
+}
+
+func (o *CategoryDetail) GetGaugeFieldsOk() ([]GaugeFieldDoc, bool) {
+	if o == nil || IsNil(o.GaugeFields) {
+		return nil, false
+	}
+	return o.GaugeFields, true
+}
+
+func (o *CategoryDetail) HasGaugeFields() bool {
+	if o != nil && !IsNil(o.GaugeFields) {
+		return true
+	}
+
+	return false
+}
+
+func (o *CategoryDetail) SetGaugeFields(v []GaugeFieldDoc) {
+	o.GaugeFields = v
 }
 
 func (o *CategoryDetail) GetHealthyCount() int32 {
@@ -401,6 +429,9 @@ func (o CategoryDetail) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.Enabled) {
 		toSerialize["enabled"] = o.Enabled
+	}
+	if !IsNil(o.GaugeFields) {
+		toSerialize["gaugeFields"] = o.GaugeFields
 	}
 	if !IsNil(o.HealthyCount) {
 		toSerialize["healthyCount"] = o.HealthyCount

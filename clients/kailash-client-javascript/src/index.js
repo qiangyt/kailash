@@ -23,6 +23,7 @@ import EsSeedSpec from './model/EsSeedSpec';
 import EsSlotSpec from './model/EsSlotSpec';
 import EsTemplateDeclaration from './model/EsTemplateDeclaration';
 import ExchangeDecl from './model/ExchangeDecl';
+import GaugeFieldDoc from './model/GaugeFieldDoc';
 import HatchetConnection from './model/HatchetConnection';
 import HatchetSlotSpec from './model/HatchetSlotSpec';
 import HealthProbe from './model/HealthProbe';
@@ -135,6 +136,8 @@ export {
     EsTemplateDeclaration,
 
     ExchangeDecl,
+
+    GaugeFieldDoc,
 
     HatchetConnection,
 

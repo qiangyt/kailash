@@ -3,6 +3,7 @@ import pprint
 import re
 import json
 
+from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
@@ -16,13 +17,16 @@ class InstanceDescriptor(BaseModel):
     capacity: Optional[StrictInt] = None
     category: Optional[StrictStr] = None
     endpoint: Optional[StrictStr] = None
+    gauges: Optional[Dict[str, StrictInt]] = None
     healthy: Optional[StrictBool] = None
+    last_probe_detail: Optional[StrictStr] = Field(default=None, alias="lastProbeDetail")
+    last_probed_at: Optional[datetime] = Field(default=None, alias="lastProbedAt")
     management_url: Optional[StrictStr] = Field(default=None, alias="managementUrl")
     name: Optional[StrictStr] = None
     site: Optional[StrictStr] = None
     tenant_id: Optional[StrictStr] = Field(default=None, alias="tenantId")
     version: Optional[StrictStr] = None
-    __properties: ClassVar[List[str]] = ["activeSlots", "agentId", "capacity", "category", "endpoint", "healthy", "managementUrl", "name", "site", "tenantId", "version"]
+    __properties: ClassVar[List[str]] = ["activeSlots", "agentId", "capacity", "category", "endpoint", "gauges", "healthy", "lastProbeDetail", "lastProbedAt", "managementUrl", "name", "site", "tenantId", "version"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -71,7 +75,10 @@ class InstanceDescriptor(BaseModel):
             "capacity": obj.get("capacity"),
             "category": obj.get("category"),
             "endpoint": obj.get("endpoint"),
+            "gauges": obj.get("gauges"),
             "healthy": obj.get("healthy"),
+            "lastProbeDetail": obj.get("lastProbeDetail"),
+            "lastProbedAt": obj.get("lastProbedAt"),
             "managementUrl": obj.get("managementUrl"),
             "name": obj.get("name"),
             "site": obj.get("site"),
