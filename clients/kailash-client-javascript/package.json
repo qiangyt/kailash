@@ -12,8 +12,7 @@
     "src"
   ],
   "publishConfig": {
-    "access": "public",
-    "registry": "https://gitea2.wxcount.com/api/packages/public/npm/"
+    "access": "public"
   },
   "type": "module",
   "main": "src/index.js",
