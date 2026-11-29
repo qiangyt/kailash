@@ -89,7 +89,11 @@ restore 被派发为**发给 agent 的两条按序指令，按凭证通道分步
 实例 admin 凭证），后 slot 步（slot 自己的凭证）。每条指令各有一个等待预算——per-op
 缺省 **1800 秒**（`kailash.agent.operation-timeouts.restore` 可覆盖）——两条指令的
 标称等待预算合计 3600 秒（这不是严格的墙钟上界：每步等待在预算外另有 1 秒取结果余量
-与指令落库开销）。实际上每个 driver 都把真正的重灌集中在其中一步、另一步只做清场或空操作——
+与指令落库开销）。在这条指令预算之下，driver 内部还有更细的两层 IO 上限（先触顶者生效）：单次
+HTTP 请求的超时（以 Elasticsearch 为例——轻请求 10 秒、bulk/翻页等重请求 120 秒，
+由 driver 代码固定）与 driver 等待整步完成的超时（300 秒）。两者都远小于指令预算，
+所以大批量恢复不会等满 1800 秒才失败——请求级或步级先触顶，走正常失败路径。实际上
+每个 driver 都把真正的重灌集中在其中一步、另一步只做清场或空操作——
 PostgreSQL/MySQL/Redis 重灌在 admin 步；Elasticsearch/MinIO 的重灌与 RabbitMQ 的拓扑回放
 在 slot 步——所以实际总耗时接近单步预算。acquire-with-snapshot 是单条指令（agent 在
 指令内部连调两段恢复），因此只有一个 1800 秒预算，按时限档位按 restore 计。

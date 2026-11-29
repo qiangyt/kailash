@@ -191,7 +191,13 @@ concentrates the actual re-load in one step and uses the other for clearing
 or no-ops — PostgreSQL/MySQL/Redis restore in the admin step;
 Elasticsearch/MinIO re-load and RabbitMQ topology replay in the slot step —
 so the real total stays close to a
-single step's budget. Acquire-with-snapshot is one instruction (the agent
+single step's budget. Under that instruction budget, drivers apply two
+finer-grained IO limits of their own (whichever fires first): a per-HTTP-request
+timeout (for Elasticsearch: 10 seconds for light requests, 120 seconds for bulk
+and paged search, fixed in driver code) and a driver-level wait for the whole step
+(300 seconds). Both are far below the instruction budget, so a large restore does
+not wait the full 1800 seconds to fail — the request-level or step-level limit
+fires first and the step fails through its normal path. Acquire-with-snapshot is one instruction (the agent
 chains the two restore phases internally) and therefore one 1800s budget,
 timed as a restore.
 >>>>>>> 58ff74f20faba084c964f768bc24c3e5793a1fa3
