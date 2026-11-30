@@ -32,6 +32,13 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Enable pnpm (corepack)
+        run: corepack enable
+
       - name: Read public version
         run: |
           set -euo pipefail
@@ -43,7 +50,9 @@ jobs:
       - name: Build Maven artifacts
         run: |
           set -euo pipefail
-          ./mvnw -B install -DskipTests -Dkailash.ui.skip=true
+          # 不带 -Dkailash.ui.skip：镜像要带管理 UI（与内网 build-image.py 前置的 build.py 同形态）。
+          # go/rust client 需要额外工具链且与镜像无关，按 ci.yml 同款 -pl 排除。
+          ./mvnw -B -DskipTests -pl '!clients/kailash-client-go,!clients/kailash-client-rust' install
 
       - name: Stage application jars and licenses
         run: python3 scripts/oss-release.py stage-jars
