@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from datetime import datetime
@@ -11,7 +13,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class UserResponse(BaseModel):
-
+     # noqa: E501
     agent_pool: Optional[StrictStr] = Field(default=None, alias="agentPool")
     created_at: Optional[datetime] = Field(default=None, alias="createdAt")
     id: Optional[StrictStr] = None

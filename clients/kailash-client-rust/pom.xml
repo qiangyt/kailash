@@ -98,7 +98,7 @@
                             <generateApiDocumentation>false</generateApiDocumentation>
                             <generateModelDocumentation>false</generateModelDocumentation>
                             <configOptions>
-                                <packageVersion>0.9.7</packageVersion>
+                                <packageVersion>0.9.8</packageVersion>
                             </configOptions>
                         </configuration>
                     </execution>

@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
@@ -10,7 +12,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class PgSeedSpec(BaseModel):
-
+     # noqa: E501
     category: Optional[StrictStr] = 'postgresql'
     empty: Optional[StrictBool] = None
     seed_sql: Optional[List[StrictStr]] = Field(default=None, description="SQL statements executed sequentially and independently (no transaction rollback) inside the schema at provision.", alias="seedSql")

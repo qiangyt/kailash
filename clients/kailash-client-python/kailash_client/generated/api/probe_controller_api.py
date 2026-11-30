@@ -1,3 +1,5 @@
+  # noqa: E501
+
 import warnings
 from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
@@ -37,6 +39,7 @@ class ProbeControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> HealthProbe:
+         # noqa: E501
 
         _param = self._health_serialize(
             slot_id=slot_id,
@@ -76,6 +79,7 @@ class ProbeControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[HealthProbe]:
+         # noqa: E501
 
         _param = self._health_serialize(
             slot_id=slot_id,
@@ -115,6 +119,7 @@ class ProbeControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._health_serialize(
             slot_id=slot_id,
@@ -204,6 +209,7 @@ class ProbeControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> LogsProbe:
+         # noqa: E501
 
         _param = self._logs_serialize(
             slot_id=slot_id,
@@ -249,6 +255,7 @@ class ProbeControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[LogsProbe]:
+         # noqa: E501
 
         _param = self._logs_serialize(
             slot_id=slot_id,
@@ -294,6 +301,7 @@ class ProbeControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._logs_serialize(
             slot_id=slot_id,
@@ -398,6 +406,7 @@ class ProbeControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> StatsProbe:
+         # noqa: E501
 
         _param = self._stats_serialize(
             slot_id=slot_id,
@@ -437,6 +446,7 @@ class ProbeControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[StatsProbe]:
+         # noqa: E501
 
         _param = self._stats_serialize(
             slot_id=slot_id,
@@ -476,6 +486,7 @@ class ProbeControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._stats_serialize(
             slot_id=slot_id,

@@ -1,3 +1,6 @@
+/* tslint:disable */
+/* eslint-disable */
+
 import type { DemoSeedSpec } from './DemoSeedSpec';
 import {
     instanceOfDemoSeedSpec,

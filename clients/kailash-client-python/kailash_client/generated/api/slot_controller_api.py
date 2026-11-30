@@ -1,3 +1,5 @@
+  # noqa: E501
+
 import warnings
 from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
@@ -39,6 +41,7 @@ class SlotControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> Slot:
+         # noqa: E501
 
         _param = self._acquire_serialize(
             acquire_request=acquire_request,
@@ -78,6 +81,7 @@ class SlotControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[Slot]:
+         # noqa: E501
 
         _param = self._acquire_serialize(
             acquire_request=acquire_request,
@@ -117,6 +121,7 @@ class SlotControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._acquire_serialize(
             acquire_request=acquire_request,
@@ -217,6 +222,7 @@ class SlotControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> None:
+         # noqa: E501
 
         _param = self._provision_serialize(
             slot_id=slot_id,
@@ -258,6 +264,7 @@ class SlotControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[None]:
+         # noqa: E501
 
         _param = self._provision_serialize(
             slot_id=slot_id,
@@ -299,6 +306,7 @@ class SlotControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._provision_serialize(
             slot_id=slot_id,
@@ -396,6 +404,7 @@ class SlotControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> None:
+         # noqa: E501
 
         _param = self._release_serialize(
             slot_id=slot_id,
@@ -435,6 +444,7 @@ class SlotControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[None]:
+         # noqa: E501
 
         _param = self._release_serialize(
             slot_id=slot_id,
@@ -474,6 +484,7 @@ class SlotControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._release_serialize(
             slot_id=slot_id,
@@ -554,6 +565,7 @@ class SlotControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> Snapshot:
+         # noqa: E501
 
         _param = self._snapshot_serialize(
             slot_id=slot_id,
@@ -595,6 +607,7 @@ class SlotControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[Snapshot]:
+         # noqa: E501
 
         _param = self._snapshot_serialize(
             slot_id=slot_id,
@@ -636,6 +649,7 @@ class SlotControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._snapshot_serialize(
             slot_id=slot_id,

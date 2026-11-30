@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
@@ -10,7 +12,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class PageMetadata(BaseModel):
-
+     # noqa: E501
     number: Optional[StrictInt] = None
     size: Optional[StrictInt] = None
     total_elements: Optional[StrictInt] = Field(default=None, alias="totalElements")

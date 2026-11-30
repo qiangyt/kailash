@@ -1,3 +1,6 @@
+/* tslint:disable */
+/* eslint-disable */
+
 import { mapValues } from '../runtime';
 import type { PgSeedSpec } from './PgSeedSpec';
 import {

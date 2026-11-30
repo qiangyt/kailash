@@ -1,3 +1,5 @@
+  # noqa: E501
+
 import warnings
 from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
@@ -39,6 +41,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> None:
+         # noqa: E501
 
         _param = self._change_own_password_serialize(
             change_own_password_request=change_own_password_request,
@@ -78,6 +81,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[None]:
+         # noqa: E501
 
         _param = self._change_own_password_serialize(
             change_own_password_request=change_own_password_request,
@@ -117,6 +121,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._change_own_password_serialize(
             change_own_password_request=change_own_password_request,
@@ -210,6 +215,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> None:
+         # noqa: E501
 
         _param = self._change_password_serialize(
             id=id,
@@ -251,6 +257,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[None]:
+         # noqa: E501
 
         _param = self._change_password_serialize(
             id=id,
@@ -292,6 +299,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._change_password_serialize(
             id=id,
@@ -389,6 +397,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> UserResponse:
+         # noqa: E501
 
         _param = self._create_user_serialize(
             create_user_request=create_user_request,
@@ -428,6 +437,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[UserResponse]:
+         # noqa: E501
 
         _param = self._create_user_serialize(
             create_user_request=create_user_request,
@@ -467,6 +477,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._create_user_serialize(
             create_user_request=create_user_request,
@@ -566,6 +577,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> None:
+         # noqa: E501
 
         _param = self._delete_user_serialize(
             id=id,
@@ -605,6 +617,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[None]:
+         # noqa: E501
 
         _param = self._delete_user_serialize(
             id=id,
@@ -644,6 +657,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._delete_user_serialize(
             id=id,
@@ -722,6 +736,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> UserResponse:
+         # noqa: E501
 
         _param = self._get_current_user_serialize(
             _request_auth=_request_auth,
@@ -759,6 +774,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[UserResponse]:
+         # noqa: E501
 
         _param = self._get_current_user_serialize(
             _request_auth=_request_auth,
@@ -796,6 +812,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._get_current_user_serialize(
             _request_auth=_request_auth,
@@ -876,6 +893,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> List[UserResponse]:
+         # noqa: E501
 
         _param = self._list_users_serialize(
             _request_auth=_request_auth,
@@ -913,6 +931,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[List[UserResponse]]:
+         # noqa: E501
 
         _param = self._list_users_serialize(
             _request_auth=_request_auth,
@@ -950,6 +969,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._list_users_serialize(
             _request_auth=_request_auth,
@@ -1031,6 +1051,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> UserResponse:
+         # noqa: E501
 
         _param = self._update_own_profile_serialize(
             update_own_profile_request=update_own_profile_request,
@@ -1070,6 +1091,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[UserResponse]:
+         # noqa: E501
 
         _param = self._update_own_profile_serialize(
             update_own_profile_request=update_own_profile_request,
@@ -1109,6 +1131,7 @@ class UserControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._update_own_profile_serialize(
             update_own_profile_request=update_own_profile_request,

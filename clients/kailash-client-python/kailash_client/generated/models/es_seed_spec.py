@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
@@ -10,7 +12,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class EsSeedSpec(BaseModel):
-
+     # noqa: E501
     category: Optional[StrictStr] = 'elasticsearch'
     empty: Optional[StrictBool] = None
     seed_docs: Optional[List[Dict[str, Dict[str, Any]]]] = Field(default=None, description="Documents (arbitrary field maps) indexed into the index at provision.", alias="seedDocs")

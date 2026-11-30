@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr
@@ -13,7 +15,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class RedisNsSlotSpec(BaseModel):
-
+     # noqa: E501
     caller_app: Annotated[str, Field(min_length=0, strict=True, max_length=64)] = Field(description="Required caller application id (max 64 chars) - which suite is using the slot, e.g. qc-e2e / code-it; audit attribution dimension.", alias="callerApp")
     caller_run: Annotated[str, Field(min_length=0, strict=True, max_length=64)] = Field(description="Required caller run id (max 64 chars) - which run of the suite is using the slot (pytest run / mvn IT / CI run); audit attribution dimension.", alias="callerRun")
     category: Optional[StrictStr] = 'redis-ns'

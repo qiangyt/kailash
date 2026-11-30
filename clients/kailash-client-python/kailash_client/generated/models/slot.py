@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from datetime import datetime
@@ -14,7 +16,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class Slot(BaseModel):
-
+     # noqa: E501
     category: Optional[StrictStr] = None
     connection: Optional[ResourceConnection] = None
     credentials: Optional[SlotCredentials] = None

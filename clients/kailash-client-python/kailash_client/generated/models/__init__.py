@@ -1,3 +1,5 @@
+  # noqa: E501
+
 from kailash_client.generated.models.acquire_request import AcquireRequest
 from kailash_client.generated.models.audit_event_page import AuditEventPage
 from kailash_client.generated.models.audit_event_view import AuditEventView

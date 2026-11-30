@@ -1,3 +1,5 @@
+  # noqa: E501
+
 from __future__ import annotations
 import json
 import pprint

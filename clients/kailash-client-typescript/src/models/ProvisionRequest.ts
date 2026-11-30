@@ -1,3 +1,6 @@
+/* tslint:disable */
+/* eslint-disable */
+
 import { mapValues } from '../runtime';
 import type { SeedSpec } from './SeedSpec';
 import {

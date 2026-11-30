@@ -1,3 +1,6 @@
+/* tslint:disable */
+/* eslint-disable */
+
 import * as runtime from '../runtime';
 
 export interface DeleteSnapshotRequest {

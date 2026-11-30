@@ -1,3 +1,6 @@
+/* tslint:disable */
+/* eslint-disable */
+
 import type { ChromeSlotSpec } from './ChromeSlotSpec';
 import {
     instanceOfChromeSlotSpec,

@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from datetime import datetime
@@ -11,7 +13,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class InstanceDescriptor(BaseModel):
-
+     # noqa: E501
     active_slots: Optional[StrictInt] = Field(default=None, alias="activeSlots")
     agent_id: Optional[StrictStr] = Field(default=None, alias="agentId")
     capacity: Optional[StrictInt] = None

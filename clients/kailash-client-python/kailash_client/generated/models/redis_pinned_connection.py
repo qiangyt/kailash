@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
@@ -10,7 +12,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class RedisPinnedConnection(BaseModel):
-
+     # noqa: E501
     category: Optional[StrictStr] = 'redis-pinned'
     db: Optional[StrictInt] = Field(default=None, description="The pinned db index (the resource name) - view-only routing information; the proxy pins the db server-side and rejects SELECT, so the redis URL key carries no /db segment.")
     host: Optional[StrictStr] = Field(default=None, description="Host of the resource endpoint (null for categories without a network resource).")

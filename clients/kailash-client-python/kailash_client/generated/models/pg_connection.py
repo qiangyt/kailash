@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
@@ -10,7 +12,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class PgConnection(BaseModel):
-
+     # noqa: E501
     category: Optional[StrictStr] = 'postgresql'
     database: Optional[StrictStr] = Field(default=None, description="Database name the slot connects to (from the instance URL's path).")
     host: Optional[StrictStr] = Field(default=None, description="Host of the resource endpoint (null for categories without a network resource).")

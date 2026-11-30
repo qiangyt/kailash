@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
@@ -12,7 +14,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class AcquireRequest(BaseModel):
-
+     # noqa: E501
     client_id: Optional[Annotated[str, Field(min_length=0, strict=True, max_length=128)]] = Field(default=None, alias="clientId")
     idempotency_key: Optional[Annotated[str, Field(min_length=1, strict=True, max_length=128)]] = Field(default=None, alias="idempotencyKey")
     snapshot_id: Optional[StrictStr] = Field(default=None, alias="snapshotId")

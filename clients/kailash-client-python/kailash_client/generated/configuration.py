@@ -1,3 +1,5 @@
+  # noqa: E501
+
 import copy
 import http.client as httplib
 import logging
@@ -384,7 +386,7 @@ class Configuration:
         return "Python SDK Debug Report:\n"\
                "OS: {env}\n"\
                "Python Version: {pyversion}\n"\
-               "Version of the API: 0.9.7\n"\
+               "Version of the API: 0.9.8\n"\
                "SDK Package Version: 0.2.1".\
                format(env=sys.platform, pyversion=sys.version)
 

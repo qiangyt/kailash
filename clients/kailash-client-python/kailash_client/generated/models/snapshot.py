@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from datetime import datetime
@@ -11,7 +13,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class Snapshot(BaseModel):
-
+     # noqa: E501
     auto_delete_on_release: Optional[StrictBool] = Field(default=None, alias="autoDeleteOnRelease")
     created_at: Optional[datetime] = Field(default=None, alias="createdAt")
     slot_id: Optional[StrictStr] = Field(default=None, alias="slotId")

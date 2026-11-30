@@ -1,3 +1,5 @@
+  # noqa: E501
+
 import warnings
 from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
@@ -36,6 +38,7 @@ class CategoryControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> None:
+         # noqa: E501
 
         _param = self._disable_serialize(
             category=category,
@@ -75,6 +78,7 @@ class CategoryControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[None]:
+         # noqa: E501
 
         _param = self._disable_serialize(
             category=category,
@@ -114,6 +118,7 @@ class CategoryControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._disable_serialize(
             category=category,
@@ -193,6 +198,7 @@ class CategoryControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> None:
+         # noqa: E501
 
         _param = self._enable_serialize(
             category=category,
@@ -232,6 +238,7 @@ class CategoryControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[None]:
+         # noqa: E501
 
         _param = self._enable_serialize(
             category=category,
@@ -271,6 +278,7 @@ class CategoryControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._enable_serialize(
             category=category,
@@ -350,6 +358,7 @@ class CategoryControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> CategoryDetail:
+         # noqa: E501
 
         _param = self._get_category_detail_serialize(
             category=category,
@@ -389,6 +398,7 @@ class CategoryControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[CategoryDetail]:
+         # noqa: E501
 
         _param = self._get_category_detail_serialize(
             category=category,
@@ -428,6 +438,7 @@ class CategoryControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._get_category_detail_serialize(
             category=category,
@@ -513,6 +524,7 @@ class CategoryControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> List[CategoryInfo]:
+         # noqa: E501
 
         _param = self._list_categories_serialize(
             _request_auth=_request_auth,
@@ -550,6 +562,7 @@ class CategoryControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[List[CategoryInfo]]:
+         # noqa: E501
 
         _param = self._list_categories_serialize(
             _request_auth=_request_auth,
@@ -587,6 +600,7 @@ class CategoryControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._list_categories_serialize(
             _request_auth=_request_auth,

@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
@@ -10,7 +12,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class RedisConnection(BaseModel):
-
+     # noqa: E501
     category: Optional[StrictStr] = 'redis'
     channel_prefix: Optional[StrictStr] = Field(default=None, description="The pub/sub channel prefix the driver writes back (kg_<8hex> — 8 random hex chars with hyphens replaced by underscores; nullable = none).", alias="channelPrefix")
     db: Optional[StrictInt] = Field(default=None, description="The slot's db index (the resource name as a number).")

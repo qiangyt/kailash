@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from datetime import datetime
@@ -13,7 +15,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class SlotView(BaseModel):
-
+     # noqa: E501
     caller_app: Optional[StrictStr] = Field(default=None, alias="callerApp")
     caller_run: Optional[StrictStr] = Field(default=None, alias="callerRun")
     category: Optional[StrictStr] = None

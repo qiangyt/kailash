@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, StrictInt
@@ -11,7 +13,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class AuditEventPage(BaseModel):
-
+     # noqa: E501
     items: Optional[List[AuditEventView]] = None
     page: Optional[StrictInt] = None
     size: Optional[StrictInt] = None

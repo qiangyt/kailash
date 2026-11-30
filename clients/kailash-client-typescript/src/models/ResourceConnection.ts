@@ -1,3 +1,6 @@
+/* tslint:disable */
+/* eslint-disable */
+
 import type { ChromeConnection } from './ChromeConnection';
 import {
     instanceOfChromeConnection,

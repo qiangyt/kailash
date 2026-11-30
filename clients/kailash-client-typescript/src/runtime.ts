@@ -1,3 +1,6 @@
+/* tslint:disable */
+/* eslint-disable */
+
 export const BASE_PATH = "http://localhost:18080".replace(/\/+$/, "");
 
 export interface ConfigurationParameters {

@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
@@ -11,7 +13,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class QueueDecl(BaseModel):
-
+     # noqa: E501
     arguments: Optional[Dict[str, Dict[str, Any]]] = None
     auto_delete: Optional[StrictBool] = Field(default=None, alias="autoDelete")
     durable: Optional[StrictBool] = None

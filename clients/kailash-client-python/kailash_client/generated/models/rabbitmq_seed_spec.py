@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
@@ -13,7 +15,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class RabbitmqSeedSpec(BaseModel):
-
+     # noqa: E501
     bindings: Optional[List[BindingDecl]] = Field(default=None, description="Binding declarations with queue destinations (last pass of the fixed provision declaration order).")
     category: Optional[StrictStr] = 'rabbitmq'
     empty: Optional[StrictBool] = None

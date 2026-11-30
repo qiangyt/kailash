@@ -1,6 +1,8 @@
+  # noqa: E501
+
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 from datetime import datetime
@@ -11,7 +13,7 @@ from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class AuditStatsBucket(BaseModel):
-
+     # noqa: E501
     acquire_count: Optional[StrictInt] = Field(default=None, alias="acquireCount")
     acquire_failure_count: Optional[StrictInt] = Field(default=None, alias="acquireFailureCount")
     avg_lifetime_ms: Optional[StrictInt] = Field(default=None, alias="avgLifetimeMs")

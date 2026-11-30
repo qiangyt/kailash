@@ -1,3 +1,5 @@
+  # noqa: E501
+
 import warnings
 from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
@@ -50,6 +52,7 @@ class AuditControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> AuditEventPage:
+         # noqa: E501
 
         _param = self._audit_events_serialize(
             slot_id=slot_id,
@@ -113,6 +116,7 @@ class AuditControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[AuditEventPage]:
+         # noqa: E501
 
         _param = self._audit_events_serialize(
             slot_id=slot_id,
@@ -176,6 +180,7 @@ class AuditControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._audit_events_serialize(
             slot_id=slot_id,
@@ -362,6 +367,7 @@ class AuditControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> Iterator[bytes]:
+         # noqa: E501
 
         _param = self._audit_events_export_serialize(
             slot_id=slot_id,
@@ -423,6 +429,7 @@ class AuditControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[bytes]:
+         # noqa: E501
 
         _param = self._audit_events_export_serialize(
             slot_id=slot_id,
@@ -480,6 +487,7 @@ class AuditControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._audit_events_export_serialize(
             slot_id=slot_id,
@@ -639,6 +647,7 @@ class AuditControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> int:
+         # noqa: E501
 
         _param = self._audit_purge_serialize(
             before=before,
@@ -678,6 +687,7 @@ class AuditControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[int]:
+         # noqa: E501
 
         _param = self._audit_purge_serialize(
             before=before,
@@ -717,6 +727,7 @@ class AuditControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._audit_purge_serialize(
             before=before,
@@ -813,6 +824,7 @@ class AuditControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> List[AuditEventView]:
+         # noqa: E501
 
         _param = self._audit_slot_history_serialize(
             slot_id=slot_id,
@@ -852,6 +864,7 @@ class AuditControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[List[AuditEventView]]:
+         # noqa: E501
 
         _param = self._audit_slot_history_serialize(
             slot_id=slot_id,
@@ -891,6 +904,7 @@ class AuditControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._audit_slot_history_serialize(
             slot_id=slot_id,
@@ -980,6 +994,7 @@ class AuditControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> AuditStatsResult:
+         # noqa: E501
 
         _param = self._audit_stats_serialize(
             group_by=group_by,
@@ -1025,6 +1040,7 @@ class AuditControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> ApiResponse[AuditStatsResult]:
+         # noqa: E501
 
         _param = self._audit_stats_serialize(
             group_by=group_by,
@@ -1070,6 +1086,7 @@ class AuditControllerApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
+         # noqa: E501
 
         _param = self._audit_stats_serialize(
             group_by=group_by,
