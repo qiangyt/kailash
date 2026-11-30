@@ -13,30 +13,30 @@
   >
     <template #title>
       {{ $t("credentials.title") }}
-      <span v-if="slot" class="mono drawer-sub">{{ slot.slotId }} · {{ slot.category }}</span>
+      <span v-if="slotView" class="mono drawer-sub">{{ slotView.slotId }} · {{ slotView.category }}</span>
     </template>
 
-    <a-empty v-if="slot && slot.credentials === null" :description="$t('credentials.noAuth')" />
-    <a-descriptions v-else-if="slot && slot.credentials !== null" :column="1" size="small" bordered>
+    <a-empty v-if="slotView && slotView.credentials === null" :description="$t('credentials.noAuth')" />
+    <a-descriptions v-else-if="slotView && slotView.credentials !== null" :column="1" size="small" bordered>
       <a-descriptions-item :label="$t('credentials.connection')">
 
         <a-typography-paragraph copyable class="mono copyable">
-          {{ secretFreeUrl(slot) }}
+          {{ secretFreeUrl(slotView) }}
         </a-typography-paragraph>
       </a-descriptions-item>
       <a-descriptions-item :label="$t('credentials.username')">
         <a-typography-paragraph copyable class="mono copyable">
-          {{ slot.credentials.username }}
+          {{ slotView.credentials.username }}
         </a-typography-paragraph>
       </a-descriptions-item>
       <a-descriptions-item :label="$t('credentials.password')">
-        <span class="mono">{{ revealed ? slot.credentials.password : MASKED_PASSWORD }}</span>
+        <span class="mono">{{ revealed ? slotView.credentials.password : MASKED_PASSWORD }}</span>
         <a-link style="margin-left: 8px" data-testid="credentials-toggle-reveal" @click="revealed = !revealed">
           {{ revealed ? $t("common.hide") : $t("common.show") }}
         </a-link>
         <a-typography-paragraph
           copyable
-          :copy-text="slot.credentials.password"
+          :copy-text="slotView.credentials.password"
           class="copyable"
           style="display: inline-flex"
         />
@@ -59,7 +59,7 @@ import { ref, watch } from "vue";
 import type { SlotView } from "../lib/types";
 import { secretFreeUrl } from "../lib/connection";
 
-const props = defineProps<{ visible: boolean; slot: SlotView | null }>();
+const props = defineProps<{ visible: boolean; slotView: SlotView | null }>();
 const emit = defineEmits<{ "update:visible": [visible: boolean] }>();
 
 const revealed = ref(false);

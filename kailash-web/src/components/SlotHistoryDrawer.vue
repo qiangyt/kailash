@@ -14,10 +14,10 @@
     :closable="false"
     @update:visible="onVisibleChange"
   >
-    <template v-if="slot" #title>
-      <span class="mono">{{ slot.slotId }}</span>
-      <span class="drawer-sub">{{ slot.category }} · {{ slot.resourceName }}</span>
-      <span v-if="slot.callerApp" class="drawer-caller">{{ slot.callerApp }} / {{ slot.callerRun }}</span>
+    <template v-if="slotView" #title>
+      <span class="mono">{{ slotView.slotId }}</span>
+      <span class="drawer-sub">{{ slotView.category }} · {{ slotView.resourceName }}</span>
+      <span v-if="slotView.callerApp" class="drawer-caller">{{ slotView.callerApp }} / {{ slotView.callerRun }}</span>
     </template>
 
     <a-spin :loading="loading" style="width: 100%">
@@ -67,7 +67,7 @@ import { api, notifyApiError } from "../api/client";
 import type { AuditEventView } from "kailash-client-ts";
 import type { SlotView } from "../lib/types";
 
-const props = defineProps<{ visible: boolean; slot: SlotView | null }>();
+const props = defineProps<{ visible: boolean; slotView: SlotView | null }>();
 const emit = defineEmits<{ "update:visible": [visible: boolean] }>();
 
 const { t } = useI18n();
@@ -84,10 +84,10 @@ const columns = [
 ] as TableColumnData[];
 
 async function loadHistory(): Promise<void> {
-  if (props.slot === null) return;
+  if (props.slotView === null) return;
   loading.value = true;
   try {
-    events.value = await api.audit.auditSlotHistory({ slotId: props.slot.slotId });
+    events.value = await api.audit.auditSlotHistory({ slotId: props.slotView.slotId });
   } catch (e) {
     await notifyApiError(e);
   } finally {
@@ -96,7 +96,7 @@ async function loadHistory(): Promise<void> {
 }
 
 watch(
-  () => [props.visible, props.slot?.slotId] as const,
+  () => [props.visible, props.slotView?.slotId] as const,
   ([visible]) => {
     if (visible) {
       events.value = [];

@@ -18,7 +18,7 @@ import { IconWifi } from "@arco-design/web-vue/es/icon";
 import { api, apiErrorMessage } from "../api/client";
 import type { SlotView } from "../lib/types";
 
-const props = defineProps<{ slot: SlotView }>();
+const props = defineProps<{ slotView: SlotView }>();
 const { t } = useI18n();
 const testing = ref(false);
 
@@ -26,7 +26,7 @@ async function handleTest(): Promise<void> {
   if (testing.value) return;
   testing.value = true;
   try {
-    const probe = await api.probes.health({ slotId: props.slot.slotId });
+    const probe = await api.probes.health({ slotId: props.slotView.slotId });
     if (probe.status === "PROVISIONED") {
       const detail = probe.healthDetail ?? "";
       Notification.success({

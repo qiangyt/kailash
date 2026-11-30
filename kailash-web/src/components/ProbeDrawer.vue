@@ -14,9 +14,9 @@
     :closable="false"
     @update:visible="onVisibleChange"
   >
-    <template v-if="slot" #title>
-      <span class="mono">{{ slot.slotId }}</span>
-      <span class="drawer-sub">{{ slot.category }} · {{ slot.resourceName }}</span>
+    <template v-if="slotView" #title>
+      <span class="mono">{{ slotView.slotId }}</span>
+      <span class="drawer-sub">{{ slotView.category }} · {{ slotView.resourceName }}</span>
     </template>
     <a-tabs v-model:active-key="activeTab">
       <a-tab-pane key="health" :title="$t('probe.tabs.health')">
@@ -86,7 +86,7 @@ import { api, notifyApiError } from "../api/client";
 import { statusBg, statusFg } from "../lib/statusColor";
 import { debounce } from "../lib/debounce";
 
-const props = defineProps<{ visible: boolean; slot: SlotView | null }>();
+const props = defineProps<{ visible: boolean; slotView: SlotView | null }>();
 const emit = defineEmits<{ "update:visible": [visible: boolean] }>();
 
 const LOGS_PAGE_SIZE = 20;
@@ -125,10 +125,10 @@ function isoOrDash(d: Date | undefined): string {
 }
 
 async function loadHealth(): Promise<void> {
-  if (props.slot === null) return;
+  if (props.slotView === null) return;
   healthLoading.value = true;
   try {
-    health.value = await api.probes.health({ slotId: props.slot.slotId });
+    health.value = await api.probes.health({ slotId: props.slotView.slotId });
   } catch (e) {
     await notifyApiError(e);
   } finally {
@@ -138,12 +138,12 @@ async function loadHealth(): Promise<void> {
 
 let logsFetchSeq = 0;
 async function loadLogs(): Promise<void> {
-  if (props.slot === null) return;
+  if (props.slotView === null) return;
   const seq = ++logsFetchSeq;
   logsLoading.value = true;
   try {
     const result = await api.probes.logs({
-      slotId: props.slot.slotId,
+      slotId: props.slotView.slotId,
       page: logsPage.value - 1,
       size: LOGS_PAGE_SIZE,
       query: logQuery.value !== "" ? logQuery.value : undefined,
@@ -164,10 +164,10 @@ async function loadLogs(): Promise<void> {
 }
 
 async function loadStats(): Promise<void> {
-  if (props.slot === null) return;
+  if (props.slotView === null) return;
   statsLoading.value = true;
   try {
-    stats.value = await api.probes.stats({ slotId: props.slot.slotId });
+    stats.value = await api.probes.stats({ slotId: props.slotView.slotId });
   } catch (e) {
     await notifyApiError(e);
   } finally {
@@ -176,7 +176,7 @@ async function loadStats(): Promise<void> {
 }
 
 watch(activeTab, (tab) => {
-  if (!props.visible || props.slot === null) return;
+  if (!props.visible || props.slotView === null) return;
   if (tab === "logs" && logEntries.value.length === 0 && logsTotal.value === 0) {
     void loadLogs();
   } else if (tab === "stats" && stats.value === null) {
@@ -185,7 +185,7 @@ watch(activeTab, (tab) => {
 });
 
 watch(
-  () => [props.visible, props.slot?.slotId] as const,
+  () => [props.visible, props.slotView?.slotId] as const,
   ([visible]) => {
     if (visible) {
       activeTab.value = "health";

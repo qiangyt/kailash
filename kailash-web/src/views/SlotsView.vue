@@ -125,8 +125,7 @@
           <a-tooltip :content="$t('slots.actions.history')">
             <a-link @click="openHistory(record)"><icon-history /></a-link>
           </a-tooltip>
-
-          <ConnectivityTest :slot="record" />
+          <ConnectivityTest :slotView="record" />
           <a-tooltip :content="$t('slots.actions.doReturn')">
             <a-popconfirm
               :content="$t('slots.actions.returnConfirm')"
@@ -157,12 +156,9 @@
     </div>
 
     <AcquireSlotDialog v-model:visible="acquireVisible" :categories="enabledCategories" @create="onAcquire" />
-
-    <CredentialsDialog v-model:visible="credentialsVisible" :slot="credentialsSlot" />
-
-    <ProbeDrawer v-model:visible="probeVisible" :slot="probeSlot" />
-
-    <SlotHistoryDrawer v-model:visible="historyVisible" :slot="historySlot" />
+    <CredentialsDialog v-model:visible="credentialsVisible" :slotView="credentialsSlot" />
+    <ProbeDrawer v-model:visible="probeVisible" :slotView="probeSlot" />
+    <SlotHistoryDrawer v-model:visible="historyVisible" :slotView="historySlot" />
   </main>
 </template>
 
