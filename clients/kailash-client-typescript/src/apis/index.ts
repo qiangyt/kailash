@@ -1,3 +1,5 @@
+/* tslint:disable */
+/* eslint-disable */
 export * from './AuditControllerApi';
 export * from './AuthControllerApi';
 export * from './CategoryControllerApi';

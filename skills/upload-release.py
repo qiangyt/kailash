@@ -23,7 +23,7 @@ from typing import Any, NoReturn, cast
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from skills.package import ASSET_NAME_TEMPLATE, TARGET_DIR, read_revision
+from skills.package import ASSET_NAME_TEMPLATE, TARGET_DIR, read_revision  # noqa: E402
 
 GITHUB_REPO = "qiangyt/kailash"
 TAG_PREFIX = "v"

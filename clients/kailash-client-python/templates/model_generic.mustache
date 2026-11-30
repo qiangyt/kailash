@@ -1,6 +1,6 @@
 from __future__ import annotations
 import pprint
-import re
+import re  # noqa: F401
 import json
 
 {{#vendorExtensions.x-py-other-imports}}
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 class {{classname}}({{#parent}}{{{.}}}{{/parent}}{{^parent}}BaseModel{{/parent}}):
     """
     {{#description}}{{{description}}}{{/description}}{{^description}}{{{classname}}}{{/description}}
-    """
+    """ # noqa: E501
 {{#vars}}
     {{name}}: {{{vendorExtensions.x-py-typing}}}
 {{/vars}}

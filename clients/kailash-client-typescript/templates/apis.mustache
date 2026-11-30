@@ -1,3 +1,5 @@
+/* tslint:disable */
+/* eslint-disable */
 {{>licenseInfo}}
 
 import * as runtime from '../runtime{{importFileExtension}}';
@@ -183,7 +185,7 @@ export class {{classname}} extends runtime.BaseAPI {
             { contentType: '{{{mediaType}}}' },
             {{/consumes}}
         ];
-
+        // @ts-ignore: canConsumeForm may be unused
         const canConsumeForm = runtime.canConsumeForm(consumes);
 
         let formParams: { append(param: string, value: any): any };

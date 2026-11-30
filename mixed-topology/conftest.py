@@ -15,9 +15,9 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 os.environ.setdefault("WXINFRA_ROOT", str(REPO_ROOT))
 
-from wxinfra.check.pytest_hooks import install_skip_forbidden
+from wxinfra.check.pytest_hooks import install_skip_forbidden  # noqa: E402
 
-from fixtures import Topology, topology
+from fixtures import Topology, topology  # noqa: E402
 
 def pytest_configure(config: pytest.Config) -> None:
     install_skip_forbidden(config)

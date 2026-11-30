@@ -15,12 +15,12 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent
 os.environ.setdefault("WXINFRA_ROOT", str(REPO_ROOT))
 
-from wxinfra.base.venvcheck import require_workspace_venv
+from wxinfra.base.venvcheck import require_workspace_venv  # noqa: E402
 
 require_workspace_venv(REPO_ROOT, "kailash/test-mixed-topology.py")
 
-from wxinfra.base import process
-from wxinfra.base.logging import setup as log_setup
+from wxinfra.base import process  # noqa: E402
+from wxinfra.base.logging import setup as log_setup  # noqa: E402
 
 LOGS_DIR = REPO_ROOT / "logs"
 log = logging.getLogger("wxinfra")
