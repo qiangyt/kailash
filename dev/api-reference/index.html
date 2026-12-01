@@ -2293,6 +2293,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#slot-usage-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Slot usage data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#snapshots" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2612,6 +2623,17 @@
     <span class="md-ellipsis">
       
         Slot observability
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#slot-usage-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Slot usage data
       
     </span>
   </a>
@@ -2952,6 +2974,44 @@ under <a href="../categories/postgresql/">Categories</a>.</p>
 </tr>
 </tbody>
 </table>
+<h2 id="slot-usage-data">Slot usage data<a class="headerlink" href="#slot-usage-data" title="Permanent link">&para;</a></h2>
+<p>A background sampler records per-slot data-volume samples (5-minute cadence by
+default, 30-day retention) and rolls them up into hourly aggregate rows; the
+summary endpoint folds audit events, snapshot stock and the newest rollup row
+into one row per user. Sampling/rollup rows and summary rows are attributed to
+the slot's owner (<code>owner</code> = the userId who held the slot), so history stays
+queryable after the slot is released. USER accounts are always narrowed to
+their own rows; ROOT sees all and may filter precisely with <code>owner</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>Who</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/slot-stats/samples</code></td>
+<td>any user</td>
+<td>Paged raw sampling rows (5-minute cadence, 30-day default retention), scoped to your own slots (ROOT sees all). Filters: <code>slotId</code> (exact), <code>category</code> (comma-separated, OR within a group), <code>from</code>/<code>to</code> (ISO-8601 on <code>sampledAt</code>, inclusive; <code>from &gt; to</code> is a 400), <code>page</code> (0-based), <code>size</code> (default 20, max 100 — out of range is a 400), <code>sort</code> (default <code>sampledAt,desc</code>, whitelisted fields), <code>owner</code> (ROOT only). Sentinel values mean probe failure, not data: <code>docCount = -1</code> and <code>sizeBytes = "unknown"</code> — display them as unknown, never as 0/empty.</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/slot-stats/hourly</code></td>
+<td>any user</td>
+<td>Paged hourly rollup rows (aggregated by hour × owner × tenant × agent × category — no <code>slotId</code> dimension), scoped to your own slots (ROOT sees all). Filters: <code>category</code> (comma-separated), <code>from</code>/<code>to</code> (ISO-8601 on <code>hourBucket</code>, inclusive; <code>from &gt; to</code> is a 400), <code>page</code>/<code>size</code> as above, <code>sort</code> (default <code>hourBucket,desc</code>), <code>owner</code> (ROOT only). <code>docCountLastSum</code>/<code>docCountMax</code> are <code>null</code> when the group has no valid sample (all probes failed) — that is unknown, not zero.</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/usage/summary</code></td>
+<td>any user</td>
+<td>Per-user usage summary (six slot metrics + snapshot count/bytes + the newest hourly data volume). USER gets exactly one row (self); ROOT gets a paged row per user with an <code>owner</code> (userId) filter. <code>from</code>/<code>to</code> only window the six metrics (audit-based); snapshot count/bytes are the current stock and <code>latestHour</code> is the newest rollup row — neither is window-limited. <code>page</code> (0-based), <code>size</code> (default 20, max 100).</td>
+</tr>
+</tbody>
+</table>
 <h2 id="snapshots">Snapshots<a class="headerlink" href="#snapshots" title="Permanent link">&para;</a></h2>
 <p>Snapshots are independent, long-lived resources: releasing a slot never deletes
 them, and explicit <code>DELETE</code> is the only way out
@@ -3261,7 +3321,7 @@ owner may also read. What gets recorded and retention rules are in
 <td><code>GET</code></td>
 <td><code>/api/audit/stats</code></td>
 <td>ROOT</td>
-<td>Usage statistics; <code>groupBy</code> is required (<code>category</code>, <code>callerApp</code>, <code>callerRun</code> or <code>operator</code>), <code>from</code>/<code>to</code> and <code>granularity</code> (<code>HOUR</code>/<code>DAY</code>) optional.</td>
+<td>Usage statistics; <code>groupBy</code> is required (<code>category</code>, <code>callerApp</code>, <code>callerRun</code>, <code>operator</code>, <code>tenantId</code> or <code>agentId</code>), <code>from</code>/<code>to</code> and <code>granularity</code> (<code>HOUR</code>/<code>DAY</code>) optional.</td>
 </tr>
 <tr>
 <td><code>DELETE</code></td>

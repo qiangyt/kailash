@@ -2293,6 +2293,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#slot-usage-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        slot 用量数据
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#snapshots" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2619,6 +2630,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#slot-usage-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        slot 用量数据
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#snapshots" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2884,6 +2906,38 @@
 <td><code>/api/slots/{slotId}/history</code></td>
 <td>owner 或 ROOT</td>
 <td>该 slot 的审计轨迹：全部已记录事件，<code>occurredAt</code> 升序，不分页。</td>
+</tr>
+</tbody>
+</table>
+<h2 id="slot-usage-data">slot 用量数据<a class="headerlink" href="#slot-usage-data" title="Permanent link">&para;</a></h2>
+<p>后台采样器按缺省 5 分钟一轮记录 slot 数据量采样（缺省保留 30 天），并预聚合出小时级行；汇总端点把审计事件、快照存量与最新 rollup 行折成每用户一行。采样/汇总行都归属 slot 的持有者（<code>owner</code> = 持有该 slot 的 userId），slot release 之后历史仍可查。USER 恒收窄到自己的行；ROOT 全见并可用 <code>owner</code> 精确下钻。</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>谁能调</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/slot-stats/samples</code></td>
+<td>any user</td>
+<td>原始采样行分页（缺省 5 分钟一轮、保留 30 天），只可见自己 slot 的（ROOT 全见）。过滤：<code>slotId</code>（精确）、<code>category</code>（逗号分隔多值、组内 OR）、<code>from</code>/<code>to</code>（ISO-8601 作用于 <code>sampledAt</code>，双端含；<code>from &gt; to</code> 是 400）、<code>page</code>（0 起）、<code>size</code>（缺省 20、上限 100——越界 400）、<code>sort</code>（缺省 <code>sampledAt,desc</code>，字段过白名单）、<code>owner</code>（仅 ROOT）。哨兵值表示探针失败而非数据：<code>docCount = -1</code> 与 <code>sizeBytes = "unknown"</code>——按「未知」展示，禁止当 0/空。</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/slot-stats/hourly</code></td>
+<td>any user</td>
+<td>小时预聚合组行分页（聚合键 = 小时 × owner × 租户 × agent × category——无 <code>slotId</code> 维），只可见自己 slot 的（ROOT 全见）。过滤：<code>category</code>（逗号分隔多值）、<code>from</code>/<code>to</code>（ISO-8601 作用于 <code>hourBucket</code>，双端含；<code>from &gt; to</code> 是 400）、<code>page</code>/<code>size</code> 同上、<code>sort</code>（缺省 <code>hourBucket,desc</code>）、<code>owner</code>（仅 ROOT）。该组无任何有效采样（探针全失败）时 <code>docCountLastSum</code>/<code>docCountMax</code> 为 <code>null</code>——是「未知」不是 0。</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/usage/summary</code></td>
+<td>any user</td>
+<td>每用户用量汇总（六度量 + 快照数量/字节合计 + 最新小时数据量）。USER 恒收窄到自己单行；ROOT 按用户分页全量 + <code>owner</code>（userId）过滤。<code>from</code>/<code>to</code> 只作用于六度量（审计口径）；快照数量/字节是当前存量、<code>latestHour</code> 取最新 rollup 行——两者都不受窗口限制。<code>page</code>（0 起）、<code>size</code>（缺省 20、上限 100）。</td>
 </tr>
 </tbody>
 </table>
@@ -3155,7 +3209,7 @@ HTTP 面已随反向 JSON-RPC 改造删除（<code>kailash-agent</code> 只消�
 <td><code>GET</code></td>
 <td><code>/api/audit/stats</code></td>
 <td>ROOT</td>
-<td>用量统计；<code>groupBy</code> 必填（<code>category</code>、<code>callerApp</code>、<code>callerRun</code> 或 <code>operator</code>），<code>from</code>/<code>to</code> 与 <code>granularity</code>（<code>HOUR</code>/<code>DAY</code>）可选。</td>
+<td>用量统计；<code>groupBy</code> 必填（<code>category</code>、<code>callerApp</code>、<code>callerRun</code>、<code>operator</code>、<code>tenantId</code> 或 <code>agentId</code>），<code>from</code>/<code>to</code> 与 <code>granularity</code>（<code>HOUR</code>/<code>DAY</code>）可选。</td>
 </tr>
 <tr>
 <td><code>DELETE</code></td>

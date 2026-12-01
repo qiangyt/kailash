@@ -2626,7 +2626,11 @@ form):</p>
   <code>kailash.agent.embedded-config</code> at an <code>agent.yml</code>; the agent kernel is
   wired into the engine's JVM and commands are direct method calls (no
   WebSocket). Suited to single-machine deployments and local development; the
-  repository's own integration tests run this form.</li>
+  repository's own integration tests run this form. The embedded agent is
+  system-provided and registers in the PROVIDER pool: its <code>agent.yml</code> must not
+  declare <code>site</code> (startup fails with <code>400 site must not be declared …</code> if it
+  does), and tenants use its instances through provider fallback — the
+  built-in <code>default</code> tenant ships with it enabled.</li>
 </ul>
 <p>Both forms share one <code>agent.yml</code> schema — the same structure and keys, one
 inventory file for either host.</p>

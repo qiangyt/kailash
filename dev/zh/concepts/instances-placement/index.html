@@ -2576,7 +2576,7 @@
 <p>两种宿主形态共用同一份文件格式和同一套键（一份 schema、两种宿主）：</p>
 <ul>
 <li><strong>分离式 agent</strong>——独立的 <code>kailash-agent</code> 进程，持一条到引擎的反向 JSON-RPC WebSocket 外连，注册走这条连接。公共、局域网、BYOC 三类 agent 都是这个形态。</li>
-<li><strong>一体式（内嵌 agent）</strong>——agent 内核跑在引擎自己的 JVM 里（<code>kailash.agent.embedded=true</code>，配置指向同一份 <code>agent.yml</code>），注册是进程内受信直调，实例归属约定 agentId <code>agent-embedded</code>。</li>
+<li><strong>一体式（内嵌 agent）</strong>——agent 内核跑在引擎自己的 JVM 里（<code>kailash.agent.embedded=true</code>，配置指向同一份 <code>agent.yml</code>），注册是进程内受信直调，实例归属约定 agentId <code>agent-embedded</code>。内嵌 agent 是系统提供的，归属 <strong>PROVIDER 池</strong>（无租户、无站点）：它的 <code>agent.yml</code> 不得申报 <code>site</code>（申报了会以 <code>400 site must not be declared …</code> 被拒，引擎启动失败）；租户经下文「放置」一节里的 PROVIDER 兜底用到它的实例。</li>
 </ul>
 <p>注册校验是 fail-fast 的，但刻意<strong>不探连通性</strong>：category 必须存在（插件 spec 报到单申报）、申报版本必须匹配 agent 自己上报的 <code>supportedVersions</code> 清单、<code>capacity ≥ 1</code>、endpoint 过 SSRF 防护。引擎不探测 endpoint、也看不到凭证——只有跑在资源旁边的 agent 两样都够得着。所以连不通的实例不是注册错误：它会在 agent 的心跳上报到达后以 <code>healthy=false</code> 出现（见下）。</p>
 <p><code>GET /api/categories</code> 能看到每个 category 的池状态——注册了几台实例（<code>instanceCount</code>）、当前健康几台（<code>healthyCount</code>）；<code>GET /api/categories/{category}/instances</code> 列出实例本身（任何已认证用户都可读，每个条目带归属 <code>agentId</code>）。</p>
@@ -2589,13 +2589,13 @@
 <p>心跳探测也是<strong>实例级水位（gauges）</strong>的采集点。每一拍（默认 10s）agent 借该 category 自己的探测顺带采集资源水位读数——目前只有声明了水位采集的 category 有读数（当前仅 PostgreSQL 插件：上报当前连接数与 <code>max_connections</code> 上限，各键含义见 <a href="../../categories/postgresql/#instance-gauges">category 页</a>），其余 category 上报 <code>null</code>。读数与健康结果同拍上报、按实例持久化，以只读形态出现在实例列表的 <code>gauges</code> 字段里，与 <code>lastProbedAt</code>/<code>lastProbeDetail</code> 并排——键集由 category 详情的 <code>gaugeFields</code> 自描述。水位是<strong>最后一拍的快照，不是实时值</strong>：agent 断连不会清掉它（心跳只是不再更新），所以要和 <code>lastProbedAt</code> 一起读来判断新鲜度；离线的 BYOC 实例同样保留最后一拍读数。某拍采集失败则该拍上报为 null——不影响健康判定。</p>
 <p>DOWN 实例上的存量 slot 在自己的操作碰到资源之前照常可用；新的 acquire 会避开它（没有健康候选时 <code>503 SLOT-1010</code>）。</p>
 <h2 id="slot">放置：你的 slot 落在哪台<a class="headerlink" href="#slot" title="Permanent link">&para;</a></h2>
-<p>acquire 时引擎跑一条固定流水线。租户是第一道：USER 的候选 = <strong>本租户</strong>的健康实例（ROOT 是平台运维方、全池候选——它的 slot 不落租户归属）。你能<strong>读到什么</strong>也按同一规则：实例列表与 category 实例计数按「请求者可见实例」取口径，<code>totalUsed</code> 维持跨租户聚合的全局 slot 计数。单租户部署（一切都在内建 <code>default</code> 租户里）行为零变化。</p>
+<p>acquire 时引擎跑一条固定流水线。租户是第一道：USER 的候选 = <strong>本租户</strong>的健康实例（ROOT 是平台运维方、全池候选——它的 slot 不落租户归属）。你能<strong>读到什么</strong>也按同一规则：实例列表与 category 实例计数按「请求者可见实例」取口径，<code>totalUsed</code> 维持跨租户聚合的全局 slot 计数。使用分离式 agent 的单租户部署（一切都在内建 <code>default</code> 租户里）行为不变。一体式形态有一处看得见的差别：内嵌实例是 PROVIDER 池成员，<code>default</code> 租户经下面的兜底用到它们，拿到的 slot 带 <code>provider: true</code>。</p>
 <ol>
 <li><strong>站点序列</strong>——租户配了 <code>sitePriority</code>（ROOT 专属 <code>PUT /api/tenants</code>）则每个站点按序成为一个候选段；没配 = 没有站点维、全池一段。站点在归属 agent 的 <code>agent.yml</code> 里逐实例申报（同一 agent 的全部实例必须申报一致）。</li>
 <li><strong>段内硬过滤</strong>——健康、enabled、版本匹配、有余容、凭证组钉在创建实例、快照钉在归属 agent——候选必须全过。</li>
 <li><strong>client 亲和</strong>——请求带了 <code>clientId</code>（见<a href="../auth-ownership/#clientid-placement-hint">认证与归属</a>）时，该 client 上次 acquire 的实例只要还在当前段候选里就直接用它。</li>
 <li><strong>加权评分</strong>——否则挑 <code>(活跃 slot 数 + 排队指令数 + 1) / weight</code> 最小的那台，并列取名字字母序最小。<code>weight</code> 按 agent 申报（一个 agent 名下实例一个值，同批申报必须一致），只在<strong>本池内</strong>相对比较——按自己的压测/机型设置。</li>
-<li><strong>下一段，然后 PROVIDER 池</strong>——某段候选耗尽（全满/全不健康/被过滤）就进下一站点；全部站点耗尽后，<code>providerFallback=ENABLED</code> 的租户落入共享 <strong>PROVIDER 池</strong>（PROVIDER 池 agent 的实例，无站点概念）——受该租户 <code>providerSlotQuota</code> 个活跃 PROVIDER slot 的配额约束。PROVIDER 池交付的 slot 带 <code>provider: true</code> 且 <code>site: null</code>——你的工具能看出自己跑在兜底容量上。兜底 <code>DISABLED</code>（或配额耗尽）时 acquire 失败：<code>409 SLOT-1022</code>。</li>
+<li><strong>下一段，然后 PROVIDER 池</strong>——某段候选耗尽（全满/全不健康/被过滤）就进下一站点；全部站点耗尽后，<code>providerFallback=ENABLED</code> 的租户落入共享 <strong>PROVIDER 池</strong>（PROVIDER 池 agent 的实例，无站点概念）——受该租户 <code>providerSlotQuota</code> 个活跃 PROVIDER slot 的配额约束。租户经 PROVIDER 兜底获得的 slot 带 <code>provider: true</code> 且 <code>site: null</code>——你的工具能看出它跑在兜底容量上。ROOT 直接选中 PROVIDER 实例时不走兜底，<code>provider</code> 仍为 <code>false</code>。兜底 <code>DISABLED</code>（或配额耗尽）时 acquire 失败：<code>409 SLOT-1022</code>。这条对内嵌 agent 同样成立：兜底关闭后，租户完全用不了内嵌 agent 的实例。</li>
 </ol>
 <p>容量复核最后仍在行锁内进行，两个并发 acquire 不会把某台实例的 <code>capacity</code> 超卖。</p>
 <p><code>clientId</code> 与 <code>idempotencyKey</code> 回答的是两个不同的问题。<code>clientId</code> 是<strong>新 slot 的放置偏好</strong>：带上它，一次全新 acquire 会尽量落回该 client 上次 acquire 的实例。<code>idempotencyKey</code>（见<a href="../slots-lifecycle/#idempotent-acquire">slot 与生命周期</a>）关心的是<strong>同一个 slot</strong>：它对一次获取的重试做去重，不参与放置。两者互不影响、可同传——键未命中时 <code>clientId</code> 照常参与放置；键命中时放置流水线根本不执行，返回的 slot 就停在它首次放置的实例上。</p>
