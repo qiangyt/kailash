@@ -33,6 +33,11 @@ jobs:
           node-version: '22'
       - name: Enable pnpm (corepack)
         run: corepack enable
+
+      - name: Install pg_dump runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libldap2 libgssapi-krb5-2 libsasl2-2
       - name: Build (includes license header check; excludes the go/rust clients — dedicated jobs below)
         run: mvn -B -pl '!clients/kailash-client-go,!clients/kailash-client-rust' install
       - name: License header check (explicit)

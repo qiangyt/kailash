@@ -15,7 +15,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 public final class PgDump18BinaryFixture {
@@ -23,17 +25,9 @@ public final class PgDump18BinaryFixture {
   private static final String PGDG_POOL =
       "https://apt.postgresql.org/pub/repos/apt/pool/main/p/postgresql-18/";
 
-  private static final String VARIANT = "pgdg12";
-
   private static final String CLIENT_MAJOR = "18";
 
-  private static final java.util.regex.Pattern DEB_NAME_RE =
-      java.util.regex.Pattern.compile(
-          "\\b(libpq5|postgresql-client-18)_"
-              + CLIENT_MAJOR
-              + "\\.(\\d+)-(\\d+)\\."
-              + VARIANT
-              + "\\+(\\d+)_amd64\\.deb");
+  private static final String VARIANT_MARKER = ".pgdg-variant";
 
   private static final String UNPACKED_BINARY = "usr/lib/postgresql/18/bin/pg_dump";
 
@@ -54,9 +48,15 @@ public final class PgDump18BinaryFixture {
     Path dir = toolsDir().resolve("pg-client-18");
     Path realBinary = dir.resolve(UNPACKED_BINARY);
     Path wrapper = dir.resolve(WRAPPER_NAME);
+    Path variantMarker = dir.resolve(VARIANT_MARKER);
     try {
-      if (!Files.isRegularFile(realBinary)) {
-        downloadAndUnpack(dir);
+      String variant = detectVariant();
+      boolean variantMatches =
+          Files.isRegularFile(variantMarker)
+              && variant.equals(Files.readString(variantMarker).trim());
+      if (!Files.isRegularFile(realBinary) || !variantMatches) {
+        downloadAndUnpack(dir, variant);
+        Files.writeString(variantMarker, variant + "\n");
       }
       if (!Files.isRegularFile(wrapper)) {
         writeWrapper(wrapper, dir);
@@ -70,11 +70,8 @@ public final class PgDump18BinaryFixture {
               + e.getMessage()
               + " — manual fix: list "
               + PGDG_POOL
-              + ", download a libpq5_*."
-              + VARIANT
-              + "+*_amd64.deb and a postgresql-client-18_*."
-              + VARIANT
-              + "+*_amd64.deb and unpack with 'dpkg-deb -x <deb> "
+              + ", download the libpq5/postgresql-client-18 debs for this host's PGDG variant "
+              + "(Debian 12 → pgdg12, Ubuntu 24.04 → pgdg24.04) and unpack with 'dpkg-deb -x <deb> "
               + dir.toAbsolutePath()
               + "'",
           e);
@@ -94,21 +91,69 @@ public final class PgDump18BinaryFixture {
         "[pg-dump-18-fixture] repo root not found from " + cwd + " (no .git ancestor)");
   }
 
-  private static void downloadAndUnpack(Path dir) throws IOException, InterruptedException {
-    String[] debs = resolveLatestDebs();
+  private static String detectVariant() throws IOException {
+    Map<String, String> values = new HashMap<>();
+    for (String line : Files.readAllLines(Path.of("/etc/os-release"))) {
+      int eq = line.indexOf('=');
+      if (eq <= 0) {
+        continue;
+      }
+      String key = line.substring(0, eq).trim();
+      String value = line.substring(eq + 1).trim();
+      if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+        value = value.substring(1, value.length() - 1);
+      }
+      values.put(key, value);
+    }
+    String id = values.getOrDefault("ID", "");
+    String version = values.getOrDefault("VERSION_ID", "");
+    if ("debian".equals(id)) {
+      switch (version) {
+        case "12" -> {
+          return "pgdg12";
+        }
+        case "13" -> {
+          return "pgdg13";
+        }
+        case "14" -> {
+          return "pgdg14";
+        }
+        default -> {}
+      }
+    } else if ("ubuntu".equals(id)) {
+      switch (version) {
+        case "22.04" -> {
+          return "pgdg22.04";
+        }
+        case "24.04" -> {
+          return "pgdg24.04";
+        }
+        case "26.04" -> {
+          return "pgdg26.04";
+        }
+        default -> {}
+      }
+    }
+    throw new IOException(
+        "unsupported host OS for PGDG pg_dump fixture: ID=" + id + ", VERSION_ID=" + version);
+  }
+
+  private static void downloadAndUnpack(Path dir, String variant)
+      throws IOException, InterruptedException {
+    String[] debs = resolveLatestDebs(variant);
     Files.createDirectories(dir);
     unpack(dir, download(dir, debs[0]));
     unpack(dir, download(dir, debs[1]));
   }
 
-  private static String[] resolveLatestDebs() throws IOException {
+  private static String[] resolveLatestDebs(String variant) throws IOException {
     String listing = fetchText(PGDG_POOL);
-    String libpq = pickLatest(listing, "libpq5");
-    String client = pickLatest(listing, "postgresql-client-18");
+    String libpq = pickLatest(listing, "libpq5", variant);
+    String client = pickLatest(listing, "postgresql-client-18", variant);
     if (libpq == null || client == null) {
       throw new IOException(
           "no stable "
-              + VARIANT
+              + variant
               + " build in PGDG pool listing for "
               + (libpq == null ? "libpq5" : "postgresql-client-18")
               + " (client major "
@@ -119,8 +164,15 @@ public final class PgDump18BinaryFixture {
     return new String[] {libpq, client};
   }
 
-  private static String pickLatest(String listing, String pkg) {
-    java.util.regex.Matcher matcher = DEB_NAME_RE.matcher(listing);
+  private static String pickLatest(String listing, String pkg, String variant) {
+    java.util.regex.Pattern pattern =
+        java.util.regex.Pattern.compile(
+            "\\b(libpq5|postgresql-client-18)_"
+                + CLIENT_MAJOR
+                + "\\.(\\d+)-(\\d+)\\."
+                + java.util.regex.Pattern.quote(variant)
+                + "\\+(\\d+)_amd64\\.deb");
+    java.util.regex.Matcher matcher = pattern.matcher(listing);
     String best = null;
     int[] bestVersion = null;
     while (matcher.find()) {
