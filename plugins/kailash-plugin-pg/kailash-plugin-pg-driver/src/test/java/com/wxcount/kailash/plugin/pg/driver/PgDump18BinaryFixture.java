@@ -23,9 +23,17 @@ public final class PgDump18BinaryFixture {
   private static final String PGDG_POOL =
       "https://apt.postgresql.org/pub/repos/apt/pool/main/p/postgresql-18/";
 
-  private static final String LIBPQ_DEB = "libpq5_18.6-3.pgdg12+1_amd64.deb";
+  private static final String VARIANT = "pgdg12";
 
-  private static final String CLIENT_DEB = "postgresql-client-18_18.6-3.pgdg12+1_amd64.deb";
+  private static final String CLIENT_MAJOR = "18";
+
+  private static final java.util.regex.Pattern DEB_NAME_RE =
+      java.util.regex.Pattern.compile(
+          "\\b(libpq5|postgresql-client-18)_"
+              + CLIENT_MAJOR
+              + "\\.(\\d+)-(\\d+)\\."
+              + VARIANT
+              + "\\+(\\d+)_amd64\\.deb");
 
   private static final String UNPACKED_BINARY = "usr/lib/postgresql/18/bin/pg_dump";
 
@@ -60,13 +68,13 @@ public final class PgDump18BinaryFixture {
       throw new IllegalStateException(
           "[pg-dump-18-fixture] bootstrap failed: "
               + e.getMessage()
-              + " — manual fix: download "
-              + LIBPQ_DEB
-              + " and "
-              + CLIENT_DEB
-              + " from "
+              + " — manual fix: list "
               + PGDG_POOL
-              + " and unpack with 'dpkg-deb -x <deb> "
+              + ", download a libpq5_*."
+              + VARIANT
+              + "+*_amd64.deb and a postgresql-client-18_*."
+              + VARIANT
+              + "+*_amd64.deb and unpack with 'dpkg-deb -x <deb> "
               + dir.toAbsolutePath()
               + "'",
           e);
@@ -87,9 +95,89 @@ public final class PgDump18BinaryFixture {
   }
 
   private static void downloadAndUnpack(Path dir) throws IOException, InterruptedException {
+    String[] debs = resolveLatestDebs();
     Files.createDirectories(dir);
-    unpack(dir, download(dir, LIBPQ_DEB));
-    unpack(dir, download(dir, CLIENT_DEB));
+    unpack(dir, download(dir, debs[0]));
+    unpack(dir, download(dir, debs[1]));
+  }
+
+  private static String[] resolveLatestDebs() throws IOException {
+    String listing = fetchText(PGDG_POOL);
+    String libpq = pickLatest(listing, "libpq5");
+    String client = pickLatest(listing, "postgresql-client-18");
+    if (libpq == null || client == null) {
+      throw new IOException(
+          "no stable "
+              + VARIANT
+              + " build in PGDG pool listing for "
+              + (libpq == null ? "libpq5" : "postgresql-client-18")
+              + " (client major "
+              + CLIENT_MAJOR
+              + ") — pool layout or variant naming changed? inspect "
+              + PGDG_POOL);
+    }
+    return new String[] {libpq, client};
+  }
+
+  private static String pickLatest(String listing, String pkg) {
+    java.util.regex.Matcher matcher = DEB_NAME_RE.matcher(listing);
+    String best = null;
+    int[] bestVersion = null;
+    while (matcher.find()) {
+      if (!matcher.group(1).equals(pkg)) {
+        continue;
+      }
+      int[] version = {
+        Integer.parseInt(matcher.group(2)),
+        Integer.parseInt(matcher.group(3)),
+        Integer.parseInt(matcher.group(4)),
+      };
+      if (bestVersion == null || compareVersions(version, bestVersion) > 0) {
+        bestVersion = version;
+        best = matcher.group(0);
+      }
+    }
+    return best;
+  }
+
+  private static int compareVersions(int[] a, int[] b) {
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) {
+        return Integer.compare(a[i], b[i]);
+      }
+    }
+    return 0;
+  }
+
+  private static String fetchText(String url) throws IOException {
+    try {
+      return readUrl(url, null);
+    } catch (IOException direct) {
+      String httpProxy = System.getenv("HTTP_PROXY");
+      if (httpProxy == null || httpProxy.isBlank()) {
+        throw direct;
+      }
+      URI uri = URI.create(httpProxy);
+      return readUrl(
+          url, new Proxy(Proxy.Type.HTTP, new InetSocketAddress(uri.getHost(), uri.getPort())));
+    }
+  }
+
+  private static String readUrl(String url, Proxy proxy) throws IOException {
+    HttpURLConnection connection =
+        (HttpURLConnection) new URL(url).openConnection(proxy == null ? Proxy.NO_PROXY : proxy);
+    connection.setConnectTimeout(30_000);
+    connection.setReadTimeout(60_000);
+    int code = connection.getResponseCode();
+    if (code != HttpURLConnection.HTTP_OK) {
+      throw new IOException(
+          "HTTP " + code + " for " + url + (proxy == null ? " (direct)" : " (via proxy)"));
+    }
+    try (InputStream in = connection.getInputStream()) {
+      return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    } finally {
+      connection.disconnect();
+    }
   }
 
   private static Path download(Path dir, String debName) throws IOException {
