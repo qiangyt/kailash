@@ -685,7 +685,15 @@ public class SlotFacade implements SlotApi {
             .snapshotFinalizeInTransaction(
                 slotId, snapId, outcome.ref(), outcome.sizeBytes(), startMillis);
     return new Snapshot(
-        snap.getSnapshotId(), snap.getSlotId(), snap.getCreatedAt(), snap.isAutoDeleteOnRelease());
+        snap.getSnapshotId(),
+        snap.getSlotId(),
+        snap.getCreatedAt(),
+        snap.isAutoDeleteOnRelease(),
+
+        snap.getSizeBytes(),
+        snap.getCategory(),
+        snap.getAgentId(),
+        snap.getTenantId());
   }
 
   @Transactional

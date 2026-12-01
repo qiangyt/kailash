@@ -300,12 +300,14 @@ public class AuditController implements AuditApi {
     if (groupBy == null || groupBy.isBlank()) {
       throw new BadRequestException(
           KailashErrorCode.INVALID_ARGUMENT,
-          "groupBy must be one of category, callerApp, callerRun, operator");
+          "groupBy must be one of category, callerApp, callerRun, operator, tenantId, agentId");
     }
-    if (!List.of("category", "callerApp", "callerRun", "operator").contains(groupBy)) {
+    if (!List.of("category", "callerApp", "callerRun", "operator", "tenantId", "agentId")
+        .contains(groupBy)) {
       throw new BadRequestException(
           KailashErrorCode.INVALID_ARGUMENT,
-          "groupBy must be one of category, callerApp, callerRun, operator, got: " + groupBy);
+          "groupBy must be one of category, callerApp, callerRun, operator, tenantId, agentId, got: "
+              + groupBy);
     }
   }
 

@@ -20,6 +20,10 @@ public final class AuditEventRecord {
   private final String callerApp;
   private final String callerRun;
   private final String operator;
+  private final String ownerUserId;
+  private final String tenantId;
+  private final String agentId;
+  private final String executionPool;
   private final TriggerSource triggerSource;
   private final String failureReason;
   private final Long durationMs;
@@ -37,6 +41,10 @@ public final class AuditEventRecord {
     this.callerApp = builder.callerApp;
     this.callerRun = builder.callerRun;
     this.operator = builder.operator;
+    this.ownerUserId = builder.ownerUserId;
+    this.tenantId = builder.tenantId;
+    this.agentId = builder.agentId;
+    this.executionPool = builder.executionPool;
     this.triggerSource = builder.triggerSource;
     this.failureReason = builder.failureReason;
     this.durationMs = builder.durationMs;
@@ -79,6 +87,22 @@ public final class AuditEventRecord {
     return operator;
   }
 
+  public String ownerUserId() {
+    return ownerUserId;
+  }
+
+  public String tenantId() {
+    return tenantId;
+  }
+
+  public String agentId() {
+    return agentId;
+  }
+
+  public String executionPool() {
+    return executionPool;
+  }
+
   public TriggerSource triggerSource() {
     return triggerSource;
   }
@@ -111,6 +135,7 @@ public final class AuditEventRecord {
     return clientIp;
   }
 
+  @SuppressWarnings("PMD.TooManyFields")
   public static final class Builder {
 
     private AuditEventType eventType;
@@ -120,6 +145,10 @@ public final class AuditEventRecord {
     private String callerApp;
     private String callerRun;
     private String operator;
+    private String ownerUserId;
+    private String tenantId;
+    private String agentId;
+    private String executionPool;
     private TriggerSource triggerSource;
     private String failureReason;
     private Long durationMs;
@@ -165,6 +194,26 @@ public final class AuditEventRecord {
 
     public Builder operator(String operator) {
       this.operator = operator;
+      return this;
+    }
+
+    public Builder ownerUserId(String ownerUserId) {
+      this.ownerUserId = ownerUserId;
+      return this;
+    }
+
+    public Builder tenantId(String tenantId) {
+      this.tenantId = tenantId;
+      return this;
+    }
+
+    public Builder agentId(String agentId) {
+      this.agentId = agentId;
+      return this;
+    }
+
+    public Builder executionPool(String executionPool) {
+      this.executionPool = executionPool;
       return this;
     }
 

@@ -222,6 +222,38 @@ class PlacementEngineTest {
 
   @Test
   @DisplayName(
+      "an instance whose agent has no ka_agent row is never PROVIDER: it stays a tenant main-leg peer even"
+          + " with fallback disabled (the white-box IT fixtures rely on this — they insert ka_instance rows"
+          + " under agent-embedded without a ka_agent row)")
+  void instanceWithoutAgentMetaRowStaysTenantPeerCandidate() {
+    InstanceEntity whiteBoxRow = inst("inst-wb", "tenant-a", "site-main", "agent-embedded", 5, 0);
+
+    PlacementDecision withoutMeta =
+        PlacementEngine.select(
+            tenantRequest(List.of(whiteBoxRow))
+                .sitePriority(List.of())
+                .providerFallbackEnabled(false)
+                .activeSlots(Map.of("inst-wb", 0L))
+                .build());
+    assertThat(withoutMeta.failed()).isFalse();
+    assertThat(withoutMeta.rankedTargets().get(0).getName()).isEqualTo("inst-wb");
+    assertThat(withoutMeta.providerFallback()).isFalse();
+
+    PlacementDecision providerOwned =
+        PlacementEngine.select(
+            tenantRequest(List.of(whiteBoxRow))
+                .sitePriority(List.of())
+                .providerFallbackEnabled(false)
+                .agentMeta(Map.of("agent-embedded", new AgentPlacementMeta("PROVIDER", 1.0)))
+                .activeSlots(Map.of("inst-wb", 0L))
+                .build());
+    assertThat(providerOwned.failed()).isTrue();
+    assertThat(providerOwned.rejection().reason())
+        .isEqualTo(PlacementFailure.SITES_EXHAUSTED_FALLBACK_DISABLED);
+  }
+
+  @Test
+  @DisplayName(
       "inside the PROVIDER pool scoring applies equally: two provider agents are ranked by weight")
   void providerPoolScoresByWeight() {
     InstanceEntity siteFull = inst("inst-a", "tenant-a", "site-main", "agent-a", 1, 1);

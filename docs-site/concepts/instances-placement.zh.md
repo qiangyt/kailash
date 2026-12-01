@@ -21,7 +21,7 @@ kailash 引擎是纯控制面：自己不起容器、不持有任何基础设施
 两种宿主形态共用同一份文件格式和同一套键（一份 schema、两种宿主）：
 
 - **分离式 agent**——独立的 `kailash-agent` 进程，持一条到引擎的反向 JSON-RPC WebSocket 外连，注册走这条连接。公共、局域网、BYOC 三类 agent 都是这个形态。
-- **一体式（内嵌 agent）**——agent 内核跑在引擎自己的 JVM 里（`kailash.agent.embedded=true`，配置指向同一份 `agent.yml`），注册是进程内受信直调，实例归属约定 agentId `agent-embedded`。
+- **一体式（内嵌 agent）**——agent 内核跑在引擎自己的 JVM 里（`kailash.agent.embedded=true`，配置指向同一份 `agent.yml`），注册是进程内受信直调，实例归属约定 agentId `agent-embedded`。内嵌 agent 是系统提供的，归属 **PROVIDER 池**（无租户、无站点）：它的 `agent.yml` 不得申报 `site`（申报了会以 `400 site must not be declared …` 被拒，引擎启动失败）；租户经下文「放置」一节里的 PROVIDER 兜底用到它的实例。
 
 注册校验是 fail-fast 的，但刻意**不探连通性**：category 必须存在（插件 spec 报到单申报）、申报版本必须匹配 agent 自己上报的 `supportedVersions` 清单、`capacity ≥ 1`、endpoint 过 SSRF 防护。引擎不探测 endpoint、也看不到凭证——只有跑在资源旁边的 agent 两样都够得着。所以连不通的实例不是注册错误：它会在 agent 的心跳上报到达后以 `healthy=false` 出现（见下）。
 
@@ -40,13 +40,13 @@ DOWN 实例上的存量 slot 在自己的操作碰到资源之前照常可用；
 
 ## 放置：你的 slot 落在哪台
 
-acquire 时引擎跑一条固定流水线。租户是第一道：USER 的候选 = **本租户**的健康实例（ROOT 是平台运维方、全池候选——它的 slot 不落租户归属）。你能**读到什么**也按同一规则：实例列表与 category 实例计数按「请求者可见实例」取口径，`totalUsed` 维持跨租户聚合的全局 slot 计数。单租户部署（一切都在内建 `default` 租户里）行为零变化。
+acquire 时引擎跑一条固定流水线。租户是第一道：USER 的候选 = **本租户**的健康实例（ROOT 是平台运维方、全池候选——它的 slot 不落租户归属）。你能**读到什么**也按同一规则：实例列表与 category 实例计数按「请求者可见实例」取口径，`totalUsed` 维持跨租户聚合的全局 slot 计数。使用分离式 agent 的单租户部署（一切都在内建 `default` 租户里）行为不变。一体式形态有一处看得见的差别：内嵌实例是 PROVIDER 池成员，`default` 租户经下面的兜底用到它们，拿到的 slot 带 `provider: true`。
 
 1. **站点序列**——租户配了 `sitePriority`（ROOT 专属 `PUT /api/tenants`）则每个站点按序成为一个候选段；没配 = 没有站点维、全池一段。站点在归属 agent 的 `agent.yml` 里逐实例申报（同一 agent 的全部实例必须申报一致）。
 2. **段内硬过滤**——健康、enabled、版本匹配、有余容、凭证组钉在创建实例、快照钉在归属 agent——候选必须全过。
 3. **client 亲和**——请求带了 `clientId`（见[认证与归属](auth-ownership.zh.md#clientid-placement-hint)）时，该 client 上次 acquire 的实例只要还在当前段候选里就直接用它。
 4. **加权评分**——否则挑 `(活跃 slot 数 + 排队指令数 + 1) / weight` 最小的那台，并列取名字字母序最小。`weight` 按 agent 申报（一个 agent 名下实例一个值，同批申报必须一致），只在**本池内**相对比较——按自己的压测/机型设置。
-5. **下一段，然后 PROVIDER 池**——某段候选耗尽（全满/全不健康/被过滤）就进下一站点；全部站点耗尽后，`providerFallback=ENABLED` 的租户落入共享 **PROVIDER 池**（PROVIDER 池 agent 的实例，无站点概念）——受该租户 `providerSlotQuota` 个活跃 PROVIDER slot 的配额约束。PROVIDER 池交付的 slot 带 `provider: true` 且 `site: null`——你的工具能看出自己跑在兜底容量上。兜底 `DISABLED`（或配额耗尽）时 acquire 失败：`409 SLOT-1022`。
+5. **下一段，然后 PROVIDER 池**——某段候选耗尽（全满/全不健康/被过滤）就进下一站点；全部站点耗尽后，`providerFallback=ENABLED` 的租户落入共享 **PROVIDER 池**（PROVIDER 池 agent 的实例，无站点概念）——受该租户 `providerSlotQuota` 个活跃 PROVIDER slot 的配额约束。租户经 PROVIDER 兜底获得的 slot 带 `provider: true` 且 `site: null`——你的工具能看出它跑在兜底容量上。ROOT 直接选中 PROVIDER 实例时不走兜底，`provider` 仍为 `false`。兜底 `DISABLED`（或配额耗尽）时 acquire 失败：`409 SLOT-1022`。这条对内嵌 agent 同样成立：兜底关闭后，租户完全用不了内嵌 agent 的实例。
 
 容量复核最后仍在行锁内进行，两个并发 acquire 不会把某台实例的 `capacity` 超卖。
 

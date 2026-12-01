@@ -118,7 +118,16 @@ class KailashSlotExtensionTest {
             null);
     when(slotApi.acquire(any(AcquireRequest.class))).thenReturn(slotStub);
     when(slotApi.snapshot(eq("slot-1"), any()))
-        .thenReturn(new Snapshot("snap-1", "slot-1", Instant.parse("2026-08-08T00:00:00Z"), true));
+        .thenReturn(
+            new Snapshot(
+                "snap-1",
+                "slot-1",
+                Instant.parse("2026-08-08T00:00:00Z"),
+                true,
+                null,
+                null,
+                null,
+                null));
     KailashSlot slot = KailashSlot.forTesting(apiClient, slotApi, snapshotApi, esSpec());
     injectSlot(extension, slot);
 
@@ -170,7 +179,16 @@ class KailashSlotExtensionTest {
             null);
     when(slotApi.acquire(any(AcquireRequest.class))).thenReturn(slotStub);
     when(slotApi.snapshot(eq("slot-1"), any()))
-        .thenReturn(new Snapshot("snap-1", "slot-1", Instant.parse("2026-08-08T00:00:00Z"), true));
+        .thenReturn(
+            new Snapshot(
+                "snap-1",
+                "slot-1",
+                Instant.parse("2026-08-08T00:00:00Z"),
+                true,
+                null,
+                null,
+                null,
+                null));
     KailashSlot slot = KailashSlot.forTesting(apiClient, slotApi, snapshotApi, esSpec());
 
     KailashSlotExtension extension =

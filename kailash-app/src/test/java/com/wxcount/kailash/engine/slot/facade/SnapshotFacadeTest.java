@@ -11,6 +11,7 @@ import com.wxcount.kailash.engine.placement.service.ProviderSnapshotGuard;
 import com.wxcount.kailash.engine.slot.repository.SlotEntity;
 import com.wxcount.kailash.engine.slot.repository.SnapshotEntity;
 import com.wxcount.kailash.engine.slot.service.SlotService;
+import com.wxcount.kailash.sdk.audit.TriggerSource;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.auth.UserRole;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
@@ -237,5 +238,22 @@ class SnapshotFacadeTest {
 
     verify(slotService, never()).finalizeRestore( anyString(), anyString(), anyLong());
 
+  }
+
+  @Test
+  @DisplayName(
+      "deleteSnapshot: delegates exactly once with cascade=false + API triggerSource (the"
+          + " SNAPSHOT_DELETE record is single-pointed in SlotService)")
+  void deleteSnapshot_delegatesExactlyOnceWithExplicitDeleteParams() {
+    SnapshotEntity snap = snapshotOf("snap-1", "slot-x", ALICE.userId());
+    when(slotService.findSnapshotOrThrow("snap-1")).thenReturn(snap);
+    login(ALICE);
+
+    assertThatCode(() -> facade.deleteSnapshot("snap-1")).doesNotThrowAnyException();
+
+    InOrder order = inOrder(slotService);
+    order.verify(slotService).findSnapshotOrThrow("snap-1");
+    order.verify(slotService).deleteSnapshot(snap, false, TriggerSource.API);
+    order.verifyNoMoreInteractions();
   }
 }

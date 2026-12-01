@@ -12,12 +12,14 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.EntityTransaction;
 import java.time.Instant;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.orm.jpa.EntityManagerHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
+@Slf4j
 public class AuditService {
 
   private final AuditEventRepository repository;
@@ -35,6 +37,13 @@ public class AuditService {
           new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
+              if (status != STATUS_COMMITTED) {
+
+                log.debug(
+                    "[audit] business transaction rolled back, dropping audit event, type={}",
+                    entity.getEventType());
+                return;
+              }
               persistInLocalTransaction(entity);
             }
           });
@@ -77,6 +86,11 @@ public class AuditService {
     entity.setCallerApp(record.callerApp());
     entity.setCallerRun(record.callerRun());
     entity.setOperator(record.operator());
+
+    entity.setOwnerUserId(record.ownerUserId());
+    entity.setTenantId(record.tenantId());
+    entity.setAgentId(record.agentId());
+    entity.setExecutionPool(record.executionPool());
     entity.setTriggerSource(record.triggerSource().name());
     entity.setFailureReason(record.failureReason());
     entity.setDurationMs(record.durationMs());

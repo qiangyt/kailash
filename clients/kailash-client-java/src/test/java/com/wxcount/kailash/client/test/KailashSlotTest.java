@@ -99,7 +99,7 @@ class KailashSlotTest {
             apiClient,
             spec,
             slotStub,
-            new Snapshot("snap-1", "slot-1", FIXED_INSTANT, true));
+            new Snapshot("snap-1", "slot-1", FIXED_INSTANT, true, null, null, null, null));
 
     assertThat(kailashSlot.resourceName()).isEqualTo("tenant_demo_kb");
 
@@ -122,7 +122,7 @@ class KailashSlotTest {
             apiClient,
             esSpec(),
             slotStub,
-            new Snapshot("snap-1", "slot-1", FIXED_INSTANT, true));
+            new Snapshot("snap-1", "slot-1", FIXED_INSTANT, true, null, null, null, null));
 
     assertThat(kailashSlot.resourceName()).isEqualTo("tenant_demo_resource");
 
@@ -175,7 +175,7 @@ class KailashSlotTest {
             apiClient,
             esSpec(),
             slotStub,
-            new Snapshot("snap-1", "slot-1", FIXED_INSTANT, true));
+            new Snapshot("snap-1", "slot-1", FIXED_INSTANT, true, null, null, null, null));
 
     assertThat(kailashSlot.snapshot().snapshotId()).isEqualTo("snap-1");
     verify(slotApi).snapshot(eq("slot-1"), any());
@@ -190,7 +190,7 @@ class KailashSlotTest {
     Slot slotStub = esSlot("slot-1", "tenant_demo_kb");
     when(slotApi.acquire(any(AcquireRequest.class))).thenReturn(slotStub);
     when(slotApi.snapshot(eq("slot-1"), any()))
-        .thenReturn(new Snapshot(null, "slot-1", FIXED_INSTANT, true));
+        .thenReturn(new Snapshot(null, "slot-1", FIXED_INSTANT, true, null, null, null, null));
 
     assertThatThrownBy(() -> KailashSlot.forTesting(apiClient, slotApi, snapshotApi, esSpec()))
         .isInstanceOf(AssertionError.class)
@@ -211,7 +211,7 @@ class KailashSlotTest {
             apiClient,
             esSpec(),
             slotStub,
-            new Snapshot("snap-1", "slot-1", FIXED_INSTANT, true));
+            new Snapshot("snap-1", "slot-1", FIXED_INSTANT, true, null, null, null, null));
     doNothing().when(snapshotApi).restore("snap-1");
 
     kailashSlot.restore();
@@ -233,7 +233,7 @@ class KailashSlotTest {
             apiClient,
             esSpec(),
             slotStub,
-            new Snapshot("snap-1", "slot-1", FIXED_INSTANT, true));
+            new Snapshot("snap-1", "slot-1", FIXED_INSTANT, true, null, null, null, null));
 
     kailashSlot.close();
 
@@ -267,7 +267,7 @@ class KailashSlotTest {
             apiClient,
             pgSpec(),
             slotStub,
-            new Snapshot("snap-pg-1", "slot-pg-1", FIXED_INSTANT, true));
+            new Snapshot("snap-pg-1", "slot-pg-1", FIXED_INSTANT, true, null, null, null, null));
 
     assertThat(kailashSlot.resourceName()).isEqualTo("tenant_demo_kb");
     assertThat(kailashSlot.urls().get("jdbc"))
@@ -315,7 +315,8 @@ class KailashSlotTest {
             apiClient,
             hatchetSpec(),
             slotStub,
-            new Snapshot("snap-h-1", "slot-hatchet-1", FIXED_INSTANT, true));
+            new Snapshot(
+                "snap-h-1", "slot-hatchet-1", FIXED_INSTANT, true, null, null, null, null));
 
     assertThat(kailashSlot.credentials()).isEqualTo(tokenCredentials());
     assertThat(kailashSlot.credentials().token()).isEqualTo("jwt-token");
@@ -348,7 +349,8 @@ class KailashSlotTest {
             apiClient,
             redisSpec(),
             slotStub,
-            new Snapshot("snap-redis-1", "slot-redis-1", FIXED_INSTANT, true));
+            new Snapshot(
+                "snap-redis-1", "slot-redis-1", FIXED_INSTANT, true, null, null, null, null));
 
     assertThat(kailashSlot.credentials()).isNull();
   }

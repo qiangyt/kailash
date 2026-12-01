@@ -13,6 +13,9 @@ import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.common.misc.NanoIdGenerator;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
+import com.wxcount.kailash.engine.agent.dispatch.AgentSlotDriverResolver;
+import com.wxcount.kailash.engine.agent.repository.AgentEntity;
+import com.wxcount.kailash.engine.agent.repository.AgentRepository;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.audit.service.AuditQueryService;
@@ -20,6 +23,7 @@ import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.AffinityService;
+import com.wxcount.kailash.engine.placement.service.AgentPlacementMeta;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
@@ -86,6 +90,8 @@ public class SlotService {
 
   private static final Pattern SLOT_ID_PATTERN = Pattern.compile("^slot-[A-Za-z0-9_-]{21}$");
 
+  private static final String EXECUTION_POOL_EMBEDDED = "EMBEDDED";
+
   private final SlotRepository slotRepository;
   private final SnapshotRepository snapshotRepository;
   private final ObjectProvider<SnapshotStore> snapshotStoreProvider;
@@ -98,6 +104,7 @@ public class SlotService {
   private final SlotRequestAssembler assembler;
   private final SnapshotQuotaGuard snapshotQuotaGuard;
   private final AgentOperationService agentOperationService;
+  private final AgentRepository agentRepository;
   private final InstanceRepository instanceRepository;
   private final AffinityService affinityService;
   private final AuditQueryService auditQueryService;
@@ -116,6 +123,7 @@ public class SlotService {
       Environment environment,
       AuditService auditService,
       AgentOperationService agentOperationService,
+      AgentRepository agentRepository,
       ObjectProvider<RelayLifecycle> relayLifecycleProvider,
       SnapshotQuotaGuard snapshotQuotaGuard,
       AffinityService affinityService,
@@ -131,6 +139,7 @@ public class SlotService {
     this.environment = environment;
     this.auditService = auditService;
     this.agentOperationService = agentOperationService;
+    this.agentRepository = agentRepository;
     this.relayLifecycleProvider = relayLifecycleProvider;
     this.snapshotQuotaGuard = snapshotQuotaGuard;
     this.affinityService = affinityService;
@@ -208,6 +217,7 @@ public class SlotService {
     }
     if (placed.providerFallback() && !identity.platform()) {
 
+      String fallbackAgentId = agentIdOf(slot);
       auditService.record(
           AuditEventRecord.builder()
               .eventType(AuditEventType.TENANT_FALLBACK_PROVIDER)
@@ -217,6 +227,10 @@ public class SlotService {
               .callerApp(slot.getCallerApp())
               .callerRun(slot.getCallerRun())
               .operator(operatorOf(TriggerSource.API))
+              .ownerUserId(slot.getOwner())
+              .tenantId(slot.getTenantId())
+              .agentId(fallbackAgentId)
+              .executionPool(executionPoolOf(fallbackAgentId))
               .triggerSource(TriggerSource.API)
               .resourceName(slot.getResourceName())
               .detailJson(fallbackDetailJson(identity.tenantId(), slot))
@@ -713,28 +727,58 @@ public class SlotService {
 
   public void finalizeRelease(String slotId, TriggerSource triggerSource, long startMillis) {
     SlotEntity slot = requireStatus(slotId, SlotStatus.RELEASING, "finalize");
-    deleteSlotRow(slot);
+    deleteSlotRow(slot, triggerSource);
     recordReleaseSuccess(slot, triggerSource, startMillis);
     log.info("[slot-service] return slotId={}", slotId);
   }
 
-  private void deleteSlotRow(SlotEntity slot) {
+  private void deleteSlotRow(SlotEntity slot, TriggerSource triggerSource) {
     if (slot.getInstanceName() != null) {
       instanceService.lockInstance(slot.getCategory(), slot.getInstanceName());
     }
     for (SnapshotEntity snap : snapshotRepository.findBySlotId(slot.getSlotId())) {
       if (snap.isAutoDeleteOnRelease()) {
-        deleteSnapshot(snap);
+        deleteSnapshot(snap, true, triggerSource);
       }
     }
     slotRepository.deleteById(slot.getSlotId());
   }
 
-  public void deleteSnapshot(SnapshotEntity snap) {
+  public void deleteSnapshot(SnapshotEntity snap, boolean cascade, TriggerSource triggerSource) {
     snapshotRepository.deleteById(snap.getSnapshotId());
+    auditService.record(snapshotDeleteRecord(snap, cascade, triggerSource));
     if (snap.getAgentId() != null) {
       pushAgentSnapshotRefsAfterCommit(snap.getAgentId());
     }
+  }
+
+  private AuditEventRecord snapshotDeleteRecord(
+      SnapshotEntity snap, boolean cascade, TriggerSource triggerSource) {
+    String attributionAgentId = snap.getAgentId();
+    return AuditEventRecord.builder()
+        .eventType(AuditEventType.SNAPSHOT_DELETE)
+        .outcome(AuditEventRecord.OUTCOME_SUCCESS)
+        .slotId(snap.getSlotId())
+        .category(snap.getCategory())
+        .operator(operatorOf(triggerSource))
+        .ownerUserId(snap.getOwner())
+        .tenantId(snap.getTenantId())
+        .agentId(attributionAgentId)
+        .executionPool(executionPoolOf(attributionAgentId))
+        .triggerSource(triggerSource)
+        .snapshotId(snap.getSnapshotId())
+        .detailJson(snapshotDeleteDetailJson(snap, cascade))
+        .build();
+  }
+
+  @SuppressWarnings("PMD.UseConcurrentHashMap")
+  private String snapshotDeleteDetailJson(SnapshotEntity snap, boolean cascade) {
+    Map<String, Object> detail = new LinkedHashMap<>();
+    detail.put("sizeBytes", snap.getSizeBytes());
+    detail.put("autoDeleteOnRelease", snap.isAutoDeleteOnRelease());
+    detail.put("cascade", cascade);
+    detail.put("snapshotRef", snap.getSnapshotRef());
+    return KailashMetaJson.mapper().writeValueAsString(detail);
   }
 
   private void pushAgentSnapshotRefsAfterCommit(String agentId) {
@@ -822,6 +866,7 @@ public class SlotService {
       SlotEntity slot,
       TriggerSource source,
       long startMillis) {
+    String attributionAgentId = agentIdOf(slot);
     return AuditEventRecord.builder()
         .eventType(type)
         .outcome(outcome)
@@ -830,6 +875,10 @@ public class SlotService {
         .callerApp(slot.getCallerApp())
         .callerRun(slot.getCallerRun())
         .operator(operatorOf(source))
+        .ownerUserId(slot.getOwner())
+        .tenantId(slot.getTenantId())
+        .agentId(attributionAgentId)
+        .executionPool(executionPoolOf(attributionAgentId))
         .triggerSource(source)
         .durationMs(System.currentTimeMillis() - startMillis)
         .resourceName(slot.getResourceName());
@@ -837,6 +886,20 @@ public class SlotService {
 
   private String operatorOf(TriggerSource triggerSource) {
     return triggerSource == TriggerSource.SWEEPER ? "system" : AuthContext.get().username();
+  }
+
+  private String executionPoolOf(String agentId) {
+    if (agentId == null) {
+      return null;
+    }
+    if (AgentSlotDriverResolver.EMBEDDED_AGENT_ID.equals(agentId)) {
+      return EXECUTION_POOL_EMBEDDED;
+    }
+    String pool = agentRepository.findById(agentId).map(AgentEntity::getPool).orElse(null);
+
+    return AgentEntity.POOL_TENANT.equals(pool) || AgentPlacementMeta.POOL_PROVIDER.equals(pool)
+        ? pool
+        : null;
   }
 
   public SnapshotEntity claimSnapshotting(SlotEntity slot, boolean autoDeleteOnRelease) {
@@ -848,6 +911,8 @@ public class SlotService {
     snap.setSlotId(slot.getSlotId());
     snap.setOwner(slot.getOwner());
     snap.setCategory(slot.getCategory());
+
+    snap.setTenantId(slot.getTenantId());
     snap.setSnapshotRef(null);
     snap.setAutoDeleteOnRelease(
         autoDeleteOnRelease);
@@ -1127,7 +1192,8 @@ public class SlotService {
 
   public void reconcileAllocating(String slotId) {
     SlotEntity slot = requireStatus(slotId, SlotStatus.ALLOCATING, "reconcile");
-    deleteSlotRow(slot);
+
+    deleteSlotRow(slot, TriggerSource.SWEEPER);
   }
 
   public void reconcileProvisioning(String slotId) {

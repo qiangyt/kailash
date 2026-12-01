@@ -38,6 +38,49 @@ export interface SnapshotView {
   snapshotId: string;
   slotId: string;
   createdAt: string;
+
+  sizeBytes: number | null;
+}
+
+export interface SlotStatsSampleRow {
+  slotId: string;
+  category: string;
+  owner: string;
+  agentId: string;
+  sampledAt: string;
+  docCount: number | null;
+  sizeBytes: string | null;
+}
+
+export interface SlotStatsHourlyRow {
+  hourBucket: string;
+  category: string;
+  owner: string;
+  agentId: string;
+  slotCount: number | null;
+  sampleCount: number | null;
+  docCountLastSum: number | null;
+  docCountMax: number | null;
+}
+
+export interface LatestHourView {
+  hourBucket: string;
+  categories: Array<{ category: string; docCountLastSum: number | null }>;
+}
+
+export interface UsageSummaryRow {
+  ownerUserId: string;
+
+  username: string;
+  acquireCount: number;
+  acquireFailureCount: number;
+  releaseCount: number;
+  avgLifetimeMs: number;
+  maxLifetimeMs: number;
+  totalLifetimeMs: number;
+  snapshotCount: number;
+  snapshotBytesTotal: number | null;
+  latestHour: LatestHourView | null;
 }
 
 export interface CategoryView {

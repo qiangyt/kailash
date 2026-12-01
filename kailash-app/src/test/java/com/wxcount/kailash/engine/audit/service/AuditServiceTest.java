@@ -31,6 +31,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -105,6 +106,32 @@ class AuditServiceTest {
     assertThat(saved.getOccurredAt()).isNotNull();
   }
 
+  @Test
+  void record_attributionColumns_persisted() {
+    AuditService service = new AuditService(repository, entityManagerFactory);
+
+    service.record(
+        AuditEventRecord.builder()
+            .eventType(AuditEventType.ACQUIRE)
+            .outcome(AuditEventRecord.OUTCOME_SUCCESS)
+            .slotId("slot-1")
+            .operator("it-runner")
+            .ownerUserId("u7")
+            .tenantId("tenant-a")
+            .agentId("agent-bob")
+            .executionPool("TENANT")
+            .triggerSource(TriggerSource.API)
+            .build());
+
+    ArgumentCaptor<AuditEventEntity> captor = ArgumentCaptor.forClass(AuditEventEntity.class);
+    verify(repository).save(captor.capture());
+    AuditEventEntity saved = captor.getValue();
+    assertThat(saved.getOwnerUserId()).isEqualTo("u7");
+    assertThat(saved.getTenantId()).isEqualTo("tenant-a");
+    assertThat(saved.getAgentId()).isEqualTo("agent-bob");
+    assertThat(saved.getExecutionPool()).isEqualTo("TENANT");
+  }
+
   @Mock EntityManager entityManager;
 
   @Mock EntityTransaction transaction;
@@ -136,9 +163,13 @@ class AuditServiceTest {
   }
 
   private void fireAfterCompletion() {
+    fireAfterCompletion(TransactionSynchronization.STATUS_COMMITTED);
+  }
+
+  private void fireAfterCompletion(int status) {
     for (TransactionSynchronization sync :
         TransactionSynchronizationManager.getSynchronizations()) {
-      sync.afterCompletion(TransactionSynchronization.STATUS_COMMITTED);
+      sync.afterCompletion(status);
     }
   }
 
@@ -159,6 +190,23 @@ class AuditServiceTest {
     assertThat(persisted.getValue().getOperator()).isEqualTo("it-runner");
     assertThat(persisted.getValue().getSlotId()).isEqualTo("slot-1");
     verify(transaction).commit();
+  }
+
+  @Test
+  void record_inTransaction_rolledBack_dropsEventWithoutPersisting() {
+    AuditService service = new AuditService(repository, entityManagerFactory);
+    TransactionSynchronizationManager.initSynchronization();
+    TransactionSynchronizationManager.bindResource(
+        entityManagerFactory, new EntityManagerHolder(entityManager));
+
+    service.record(minimalRecord());
+
+    fireAfterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
+
+    verify(repository, never()).save( any());
+    verify(entityManager, never()).persist( any());
+
+    verifyNoInteractions(entityManager, transaction);
   }
 
   @Test

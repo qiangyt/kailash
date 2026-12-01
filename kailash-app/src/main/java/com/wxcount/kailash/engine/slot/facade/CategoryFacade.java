@@ -22,6 +22,7 @@ import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,16 +34,19 @@ public class CategoryFacade implements CategoriesApi {
   private final InstanceService instanceService;
   private final CategoryEnablement enablement;
   private final AuditService auditService;
+  private final ObjectFactory<CategoryFacade> self;
 
   public CategoryFacade(
       CategoryService categoryService,
       InstanceService instanceService,
       CategoryEnablement enablement,
-      AuditService auditService) {
+      AuditService auditService,
+      ObjectFactory<CategoryFacade> self) {
     this.categoryService = categoryService;
     this.instanceService = instanceService;
     this.enablement = enablement;
     this.auditService = auditService;
+    this.self = self;
   }
 
   @Override
@@ -80,22 +84,16 @@ public class CategoryFacade implements CategoriesApi {
   }
 
   @Override
-  @Transactional
   public void disable(String category) {
 
     long startMillis = System.currentTimeMillis();
+
     Authz.requireRoot(AuthContext.get(), "category enable/disable");
     categoryService.requireKnown(category);
-    long active = -1;
+    long[] activeOut = {-1};
     try {
-      instanceService.lockAllForCategory(category);
-      active = categoryService.countActiveSlots(category);
-      if (active > 0) {
-        throw new ConflictException(
-            SlotErrorCode.SLOT_STATE_CONFLICT,
-            "category " + category + " has " + active + " slots, release them first");
-      }
-      enablement.setEnabled(category, false);
+
+      self.getObject().disableInTransaction(category, activeOut, startMillis);
     } catch (ConflictException e) {
 
       auditService.record(
@@ -107,10 +105,28 @@ public class CategoryFacade implements CategoriesApi {
               .triggerSource(TriggerSource.API)
               .failureReason(e.toString())
               .durationMs(System.currentTimeMillis() - startMillis)
-              .detailJson(active >= 0 ? activeSlotCountDetailJson(active) : null)
+              .detailJson(activeOut[0] >= 0 ? activeSlotCountDetailJson(activeOut[0]) : null)
               .build());
       throw e;
     }
+    log.info(
+        "[category] disabled: category={}, operator={}, activeSlots={}",
+        category,
+        AuthContext.get().username(),
+        activeOut[0]);
+  }
+
+  @Transactional
+  public void disableInTransaction(String category, long[] activeOut, long startMillis) {
+    instanceService.lockAllForCategory(category);
+    long active = categoryService.countActiveSlots(category);
+    activeOut[0] = active;
+    if (active > 0) {
+      throw new ConflictException(
+          SlotErrorCode.SLOT_STATE_CONFLICT,
+          "category " + category + " has " + active + " slots, release them first");
+    }
+    enablement.setEnabled(category, false);
     auditService.record(
         AuditEventRecord.builder()
             .eventType(AuditEventType.CATEGORY_DISABLE)
@@ -121,11 +137,6 @@ public class CategoryFacade implements CategoriesApi {
             .durationMs(System.currentTimeMillis() - startMillis)
             .detailJson(enabledDetailJson(false))
             .build());
-    log.info(
-        "[category] disabled: category={}, operator={}, activeSlots={}",
-        category,
-        AuthContext.get().username(),
-        active);
   }
 
   private static String enabledDetailJson(boolean enabled) {

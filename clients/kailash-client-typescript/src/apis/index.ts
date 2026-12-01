@@ -8,6 +8,8 @@ export * from './InstanceControllerApi';
 export * from './ProbeControllerApi';
 export * from './SlotControllerApi';
 export * from './SlotListControllerApi';
+export * from './SlotStatsControllerApi';
 export * from './SnapshotControllerApi';
 export * from './TenantControllerApi';
+export * from './UsageControllerApi';
 export * from './UserControllerApi';

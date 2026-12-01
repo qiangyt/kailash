@@ -228,7 +228,12 @@ public class SlotQueryService {
                         s.getSnapshotId(),
                         s.getSlotId(),
                         s.getCreatedAt(),
-                        s.isAutoDeleteOnRelease()));
+                        s.isAutoDeleteOnRelease(),
+
+                        s.getSizeBytes(),
+                        s.getCategory(),
+                        s.getAgentId(),
+                        s.getTenantId()));
     log.debug(
         "[slot-query] pageSnapshots user={} root={} slotId={} q={} total={} items={}",
         current.username(),

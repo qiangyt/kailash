@@ -33,6 +33,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 @SpringBootTest(
     classes = KailashItApplication.class,
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -193,6 +195,20 @@ public abstract class AbstractKailashRestIT {
       return;
     }
     this.rest = userRest(IT_USER);
+  }
+
+  @BeforeEach
+  protected void assertNoEmbeddedAgentRow() {
+    Long embeddedRows =
+        metaJdbc.queryForObject(
+            "SELECT COUNT(*) FROM ka_agent WHERE agent_id = 'agent-embedded'", Long.class);
+    assertEquals(
+        0L,
+        embeddedRows == null ? 0L : embeddedRows,
+        "ka_agent 里残留 agent-embedded 行（pool=PROVIDER）——某个上游测试类调 registerEmbedded 后没清理："
+            + "参照 DeregisterAcquireRaceIT.resetInstances / ChromeRelayLifecycleIT.deregisterInstance /"
+            + " MysqlSlotLifecycleIT.deregisterInstances 的 teardown 补同款"
+            + " DELETE FROM ka_agent WHERE agent_id = 'agent-embedded'");
   }
 
   private static final ParameterizedTypeReference<List<CategoryInfo>> CATEGORY_LIST_TYPE =

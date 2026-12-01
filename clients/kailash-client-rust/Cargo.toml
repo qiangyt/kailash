@@ -1,6 +1,6 @@
 [package]
 name = "kailash-client"
-version = "0.9.9"
+version = "0.9.10"
 description = "Kailash test-resource service Rust client (generated apis + models, wrapper facade)"
 license = "MIT"
 repository = "https://github.com/qiangyt/kailash"

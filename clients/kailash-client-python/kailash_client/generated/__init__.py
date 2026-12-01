@@ -11,8 +11,10 @@ __all__ = [
     "ProbeControllerApi",
     "SlotControllerApi",
     "SlotListControllerApi",
+    "SlotStatsControllerApi",
     "SnapshotControllerApi",
     "TenantControllerApi",
+    "UsageControllerApi",
     "UserControllerApi",
     "ApiResponse",
     "ApiClient",
@@ -30,6 +32,7 @@ __all__ = [
     "AuditStatsGroup",
     "AuditStatsResult",
     "BindingDecl",
+    "CategoryDataVolume",
     "CategoryDetail",
     "CategoryInfo",
     "ChangeOwnPasswordRequest",
@@ -53,6 +56,7 @@ __all__ = [
     "HealthProbe",
     "InstanceDescriptor",
     "JsonNode",
+    "LatestHour",
     "LoginRequest",
     "LoginResult",
     "LogsProbe",
@@ -88,6 +92,10 @@ __all__ = [
     "Slot",
     "SlotCredentials",
     "SlotSpec",
+    "SlotStatsHourly",
+    "SlotStatsHourlyPage",
+    "SlotStatsSample",
+    "SlotStatsSamplePage",
     "SlotView",
     "Snapshot",
     "SnapshotCreateRequest",
@@ -96,6 +104,8 @@ __all__ = [
     "TenantResponse",
     "UpdateOwnProfileRequest",
     "UpdateTenantRequest",
+    "UsageSummaryPage",
+    "UsageSummaryView",
     "UserResponse",
 ]
 
@@ -107,8 +117,10 @@ from kailash_client.generated.api.instance_controller_api import InstanceControl
 from kailash_client.generated.api.probe_controller_api import ProbeControllerApi as ProbeControllerApi
 from kailash_client.generated.api.slot_controller_api import SlotControllerApi as SlotControllerApi
 from kailash_client.generated.api.slot_list_controller_api import SlotListControllerApi as SlotListControllerApi
+from kailash_client.generated.api.slot_stats_controller_api import SlotStatsControllerApi as SlotStatsControllerApi
 from kailash_client.generated.api.snapshot_controller_api import SnapshotControllerApi as SnapshotControllerApi
 from kailash_client.generated.api.tenant_controller_api import TenantControllerApi as TenantControllerApi
+from kailash_client.generated.api.usage_controller_api import UsageControllerApi as UsageControllerApi
 from kailash_client.generated.api.user_controller_api import UserControllerApi as UserControllerApi
 
 from kailash_client.generated.api_response import ApiResponse as ApiResponse
@@ -128,6 +140,7 @@ from kailash_client.generated.models.audit_stats_bucket import AuditStatsBucket 
 from kailash_client.generated.models.audit_stats_group import AuditStatsGroup as AuditStatsGroup
 from kailash_client.generated.models.audit_stats_result import AuditStatsResult as AuditStatsResult
 from kailash_client.generated.models.binding_decl import BindingDecl as BindingDecl
+from kailash_client.generated.models.category_data_volume import CategoryDataVolume as CategoryDataVolume
 from kailash_client.generated.models.category_detail import CategoryDetail as CategoryDetail
 from kailash_client.generated.models.category_info import CategoryInfo as CategoryInfo
 from kailash_client.generated.models.change_own_password_request import ChangeOwnPasswordRequest as ChangeOwnPasswordRequest
@@ -151,6 +164,7 @@ from kailash_client.generated.models.hatchet_slot_spec import HatchetSlotSpec as
 from kailash_client.generated.models.health_probe import HealthProbe as HealthProbe
 from kailash_client.generated.models.instance_descriptor import InstanceDescriptor as InstanceDescriptor
 from kailash_client.generated.models.json_node import JsonNode as JsonNode
+from kailash_client.generated.models.latest_hour import LatestHour as LatestHour
 from kailash_client.generated.models.login_request import LoginRequest as LoginRequest
 from kailash_client.generated.models.login_result import LoginResult as LoginResult
 from kailash_client.generated.models.logs_probe import LogsProbe as LogsProbe
@@ -186,6 +200,10 @@ from kailash_client.generated.models.seed_spec import SeedSpec as SeedSpec
 from kailash_client.generated.models.slot import Slot as Slot
 from kailash_client.generated.models.slot_credentials import SlotCredentials as SlotCredentials
 from kailash_client.generated.models.slot_spec import SlotSpec as SlotSpec
+from kailash_client.generated.models.slot_stats_hourly import SlotStatsHourly as SlotStatsHourly
+from kailash_client.generated.models.slot_stats_hourly_page import SlotStatsHourlyPage as SlotStatsHourlyPage
+from kailash_client.generated.models.slot_stats_sample import SlotStatsSample as SlotStatsSample
+from kailash_client.generated.models.slot_stats_sample_page import SlotStatsSamplePage as SlotStatsSamplePage
 from kailash_client.generated.models.slot_view import SlotView as SlotView
 from kailash_client.generated.models.snapshot import Snapshot as Snapshot
 from kailash_client.generated.models.snapshot_create_request import SnapshotCreateRequest as SnapshotCreateRequest
@@ -194,4 +212,6 @@ from kailash_client.generated.models.stats_probe import StatsProbe as StatsProbe
 from kailash_client.generated.models.tenant_response import TenantResponse as TenantResponse
 from kailash_client.generated.models.update_own_profile_request import UpdateOwnProfileRequest as UpdateOwnProfileRequest
 from kailash_client.generated.models.update_tenant_request import UpdateTenantRequest as UpdateTenantRequest
+from kailash_client.generated.models.usage_summary_page import UsageSummaryPage as UsageSummaryPage
+from kailash_client.generated.models.usage_summary_view import UsageSummaryView as UsageSummaryView
 from kailash_client.generated.models.user_response import UserResponse as UserResponse

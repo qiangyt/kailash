@@ -42,15 +42,18 @@ class AuditEventEntityTest {
   }
 
   @Test
-  void table_annotation_hasFourIndexes() {
+  void table_annotation_hasSevenIndexes() {
     Table table = AuditEventEntity.class.getAnnotation(Table.class);
-    assertThat(table.indexes()).hasSize(4);
+    assertThat(table.indexes()).hasSize(7);
     assertThat(table.indexes())
         .extracting(Index -> Index.name())
         .containsExactlyInAnyOrder(
             "idx_ka_audit_slot",
             "idx_ka_audit_caller",
             "idx_ka_audit_category_time",
-            "idx_ka_audit_occurred_at");
+            "idx_ka_audit_occurred_at",
+            "idx_ka_audit_tenant",
+            "idx_ka_audit_agent",
+            "idx_ka_audit_owner_time");
   }
 }

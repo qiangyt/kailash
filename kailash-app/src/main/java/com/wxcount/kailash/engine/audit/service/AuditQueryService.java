@@ -173,6 +173,8 @@ public class AuditQueryService {
           case "callerApp" -> entity.getCallerApp();
           case "callerRun" -> entity.getCallerRun();
           case "operator" -> entity.getOperator();
+          case "tenantId" -> entity.getTenantId();
+          case "agentId" -> entity.getAgentId();
           default ->
               throw new BadRequestException(
                   SystemErrorCode.INVALID_ARGUMENT, "Invalid groupBy: " + groupBy);
@@ -462,6 +464,11 @@ public class AuditQueryService {
         entity.getCallerApp(),
         entity.getCallerRun(),
         entity.getOperator(),
+
+        entity.getOwnerUserId(),
+        entity.getTenantId(),
+        entity.getAgentId(),
+        entity.getExecutionPool(),
         entity.getTriggerSource(),
         entity.getFailureReason(),
         entity.getDurationMs(),

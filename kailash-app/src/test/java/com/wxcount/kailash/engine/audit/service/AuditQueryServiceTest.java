@@ -216,6 +216,23 @@ class AuditQueryServiceTest {
   }
 
   @Test
+  void events_attributionColumns_mappedToView() {
+    AuditEventEntity e = minimalEvent();
+    e.setOwnerUserId("u7");
+    e.setTenantId("tenant-a");
+    e.setAgentId("agent-bob");
+    e.setExecutionPool("EMBEDDED");
+    when(repository.findBySlotIdOrderByOccurredAtAscIdAsc("slot-1")).thenReturn(List.of(e));
+
+    List<AuditEventView> history = service.slotHistory("slot-1");
+
+    assertThat(history.get(0).ownerUserId()).isEqualTo("u7");
+    assertThat(history.get(0).tenantId()).isEqualTo("tenant-a");
+    assertThat(history.get(0).agentId()).isEqualTo("agent-bob");
+    assertThat(history.get(0).executionPool()).isEqualTo("EMBEDDED");
+  }
+
+  @Test
   void slotHistory_corruptDetailJson_throwsIllegalState() {
     AuditEventEntity e = minimalEvent();
     e.setDetailJson("{broken");
@@ -263,6 +280,25 @@ class AuditQueryServiceTest {
           };
       assertThat(result.groups()).extracting(AuditStatsGroup::key).containsExactly(expected);
     }
+  }
+
+  @Test
+  void stats_tenantIdAndAgentIdDimensions_groupByColumnWithNullBucket() {
+    AuditEventEntity attributed = minimalEvent();
+    attributed.setTenantId("tenant-a");
+    attributed.setAgentId("agent-bob");
+    AuditEventEntity legacyNull = minimalEvent();
+    when(repository.findAll(any(Specification.class))).thenReturn(List.of(attributed, legacyNull));
+
+    AuditStatsResult byTenant = service.stats(new AuditStatsQuery("tenantId", null, null, null));
+    assertThat(byTenant.groups())
+        .extracting(AuditStatsGroup::key)
+        .containsExactlyInAnyOrder("tenant-a", "null");
+
+    AuditStatsResult byAgent = service.stats(new AuditStatsQuery("agentId", null, null, null));
+    assertThat(byAgent.groups())
+        .extracting(AuditStatsGroup::key)
+        .containsExactlyInAnyOrder("agent-bob", "null");
   }
 
   @Test

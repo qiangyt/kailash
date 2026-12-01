@@ -57,7 +57,12 @@ class CategoryFacadeTest {
     instanceService = mock(InstanceService.class);
     enablement = mock(CategoryEnablement.class);
     facade =
-        new CategoryFacade(categoryService, instanceService, enablement, mock(AuditService.class));
+        new CategoryFacade(
+            categoryService,
+            instanceService,
+            enablement,
+            mock(AuditService.class),
+            () -> facade);
   }
 
   @org.junit.jupiter.api.AfterEach

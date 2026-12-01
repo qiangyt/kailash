@@ -6,6 +6,8 @@ from kailash_client.generated.api.instance_controller_api import InstanceControl
 from kailash_client.generated.api.probe_controller_api import ProbeControllerApi
 from kailash_client.generated.api.slot_controller_api import SlotControllerApi
 from kailash_client.generated.api.slot_list_controller_api import SlotListControllerApi
+from kailash_client.generated.api.slot_stats_controller_api import SlotStatsControllerApi
 from kailash_client.generated.api.snapshot_controller_api import SnapshotControllerApi
 from kailash_client.generated.api.tenant_controller_api import TenantControllerApi
+from kailash_client.generated.api.usage_controller_api import UsageControllerApi
 from kailash_client.generated.api.user_controller_api import UserControllerApi

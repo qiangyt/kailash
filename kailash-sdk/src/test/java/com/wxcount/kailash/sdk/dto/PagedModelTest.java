@@ -42,7 +42,15 @@ class PagedModelTest {
   void pagedModelSnapshot_components() {
     PageMetadata page = new PageMetadata(5, 1, 12L, 3L);
     Snapshot snap =
-        new Snapshot("snap1", "s1", java.time.Instant.parse("2026-09-01T00:00:00Z"), true);
+        new Snapshot(
+            "snap1",
+            "s1",
+            java.time.Instant.parse("2026-09-01T00:00:00Z"),
+            true,
+            null,
+            null,
+            null,
+            null);
     PagedModelSnapshot paged = new PagedModelSnapshot(List.of(snap), page);
     assertEquals(1, paged.content().size());
     assertEquals("snap1", paged.content().get(0).snapshotId());

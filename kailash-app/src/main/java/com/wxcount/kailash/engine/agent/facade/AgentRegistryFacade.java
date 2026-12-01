@@ -16,9 +16,9 @@ import com.wxcount.kailash.engine.auth.repository.UserEntity;
 import com.wxcount.kailash.engine.auth.service.Authz;
 import com.wxcount.kailash.engine.auth.service.UserManagementService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
+import com.wxcount.kailash.engine.placement.service.AgentPlacementMeta;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.InstanceEntity;
-import com.wxcount.kailash.engine.tenant.service.TenantRegistryService;
 import com.wxcount.kailash.sdk.audit.AuditEventType;
 import com.wxcount.kailash.sdk.audit.TriggerSource;
 import com.wxcount.kailash.sdk.auth.AuthContext;
@@ -100,8 +100,8 @@ public class AgentRegistryFacade {
 
   public void registerEmbedded(AgentMessages.RegisterRequest request) {
     PlacementDeclaration placement = resolvePlacementDeclaration(request.instances());
-    AccountOwnership ownership =
-        new AccountOwnership(AgentEntity.POOL_TENANT, TenantRegistryService.DEFAULT_TENANT_ID);
+
+    AccountOwnership ownership = new AccountOwnership(AgentPlacementMeta.POOL_PROVIDER, null);
     requireSiteMatrix(ownership, placement.site());
     for (AgentMessages.RegisterRequest.AgentInstanceSpec spec : request.instances()) {
       instanceService.validateAgentInstance(

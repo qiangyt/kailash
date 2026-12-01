@@ -8,6 +8,7 @@ import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.BusinessException;
 import com.wxcount.common.exception.ConflictException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
+import com.wxcount.kailash.engine.agent.repository.AgentRepository;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
@@ -80,6 +81,7 @@ class SlotServiceIdempotencyTest {
             new MockEnvironment(),
             mock(AuditService.class),
             mock(AgentOperationService.class),
+            mock(AgentRepository.class),
             fixedProvider(mock(RelayLifecycle.class)),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),

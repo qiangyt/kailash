@@ -11,6 +11,7 @@ import com.wxcount.kailash.engine.slot.repository.SlotEntity;
 import com.wxcount.kailash.engine.slot.repository.SnapshotEntity;
 import com.wxcount.kailash.engine.slot.service.SlotService;
 import com.wxcount.kailash.sdk.api.SnapshotApi;
+import com.wxcount.kailash.sdk.audit.TriggerSource;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.util.Objects;
@@ -118,6 +119,6 @@ public class SnapshotFacade implements SnapshotApi {
   public void deleteInTransaction(String snapshotId) {
     SnapshotEntity snap = slotService.findSnapshotOrThrow(snapshotId);
     Authz.checkSnapshotOwner(snap, AuthContext.get());
-    slotService.deleteSnapshot(snap);
+    slotService.deleteSnapshot(snap, false, TriggerSource.API);
   }
 }

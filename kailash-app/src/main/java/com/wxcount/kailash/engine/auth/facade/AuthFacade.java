@@ -40,12 +40,10 @@ public class AuthFacade implements AuthApi {
   }
 
   @Override
-  @Transactional
   public LoginResult login(String username, String password) {
     return loginWithIp(username, password, "unknown");
   }
 
-  @Transactional
   public LoginResult loginWithIp(String username, String password, String clientIp) {
     if ("external".equals(properties.getMode())) {
       log.debug("[auth-facade] external mode rejected login: username={}", username);

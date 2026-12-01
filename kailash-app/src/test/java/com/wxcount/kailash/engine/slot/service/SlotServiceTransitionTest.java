@@ -14,6 +14,7 @@ import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
+import com.wxcount.kailash.engine.agent.repository.AgentRepository;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.audit.service.AuditQueryService;
@@ -137,6 +138,7 @@ class SlotServiceTransitionTest {
         new MockEnvironment(),
         auditService,
         mock(AgentOperationService.class),
+        mock(AgentRepository.class),
         absentRelayProvider(),
         mock(SnapshotQuotaGuard.class),
         StubPlacementInputs.affinityService(),
@@ -238,6 +240,7 @@ class SlotServiceTransitionTest {
             new MockEnvironment(),
             auditService,
             mock(AgentOperationService.class),
+            mock(AgentRepository.class),
             absentRelayProvider(),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
@@ -543,6 +546,19 @@ class SlotServiceTransitionTest {
   }
 
   @Test
+  @DisplayName("claimSnapshotting: stamps tenantId from the slot row onto the PENDING row")
+  void claimSnapshotting_stampsTenantIdFromSlot() {
+    SlotEntity slot = seedSlot("snap-14b", SlotStatus.ALLOCATED, null);
+    slot.setTenantId("tenant-a");
+
+    SnapshotEntity snap = service.claimSnapshotting(slot, true);
+
+    assertThat(snap.getTenantId())
+        .as("the PENDING row freezes the slot's tenantId at claim time")
+        .isEqualTo("tenant-a");
+  }
+
+  @Test
   @DisplayName("claimRestoring: flips RESTORING with prevStatus recorded")
   void claimRestoring_flipsRestoring() {
     SlotEntity slot = seedSlot("snap-15", SlotStatus.PROVISIONED, null);
@@ -635,7 +651,7 @@ class SlotServiceTransitionTest {
     snap.setSnapshotId("snap-del-1");
     snap.setSnapshotRef("del-ref-1");
 
-    service.deleteSnapshot(snap);
+    service.deleteSnapshot(snap, false, TriggerSource.API);
 
     assertThat(snapshotStore.findById("snap-del-1")).as("the snapshot row is deleted").isEmpty();
     verifyNoInteractions(snapshotPayloadStore);
@@ -945,6 +961,7 @@ class SlotServiceTransitionTest {
             env,
             auditService,
             mock(AgentOperationService.class),
+            mock(AgentRepository.class),
             absentRelayProvider(),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),

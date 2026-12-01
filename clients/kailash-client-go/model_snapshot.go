@@ -8,10 +8,14 @@ import (
 var _ MappedNullable = &Snapshot{}
 
 type Snapshot struct {
+	AgentId             *string    `json:"agentId,omitempty"`
 	AutoDeleteOnRelease *bool      `json:"autoDeleteOnRelease,omitempty"`
+	Category            *string    `json:"category,omitempty"`
 	CreatedAt           *time.Time `json:"createdAt,omitempty"`
+	SizeBytes           *int64     `json:"sizeBytes,omitempty"`
 	SlotId              *string    `json:"slotId,omitempty"`
 	SnapshotId          *string    `json:"snapshotId,omitempty"`
+	TenantId            *string    `json:"tenantId,omitempty"`
 }
 
 func NewSnapshot() *Snapshot {
@@ -22,6 +26,33 @@ func NewSnapshot() *Snapshot {
 func NewSnapshotWithDefaults() *Snapshot {
 	this := Snapshot{}
 	return &this
+}
+
+func (o *Snapshot) GetAgentId() string {
+	if o == nil || IsNil(o.AgentId) {
+		var ret string
+		return ret
+	}
+	return *o.AgentId
+}
+
+func (o *Snapshot) GetAgentIdOk() (*string, bool) {
+	if o == nil || IsNil(o.AgentId) {
+		return nil, false
+	}
+	return o.AgentId, true
+}
+
+func (o *Snapshot) HasAgentId() bool {
+	if o != nil && !IsNil(o.AgentId) {
+		return true
+	}
+
+	return false
+}
+
+func (o *Snapshot) SetAgentId(v string) {
+	o.AgentId = &v
 }
 
 func (o *Snapshot) GetAutoDeleteOnRelease() bool {
@@ -51,6 +82,33 @@ func (o *Snapshot) SetAutoDeleteOnRelease(v bool) {
 	o.AutoDeleteOnRelease = &v
 }
 
+func (o *Snapshot) GetCategory() string {
+	if o == nil || IsNil(o.Category) {
+		var ret string
+		return ret
+	}
+	return *o.Category
+}
+
+func (o *Snapshot) GetCategoryOk() (*string, bool) {
+	if o == nil || IsNil(o.Category) {
+		return nil, false
+	}
+	return o.Category, true
+}
+
+func (o *Snapshot) HasCategory() bool {
+	if o != nil && !IsNil(o.Category) {
+		return true
+	}
+
+	return false
+}
+
+func (o *Snapshot) SetCategory(v string) {
+	o.Category = &v
+}
+
 func (o *Snapshot) GetCreatedAt() time.Time {
 	if o == nil || IsNil(o.CreatedAt) {
 		var ret time.Time
@@ -76,6 +134,33 @@ func (o *Snapshot) HasCreatedAt() bool {
 
 func (o *Snapshot) SetCreatedAt(v time.Time) {
 	o.CreatedAt = &v
+}
+
+func (o *Snapshot) GetSizeBytes() int64 {
+	if o == nil || IsNil(o.SizeBytes) {
+		var ret int64
+		return ret
+	}
+	return *o.SizeBytes
+}
+
+func (o *Snapshot) GetSizeBytesOk() (*int64, bool) {
+	if o == nil || IsNil(o.SizeBytes) {
+		return nil, false
+	}
+	return o.SizeBytes, true
+}
+
+func (o *Snapshot) HasSizeBytes() bool {
+	if o != nil && !IsNil(o.SizeBytes) {
+		return true
+	}
+
+	return false
+}
+
+func (o *Snapshot) SetSizeBytes(v int64) {
+	o.SizeBytes = &v
 }
 
 func (o *Snapshot) GetSlotId() string {
@@ -132,6 +217,33 @@ func (o *Snapshot) SetSnapshotId(v string) {
 	o.SnapshotId = &v
 }
 
+func (o *Snapshot) GetTenantId() string {
+	if o == nil || IsNil(o.TenantId) {
+		var ret string
+		return ret
+	}
+	return *o.TenantId
+}
+
+func (o *Snapshot) GetTenantIdOk() (*string, bool) {
+	if o == nil || IsNil(o.TenantId) {
+		return nil, false
+	}
+	return o.TenantId, true
+}
+
+func (o *Snapshot) HasTenantId() bool {
+	if o != nil && !IsNil(o.TenantId) {
+		return true
+	}
+
+	return false
+}
+
+func (o *Snapshot) SetTenantId(v string) {
+	o.TenantId = &v
+}
+
 func (o Snapshot) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -142,17 +254,29 @@ func (o Snapshot) MarshalJSON() ([]byte, error) {
 
 func (o Snapshot) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
+	if !IsNil(o.AgentId) {
+		toSerialize["agentId"] = o.AgentId
+	}
 	if !IsNil(o.AutoDeleteOnRelease) {
 		toSerialize["autoDeleteOnRelease"] = o.AutoDeleteOnRelease
 	}
+	if !IsNil(o.Category) {
+		toSerialize["category"] = o.Category
+	}
 	if !IsNil(o.CreatedAt) {
 		toSerialize["createdAt"] = o.CreatedAt
+	}
+	if !IsNil(o.SizeBytes) {
+		toSerialize["sizeBytes"] = o.SizeBytes
 	}
 	if !IsNil(o.SlotId) {
 		toSerialize["slotId"] = o.SlotId
 	}
 	if !IsNil(o.SnapshotId) {
 		toSerialize["snapshotId"] = o.SnapshotId
+	}
+	if !IsNil(o.TenantId) {
+		toSerialize["tenantId"] = o.TenantId
 	}
 	return toSerialize, nil
 }

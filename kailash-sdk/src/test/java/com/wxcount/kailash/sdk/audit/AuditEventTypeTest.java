@@ -11,8 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class AuditEventTypeTest {
 
   @Test
-  void values_countIs27() {
-    assertEquals(27, AuditEventType.values().length);
+  void values_countIs28() {
+    assertEquals(28, AuditEventType.values().length);
   }
 
   @Test
@@ -29,6 +29,8 @@ class AuditEventTypeTest {
     assertEquals(AuditEventType.RELEASE, AuditEventType.valueOf("RELEASE"));
     assertEquals(AuditEventType.SNAPSHOT_CREATE, AuditEventType.valueOf("SNAPSHOT_CREATE"));
     assertEquals(AuditEventType.SNAPSHOT_RESTORE, AuditEventType.valueOf("SNAPSHOT_RESTORE"));
+
+    assertEquals(AuditEventType.SNAPSHOT_DELETE, AuditEventType.valueOf("SNAPSHOT_DELETE"));
     assertEquals(AuditEventType.CATEGORY_ENABLE, AuditEventType.valueOf("CATEGORY_ENABLE"));
     assertEquals(AuditEventType.CATEGORY_DISABLE, AuditEventType.valueOf("CATEGORY_DISABLE"));
     assertEquals(AuditEventType.AUDIT_PURGE, AuditEventType.valueOf("AUDIT_PURGE"));

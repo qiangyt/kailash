@@ -436,6 +436,37 @@ class SlotQueryServiceTest {
   }
 
   @Test
+  @DisplayName(
+      "pageSnapshots: sizeBytes/category/agentId/tenantId map from the snapshot row onto the DTO")
+  void pageSnapshots_mapsSizeCategoryAgentAndTenantFields() {
+    SnapshotEntity snap = new SnapshotEntity();
+    snap.setSnapshotId("snap-attr");
+    snap.setSlotId("s-attr");
+    snap.setOwner(USER.userId());
+    snap.setCreatedAt(Instant.parse("2026-11-23T00:00:00Z"));
+    snap.setAutoDeleteOnRelease(true);
+    snap.setSizeBytes(42L);
+    snap.setCategory("redis");
+    snap.setAgentId("agent-bob");
+    snap.setTenantId("tenant-a");
+    when(snapshotRepository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(snap)));
+
+    Page<Snapshot> page =
+        service.pageSnapshots(new SnapshotListQuery(null, null, 0, 20, "createdAt", true), ROOT);
+
+    Snapshot dto = page.getContent().get(0);
+    assertThat(dto.snapshotId()).isEqualTo("snap-attr");
+    assertThat(dto.slotId()).isEqualTo("s-attr");
+    assertThat(dto.createdAt()).isEqualTo(Instant.parse("2026-11-23T00:00:00Z"));
+    assertThat(dto.autoDeleteOnRelease()).isTrue();
+    assertThat(dto.sizeBytes()).as("payload byte size frozen on the row").isEqualTo(42L);
+    assertThat(dto.category()).isEqualTo("redis");
+    assertThat(dto.agentId()).isEqualTo("agent-bob");
+    assertThat(dto.tenantId()).isEqualTo("tenant-a");
+  }
+
+  @Test
   @DisplayName("pageSnapshots: sort field outside whitelist -> 400")
   void pageSnapshots_sortFieldOutsideWhitelist_throws() {
     assertThatThrownBy(

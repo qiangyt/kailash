@@ -42,6 +42,8 @@ components:
       type: "object"
     AuditEventView:
       properties:
+        agentId:
+          type: "string"
         callerApp:
           type: "string"
         callerRun:
@@ -55,6 +57,8 @@ components:
           type: "integer"
         eventType:
           type: "string"
+        executionPool:
+          type: "string"
         failureReason:
           type: "string"
         id:
@@ -67,6 +71,8 @@ components:
           type: "string"
         outcome:
           type: "string"
+        ownerUserId:
+          type: "string"
         resourceName:
           type: "string"
         slotId:
@@ -75,6 +81,8 @@ components:
           format: "int64"
           type: "integer"
         snapshotId:
+          type: "string"
+        tenantId:
           type: "string"
         triggerSource:
           type: "string"
@@ -168,6 +176,14 @@ components:
       required:
         - "destination"
         - "source"
+    CategoryDataVolume:
+      properties:
+        category:
+          type: "string"
+        docCountLastSum:
+          format: "int64"
+          type: "integer"
+      type: "object"
     CategoryDetail:
       properties:
         category:
@@ -711,6 +727,16 @@ components:
           type: "boolean"
         valueNode:
           type: "boolean"
+      type: "object"
+    LatestHour:
+      properties:
+        categories:
+          items:
+            "$ref": "#/components/schemas/CategoryDataVolume"
+          type: "array"
+        hourBucket:
+          format: "date-time"
+          type: "string"
       type: "object"
     LoginRequest:
       properties:
@@ -1427,6 +1453,87 @@ components:
         - "$ref": "#/components/schemas/RedisSlotSpec"
         - "$ref": "#/components/schemas/RedisNsSlotSpec"
         - "$ref": "#/components/schemas/RedisPinnedSlotSpec"
+    SlotStatsHourly:
+      properties:
+        agentId:
+          type: "string"
+        category:
+          type: "string"
+        docCountLastSum:
+          format: "int64"
+          type: "integer"
+        docCountMax:
+          format: "int64"
+          type: "integer"
+        hourBucket:
+          format: "date-time"
+          type: "string"
+        owner:
+          type: "string"
+        sampleCount:
+          format: "int64"
+          type: "integer"
+        slotCount:
+          format: "int64"
+          type: "integer"
+        tenantId:
+          type: "string"
+      type: "object"
+    SlotStatsHourlyPage:
+      properties:
+        items:
+          items:
+            "$ref": "#/components/schemas/SlotStatsHourly"
+          type: "array"
+        page:
+          format: "int32"
+          type: "integer"
+        size:
+          format: "int32"
+          type: "integer"
+        total:
+          format: "int64"
+          type: "integer"
+      type: "object"
+    SlotStatsSample:
+      properties:
+        agentId:
+          type: "string"
+        category:
+          type: "string"
+        docCount:
+          format: "int64"
+          type: "integer"
+        extra:
+          "$ref": "#/components/schemas/JsonNode"
+        owner:
+          type: "string"
+        sampledAt:
+          format: "date-time"
+          type: "string"
+        sizeBytes:
+          type: "string"
+        slotId:
+          type: "string"
+        tenantId:
+          type: "string"
+      type: "object"
+    SlotStatsSamplePage:
+      properties:
+        items:
+          items:
+            "$ref": "#/components/schemas/SlotStatsSample"
+          type: "array"
+        page:
+          format: "int32"
+          type: "integer"
+        size:
+          format: "int32"
+          type: "integer"
+        total:
+          format: "int64"
+          type: "integer"
+      type: "object"
     SlotView:
       properties:
         callerApp:
@@ -1477,14 +1584,23 @@ components:
       type: "object"
     Snapshot:
       properties:
+        agentId:
+          type: "string"
         autoDeleteOnRelease:
           type: "boolean"
+        category:
+          type: "string"
         createdAt:
           format: "date-time"
           type: "string"
+        sizeBytes:
+          format: "int64"
+          type: "integer"
         slotId:
           type: "string"
         snapshotId:
+          type: "string"
+        tenantId:
           type: "string"
       type: "object"
     SnapshotCreateRequest:
@@ -1557,6 +1673,55 @@ components:
       required:
         - "providerFallback"
       type: "object"
+    UsageSummaryPage:
+      properties:
+        items:
+          items:
+            "$ref": "#/components/schemas/UsageSummaryView"
+          type: "array"
+        page:
+          format: "int32"
+          type: "integer"
+        size:
+          format: "int32"
+          type: "integer"
+        total:
+          format: "int64"
+          type: "integer"
+      type: "object"
+    UsageSummaryView:
+      properties:
+        acquireCount:
+          format: "int64"
+          type: "integer"
+        acquireFailureCount:
+          format: "int64"
+          type: "integer"
+        avgLifetimeMs:
+          format: "int64"
+          type: "integer"
+        latestHour:
+          "$ref": "#/components/schemas/LatestHour"
+        maxLifetimeMs:
+          format: "int64"
+          type: "integer"
+        ownerUserId:
+          type: "string"
+        releaseCount:
+          format: "int64"
+          type: "integer"
+        snapshotBytesTotal:
+          format: "int64"
+          type: "integer"
+        snapshotCount:
+          format: "int64"
+          type: "integer"
+        totalLifetimeMs:
+          format: "int64"
+          type: "integer"
+        username:
+          type: "string"
+      type: "object"
     UserResponse:
       properties:
         agentPool:
@@ -1585,7 +1750,7 @@ info:
     name: "Business Source License 1.1"
     url: "https://spdx.org/licenses/BUSL-1.1.html"
   title: "Kailash API"
-  version: "0.9.9"
+  version: "0.9.10"
 openapi: "3.1.0"
 paths:
   "/api/audit/events":
@@ -1933,6 +2098,129 @@ paths:
       x-kailash-body-allowed: false
       x-kailash-http-verb: "get"
       x-kailash-sdk-interface: "com.wxcount.kailash.sdk.api.InstancesApi"
+  "/api/slot-stats/hourly":
+    get:
+      operationId: "listHourly"
+      parameters:
+        - in: "query"
+          name: "category"
+          required: false
+          schema:
+            items:
+              type: "string"
+            type: "array"
+        - in: "query"
+          name: "from"
+          required: false
+          schema:
+            format: "date-time"
+            type: "string"
+        - in: "query"
+          name: "to"
+          required: false
+          schema:
+            format: "date-time"
+            type: "string"
+        - in: "query"
+          name: "page"
+          required: false
+          schema:
+            default: 0
+            format: "int32"
+            type: "integer"
+        - in: "query"
+          name: "size"
+          required: false
+          schema:
+            default: 20
+            format: "int32"
+            type: "integer"
+        - in: "query"
+          name: "sort"
+          required: false
+          schema:
+            type: "string"
+        - in: "query"
+          name: "owner"
+          required: false
+          schema:
+            type: "string"
+      responses:
+        200:
+          content:
+            "*/*":
+              schema:
+                "$ref": "#/components/schemas/SlotStatsHourlyPage"
+          description: "OK"
+      tags:
+        - "slot-stats-controller"
+      x-kailash-body-allowed: false
+      x-kailash-http-verb: "get"
+      x-kailash-sdk-interface: "com.wxcount.kailash.sdk.api.SlotStatsApi"
+  "/api/slot-stats/samples":
+    get:
+      operationId: "listSamples"
+      parameters:
+        - in: "query"
+          name: "slotId"
+          required: false
+          schema:
+            type: "string"
+        - in: "query"
+          name: "category"
+          required: false
+          schema:
+            items:
+              type: "string"
+            type: "array"
+        - in: "query"
+          name: "from"
+          required: false
+          schema:
+            format: "date-time"
+            type: "string"
+        - in: "query"
+          name: "to"
+          required: false
+          schema:
+            format: "date-time"
+            type: "string"
+        - in: "query"
+          name: "page"
+          required: false
+          schema:
+            default: 0
+            format: "int32"
+            type: "integer"
+        - in: "query"
+          name: "size"
+          required: false
+          schema:
+            default: 20
+            format: "int32"
+            type: "integer"
+        - in: "query"
+          name: "sort"
+          required: false
+          schema:
+            type: "string"
+        - in: "query"
+          name: "owner"
+          required: false
+          schema:
+            type: "string"
+      responses:
+        200:
+          content:
+            "*/*":
+              schema:
+                "$ref": "#/components/schemas/SlotStatsSamplePage"
+          description: "OK"
+      tags:
+        - "slot-stats-controller"
+      x-kailash-body-allowed: false
+      x-kailash-http-verb: "get"
+      x-kailash-sdk-interface: "com.wxcount.kailash.sdk.api.SlotStatsApi"
   "/api/slots":
     get:
       operationId: "listSlots"
@@ -2379,6 +2667,53 @@ paths:
         - "tenant-controller"
       x-kailash-body-allowed: true
       x-kailash-http-verb: "put"
+  "/api/usage/summary":
+    get:
+      operationId: "usageSummary"
+      parameters:
+        - in: "query"
+          name: "from"
+          required: false
+          schema:
+            format: "date-time"
+            type: "string"
+        - in: "query"
+          name: "to"
+          required: false
+          schema:
+            format: "date-time"
+            type: "string"
+        - in: "query"
+          name: "page"
+          required: false
+          schema:
+            default: 0
+            format: "int32"
+            type: "integer"
+        - in: "query"
+          name: "size"
+          required: false
+          schema:
+            default: 20
+            format: "int32"
+            type: "integer"
+        - in: "query"
+          name: "owner"
+          required: false
+          schema:
+            type: "string"
+      responses:
+        200:
+          content:
+            "*/*":
+              schema:
+                "$ref": "#/components/schemas/UsageSummaryPage"
+          description: "OK"
+      tags:
+        - "usage-controller"
+      x-kailash-body-allowed: false
+      x-kailash-http-verb: "get"
+      x-kailash-sdk-interface: "com.wxcount.kailash.sdk.api.UsageApi"
   "/api/users":
     get:
       operationId: "listUsers"

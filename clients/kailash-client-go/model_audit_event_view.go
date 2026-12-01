@@ -8,21 +8,25 @@ import (
 var _ MappedNullable = &AuditEventView{}
 
 type AuditEventView struct {
+	AgentId        *string    `json:"agentId,omitempty"`
 	CallerApp      *string    `json:"callerApp,omitempty"`
 	CallerRun      *string    `json:"callerRun,omitempty"`
 	Category       *string    `json:"category,omitempty"`
 	Detail         *JsonNode  `json:"detail,omitempty"`
 	DurationMs     *int64     `json:"durationMs,omitempty"`
 	EventType      *string    `json:"eventType,omitempty"`
+	ExecutionPool  *string    `json:"executionPool,omitempty"`
 	FailureReason  *string    `json:"failureReason,omitempty"`
 	Id             *int64     `json:"id,omitempty"`
 	OccurredAt     *time.Time `json:"occurredAt,omitempty"`
 	Operator       *string    `json:"operator,omitempty"`
 	Outcome        *string    `json:"outcome,omitempty"`
+	OwnerUserId    *string    `json:"ownerUserId,omitempty"`
 	ResourceName   *string    `json:"resourceName,omitempty"`
 	SlotId         *string    `json:"slotId,omitempty"`
 	SlotLifetimeMs *int64     `json:"slotLifetimeMs,omitempty"`
 	SnapshotId     *string    `json:"snapshotId,omitempty"`
+	TenantId       *string    `json:"tenantId,omitempty"`
 	TriggerSource  *string    `json:"triggerSource,omitempty"`
 }
 
@@ -34,6 +38,33 @@ func NewAuditEventView() *AuditEventView {
 func NewAuditEventViewWithDefaults() *AuditEventView {
 	this := AuditEventView{}
 	return &this
+}
+
+func (o *AuditEventView) GetAgentId() string {
+	if o == nil || IsNil(o.AgentId) {
+		var ret string
+		return ret
+	}
+	return *o.AgentId
+}
+
+func (o *AuditEventView) GetAgentIdOk() (*string, bool) {
+	if o == nil || IsNil(o.AgentId) {
+		return nil, false
+	}
+	return o.AgentId, true
+}
+
+func (o *AuditEventView) HasAgentId() bool {
+	if o != nil && !IsNil(o.AgentId) {
+		return true
+	}
+
+	return false
+}
+
+func (o *AuditEventView) SetAgentId(v string) {
+	o.AgentId = &v
 }
 
 func (o *AuditEventView) GetCallerApp() string {
@@ -198,6 +229,33 @@ func (o *AuditEventView) SetEventType(v string) {
 	o.EventType = &v
 }
 
+func (o *AuditEventView) GetExecutionPool() string {
+	if o == nil || IsNil(o.ExecutionPool) {
+		var ret string
+		return ret
+	}
+	return *o.ExecutionPool
+}
+
+func (o *AuditEventView) GetExecutionPoolOk() (*string, bool) {
+	if o == nil || IsNil(o.ExecutionPool) {
+		return nil, false
+	}
+	return o.ExecutionPool, true
+}
+
+func (o *AuditEventView) HasExecutionPool() bool {
+	if o != nil && !IsNil(o.ExecutionPool) {
+		return true
+	}
+
+	return false
+}
+
+func (o *AuditEventView) SetExecutionPool(v string) {
+	o.ExecutionPool = &v
+}
+
 func (o *AuditEventView) GetFailureReason() string {
 	if o == nil || IsNil(o.FailureReason) {
 		var ret string
@@ -333,6 +391,33 @@ func (o *AuditEventView) SetOutcome(v string) {
 	o.Outcome = &v
 }
 
+func (o *AuditEventView) GetOwnerUserId() string {
+	if o == nil || IsNil(o.OwnerUserId) {
+		var ret string
+		return ret
+	}
+	return *o.OwnerUserId
+}
+
+func (o *AuditEventView) GetOwnerUserIdOk() (*string, bool) {
+	if o == nil || IsNil(o.OwnerUserId) {
+		return nil, false
+	}
+	return o.OwnerUserId, true
+}
+
+func (o *AuditEventView) HasOwnerUserId() bool {
+	if o != nil && !IsNil(o.OwnerUserId) {
+		return true
+	}
+
+	return false
+}
+
+func (o *AuditEventView) SetOwnerUserId(v string) {
+	o.OwnerUserId = &v
+}
+
 func (o *AuditEventView) GetResourceName() string {
 	if o == nil || IsNil(o.ResourceName) {
 		var ret string
@@ -441,6 +526,33 @@ func (o *AuditEventView) SetSnapshotId(v string) {
 	o.SnapshotId = &v
 }
 
+func (o *AuditEventView) GetTenantId() string {
+	if o == nil || IsNil(o.TenantId) {
+		var ret string
+		return ret
+	}
+	return *o.TenantId
+}
+
+func (o *AuditEventView) GetTenantIdOk() (*string, bool) {
+	if o == nil || IsNil(o.TenantId) {
+		return nil, false
+	}
+	return o.TenantId, true
+}
+
+func (o *AuditEventView) HasTenantId() bool {
+	if o != nil && !IsNil(o.TenantId) {
+		return true
+	}
+
+	return false
+}
+
+func (o *AuditEventView) SetTenantId(v string) {
+	o.TenantId = &v
+}
+
 func (o *AuditEventView) GetTriggerSource() string {
 	if o == nil || IsNil(o.TriggerSource) {
 		var ret string
@@ -478,6 +590,9 @@ func (o AuditEventView) MarshalJSON() ([]byte, error) {
 
 func (o AuditEventView) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
+	if !IsNil(o.AgentId) {
+		toSerialize["agentId"] = o.AgentId
+	}
 	if !IsNil(o.CallerApp) {
 		toSerialize["callerApp"] = o.CallerApp
 	}
@@ -496,6 +611,9 @@ func (o AuditEventView) ToMap() (map[string]interface{}, error) {
 	if !IsNil(o.EventType) {
 		toSerialize["eventType"] = o.EventType
 	}
+	if !IsNil(o.ExecutionPool) {
+		toSerialize["executionPool"] = o.ExecutionPool
+	}
 	if !IsNil(o.FailureReason) {
 		toSerialize["failureReason"] = o.FailureReason
 	}
@@ -511,6 +629,9 @@ func (o AuditEventView) ToMap() (map[string]interface{}, error) {
 	if !IsNil(o.Outcome) {
 		toSerialize["outcome"] = o.Outcome
 	}
+	if !IsNil(o.OwnerUserId) {
+		toSerialize["ownerUserId"] = o.OwnerUserId
+	}
 	if !IsNil(o.ResourceName) {
 		toSerialize["resourceName"] = o.ResourceName
 	}
@@ -522,6 +643,9 @@ func (o AuditEventView) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.SnapshotId) {
 		toSerialize["snapshotId"] = o.SnapshotId
+	}
+	if !IsNil(o.TenantId) {
+		toSerialize["tenantId"] = o.TenantId
 	}
 	if !IsNil(o.TriggerSource) {
 		toSerialize["triggerSource"] = o.TriggerSource

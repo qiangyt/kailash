@@ -146,7 +146,9 @@ class SlotControllerWebTest {
 
   @Test
   void snapshot_returnsSnapshot() throws Exception {
-    Snapshot snap = new Snapshot("snap-1", "s1", Instant.parse("2026-08-05T00:00:00Z"), true);
+    Snapshot snap =
+        new Snapshot(
+            "snap-1", "s1", Instant.parse("2026-08-05T00:00:00Z"), true, 42L, "redis", null, null);
     when(facade.snapshot(eq("s1"), any())).thenReturn(snap);
 
     mvc.perform(post("/api/slots/{slotId}/snapshot", "s1"))

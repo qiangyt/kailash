@@ -108,6 +108,22 @@ Read-only probes, implemented by the driver against the live resource.
 | `GET` | `/api/slots/{slotId}/stats` | owner or ROOT | Resource-specific data statistics. |
 | `GET` | `/api/slots/{slotId}/history` | owner or ROOT | The slot's audit trail: every recorded event, `occurredAt` ascending, not paginated. |
 
+## Slot usage data
+
+A background sampler records per-slot data-volume samples (5-minute cadence by
+default, 30-day retention) and rolls them up into hourly aggregate rows; the
+summary endpoint folds audit events, snapshot stock and the newest rollup row
+into one row per user. Sampling/rollup rows and summary rows are attributed to
+the slot's owner (`owner` = the userId who held the slot), so history stays
+queryable after the slot is released. USER accounts are always narrowed to
+their own rows; ROOT sees all and may filter precisely with `owner`.
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| `GET` | `/api/slot-stats/samples` | any user | Paged raw sampling rows (5-minute cadence, 30-day default retention), scoped to your own slots (ROOT sees all). Filters: `slotId` (exact), `category` (comma-separated, OR within a group), `from`/`to` (ISO-8601 on `sampledAt`, inclusive; `from > to` is a 400), `page` (0-based), `size` (default 20, max 100 — out of range is a 400), `sort` (default `sampledAt,desc`, whitelisted fields), `owner` (ROOT only). Sentinel values mean probe failure, not data: `docCount = -1` and `sizeBytes = "unknown"` — display them as unknown, never as 0/empty. |
+| `GET` | `/api/slot-stats/hourly` | any user | Paged hourly rollup rows (aggregated by hour × owner × tenant × agent × category — no `slotId` dimension), scoped to your own slots (ROOT sees all). Filters: `category` (comma-separated), `from`/`to` (ISO-8601 on `hourBucket`, inclusive; `from > to` is a 400), `page`/`size` as above, `sort` (default `hourBucket,desc`), `owner` (ROOT only). `docCountLastSum`/`docCountMax` are `null` when the group has no valid sample (all probes failed) — that is unknown, not zero. |
+| `GET` | `/api/usage/summary` | any user | Per-user usage summary (six slot metrics + snapshot count/bytes + the newest hourly data volume). USER gets exactly one row (self); ROOT gets a paged row per user with an `owner` (userId) filter. `from`/`to` only window the six metrics (audit-based); snapshot count/bytes are the current stock and `latestHour` is the newest rollup row — neither is window-limited. `page` (0-based), `size` (default 20, max 100). |
+
 ## Snapshots
 
 Snapshots are independent, long-lived resources: releasing a slot never deletes
@@ -242,7 +258,7 @@ owner may also read. What gets recorded and retention rules are in
 | --- | --- | --- | --- |
 | `GET` | `/api/audit/events` | ROOT | Paged audit-event query. Filters: `slotId`, `callerApp`, `callerRun`, `category`, `operator`, `eventType`, `outcome` (`SUCCESS`/`FAILURE`), `triggerSource`, `from`/`to` (ISO-8601, `from > to` is a 400), `page`, `size` (default 50, max 200), `sort` (default `occurredAt,desc`). |
 | `GET` | `/api/audit/events/export` | ROOT | Same filters as above, no paging: a streamed `application/x-ndjson` export, one event per line, `occurredAt` ascending. |
-| `GET` | `/api/audit/stats` | ROOT | Usage statistics; `groupBy` is required (`category`, `callerApp`, `callerRun` or `operator`), `from`/`to` and `granularity` (`HOUR`/`DAY`) optional. |
+| `GET` | `/api/audit/stats` | ROOT | Usage statistics; `groupBy` is required (`category`, `callerApp`, `callerRun`, `operator`, `tenantId` or `agentId`), `from`/`to` and `granularity` (`HOUR`/`DAY`) optional. |
 | `DELETE` | `/api/audit/events?before=` | ROOT | Purge events older than the required ISO-8601 `before` timestamp; returns the deleted count. The purge itself is audited. |
 
 ## Everything else

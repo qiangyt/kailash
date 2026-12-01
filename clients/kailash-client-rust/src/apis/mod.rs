@@ -117,8 +117,10 @@ pub mod instance_controller_api;
 pub mod probe_controller_api;
 pub mod slot_controller_api;
 pub mod slot_list_controller_api;
+pub mod slot_stats_controller_api;
 pub mod snapshot_controller_api;
 pub mod tenant_controller_api;
+pub mod usage_controller_api;
 pub mod user_controller_api;
 
 pub mod configuration;

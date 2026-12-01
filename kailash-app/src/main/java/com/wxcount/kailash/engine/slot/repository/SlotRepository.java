@@ -115,4 +115,6 @@ public interface SlotRepository
 
   Optional<SlotEntity> findByOwnerAndCategoryAndIdempotencyKey(
       String owner, String category, String idempotencyKey);
+
+  List<SlotEntity> findByStatusIn(Collection<SlotStatus> statuses);
 }

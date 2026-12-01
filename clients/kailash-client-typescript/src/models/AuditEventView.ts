@@ -12,6 +12,8 @@ import {
 
 export interface AuditEventView {
 
+    agentId?: string;
+
     callerApp?: string;
 
     callerRun?: string;
@@ -24,6 +26,8 @@ export interface AuditEventView {
 
     eventType?: string;
 
+    executionPool?: string;
+
     failureReason?: string;
 
     id?: number;
@@ -34,6 +38,8 @@ export interface AuditEventView {
 
     outcome?: string;
 
+    ownerUserId?: string;
+
     resourceName?: string;
 
     slotId?: string;
@@ -41,6 +47,8 @@ export interface AuditEventView {
     slotLifetimeMs?: number;
 
     snapshotId?: string;
+
+    tenantId?: string;
 
     triggerSource?: string;
 }
@@ -59,21 +67,25 @@ export function AuditEventViewFromJSONTyped(json: any, ignoreDiscriminator: bool
     }
     return {
 
+        'agentId': json['agentId'] == null ? undefined : json['agentId'],
         'callerApp': json['callerApp'] == null ? undefined : json['callerApp'],
         'callerRun': json['callerRun'] == null ? undefined : json['callerRun'],
         'category': json['category'] == null ? undefined : json['category'],
         'detail': json['detail'] == null ? undefined : JsonNodeFromJSON(json['detail']),
         'durationMs': json['durationMs'] == null ? undefined : json['durationMs'],
         'eventType': json['eventType'] == null ? undefined : json['eventType'],
+        'executionPool': json['executionPool'] == null ? undefined : json['executionPool'],
         'failureReason': json['failureReason'] == null ? undefined : json['failureReason'],
         'id': json['id'] == null ? undefined : json['id'],
         'occurredAt': json['occurredAt'] == null ? undefined : (new Date(json['occurredAt'])),
         'operator': json['operator'] == null ? undefined : json['operator'],
         'outcome': json['outcome'] == null ? undefined : json['outcome'],
+        'ownerUserId': json['ownerUserId'] == null ? undefined : json['ownerUserId'],
         'resourceName': json['resourceName'] == null ? undefined : json['resourceName'],
         'slotId': json['slotId'] == null ? undefined : json['slotId'],
         'slotLifetimeMs': json['slotLifetimeMs'] == null ? undefined : json['slotLifetimeMs'],
         'snapshotId': json['snapshotId'] == null ? undefined : json['snapshotId'],
+        'tenantId': json['tenantId'] == null ? undefined : json['tenantId'],
         'triggerSource': json['triggerSource'] == null ? undefined : json['triggerSource'],
     };
 }
@@ -89,21 +101,25 @@ export function AuditEventViewToJSONTyped(value?: AuditEventView | null, ignoreD
 
     return {
 
+        'agentId': value['agentId'],
         'callerApp': value['callerApp'],
         'callerRun': value['callerRun'],
         'category': value['category'],
         'detail': JsonNodeToJSON(value['detail']),
         'durationMs': value['durationMs'],
         'eventType': value['eventType'],
+        'executionPool': value['executionPool'],
         'failureReason': value['failureReason'],
         'id': value['id'],
         'occurredAt': value['occurredAt'] == null ? value['occurredAt'] : value['occurredAt'].toISOString(),
         'operator': value['operator'],
         'outcome': value['outcome'],
+        'ownerUserId': value['ownerUserId'],
         'resourceName': value['resourceName'],
         'slotId': value['slotId'],
         'slotLifetimeMs': value['slotLifetimeMs'],
         'snapshotId': value['snapshotId'],
+        'tenantId': value['tenantId'],
         'triggerSource': value['triggerSource'],
     };
 }

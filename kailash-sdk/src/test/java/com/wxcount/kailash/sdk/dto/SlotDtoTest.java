@@ -115,9 +115,22 @@ class SlotDtoTest {
   @Test
   void snapshot_recordComponents() {
     Snapshot snapshot =
-        new Snapshot("snap1", "s1", java.time.Instant.parse("2026-08-05T00:00:00Z"), true);
+        new Snapshot(
+            "snap1",
+            "s1",
+            java.time.Instant.parse("2026-08-05T00:00:00Z"),
+            true,
+            42L,
+            "redis",
+            "agent-bob",
+            "tenant-a");
     assertEquals("snap1", snapshot.snapshotId());
     assertEquals("s1", snapshot.slotId());
     assertEquals("2026-08-05T00:00:00Z", snapshot.createdAt().toString());
+
+    assertEquals(42L, snapshot.sizeBytes());
+    assertEquals("redis", snapshot.category());
+    assertEquals("agent-bob", snapshot.agentId());
+    assertEquals("tenant-a", snapshot.tenantId());
   }
 }

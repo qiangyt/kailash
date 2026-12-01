@@ -7,6 +7,7 @@ package com.wxcount.kailash.engine.slot.service;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
+import com.wxcount.kailash.engine.agent.repository.AgentRepository;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
@@ -30,6 +31,7 @@ import com.wxcount.kailash.engine.slot.repository.SlotEntity;
 import com.wxcount.kailash.engine.slot.repository.SlotRepository;
 import com.wxcount.kailash.engine.slot.repository.SnapshotEntity;
 import com.wxcount.kailash.engine.slot.repository.SnapshotRepository;
+import com.wxcount.kailash.sdk.audit.TriggerSource;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.auth.UserRole;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
@@ -122,6 +124,7 @@ class SlotServiceAgentDispatchTest {
             new MockEnvironment(),
             mock(AuditService.class),
             agentOperationService,
+            mock(AgentRepository.class),
             fixedProvider(null),
             quotaGuard,
             StubPlacementInputs.affinityService(),
@@ -405,7 +408,7 @@ class SlotServiceAgentDispatchTest {
     snapshotStore.save(snap);
     TransactionSynchronizationManager.initSynchronization();
     try {
-      service.deleteSnapshot(snap);
+      service.deleteSnapshot(snap, false, TriggerSource.API);
 
       assertThat(TransactionSynchronizationManager.getSynchronizations())
           .as("engine-side payload deletion is retired (agent-only C2 Task 3); nothing to defer")
@@ -427,7 +430,7 @@ class SlotServiceAgentDispatchTest {
     snap.setSnapshotRef(null);
     snapshotStore.save(snap);
 
-    service.deleteSnapshot(snap);
+    service.deleteSnapshot(snap, false, TriggerSource.API);
 
     assertThat(snapshotStore.findById("snap-del-2")).isEmpty();
 
@@ -446,7 +449,7 @@ class SlotServiceAgentDispatchTest {
     snapshotStore.save(snap);
     TransactionSynchronizationManager.initSynchronization();
     try {
-      service.deleteSnapshot(snap);
+      service.deleteSnapshot(snap, false, TriggerSource.API);
 
       assertThat(snapshotStore.findById("snap-del-3")).isEmpty();
       assertThat(TransactionSynchronizationManager.getSynchronizations())
@@ -472,7 +475,7 @@ class SlotServiceAgentDispatchTest {
     snap.setAgentId(AGENT_ID);
     snapshotStore.save(snap);
 
-    service.deleteSnapshot(snap);
+    service.deleteSnapshot(snap, false, TriggerSource.API);
 
     verify(agentOperationService).pushSnapshotRefs(AGENT_ID);
   }
@@ -485,7 +488,7 @@ class SlotServiceAgentDispatchTest {
     snap.setSnapshotRef("ref-del-4");
     snapshotStore.save(snap);
 
-    service.deleteSnapshot(snap);
+    service.deleteSnapshot(snap, false, TriggerSource.API);
 
     assertThat(snapshotStore.findById("snap-del-4")).isEmpty();
 

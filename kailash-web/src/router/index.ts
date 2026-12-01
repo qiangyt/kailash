@@ -14,6 +14,8 @@ import CategoriesView from "../views/CategoriesView.vue";
 import InstancesView from "../views/InstancesView.vue";
 import UsersView from "../views/UsersView.vue";
 import AuditView from "../views/AuditView.vue";
+import SlotStatsView from "../views/SlotStatsView.vue";
+import UsageSummaryView from "../views/UsageSummaryView.vue";
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -21,6 +23,9 @@ const router = createRouter({
     { path: "/login", name: "login", component: LoginView },
     { path: "/slots", name: "slots", component: SlotsView },
     { path: "/snapshots", name: "snapshots", component: SnapshotsView },
+
+    { path: "/slot-stats", name: "slot-stats", component: SlotStatsView },
+    { path: "/usage", name: "usage", component: UsageSummaryView },
     { path: "/categories", name: "categories", component: CategoriesView },
     { path: "/instances", name: "instances", component: InstancesView },
     { path: "/users", name: "users", component: UsersView },

@@ -43,6 +43,16 @@ slot 生命周期写操作与列表。acquire 请求体是 `AcquireRequest`：`s
 | `GET` | `/api/slots/{slotId}/stats` | owner 或 ROOT | 资源相关的数据统计。 |
 | `GET` | `/api/slots/{slotId}/history` | owner 或 ROOT | 该 slot 的审计轨迹：全部已记录事件，`occurredAt` 升序，不分页。 |
 
+## slot 用量数据 { #slot-usage-data }
+
+后台采样器按缺省 5 分钟一轮记录 slot 数据量采样（缺省保留 30 天），并预聚合出小时级行；汇总端点把审计事件、快照存量与最新 rollup 行折成每用户一行。采样/汇总行都归属 slot 的持有者（`owner` = 持有该 slot 的 userId），slot release 之后历史仍可查。USER 恒收窄到自己的行；ROOT 全见并可用 `owner` 精确下钻。
+
+| Method | Path | 谁能调 | 说明 |
+| --- | --- | --- | --- |
+| `GET` | `/api/slot-stats/samples` | any user | 原始采样行分页（缺省 5 分钟一轮、保留 30 天），只可见自己 slot 的（ROOT 全见）。过滤：`slotId`（精确）、`category`（逗号分隔多值、组内 OR）、`from`/`to`（ISO-8601 作用于 `sampledAt`，双端含；`from > to` 是 400）、`page`（0 起）、`size`（缺省 20、上限 100——越界 400）、`sort`（缺省 `sampledAt,desc`，字段过白名单）、`owner`（仅 ROOT）。哨兵值表示探针失败而非数据：`docCount = -1` 与 `sizeBytes = "unknown"`——按「未知」展示，禁止当 0/空。 |
+| `GET` | `/api/slot-stats/hourly` | any user | 小时预聚合组行分页（聚合键 = 小时 × owner × 租户 × agent × category——无 `slotId` 维），只可见自己 slot 的（ROOT 全见）。过滤：`category`（逗号分隔多值）、`from`/`to`（ISO-8601 作用于 `hourBucket`，双端含；`from > to` 是 400）、`page`/`size` 同上、`sort`（缺省 `hourBucket,desc`）、`owner`（仅 ROOT）。该组无任何有效采样（探针全失败）时 `docCountLastSum`/`docCountMax` 为 `null`——是「未知」不是 0。 |
+| `GET` | `/api/usage/summary` | any user | 每用户用量汇总（六度量 + 快照数量/字节合计 + 最新小时数据量）。USER 恒收窄到自己单行；ROOT 按用户分页全量 + `owner`（userId）过滤。`from`/`to` 只作用于六度量（审计口径）；快照数量/字节是当前存量、`latestHour` 取最新 rollup 行——两者都不受窗口限制。`page`（0 起）、`size`（缺省 20、上限 100）。 |
+
 ## 快照 { #snapshots }
 
 快照是独立的长生命周期资源：release slot 永远不删快照，显式 `DELETE` 是唯一出路（[快照](concepts/snapshots.zh.md)）。不属于你的快照与不存在的快照不可区分（两者都是同一个 404——防枚举）。
@@ -136,7 +146,7 @@ HTTP 面已随反向 JSON-RPC 改造删除（`kailash-agent` 只消费该 WebSoc
 | --- | --- | --- | --- |
 | `GET` | `/api/audit/events` | ROOT | 审计事件分页查询。过滤：`slotId`、`callerApp`、`callerRun`、`category`、`operator`、`eventType`、`outcome`（`SUCCESS`/`FAILURE`）、`triggerSource`、`from`/`to`（ISO-8601，`from > to` 是 400）、`page`、`size`（缺省 50、上限 200）、`sort`（缺省 `occurredAt,desc`）。 |
 | `GET` | `/api/audit/events/export` | ROOT | 过滤参数同上，不分页：流式 `application/x-ndjson` 导出，一行一事件，`occurredAt` 升序。 |
-| `GET` | `/api/audit/stats` | ROOT | 用量统计；`groupBy` 必填（`category`、`callerApp`、`callerRun` 或 `operator`），`from`/`to` 与 `granularity`（`HOUR`/`DAY`）可选。 |
+| `GET` | `/api/audit/stats` | ROOT | 用量统计；`groupBy` 必填（`category`、`callerApp`、`callerRun`、`operator`、`tenantId` 或 `agentId`），`from`/`to` 与 `granularity`（`HOUR`/`DAY`）可选。 |
 | `DELETE` | `/api/audit/events?before=` | ROOT | 清掉必填 ISO-8601 `before` 时间点之前的全部事件；返回删除条数。purge 操作自身也落审计。 |
 
 ## 其余端点 { #everything-else }

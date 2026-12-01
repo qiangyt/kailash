@@ -25,6 +25,12 @@ public final class SlotSortWhitelist {
   public static final Set<String> SNAPSHOT_SORT_FIELDS =
       Set.of("snapshotId", "slotId", "createdAt");
 
+  public static final Set<String> SLOT_STATS_SAMPLE_SORT_FIELDS =
+      Set.of("sampledAt", "slotId", "category", "owner", "id");
+
+  public static final Set<String> SLOT_STATS_HOURLY_SORT_FIELDS =
+      Set.of("hourBucket", "owner", "category", "id");
+
   private SlotSortWhitelist() {
 
   }

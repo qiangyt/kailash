@@ -46,6 +46,10 @@
           <span class="mono">{{ formatElapsed(record.createdAt, nowMs) }}{{ $t("common.ago") }}</span>
         </a-tooltip>
       </template>
+
+      <template #sizeBytes="{ record }">
+        <span class="mono">{{ record.sizeBytes === null ? "—" : record.sizeBytes }}</span>
+      </template>
       <template #actions="{ record }">
         <a-space :size="10" class="actions">
           <a-tooltip :content="$t('snapshots.actions.restore')">
@@ -230,6 +234,7 @@ const columns = computed<TableColumnData[]>(() => {
     { title: t("snapshots.columns.snapshotId"), dataIndex: "snapshotId", slotName: "snapshotId", width: 170, sortable: { sortDirections: ["ascend", "descend"] }, sortOrder: sortOrder("snapshotId") },
     { title: t("snapshots.columns.slotId"), dataIndex: "slotId", slotName: "slotIdCell", width: 170, sortable: { sortDirections: ["ascend", "descend"] }, sortOrder: sortOrder("slotId") },
     { title: t("snapshots.columns.createdAt"), dataIndex: "createdAt", slotName: "createdAt", width: 200, sortable: { sortDirections: ["ascend", "descend"] }, sortOrder: sortOrder("createdAt") },
+    { title: t("snapshots.columns.sizeBytes"), dataIndex: "sizeBytes", slotName: "sizeBytes", width: 120 },
     { title: t("snapshots.columns.actions"), slotName: "actions", width: 100 },
   ];
 });

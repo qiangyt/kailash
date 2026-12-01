@@ -8,6 +8,7 @@ import com.wxcount.common.exception.ConflictException;
 import com.wxcount.common.exception.ForbiddenException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
+import com.wxcount.kailash.engine.agent.repository.AgentRepository;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
@@ -106,6 +107,7 @@ class SlotFacadeProvisionFailureTest {
             new MockEnvironment(),
             mock(AuditService.class),
             mock(AgentOperationService.class),
+            mock(AgentRepository.class),
             noRelay(),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),

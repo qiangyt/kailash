@@ -6,6 +6,7 @@ import AuditStatsBucket from './model/AuditStatsBucket';
 import AuditStatsGroup from './model/AuditStatsGroup';
 import AuditStatsResult from './model/AuditStatsResult';
 import BindingDecl from './model/BindingDecl';
+import CategoryDataVolume from './model/CategoryDataVolume';
 import CategoryDetail from './model/CategoryDetail';
 import CategoryInfo from './model/CategoryInfo';
 import ChangeOwnPasswordRequest from './model/ChangeOwnPasswordRequest';
@@ -29,6 +30,7 @@ import HatchetSlotSpec from './model/HatchetSlotSpec';
 import HealthProbe from './model/HealthProbe';
 import InstanceDescriptor from './model/InstanceDescriptor';
 import JsonNode from './model/JsonNode';
+import LatestHour from './model/LatestHour';
 import LoginRequest from './model/LoginRequest';
 import LoginResult from './model/LoginResult';
 import LogsProbe from './model/LogsProbe';
@@ -64,6 +66,10 @@ import SeedSpec from './model/SeedSpec';
 import Slot from './model/Slot';
 import SlotCredentials from './model/SlotCredentials';
 import SlotSpec from './model/SlotSpec';
+import SlotStatsHourly from './model/SlotStatsHourly';
+import SlotStatsHourlyPage from './model/SlotStatsHourlyPage';
+import SlotStatsSample from './model/SlotStatsSample';
+import SlotStatsSamplePage from './model/SlotStatsSamplePage';
 import SlotView from './model/SlotView';
 import Snapshot from './model/Snapshot';
 import SnapshotCreateRequest from './model/SnapshotCreateRequest';
@@ -72,6 +78,8 @@ import StatsProbe from './model/StatsProbe';
 import TenantResponse from './model/TenantResponse';
 import UpdateOwnProfileRequest from './model/UpdateOwnProfileRequest';
 import UpdateTenantRequest from './model/UpdateTenantRequest';
+import UsageSummaryPage from './model/UsageSummaryPage';
+import UsageSummaryView from './model/UsageSummaryView';
 import UserResponse from './model/UserResponse';
 import AuditControllerApi from './api/AuditControllerApi';
 import AuthControllerApi from './api/AuthControllerApi';
@@ -81,8 +89,10 @@ import InstanceControllerApi from './api/InstanceControllerApi';
 import ProbeControllerApi from './api/ProbeControllerApi';
 import SlotControllerApi from './api/SlotControllerApi';
 import SlotListControllerApi from './api/SlotListControllerApi';
+import SlotStatsControllerApi from './api/SlotStatsControllerApi';
 import SnapshotControllerApi from './api/SnapshotControllerApi';
 import TenantControllerApi from './api/TenantControllerApi';
+import UsageControllerApi from './api/UsageControllerApi';
 import UserControllerApi from './api/UserControllerApi';
 
 export {
@@ -102,6 +112,8 @@ export {
     AuditStatsResult,
 
     BindingDecl,
+
+    CategoryDataVolume,
 
     CategoryDetail,
 
@@ -148,6 +160,8 @@ export {
     InstanceDescriptor,
 
     JsonNode,
+
+    LatestHour,
 
     LoginRequest,
 
@@ -219,6 +233,14 @@ export {
 
     SlotSpec,
 
+    SlotStatsHourly,
+
+    SlotStatsHourlyPage,
+
+    SlotStatsSample,
+
+    SlotStatsSamplePage,
+
     SlotView,
 
     Snapshot,
@@ -234,6 +256,10 @@ export {
     UpdateOwnProfileRequest,
 
     UpdateTenantRequest,
+
+    UsageSummaryPage,
+
+    UsageSummaryView,
 
     UserResponse,
 
@@ -253,9 +279,13 @@ export {
 
     SlotListControllerApi,
 
+    SlotStatsControllerApi,
+
     SnapshotControllerApi,
 
     TenantControllerApi,
+
+    UsageControllerApi,
 
     UserControllerApi
 };

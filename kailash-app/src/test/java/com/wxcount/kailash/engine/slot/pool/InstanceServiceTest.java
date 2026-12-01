@@ -14,8 +14,12 @@ import com.wxcount.common.exception.ConflictException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.kailash.engine.agent.dispatch.AgentSlotDriverResolver;
+import com.wxcount.kailash.engine.agent.repository.AgentEntity;
+import com.wxcount.kailash.engine.agent.repository.AgentRepository;
+import com.wxcount.kailash.engine.agent.repository.OperationRepository;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
+import com.wxcount.kailash.engine.placement.service.PlacementInputs;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
 import com.wxcount.kailash.engine.slot.repository.InstanceEntity;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
@@ -23,6 +27,9 @@ import com.wxcount.kailash.engine.slot.repository.LoopbackRepositories;
 import com.wxcount.kailash.engine.slot.repository.SlotEntity;
 import com.wxcount.kailash.engine.slot.repository.SlotRepository;
 import com.wxcount.kailash.engine.slot.service.CategoryEnablement;
+import com.wxcount.kailash.engine.tenant.repository.TenantEntity;
+import com.wxcount.kailash.engine.tenant.repository.TenantRepository;
+import com.wxcount.kailash.engine.tenant.service.TenantRegistryService;
 import com.wxcount.kailash.plugin.pg.PgConnection;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.driver.SlotDriver;
@@ -699,6 +706,51 @@ class InstanceServiceTest {
                 .entity()
                 .getName())
         .isEqualTo("pg-b");
+  }
+
+  @Test
+  @DisplayName(
+      "selectAndLock: same-group second acquire stays on the bound PROVIDER instance despite a"
+          + " cheaper provider peer")
+  void selectAndLockGroupBindingRetainsEmbeddedProviderInstance() {
+    String tenantId = "tenant-a";
+    TenantRepository tenantRepository = mock(TenantRepository.class);
+    TenantEntity tenant = new TenantEntity();
+    tenant.setTenantId(tenantId);
+    tenant.setProviderFallback(true);
+    when(tenantRepository.findByTenantId(tenantId)).thenReturn(Optional.of(tenant));
+
+    AgentRepository agentRepository = mock(AgentRepository.class);
+    AgentEntity embeddedProvider = new AgentEntity();
+    embeddedProvider.setAgentId(AgentSlotDriverResolver.EMBEDDED_AGENT_ID);
+    embeddedProvider.setPool("PROVIDER");
+    embeddedProvider.setWeight(1.0);
+    when(agentRepository.findAll()).thenReturn(List.of(embeddedProvider));
+
+    PlacementInputs placementInputs =
+        new PlacementInputs(
+            new TenantRegistryService(tenantRepository),
+            agentRepository,
+            mock(OperationRepository.class),
+            slotRepository,
+            StubPlacementInputs.affinityService());
+    InstanceService providerService =
+        new InstanceService(
+            instanceStore, specModules, slotRepository, groupStore, enablement, placementInputs);
+    PlacementIdentity identity = new PlacementIdentity(tenantId, null);
+
+    agentRow(CATEGORY, "pg-provider-bound", AgentSlotDriverResolver.EMBEDDED_AGENT_ID);
+    PlacedInstance first = providerService.selectAndLock(CATEGORY, null, "alice", null, identity);
+    assertThat(first.entity().getName()).isEqualTo("pg-provider-bound");
+    assertThat(first.providerFallback()).isTrue();
+
+    slotRepository.save(fakeSlot(CATEGORY, "pg-provider-bound"));
+    groupStore.create(CATEGORY, "pg-provider-bound", "alice", "alicepw");
+    agentRow(CATEGORY, "pg-provider-cheaper", AgentSlotDriverResolver.EMBEDDED_AGENT_ID);
+
+    PlacedInstance second = providerService.selectAndLock(CATEGORY, null, "alice", null, identity);
+    assertThat(second.entity().getName()).isEqualTo("pg-provider-bound");
+    assertThat(second.providerFallback()).isTrue();
   }
 
   @Test

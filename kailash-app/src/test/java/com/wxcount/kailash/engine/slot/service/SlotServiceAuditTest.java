@@ -6,6 +6,8 @@ package com.wxcount.kailash.engine.slot.service;
 
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
+import com.wxcount.kailash.engine.agent.repository.AgentEntity;
+import com.wxcount.kailash.engine.agent.repository.AgentRepository;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.audit.service.AuditQueryService;
@@ -20,6 +22,7 @@ import com.wxcount.kailash.engine.slot.EngineTestSpecModule;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
 import com.wxcount.kailash.engine.slot.SnapshotStoreProviders;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
+import com.wxcount.kailash.engine.slot.pool.PlacedInstance;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
 import com.wxcount.kailash.engine.slot.repository.SlotEntity;
 import com.wxcount.kailash.engine.slot.repository.SlotRepository;
@@ -82,6 +85,7 @@ class SlotServiceAuditTest {
   @Mock SlotTimeoutProperties timeoutProperties;
   @Mock InstanceService instanceService;
   @Mock InstanceRepository instanceRepository;
+  @Mock AgentRepository agentRepository;
   @Mock Environment environment;
   @Mock AuditService auditService;
   @Mock ObjectProvider<RelayLifecycle> relayLifecycleProvider;
@@ -134,6 +138,7 @@ class SlotServiceAuditTest {
             environment,
             auditService,
             mock(AgentOperationService.class),
+            agentRepository,
             relayLifecycleProvider,
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
@@ -255,6 +260,157 @@ class SlotServiceAuditTest {
   }
 
   @Test
+  void acquire_success_recordsAttributionColumns_tenantAgentPool() {
+    when(driver.acquire(any(ShellRequest.class)))
+        .thenAnswer(
+            inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
+    stubPersistedRowFeedback();
+    when(instanceService.findOrigin(CATEGORY, "it-instance"))
+        .thenReturn(Optional.of(new InstanceService.InstanceOrigin("agent-bob")));
+    when(agentRepository.findById("agent-bob"))
+        .thenReturn(Optional.of(agentRow("agent-bob", "TENANT")));
+    EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-attr", null);
+    spec.setTimeoutSeconds(600);
+    PlacementIdentity tenant = new PlacementIdentity("tenant-a", null);
+
+    SlotEntity slot =
+        service.assembleAndPersistAllocating(new AcquireRequest(spec), "u7", null, tenant);
+    AcquireResult out = service.driverAcquire(slot, null);
+    service.finalizeAcquire(slot.getSlotId(), out, false, null, System.currentTimeMillis(), tenant);
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.ACQUIRE);
+    assertThat(rec.ownerUserId()).isEqualTo("u7");
+    assertThat(rec.tenantId()).isEqualTo("tenant-a");
+    assertThat(rec.agentId()).isEqualTo("agent-bob");
+    assertThat(rec.executionPool()).isEqualTo("TENANT");
+  }
+
+  @Test
+  void acquire_success_embeddedAgent_executionPoolIdentifiedByConventionalValue() {
+    when(driver.acquire(any(ShellRequest.class)))
+        .thenAnswer(
+            inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
+    when(instanceService.findOrigin(CATEGORY, "it-instance"))
+        .thenReturn(Optional.of(new InstanceService.InstanceOrigin("agent-embedded")));
+    stubPersistedRowFeedback();
+
+    lenient()
+        .when(agentRepository.findById("agent-embedded"))
+        .thenReturn(Optional.of(agentRow("agent-embedded", "TENANT")));
+    EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-emb", null);
+    spec.setTimeoutSeconds(600);
+
+    SlotEntity slot =
+        service.assembleAndPersistAllocating(
+            new AcquireRequest(spec), "u7", null, PlacementIdentity.PLATFORM);
+    AcquireResult out = service.driverAcquire(slot, null);
+    service.finalizeAcquire(
+        slot.getSlotId(), out, false, null, System.currentTimeMillis(), PlacementIdentity.PLATFORM);
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.agentId()).isEqualTo("agent-embedded");
+    assertThat(rec.executionPool()).isEqualTo("EMBEDDED");
+  }
+
+  @Test
+  void acquire_success_providerAgent_executionPoolReadFromAgentRow() {
+    when(driver.acquire(any(ShellRequest.class)))
+        .thenAnswer(
+            inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
+    stubPersistedRowFeedback();
+    when(instanceService.findOrigin(CATEGORY, "it-instance"))
+        .thenReturn(Optional.of(new InstanceService.InstanceOrigin("agent-prov")));
+    when(agentRepository.findById("agent-prov"))
+        .thenReturn(Optional.of(agentRow("agent-prov", "PROVIDER")));
+    EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-prv", null);
+    spec.setTimeoutSeconds(600);
+
+    SlotEntity slot =
+        service.assembleAndPersistAllocating(
+            new AcquireRequest(spec), "u7", null, PlacementIdentity.PLATFORM);
+    AcquireResult out = service.driverAcquire(slot, null);
+    service.finalizeAcquire(
+        slot.getSlotId(), out, false, null, System.currentTimeMillis(), PlacementIdentity.PLATFORM);
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.agentId()).isEqualTo("agent-prov");
+    assertThat(rec.executionPool()).isEqualTo("PROVIDER");
+  }
+
+  @Test
+  void acquire_success_dirtyPoolValue_executionPoolFallsNull() {
+    when(driver.acquire(any(ShellRequest.class)))
+        .thenAnswer(
+            inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
+    stubPersistedRowFeedback();
+    when(instanceService.findOrigin(CATEGORY, "it-instance"))
+        .thenReturn(Optional.of(new InstanceService.InstanceOrigin("agent-dirty")));
+    when(agentRepository.findById("agent-dirty"))
+        .thenReturn(Optional.of(agentRow("agent-dirty", "DIRTY")));
+    EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-dirty", null);
+    spec.setTimeoutSeconds(600);
+
+    SlotEntity slot =
+        service.assembleAndPersistAllocating(
+            new AcquireRequest(spec), "u7", null, PlacementIdentity.PLATFORM);
+    AcquireResult out = service.driverAcquire(slot, null);
+    service.finalizeAcquire(
+        slot.getSlotId(), out, false, null, System.currentTimeMillis(), PlacementIdentity.PLATFORM);
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.agentId()).isEqualTo("agent-dirty");
+    assertThat(rec.executionPool()).isNull();
+  }
+
+  @Test
+  void acquire_success_instanceRowMissing_agentColumnsFallNull() {
+    when(driver.acquire(any(ShellRequest.class)))
+        .thenAnswer(
+            inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
+    stubPersistedRowFeedback();
+
+    EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-gone", null);
+    spec.setTimeoutSeconds(600);
+
+    SlotEntity slot =
+        service.assembleAndPersistAllocating(
+            new AcquireRequest(spec), "u7", null, PlacementIdentity.PLATFORM);
+    AcquireResult out = service.driverAcquire(slot, null);
+    service.finalizeAcquire(
+        slot.getSlotId(), out, false, null, System.currentTimeMillis(), PlacementIdentity.PLATFORM);
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.agentId()).isNull();
+    assertThat(rec.executionPool()).isNull();
+  }
+
+  @Test
+  void acquire_providerFallback_recordsAttributionColumns() {
+    when(instanceService.findOrigin(CATEGORY, "it-instance"))
+        .thenReturn(Optional.of(new InstanceService.InstanceOrigin("agent-bob")));
+    when(agentRepository.findById("agent-bob"))
+        .thenReturn(Optional.of(agentRow("agent-bob", "PROVIDER")));
+
+    when(instanceService.selectAndLock(any(), any(), any(), any(), any()))
+        .thenReturn(
+            new PlacedInstance(
+                ServiceTestStubs.instanceRow(CATEGORY, "it-instance"), List.of(), true, false));
+    EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-fb", null);
+    spec.setTimeoutSeconds(600);
+
+    service.assembleAndPersistAllocating(
+        new AcquireRequest(spec), "u7", null, new PlacementIdentity("tenant-a", null));
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.TENANT_FALLBACK_PROVIDER);
+    assertThat(rec.ownerUserId()).isEqualTo("u7");
+    assertThat(rec.tenantId()).isEqualTo("tenant-a");
+    assertThat(rec.agentId()).isEqualTo("agent-bob");
+    assertThat(rec.executionPool()).isEqualTo("PROVIDER");
+  }
+
+  @Test
   void acquire_driverRuntimeException_recordsFailureWithResultingStatus() {
     when(driver.acquire(any(ShellRequest.class))).thenThrow(new IllegalStateException("boom"));
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", null);
@@ -318,6 +474,7 @@ class SlotServiceAuditTest {
             environment,
             auditService,
             mock(AgentOperationService.class),
+            mock(AgentRepository.class),
             relayLifecycleProvider,
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),
@@ -412,10 +569,42 @@ class SlotServiceAuditTest {
     assertThat(rec.slotId()).isEqualTo("slot-1");
     assertThat(rec.triggerSource()).isEqualTo(TriggerSource.SWEEPER);
     assertThat(rec.operator()).isEqualTo("system");
+
+    assertThat(rec.ownerUserId()).isEqualTo("u7");
     assertDurationBounded(rec);
     assertThat(rec.slotLifetimeMs()).isBetween(3_500_000L, 3_700_000L);
 
     assertThat(rec.detailJson()).contains("\"expiresAt\":");
+  }
+
+  @Test
+  void release_rootOperatorOnOthersSlot_attributionStaysWithHolder() {
+    AuthContext.set("1", "root-admin", UserRole.ROOT);
+    SlotEntity slot = allocatedSlot("slot-rootop");
+    slot.setStatus(SlotStatus.PROVISIONED);
+    slot.setCreatedAt(Instant.now().minus(Duration.ofHours(1)));
+    slot.setTenantId("tenant-a");
+    slot.setInstanceName("it-instance");
+    when(slotRepository.findBySlotIdForUpdate("slot-rootop")).thenReturn(Optional.of(slot));
+    when(instanceService.findOrigin(CATEGORY, "it-instance"))
+        .thenReturn(Optional.of(new InstanceService.InstanceOrigin("agent-bob")));
+    when(agentRepository.findById("agent-bob"))
+        .thenReturn(Optional.of(agentRow("agent-bob", "TENANT")));
+
+    release("slot-rootop", TriggerSource.API);
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.RELEASE);
+    assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_SUCCESS);
+
+    assertThat(rec.ownerUserId()).isEqualTo("u7");
+    assertThat(rec.tenantId()).isEqualTo("tenant-a");
+    assertThat(rec.agentId()).isEqualTo("agent-bob");
+    assertThat(rec.executionPool()).isEqualTo("TENANT");
+
+    assertThat(rec.operator()).isEqualTo("root-admin");
+    assertThat(rec.triggerSource()).isEqualTo(TriggerSource.API);
+    assertDurationBounded(rec);
   }
 
   @Test
@@ -560,10 +749,139 @@ class SlotServiceAuditTest {
     assertDurationBounded(rec);
   }
 
+  @Test
+  void deleteSnapshot_explicit_recordsSingleSnapshotDelete() {
+    SnapshotEntity snap =
+        snapshotRow(
+            "snap-del-1",
+            "slot-1",
+            "redis",
+            "u7",
+            "tenant-a",
+            "agent-bob",
+            42L,
+            false,
+            "redis-snap-ref");
+    when(agentRepository.findById("agent-bob"))
+        .thenReturn(Optional.of(agentRow("agent-bob", "TENANT")));
+
+    service.deleteSnapshot(snap, false, TriggerSource.API);
+
+    ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
+    verify(auditService, times(1)).record(captor.capture());
+    AuditEventRecord rec = captor.getValue();
+    assertThat(rec.eventType()).isEqualTo(AuditEventType.SNAPSHOT_DELETE);
+    assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_SUCCESS);
+    assertThat(rec.snapshotId()).isEqualTo("snap-del-1");
+    assertThat(rec.slotId()).isEqualTo("slot-1");
+    assertThat(rec.category()).isEqualTo("redis");
+    assertThat(rec.operator()).isEqualTo("it-runner");
+    assertThat(rec.ownerUserId()).isEqualTo("u7");
+    assertThat(rec.tenantId()).isEqualTo("tenant-a");
+    assertThat(rec.agentId()).isEqualTo("agent-bob");
+    assertThat(rec.executionPool()).isEqualTo("TENANT");
+    assertThat(rec.triggerSource()).isEqualTo(TriggerSource.API);
+    assertThat(rec.detailJson())
+        .contains("\"sizeBytes\":42")
+        .contains("\"autoDeleteOnRelease\":false")
+        .contains("\"cascade\":false")
+        .contains("\"snapshotRef\":\"redis-snap-ref\"");
+    verify(snapshotRepository).deleteById("snap-del-1");
+  }
+
+  @Test
+  void release_sweeperCascadesAutoDeleteSnapshots_deletesRecordedWithSweeperSource() {
+    SlotEntity slot = allocatedSlot("slot-cas");
+    slot.setStatus(SlotStatus.PROVISIONED);
+    slot.setCreatedAt(Instant.now().minus(Duration.ofHours(1)));
+    slot.setTenantId("tenant-a");
+    when(slotRepository.findBySlotIdForUpdate("slot-cas")).thenReturn(Optional.of(slot));
+    SnapshotEntity baseline =
+        snapshotRow(
+            "snap-cas-1", "slot-cas", CATEGORY, "u7", "tenant-a", null, 7L, true, "ref-cas-1");
+    SnapshotEntity template =
+        snapshotRow(
+            "snap-cas-2", "slot-cas", CATEGORY, "u7", "tenant-a", null, 9L, false, "ref-cas-2");
+    when(snapshotRepository.findBySlotId("slot-cas")).thenReturn(List.of(baseline, template));
+
+    release("slot-cas", TriggerSource.SWEEPER);
+
+    verify(snapshotRepository).deleteById("snap-cas-1");
+
+    verify(snapshotRepository, never()).deleteById( eq("snap-cas-2"));
+
+    ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
+    verify(auditService, times(2)).record(captor.capture());
+    AuditEventRecord deleteRec = captor.getAllValues().get(0);
+    assertThat(deleteRec.eventType()).isEqualTo(AuditEventType.SNAPSHOT_DELETE);
+    assertThat(deleteRec.snapshotId()).isEqualTo("snap-cas-1");
+    assertThat(deleteRec.slotId()).isEqualTo("slot-cas");
+    assertThat(deleteRec.ownerUserId()).isEqualTo("u7");
+    assertThat(deleteRec.tenantId()).isEqualTo("tenant-a");
+
+    assertThat(deleteRec.triggerSource()).isEqualTo(TriggerSource.SWEEPER);
+    assertThat(deleteRec.operator()).isEqualTo("system");
+    assertThat(deleteRec.detailJson()).contains("\"cascade\":true");
+    assertThat(captor.getAllValues().get(1).eventType()).isEqualTo(AuditEventType.RELEASE);
+  }
+
+  @Test
+  void release_apiCascadesAutoDeleteSnapshots_deletesRecordedWithApiSource() {
+    SlotEntity slot = allocatedSlot("slot-cas-api");
+    slot.setStatus(SlotStatus.PROVISIONED);
+    slot.setCreatedAt(Instant.now());
+    when(slotRepository.findBySlotIdForUpdate("slot-cas-api")).thenReturn(Optional.of(slot));
+    SnapshotEntity baseline =
+        snapshotRow(
+            "snap-cas-3", "slot-cas-api", CATEGORY, "u7", null, null, null, true, "ref-cas-3");
+    when(snapshotRepository.findBySlotId("slot-cas-api")).thenReturn(List.of(baseline));
+
+    release("slot-cas-api", TriggerSource.API);
+
+    ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
+    verify(auditService, times(2)).record(captor.capture());
+    AuditEventRecord deleteRec = captor.getAllValues().get(0);
+    assertThat(deleteRec.eventType()).isEqualTo(AuditEventType.SNAPSHOT_DELETE);
+    assertThat(deleteRec.triggerSource()).isEqualTo(TriggerSource.API);
+    assertThat(deleteRec.operator()).isEqualTo("it-runner");
+    assertThat(deleteRec.detailJson()).contains("\"cascade\":true");
+  }
+
+  @Test
+  void release_templateSnapshotOnly_notDeletedAndNotRecorded() {
+    SlotEntity slot = allocatedSlot("slot-tpl");
+    slot.setStatus(SlotStatus.PROVISIONED);
+    slot.setCreatedAt(Instant.now());
+    when(slotRepository.findBySlotIdForUpdate("slot-tpl")).thenReturn(Optional.of(slot));
+    SnapshotEntity template =
+        snapshotRow("snap-tpl-1", "slot-tpl", CATEGORY, "u7", null, null, null, false, "ref-tpl-1");
+    when(snapshotRepository.findBySlotId("slot-tpl")).thenReturn(List.of(template));
+
+    release("slot-tpl", TriggerSource.API);
+
+    verify(snapshotRepository, never()).deleteById( anyString());
+
+    ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
+    verify(auditService, times(1)).record(captor.capture());
+    assertThat(captor.getValue().eventType()).isEqualTo(AuditEventType.RELEASE);
+  }
+
   private AuditEventRecord captureSingleRecord() {
     ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
     verify(auditService).record(captor.capture());
     return captor.getValue();
+  }
+
+  private void stubPersistedRowFeedback() {
+    AtomicReference<SlotEntity> persisted = new AtomicReference<>();
+    when(slotRepository.save(any(SlotEntity.class)))
+        .thenAnswer(
+            inv -> {
+              persisted.set(inv.getArgument(0));
+              return inv.getArgument(0);
+            });
+    when(slotRepository.findBySlotIdForUpdate(anyString()))
+        .thenAnswer(inv -> Optional.ofNullable(persisted.get()));
   }
 
   private SlotEntity acquire(AcquireRequest request, String owner) {
@@ -668,5 +986,36 @@ class SlotServiceAuditTest {
     slot.setCreatedAt(Instant.now());
     slot.setOwner("u7");
     return slot;
+  }
+
+  private static AgentEntity agentRow(String agentId, String pool) {
+    AgentEntity agent = new AgentEntity();
+    agent.setAgentId(agentId);
+    agent.setPool(pool);
+    return agent;
+  }
+
+  private static SnapshotEntity snapshotRow(
+      String snapshotId,
+      String slotId,
+      String category,
+      String owner,
+      String tenantId,
+      String agentId,
+      Long sizeBytes,
+      boolean autoDeleteOnRelease,
+      String snapshotRef) {
+    SnapshotEntity snap = new SnapshotEntity();
+    snap.setSnapshotId(snapshotId);
+    snap.setSlotId(slotId);
+    snap.setCategory(category);
+    snap.setOwner(owner);
+    snap.setTenantId(tenantId);
+    snap.setAgentId(agentId);
+    snap.setSizeBytes(sizeBytes);
+    snap.setAutoDeleteOnRelease(autoDeleteOnRelease);
+    snap.setSnapshotRef(snapshotRef);
+    snap.setCreatedAt(Instant.now());
+    return snap;
   }
 }

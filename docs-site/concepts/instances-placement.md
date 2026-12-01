@@ -49,7 +49,12 @@ two hosts):
 - **Embedded agent** (all-in-one deployment) — the agent kernel runs inside
   the engine's own JVM (`kailash.agent.embedded=true`, config pointed at the
   same `agent.yml`); it registers in-process over a trusted direct call, and
-  its instances are owned by the reserved agent id `agent-embedded`.
+  its instances are owned by the reserved agent id `agent-embedded`. The
+  embedded agent is system-provided, so it belongs to the **PROVIDER pool**
+  (no tenant, no site): its `agent.yml` must not declare `site` (a declared
+  `site` is rejected with `400 site must not be declared …` and the engine
+  fails to start), and tenants reach its instances through the provider
+  fallback described under "Placement" below.
 
 Validation at registration is fail-fast but deliberately **connectivity-free**:
 category must exist (declared by the plugin's spec report), the declared
@@ -115,8 +120,11 @@ USER's candidates are the healthy instances of **their own tenant** (ROOT is
 the platform operator and sees the whole pool — its slots record no tenant).
 What you can *read* follows the same rule: the instance list and the category
 instance counts are scoped to requester-visible instances, and `totalUsed`
-stays a global cross-tenant slot count. Single-tenant deployments (everything
-in the built-in `default` tenant) behave exactly as before.
+stays a global cross-tenant slot count. Single-tenant deployments using
+separate agents (everything in the built-in `default` tenant) behave exactly
+as before. The embedded form has one visible difference: its instances are
+PROVIDER pool members, so the `default` tenant reaches them through the
+fallback below and its slots carry `provider: true`.
 
 1. **Site sequence** — if the tenant's `sitePriority` is configured (ROOT-only
    `PUT /api/tenants`), each site forms a leg in order; unconfigured means "no
@@ -139,10 +147,14 @@ in the built-in `default` tenant) behave exactly as before.
    site; when every leg is exhausted, a tenant with
    `providerFallback=ENABLED` falls back to the shared **provider pool** (the
    instances of PROVIDER-pool agents, no site concept) — bounded by the
-   tenant's `providerSlotQuota` of active provider-pool slots. A slot served
-   by the provider pool carries `provider: true` and `site: null`, so your
-   tooling can tell it landed on fallback capacity. With fallback `DISABLED`
-   (or the quota exhausted) the acquire fails with `409 SLOT-1022`.
+   tenant's `providerSlotQuota` of active provider-pool slots. A tenant slot
+   obtained through provider fallback carries `provider: true` and
+   `site: null`, so your tooling can tell it landed on fallback capacity.
+   When ROOT directly selects a PROVIDER instance, it does not use fallback
+   and `provider` remains `false`. With fallback `DISABLED` (or the quota
+   exhausted) the acquire fails with `409 SLOT-1022`. This includes the
+   embedded agent: with fallback disabled, a tenant cannot acquire on the
+   embedded agent's instances at all.
 
 Capacity is still re-checked under a row lock at the end, so two concurrent
 acquires cannot oversell an instance's `capacity`.

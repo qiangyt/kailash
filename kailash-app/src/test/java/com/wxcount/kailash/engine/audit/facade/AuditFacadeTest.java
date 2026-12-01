@@ -325,6 +325,10 @@ class AuditFacadeTest {
               null,
               null,
               null,
+              null,
+              null,
+              null,
+              null,
               null));
     }
     return new AuditEventPage(items, 0, count, count);

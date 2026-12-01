@@ -19,6 +19,7 @@ import com.wxcount.kailash.engine.config.RequestSizeLimitFilter;
 import com.wxcount.kailash.engine.config.SecurityHeadersFilter;
 import com.wxcount.kailash.engine.placement.PlacementProperties;
 import com.wxcount.kailash.engine.slot.RouteReconcileProperties;
+import com.wxcount.kailash.engine.slot.SlotStatsProperties;
 import com.wxcount.kailash.engine.slot.SlotTimeoutProperties;
 import com.wxcount.kailash.engine.slot.SlotWaitProperties;
 import com.wxcount.kailash.engine.slot.facade.Sleeper;
@@ -66,7 +67,8 @@ import tools.jackson.databind.ObjectMapper;
   PlacementProperties.class,
   AuditRetentionProperties.class,
   EmbeddedAgentProperties.class,
-  RouteReconcileProperties.class
+  RouteReconcileProperties.class,
+  SlotStatsProperties.class
 })
 public class KailashEngineAutoConfiguration {
 

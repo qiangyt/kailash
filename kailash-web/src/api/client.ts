@@ -19,7 +19,9 @@ import {
   ProbeControllerApi,
   SlotControllerApi,
   SlotListControllerApi,
+  SlotStatsControllerApi,
   SnapshotControllerApi,
+  UsageControllerApi,
   UserControllerApi,
 } from "kailash-client-ts";
 import { getLocale, i18n } from "../i18n";
@@ -78,6 +80,9 @@ export const api = {
   users: new UserControllerApi(configuration),
   probes: new ProbeControllerApi(configuration),
   audit: new AuditControllerApi(configuration),
+
+  slotStats: new SlotStatsControllerApi(configuration),
+  usage: new UsageControllerApi(configuration),
 } as const;
 
 export async function apiErrorMessage(e: unknown): Promise<string> {

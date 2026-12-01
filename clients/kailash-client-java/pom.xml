@@ -199,6 +199,15 @@
                                 <typeMapping>CreateTenantRequest=com.wxcount.kailash.sdk.dto.CreateTenantRequest</typeMapping>
                                 <typeMapping>UpdateTenantRequest=com.wxcount.kailash.sdk.dto.UpdateTenantRequest</typeMapping>
                                 <typeMapping>TenantResponse=com.wxcount.kailash.sdk.dto.TenantResponse</typeMapping>
+
+                                <typeMapping>SlotStatsSample=com.wxcount.kailash.sdk.dto.SlotStatsSample</typeMapping>
+                                <typeMapping>SlotStatsSamplePage=com.wxcount.kailash.sdk.dto.SlotStatsSamplePage</typeMapping>
+                                <typeMapping>SlotStatsHourly=com.wxcount.kailash.sdk.dto.SlotStatsHourly</typeMapping>
+                                <typeMapping>SlotStatsHourlyPage=com.wxcount.kailash.sdk.dto.SlotStatsHourlyPage</typeMapping>
+                                <typeMapping>UsageSummaryView=com.wxcount.kailash.sdk.dto.UsageSummaryView</typeMapping>
+                                <typeMapping>UsageSummaryPage=com.wxcount.kailash.sdk.dto.UsageSummaryPage</typeMapping>
+                                <typeMapping>LatestHour=com.wxcount.kailash.sdk.dto.UsageSummaryView.LatestHour</typeMapping>
+                                <typeMapping>CategoryDataVolume=com.wxcount.kailash.sdk.dto.UsageSummaryView.CategoryDataVolume</typeMapping>
                             </typeMappings>
                             <importMappings>
                                 <importMapping>AcquireRequest=com.wxcount.kailash.sdk.dto.AcquireRequest</importMapping>
@@ -239,6 +248,15 @@
                                 <importMapping>CreateTenantRequest=com.wxcount.kailash.sdk.dto.CreateTenantRequest</importMapping>
                                 <importMapping>UpdateTenantRequest=com.wxcount.kailash.sdk.dto.UpdateTenantRequest</importMapping>
                                 <importMapping>TenantResponse=com.wxcount.kailash.sdk.dto.TenantResponse</importMapping>
+
+                                <importMapping>SlotStatsSample=com.wxcount.kailash.sdk.dto.SlotStatsSample</importMapping>
+                                <importMapping>SlotStatsSamplePage=com.wxcount.kailash.sdk.dto.SlotStatsSamplePage</importMapping>
+                                <importMapping>SlotStatsHourly=com.wxcount.kailash.sdk.dto.SlotStatsHourly</importMapping>
+                                <importMapping>SlotStatsHourlyPage=com.wxcount.kailash.sdk.dto.SlotStatsHourlyPage</importMapping>
+                                <importMapping>UsageSummaryView=com.wxcount.kailash.sdk.dto.UsageSummaryView</importMapping>
+                                <importMapping>UsageSummaryPage=com.wxcount.kailash.sdk.dto.UsageSummaryPage</importMapping>
+                                <importMapping>LatestHour=com.wxcount.kailash.sdk.dto.UsageSummaryView.LatestHour</importMapping>
+                                <importMapping>CategoryDataVolume=com.wxcount.kailash.sdk.dto.UsageSummaryView.CategoryDataVolume</importMapping>
                             </importMappings>
                         </configuration>
                     </execution>

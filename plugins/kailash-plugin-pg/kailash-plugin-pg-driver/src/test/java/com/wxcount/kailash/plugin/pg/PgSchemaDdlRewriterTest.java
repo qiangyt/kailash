@@ -40,6 +40,7 @@ class PgSchemaDdlRewriterTest {
 
       CREATE SCHEMA probe1;
 
+
       --
       -- Name: order_status; Type: TYPE; Schema: probe1; Owner: -
       --
@@ -48,6 +49,7 @@ class PgSchemaDdlRewriterTest {
           'NEW',
           'PAID'
       );
+
 
       SET default_tablespace = '';
 
@@ -68,11 +70,13 @@ class PgSchemaDdlRewriterTest {
           CONSTRAINT orders_qty_check CHECK ((qty > 0))
       );
 
+
       --
       -- Name: TABLE orders; Type: COMMENT; Schema: probe1; Owner: -
       --
 
       COMMENT ON TABLE probe1.orders IS 'orders table comment';
+
 
       --
       -- Name: open_orders; Type: VIEW; Schema: probe1; Owner: -
@@ -84,6 +88,7 @@ class PgSchemaDdlRewriterTest {
          FROM probe1.orders
         WHERE (status = 'NEW'::probe1.order_status);
 
+
       --
       -- Name: order_items; Type: TABLE; Schema: probe1; Owner: -
       --
@@ -93,6 +98,7 @@ class PgSchemaDdlRewriterTest {
           order_id bigint NOT NULL,
           note text
       );
+
 
       --
       -- Name: order_items_id_seq; Type: SEQUENCE; Schema: probe1; Owner: -
@@ -106,11 +112,13 @@ class PgSchemaDdlRewriterTest {
           NO MAXVALUE
           CACHE 1;
 
+
       --
       -- Name: order_items_id_seq; Type: SEQUENCE OWNED BY; Schema: probe1; Owner: -
       --
 
       ALTER SEQUENCE probe1.order_items_id_seq OWNED BY probe1.order_items.id;
+
 
       --
       -- Name: orders_id_seq; Type: SEQUENCE; Schema: probe1; Owner: -
@@ -125,11 +133,13 @@ class PgSchemaDdlRewriterTest {
           CACHE 1
       );
 
+
       --
       -- Name: order_items id; Type: DEFAULT; Schema: probe1; Owner: -
       --
 
       ALTER TABLE ONLY probe1.order_items ALTER COLUMN id SET DEFAULT nextval('probe1.order_items_id_seq'::regclass);
+
 
       --
       -- Name: order_items order_items_pkey; Type: CONSTRAINT; Schema: probe1; Owner: -
@@ -138,12 +148,14 @@ class PgSchemaDdlRewriterTest {
       ALTER TABLE ONLY probe1.order_items
           ADD CONSTRAINT order_items_pkey PRIMARY KEY (id);
 
+
       --
       -- Name: orders orders_code_key; Type: CONSTRAINT; Schema: probe1; Owner: -
       --
 
       ALTER TABLE ONLY probe1.orders
           ADD CONSTRAINT orders_code_key UNIQUE (code);
+
 
       --
       -- Name: orders orders_pkey; Type: CONSTRAINT; Schema: probe1; Owner: -
@@ -152,11 +164,13 @@ class PgSchemaDdlRewriterTest {
       ALTER TABLE ONLY probe1.orders
           ADD CONSTRAINT orders_pkey PRIMARY KEY (id);
 
+
       --
       -- Name: idx_items_note; Type: INDEX; Schema: probe1; Owner: -
       --
 
       CREATE INDEX idx_items_note ON probe1.order_items USING btree (note);
+
 
       --
       -- Name: order_items order_items_order_id_fkey; Type: FK CONSTRAINT; Schema: probe1; Owner: -
@@ -164,6 +178,7 @@ class PgSchemaDdlRewriterTest {
 
       ALTER TABLE ONLY probe1.order_items
           ADD CONSTRAINT order_items_order_id_fkey FOREIGN KEY (order_id) REFERENCES probe1.orders(id);
+
 
       --
       -- PostgreSQL database dump complete
@@ -270,6 +285,7 @@ class PgSchemaDdlRewriterTest {
 
             SET statement_timeout = 0;
             SET client_encoding = 'UTF8';
+
 
             """);
   }

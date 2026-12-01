@@ -7,6 +7,7 @@ package com.wxcount.kailash.engine.slot.facade;
 import com.wxcount.common.exception.ForbiddenException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
+import com.wxcount.kailash.engine.agent.repository.AgentRepository;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.audit.service.AuditQueryService;
@@ -120,6 +121,7 @@ class SlotFacadeTransitionTest {
             new MockEnvironment(),
             auditService,
             mock(AgentOperationService.class),
+            mock(AgentRepository.class),
             absentRelayProvider(),
             mock(SnapshotQuotaGuard.class),
             StubPlacementInputs.affinityService(),

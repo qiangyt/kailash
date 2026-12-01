@@ -37,6 +37,10 @@ class AuditDtoJsonTest {
             "tangka-it",
             "run-42",
             "root",
+            "u7",
+            "tenant-a",
+            "agent-bob",
+            "TENANT",
             "API",
             null,
             120L,
@@ -49,6 +53,11 @@ class AuditDtoJsonTest {
     assertTrue(tree.get("detail").isObject(), "detail must serialize as a JSON object");
     assertEquals("es", tree.get("detail").get("seedSummary").asString());
     assertEquals(3, tree.get("detail").get("docCount").asInt());
+
+    assertEquals("u7", tree.get("ownerUserId").asString());
+    assertEquals("tenant-a", tree.get("tenantId").asString());
+    assertEquals("agent-bob", tree.get("agentId").asString());
+    assertEquals("TENANT", tree.get("executionPool").asString());
 
     AuditEventView back = mapper.readValue(mapper.writeValueAsString(view), AuditEventView.class);
     assertTrue(back.detail().isObject(), "detail must deserialize back as a JSON object");
@@ -69,6 +78,10 @@ class AuditDtoJsonTest {
             null,
             null,
             "root",
+            null,
+            null,
+            null,
+            null,
             "API",
             null,
             null,
@@ -81,6 +94,11 @@ class AuditDtoJsonTest {
     assertFalse(viewTree.has("durationMs"), "durationMs=null must be omitted");
     assertFalse(viewTree.has("detail"), "detail=null must be omitted");
     assertFalse(viewTree.has("callerApp"), "callerApp=null must be omitted");
+
+    assertFalse(viewTree.has("ownerUserId"), "ownerUserId=null must be omitted");
+    assertFalse(viewTree.has("tenantId"), "tenantId=null must be omitted");
+    assertFalse(viewTree.has("agentId"), "agentId=null must be omitted");
+    assertFalse(viewTree.has("executionPool"), "executionPool=null must be omitted");
 
     AuditStatsGroup group = new AuditStatsGroup("redis", 4, 1, 3, 1000L, 2000L, 3000L, null);
     JsonNode groupTree = mapper.readTree(mapper.writeValueAsString(group));

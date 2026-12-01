@@ -53,6 +53,9 @@ public class SnapshotEntity {
   @Column(length = 64)
   private String agentId;
 
+  @Column(length = 64)
+  private String tenantId;
+
   @Column(nullable = false)
   private Instant createdAt;
 
@@ -138,6 +141,14 @@ public class SnapshotEntity {
 
   public void setAgentId(String agentId) {
     this.agentId = agentId;
+  }
+
+  public String getTenantId() {
+    return tenantId;
+  }
+
+  public void setTenantId(String tenantId) {
+    this.tenantId = tenantId;
   }
 
   public Instant getCreatedAt() {

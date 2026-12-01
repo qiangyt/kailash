@@ -15,23 +15,27 @@ from pydantic_core import to_jsonable_python
 
 class AuditEventView(BaseModel):
      # noqa: E501
+    agent_id: Optional[StrictStr] = Field(default=None, alias="agentId")
     caller_app: Optional[StrictStr] = Field(default=None, alias="callerApp")
     caller_run: Optional[StrictStr] = Field(default=None, alias="callerRun")
     category: Optional[StrictStr] = None
     detail: Optional[JsonNode] = None
     duration_ms: Optional[StrictInt] = Field(default=None, alias="durationMs")
     event_type: Optional[StrictStr] = Field(default=None, alias="eventType")
+    execution_pool: Optional[StrictStr] = Field(default=None, alias="executionPool")
     failure_reason: Optional[StrictStr] = Field(default=None, alias="failureReason")
     id: Optional[StrictInt] = None
     occurred_at: Optional[datetime] = Field(default=None, alias="occurredAt")
     operator: Optional[StrictStr] = None
     outcome: Optional[StrictStr] = None
+    owner_user_id: Optional[StrictStr] = Field(default=None, alias="ownerUserId")
     resource_name: Optional[StrictStr] = Field(default=None, alias="resourceName")
     slot_id: Optional[StrictStr] = Field(default=None, alias="slotId")
     slot_lifetime_ms: Optional[StrictInt] = Field(default=None, alias="slotLifetimeMs")
     snapshot_id: Optional[StrictStr] = Field(default=None, alias="snapshotId")
+    tenant_id: Optional[StrictStr] = Field(default=None, alias="tenantId")
     trigger_source: Optional[StrictStr] = Field(default=None, alias="triggerSource")
-    __properties: ClassVar[List[str]] = ["callerApp", "callerRun", "category", "detail", "durationMs", "eventType", "failureReason", "id", "occurredAt", "operator", "outcome", "resourceName", "slotId", "slotLifetimeMs", "snapshotId", "triggerSource"]
+    __properties: ClassVar[List[str]] = ["agentId", "callerApp", "callerRun", "category", "detail", "durationMs", "eventType", "executionPool", "failureReason", "id", "occurredAt", "operator", "outcome", "ownerUserId", "resourceName", "slotId", "slotLifetimeMs", "snapshotId", "tenantId", "triggerSource"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -78,21 +82,25 @@ class AuditEventView(BaseModel):
             return cls.model_validate(obj)
 
         _obj = cls.model_validate({
+            "agentId": obj.get("agentId"),
             "callerApp": obj.get("callerApp"),
             "callerRun": obj.get("callerRun"),
             "category": obj.get("category"),
             "detail": JsonNode.from_dict(obj["detail"]) if obj.get("detail") is not None else None,
             "durationMs": obj.get("durationMs"),
             "eventType": obj.get("eventType"),
+            "executionPool": obj.get("executionPool"),
             "failureReason": obj.get("failureReason"),
             "id": obj.get("id"),
             "occurredAt": obj.get("occurredAt"),
             "operator": obj.get("operator"),
             "outcome": obj.get("outcome"),
+            "ownerUserId": obj.get("ownerUserId"),
             "resourceName": obj.get("resourceName"),
             "slotId": obj.get("slotId"),
             "slotLifetimeMs": obj.get("slotLifetimeMs"),
             "snapshotId": obj.get("snapshotId"),
+            "tenantId": obj.get("tenantId"),
             "triggerSource": obj.get("triggerSource")
         })
         return _obj

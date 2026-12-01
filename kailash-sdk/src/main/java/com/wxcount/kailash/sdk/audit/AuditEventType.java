@@ -36,6 +36,19 @@ public enum AuditEventType {
   SNAPSHOT_CREATE,
   /** Restore from snapshot (detail_json: snapshotRef). */
   SNAPSHOT_RESTORE,
+  /**
+   * Snapshot deleted (detail_json: sizeBytes + autoDeleteOnRelease + cascade + snapshotRef — the
+   * same reference lifecycle chain as SNAPSHOT_CREATE/RESTORE). Shared by the two delete paths,
+   * distinguished by {@code cascade}: the explicit {@code DELETE /api/snapshots/{id}} endpoint
+   * records {@code cascade=false} (operator = the authenticated user, triggerSource=API), while the
+   * release cascade (the {@code autoDeleteOnRelease} loop in the slot row deletion) records {@code
+   * cascade=true} with the originating release's triggerSource and operator (sweeper reclamation →
+   * SWEEPER/operator=system; manual release → API). Attribution columns (owner/tenant/agent) are
+   * frozen from the snapshot row, so deleting an orphaned snapshot (its slot row already gone)
+   * still attributes. Rows kept on release ({@code autoDeleteOnRelease=false} template snapshots)
+   * are never recorded here — their only reclamation path is the explicit delete above.
+   */
+  SNAPSHOT_DELETE,
   /** Category hot-enabled (detail_json: target enabled value). */
   CATEGORY_ENABLE,
   /**

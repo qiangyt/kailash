@@ -25,7 +25,11 @@ import java.time.Instant;
       @Index(name = "idx_ka_audit_slot", columnList = "slot_id"),
       @Index(name = "idx_ka_audit_caller", columnList = "caller_app, caller_run"),
       @Index(name = "idx_ka_audit_category_time", columnList = "category, occurred_at"),
-      @Index(name = "idx_ka_audit_occurred_at", columnList = "occurred_at")
+      @Index(name = "idx_ka_audit_occurred_at", columnList = "occurred_at"),
+
+      @Index(name = "idx_ka_audit_tenant", columnList = "tenant_id"),
+      @Index(name = "idx_ka_audit_agent", columnList = "agent_id"),
+      @Index(name = "idx_ka_audit_owner_time", columnList = "owner_user_id, occurred_at")
     })
 public class AuditEventEntity {
 
@@ -57,6 +61,18 @@ public class AuditEventEntity {
 
   @Column(nullable = false)
   private String operator;
+
+  @Column(length = 64)
+  private String ownerUserId;
+
+  @Column(length = 64)
+  private String tenantId;
+
+  @Column(length = 64)
+  private String agentId;
+
+  @Column(length = 16)
+  private String executionPool;
 
   @Column(nullable = false, length = 16)
   private String triggerSource;
@@ -153,6 +169,38 @@ public class AuditEventEntity {
 
   public void setOperator(String operator) {
     this.operator = operator;
+  }
+
+  public String getOwnerUserId() {
+    return ownerUserId;
+  }
+
+  public void setOwnerUserId(String ownerUserId) {
+    this.ownerUserId = ownerUserId;
+  }
+
+  public String getTenantId() {
+    return tenantId;
+  }
+
+  public void setTenantId(String tenantId) {
+    this.tenantId = tenantId;
+  }
+
+  public String getAgentId() {
+    return agentId;
+  }
+
+  public void setAgentId(String agentId) {
+    this.agentId = agentId;
+  }
+
+  public String getExecutionPool() {
+    return executionPool;
+  }
+
+  public void setExecutionPool(String executionPool) {
+    this.executionPool = executionPool;
   }
 
   public String getTriggerSource() {

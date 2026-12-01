@@ -9,7 +9,7 @@
 kailash 有两种部署形态；本页走的是 Compose 栈（分离式）：
 
 - **分离式（本页）**——kailash 控制面容器 + 一个或多个独立 `kailash-agent` 数据面容器。agent 持有全部 driver 与实例凭证，经反向 WebSocket RPC 连控制面。公共、局域网、BYOC 场景的 agent 都是这个形态。
-- **一体式（单 JVM）**——设 `kailash.agent.embedded=true` 并把 `kailash.agent.embedded-config` 指向一份 `agent.yml`：agent 内核直接装配进引擎所在 JVM，指令为方法直调（不走 WebSocket）。适合单机部署与本地开发；仓库自身的集成测试全跑这个形态。
+- **一体式（单 JVM）**——设 `kailash.agent.embedded=true` 并把 `kailash.agent.embedded-config` 指向一份 `agent.yml`：agent 内核直接装配进引擎所在 JVM，指令为方法直调（不走 WebSocket）。适合单机部署与本地开发；仓库自身的集成测试全跑这个形态。内嵌 agent 是系统提供的，按 PROVIDER 池注册：它的 `agent.yml` 不得申报 `site`（申报了启动即失败，报 `400 site must not be declared …`）；租户经 PROVIDER 兜底使用它的实例——内建 `default` 租户自带开启。
 
 两种形态共用同一份 `agent.yml` schema——同结构同键，一份清单文件两种宿主。
 

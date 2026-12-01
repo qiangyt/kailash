@@ -115,7 +115,7 @@ const { t } = useI18n();
 const statsData = ref<AuditStatsGroup[]>([]);
 const loading = ref(false);
 
-const groupBy = ref<"category" | "callerApp" | "callerRun" | "operator">("category");
+const groupBy = ref<"category" | "callerApp" | "callerRun" | "operator" | "tenantId" | "agentId">("category");
 const granularity = ref<"" | "HOUR" | "DAY">("");
 const timeRange = ref<[Date, Date] | undefined>(undefined);
 
@@ -124,6 +124,8 @@ const groupByOptions = [
   { label: t('audit.stats.groupByOptions.callerApp'), value: 'callerApp' },
   { label: t('audit.stats.groupByOptions.callerRun'), value: 'callerRun' },
   { label: t('audit.stats.groupByOptions.operator'), value: 'operator' },
+  { label: t('audit.stats.groupByOptions.tenantId'), value: 'tenantId' },
+  { label: t('audit.stats.groupByOptions.agentId'), value: 'agentId' },
 ];
 
 const granularityOptions = [
