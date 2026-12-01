@@ -73,6 +73,17 @@ public final class LoopbackRepositories {
                                 && Objects.equals(
                                     e.getInstanceName(), inv.getArgument(1, String.class)))
                     .count());
+
+    when(repository.countByTenantIdAndProvider(anyString(), anyBoolean()))
+        .thenAnswer(
+            inv -> {
+              String tenantId = inv.getArgument(0, String.class);
+              boolean provider = inv.getArgument(1, Boolean.class);
+              return slots.values().stream()
+                  .filter(e -> Objects.equals(e.getTenantId(), tenantId))
+                  .filter(e -> e.isProvider() == provider)
+                  .count();
+            });
     when(repository.findByExpiresAtLessThanOrderByExpiresAtAsc(any(Instant.class)))
         .thenAnswer(
             inv ->

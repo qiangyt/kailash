@@ -43,6 +43,10 @@ public class TenantRegistryService {
     return tenantRepository.findByTenantId(tenantId);
   }
 
+  public Optional<TenantEntity> findForUpdate(String tenantId) {
+    return tenantRepository.findByTenantIdForUpdate(tenantId);
+  }
+
   public List<TenantEntity> list() {
     return tenantRepository.findAll().stream()
         .sorted(Comparator.comparing(TenantEntity::getTenantId))

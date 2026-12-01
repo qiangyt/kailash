@@ -128,7 +128,8 @@ class SlotFacadeWaitTest {
             slotStore,
             new InMemoryCredentialGroupStore(),
             enablement,
-            StubPlacementInputs.over(slotStore));
+            StubPlacementInputs.over(slotStore),
+            StubPlacementInputs.lenientTenantRegistry());
     SlotService service =
         new SlotService(
             new SpecModuleRegistry(List.of(new EngineTestSpecModule())),

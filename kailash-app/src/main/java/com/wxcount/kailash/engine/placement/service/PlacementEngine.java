@@ -209,13 +209,8 @@ public final class PlacementEngine {
     if (tracker.quotaBlocked) {
       return rejection(
           PlacementFailure.PROVIDER_QUOTA_EXHAUSTED,
-          "provider pool quota exhausted for tenant "
-              + request.tenantId()
-              + " (quota="
-              + request.providerQuota()
-              + ", active="
-              + request.providerSlotCount()
-              + ")");
+          quotaExhaustedMessage(
+              request.tenantId(), request.providerQuota(), request.providerSlotCount()));
     }
     if (tracker.fullSeen) {
       return rejection(
@@ -231,5 +226,15 @@ public final class PlacementEngine {
     Objects.requireNonNull(reason, "rejection reason");
     return new PlacementDecision(
         List.of(), null, false, new PlacementDecision.Rejection(reason, message));
+  }
+
+  public static String quotaExhaustedMessage(String tenantId, Integer quota, long active) {
+    return "provider pool quota exhausted for tenant "
+        + tenantId
+        + " (quota="
+        + quota
+        + ", active="
+        + active
+        + ")";
   }
 }

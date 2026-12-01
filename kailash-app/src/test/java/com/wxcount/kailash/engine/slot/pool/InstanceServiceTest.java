@@ -11,6 +11,7 @@ import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.ConflictException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.kailash.engine.agent.dispatch.AgentSlotDriverResolver;
@@ -18,6 +19,7 @@ import com.wxcount.kailash.engine.agent.repository.AgentEntity;
 import com.wxcount.kailash.engine.agent.repository.AgentRepository;
 import com.wxcount.kailash.engine.agent.repository.OperationRepository;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
+import com.wxcount.kailash.engine.placement.service.PlacementEngine;
 import com.wxcount.kailash.engine.placement.service.PlacementIdentity;
 import com.wxcount.kailash.engine.placement.service.PlacementInputs;
 import com.wxcount.kailash.engine.placement.service.StubPlacementInputs;
@@ -60,6 +62,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.slf4j.LoggerFactory;
 import org.springframework.mock.env.MockEnvironment;
 
@@ -71,6 +74,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -113,7 +117,8 @@ class InstanceServiceTest {
             slotRepository,
             groupStore,
             enablement,
-            StubPlacementInputs.over(slotRepository));
+            StubPlacementInputs.over(slotRepository),
+            StubPlacementInputs.lenientTenantRegistry());
 
     serviceLogger = (Logger) LoggerFactory.getLogger(InstanceService.class);
     serviceLoggerOriginalLevel = serviceLogger.getLevel();
@@ -209,7 +214,8 @@ class InstanceServiceTest {
             slotRepository,
             groupStore,
             enablement,
-            StubPlacementInputs.over(slotRepository));
+            StubPlacementInputs.over(slotRepository),
+            StubPlacementInputs.lenientTenantRegistry());
 
     assertThat(
             overMockStore
@@ -399,7 +405,8 @@ class InstanceServiceTest {
             slotRepository,
             groupStore,
             enablement,
-            StubPlacementInputs.over(slotRepository));
+            StubPlacementInputs.over(slotRepository),
+            StubPlacementInputs.lenientTenantRegistry());
 
     assertThat(
             overMockStore
@@ -441,7 +448,8 @@ class InstanceServiceTest {
             slotRepository,
             groupStore,
             enablement,
-            StubPlacementInputs.over(slotRepository));
+            StubPlacementInputs.over(slotRepository),
+            StubPlacementInputs.lenientTenantRegistry());
 
     assertThatThrownBy(
             () ->
@@ -491,7 +499,8 @@ class InstanceServiceTest {
             slotRepository,
             groupStore,
             enablement,
-            StubPlacementInputs.over(slotRepository));
+            StubPlacementInputs.over(slotRepository),
+            StubPlacementInputs.lenientTenantRegistry());
 
     assertThat(
             overMockStore
@@ -529,7 +538,8 @@ class InstanceServiceTest {
             slotRepository,
             groupStore,
             enablement,
-            StubPlacementInputs.over(slotRepository));
+            StubPlacementInputs.over(slotRepository),
+            StubPlacementInputs.lenientTenantRegistry());
 
     assertThat(
             overMockStore
@@ -562,7 +572,8 @@ class InstanceServiceTest {
             slotRepository,
             groupStore,
             enablement,
-            StubPlacementInputs.over(slotRepository));
+            StubPlacementInputs.over(slotRepository),
+            StubPlacementInputs.lenientTenantRegistry());
 
     assertThatThrownBy(
             () ->
@@ -720,6 +731,8 @@ class InstanceServiceTest {
     tenant.setProviderFallback(true);
     when(tenantRepository.findByTenantId(tenantId)).thenReturn(Optional.of(tenant));
 
+    when(tenantRepository.findByTenantIdForUpdate(tenantId)).thenReturn(Optional.of(tenant));
+
     AgentRepository agentRepository = mock(AgentRepository.class);
     AgentEntity embeddedProvider = new AgentEntity();
     embeddedProvider.setAgentId(AgentSlotDriverResolver.EMBEDDED_AGENT_ID);
@@ -736,7 +749,13 @@ class InstanceServiceTest {
             StubPlacementInputs.affinityService());
     InstanceService providerService =
         new InstanceService(
-            instanceStore, specModules, slotRepository, groupStore, enablement, placementInputs);
+            instanceStore,
+            specModules,
+            slotRepository,
+            groupStore,
+            enablement,
+            placementInputs,
+            new TenantRegistryService(tenantRepository));
     PlacementIdentity identity = new PlacementIdentity(tenantId, null);
 
     agentRow(CATEGORY, "pg-provider-bound", AgentSlotDriverResolver.EMBEDDED_AGENT_ID);
@@ -751,6 +770,156 @@ class InstanceServiceTest {
     PlacedInstance second = providerService.selectAndLock(CATEGORY, null, "alice", null, identity);
     assertThat(second.entity().getName()).isEqualTo("pg-provider-bound");
     assertThat(second.providerFallback()).isTrue();
+  }
+
+  @Test
+  @DisplayName(
+      "selectAndLock: instance row locks (candidate loop) precede the tenant row lock (global lock"
+          + " order invariant)")
+  void selectAndLock_instanceRowLocksPrecedeTenantRowLock() {
+    String tenantId = "tenant-a";
+    TenantRepository tenantRepository = mock(TenantRepository.class);
+    TenantEntity tenant = new TenantEntity();
+    tenant.setTenantId(tenantId);
+    tenant.setProviderFallback(true);
+    tenant.setProviderSlotQuota(16);
+
+    when(tenantRepository.findByTenantId(tenantId)).thenReturn(Optional.of(tenant));
+    when(tenantRepository.findByTenantIdForUpdate(tenantId)).thenReturn(Optional.of(tenant));
+
+    AgentRepository agentRepository = mock(AgentRepository.class);
+    AgentEntity embeddedProvider = new AgentEntity();
+    embeddedProvider.setAgentId(AgentSlotDriverResolver.EMBEDDED_AGENT_ID);
+    embeddedProvider.setPool("PROVIDER");
+    embeddedProvider.setWeight(1.0);
+    when(agentRepository.findAll()).thenReturn(List.of(embeddedProvider));
+
+    InstanceRepository store = mock(InstanceRepository.class);
+    when(store.findByCategory(CATEGORY)).thenAnswer(inv -> instanceStore.findByCategory(CATEGORY));
+    when(store.findByCategoryAndNameForUpdate(anyString(), anyString()))
+        .thenAnswer(
+            inv ->
+                instanceStore.findByCategoryAndNameForUpdate(
+                    inv.getArgument(0), inv.getArgument(1)));
+
+    agentRow(CATEGORY, "pg-provider-1", AgentSlotDriverResolver.EMBEDDED_AGENT_ID);
+
+    InstanceService providerService =
+        new InstanceService(
+            store,
+            specModules,
+            slotRepository,
+            groupStore,
+            enablement,
+            new PlacementInputs(
+                new TenantRegistryService(tenantRepository),
+                agentRepository,
+                mock(OperationRepository.class),
+                slotRepository,
+                StubPlacementInputs.affinityService()),
+            new TenantRegistryService(tenantRepository));
+
+    PlacedInstance placed =
+        providerService.selectAndLock(
+            CATEGORY, null, null, null, new PlacementIdentity(tenantId, null));
+    assertThat(placed.providerFallback())
+        .as("the PROVIDER fallback leg was actually taken, so the in-lock recheck really ran")
+        .isTrue();
+
+    InOrder inOrder = inOrder(tenantRepository, instanceStore);
+    inOrder.verify(instanceStore).findByCategoryAndNameForUpdate(eq(CATEGORY), anyString());
+    inOrder.verify(tenantRepository).findByTenantIdForUpdate("tenant-a");
+  }
+
+  @Test
+  @DisplayName(
+      "reverifyProviderQuotaUnderLock: tenant row missing -> InternalErrorException (fail-fast)")
+  void reverifyQuotaUnderLock_tenantRowMissing_failsFast() {
+    TenantRepository tenantRepository = mock(TenantRepository.class);
+    when(tenantRepository.findByTenantIdForUpdate("tenant-a")).thenReturn(Optional.empty());
+
+    assertThatThrownBy(
+            () ->
+                reverifyServiceOver(tenantRepository)
+                    .reverifyProviderQuotaUnderLock("tenant-a", CATEGORY, "8.*", null))
+        .isInstanceOf(InternalErrorException.class)
+        .hasMessageContaining("disappeared during provider-quota recheck");
+  }
+
+  @Test
+  @DisplayName("reverifyProviderQuotaUnderLock: null quota (unlimited) -> passes")
+  void reverifyQuotaUnderLock_nullQuota_passes() {
+    TenantRepository tenantRepository = mock(TenantRepository.class);
+    TenantEntity tenant = new TenantEntity();
+    tenant.setTenantId("tenant-a");
+    when(tenantRepository.findByTenantIdForUpdate("tenant-a")).thenReturn(Optional.of(tenant));
+
+    assertThatCode(
+            () ->
+                reverifyServiceOver(tenantRepository)
+                    .reverifyProviderQuotaUnderLock("tenant-a", CATEGORY, "8.*", null))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
+  @DisplayName("reverifyProviderQuotaUnderLock: active provider slots below quota -> passes")
+  void reverifyQuotaUnderLock_countBelowQuota_passes() {
+    TenantRepository tenantRepository = mock(TenantRepository.class);
+    TenantEntity tenant = new TenantEntity();
+    tenant.setTenantId("tenant-a");
+    tenant.setProviderSlotQuota(2);
+    when(tenantRepository.findByTenantIdForUpdate("tenant-a")).thenReturn(Optional.of(tenant));
+    SlotEntity active = fakeSlot(CATEGORY, "pg-provider-1");
+    active.setTenantId("tenant-a");
+    active.setProvider(true);
+    slotRepository.save(active);
+
+    assertThatCode(
+            () ->
+                reverifyServiceOver(tenantRepository)
+                    .reverifyProviderQuotaUnderLock("tenant-a", CATEGORY, "8.*", null))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
+  @DisplayName(
+      "reverifyProviderQuotaUnderLock: active provider slots reach quota -> 409 with the shared"
+          + " PlacementEngine message")
+  void reverifyQuotaUnderLock_countReachesQuota_conflictWithSharedMessage() {
+    TenantRepository tenantRepository = mock(TenantRepository.class);
+    TenantEntity tenant = new TenantEntity();
+    tenant.setTenantId("tenant-a");
+    tenant.setProviderSlotQuota(2);
+    when(tenantRepository.findByTenantIdForUpdate("tenant-a")).thenReturn(Optional.of(tenant));
+    for (int i = 0; i < 2; i++) {
+      SlotEntity active = fakeSlot(CATEGORY, "pg-provider-1");
+      active.setTenantId("tenant-a");
+      active.setProvider(true);
+      slotRepository.save(active);
+    }
+
+    assertThatThrownBy(
+            () ->
+                reverifyServiceOver(tenantRepository)
+                    .reverifyProviderQuotaUnderLock("tenant-a", CATEGORY, "8.*", null))
+        .isInstanceOfSatisfying(
+            ConflictException.class,
+            e -> {
+              assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.SLOT_PLACEMENT_CONFLICT);
+              assertThat(e.getMessage())
+                  .isEqualTo(PlacementEngine.quotaExhaustedMessage("tenant-a", 2, 2));
+            });
+  }
+
+  private InstanceService reverifyServiceOver(TenantRepository tenantRepository) {
+    return new InstanceService(
+        instanceStore,
+        specModules,
+        slotRepository,
+        groupStore,
+        enablement,
+        StubPlacementInputs.over(slotRepository),
+        new TenantRegistryService(tenantRepository));
   }
 
   @Test
@@ -856,7 +1025,8 @@ class InstanceServiceTest {
             slotRepository,
             groupStore,
             enablement,
-            StubPlacementInputs.over(slotRepository));
+            StubPlacementInputs.over(slotRepository),
+            StubPlacementInputs.lenientTenantRegistry());
 
     assertThatThrownBy(
             () ->
@@ -1693,7 +1863,8 @@ class InstanceServiceTest {
             slotRepository,
             groupStore,
             enablement,
-            StubPlacementInputs.over(slotRepository));
+            StubPlacementInputs.over(slotRepository),
+            StubPlacementInputs.lenientTenantRegistry());
 
     assertThatThrownBy(
             () ->

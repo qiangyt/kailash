@@ -28,6 +28,11 @@ public final class StubPlacementInputs {
         affinityService());
   }
 
+  public static TenantRegistryService lenientTenantRegistry() {
+    return new TenantRegistryService(
+        Mockito.mock(TenantRepository.class, Mockito.withSettings().lenient()));
+  }
+
   public static AffinityService affinityService() {
     return new AffinityService(
         Mockito.mock(AffinityRepository.class, Mockito.withSettings().lenient()),

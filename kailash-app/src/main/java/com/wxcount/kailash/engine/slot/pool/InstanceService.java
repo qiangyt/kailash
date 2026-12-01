@@ -4,8 +4,10 @@
  */
 package com.wxcount.kailash.engine.slot.pool;
 
+import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.ConflictException;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
@@ -18,6 +20,8 @@ import com.wxcount.kailash.engine.slot.repository.InstanceEntity;
 import com.wxcount.kailash.engine.slot.repository.InstanceRepository;
 import com.wxcount.kailash.engine.slot.repository.SlotRepository;
 import com.wxcount.kailash.engine.slot.service.CategoryEnablement;
+import com.wxcount.kailash.engine.tenant.repository.TenantEntity;
+import com.wxcount.kailash.engine.tenant.service.TenantRegistryService;
 import com.wxcount.kailash.sdk.dto.InstanceDescriptor;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.error.KailashErrorCode;
@@ -54,6 +58,7 @@ public class InstanceService {
   private final CredentialGroupStore groupStore;
   private final CategoryEnablement enablement;
   private final PlacementInputs placementInputs;
+  private final TenantRegistryService tenantRegistry;
 
   public InstanceService(
       InstanceRepository instanceRepository,
@@ -61,13 +66,15 @@ public class InstanceService {
       SlotRepository slotRepository,
       CredentialGroupStore groupStore,
       CategoryEnablement enablement,
-      PlacementInputs placementInputs) {
+      PlacementInputs placementInputs,
+      TenantRegistryService tenantRegistry) {
     this.instanceRepository = instanceRepository;
     this.specModules = specModules;
     this.slotRepository = slotRepository;
     this.groupStore = groupStore;
     this.enablement = enablement;
     this.placementInputs = placementInputs;
+    this.tenantRegistry = tenantRegistry;
   }
 
   public void validateAgentInstance(
@@ -458,6 +465,8 @@ public class InstanceService {
                   : " (snapshot-pinned instance " + pinnedInstance + " full)")
               + " (release a slot or register a new instance, or wait with whenFull=WAIT)");
     }
+
+    reverifyQuotaIfProviderLeg(decision, identity, category, requestedVersion, pinnedInstance);
     boolean affinityHit =
         decision.affinityTarget() != null
             && decision.affinityTarget().equals(chosen.entity().getName());
@@ -466,6 +475,53 @@ public class InstanceService {
         slotRepository.findResourceNames(category, chosen.entity().getName()),
         decision.providerFallback(),
         affinityHit);
+  }
+
+  private void reverifyQuotaIfProviderLeg(
+      PlacementDecision decision,
+      PlacementIdentity identity,
+      String category,
+      String requestedVersion,
+      String pinnedInstance) {
+    if (decision.providerFallback()) {
+      reverifyProviderQuotaUnderLock(
+          identity.tenantId(), category, requestedVersion, pinnedInstance);
+    }
+  }
+
+  void reverifyProviderQuotaUnderLock(
+      String tenantId, String category, String requestedVersion, String pinnedInstance) {
+    TenantEntity lockedTenant =
+        tenantRegistry
+            .findForUpdate(tenantId)
+            .orElseThrow(
+                () ->
+                    new InternalErrorException(
+                        SystemErrorCode.ILLEGAL_STATE,
+                        "tenant row "
+                            + tenantId
+                            + " disappeared during provider-quota recheck"
+                            + " (ka_tenant has no delete API - manual DB deletion"
+                            + " mid-placement?)"));
+    Integer quota = lockedTenant.getProviderSlotQuota();
+    if (quota == null) {
+      return;
+    }
+    long active = slotRepository.countByTenantIdAndProvider(tenantId, true);
+    if (active >= quota) {
+      log.warn(
+          "[slot-placement] acquire rejected in-lock, category={}, requestedVersion={}, pinned={},"
+              + " reason=PROVIDER_QUOTA_EXHAUSTED, tenant={}, quota={}, active={}",
+          category,
+          requestedVersion,
+          pinnedInstance,
+          tenantId,
+          quota,
+          active);
+      throw new ConflictException(
+          SlotErrorCode.SLOT_PLACEMENT_CONFLICT,
+          PlacementEngine.quotaExhaustedMessage(tenantId, quota, active));
+    }
   }
 
   private Set<String> groupBoundOf(

@@ -100,7 +100,8 @@ class CategoryAdmissionConcurrencyTest {
             slotStore,
             new InMemoryCredentialGroupStore(),
             enablement,
-            StubPlacementInputs.over(slotStore));
+            StubPlacementInputs.over(slotStore),
+            StubPlacementInputs.lenientTenantRegistry());
     service =
         new SlotService(
             engineTestSpecModules(),
@@ -314,7 +315,8 @@ class CategoryAdmissionConcurrencyTest {
             slotStore,
             new InMemoryCredentialGroupStore(),
             enablement,
-            StubPlacementInputs.over(slotStore)),
+            StubPlacementInputs.over(slotStore),
+            StubPlacementInputs.lenientTenantRegistry()),
         store,
         new MockEnvironment(),
         mock(AuditService.class),
