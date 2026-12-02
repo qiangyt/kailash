@@ -85,7 +85,7 @@
 
         <it.reuseForks>true</it.reuseForks>
 
-        <wxcount.version>0.4.11</wxcount.version>
+        <wxcount.version>0.4.12</wxcount.version>
 
         <springdoc.version>3.0.3</springdoc.version>
 
@@ -733,26 +733,5 @@
             </build>
         </profile>
     </profiles>
-
-    <pluginRepositories>
-        <pluginRepository>
-            <id>aliyun-public</id>
-            <url>https://maven.aliyun.com/repository/public</url>
-            <releases><enabled>true</enabled></releases>
-            <snapshots><enabled>true</enabled></snapshots>
-        </pluginRepository>
-        <pluginRepository>
-            <id>aliyun-spring-plugin</id>
-            <url>https://maven.aliyun.com/repository/spring-plugin</url>
-            <releases><enabled>true</enabled></releases>
-            <snapshots><enabled>true</enabled></snapshots>
-        </pluginRepository>
-        <pluginRepository>
-            <id>aliyun-graalvm</id>
-            <url>https://maven.aliyun.com/repository/graalvm</url>
-            <releases><enabled>true</enabled></releases>
-            <snapshots><enabled>true</enabled></snapshots>
-        </pluginRepository>
-    </pluginRepositories>
 
 </project>

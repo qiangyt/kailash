@@ -386,7 +386,7 @@ class Configuration:
         return "Python SDK Debug Report:\n"\
                "OS: {env}\n"\
                "Python Version: {pyversion}\n"\
-               "Version of the API: 0.9.11\n"\
+               "Version of the API: 0.9.12\n"\
                "SDK Package Version: 0.2.1".\
                format(env=sys.platform, pyversion=sys.version)
 
