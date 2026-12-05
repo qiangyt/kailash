@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/http/httputil"
@@ -254,13 +255,100 @@ func parameterToJson(obj interface{}) (string, error) {
 	return string(jsonBuf), err
 }
 
+func redactDebugDump(dump []byte, contentType string) string {
+	headerEnd := bytes.Index(dump, []byte("\r\n\r\n"))
+	if headerEnd < 0 {
+		return "<invalid HTTP dump omitted: missing header/body separator>"
+	}
+	header := string(dump[:headerEnd])
+	body := dump[headerEnd+4:]
+	lines := strings.Split(header, "\r\n")
+	redactPrevious := false
+	for i := 1; i < len(lines); i++ {
+		line := lines[i]
+		if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") {
+			if redactPrevious {
+				lines[i] = " ***"
+			}
+			continue
+		}
+		name, _, found := strings.Cut(line, ":")
+		normalized := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(name), "-", ""))
+		normalized = strings.ReplaceAll(normalized, "_", "")
+		redactPrevious = found && isSensitiveDebugHeader(normalized)
+		if redactPrevious {
+			lines[i] = name + ": ***"
+		}
+	}
+	header = strings.Join(lines, "\r\n")
+	if len(body) == 0 {
+		return header + "\r\n\r\n"
+	}
+	mediaType, _, _ := mime.ParseMediaType(contentType)
+	isJSON := JsonCheck.MatchString(mediaType)
+	if !isJSON {
+		if mediaType == "" {
+			mediaType = http.DetectContentType(body)
+		}
+		return fmt.Sprintf("%s\r\n\r\n<non-JSON body omitted: type=%s bytes=%d>", header, mediaType, len(body))
+	}
+	var value interface{}
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	if err := decoder.Decode(&value); err != nil || decoder.Decode(new(interface{})) != io.EOF {
+		return fmt.Sprintf("%s\r\n\r\n<invalid JSON body omitted: bytes=%d>", header, len(body))
+	}
+	redactJSONValue(value)
+	redactedBody, err := json.Marshal(value)
+	if err != nil {
+		return fmt.Sprintf("%s\r\n\r\n<invalid JSON body omitted: bytes=%d>", header, len(body))
+	}
+	return header + "\r\n\r\n" + string(redactedBody)
+}
+
+func isSensitiveDebugHeader(normalized string) bool {
+	switch normalized {
+	case "authorization", "proxyauthorization", "authentication", "cookie", "setcookie",
+		"apikey", "xapikey", "xadminapikey", "xauthorization",
+		"authtoken", "xauthtoken", "accesstoken", "xaccesstoken", "csrftoken", "xcsrftoken":
+		return true
+	default:
+		return false
+	}
+}
+
+func redactJSONValue(value interface{}) {
+	switch typed := value.(type) {
+	case map[string]interface{}:
+		for key, child := range typed {
+			normalized := strings.ReplaceAll(strings.ReplaceAll(strings.ToLower(key), "-", ""), "_", "")
+			if isSensitiveDebugJSONKey(normalized) {
+				typed[key] = "***"
+				continue
+			}
+			redactJSONValue(child)
+		}
+	case []interface{}:
+		for _, child := range typed {
+			redactJSONValue(child)
+		}
+	}
+}
+
+func isSensitiveDebugJSONKey(normalized string) bool {
+	return normalized == "authorization" ||
+		strings.HasSuffix(normalized, "password") || strings.HasSuffix(normalized, "passwd") ||
+		strings.HasSuffix(normalized, "token") || strings.HasSuffix(normalized, "apikey") ||
+		strings.HasSuffix(normalized, "secret")
+}
+
 func (c *APIClient) callAPI(request *http.Request) (*http.Response, error) {
 	if c.cfg.Debug {
 		dump, err := httputil.DumpRequestOut(request, true)
 		if err != nil {
 			return nil, err
 		}
-		log.Printf("\n%s\n", string(dump))
+		log.Printf("\n%s\n", redactDebugDump(dump, request.Header.Get("Content-Type")))
 	}
 
 	resp, err := c.cfg.HTTPClient.Do(request)
@@ -273,7 +361,7 @@ func (c *APIClient) callAPI(request *http.Request) (*http.Response, error) {
 		if err != nil {
 			return resp, err
 		}
-		log.Printf("\n%s\n", string(dump))
+		log.Printf("\n%s\n", redactDebugDump(dump, resp.Header.Get("Content-Type")))
 	}
 	return resp, err
 }

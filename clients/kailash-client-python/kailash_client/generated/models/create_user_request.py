@@ -5,7 +5,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
 from typing import Optional, Set
@@ -19,8 +19,18 @@ class CreateUserRequest(BaseModel):
     password: Annotated[str, Field(min_length=8, strict=True, max_length=2147483647)]
     role: Annotated[str, Field(min_length=1, strict=True)]
     tenant_id: Optional[Annotated[str, Field(min_length=0, strict=True, max_length=64)]] = Field(default=None, alias="tenantId")
-    username: Annotated[str, Field(min_length=1, strict=True)]
+    username: Annotated[str, Field(min_length=0, strict=True, max_length=64)]
     __properties: ClassVar[List[str]] = ["agentPool", "nickName", "password", "role", "tenantId", "username"]
+
+    @field_validator('username')
+    def username_validate_regular_expression(cls, value):
+
+        if not isinstance(value, str):
+            value = str(value)
+
+        if not re.fullmatch(r"[A-Za-z0-9_.@-]+", value):
+            raise ValueError(r"must validate the regular expression /[A-Za-z0-9_.@-]+/")
+        return value
 
     model_config = ConfigDict(
         validate_by_name=True,

@@ -313,7 +313,7 @@ components:
           description: "Whether the driver materializes the primary resource at acquire. Tri-state Boolean: null = driver default (per-driver, documented in each plugin README); explicit true/false = consumer override, unsupported values fail fast with 400."
           type: "boolean"
         proxyPort:
-          description: "Optional SOCKS5 proxy port for this browser context (per-context egress via the kailash tunnel); null = direct connection."
+          description: "Optional SOCKS5 proxy port for this browser context (per-context egress via the kailash tunnel); null means no proxy is configured, and direct connectivity depends on the Chrome host network."
           format: "int32"
           maximum: 65535
           minimum: 1
@@ -371,7 +371,9 @@ components:
           minLength: 0
           type: "string"
         username:
-          minLength: 1
+          maxLength: 64
+          minLength: 0
+          pattern: "[A-Za-z0-9_.@-]+"
           type: "string"
       required:
         - "nickName"
@@ -744,7 +746,9 @@ components:
           minLength: 1
           type: "string"
         username:
-          minLength: 1
+          maxLength: 64
+          minLength: 0
+          pattern: "[A-Za-z0-9_.@-]+"
           type: "string"
       required:
         - "password"
@@ -1657,6 +1661,9 @@ components:
         nickName:
           type: "string"
         username:
+          maxLength: 64
+          minLength: 0
+          pattern: "[A-Za-z0-9_.@-]+"
           type: "string"
       type: "object"
     UpdateTenantRequest:
@@ -1750,7 +1757,7 @@ info:
     name: "Business Source License 1.1"
     url: "https://spdx.org/licenses/BUSL-1.1.html"
   title: "Kailash API"
-  version: "0.9.12"
+  version: "0.9.13"
 openapi: "3.1.0"
 paths:
   "/api/audit/events":

@@ -14,7 +14,7 @@ type CreateUserRequest struct {
 	Password  string  `json:"password"`
 	Role      string  `json:"role"`
 	TenantId  *string `json:"tenantId,omitempty"`
-	Username  string  `json:"username"`
+	Username  string  `json:"username" validate:"regexp=[A-Za-z0-9_.@-]+"`
 }
 
 type _CreateUserRequest CreateUserRequest

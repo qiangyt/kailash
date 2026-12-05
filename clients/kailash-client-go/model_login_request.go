@@ -10,7 +10,7 @@ var _ MappedNullable = &LoginRequest{}
 
 type LoginRequest struct {
 	Password string `json:"password"`
-	Username string `json:"username"`
+	Username string `json:"username" validate:"regexp=[A-Za-z0-9_.@-]+"`
 }
 
 type _LoginRequest LoginRequest

@@ -8,7 +8,7 @@ var _ MappedNullable = &UpdateOwnProfileRequest{}
 
 type UpdateOwnProfileRequest struct {
 	NickName *string `json:"nickName,omitempty"`
-	Username *string `json:"username,omitempty"`
+	Username *string `json:"username,omitempty" validate:"regexp=[A-Za-z0-9_.@-]+"`
 }
 
 func NewUpdateOwnProfileRequest() *UpdateOwnProfileRequest {

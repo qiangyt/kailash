@@ -5,8 +5,9 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
+from typing_extensions import Annotated
 from typing import Optional, Set
 from typing_extensions import Self
 from pydantic_core import to_jsonable_python
@@ -14,8 +15,21 @@ from pydantic_core import to_jsonable_python
 class UpdateOwnProfileRequest(BaseModel):
      # noqa: E501
     nick_name: Optional[StrictStr] = Field(default=None, alias="nickName")
-    username: Optional[StrictStr] = None
+    username: Optional[Annotated[str, Field(min_length=0, strict=True, max_length=64)]] = None
     __properties: ClassVar[List[str]] = ["nickName", "username"]
+
+    @field_validator('username')
+    def username_validate_regular_expression(cls, value):
+
+        if value is None:
+            return value
+
+        if not isinstance(value, str):
+            value = str(value)
+
+        if not re.fullmatch(r"[A-Za-z0-9_.@-]+", value):
+            raise ValueError(r"must validate the regular expression /[A-Za-z0-9_.@-]+/")
+        return value
 
     model_config = ConfigDict(
         validate_by_name=True,
