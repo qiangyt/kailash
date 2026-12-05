@@ -2553,7 +2553,7 @@
 <p>This page shows when and how to put several slots into one <strong>credential
 group</strong> — slots that share a single account on the infrastructure — by passing
 <code>requestedCredentials</code> in the acquire spec. The underlying model (per-category,
-per-instance keyspace; join/confirm/leave counting) is explained in
+per-instance, per-tenant keyspace; join/confirm/leave counting) is explained in
 <a href="../../concepts/specs-credentials/">Specs &amp; Credentials</a>; this page is the
 hands-on recipe.</p>
 <h2 id="when-you-need-a-group">When you need a group<a class="headerlink" href="#when-you-need-a-group" title="Permanent link">&para;</a></h2>
@@ -2593,10 +2593,31 @@ so the shared login still keeps each connection in its own slot's data.</p>
   creates the group with the password you passed; any later acquire with the
   same username must repeat the <strong>same</strong> password, or it is rejected with
   <code>400</code>. A group never has two passwords.</li>
-<li><strong>Groups are keyed per category and per instance.</strong> <code>it-suite</code> on
-  PostgreSQL and <code>it-suite</code> on MinIO are two groups that happen to share a
+<li><strong>Groups are keyed per category, per instance, and per tenant.</strong> <code>it-suite</code>
+  on PostgreSQL and <code>it-suite</code> on MinIO are two groups that happen to share a
   username and password — which is exactly the "one login" effect you want.
-  The same username on two instances of one category are likewise two groups.</li>
+  The same username on two instances or across different tenants (platform/ROOT
+  uses its own namespace) are isolated groups: a tenant cannot join another
+  tenant's group or probe its password.</li>
+<li><strong>On a shared physical instance, the underlying account name is unique.</strong> The
+  group ledger is tenant-isolated, but the account created on the instance is
+  not — it is unique per physical instance. If a username is already held by
+  another tenant (or by infrastructure) on the same shared instance (for
+  example a provider-pool instance serving several tenants), an acquire with
+  that username is rejected with <code>400 ... already exists on the instance</code>
+  instead of overwriting the existing account. That message says only that the
+  name is taken on that instance — it never reveals or depends on the other
+  group's password, and each tenant on its own instance can use the same
+  username freely.</li>
+<li><strong>Weak passwords and brute-force attempts are rejected.</strong> Creating a new
+  group rejects passwords on the built-in top-100 weak-password blacklist with
+  <code>400</code>. Five password mismatches for the same <code>(tenant, category, instance,
+  username)</code> within five minutes lock further join attempts for five minutes
+  using the same <code>400</code> response.</li>
+<li><strong>Reserved names and internal prefixes are blocked.</strong> <code>requestedCredentials.username</code>
+  rejects reserved infrastructure account names (<code>root</code>, <code>admin</code>, <code>elastic</code>,
+  <code>postgres</code>, <code>kailash</code>, <code>default</code>, etc., case-insensitive) and
+  internal derived prefixes (<code>ku_</code>, <code>kr_</code>, <code>kg-</code>, <code>ku-</code>, <code>kp-</code>, <code>kg_</code>) with <code>400</code>.</li>
 <li><strong>A group pins its slots to one instance.</strong> The shared account physically
   exists on one instance, so every slot of the group lands there; group
   capacity is that one instance's capacity. See

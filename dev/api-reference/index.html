@@ -2345,6 +2345,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Auth">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cdp-websocket-handshake" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CDP WebSocket handshake
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2682,6 +2699,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Auth">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cdp-websocket-handshake" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CDP WebSocket handshake
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2822,8 +2856,9 @@ table is the OpenAPI document served by your own instance
 <li><strong>Base URL</strong> — the examples on this site use <code>http://&lt;your-host&gt;:18080</code>;
   substitute your instance's host and API port.</li>
 <li><strong>Authentication</strong> — everything under <code>/api/*</code> requires HTTP Basic or a
-  Bearer token. <code>POST /api/auth/login</code>, <code>/v3/api-docs</code> and <code>/actuator/*</code> are
-  the only anonymous surfaces. See <a href="../concepts/auth-ownership/">Auth &amp; Ownership</a>.</li>
+  Bearer token. <code>POST /api/auth/login</code>, <code>/v3/api-docs</code> and <code>/actuator/health</code>
+  are anonymous. <code>/actuator/metrics</code> and <code>/actuator/prometheus</code> require ROOT;
+  USER and AGENT tokens receive 403. See <a href="../concepts/auth-ownership/">Auth &amp; Ownership</a>.</li>
 <li><strong>Roles</strong> — <code>ROOT</code> is the administrator role; "any user" below means any
   authenticated user (ROOT included). <code>AGENT</code> is a service account for data-plane
   processes, not a human slot consumer; its allowed surface is listed under
@@ -3118,6 +3153,40 @@ Bearer, the <code>?token=</code> fallback, the external IAM mode — is in
 WebSocket upgrade <code>/api/slots/{slotId}/cdp</code> and <code>/api/slots/{slotId}/cdp/json/version|list</code>)
 for stock CDP clients that cannot set headers; every other REST endpoint
 requires the <code>Authorization</code> header and answers 401 without it.</p>
+<h3 id="cdp-websocket-handshake">CDP WebSocket handshake<a class="headerlink" href="#cdp-websocket-handshake" title="Permanent link">&para;</a></h3>
+<p><code>GET /api/slots/{slotId}/cdp</code> accepts one active relay bridge per occupied
+connection slot. <code>kailash.cdp-relay.max-connections-per-slot</code> defaults to <strong>4</strong>
+and must be at least 1. The limit counts both completed bridges and handshakes
+that have passed authentication and ownership checks but have not finished
+connecting. A rejected handshake does not consume capacity; closing a bridge or
+failing to establish its upstream releases the capacity for a later handshake.</p>
+<table>
+<thead>
+<tr>
+<th>HTTP status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>405</code></td>
+<td>The handshake method is not <code>GET</code>.</td>
+</tr>
+<tr>
+<td><code>400</code></td>
+<td><code>Upgrade</code> is not a single <code>websocket</code> value (protocol lists such as <code>h2c, websocket</code> are rejected), <code>Connection</code> is not exactly <code>Upgrade</code> or <code>upgrade</code> (mixed case and lists are rejected), or <code>Sec-WebSocket-Key</code> is not valid base64 encoding exactly 16 bytes.</td>
+</tr>
+<tr>
+<td><code>426</code></td>
+<td><code>Sec-WebSocket-Version</code> is missing or not <code>13</code>; the response includes <code>Sec-WebSocket-Version: 13</code>.</td>
+</tr>
+<tr>
+<td><code>429</code></td>
+<td>The slot has reached <code>kailash.cdp-relay.max-connections-per-slot</code>. Close an existing bridge before reconnecting.</td>
+</tr>
+</tbody>
+</table>
+<p>These checks run before a connection slot is reserved.</p>
 <table>
 <thead>
 <tr>
@@ -3309,7 +3378,7 @@ owner may also read. What gets recorded and retention rules are in
 <td><code>GET</code></td>
 <td><code>/api/audit/events</code></td>
 <td>ROOT</td>
-<td>Paged audit-event query. Filters: <code>slotId</code>, <code>callerApp</code>, <code>callerRun</code>, <code>category</code>, <code>operator</code>, <code>eventType</code>, <code>outcome</code> (<code>SUCCESS</code>/<code>FAILURE</code>), <code>triggerSource</code>, <code>from</code>/<code>to</code> (ISO-8601, <code>from &gt; to</code> is a 400), <code>page</code>, <code>size</code> (default 50, max 200), <code>sort</code> (default <code>occurredAt,desc</code>).</td>
+<td>Paged audit-event query. Filters: <code>slotId</code>, <code>callerApp</code>, <code>callerRun</code>, <code>category</code>, <code>operator</code>, <code>eventType</code>, <code>outcome</code> (<code>SUCCESS</code>/<code>FAILURE</code>), <code>triggerSource</code>, <code>from</code>/<code>to</code> (ISO-8601, <code>from &gt; to</code> is a 400), <code>page</code>, <code>size</code> (default 50, max 200), <code>sort</code> (default <code>occurredAt,desc</code>). <code>category</code>, <code>eventType</code>, <code>outcome</code>, and <code>triggerSource</code> accept comma-separated values for OR matching within each group (AND across groups).</td>
 </tr>
 <tr>
 <td><code>GET</code></td>
@@ -3321,7 +3390,7 @@ owner may also read. What gets recorded and retention rules are in
 <td><code>GET</code></td>
 <td><code>/api/audit/stats</code></td>
 <td>ROOT</td>
-<td>Usage statistics; <code>groupBy</code> is required (<code>category</code>, <code>callerApp</code>, <code>callerRun</code>, <code>operator</code>, <code>tenantId</code> or <code>agentId</code>), <code>from</code>/<code>to</code> and <code>granularity</code> (<code>HOUR</code>/<code>DAY</code>) optional.</td>
+<td>Usage statistics; <code>groupBy</code> is required (<code>category</code>, <code>callerApp</code>, <code>callerRun</code>, <code>operator</code>, <code>tenantId</code> or <code>agentId</code>), <code>from</code>/<code>to</code> and <code>granularity</code> (<code>HOUR</code>/<code>DAY</code>) optional. When <code>from</code>/<code>to</code> are omitted, the query defaults to a 30-day window (<code>[now-30d, now]</code>); queries matching more than 50,000 rows return 400 (<code>KAILASH-4001</code>, narrow <code>from</code>/<code>to</code>).</td>
 </tr>
 <tr>
 <td><code>DELETE</code></td>
@@ -3331,6 +3400,7 @@ owner may also read. What gets recorded and retention rules are in
 </tr>
 </tbody>
 </table>
+<p><strong><code>detail</code> field truncation</strong>: an event's <code>detail</code> object is capped at 65,536 characters at write time. Oversized details are not truncated byte-wise (that would corrupt the JSON); instead they are stored as a valid summary object <code>{"_truncated": true, "originalLength": &lt;chars&gt;, "preview": "&lt;first 16,384 chars&gt;"}</code> — always parseable, and the original length is preserved for diagnosis. <code>operator</code> is capped at 255 characters. Credentials in <code>detail.spec.requestedCredentials</code> are masked (<code>password</code>/<code>token</code> become <code>"***"</code>).</p>
 <h2 id="everything-else">Everything else<a class="headerlink" href="#everything-else" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3350,9 +3420,15 @@ owner may also read. What gets recorded and retention rules are in
 </tr>
 <tr>
 <td><code>GET</code></td>
-<td><code>/actuator/health</code> · <code>/metrics</code> · <code>/prometheus</code></td>
+<td><code>/actuator/health</code></td>
 <td>anonymous</td>
-<td>Health, metrics and Prometheus scrape endpoints. <code>/actuator/health</code> is the quickest liveness check.</td>
+<td>Liveness check; remains available to unauthenticated health probes.</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/actuator/metrics</code> · <code>/actuator/prometheus</code></td>
+<td>ROOT</td>
+<td>Metrics and Prometheus scrape endpoints. Configure collectors with a ROOT Bearer token; USER and AGENT tokens receive 403.</td>
 </tr>
 </tbody>
 </table>
@@ -3494,6 +3570,11 @@ expired, reclamation pending) as retry-later too; everything else in the
 <td><code>SLOT-1025</code></td>
 <td>400</td>
 <td>Spec field validation failed — an identifier, timeout/version range, credential shape or snapshot/template match did not pass validation, or an invalid <code>idempotencyKey</code> (checked on MCP and direct-call entries; the REST entry pre-intercepts it via bean validation); also answered to an acquire whose <code>idempotencyKey</code> is already bound to a slot acquired with a different <code>spec</code> or a different <code>snapshotId</code> than the one the key is bound to (resend the original request unchanged, use a new key, or release the bound slot first). The <code>message</code> is the verbatim diagnostic sentence, not an i18n summary — consume it as <code>messageKey</code> + <code>message</code> together.</td>
+</tr>
+<tr>
+<td><code>SLOT-1026</code></td>
+<td>409</td>
+<td>Instance name ownership conflict — the <code>(category, name)</code> is already registered by another agent, and a register declaring the same name from a different agent refuses to take it over (re-registering your own instances is a normal upsert and never answers this code). The whole register batch is rejected and rolled back; the requesting agent's WS connection (the connection that sent the clashing register) is dropped by the notify router as with any rejected register — the owning agent's connection is unaffected. The <code>message</code> is the verbatim diagnostic sentence naming the instance and both agentIds — consume it as <code>messageKey</code> + <code>message</code> together. Taking over an instance legitimately = remove it from the owning agent's declaration (its next register retires the row once it has no active slots) or clear the row via an operator DB intervention, then re-register. Each rejected attempt also lands one <code>INSTANCE_REGISTER</code> audit row with outcome <code>FAILURE</code> (detail: <code>category</code>/<code>name</code>/<code>existingAgentId</code>/<code>requestedAgentId</code>).</td>
 </tr>
 </tbody>
 </table>

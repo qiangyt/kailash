@@ -2619,59 +2619,46 @@
 <h2 id="2">2. 配置<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>cp<span class="w"> </span>.env.example<span class="w"> </span>.env
 </code></pre></div>
-<p><code>.env</code> 里是镜像 tag、端口和非密默认值——端口撞车时改它。栈还需要一个 <code>.env.secrets</code> 放必填口令（缺键 compose 直接 fail-fast；完整键清单见 <code>.env.example</code>）。起栈前先建好：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>cat<span class="w"> </span>&gt;<span class="w"> </span>.env.secrets<span class="w"> </span><span class="s">&lt;&lt;'EOF'</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="s">KAILASH_ROOT_PASSWORD=&lt;自定，12 位以上&gt;</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="s">KAILASH_CLIENT_PASSWORD=&lt;自定&gt;</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="s">MINIO_ROOT_PASSWORD=&lt;自定&gt;</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="s">MYSQL_ROOT_PASSWORD=&lt;自定&gt;</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="s">RABBITMQ_DEFAULT_PASSWORD=&lt;自定&gt;</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="s">REDIS_ADMIN_PASSWORD=&lt;自定&gt;</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="s">HATCHET_ADMIN_PASSWORD=&lt;自定&gt;</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="s">HATCHET_META_PG_PASSWORD=&lt;自定&gt;</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="s">KAILASH_CDP_RELAY_AGENT_PASSWORD=&lt;自定&gt;</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="s">KAILASH_PUBLIC_AGENT_PASSWORD=&lt;自定&gt;</span>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="s">EOF</span>
-</code></pre></div>
+<p><code>.env</code> 里是镜像 tag、端口和非密默认值——端口撞车时改它。进 git 的 <code>.env.local</code> 放的是隔离测试栈专用的团队共享弱口令，绝不能用于共享或真实部署；真实部署自行独立管理凭证，不通过 <code>e2e/stack/</code> 目录管理。</p>
 <p><code>KAILASH_PUBLIC_AGENT_USERNAME</code>（缺省 <code>kailash-public-agent</code>）标识栈内 agent 的账号——<code>kailash-init-accounts</code> 一次性容器建号、agent 拿它 login。</p>
 <p>local 模式下 accounts 容器会自动建 relay 的 AGENT 账号，relay 用同一账号密码 login，
 不需要你手工准备 token。</p>
 <p>最后 export 消费方拨号用的地址——它必须同时被你的机器和栈内容器到达（它会进 agent 注册的 endpoint）：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">INFRA_HOST_ADDR</span><span class="o">=</span>&lt;两边都可达的地址，如本机<span class="w"> </span>LAN<span class="w"> </span>IP&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">INFRA_HOST_ADDR</span><span class="o">=</span>&lt;两边都可达的地址，如本机<span class="w"> </span>LAN<span class="w"> </span>IP&gt;
 </code></pre></div>
 <h2 id="3">3. 起栈<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
 <p>渲染一步把你 export 的地址烤进 agent 的实例清单（模板保持通用），然后 compose 起全栈。<code>runtime/</code> 不进 git、干净克隆下不存在，先建目录再重定向：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>mkdir<span class="w"> </span>-p<span class="w"> </span>runtime
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>sed<span class="w"> </span><span class="s2">"s/\${INFRA_HOST_ADDR}/</span><span class="nv">$INFRA_HOST_ADDR</span><span class="s2">/g"</span><span class="w"> </span>agent/agent.yml<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span>&gt;<span class="w"> </span>runtime/agent-runtime.yml
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.secrets<span class="w"> </span>--profile<span class="w"> </span>mysql<span class="w"> </span>up<span class="w"> </span>-d
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>docker<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>kailash-init
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>mkdir<span class="w"> </span>-p<span class="w"> </span>runtime
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>sed<span class="w"> </span><span class="s2">"s/\${INFRA_HOST_ADDR}/</span><span class="nv">$INFRA_HOST_ADDR</span><span class="s2">/g"</span><span class="w"> </span>agent/agent.yml<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span>&gt;<span class="w"> </span>runtime/agent-runtime.yml
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>--profile<span class="w"> </span>mysql<span class="w"> </span>up<span class="w"> </span>-d
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>docker<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>kailash-init
 </code></pre></div>
 <p>（建了仓 venv 的仓库开发者可以在仓根改跑 <code>venv/bin/python e2e/stack/up.py</code>——探测地址、渲染、起栈一步完成。）</p>
 <p><code>kailash-init</code> 是一次性容器：建号（client 用户、relay AGENT、公共 agent AGENT）、校验就绪（实例计数达到 agent 申报数、relay 健康），然后退出。<strong>退出码 0 表示全栈就绪。</strong> 若 <code>docker wait</code> 打印非零值，用 <code>docker logs kailash-init</code> 看是哪一步出了问题。</p>
 <h2 id="4-slotredis">4. 拿到第一个 slot（Redis）<a class="headerlink" href="#4-slotredis" title="Permanent link">&para;</a></h2>
-<p>所有 <code>/api/*</code> 调用都要认证——匿名请求一律 401。<code>.env.secrets</code> 里设的 <code>root</code> 密码畅通无阻：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>root:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"spec":{"category":"redis","callerApp":"quickstart","callerRun":"first-try","timeoutSeconds":300}}'</span>
+<p>所有 <code>/api/*</code> 调用都要认证——匿名请求一律 401。<code>.env.local</code> 里设的 <code>root</code> 密码畅通无阻：</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>root:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"spec":{"category":"redis","callerApp":"quickstart","callerRun":"first-try","timeoutSeconds":300}}'</span>
 </code></pre></div>
 <p>响应 <code>200</code>（字段值有省略）：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">{</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">"slotId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"slot-V1StGXR8-Z5jdHi6B-myT"</span><span class="p">,</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nt">"category"</span><span class="p">:</span><span class="w"> </span><span class="s2">"redis"</span><span class="p">,</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="nt">"resourceName"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3"</span><span class="p">,</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="nt">"connection"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">    </span><span class="nt">"category"</span><span class="p">:</span><span class="w"> </span><span class="s2">"redis"</span><span class="p">,</span><span class="w"> </span><span class="nt">"scheme"</span><span class="p">:</span><span class="w"> </span><span class="s2">"redis"</span><span class="p">,</span>
-<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">    </span><span class="nt">"host"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;your-host&gt;"</span><span class="p">,</span><span class="w"> </span><span class="nt">"port"</span><span class="p">:</span><span class="w"> </span><span class="mi">16379</span><span class="p">,</span><span class="w"> </span><span class="nt">"db"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span>
-<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">  </span><span class="p">},</span>
-<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">  </span><span class="nt">"urls"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">    </span><span class="nt">"redis"</span><span class="p">:</span><span class="w"> </span><span class="s2">"redis://&lt;your-host&gt;:16379/3"</span><span class="p">,</span>
-<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">    </span><span class="nt">"redisAuth"</span><span class="p">:</span><span class="w"> </span><span class="s2">"redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:&lt;password&gt;@&lt;your-host&gt;:16379/3"</span>
-<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">  </span><span class="p">},</span>
-<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">  </span><span class="nt">"credentials"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"username"</span><span class="p">:</span><span class="w"> </span><span class="s2">"slot-slot-V1StGXR8-Z5jdHi6B-myT"</span><span class="p">,</span><span class="w"> </span><span class="nt">"password"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="w"> </span><span class="p">},</span>
-<a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ALLOCATED"</span><span class="p">,</span>
-<a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="w">  </span><span class="nt">"expiresAt"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2027-01-01T12:05:00Z"</span>
-<a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p">{</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">"slotId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"slot-V1StGXR8-Z5jdHi6B-myT"</span><span class="p">,</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nt">"category"</span><span class="p">:</span><span class="w"> </span><span class="s2">"redis"</span><span class="p">,</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="nt">"resourceName"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3"</span><span class="p">,</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="nt">"connection"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="nt">"category"</span><span class="p">:</span><span class="w"> </span><span class="s2">"redis"</span><span class="p">,</span><span class="w"> </span><span class="nt">"scheme"</span><span class="p">:</span><span class="w"> </span><span class="s2">"redis"</span><span class="p">,</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">    </span><span class="nt">"host"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;your-host&gt;"</span><span class="p">,</span><span class="w"> </span><span class="nt">"port"</span><span class="p">:</span><span class="w"> </span><span class="mi">16379</span><span class="p">,</span><span class="w"> </span><span class="nt">"db"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">  </span><span class="p">},</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">  </span><span class="nt">"urls"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="nt">"redis"</span><span class="p">:</span><span class="w"> </span><span class="s2">"redis://&lt;your-host&gt;:16379/3"</span><span class="p">,</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">    </span><span class="nt">"redisAuth"</span><span class="p">:</span><span class="w"> </span><span class="s2">"redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:&lt;password&gt;@&lt;your-host&gt;:16379/3"</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">  </span><span class="p">},</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">  </span><span class="nt">"credentials"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"username"</span><span class="p">:</span><span class="w"> </span><span class="s2">"slot-slot-V1StGXR8-Z5jdHi6B-myT"</span><span class="p">,</span><span class="w"> </span><span class="nt">"password"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ALLOCATED"</span><span class="p">,</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">  </span><span class="nt">"expiresAt"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2027-01-01T12:05:00Z"</span>
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="p">}</span>
 </code></pre></div>
 <ul>
 <li><code>connection</code> 携带 Redis 的 host/port 和本 slot 的库序号；<code>urls.redis</code> 是现成的连接串，<code>credentials</code> 是 slot 专属的 ACL（访问控制列表）用户。</li>
@@ -2680,12 +2667,12 @@
 </ul>
 <h2 id="5">5. 用一下<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
 <p>把 acquire 响应里的 <code>urls.redisAuth</code> 连接串（已含凭证）喂给 <code>redis-cli</code>：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>redis-cli<span class="w"> </span>-u<span class="w"> </span>redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:&lt;password&gt;@&lt;your-host&gt;:16379/3<span class="w"> </span>ping
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="c1"># PONG</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>redis-cli<span class="w"> </span>-u<span class="w"> </span>redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:&lt;password&gt;@&lt;your-host&gt;:16379/3<span class="w"> </span>ping
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="c1"># PONG</span>
 </code></pre></div>
 <h2 id="6-slot">6. 释放 slot<a class="headerlink" href="#6-slot" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>root:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>root:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
 </code></pre></div>
 <p>release 会把底层资源连同 slot 一起销毁。TTL 只是兜底——给进程崩溃的调用方留的回收网；用完主动 release 才是本分。</p>
 <h2 id="_3">接下来<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>

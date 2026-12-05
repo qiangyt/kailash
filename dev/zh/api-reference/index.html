@@ -2345,6 +2345,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="认证">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cdp-websocket" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CDP WebSocket 握手
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2682,6 +2699,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="认证">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cdp-websocket" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CDP WebSocket 握手
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2814,7 +2848,7 @@
 <h2 id="conventions">约定<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Base URL</strong>——本站示例都用 <code>http://&lt;your-host&gt;:18080</code>；换成你实例的 host 与 API 端口即可。</li>
-<li><strong>认证</strong>——<code>/api/*</code> 之下的一切都要 HTTP Basic 或 Bearer token。<code>POST /api/auth/login</code>、<code>/v3/api-docs</code> 与 <code>/actuator/*</code> 是仅有的匿名面。见<a href="../concepts/auth-ownership/">认证与归属</a>。</li>
+<li><strong>认证</strong>——<code>/api/*</code> 之下的一切都要 HTTP Basic 或 Bearer token。<code>POST /api/auth/login</code>、<code>/v3/api-docs</code> 与 <code>/actuator/health</code> 匿名访问；<code>/actuator/metrics</code> 与 <code>/actuator/prometheus</code> 仅 ROOT 可调，USER/AGENT token 一律 403。见<a href="../concepts/auth-ownership/">认证与归属</a>。</li>
 <li><strong>角色</strong>——<code>ROOT</code> 是管理员角色；下文的「any user」指任何已认证用户（含 ROOT）。<code>AGENT</code> 是给数据面进程用的服务账号，不是给人用的 slot 消费账号；它能访问的范围见<a href="#data-plane-internal-endpoints">数据面内部端点</a>。slot 与 snapshot 端点受<strong>归属</strong>门禁：非 ROOT 调用方只能碰自己 acquire 的资源。</li>
 <li><strong>错误</strong>——失败返回 JSON body，含 <code>code</code>、<code>message</code>、<code>messageKey</code>、<code>args</code>。<code>code</code> 是稳定可 grep 的 <code>PREFIX-NNNN</code> 形态（如 <code>SLOT-1017</code>）；全表见<a href="#error-codes">下方错误码节</a>。bean 校验失败（请求体缺必填字段）以 <code>400</code> + message key <code>wxcount.validation.failed</code> 呈现。</li>
 <li><strong>过渡态</strong>——端点答 <code>409 SLOT_TRANSITIONAL</code> 意味着同一 slot 上另一个操作的 driver IO 正在进行；语义是<strong>稍后重试</strong>，会自愈。见 <a href="../concepts/slots-lifecycle/#why-you-sometimes-get-409-slot_transitional">slot 与生命周期</a>。</li>
@@ -3034,6 +3068,38 @@
 <h2 id="auth">认证<a class="headerlink" href="#auth" title="Permanent link">&para;</a></h2>
 <p>Bearer 通道的 token 兑换。完整认证模型——Basic vs Bearer、<code>?token=</code> 回退、external IAM 模式——见<a href="../concepts/auth-ownership/">认证与归属</a>。</p>
 <p><code>?token=&lt;bearer&gt;</code> 查询参数<strong>只在 CDP 面路径</strong>受理（WebSocket 升级 <code>/api/slots/{slotId}/cdp</code> 与 <code>/api/slots/{slotId}/cdp/json/version|list</code>）——给无法设置请求头的 CDP 生态客户端兜底；其余 REST 端点一律要求 <code>Authorization</code> 头，缺头即 401。</p>
+<h3 id="cdp-websocket">CDP WebSocket 握手<a class="headerlink" href="#cdp-websocket" title="Permanent link">&para;</a></h3>
+<p><code>GET /api/slots/{slotId}/cdp</code> 按 slot 限制同时在用的 relay 桥数量。
+<code>kailash.cdp-relay.max-connections-per-slot</code> 缺省 <strong>4</strong>，且必须 ≥1。已建立的桥和
+已通过认证/归属校验但尚未建完的连接都占名额；被拒握手不占名额。关闭桥或上游建连失败
+都会释放名额，之后可以重连。</p>
+<table>
+<thead>
+<tr>
+<th>HTTP 状态</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>405</code></td>
+<td>握手方法不是 <code>GET</code>。</td>
+</tr>
+<tr>
+<td><code>400</code></td>
+<td><code>Upgrade</code> 不是单一 <code>websocket</code> 值（<code>h2c, websocket</code> 这类列表拒绝），<code>Connection</code> 不是恰为 <code>Upgrade</code> 或 <code>upgrade</code>（混合大小写和列表都拒绝），或 <code>Sec-WebSocket-Key</code> 不是合法 base64 编码的 16 字节。</td>
+</tr>
+<tr>
+<td><code>426</code></td>
+<td><code>Sec-WebSocket-Version</code> 缺失或不是 <code>13</code>；响应带 <code>Sec-WebSocket-Version: 13</code>。</td>
+</tr>
+<tr>
+<td><code>429</code></td>
+<td>该 slot 已达到 <code>kailash.cdp-relay.max-connections-per-slot</code>；先关闭一条现有桥再重连。</td>
+</tr>
+</tbody>
+</table>
+<p>这些校验都发生在占名额之前。</p>
 <table>
 <thead>
 <tr>
@@ -3197,7 +3263,7 @@ HTTP 面已随反向 JSON-RPC 改造删除（<code>kailash-agent</code> 只消�
 <td><code>GET</code></td>
 <td><code>/api/audit/events</code></td>
 <td>ROOT</td>
-<td>审计事件分页查询。过滤：<code>slotId</code>、<code>callerApp</code>、<code>callerRun</code>、<code>category</code>、<code>operator</code>、<code>eventType</code>、<code>outcome</code>（<code>SUCCESS</code>/<code>FAILURE</code>）、<code>triggerSource</code>、<code>from</code>/<code>to</code>（ISO-8601，<code>from &gt; to</code> 是 400）、<code>page</code>、<code>size</code>（缺省 50、上限 200）、<code>sort</code>（缺省 <code>occurredAt,desc</code>）。</td>
+<td>审计事件分页查询。过滤：<code>slotId</code>、<code>callerApp</code>、<code>callerRun</code>、<code>category</code>、<code>operator</code>、<code>eventType</code>、<code>outcome</code>（<code>SUCCESS</code>/<code>FAILURE</code>）、<code>triggerSource</code>、<code>from</code>/<code>to</code>（ISO-8601，<code>from &gt; to</code> 是 400）、<code>page</code>、<code>size</code>（缺省 50、上限 200）、<code>sort</code>（缺省 <code>occurredAt,desc</code>）。<code>category</code>、<code>eventType</code>、<code>outcome</code>、<code>triggerSource</code> 支持逗号分隔多值，组内 OR、组间 AND。</td>
 </tr>
 <tr>
 <td><code>GET</code></td>
@@ -3209,7 +3275,7 @@ HTTP 面已随反向 JSON-RPC 改造删除（<code>kailash-agent</code> 只消�
 <td><code>GET</code></td>
 <td><code>/api/audit/stats</code></td>
 <td>ROOT</td>
-<td>用量统计；<code>groupBy</code> 必填（<code>category</code>、<code>callerApp</code>、<code>callerRun</code>、<code>operator</code>、<code>tenantId</code> 或 <code>agentId</code>），<code>from</code>/<code>to</code> 与 <code>granularity</code>（<code>HOUR</code>/<code>DAY</code>）可选。</td>
+<td>用量统计；<code>groupBy</code> 必填（<code>category</code>、<code>callerApp</code>、<code>callerRun</code>、<code>operator</code>、<code>tenantId</code> 或 <code>agentId</code>），<code>from</code>/<code>to</code> 与 <code>granularity</code>（<code>HOUR</code>/<code>DAY</code>）可选。缺省时间窗口为近 30 天（<code>[now-30d, now]</code>），单次命中超过 50,000 行返回 400（<code>KAILASH-4001</code>，需收窄 <code>from</code>/<code>to</code>）。</td>
 </tr>
 <tr>
 <td><code>DELETE</code></td>
@@ -3219,6 +3285,7 @@ HTTP 面已随反向 JSON-RPC 改造删除（<code>kailash-agent</code> 只消�
 </tr>
 </tbody>
 </table>
+<p><strong><code>detail</code> 字段的截断</strong>：事件的 <code>detail</code> 对象在写入时封顶 65,536 字符。超限的 detail 不按字节硬截（那会把 JSON 截成非法半截），而是落为一个合法的摘要对象 <code>{"_truncated": true, "originalLength": &lt;原长&gt;, "preview": "&lt;原文前 16,384 字符&gt;"}</code>——始终可解析，且原始长度保留以便诊断。<code>operator</code> 封顶 255 字符。<code>detail.spec.requestedCredentials</code> 里的凭证被脱敏（<code>password</code>/<code>token</code> 落为 <code>"***"</code>）。</p>
 <h2 id="everything-else">其余端点<a class="headerlink" href="#everything-else" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3238,9 +3305,15 @@ HTTP 面已随反向 JSON-RPC 改造删除（<code>kailash-agent</code> 只消�
 </tr>
 <tr>
 <td><code>GET</code></td>
-<td><code>/actuator/health</code> · <code>/metrics</code> · <code>/prometheus</code></td>
+<td><code>/actuator/health</code></td>
 <td>anonymous</td>
-<td>健康、指标与 Prometheus 抓取端点。<code>/actuator/health</code> 是最快的存活检查。</td>
+<td>存活检查；匿名健康探针仍可访问。</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/actuator/metrics</code> · <code>/actuator/prometheus</code></td>
+<td>ROOT</td>
+<td>指标与 Prometheus 抓取端点。采集器须使用 ROOT Bearer token；USER/AGENT token 一律 403。</td>
 </tr>
 </tbody>
 </table>
@@ -3376,6 +3449,11 @@ HTTP 面已随反向 JSON-RPC 改造删除（<code>kailash-agent</code> 只消�
 <td><code>SLOT-1025</code></td>
 <td>400</td>
 <td>spec 字段校验失败——标识符、timeout/版本范围、凭证形态或快照/模板匹配没过校验，或非法的 <code>idempotencyKey</code>（MCP/直调入口 service 层复校；REST 入口已由 bean validation 注解先行拦截）；带 <code>idempotencyKey</code> 的 acquire 命中一个以<em>不同</em> <code>spec</code> 获取、或以与键绑定<em>不同</em>的 <code>snapshotId</code> 获取的键绑定 slot 时也答它（原样重发原请求、换新键、或先 release 绑定的 slot）。响应体 <code>message</code> 是逐字诊断文案，<strong>不是 i18n 摘要</strong>——按 <code>messageKey</code> + <code>message</code> 组合消费。</td>
+</tr>
+<tr>
+<td><code>SLOT-1026</code></td>
+<td>409</td>
+<td>实例名归属冲突——<code>(category, name)</code> 已被其他 agent 注册，另一 agent 的 register 申报同名实例时拒绝接管（重注册自己的实例是正常 upsert，不答此码）。整批注册被拒并回滚；抢名 agent（发起注册一方）的 WS 连接与任何被拒 register 一样由 notify 路由断开——归属 agent 的连接不受影响。响应体 <code>message</code> 是逐字诊断文案（实例名与双方 agentId）——按 <code>messageKey</code> + <code>message</code> 组合消费。合法接管 = 先从归属 agent 的申报清单摘除该实例（其下次 register 在无活跃 slot 时退役该行）或由运维清 DB 行，再重注册。每次被拒尝试同时落一条 outcome 为 <code>FAILURE</code> 的 <code>INSTANCE_REGISTER</code> 审计行（detail：<code>category</code>/<code>name</code>/<code>existingAgentId</code>/<code>requestedAgentId</code>）。</td>
 </tr>
 </tbody>
 </table>

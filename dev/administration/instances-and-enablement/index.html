@@ -2631,6 +2631,16 @@ its <code>agent.yml</code> declaring that inventory, and point it at your contro
 <a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">site-a</span><span class="w">                </span><span class="c1"># TENANT-pool agents must declare one site</span>
 <a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">      </span><span class="nt">admin-username</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kailash</span>
 <a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">      </span><span class="nt">admin-password</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;password&gt;</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">minio-remote-1</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">      </span><span class="nt">category</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">minio</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">      </span><span class="c1"># Bare http(s)://host:port only: lowercase scheme, explicit port 1-65535,</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">      </span><span class="c1"># no userinfo, no path/query/fragment.</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">      </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http://&lt;your-minio-host&gt;:9000</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">      </span><span class="nt">capacity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">site-a</span><span class="w">                </span><span class="c1"># TENANT-pool agents must declare one site</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="w">      </span><span class="nt">admin-username</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;minio-admin-user&gt;</span>
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="w">      </span><span class="nt">admin-password</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;password&gt;</span>
 </code></pre></div>
 <p>Facts to know:</p>
 <ul>
@@ -2638,7 +2648,16 @@ its <code>agent.yml</code> declaring that inventory, and point it at your contro
   account per agent process, <code>agentId</code> equals the username.</li>
 <li>Registration is <strong>connectivity-free by design</strong>: the engine validates the
   category, version list and capacity lower bound and runs the SSRF guard on
-  the endpoint, but never dials the instance — the credentials never leave
+  the endpoint. MinIO endpoints must additionally be bare
+  <code>http(s)://host:port</code> values with a lowercase scheme, an explicit port in
+  1-65535, no user info, an empty path or only
+  <code>/</code>, and no query or fragment; the agent rejects invalid declarations locally
+  at startup, before the first register. Because <code>agent.register</code> is a
+  WebSocket notify with no HTTP response, registration validation rejects the
+  whole declaration with a 400-class <code>BadRequestException</code>; the agent sees the
+  WebSocket disconnect with the truncated reason in the close reason. Other
+  categories are unaffected. The engine never dials the instance — the
+  credentials never leave
   the agent, and only the agent can reach them. An unreachable instance
   shows up as <code>healthy=false</code> in the agent's heartbeat reports instead of
   failing registration.</li>

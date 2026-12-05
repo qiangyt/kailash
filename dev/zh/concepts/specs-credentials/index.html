@@ -2591,7 +2591,17 @@
 <p>要紧的规则：</p>
 <ul>
 <li>某个 username 的<strong>首次</strong> acquire 以你传的密码<strong>建组</strong>；之后同 username 的 acquire 必须出示<strong>同一个</strong>密码，否则请求被 <code>400</code> 拒掉——一个组永远不会有两个密码。</li>
-<li>组按 category <strong>和实例</strong>隔离：同一个 username 在两台实例上是两个不同的组。因为组的账号物理上只建在某一台实例上，组内 slot 全部钉在那台（见<a href="../instances-placement/">实例池与放置</a>）。</li>
+<li>组按 category、实例<strong>与租户</strong>三重分键（<code>tenantId</code>；平台/ROOT 独占自己的命名空间）：同一个
+  username 在两台实例上或两个租户里是两个不同的组。租户永远加入不了他租户的组，任何请求也
+  不会暴露他租户的密码校验信号。账本之下有一条边界：底层账号在单台物理实例上唯一——共享实例
+  （如资源池实例）上已被他租户占用的名字会被 <code>400 ... already exists on the instance</code> 拒绝
+  （防覆写既有账号），不会被静默共享。因为组的账号物理上只建在某一台实例上，组内 slot 全部钉
+  在那台（见<a href="../instances-placement/">实例池与放置</a>）。</li>
+<li>新建组拒绝命中内置 top-100 弱口令黑名单的密码（<code>400</code>）。同一 <code>(租户, category, 实例, 组名)</code>
+  在 5 分钟内 5 次密码不符会锁定 5 分钟，锁定期间返回与密码不符完全一致的 <code>400</code>。</li>
+<li>保留基础设施账号名（<code>root</code>、<code>admin</code>、<code>elastic</code>、<code>postgres</code>、<code>kailash</code>、<code>default</code> 等）与
+  内部派生前缀（<code>ku_</code>、<code>kr_</code>、<code>kg-</code>、<code>ku-</code>、<code>kp-</code>、<code>kg_</code>）作为 <code>requestedCredentials.username</code>
+  会被 <code>400</code> 拒绝。</li>
 <li>支持矩阵：<code>minio</code>、<code>postgresql</code>、<code>elasticsearch</code>、<code>mysql</code>、<code>rabbitmq</code> 五家支持组；<code>redis</code>、<code>hatchet</code>、<code>chrome</code>、<code>demo</code> 不支持——给它们传非空 <code>requestedCredentials</code> 是 fail-fast 的 <code>400</code>，绝不静默忽略。</li>
 </ul>
 <h2 id="precreateresource"><code>precreateResource</code>——资源何时物化<a class="headerlink" href="#precreateresource" title="Permanent link">&para;</a></h2>

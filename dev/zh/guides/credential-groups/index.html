@@ -2551,8 +2551,8 @@
 
 <h1 id="_1">凭证组<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
 <p>本页讲什么时候、怎么把几个 slot 放进同一个<strong>凭证组</strong>——在基础设施上共享一套账号的
-slot——靠 acquire spec 里的 <code>requestedCredentials</code> 字段。底层模型（按 category 和
-实例双重隔离的键空间、join/confirm/leave 计数）在 <a href="../../concepts/specs-credentials/">spec 与凭证</a>
+slot——靠 acquire spec 里的 <code>requestedCredentials</code> 字段。底层模型（按 category、
+实例与租户三重分键的键空间、join/confirm/leave 计数）在 <a href="../../concepts/specs-credentials/">spec 与凭证</a>
 里讲；本页是可抄的实操。</p>
 <h2 id="when-you-need-a-group">什么时候需要组<a class="headerlink" href="#when-you-need-a-group" title="Permanent link">&para;</a></h2>
 <p>默认行为是每个 slot 一套全新账号——隔离最彻底，但被测应用只持有<strong>一套</strong>登录、用它
@@ -2586,9 +2586,23 @@ slot——靠 acquire spec 里的 <code>requestedCredentials</code> 字段。底
 <li><strong>先到先得定密码。</strong> 第一个用某 username 的 acquire 以你传的密码建组；之后同
   username 的 acquire 必须重复<strong>同一个</strong>密码，否则 <code>400</code> 拒掉。一个组永远不会有两
   个密码。</li>
-<li><strong>组按 category 和实例双重分键。</strong> PostgreSQL 上的 <code>it-suite</code> 和 MinIO 上的
+<li><strong>组按 category、实例与租户三重分键。</strong> PostgreSQL 上的 <code>it-suite</code> 和 MinIO 上的
   <code>it-suite</code> 是两个组，只是恰好共用 username 和密码——这正是你要的「一套登录」
-  效果。同 category 两台实例上的同名 username 也是两个组。</li>
+  效果。同 category 两台实例上、或不同租户之间（平台 ROOT 独占空租户命名空间）的同名
+  username 也是彼此隔离的组：跨租户既不能加入对方组，也不会泄露对方组的密码校验信号。</li>
+<li><strong>共享物理实例上，底层账号名全局唯一。</strong> 组账本按租户隔离，但在实例上建出的真实
+  账号没有租户维度——单台物理实例上一个账号名只有一份。若某个 username 已被他租户
+  （或基础设施）在同一台共享实例（如多租户共用的资源池实例）上占用，用该名字
+  acquire 会被 <code>400 ... already exists on the instance</code> 拒绝，而不是覆写既有账号。
+  该报错只说明「这个名在这台实例上已被占用」，不读取、也不泄露对方组的密码；各自
+  用自己专属实例的租户之间互不影响，同名随便用。</li>
+<li><strong>弱口令与暴力猜测会被拦截。</strong> 新建组拒绝命中内置 top-100 常见弱口令黑名单的密码
+  （返回 <code>400</code>）。同一 <code>(租户, category, 实例, 组名)</code> 在 5 分钟内连续 5 次密码不符会
+  锁定 5 分钟，锁定期间返回与密码不符完全一致的 <code>400</code>。</li>
+<li><strong>保留账号名与内部前缀禁止占用。</strong> <code>requestedCredentials.username</code> 拒绝基础设施保留名
+  （如 <code>root</code>、<code>admin</code>、<code>elastic</code>、<code>postgres</code>、<code>kailash</code>、<code>default</code> 等，
+  大小写不敏感）以及内部派生前缀（<code>ku_</code>、<code>kr_</code>、<code>kg-</code>、<code>ku-</code>、<code>kp-</code>、<code>kg_</code>），直接
+  返回 <code>400</code>。</li>
 <li><strong>组把 slot 钉在一台实例上。</strong> 共享账号物理上只建在一台实例，组内 slot 全落在
   那台；组的容量上限 = 那一台实例的容量。见<a href="../../concepts/instances-placement/">实例池与放置</a>。</li>
 <li><strong>不是每个 category 都支持组。</strong> <code>postgresql</code>、<code>elasticsearch</code>、<code>minio</code>、<code>mysql</code>、

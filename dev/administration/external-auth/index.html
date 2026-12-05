@@ -2083,10 +2083,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#required-keys-five-all-or-nothing" class="md-nav__link">
+  <a href="#required-keys-six-all-or-nothing" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Required keys: five, all or nothing
+        Required keys: six, all or nothing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#matching-the-iam-audience" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Matching the IAM audience
       
     </span>
   </a>
@@ -2497,10 +2508,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#required-keys-five-all-or-nothing" class="md-nav__link">
+  <a href="#required-keys-six-all-or-nothing" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Required keys: five, all or nothing
+        Required keys: six, all or nothing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#matching-the-iam-audience" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Matching the IAM audience
       
     </span>
   </a>
@@ -2594,7 +2616,8 @@ targets standalone or delivered deployments that run next to an IAM.</p>
 <ul>
 <li><strong>Bearer JWT is the only channel.</strong> Tokens are verified against the IAM's
   JWKS endpoint (the key set is cached for 15 minutes), and the <code>iss</code> claim
-  must match the configured issuer exactly. Basic auth and the <code>?token=</code>
+  must match the configured issuer exactly. The <code>aud</code> claim must contain the
+  configured audience. Basic auth and the <code>?token=</code>
   query fallback answer <code>401</code>; the login endpoint answers <code>501 AUTH-1011</code>
   (see the next bullet).</li>
 <li><strong>User administration moves to the IAM.</strong> The local user-management
@@ -2606,17 +2629,17 @@ targets standalone or delivered deployments that run next to an IAM.</p>
   button that runs an OIDC redirect (see <a href="../../guides/web-ui/">Web UI</a>).</li>
 <li><strong>ROOT is mapped, not seeded into use.</strong> A token whose <code>roles</code> claim
   contains any configured root-role code is treated as ROOT.</li>
-<li><strong>AGENT mapping.</strong> A token whose <code>roles</code> claim contains any entry of
-  <code>kailash.auth.external.agent-roles</code> (default <code>KAILASH_AGENT</code>) maps to an
-  AGENT service account — a data-plane process (standalone relay or BYOC
-  agent) authenticates with an IAM-issued AGENT service token instead of a
-  local account.</li>
+<li><strong>AGENT mapping.</strong> A token maps to AGENT when its roles contain a dedicated
+  code from <code>kailash.auth.external.agent-roles</code> (default <code>KAILASH_AGENT</code>), or
+  when its exact <code>sub</code> is listed in <code>kailash.auth.external.agent-users</code>. ROOT
+  takes precedence. Do not put shared permissions such as <code>IAM_TEAM_VIEW</code> in
+  <code>agent-roles</code>.</li>
 <li><strong><code>KAILASH_ROOT_PASSWORD</code> is still required</strong> at startup even though the
   local credential path is closed — the root row keeps being seeded.</li>
 </ul>
-<h2 id="required-keys-five-all-or-nothing">Required keys: five, all or nothing<a class="headerlink" href="#required-keys-five-all-or-nothing" title="Permanent link">&para;</a></h2>
-<p>External mode refuses to start half-configured — if any of these five is
-missing, startup fails fast instead of accepting unverifiable tokens:</p>
+<h2 id="required-keys-six-all-or-nothing">Required keys: six, all or nothing<a class="headerlink" href="#required-keys-six-all-or-nothing" title="Permanent link">&para;</a></h2>
+<p>External mode refuses to start half-configured — if any of these six is
+missing or blank, startup fails fast instead of accepting unverifiable tokens:</p>
 <table>
 <thead>
 <tr>
@@ -2630,6 +2653,11 @@ missing, startup fails fast instead of accepting unverifiable tokens:</p>
 <td><code>kailash.auth.external.issuer</code></td>
 <td><code>KAILASH_AUTH_EXTERNAL_ISSUER</code></td>
 <td>Expected token issuer — strict string match against the <code>iss</code> claim</td>
+</tr>
+<tr>
+<td><code>kailash.auth.external.audience</code></td>
+<td><code>KAILASH_AUTH_EXTERNAL_AUDIENCE</code></td>
+<td>Expected service audience — the token's <code>aud</code> list must contain this exact value</td>
 </tr>
 <tr>
 <td><code>kailash.auth.external.jwks-url</code></td>
@@ -2655,6 +2683,26 @@ missing, startup fails fast instead of accepting unverifiable tokens:</p>
 </table>
 <p>In <code>local</code> mode none of these are validated or consumed — they are simply
 ignored.</p>
+<h2 id="matching-the-iam-audience">Matching the IAM audience<a class="headerlink" href="#matching-the-iam-audience" title="Permanent link">&para;</a></h2>
+<p>The IAM provider writes the access token's <code>aud</code> from the OAuth2 client's
+<code>idp.audience</code> setting. If that setting is absent, the OAuth2 client id is
+used. First-party clients seed <code>idp.audience</code> to their own client id. Set
+<code>KAILASH_AUTH_EXTERNAL_AUDIENCE</code> to that value — not automatically to the
+client id. The <code>iam-token</code> directory credential is unrelated: it is used
+only for directory requests and does not determine the expected audience.
+The relay uses a dedicated IAM user and a PKCE client whose <code>idp.audience</code>
+equals <code>KAILASH_AUTH_EXTERNAL_AUDIENCE</code>. The bundled stack puts that user's
+exact <code>sub</code> in <code>KAILASH_AUTH_EXTERNAL_AGENT_USERS</code>; it keeps <code>agent-roles</code> at
+the dedicated default <code>KAILASH_AGENT</code> and does not put <code>IAM_TEAM_VIEW</code> there.
+An unlisted user holding <code>IAM_TEAM_VIEW</code> therefore remains USER. The directory
+machine token must not be reused as the relay credential; machine-client
+tokens currently carry no roles and are not service-account identities.</p>
+<p>The bundled external stack registers <code>kailash-web</code> from the seeded SPA
+client's settings and enforces the seed <code>idp.audience</code> on every run, including
+when reusing an existing IAM database row. Its access tokens therefore carry
+that audience value, not the new <code>kailash-web</code> client id. Tokens with no
+<code>aud</code>, or whose <code>aud</code> list does not contain the configured value, receive
+<code>401 AUTH-1001</code>; a multi-value list containing the value is accepted.</p>
 <h2 id="optional-keys">Optional keys<a class="headerlink" href="#optional-keys" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2671,6 +2719,16 @@ ignored.</p>
 <td>Comma-separated role codes that map to ROOT (default <code>KAILASH_ROOT</code>) — configurable so IAM-side role renames need no kailash code change</td>
 </tr>
 <tr>
+<td><code>kailash.auth.external.agent-roles</code></td>
+<td><code>KAILASH_AUTH_EXTERNAL_AGENT_ROLES</code></td>
+<td>Comma-separated dedicated role codes that map to AGENT (default <code>KAILASH_AGENT</code>); never configure shared user permissions</td>
+</tr>
+<tr>
+<td><code>kailash.auth.external.agent-users</code></td>
+<td><code>KAILASH_AUTH_EXTERNAL_AGENT_USERS</code></td>
+<td>Comma-separated exact token subjects (<code>sub</code>) allowed to map to AGENT; default empty. OR-ed with dedicated agent roles</td>
+</tr>
+<tr>
 <td><code>kailash.auth.external.web-authority</code></td>
 <td><code>KAILASH_AUTH_EXTERNAL_WEB_AUTHORITY</code></td>
 <td>IAM base <strong>from the user's browser point of view</strong>, for web OIDC login; also added to the CSP <code>connect-src</code> allowlist. Must be a valid <code>http(s)</code> URL when set</td>
@@ -2685,7 +2743,7 @@ deployment — they answer different reachability questions, which is why they
 are separate keys.</p>
 <h2 id="switching-procedure">Switching procedure<a class="headerlink" href="#switching-procedure" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Set <code>KAILASH_AUTH_MODE=external</code> plus the five required keys (and
+<li>Set <code>KAILASH_AUTH_MODE=external</code> plus the six required keys (and
    <code>web-authority</code> if the web UI should offer IAM login) in the kailash
    service's compose environment.</li>
 <li>Restart the stack (<code>down</code> / <code>up</code> — configuration changes need recreated

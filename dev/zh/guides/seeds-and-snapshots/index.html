@@ -1830,6 +1830,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#seed-request-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        seed 请求限额
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="seed 请求限额">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#seed-plugin-migration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        插件迁移
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#guardrails-you-will-meet" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2497,6 +2525,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#seed-request-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        seed 请求限额
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="seed 请求限额">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#seed-plugin-migration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        插件迁移
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#guardrails-you-will-meet" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2610,6 +2666,35 @@ slot 拍成快照、之后永远从快照复制出新 slot</strong>。背后的�
 <h2 id="snapshot-seed-in-one-acquire">一次 acquire 同时给快照和 seed<a class="headerlink" href="#snapshot-seed-in-one-acquire" title="Permanent link">&para;</a></h2>
 <p><code>snapshotId</code> 和内联 <code>seed</code> 可以同时给。顺序固定：<strong>快照先打底，seed 后增量</strong>。仍是
 一次调用，仍落在 <code>PROVISIONED</code>。</p>
+<h2 id="seed-request-limits">seed 请求限额<a class="headerlink" href="#seed-request-limits" title="Permanent link">&para;</a></h2>
+<p>acquire 内联 seed 和 <code>POST /api/slots/{slotId}/provision</code> 的独立 seed 都会在状态变更、
+driver 调用之前检查。seed 序列化后的 JSON 缺省最多 <strong>64 MiB</strong>，条目总数缺省最多
+<strong>10,000 条</strong>。RabbitMQ 的 exchange、queue、binding 三类合在一起计数。</p>
+<p>配置项：</p>
+<ul>
+<li><code>kailash.seed.max-bytes</code>：序列化 JSON 字节数，缺省 <code>67108864</code>（64 MiB）。</li>
+<li><code>kailash.seed.max-entries</code>：seed 条目总数，缺省 <code>10000</code>。</li>
+<li><code>kailash.seed.max-spec-envelope-bytes</code>：非 seed 规格外壳字节数，缺省
+  <code>1048576</code>（1 MiB），硬上限 <code>4194304</code>（4 MiB）。引擎按「整个 spec 序列化字节数
+  减去 seed 序列化字节数」计算。</li>
+</ul>
+<p>这三个配置不能超过全局硬上限：seed JSON 64 MiB、条目数 10,000、规格外壳 4 MiB。
+外壳缺省仍为 1 MiB，但可以配置到 4 MiB。配置值超过任一硬上限会在启动时直接被拒。
+超过有效上限返回 <code>400</code>，消息含实际值和上限，不含 seed 内容。没有 seed 的 spec 也要检查
+外壳限额。</p>
+<p>kailash 的请求体上限为 <strong>69 MiB</strong>，公式是 <strong>seed 64 MiB + 规格外壳硬上限 4 MiB +
+JSON 请求余量 1 MiB</strong>。这 1 MiB 用于 acquire/provision 最外层的 JSON 字段，保证合法
+seed 与外壳不会被 body Filter 提前拦截。seed 超过 64 MiB、但请求体不超过 69 MiB 时
+返回 seed 限额的 <code>400</code>；外壳超过有效上限返回 <code>400</code>；请求体超过 69 MiB 时在 seed
+校验之前返回 <code>413</code>。wxcount 公共默认仍为 64 MiB。</p>
+<h3 id="seed-plugin-migration">插件迁移<a class="headerlink" href="#seed-plugin-migration" title="Permanent link">&para;</a></h3>
+<p>插件 seed DTO 必须实现 <code>SeedSpec.seedEntryCount()</code>，返回它实际要写入的真实条目数。
+插件可以覆盖 <code>seedEntryLimit()</code> 设置更严的插件条目上限；引擎取插件上限与全局上限中
+较小的值。两个方法都不能放宽全局限制。</p>
+<p><code>seedEntryCount()</code> 的默认实现会立即报明确的迁移错误，不会返回 <code>0</code>——返回 0 会让
+旧插件绕过条数校验。旧插件尚未实现该方法时，引擎日志会点名需要迁移的插件类和
+category，并返回可控的内部错误，而不是 <code>AbstractMethodError</code>。升级插件后才能继续
+使用它的 seed DTO。</p>
 <h2 id="guardrails-you-will-meet">会碰到的护栏<a class="headerlink" href="#guardrails-you-will-meet" title="Permanent link">&para;</a></h2>
 <p>全部在任何东西被创建之前检查：</p>
 <ul>

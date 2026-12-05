@@ -2310,7 +2310,7 @@
   <a href="#the-two-defaults-supportsagent-and-reconcile" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The two defaults: supportsAgent() and reconcile()
+        The four defaults
       
     </span>
   </a>
@@ -2716,7 +2716,7 @@
   <a href="#the-two-defaults-supportsagent-and-reconcile" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The two defaults: supportsAgent() and reconcile()
+        The four defaults
       
     </span>
   </a>
@@ -2938,6 +2938,21 @@ one fully-qualified class name per line:</p>
   empty map.</li>
 <li><code>seedSpecType()</code> defaults to <code>null</code> — categories without seeds (hatchet,
   chrome) keep the default.</li>
+<li><code>payloadType()</code> defaults to <code>null</code> — the phase-two payload subclass to
+  register on both JSON mappers; categories without a payload carrier keep the
+  default.</li>
+<li><code>resourceSlotCount()</code> defaults to <code>0</code> — the category's slotted-resource
+  domain size. <code>0</code> means names are derived randomly; a positive value declares
+  positions <code>[0, n)</code> and lets the engine pick the smallest free position.</li>
+<li><code>requiresBareHttpEndpoint()</code> defaults to <code>false</code>. Override it to <code>true</code>
+  when this category accepts only a bare <code>http(s)://host:port</code> endpoint
+  (lowercase scheme, explicit port in 1-65535, no user info, and no
+  path/query/fragment beyond a single trailing slash). The
+  engine validates the shape during <code>agent.register</code>. This is a WebSocket
+  notify, not an HTTP request: the whole declaration is rejected with a
+  400-class <code>BadRequestException</code>, and the agent sees the WebSocket disconnect
+  with the close reason truncated to 120 bytes.
+  MinIO overrides it to <code>true</code>; PostgreSQL JDBC URLs do not need this rule.</li>
 <li><code>toSeedPayload(SlotSpec, SeedSpec)</code> is a second translation entry for the
   standalone provision endpoint: data comes from the request body seed, the
   structural base from the slot's persisted spec. Default <code>null</code>; only
@@ -2961,57 +2976,60 @@ one fully-qualified class name per line:</p>
 <a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">InstanceTcpProbe</span><span class="p">.</span><span class="na">probe</span><span class="p">(</span><span class="n">h</span><span class="p">.</span><span class="na">endpoint</span><span class="p">(),</span><span class="w"> </span><span class="mi">2000</span><span class="p">);</span><span class="w">   </span><span class="c1">// plain TCP probe</span>
 <a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">  </span><span class="p">}</span>
 <a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>
-<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">  </span><span class="c1">// --- capability declarations (the only two interface defaults) -----------</span>
-<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w">  </span><span class="c1">// supportsAgent: not overridden = "yes, BYOC instances welcome"; a category</span>
-<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="w">  </span><span class="c1">//   whose delivery needs stack-local machinery returns false and the agent</span>
-<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="w">  </span><span class="c1">//   registration endpoint answers 400 for it (redis-pinned / redis-ns do).</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">  </span><span class="c1">// --- interface defaults --------------------------------------------------</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w">  </span><span class="c1">// supportsAgent: not overridden = "yes, BYOC instances welcome".</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="w">  </span><span class="c1">// performsInlineSeedProvision: not overridden = explicit follow-up provision.</span>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="w">  </span><span class="c1">// validateInstanceDeclaration: not overridden = no extra declaration checks.</span>
 <a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="w">  </span><span class="c1">// reconcile: not overridden = "this category cannot reconcile" — the default</span>
 <a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="w">  </span><span class="c1">//   throws InternalErrorException / sys.illegal_state (500; see below).</span>
 <a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="kt">boolean</span><span class="w"> </span><span class="nf">supportsAgent</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">ReconcileResult</span><span class="w"> </span><span class="nf">reconcile</span><span class="p">(</span><span class="n">InstanceHandle</span><span class="w"> </span><span class="n">instance</span><span class="p">,</span><span class="w"> </span><span class="n">Collection</span><span class="o">&lt;</span><span class="n">Slot</span><span class="o">&gt;</span><span class="w"> </span><span class="n">slots</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a><span class="w">    </span><span class="k">throw</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">InternalErrorException</span><span class="p">(</span><span class="n">SystemErrorCode</span><span class="p">.</span><span class="na">ILLEGAL_STATE</span><span class="p">,</span><span class="w"> </span><span class="s">"driver of category '"</span>
-<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="w">        </span><span class="o">+</span><span class="w"> </span><span class="n">categoryId</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">"' does not support reconcile"</span><span class="p">);</span>
-<a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a>
-<a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a><span class="w">  </span><span class="c1">// --- lifecycle (phase 1: admin) ------------------------------------------</span>
-<a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">AcquireResult</span><span class="w"> </span><span class="nf">acquire</span><span class="p">(</span><span class="n">ShellRequest</span><span class="w"> </span><span class="n">req</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">AcquireResult</span><span class="w"> </span><span class="nf">acquireWithSnapshot</span><span class="p">(</span>
-<a id="__codelineno-3-31" name="__codelineno-3-31" href="#__codelineno-3-31"></a><span class="w">      </span><span class="n">ShellRequest</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="n">SeedPayload</span><span class="w"> </span><span class="n">payload</span><span class="p">,</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="n">snapshotRef</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-3-32" name="__codelineno-3-32" href="#__codelineno-3-32"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">SlotDrivers</span><span class="p">.</span><span class="na">acquireWithSnapshotComposition</span><span class="p">(</span><span class="k">this</span><span class="p">,</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="n">payload</span><span class="p">,</span><span class="w"> </span><span class="n">snapshotRef</span><span class="p">);</span>
-<a id="__codelineno-3-33" name="__codelineno-3-33" href="#__codelineno-3-33"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-3-34" name="__codelineno-3-34" href="#__codelineno-3-34"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">deprovision</span><span class="p">(</span><span class="n">ShellRequest</span><span class="w"> </span><span class="n">req</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-3-35" name="__codelineno-3-35" href="#__codelineno-3-35"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="nf">snapshot</span><span class="p">(</span><span class="n">ShellRequest</span><span class="w"> </span><span class="n">req</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-3-36" name="__codelineno-3-36" href="#__codelineno-3-36"></a>
-<a id="__codelineno-3-37" name="__codelineno-3-37" href="#__codelineno-3-37"></a><span class="w">  </span><span class="c1">// --- lifecycle (phase 2: slot credentials) --------------------------------</span>
-<a id="__codelineno-3-38" name="__codelineno-3-38" href="#__codelineno-3-38"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">provision</span><span class="p">(</span><span class="n">SeedRequest</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="n">SeedPayload</span><span class="w"> </span><span class="n">payload</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-3-39" name="__codelineno-3-39" href="#__codelineno-3-39"></a>
-<a id="__codelineno-3-40" name="__codelineno-3-40" href="#__codelineno-3-40"></a><span class="w">  </span><span class="c1">// --- snapshot restore: same = rollback, cross = template distribution ------</span>
-<a id="__codelineno-3-41" name="__codelineno-3-41" href="#__codelineno-3-41"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">restoreSameNamespace</span><span class="p">(</span><span class="n">ShellRequest</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="n">snapshotRef</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">  </span><span class="c1">// admin step</span>
-<a id="__codelineno-3-42" name="__codelineno-3-42" href="#__codelineno-3-42"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">restoreSameNamespace</span><span class="p">(</span><span class="n">SeedRequest</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="n">snapshotRef</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-3-43" name="__codelineno-3-43" href="#__codelineno-3-43"></a><span class="w">    </span><span class="c1">// empty = this category's rollback has no slot step</span>
-<a id="__codelineno-3-44" name="__codelineno-3-44" href="#__codelineno-3-44"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-3-45" name="__codelineno-3-45" href="#__codelineno-3-45"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">restoreCrossNamespace</span><span class="p">(</span><span class="n">ShellRequest</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="n">snapshotRef</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="c1">// admin step</span>
-<a id="__codelineno-3-46" name="__codelineno-3-46" href="#__codelineno-3-46"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">restoreCrossNamespace</span><span class="p">(</span><span class="n">SeedRequest</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="n">snapshotRef</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">  </span><span class="c1">// slot step</span>
-<a id="__codelineno-3-47" name="__codelineno-3-47" href="#__codelineno-3-47"></a>
-<a id="__codelineno-3-48" name="__codelineno-3-48" href="#__codelineno-3-48"></a><span class="w">  </span><span class="c1">// --- probes ----------------------------------------------------------------</span>
-<a id="__codelineno-3-49" name="__codelineno-3-49" href="#__codelineno-3-49"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">ProbeResult</span><span class="p">.</span><span class="na">HealthProbe</span><span class="w"> </span><span class="nf">probeHealth</span><span class="p">(</span><span class="n">Slot</span><span class="w"> </span><span class="n">slot</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-3-50" name="__codelineno-3-50" href="#__codelineno-3-50"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">ProbeResult</span><span class="p">.</span><span class="na">LogsProbe</span><span class="w"> </span><span class="nf">probeLogs</span><span class="p">(</span><span class="n">ShellRequest</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">page</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">size</span><span class="p">,</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="n">query</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-3-51" name="__codelineno-3-51" href="#__codelineno-3-51"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">ProbeResult</span><span class="p">.</span><span class="na">StatsProbe</span><span class="w"> </span><span class="nf">probeStats</span><span class="p">(</span><span class="n">Slot</span><span class="w"> </span><span class="n">slot</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-3-52" name="__codelineno-3-52" href="#__codelineno-3-52"></a><span class="p">}</span>
+<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="kt">boolean</span><span class="w"> </span><span class="nf">performsInlineSeedProvision</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">validateInstanceDeclaration</span><span class="p">(</span><span class="n">InstanceHandle</span><span class="w"> </span><span class="n">instance</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">ReconcileResult</span><span class="w"> </span><span class="nf">reconcile</span><span class="p">(</span><span class="n">InstanceHandle</span><span class="w"> </span><span class="n">instance</span><span class="p">,</span><span class="w"> </span><span class="n">Collection</span><span class="o">&lt;</span><span class="n">Slot</span><span class="o">&gt;</span><span class="w"> </span><span class="n">slots</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a><span class="w">    </span><span class="k">throw</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">InternalErrorException</span><span class="p">(</span><span class="n">SystemErrorCode</span><span class="p">.</span><span class="na">ILLEGAL_STATE</span><span class="p">,</span><span class="w"> </span><span class="s">"driver of category '"</span>
+<a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a><span class="w">        </span><span class="o">+</span><span class="w"> </span><span class="n">categoryId</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">"' does not support reconcile"</span><span class="p">);</span>
+<a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a>
+<a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a><span class="w">  </span><span class="c1">// --- lifecycle (phase 1: admin) ------------------------------------------</span>
+<a id="__codelineno-3-31" name="__codelineno-3-31" href="#__codelineno-3-31"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">AcquireResult</span><span class="w"> </span><span class="nf">acquire</span><span class="p">(</span><span class="n">ShellRequest</span><span class="w"> </span><span class="n">req</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-3-32" name="__codelineno-3-32" href="#__codelineno-3-32"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">AcquireResult</span><span class="w"> </span><span class="nf">acquireWithSnapshot</span><span class="p">(</span>
+<a id="__codelineno-3-33" name="__codelineno-3-33" href="#__codelineno-3-33"></a><span class="w">      </span><span class="n">ShellRequest</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="n">SeedPayload</span><span class="w"> </span><span class="n">payload</span><span class="p">,</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="n">snapshotRef</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-3-34" name="__codelineno-3-34" href="#__codelineno-3-34"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">SlotDrivers</span><span class="p">.</span><span class="na">acquireWithSnapshotComposition</span><span class="p">(</span><span class="k">this</span><span class="p">,</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="n">payload</span><span class="p">,</span><span class="w"> </span><span class="n">snapshotRef</span><span class="p">);</span>
+<a id="__codelineno-3-35" name="__codelineno-3-35" href="#__codelineno-3-35"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-3-36" name="__codelineno-3-36" href="#__codelineno-3-36"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">deprovision</span><span class="p">(</span><span class="n">ShellRequest</span><span class="w"> </span><span class="n">req</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-3-37" name="__codelineno-3-37" href="#__codelineno-3-37"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="nf">snapshot</span><span class="p">(</span><span class="n">ShellRequest</span><span class="w"> </span><span class="n">req</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-3-38" name="__codelineno-3-38" href="#__codelineno-3-38"></a>
+<a id="__codelineno-3-39" name="__codelineno-3-39" href="#__codelineno-3-39"></a><span class="w">  </span><span class="c1">// --- lifecycle (phase 2: slot credentials) --------------------------------</span>
+<a id="__codelineno-3-40" name="__codelineno-3-40" href="#__codelineno-3-40"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">provision</span><span class="p">(</span><span class="n">SeedRequest</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="n">SeedPayload</span><span class="w"> </span><span class="n">payload</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-3-41" name="__codelineno-3-41" href="#__codelineno-3-41"></a>
+<a id="__codelineno-3-42" name="__codelineno-3-42" href="#__codelineno-3-42"></a><span class="w">  </span><span class="c1">// --- snapshot restore: same = rollback, cross = template distribution ------</span>
+<a id="__codelineno-3-43" name="__codelineno-3-43" href="#__codelineno-3-43"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">restoreSameNamespace</span><span class="p">(</span><span class="n">ShellRequest</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="n">snapshotRef</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">  </span><span class="c1">// admin step</span>
+<a id="__codelineno-3-44" name="__codelineno-3-44" href="#__codelineno-3-44"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">restoreSameNamespace</span><span class="p">(</span><span class="n">SeedRequest</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="n">snapshotRef</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-3-45" name="__codelineno-3-45" href="#__codelineno-3-45"></a><span class="w">    </span><span class="c1">// empty = this category's rollback has no slot step</span>
+<a id="__codelineno-3-46" name="__codelineno-3-46" href="#__codelineno-3-46"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-3-47" name="__codelineno-3-47" href="#__codelineno-3-47"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">restoreCrossNamespace</span><span class="p">(</span><span class="n">ShellRequest</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="n">snapshotRef</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="c1">// admin step</span>
+<a id="__codelineno-3-48" name="__codelineno-3-48" href="#__codelineno-3-48"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">restoreCrossNamespace</span><span class="p">(</span><span class="n">SeedRequest</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="n">snapshotRef</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">  </span><span class="c1">// slot step</span>
+<a id="__codelineno-3-49" name="__codelineno-3-49" href="#__codelineno-3-49"></a>
+<a id="__codelineno-3-50" name="__codelineno-3-50" href="#__codelineno-3-50"></a><span class="w">  </span><span class="c1">// --- probes ----------------------------------------------------------------</span>
+<a id="__codelineno-3-51" name="__codelineno-3-51" href="#__codelineno-3-51"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">ProbeResult</span><span class="p">.</span><span class="na">HealthProbe</span><span class="w"> </span><span class="nf">probeHealth</span><span class="p">(</span><span class="n">Slot</span><span class="w"> </span><span class="n">slot</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-3-52" name="__codelineno-3-52" href="#__codelineno-3-52"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">ProbeResult</span><span class="p">.</span><span class="na">LogsProbe</span><span class="w"> </span><span class="nf">probeLogs</span><span class="p">(</span><span class="n">ShellRequest</span><span class="w"> </span><span class="n">req</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">page</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">size</span><span class="p">,</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="n">query</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-3-53" name="__codelineno-3-53" href="#__codelineno-3-53"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">ProbeResult</span><span class="p">.</span><span class="na">StatsProbe</span><span class="w"> </span><span class="nf">probeStats</span><span class="p">(</span><span class="n">Slot</span><span class="w"> </span><span class="n">slot</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-3-54" name="__codelineno-3-54" href="#__codelineno-3-54"></a><span class="p">}</span>
 </code></pre></div>
-<p>That is the full contract surface: 21 methods, <strong>19 abstract + exactly two
-capability-declaration defaults</strong> (<code>supportsAgent()</code> and <code>reconcile()</code>).
-Every other method is abstract — "this category has no such step" is
-declared with an explicit empty method body (plus a comment saying so), never
-a silent inherited no-op. The two defaults are held to the same standard: an
-unoverridden default must itself be an <strong>explicit answer</strong> —
-<code>supportsAgent()</code> defaults to <code>true</code> (this category accepts agent-registered
-instances), while <code>reconcile()</code> defaults to throwing
+<p>That is the full contract surface: 23 methods, <strong>19 abstract + four defaults</strong>
+(three capability declarations — <code>supportsAgent()</code>,
+<code>performsInlineSeedProvision()</code>, <code>reconcile()</code> — plus the declaration hook
+<code>validateInstanceDeclaration()</code>). Every other method is abstract — "this
+category has no such step" is declared with an explicit empty method body
+(plus a comment saying so), never a silent inherited no-op. The defaults must
+also be explicit answers: <code>supportsAgent()</code> defaults to <code>true</code>,
+<code>performsInlineSeedProvision()</code> to <code>false</code>, and <code>reconcile()</code> to throwing
 <code>InternalErrorException</code> (<code>sys.illegal_state</code>, 500 — this category declares no
 reconcile capability; reconcile has no client-facing surface, so a hit means
-the engine's reconcile category list was configured beyond driver capability)
-— neither is ever a silent success. Each method is
-covered below.</p>
+the engine's reconcile category list was configured beyond driver capability).
+<code>validateInstanceDeclaration()</code> defaults to a non-null instance check because that
+precondition is universal; it adds no category-specific rules. None of these is a
+silent success fallback. Each method is covered below.</p>
 <h3 id="categoryid-and-maxcapacity"><code>categoryId()</code> and <code>maxCapacity()</code><a class="headerlink" href="#categoryid-and-maxcapacity" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong><code>categoryId()</code> must equal the DTO's <code>@JsonTypeName</code></strong> — otherwise startup
@@ -3204,10 +3222,10 @@ those values unless your category genuinely differs:</p>
   Reuse a per-instance cached connection inside the probe rather than dialing
   fresh each time (rebuilding per probe is how connection leaks happen).</li>
 </ul>
-<h3 id="the-two-defaults-supportsagent-and-reconcile">The two defaults: <code>supportsAgent()</code> and <code>reconcile()</code><a class="headerlink" href="#the-two-defaults-supportsagent-and-reconcile" title="Permanent link">&para;</a></h3>
-<p>Everything above is abstract. The interface carries exactly two defaults,
-both capability declarations — the default is an explicit answer, never a
-silent no-op:</p>
+<h3 id="the-two-defaults-supportsagent-and-reconcile">The four defaults<a class="headerlink" href="#the-two-defaults-supportsagent-and-reconcile" title="Permanent link">&para;</a></h3>
+<p>Everything above is abstract. The interface carries four defaults: three
+capability declarations and one declaration-validation hook. Each default is
+an explicit answer, never a silent fallback:</p>
 <ul>
 <li><strong><code>supportsAgent()</code></strong> (default <code>true</code>) — whether this category accepts
   instances registered through a BYOC data-plane agent. "Not overridden"
@@ -3223,6 +3241,20 @@ silent no-op:</p>
   cannot provide. The proxy-backed redis
   categories override to <code>false</code>: their delivery needs the proxy and its
   admin plane, which live in the kailash stack, not on a bare agent host.</li>
+<li><strong><code>performsInlineSeedProvision()</code></strong> (default <code>false</code>) — the in-process
+  contract is bare acquire followed by an explicit <code>provision</code> call. The
+  remote agent dispatcher overrides it to <code>true</code> because the agent executor
+  seeds inline inside the <code>ACQUIRE</code> instruction; the engine then skips its
+  follow-up provision to avoid loading the seed twice.</li>
+<li><strong><code>validateInstanceDeclaration(InstanceHandle)</code></strong> (default: non-null instance
+  check, no category-specific rules) — category-specific validation of an instance
+  declaration. The agent calls it locally at startup, before the first register; an
+  invalid declaration must throw <code>BadRequestException</code> and fail fast, without entering
+  the reconnect loop. MinIO overrides it to require a bare <code>http(s)://host:port</code>
+  endpoint with a lowercase scheme, an explicit port in 1-65535, no user info,
+  an empty path or only <code>/</code>, and no query or
+  fragment. The MinIO driver repeats this check before probing, because the MinIO
+  Java client rejects a non-root path during construction.</li>
 <li><strong><code>reconcile(InstanceHandle, Collection&lt;Slot&gt;)</code></strong> (default throws
   <code>InternalErrorException</code>, <code>sys.illegal_state</code>, surfaced as a 500) —
   instance-level reconciliation, run by
@@ -3312,15 +3344,25 @@ consume them.</strong> A plugin jar contains no container lifecycle code at all.
    <code>Optional</code> variant; <code>list(category)</code> enumerates all declarations of a
    category (for "resolve the single management-plane instance" scenarios such
    as the hatchet admin endpoint).</li>
-<li><strong>Credential groups are keyed in three dimensions.</strong> <code>CredentialGroupStore</code>
-   keys on <code>(category, instanceName, username)</code> — the same group name on
-   different instances is a <em>different</em> group. Build a per-instance registry:
+<li><strong>Credential groups are keyed in four dimensions.</strong> <code>CredentialGroupStore</code>
+   keys on <code>(category, instanceName, tenantId, username)</code> — the same group name
+   on different instances, or in different tenants, is a <em>different</em> group.
+   <code>tenantId</code> is the slot's tenant carried through every registry operation
+   (<code>null</code> = the platform/ROOT scope): a tenant's lookups never see another
+   tenant's group rows, which removes cross-tenant group takeover and the
+   password-mismatch probing oracle. Build a per-instance registry:
    <code>new CredentialGroupRegistry(category, instanceName, store)</code> (store = the
    engine's production store implementation in production,
-   <code>InMemoryCredentialGroupStore</code> in unit tests). Never build a singleton
-   registry — group-affinity placement queries "which instances currently hold
-   this group name" across all three dimensions, and a singleton would mix
-   groups across instances. <code>joinGroup</code> creates or reuses the group's credentials,
+   <code>InMemoryCredentialGroupStore</code> in unit tests) and pass the slot's
+   <code>tenantId</code> to <code>joinGroup</code>/<code>confirmJoin</code>/<code>leaveGroup</code>/<code>abandonGroup</code>. Never
+   build a singleton registry — group-affinity placement queries "which
+   instances currently hold this group name" within the caller's tenant scope,
+   and a singleton would mix groups across instances. One boundary lives below
+   the ledger: the underlying account name is unique per physical instance, so
+   on a shared instance a name already held by another tenant is rejected with
+   <code>400 already exists on the instance</code> by the driver's instance-level
+   existence check (anti-overwrite of the existing account).
+   <code>joinGroup</code> creates or reuses the group's credentials,
    <code>confirmJoin</code> seals the join once your driver has actually created the
    account (two-phase), <code>leaveGroup</code> removes when the member count reaches
    zero, and <code>abandonGroup</code> rolls back a failed creation. Semantics: <a href="../../guides/credential-groups/">Credential Groups</a>.</li>

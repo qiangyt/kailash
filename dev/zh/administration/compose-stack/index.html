@@ -2010,6 +2010,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#meta-v027" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        meta 加密密钥与 V027
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#image-upgrades-manual-compose-never-auto-pulls-for-you" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2508,6 +2519,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#meta-v027" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        meta 加密密钥与 V027
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#image-upgrades-manual-compose-never-auto-pulls-for-you" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2762,12 +2784,11 @@
 <p><code>chrome-1</code> <strong>不发布</strong>任何宿主端口——只在栈网络内可达。隧道 client 同样不发布端口：它往
 server 的回环控制口拨出，SOCKS 口由 client 反向注册在栈网络内。</p>
 <h2 id="env-key-layering">env 键分层<a class="headerlink" href="#env-key-layering" title="Permanent link">&para;</a></h2>
-<p>两个文件驱动每一条 compose 命令（<code>--env-file .env --env-file .env.secrets</code>）。两个文件都不随仓
-提供：第一个从 <code>.env.example</code> 拷，第二个你自建。</p>
+<p>两个文件驱动每一条 compose 命令（<code>--env-file .env --env-file .env.local</code>）。<code>.env</code> 从 <code>.env.example</code> 拷出来；<code>.env.local</code> 是进 git 的团队共享弱口令文件，仅限隔离测试栈。真实部署独立管理强凭证，不通过 <code>e2e/stack/</code> 目录管理机密。</p>
 <ul>
 <li><strong><code>.env</code></strong>——你从 <code>.env.example</code> 拷出来：全部镜像 tag、上面的端口表、以及非敏感值
   （数据库用户名、hatchet 管理员邮箱）。改端口、改镜像都动这里。</li>
-<li><strong><code>.env.secrets</code></strong>——你自建；compose 必填的机密键。缺键时 compose 在 <code>up</code> 时以
+<li><strong><code>.env.local</code></strong>——进 git 的隔离测试栈共享弱口令。缺键时 compose 在 <code>up</code> 时以
   <code>missing &lt;KEY&gt;</code> 直接报错：</li>
 </ul>
 <table>
@@ -2781,6 +2802,10 @@ server 的回环控制口拨出，SOCKS 口由 client 反向注册在栈网络�
 <tr>
 <td><code>KAILASH_ROOT_PASSWORD</code></td>
 <td>ROOT 账号 seed 密码（缺了、或短于 12 字符，kailash 都拒绝启动——root 是单账号最高权，下限严于普通用户建号的 8）</td>
+</tr>
+<tr>
+<td><code>KAILASH_META_ENCRYPTION_KEY</code></td>
+<td>meta 数据库加密必填密钥，Base64 编码后必须恰好 32 字节；无默认值，app 与 Flyway 必须同值。仓内 e2e 固定值仅限测试</td>
 </tr>
 <tr>
 <td><code>KAILASH_CDP_RELAY_AGENT_PASSWORD</code></td>
@@ -2810,12 +2835,30 @@ server 的回环控制口拨出，SOCKS 口由 client 反向注册在栈网络�
 <code>SERVER_URL</code> / <code>SERVER_AUTH_COOKIE_DOMAIN</code> / <code>SERVER_GRPC_BROADCAST_ADDRESS</code>，以及
 <code>kailash-agent</code> 服务段的 <code>HATCHET_META_PG_JDBC_URL</code>——该变量必须 export（或透传），
 <code>up</code> 才能成功。</p>
+<h2 id="meta-v027">meta 加密密钥与 V027<a class="headerlink" href="#meta-v027" title="Permanent link">&para;</a></h2>
+<p>真实部署必须自己生成并注入密钥；<code>e2e/stack/.env</code> 里进 git 的值是公开测试值，禁用于生产：</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>openssl<span class="w"> </span>rand<span class="w"> </span>-base64<span class="w"> </span><span class="m">32</span>
+</code></pre></div>
+<p>解码后必须恰好 32 字节。把密钥存进部署秘密管理渠道，并将同一个
+<code>KAILASH_META_ENCRYPTION_KEY</code> 注入 kailash app 容器。kailash 使用 AES-256-GCM
+加密 slot 凭证、slot spec、operation payload/result 与凭证组密码；用户名不加密。
+没有默认值，也没有读取明文的回退：缺键、密钥非法、密文损坏或版本未知都会拒绝启动或让操作失败。</p>
+<p>已有部署按以下顺序升级：</p>
+<ol>
+<li>停止所有写入方，备份 meta 数据库（以及 agent 快照 payload）。</li>
+<li>启动新镜像前，先把密钥注入新 app 容器的环境变量。</li>
+<li>启动新镜像；Flyway 在 app 对外服务前执行 <strong>V027</strong>。V027 每 500 行一批加密旧明文；
+   缺密钥、密文认证失败或仍有明文残留都会让迁移失败。</li>
+<li>确认 app 健康，并实际走一遍 acquire、使用、release 后再恢复写入。</li>
+</ol>
+<p>不要只改环境变量做“轮换”：已有 <code>v1</code> 数据用旧密钥加密，换键后无法解密。轮换必须停写，
+用旧密钥解密、新密钥重新加密，并先验证备份与恢复流程。</p>
 <h2 id="image-upgrades-manual-compose-never-auto-pulls-for-you">镜像升级（纯手工——compose 不替你自动 pull）<a class="headerlink" href="#image-upgrades-manual-compose-never-auto-pulls-for-you" title="Permanent link">&para;</a></h2>
 <p>镜像 tag 在 <code>.env</code> 里。升级是刻意四步：</p>
 <ol>
 <li><strong>改 <code>.env</code></strong>——在对应 <code>*_IMAGE</code> 键上写新 tag（要可复现的拉取就顺手钉 digest）。</li>
 <li><strong>拉</strong>——<code>docker pull &lt;新镜像&gt;</code>。</li>
-<li><strong>重建</strong>——<code>docker compose --env-file .env --env-file .env.secrets up -d</code>。</li>
+<li><strong>重建</strong>——<code>docker compose --env-file .env --env-file .env.local up -d</code>。</li>
 <li><strong>验</strong>——<code>curl -fsS http://&lt;your-host&gt;:18080/actuator/health</code>，然后真走一遍 slot 的
    acquire、使用、release。</li>
 </ol>

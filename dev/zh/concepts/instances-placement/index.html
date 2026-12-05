@@ -2568,7 +2568,8 @@
 <h2 id="agentyml">申报：agent.yml 是唯一注册通道<a class="headerlink" href="#agentyml" title="Permanent link">&para;</a></h2>
 <p>实例在归属 agent 的 <code>agent.yml</code> 里<strong>声明式</strong>申报——一份静态文件，agent 启动时读取，逐实例列名 name、category、endpoint、capacity、site 和 admin 凭证。启动时（以及每次重连时）agent 把整份清单作为 <code>agent.register</code> 报文发给引擎，语义是<strong>全量替换</strong>：</p>
 <ul>
-<li>清单里的实例逐个按名 upsert（新名插入、已有名更新）；</li>
+<li>重申报<strong>本 agent</strong> 已拥有的同名实例是正常按名 upsert——活值（version、endpoint、capacity、tenant、site）覆盖，admin 凭证列恒清空；</li>
+<li><strong>其他 agent</strong> 已拥有的同名实例不能靠重新申报抢过来：整次 register 被拒（<code>409 SLOT-1026 INSTANCE_AGENT_MISMATCH</code>）、整批回滚，抢名 agent 的连接被断开。两个 agent 意外共用同一实例名的存量部署升级后从静默共存变为 fail-fast；合法接管 = 从归属 agent 的申报清单摘除该实例或由运维清 DB 行。（两个 agent 并发首注册同一全新名会撞数据库唯一键——败者报通用错误而非 409，其重发的 register 收敛为上面的干净 409。）</li>
 <li>agent 不再申报的实例被<strong>摘除</strong>——该实例还挂着活跃 slot 时引擎拒绝整次报文（<code>409 SLOT-1013</code>），改文件不会把在跑的 slot 晾在半空；</li>
 <li>每次注册都会刷新 <code>registered_at</code> 时间戳，运维可以识别「长期未再注册」的实例。</li>
 </ul>
@@ -2578,7 +2579,7 @@
 <li><strong>分离式 agent</strong>——独立的 <code>kailash-agent</code> 进程，持一条到引擎的反向 JSON-RPC WebSocket 外连，注册走这条连接。公共、局域网、BYOC 三类 agent 都是这个形态。</li>
 <li><strong>一体式（内嵌 agent）</strong>——agent 内核跑在引擎自己的 JVM 里（<code>kailash.agent.embedded=true</code>，配置指向同一份 <code>agent.yml</code>），注册是进程内受信直调，实例归属约定 agentId <code>agent-embedded</code>。内嵌 agent 是系统提供的，归属 <strong>PROVIDER 池</strong>（无租户、无站点）：它的 <code>agent.yml</code> 不得申报 <code>site</code>（申报了会以 <code>400 site must not be declared …</code> 被拒，引擎启动失败）；租户经下文「放置」一节里的 PROVIDER 兜底用到它的实例。</li>
 </ul>
-<p>注册校验是 fail-fast 的，但刻意<strong>不探连通性</strong>：category 必须存在（插件 spec 报到单申报）、申报版本必须匹配 agent 自己上报的 <code>supportedVersions</code> 清单、<code>capacity ≥ 1</code>、endpoint 过 SSRF 防护。引擎不探测 endpoint、也看不到凭证——只有跑在资源旁边的 agent 两样都够得着。所以连不通的实例不是注册错误：它会在 agent 的心跳上报到达后以 <code>healthy=false</code> 出现（见下）。</p>
+<p>注册校验是 fail-fast 的，但刻意<strong>不探连通性</strong>：category 必须存在（插件 spec 报到单申报）、申报版本必须匹配 agent 自己上报的 <code>supportedVersions</code> 清单、<code>capacity ≥ 1</code>、endpoint 过 SSRF 防护。MinIO 还有一条 endpoint 形态约束：必须是裸 <code>http(s)://host:port</code>，scheme 必须小写，端口必须显式且在 1-65535，不带 userinfo，path 为空或只有 <code>/</code>，不带 query 或 fragment。agent 启动时、首次 register 前先在本地校验，坏申报直接拒绝、不会进入重连循环。<code>agent.register</code> 是 WebSocket notify，没有 HTTP 回执；引擎的注册校验以 400 类 <code>BadRequestException</code> 拒绝整次申报，agent 侧看到 WebSocket 断开，close reason 带截断后的原因。其他 category 没有这条形态约束（例如 PostgreSQL 的 JDBC URL 带数据库名 path 是合法的）。引擎不探测 endpoint、也看不到凭证——只有跑在资源旁边的 agent 两样都够得着。所以连不通的实例不是注册错误：它会在 agent 的心跳上报到达后以 <code>healthy=false</code> 出现（见下）。</p>
 <p><code>GET /api/categories</code> 能看到每个 category 的池状态——注册了几台实例（<code>instanceCount</code>）、当前健康几台（<code>healthyCount</code>）；<code>GET /api/categories/{category}/instances</code> 列出实例本身（任何已认证用户都可读，每个条目带归属 <code>agentId</code>）。</p>
 <h2 id="health-probing">健康：agent 上报，引擎不探测<a class="headerlink" href="#health-probing" title="Permanent link">&para;</a></h2>
 <p>健康分两层：</p>
@@ -2588,6 +2589,12 @@
 </ul>
 <p>心跳探测也是<strong>实例级水位（gauges）</strong>的采集点。每一拍（默认 10s）agent 借该 category 自己的探测顺带采集资源水位读数——目前只有声明了水位采集的 category 有读数（当前仅 PostgreSQL 插件：上报当前连接数与 <code>max_connections</code> 上限，各键含义见 <a href="../../categories/postgresql/#instance-gauges">category 页</a>），其余 category 上报 <code>null</code>。读数与健康结果同拍上报、按实例持久化，以只读形态出现在实例列表的 <code>gauges</code> 字段里，与 <code>lastProbedAt</code>/<code>lastProbeDetail</code> 并排——键集由 category 详情的 <code>gaugeFields</code> 自描述。水位是<strong>最后一拍的快照，不是实时值</strong>：agent 断连不会清掉它（心跳只是不再更新），所以要和 <code>lastProbedAt</code> 一起读来判断新鲜度；离线的 BYOC 实例同样保留最后一拍读数。某拍采集失败则该拍上报为 null——不影响健康判定。</p>
 <p>DOWN 实例上的存量 slot 在自己的操作碰到资源之前照常可用；新的 acquire 会避开它（没有健康候选时 <code>503 SLOT-1010</code>）。</p>
+<p>每一次真实的健康翻转——心跳侧达到防抖阈值的翻下与恢复、断连 DOWN 翻转、注册时的重置（含跨 agent 撞名接管，
+<code>detail_json</code> 同步记录 <code>previousAgentId</code>）——在业务事务与审计写入都正常完成的前提下，恰记一条
+<code>INSTANCE_HEALTH_CHANGE</code> 审计事件（审计行在业务事务提交之后落库；JVM 恰在两者之间的微秒窗口崩溃可能丢这一条
+——全仓审计共用约束，非并发竞态）。仅翻转时记；翻转方向、连续失败计数与探测明细摘要随 <code>detail_json</code> 携带。ROOT 可经<a href="../../api-reference/#audit">审计端点</a>按
+<code>category</code> + <code>eventType</code> 过滤列出某类别的健康翻转史，再按返回行的 <code>resourceName</code> 字段定位到具体实例（查询端点不支持按
+resourceName 过滤）。</p>
 <h2 id="slot">放置：你的 slot 落在哪台<a class="headerlink" href="#slot" title="Permanent link">&para;</a></h2>
 <p>acquire 时引擎跑一条固定流水线。租户是第一道：USER 的候选 = <strong>本租户</strong>的健康实例（ROOT 是平台运维方、全池候选——它的 slot 不落租户归属）。你能<strong>读到什么</strong>也按同一规则：实例列表与 category 实例计数按「请求者可见实例」取口径，<code>totalUsed</code> 维持跨租户聚合的全局 slot 计数。使用分离式 agent 的单租户部署（一切都在内建 <code>default</code> 租户里）行为不变。一体式形态有一处看得见的差别：内嵌实例是 PROVIDER 池成员，<code>default</code> 租户经下面的兜底用到它们，拿到的 slot 带 <code>provider: true</code>。</p>
 <ol>

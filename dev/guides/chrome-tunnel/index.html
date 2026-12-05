@@ -1908,6 +1908,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#direct-access-requires-an-external-network" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Direct access requires an external network
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#whats-next" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2508,6 +2519,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#direct-access-requires-an-external-network" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Direct access requires an external network
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#whats-next" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2602,9 +2624,16 @@ browser's loopback navigations then all dial the wrong host and fail with
 </code></pre></div>
 <p>Connect over the relay as usual (see <a href="../../categories/chrome/">Chrome</a>) and
 navigate — this context's traffic, loopback included, exits through your
-machine. (<code>proxyPort</code> omitted = direct connection from chrome's host.)</p>
+machine. Omitting <code>proxyPort</code> or setting it to <code>null</code> means no proxy is
+configured; it does not enable direct access in the bundled isolated stack.</p>
 <p>Behavior worth knowing:</p>
 <ul>
+<li><strong>Your port must be allowlisted.</strong> The chrome instance declares a
+  <code>proxy-port-allowlist</code> attribute — a JSON map of tenant ID to allowed ports
+  (<code>"*"</code> is the key for tenantless/platform slots). Acquiring with a
+  <code>proxyPort</code> your slot's tenant is not listed for — or on an instance without
+  the attribute at all — fails with <code>400 kailash.slot.spec_field_invalid</code>
+  (fail-closed). Ask the deployment admin to add your tenant and port.</li>
 <li><strong>Loopback is forced through the proxy.</strong> Chrome has bypassed proxies for
   <code>localhost</code>/<code>127.0.0.1</code> by default since Chrome 72, so the driver sets
   <code>proxyBypassList="&lt;-loopback&gt;"</code> — the reversed rule — on the context.
@@ -2614,6 +2643,20 @@ machine. (<code>proxyPort</code> omitted = direct connection from chrome's host.
 <li><strong>The proxy can only enter through the spec.</strong> The relay intercepts
   client-side <code>Target.createBrowserContext</code> calls, so a per-context proxy set
   from your CDP client is blocked — <code>proxyPort</code> is the only door.</li>
+</ul>
+<h2 id="direct-access-requires-an-external-network">Direct access requires an external network<a class="headerlink" href="#direct-access-requires-an-external-network" title="Permanent link">&para;</a></h2>
+<p>The reference Compose stack attaches Chrome only to an <code>internal: true</code>
+network. That network has no external route, and Chrome is not attached to the
+control plane's service-name network. Consequently:</p>
+<ul>
+<li><code>proxyPort</code> omitted or <code>null</code> means <strong>no proxy is configured</strong>; external HTTP
+  requests fail rather than falling back to a direct connection.</li>
+<li>Host-published services such as <code>http://127.0.0.1:18080</code> remain reachable when
+  <code>proxyPort</code> is set, because the tunnel client dials them from the host's
+  network view.</li>
+<li>A custom deployment that wants direct browser egress must explicitly attach
+  Chrome to another network with external connectivity. Setting <code>proxyPort</code> to
+  <code>null</code> alone does not create that route.</li>
 </ul>
 <h2 id="whats-next">What's next<a class="headerlink" href="#whats-next" title="Permanent link">&para;</a></h2>
 <p>The relay half of the story — authentication, per-context isolation, command

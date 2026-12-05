@@ -2010,6 +2010,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#meta-encryption-key-and-v027" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Meta encryption key and V027
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#image-upgrades-manual-compose-never-auto-pulls-for-you" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2508,6 +2519,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#meta-encryption-key-and-v027" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Meta encryption key and V027
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#image-upgrades-manual-compose-never-auto-pulls-for-you" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2782,14 +2804,16 @@ loopback control port and reverse-registers its SOCKS port inside the stack
 network.</p>
 <h2 id="env-key-layering">Env key layering<a class="headerlink" href="#env-key-layering" title="Permanent link">&para;</a></h2>
 <p>Two files drive every compose invocation (<code>--env-file .env --env-file
-.env.secrets</code>). Neither ships in the repository: <code>.env.example</code> is the template
-for the first, and the second you create yourself.</p>
+.env.local</code>). <code>.env</code> is created from <code>.env.example</code>; <code>.env.local</code> is the
+git-tracked team-shared weak-credential file for the isolated test stack only.
+Real deployments manage strong credentials independently and do not use
+<code>e2e/stack/</code> for secret management.</p>
 <ul>
 <li><strong><code>.env</code></strong> — created from <code>.env.example</code>: all image tags, the port map
   above, and non-secret values (database usernames, the hatchet admin email).
   Changing a port or an image tag happens here.</li>
-<li><strong><code>.env.secrets</code></strong> — created by you; the compose-required secrets. Compose
-  fails fast with <code>missing &lt;KEY&gt;</code> at <code>up</code> when one is absent:</li>
+<li><strong><code>.env.local</code></strong> — git-tracked shared weak credentials for the isolated test
+  stack. Compose fails fast with <code>missing &lt;KEY&gt;</code> at <code>up</code> when one is absent:</li>
 </ul>
 <table>
 <thead>
@@ -2802,6 +2826,10 @@ for the first, and the second you create yourself.</p>
 <tr>
 <td><code>KAILASH_ROOT_PASSWORD</code></td>
 <td>ROOT account seed password (kailash refuses to start when it is missing OR shorter than 12 characters — the root account is the single highest-privilege account, so the floor is stricter than the 8 required for user-created accounts)</td>
+</tr>
+<tr>
+<td><code>KAILASH_META_ENCRYPTION_KEY</code></td>
+<td>Required Base64-encoded 32-byte key for meta-database encryption. There is no default; the app and Flyway must receive the same value. The tracked e2e value is test-only</td>
 </tr>
 <tr>
 <td><code>KAILASH_CDP_RELAY_AGENT_PASSWORD</code></td>
@@ -2833,13 +2861,38 @@ still feeds four compose interpolations directly: the <code>hatchet-1</code> ser
 <code>SERVER_URL</code> / <code>SERVER_AUTH_COOKIE_DOMAIN</code> / <code>SERVER_GRPC_BROADCAST_ADDRESS</code>
 and the <code>kailash-agent</code> service's <code>HATCHET_META_PG_JDBC_URL</code> — the variable
 must be exported (or passed through) for <code>up</code> to succeed.</p>
+<h2 id="meta-encryption-key-and-v027">Meta encryption key and V027<a class="headerlink" href="#meta-encryption-key-and-v027" title="Permanent link">&para;</a></h2>
+<p>Real deployments must generate and inject their own key; the value tracked in
+<code>e2e/stack/.env</code> is deliberately public and test-only:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>openssl<span class="w"> </span>rand<span class="w"> </span>-base64<span class="w"> </span><span class="m">32</span>
+</code></pre></div>
+<p>The decoded value must be exactly 32 bytes. Store it in your deployment secret
+manager and inject the same <code>KAILASH_META_ENCRYPTION_KEY</code> into the kailash app
+container. Kailash uses AES-256-GCM for slot credentials, slot specs, operation
+payloads/results and credential-group passwords. Usernames remain readable.
+There is no default and no plaintext read fallback: a missing/invalid key,
+corrupt ciphertext or unknown version prevents startup or fails the operation.</p>
+<p>For an existing deployment, upgrade in this order:</p>
+<ol>
+<li>Stop all writers and back up the meta database (and agent snapshot payloads).</li>
+<li>Inject the key into the new app image's environment before starting it.</li>
+<li>Start the new image; Flyway runs <strong>V027</strong> before the app accepts traffic.
+   V027 encrypts legacy plaintext in batches of 500 rows and fails if the key is
+   missing, ciphertext cannot be authenticated, or plaintext remains.</li>
+<li>Verify the app is healthy and exercise acquire/use/release before reopening
+   writers.</li>
+</ol>
+<p>Do not rotate by changing only the environment variable: existing <code>v1</code> rows
+were encrypted with the old key and will no longer decrypt. Rotation requires a
+maintenance window, the old key to decrypt, the new key to re-encrypt, and a
+verified backup/restore path.</p>
 <h2 id="image-upgrades-manual-compose-never-auto-pulls-for-you">Image upgrades (manual — compose never auto-pulls for you)<a class="headerlink" href="#image-upgrades-manual-compose-never-auto-pulls-for-you" title="Permanent link">&para;</a></h2>
 <p>Image tags live in <code>.env</code>. Upgrading is a deliberate four-step procedure:</p>
 <ol>
 <li><strong>Edit <code>.env</code></strong> — set the new tag on the relevant <code>*_IMAGE</code> key (pin a
    digest if you want reproducible pulls).</li>
 <li><strong>Pull</strong> — <code>docker pull &lt;new image&gt;</code>.</li>
-<li><strong>Recreate</strong> — <code>docker compose --env-file .env --env-file .env.secrets up -d</code>.</li>
+<li><strong>Recreate</strong> — <code>docker compose --env-file .env --env-file .env.local up -d</code>.</li>
 <li><strong>Verify</strong> — <code>curl -fsS http://&lt;your-host&gt;:18080/actuator/health</code>, then
    acquire, use and release a real slot end to end.</li>
 </ol>

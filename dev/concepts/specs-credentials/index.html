@@ -2612,10 +2612,25 @@ resources reachable with the same login.</p>
   password you passed; later acquires with the same username must present the
   <strong>same</strong> password, or the request is rejected with <code>400</code> — a group can never
   have two passwords.</li>
-<li>Groups are per category <strong>and per instance</strong>: the same username on two
-  instances is two different groups. Because the group's account physically
-  exists on one instance, all group slots are pinned there (see
+<li>Groups are per category, per instance <strong>and per tenant</strong> (<code>tenantId</code>;
+  platform/ROOT runs in its own namespace): the same username on two instances
+  or in two tenants is two different groups. A tenant can never join another
+  tenant's group, and no request ever exposes another tenant's
+  password-verification signal. One boundary lives below the ledger: the
+  underlying account is unique per physical instance — on a shared instance
+  (for example a provider-pool instance) a name already held by another tenant
+  is rejected with <code>400 ... already exists on the instance</code> (anti-overwrite),
+  never silently shared. Because the group's account physically exists on one
+  instance, all group slots are pinned there (see
   <a href="../instances-placement/">Instances &amp; Placement</a>).</li>
+<li>Creating a new group rejects passwords on the built-in top-100 weak-password
+  blacklist with <code>400</code>. Five password mismatches for the same
+  <code>(tenant, category, instance, username)</code> within five minutes lock further
+  join attempts for five minutes, answered with the same <code>400</code> as a mismatch.</li>
+<li>Reserved infrastructure account names (<code>root</code>, <code>admin</code>, <code>elastic</code>,
+  <code>postgres</code>, <code>kailash</code>, <code>default</code>, …) and internal derived prefixes (<code>ku_</code>,
+  <code>kr_</code>, <code>kg-</code>, <code>ku-</code>, <code>kp-</code>, <code>kg_</code>) are rejected as
+  <code>requestedCredentials.username</code> with <code>400</code>.</li>
 <li>Support matrix: <code>minio</code>, <code>postgresql</code>, <code>elasticsearch</code>, <code>mysql</code> and
   <code>rabbitmq</code> support groups. <code>redis</code>, <code>hatchet</code>, <code>chrome</code> and <code>demo</code> do not —
   a non-null <code>requestedCredentials</code> there is a fail-fast <code>400</code>, never silently

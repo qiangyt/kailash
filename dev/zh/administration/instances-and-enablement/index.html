@@ -2609,14 +2609,30 @@ category 的热开关行为。池子的概念——健康上报、放置、多�
 <a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">site-a</span><span class="w">               </span><span class="c1"># TENANT 池 agent 必须申报 site</span>
 <a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">      </span><span class="nt">admin-username</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kailash</span>
 <a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">      </span><span class="nt">admin-password</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;password&gt;</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">minio-remote-1</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">      </span><span class="nt">category</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">minio</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">      </span><span class="c1"># 只接受裸 http(s)://host:port：scheme 必须小写、端口显式且 1-65535、不带 userinfo、</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">      </span><span class="c1"># 不带 path/query/fragment。</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">      </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http://&lt;your-minio-host&gt;:9000</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">      </span><span class="nt">capacity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">site-a</span><span class="w">               </span><span class="c1"># TENANT 池 agent 必须申报 site</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="w">      </span><span class="nt">admin-username</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;minio-admin-user&gt;</span>
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="w">      </span><span class="nt">admin-password</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;password&gt;</span>
 </code></pre></div>
 <p>要知道的事实：</p>
 <ul>
 <li>先建 agent 账号（ROOT，<code>POST /api/users</code>，<code>role=AGENT</code>）；一 agent 进程一账号，
   <code>agentId</code> 就是 username。</li>
 <li>注册<strong>刻意不探连通性</strong>：引擎校验 category、版本清单与 capacity 下界、对 endpoint 跑
-  SSRF 防护，但从不去拨实例——凭证不出 agent，也只有 agent 够得着。连不通的实例不报
-  注册错误，而是以 <code>healthy=false</code> 出现在 agent 的心跳上报里。</li>
+  SSRF 防护。MinIO 的 endpoint 还必须是裸 <code>http(s)://host:port</code>：scheme 必须小写，端口显式且在
+  1-65535，不带 userinfo，path 为空或只有 <code>/</code>，不带 query 或 fragment；agent 启动时、首次 register
+  前先在本地拒绝坏申报。
+  <code>agent.register</code> 是 WebSocket notify，没有 HTTP 回执；注册校验以 400 类
+  <code>BadRequestException</code> 拒绝整次申报，agent 侧看到 WebSocket 断开，close reason 带截断后的
+  原因。其他 category 不受影响。引擎从不去拨实例——凭证不出 agent，
+  也只有 agent 够得着。连不通的实例不报注册错误，而是以 <code>healthy=false</code> 出现在 agent
+  的心跳上报里。</li>
 <li>申报的 <code>capacity</code> 是你自己对该实例的容量纪律（<code>capacity ≥ 1</code>）；原先约束它的插件
   上限现在是 agent 侧配置（<code>KAILASH_PLUGIN_&lt;PREFIX&gt;_MAX_CAPACITY</code> 配在 agent 上）。</li>
 <li>从 <code>agent.yml</code> 删掉实例后，下次注册会摘除它——该实例还挂着活跃 slot 时拒绝

@@ -1830,6 +1830,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#seed-request-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Seed request limits
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Seed request limits">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#seed-plugin-migration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plugin migration
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#guardrails-you-will-meet" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2497,6 +2525,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#seed-request-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Seed request limits
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Seed request limits">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#seed-plugin-migration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plugin migration
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#guardrails-you-will-meet" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2622,6 +2678,43 @@ path for "every run starts from the same dataset".</p>
 <p>You can pass both <code>snapshotId</code> and an inline <code>seed</code> together. The order is
 fixed: <strong>snapshot first, seed after</strong> — the snapshot lays the base, your seed
 applies increments on top. Still one call, still <code>PROVISIONED</code>.</p>
+<h2 id="seed-request-limits">Seed request limits<a class="headerlink" href="#seed-request-limits" title="Permanent link">&para;</a></h2>
+<p>Both inline seeds in <code>acquire</code> and seeds sent to <code>POST /api/slots/{slotId}/provision</code>
+are checked before any state change or driver call. The serialized seed JSON
+must be at most <strong>64 MiB</strong> and contain at most <strong>10,000 entries</strong> by default.
+RabbitMQ counts exchanges, queues and bindings together.</p>
+<p>Configure the limits with:</p>
+<ul>
+<li><code>kailash.seed.max-bytes</code>: serialized JSON bytes, default <code>67108864</code> (64 MiB).</li>
+<li><code>kailash.seed.max-entries</code>: total seed entries, default <code>10000</code>.</li>
+<li><code>kailash.seed.max-spec-envelope-bytes</code>: non-seed spec envelope bytes, default
+  <code>1048576</code> (1 MiB), hard maximum <code>4194304</code> (4 MiB). The engine calculates it as
+  the serialized whole-spec byte count minus the serialized seed byte count.</li>
+</ul>
+<p>These settings cannot exceed the global hard ceilings: 64 MiB for seed JSON,
+10,000 entries, and 4 MiB for the spec envelope. The envelope default remains
+1 MiB, but it may be configured up to 4 MiB. A value above any hard ceiling is
+rejected at startup. Exceeding an effective limit returns <code>400</code> with the actual
+value and the limit. The error does not include seed contents. Specs without a
+seed are also subject to the envelope limit.</p>
+<p>Kailash accepts request bodies up to <strong>69 MiB</strong>, calculated as <strong>64 MiB seed +
+4 MiB spec-envelope hard maximum + 1 MiB JSON request allowance</strong>. The extra
+allowance covers the outer acquire/provision JSON fields, so a legal seed and
+envelope are not rejected by the body filter first. A seed over 64 MiB in a body
+of at most 69 MiB returns the seed-limit <code>400</code>; an envelope over its effective
+limit returns <code>400</code>; a body over 69 MiB returns <code>413</code> before seed validation. The
+shared wxcount default remains 64 MiB.</p>
+<h3 id="seed-plugin-migration">Plugin migration<a class="headerlink" href="#seed-plugin-migration" title="Permanent link">&para;</a></h3>
+<p>A plugin seed DTO must implement <code>SeedSpec.seedEntryCount()</code> and return the
+real number of entries it will write. It may override <code>seedEntryLimit()</code> to set
+a stricter per-plugin entry limit; the engine uses the smaller of that value and
+the global limit. Neither method can relax the global limit.</p>
+<p>The default <code>seedEntryCount()</code> fails fast with an explicit migration error. It
+does not return <code>0</code>, because doing so would bypass entry-limit enforcement.
+When an older plugin has not implemented the method, the engine logs the plugin
+class and category that require migration and returns a controlled internal
+error instead of <code>AbstractMethodError</code>. Upgrade the plugin before using its
+seed DTO again.</p>
 <h2 id="guardrails-you-will-meet">Guardrails you will meet<a class="headerlink" href="#guardrails-you-will-meet" title="Permanent link">&para;</a></h2>
 <p>All checked before anything is created:</p>
 <ul>

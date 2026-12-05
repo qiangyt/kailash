@@ -1352,6 +1352,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#proxyport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        网络访问与 proxyPort
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2475,6 +2486,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#proxyport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        网络访问与 proxyPort
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2547,7 +2569,7 @@
 <td>integer</td>
 <td>否</td>
 <td><code>null</code></td>
-<td>这个浏览器 context 的 SOCKS5 代理端口——经 kailash 隧道的 per-context 出口。非空时 driver 把 <code>socks5://&lt;tunnel-host&gt;:&lt;proxyPort&gt;</code> 传给 <code>Target.createBrowserContext</code>；host 部分是部署侧配置（<code>kailash.plugin.chrome.tunnel-host</code>），不由你携带。<code>null</code> = 直连。校验范围 1–65535，越界 <code>400</code>。</td>
+<td>这个浏览器 context 的 SOCKS5 代理端口——经 kailash 隧道的 per-context 出口。非空时 driver 把 <code>socks5://&lt;tunnel-host&gt;:&lt;proxyPort&gt;</code> 传给 <code>Target.createBrowserContext</code>；host 部分是部署侧配置（<code>kailash.plugin.chrome.tunnel-host</code>），不由你携带。<code>null</code> 表示<strong>不配置代理</strong>，不保证能直连。自带 <code>internal: true</code> 隔离栈里，不传 <code>proxyPort</code> 不能访问外部 HTTP；自定义部署只有显式给 Chrome 接入可出外网的网络，才可直连。校验范围 1–65535，越界 <code>400</code>。放行走按租户白名单（fail-closed）：chrome 实例必须申报 <code>proxy-port-allowlist</code> attribute（JSON map：租户 ID → 允许的端口数组，<code>"*"</code> 是无租户/平台级 slot 的键）；你的 slot 租户没在列、或端口不在该租户的数组里——乃至实例压根没申报这个 attribute——一律 <code>400 kailash.slot.spec_field_invalid</code>。</td>
 </tr>
 </tbody>
 </table>
@@ -2575,11 +2597,18 @@
 <li><strong>讲 CDP</strong>——relay 会改写和过滤命令与事件，让你的客户端只看到一个浏览器、一个 context：你的那个。</li>
 </ol>
 <p>relay 还在同一路径下代理 chrome 的 HTTP 发现端点（如 <code>GET {urls.http}/json/list</code>），所以先探测这些端点的工具链照常工作。</p>
+<h2 id="proxyport">网络访问与 <code>proxyPort</code><a class="headerlink" href="#proxyport" title="Permanent link">&para;</a></h2>
+<p>浏览器页面流量和 CDP relay 连接是两条独立路径。自带 Compose 栈只把 Chrome 接到
+<code>internal: true</code> 网络，因此 Chrome 不能直连外部 HTTP，也不与控制面共用服务名网络。
+在该栈里导航页面必须配 <code>proxyPort</code>，走 <a href="../../guides/chrome-tunnel/">Chrome 隧道指南</a>；
+隧道 client 从宿主网络视角拨号，可访问宿主发布口（如 <code>http://127.0.0.1:18080</code>）。</p>
+<p>不传 <code>proxyPort</code> 或设为 <code>null</code> 表示不配置代理，不代表一定能直连：隔离栈里直接访问外部
+HTTP 会失败。要直连，自定义部署必须显式给 Chrome 接入可出外网的网络。</p>
 <h2 id="_2">最小例子<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="s">{"spec":{"category":"chrome","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="s">{"spec":{"category":"chrome","proxyPort":11080,"callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}</span>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="s">JSON</span>
 </code></pre></div>
 <p>响应 <code>200</code>（值有省略）：</p>
@@ -2614,7 +2643,7 @@
 <a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="p">)</span>
 <a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>    <span class="n">context</span> <span class="o">=</span> <span class="n">browser</span><span class="o">.</span><span class="n">contexts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>  <span class="c1"># 你的 slot 的浏览器 context</span>
 <a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="n">page</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">pages</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>        <span class="c1"># 它的 about:blank 壳页面</span>
-<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="n">page</span><span class="o">.</span><span class="n">goto</span><span class="p">(</span><span class="s2">"https://example.com"</span><span class="p">)</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="n">page</span><span class="o">.</span><span class="n">goto</span><span class="p">(</span><span class="s2">"http://127.0.0.1:&lt;your-app-port&gt;"</span><span class="p">)</span>  <span class="c1"># 由隧道 client 拨号</span>
 <a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">page</span><span class="o">.</span><span class="n">title</span><span class="p">())</span>
 </code></pre></div>
 <p>用完释放——浏览器 context 连同其中的全部页面一起销毁：</p>
@@ -2625,10 +2654,12 @@
 <ul>
 <li><strong>快照和日志是设计性不支持</strong>——浏览器 context 没有快照和日志语义。对 chrome slot 调快照、restore 端点会失败，返回 <code>501 SLOT-1020</code>（driver 抛 <code>UnsupportedOperationException</code>，由 engine 转译；acquire-with-snapshot 路径为 <code>kailash.snapshot.template_distribution_unsupported</code>）。日志端点返回 <code>501 SLOT-1023</code>（<code>kailash.slot.probe_logs_unsupported</code>）——同款转译，独立错误码。</li>
 <li><strong>chrome 重启会清空所有 context。</strong> 浏览器 context 存在 chrome 内存里，实例重启后 slot 账目还在，但探测为 <code>DOWN</code>（context 已没了）。release 照常可用——deprovision 遇到「context 不存在」族错误视为目标态已达成。</li>
-<li><strong><code>proxyPort</code> 是隧道钩子</strong>：设了它，这个 context 的流量就经 kailash 隧道的 SOCKS5 出口出去——共享无头 chrome 正是靠这个访问你自己机器上的服务，loopback 也不例外（driver 强制 loopback 走代理）。端到端搭建见 Guides 章的 chrome 隧道指南。</li>
+<li><strong><code>proxyPort</code> 是隧道钩子</strong>：设了它，这个 context 的流量就经 kailash 隧道的 SOCKS5 出口出去——共享无头 chrome 正是靠这个访问你自己机器上的服务，loopback 也不例外（driver 强制 loopback 走代理）。不设它就是不配置代理；自带隔离栈没有直连外网的路由。端到端搭建见 Guides 章的 chrome 隧道指南。放行按租户白名单：实例申报的 <code>proxy-port-allowlist</code> attribute 决定哪个租户能用哪些端口（fail-closed——实例没申报就一个 <code>proxyPort</code> 都不收），你的租户和端口都在列才可用。</li>
 <li><strong>客户端侧注入代理被拦住</strong>：relay 会拦截来自你客户端的 <code>Target.createBrowserContext</code>，所以 per-context 代理只能经 spec 字段进——不能绕过 relay 直接让 chrome 建。</li>
+<li><strong>CDP 命令面是白名单</strong>：relay 只放行页面自动化域（<code>Page.</code>、<code>Runtime.</code>、<code>Network.</code>、<code>DOM.</code>、<code>CSS.</code>、<code>Log.</code>、<code>Performance.</code>、<code>Emulation.</code>、<code>Input.</code>、<code>Accessibility.</code>、<code>Storage.</code>、<code>Database.</code>、<code>IndexedDB.</code>、<code>ServiceWorker.</code>、<code>Fetch.</code>、<code>Tracing.</code>、<code>Profiler.</code>、<code>HeapProfiler.</code>、<code>Schema.</code>、<code>SystemInfo.</code>）、六个点名的浏览器级命令（<code>Browser.getVersion</code>、<code>Browser.getWindowForTarget</code>、<code>Browser.getWindowBounds</code>、<code>Browser.setWindowBounds</code>、<code>Browser.setContentsSizes</code>、<code>Browser.setDownloadBehavior</code>）、隔离模型合成或闸控的 target/context 管理命令（<code>Target.setAutoAttach</code>/<code>createTarget</code>/<code>createBrowserContext</code>/<code>getBrowserContexts</code>/<code>disposeBrowserContext</code>/<code>closeTarget</code>/<code>attachToTarget</code>/<code>getTargetInfo</code>/<code>getTargets</code>/<code>setDiscoverTargets</code>、<code>WebMCP.enable</code>）——其余全部拒绝。漏带 <code>browserContextId</code> 的 context 类命令（如 <code>Browser.grantPermissions</code>、<code>Storage</code> 的 cookie 三件）由 relay 注入本 slot 的 contextId 后按该路径放行。白名单之外的任何方法（如 <code>Browser.crash</code>、<code>Target.exposeDevToolsProtocol</code>）都会收到 <code>CDP method &lt;m&gt; is not allowed on a slot bridge</code> 错误。<code>Target.createTarget</code> 另有 <code>url</code> scheme 校验：缺省、<code>http://</code>、<code>https://</code>、<code>about:</code> 开头放行；其余 scheme（<code>file:</code>、<code>javascript:</code>、<code>chrome:</code>、<code>blob:</code>、<code>data:</code> 等）一律拒绝。</li>
 <li><strong>默认关闭</strong>：产品出厂时 chrome 是 disabled（<code>kailash.plugin.chrome.enabled</code> 缺省 <code>false</code>）；仓库自带的参考 Compose 栈在编排层显式开启了它。你自己的部署里，可部署时用配置开启（<code>kailash.plugin.chrome.enabled=true</code>），或运行期热切换 <code>POST /api/categories/chrome/enable</code>（ROOT 权限——见<a href="../../concepts/auth-ownership/">认证与归属</a>）；disabled 时 acquire 报 <code>400 SLOT-1008</code>（<code>CATEGORY_DISABLED</code>）。</li>
 <li><strong>容量</strong>：单实例并发 context 上限缺省 50（driver 护栏 <code>kailash.plugin.chrome.max-capacity</code>）；自带栈申报的 <code>chrome-1</code> 容量是 20。chrome 实例申报不需要 admin 凭证——CDP 发现端点是匿名可达的。</li>
+<li><strong>每 slot 的 relay 连接上限</strong>：<code>kailash.cdp-relay.max-connections-per-slot</code> 缺省 <strong>4</strong>，且必须 ≥1。已建立的桥和已认证但仍在连上游的握手都占名额。名额满时 WebSocket 握手返回 <strong>429</strong>；关闭桥或上游建连失败会释放名额。无效 WebSocket 升级请求在占名额前拒绝：非 <code>GET</code> → 405；<code>Upgrade</code> 不是单一 <code>websocket</code> 值、<code>Connection</code> 不是恰为 <code>Upgrade</code> 或 <code>upgrade</code>、或 <code>Sec-WebSocket-Key</code> 非法 → 400；<code>Sec-WebSocket-Version</code> 缺失或不支持 → 426。</li>
 </ul>
 
 

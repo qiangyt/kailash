@@ -976,6 +976,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        可观测性端点
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        浏览器安全响应头
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#root-user-and-agent" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1009,7 +1031,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_3" class="md-nav__link">
+  <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
         归属隔离
@@ -1031,7 +1053,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_4" class="md-nav__link">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         接下来
@@ -2497,6 +2519,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        可观测性端点
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        浏览器安全响应头
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#root-user-and-agent" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2530,7 +2574,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_3" class="md-nav__link">
+  <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
         归属隔离
@@ -2552,7 +2596,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_4" class="md-nav__link">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         接下来
@@ -2586,7 +2630,7 @@
 <p>本页讲调用方怎么向 kailash 认证、三级角色各能做什么、以及 slot/快照归属怎么把用户彼此隔开。适合要把测试套件接上共享 kailash 的人，也适合在内置账号体系和外部 IAM 之间做选择的运维。</p>
 <h2 id="_2">两种认证模式<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
 <p><code>kailash.auth.mode</code> 选模式；切换 = 改配置 + 重启。</p>
-<p><strong><code>local</code>（默认）</strong>——kailash 自管账号。有一个内建的 <code>root</code> 用户（密码来自环境变量 <code>KAILASH_ROOT_PASSWORD</code>；缺了它 kailash 拒绝启动），ROOT 再经 API 给人建 USER 账号、给数据面进程建 AGENT 账号。每个 <code>/api/*</code> 请求都要认证——豁免只有 <code>/actuator/*</code>（匿名）和登录端点本身——走两条通道：</p>
+<p><strong><code>local</code>（默认）</strong>——kailash 自管账号。有一个内建的 <code>root</code> 用户（密码来自环境变量 <code>KAILASH_ROOT_PASSWORD</code>；缺了它 kailash 拒绝启动），ROOT 再经 API 给人建 USER 账号、给数据面进程建 AGENT 账号。每个 <code>/api/*</code> 请求都要认证；登录端点本身、<code>/actuator/health</code> 与 <code>/v3/api-docs</code> 匿名访问；<code>/actuator/metrics</code> 与 <code>/actuator/prometheus</code> 仅 ROOT 可调。认证走两条通道：</p>
 <ul>
 <li><strong>Basic</strong>——每个请求带 <code>Authorization: Basic ...</code>。脚本和 CI 用着方便；加固部署可以 <code>kailash.auth.basic-enabled=false</code> 把它关掉，毕竟它每次都发可逆凭证。</li>
 <li><strong>登录换 Bearer</strong>——<code>POST /api/auth/login</code> 带用户名密码，换回一枚 token，有效期为 <code>kailash.auth.token-ttl</code>（默认 <strong>12h</strong>）；之后请求带 <code>Authorization: Bearer ...</code>。落库的只有 token 的 SHA-256；<code>POST /api/auth/logout</code> 可提前吊销，过期 token 由周期清扫物理删除。</li>
@@ -2594,6 +2638,24 @@
 <p>两条通道都防枚举：密码错和用户不存在返回同一个 <code>401 AUTH-1002</code>，耗时也拉平；token 过期、被吊销、查无此 token 一律返回同一个 <code>401 AUTH-1003</code>。</p>
 <p>另有一条窄口回退：<code>?token=&lt;bearer&gt;</code> <strong>只在 CDP（Chrome DevTools Protocol）面路径</strong>受理——WebSocket 升级 <code>/api/slots/{slotId}/cdp</code> 与 <code>/cdp/json/version|list</code> 发现端点——因为 CDP 生态的 stock 客户端没法给 WebSocket 升级请求带头。其余 REST 端点一律要求 <code>Authorization</code> 头、缺头即 401——token 不必出现在普通 API 面的 URL 里。</p>
 <p><strong><code>external</code></strong>——kailash 改为信任外部 IAM 提供方（任何兼容 OIDC / JWKS 的身份提供方）。经该提供方的 JWKS 端点验签的 Bearer JWT 是<strong>唯一</strong>通道：Basic 和登录端点关闭，本地用户管理端点一律答 <code>501 AUTH-1011</code>——用户管理归该 IAM，<code>GET /api/users</code> 也改为列它的用户目录。token 的 roles 里带配置的 root 角色码（默认 <code>KAILASH_ROOT</code>）即为 ROOT。external 模式要求 issuer/JWKS/目录等配置齐全；配了一半的 external 模式 kailash 拒绝启动，而不是收下无法验签的 token 带病运行。</p>
+<h2 id="_3">可观测性端点<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<p><code>/actuator/health</code> 与 <code>/v3/api-docs</code> 继续匿名访问，存活探针和 OpenAPI client 生成都不需要凭证。
+<code>/actuator/metrics</code> 与 <code>/actuator/prometheus</code> 仅 ROOT 可调：不带凭证返回 401；已认证的 USER 或 AGENT 返回 403。
+Prometheus 采集器必须在 <code>Authorization: Bearer ...</code> 头里带 ROOT Bearer token，不能使用普通 USER 或 AGENT token。</p>
+<h2 id="_4">浏览器安全响应头<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
+<p>所有响应都带 <code>Referrer-Policy: no-referrer</code>、
+<code>Permissions-Policy: camera=(), microphone=(), geolocation=()</code> 和
+<code>Strict-Transport-Security: max-age=31536000</code>。HSTS 只在客户端通过 HTTPS 访问
+kailash 时生效；部署方必须在服务前面终止 TLS，并继续在那里强制使用 HTTPS。</p>
+<p>内容安全策略（CSP）包含 <code>object-src 'none'; base-uri 'self'; frame-ancestors 'none'</code>。
+external 认证模式只在 <code>connect-src</code> 里额外放行配置的 IAM web 来源，不放宽脚本策略。
+SPA 只加载外部脚本，不要求 <code>unsafe-eval</code>；品牌 SVG 作为图片加载，不把原文插入文档 HTML。</p>
+<p>管理界面的 Bearer token 仍存在 <code>localStorage</code>，所以这些响应头和文本渲染措施<strong>没有根治 XSS</strong>。
+只要管理页来源下有任何脚本执行，就能读出该 token。前端回归测试覆盖恶意 slot 名、错误消息和
+URL 值，依赖审计发现已知漏洞也会失败；Maven test 阶段和日常 UT 的 web 任务都会在 lint、
+单测前执行完整依赖审计与生产依赖审计，审计失败即构建失败。这两项控制都不能让 <code>localStorage</code> 抵抗任意脚本执行。</p>
+<p><code>/api/*</code> 与 <code>/actuator/*</code> 的响应还带 <code>Cache-Control: no-store</code>。静态 SPA
+资源不带这个头，正常缓存行为不受影响。</p>
 <h2 id="root-user-and-agent">ROOT、USER 与 AGENT<a class="headerlink" href="#root-user-and-agent" title="Permanent link">&para;</a></h2>
 <p>角色共三级。AGENT 是给数据面进程用的机器账号——独立 CDP relay 或 <code>kailash-agent</code>（一 agent 进程一账号、不共享：实例归属、指令领取隔离、心跳归属都以 username 为共同键）。agent 跑在资源所在之处——与引擎同机（一体式内嵌）、局域网、或 BYOC（bring-your-own-compute——数据面跑在你自己的机器上）皆可；它不是第三类给人用的 slot 用户。</p>
 <table>
@@ -2649,6 +2711,12 @@
 <td>可</td>
 </tr>
 <tr>
+<td>Actuator <code>/actuator/metrics</code> 与 <code>/actuator/prometheus</code></td>
+<td>—</td>
+<td>—</td>
+<td>可</td>
+</tr>
+<tr>
 <td>用户管理：建 / 列 / 删用户、重置密码</td>
 <td>—</td>
 <td>—</td>
@@ -2669,7 +2737,7 @@
 </tbody>
 </table>
 <p><code>local</code> 模式下，参考栈的 <code>kailash-init</code> 经 <code>POST /api/users</code> 以 <code>role=AGENT</code> 自动建号——一个给独立 CDP relay、一个给栈内数据面 agent。各用自己账号的用户名和密码调 <code>POST /api/auth/login</code>，缓存 Bearer token；请求 401 时自动重 login 一次并重试原请求。AGENT 走一份默认拒绝的白名单，其余 <code>/api/*</code> 路径一律 403；它不能 acquire slot、管理用户或管理实例。</p>
-<p><code>external</code> 模式下，IAM token 的角色含任一 <code>kailash.auth.external.agent-roles</code> 列表项（缺省 <code>KAILASH_AGENT</code>）即映射为本控制面的 AGENT 服务账号；不含该角色的 token 仍照常映射 ROOT 或 USER。因此数据面进程（relay 或 agent）用 IAM 签发的 AGENT 服务 token 认证。握手 <code>authorize</code> 仍单独透传最终用户凭证，不会把服务 token 当成最终用户身份。</p>
+<p><code>external</code> 模式下，IAM token 的 roles 含 <code>kailash.auth.external.agent-roles</code> 的专用角色码（缺省 <code>KAILASH_AGENT</code>），或 <code>sub</code> 精确命中 <code>kailash.auth.external.agent-users</code>，任一处命中即映射为本控制面的 AGENT 服务账号；ROOT 优先。不要把 <code>IAM_TEAM_VIEW</code> 等共享权限配成 agent 角色。握手 <code>authorize</code> 仍单独透传最终用户凭证，不会把服务 token 当成最终用户身份。</p>
 <h2 id="租户">租户<a class="headerlink" href="#租户" title="Permanent link">&para;</a></h2>
 <p>每个用户账号都归属一个<strong>租户</strong>——放置用它在候选实例里画边界（USER 的 slot 只落本租户实例）。租户是分配边界、不是权限放大：同一租户内的 slot 归属仍按用户隔离。ROOT 账号是平台级（无租户）、全见。你的租户 id 从哪来——请求体里<strong>永远</strong>自报不了——取决于认证模式：</p>
 <ol>
@@ -2679,12 +2747,12 @@
 </ol>
 <h2 id="clientid-placement-hint">clientId 放置偏好<a class="headerlink" href="#clientid-placement-hint" title="Permanent link">&para;</a></h2>
 <p>acquire 请求里可选的 <code>clientId</code>（≤128 个可打印 ASCII 字符）是<strong>放置偏好</strong>，亲和键为 (租户， clientId, category)：同一个 id 反复 acquire 会尽量回同一实例（多个 runner 共用一个服务账号时给每个 runner 配不同 <code>clientId</code> 就靠它）。它<strong>不是安全边界</strong>：不参与任何权限判定，伪造别人的 <code>clientId</code> 至多在<strong>同租户内</strong>抢占其亲和偏好。亲和记录是尽力而为——24h 不用即过期，目标实例不可用时会被改写。</p>
-<h2 id="_3">归属隔离<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<h2 id="_5">归属隔离<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
 <p>每个 slot 记录 owner（acquire 用户的 id），每个快照记录取材时 slot 的 owner。动别人的 slot 或快照——读和写都一样——是 <code>403 AUTH-1004</code>；ROOT 是万能放行；没有 owner 的行只有 ROOT 能碰。存在性永不泄露：查无此行先回 <code>404</code>，归属检查在其后，所以"存在但不是你的"和"不存在"无法区分。</p>
 <p>系统内部路径也按同一套规则玩：超时 sweeper 以系统身份回收过期 slot，该身份按 ROOT 算——见 <a href="../slots-lifecycle/">slot 与生命周期</a>。</p>
 <h2 id="id">ID 不可猜测<a class="headerlink" href="#id" title="Permanent link">&para;</a></h2>
 <p><code>slotId</code> 和 <code>snapshotId</code> 都是服务端生成的 nanoID——<code>slot-</code> / <code>snap-</code> 前缀加 21 个 URL-safe 字符，约 126 bit 熵，与 UUID v4 相当但更短。客户端永远不能自选 id，猜别人的 id 也不现实——这正是上面"404 先于 403"约定敢依赖的前提。</p>
-<h2 id="_4">接下来<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
+<h2 id="_6">接下来<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h2>
 <p>按 owner 计的配额规则见<a href="../snapshots/">快照</a>；让你自己的多个 slot 共享一套登录的凭证组见 <a href="../specs-credentials/">spec 与凭证</a>。</p>
 
 

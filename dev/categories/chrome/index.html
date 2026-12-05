@@ -1352,6 +1352,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#network-access-and-proxyport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network access and proxyPort
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#minimal-example" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2475,6 +2486,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#network-access-and-proxyport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network access and proxyPort
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#minimal-example" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2557,7 +2579,7 @@ category.</p>
 <td>integer</td>
 <td>no</td>
 <td><code>null</code></td>
-<td>SOCKS5 proxy port for this browser context — per-context egress through the kailash tunnel. When set, the driver passes <code>socks5://&lt;tunnel-host&gt;:&lt;proxyPort&gt;</code> to <code>Target.createBrowserContext</code>; the host part is deployment-side configuration (<code>kailash.plugin.chrome.tunnel-host</code>), not something you send. <code>null</code> = direct connection. Validated to 1–65535; out of range is a <code>400</code>.</td>
+<td>SOCKS5 proxy port for this browser context — per-context egress through the kailash tunnel. When set, the driver passes <code>socks5://&lt;tunnel-host&gt;:&lt;proxyPort&gt;</code> to <code>Target.createBrowserContext</code>; the host part is deployment-side configuration (<code>kailash.plugin.chrome.tunnel-host</code>), not something you send. <code>null</code> means <strong>no proxy is configured</strong>; it does not guarantee direct access. In the bundled <code>internal: true</code> stack, external HTTP is unreachable without <code>proxyPort</code>. A custom deployment can allow direct access only by attaching Chrome to a network with external egress. Validated to 1–65535; out of range is a <code>400</code>. Admission is a per-tenant allowlist (fail-closed): the chrome instance must declare a <code>proxy-port-allowlist</code> attribute (JSON map of tenantId → allowed ports, with <code>"*"</code> as the key for tenantless/platform slots); a port not listed for your slot's tenant — or any <code>proxyPort</code> on an instance without the attribute — is rejected with <code>400 kailash.slot.spec_field_invalid</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -2613,11 +2635,23 @@ is a contract violation and fails.)</p>
 <p>The relay also proxies chrome's HTTP discovery endpoints under the same path
 (e.g. <code>GET {urls.http}/json/list</code>), so tooling that probes those first keeps
 working.</p>
+<h2 id="network-access-and-proxyport">Network access and <code>proxyPort</code><a class="headerlink" href="#network-access-and-proxyport" title="Permanent link">&para;</a></h2>
+<p>The browser's page traffic is separate from the CDP relay connection. The
+bundled Compose stack attaches Chrome only to an <code>internal: true</code> network, so
+Chrome cannot reach external HTTP directly and does not share the control
+plane's service-name network. Use <code>proxyPort</code> and the
+<a href="../../guides/chrome-tunnel/">Chrome Tunnel guide</a> for page navigation in that
+stack; the tunnel client dials from the host's network view, including host
+published ports such as <code>http://127.0.0.1:18080</code>.</p>
+<p>Omitting <code>proxyPort</code> or setting it to <code>null</code> means no proxy is configured. It
+is not a promise of direct connectivity: in the isolated stack, direct
+external requests fail. Direct access requires a custom deployment that
+explicitly attaches Chrome to a network with external egress.</p>
 <h2 id="minimal-example">Minimal example<a class="headerlink" href="#minimal-example" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="s">{"spec":{"category":"chrome","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="s">{"spec":{"category":"chrome","proxyPort":11080,"callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}</span>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="s">JSON</span>
 </code></pre></div>
 <p>Response <code>200</code> (values abbreviated):</p>
@@ -2652,7 +2686,7 @@ working.</p>
 <a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="p">)</span>
 <a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>    <span class="n">context</span> <span class="o">=</span> <span class="n">browser</span><span class="o">.</span><span class="n">contexts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>  <span class="c1"># your slot's browser context</span>
 <a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="n">page</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">pages</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>        <span class="c1"># its about:blank shell page</span>
-<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="n">page</span><span class="o">.</span><span class="n">goto</span><span class="p">(</span><span class="s2">"https://example.com"</span><span class="p">)</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="n">page</span><span class="o">.</span><span class="n">goto</span><span class="p">(</span><span class="s2">"http://127.0.0.1:&lt;your-app-port&gt;"</span><span class="p">)</span>  <span class="c1"># dialed by the tunnel client</span>
 <a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">page</span><span class="o">.</span><span class="n">title</span><span class="p">())</span>
 </code></pre></div>
 <p>Release when done — the browser context and every page in it are disposed:</p>
@@ -2675,12 +2709,36 @@ working.</p>
 <li><strong><code>proxyPort</code> is the tunnel hook</strong>: with it, this context's traffic exits
   through the kailash tunnel's SOCKS5 egress — which is what lets the shared
   headless chrome reach services on your own machine, loopback included (the
-  driver forces loopback through the proxy). The end-to-end setup is covered
-  by the chrome tunnel guide in the Guides chapter.</li>
+  driver forces loopback through the proxy). Without it, no proxy is configured;
+  the bundled isolated stack has no direct external route. The end-to-end setup
+  is covered by the chrome tunnel guide in the Guides chapter. Admission is a
+  per-tenant allowlist declared on the chrome instance (<code>proxy-port-allowlist</code>
+  attribute): your tenant and port must both be listed, and an instance without
+  the attribute rejects every <code>proxyPort</code> (fail-closed).</li>
 <li><strong>Client-side proxy injection is blocked</strong>: the relay intercepts
   <code>Target.createBrowserContext</code> coming from your client, so a per-context
   proxy can only enter through the spec field — not by asking chrome
   directly.</li>
+<li><strong>The CDP command surface is allowlisted</strong>: the relay admits the
+  page-automation domains (<code>Page.</code>, <code>Runtime.</code>, <code>Network.</code>, <code>DOM.</code>, <code>CSS.</code>,
+  <code>Log.</code>, <code>Performance.</code>, <code>Emulation.</code>, <code>Input.</code>, <code>Accessibility.</code>,
+  <code>Storage.</code>, <code>Database.</code>, <code>IndexedDB.</code>, <code>ServiceWorker.</code>, <code>Fetch.</code>,
+  <code>Tracing.</code>, <code>Profiler.</code>, <code>HeapProfiler.</code>, <code>Schema.</code>, <code>SystemInfo.</code>), six
+  named browser-level commands (<code>Browser.getVersion</code>, <code>Browser.getWindowForTarget</code>,
+  <code>Browser.getWindowBounds</code>, <code>Browser.setWindowBounds</code>, <code>Browser.setContentsSizes</code>,
+  <code>Browser.setDownloadBehavior</code>), the target/context
+  management commands the isolation model synthesizes or gates
+  (<code>Target.setAutoAttach</code>/<code>createTarget</code>/<code>createBrowserContext</code>/<code>getBrowserContexts</code>/
+  <code>disposeBrowserContext</code>/<code>closeTarget</code>/<code>attachToTarget</code>/<code>getTargetInfo</code>/<code>getTargets</code>/
+  <code>setDiscoverTargets</code>, <code>WebMCP.enable</code>) — and nothing else. Context-scoped
+  commands that omit the <code>browserContextId</code> (e.g. <code>Browser.grantPermissions</code>,
+  the <code>Storage</code> cookie commands) get the slot's contextId injected and are
+  admitted by that path. Any other method (e.g. <code>Browser.crash</code>,
+  <code>Target.exposeDevToolsProtocol</code>) is rejected with a
+  <code>CDP method &lt;m&gt; is not allowed on a slot bridge</code> error. <code>Target.createTarget</code>
+  additionally validates the <code>url</code> scheme: missing, <code>http://</code>, <code>https://</code> or
+  <code>about:</code> passes; every other scheme (<code>file:</code>, <code>javascript:</code>, <code>chrome:</code>,
+  <code>blob:</code>, <code>data:</code>, ...) is rejected.</li>
 <li><strong>Disabled by default</strong>: the product ships chrome disabled
   (<code>kailash.plugin.chrome.enabled</code> defaults to <code>false</code>); the repository's
   reference Compose stack explicitly enables it. For your own deployment,
@@ -2692,6 +2750,15 @@ working.</p>
   (driver guardrail <code>kailash.plugin.chrome.max-capacity</code>); the bundled stack
   declares <code>chrome-1</code> with capacity 20. Chrome instances are declared
   without admin credentials — the CDP discovery endpoint is anonymous.</li>
+<li><strong>Per-slot relay connection limit</strong>: <code>kailash.cdp-relay.max-connections-per-slot</code>
+  defaults to <strong>4</strong> and must be at least 1. It counts established bridges and
+  authenticated handshakes still connecting to the upstream. A full slot rejects
+  the WebSocket handshake with <strong>429</strong>; closing a bridge or an upstream setup
+  failure releases its slot. Invalid WebSocket upgrade requests are rejected
+  before reservation: non-<code>GET</code> → 405; an <code>Upgrade</code> value other than a single
+  <code>websocket</code> value, a <code>Connection</code> value other than exactly <code>Upgrade</code> or
+  <code>upgrade</code>, or an invalid <code>Sec-WebSocket-Key</code> → 400; missing/unsupported
+  <code>Sec-WebSocket-Version</code> → 426.</li>
 </ul>
 
 

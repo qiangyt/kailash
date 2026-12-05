@@ -2083,10 +2083,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#required-keys-five-all-or-nothing" class="md-nav__link">
+  <a href="#required-keys-six-all-or-nothing" class="md-nav__link">
     <span class="md-ellipsis">
       
-        必填键：五个，缺一不开
+        必填键：六个，缺一不开
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#matching-the-iam-audience" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        对齐 IAM 的 audience
       
     </span>
   </a>
@@ -2497,10 +2508,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#required-keys-five-all-or-nothing" class="md-nav__link">
+  <a href="#required-keys-six-all-or-nothing" class="md-nav__link">
     <span class="md-ellipsis">
       
-        必填键：五个，缺一不开
+        必填键：六个，缺一不开
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#matching-the-iam-audience" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        对齐 IAM 的 audience
       
     </span>
   </a>
@@ -2586,7 +2608,7 @@
 <h2 id="what-changes-in-external-mode">external 模式下什么变了<a class="headerlink" href="#what-changes-in-external-mode" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Bearer JWT 是唯一通道。</strong> token 经 IAM 的 JWKS 端点验签（键集缓存 15 分钟），<code>iss</code>
-  claim 必须与配置的 issuer 严格相等。Basic 认证和 <code>?token=</code> query 回落回 <code>401</code>；login
+  claim 必须与配置的 issuer 严格相等，<code>aud</code> claim 必须包含配置的 audience。Basic 认证和 <code>?token=</code> query 回落回 <code>401</code>；login
   端点回 <code>501 AUTH-1011</code>（见下一条）。</li>
 <li><strong>用户管理搬进 IAM。</strong> 本地用户管理端点回 <code>501 AUTH-1011</code>（<code>MODE_EXTERNAL</code>）——包括
   <code>POST /api/auth/login</code>，因为登录本身就属于本地用户体系；<code>GET /api/users</code> 改读 IAM
@@ -2595,13 +2617,13 @@
   <a href="../../guides/web-ui/">Web 界面</a>）。</li>
 <li><strong>ROOT 是映射来的，不再 seed 出来用。</strong> token 的 <code>roles</code> claim 含任一配置的 root 角色码
   即为 ROOT。</li>
-<li><strong>AGENT 映射。</strong> token 的 <code>roles</code> claim 含任一 <code>kailash.auth.external.agent-roles</code>
-  列表项（缺省 <code>KAILASH_AGENT</code>）即映射为 AGENT 服务账号——数据面进程（独立 relay 或
-  BYOC agent）用 IAM 签发的 AGENT 服务 token 认证，不再走本地账号。</li>
+<li><strong>AGENT 映射。</strong> token 的 roles 含 <code>kailash.auth.external.agent-roles</code> 中的专用角色码（缺省
+  <code>KAILASH_AGENT</code>），或 <code>sub</code> 精确命中 <code>kailash.auth.external.agent-users</code>，任一处命中即映射
+  AGENT；ROOT 优先。不要把 <code>IAM_TEAM_VIEW</code> 等共享权限配进 <code>agent-roles</code>。</li>
 <li><strong><code>KAILASH_ROOT_PASSWORD</code> 仍然必填</strong>——本地凭证路径虽关了，root 行照常 seed。</li>
 </ul>
-<h2 id="required-keys-five-all-or-nothing">必填键：五个，缺一不开<a class="headerlink" href="#required-keys-five-all-or-nothing" title="Permanent link">&para;</a></h2>
-<p>external 模式拒绝半配置启动——五个键缺任一，启动期直接 fail-fast，不放行无法验签的 token：</p>
+<h2 id="required-keys-six-all-or-nothing">必填键：六个，缺一不开<a class="headerlink" href="#required-keys-six-all-or-nothing" title="Permanent link">&para;</a></h2>
+<p>external 模式拒绝半配置启动——六个键缺任一或留空白，启动期直接 fail-fast，不放行无法验签的 token：</p>
 <table>
 <thead>
 <tr>
@@ -2615,6 +2637,11 @@
 <td><code>kailash.auth.external.issuer</code></td>
 <td><code>KAILASH_AUTH_EXTERNAL_ISSUER</code></td>
 <td>期望的 token issuer——与 <code>iss</code> claim 严格字符串比对</td>
+</tr>
+<tr>
+<td><code>kailash.auth.external.audience</code></td>
+<td><code>KAILASH_AUTH_EXTERNAL_AUDIENCE</code></td>
+<td>期望的服务受众——token 的 <code>aud</code> 列表必须包含这个完全相等的值</td>
 </tr>
 <tr>
 <td><code>kailash.auth.external.jwks-url</code></td>
@@ -2639,6 +2666,19 @@
 </tbody>
 </table>
 <p><code>local</code> 模式下这些键既不校验也不消费——纯忽略。</p>
+<h2 id="matching-the-iam-audience">对齐 IAM 的 audience<a class="headerlink" href="#matching-the-iam-audience" title="Permanent link">&para;</a></h2>
+<p>IAM 提供方从 OAuth2 client 的 <code>idp.audience</code> 设置取 access token 的 <code>aud</code>；没配这个设置时，
+用 OAuth2 client id。第一方 client 种子把 <code>idp.audience</code> 设成自己的 client id。
+<code>KAILASH_AUTH_EXTERNAL_AUDIENCE</code> 要填这个实际值，不能默认填 client id。<code>iam-token</code> 目录服务
+凭证与它无关：那只用于调目录，不决定期望的 audience。relay 使用专用 IAM 用户和 PKCE client，后者的 <code>idp.audience</code> 与
+<code>KAILASH_AUTH_EXTERNAL_AUDIENCE</code> 同值。仓内栈把该用户的精确 <code>sub</code> 写进
+<code>KAILASH_AUTH_EXTERNAL_AGENT_USERS</code>；<code>agent-roles</code> 保持专用缺省值 <code>KAILASH_AGENT</code>，不把
+<code>IAM_TEAM_VIEW</code> 配进去。因此未列出的普通用户即使持 <code>IAM_TEAM_VIEW</code> 也仍是 USER。目录机器 token
+不能复用成 relay 凭证；当前机器流 token 不带 roles，也不是服务账号身份。</p>
+<p>仓内 external 栈从种子 SPA client 的设置注册 <code>kailash-web</code>，每次种子都会强制核对并修正
+<code>idp.audience</code>，包括复用已有 IAM 数据库行的路径。所以 access token 带的是这个 audience，
+不是新 client id <code>kailash-web</code>。没有 <code>aud</code>、或
+<code>aud</code> 列表不含配置值的 token 一律回 <code>401 AUTH-1001</code>；多值列表包含配置值则通过。</p>
 <h2 id="optional-keys">可选键<a class="headerlink" href="#optional-keys" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2655,6 +2695,16 @@
 <td>映射为 ROOT 的角色码，逗号分隔（缺省 <code>KAILASH_ROOT</code>）——可配，IAM 侧角色码改名时 kailash 零代码跟随</td>
 </tr>
 <tr>
+<td><code>kailash.auth.external.agent-roles</code></td>
+<td><code>KAILASH_AUTH_EXTERNAL_AGENT_ROLES</code></td>
+<td>映射 AGENT 的专用角色码，逗号分隔（缺省 <code>KAILASH_AGENT</code>）；不得配置普通用户共享权限</td>
+</tr>
+<tr>
+<td><code>kailash.auth.external.agent-users</code></td>
+<td><code>KAILASH_AUTH_EXTERNAL_AGENT_USERS</code></td>
+<td>允许映射 AGENT 的 token 主体（<code>sub</code>）精确列表，逗号分隔，缺省空；与专用 agent 角色是“或”的关系</td>
+</tr>
+<tr>
 <td><code>kailash.auth.external.web-authority</code></td>
 <td><code>KAILASH_AUTH_EXTERNAL_WEB_AUTHORITY</code></td>
 <td><strong>用户浏览器视角</strong>的 IAM 基址，供 Web OIDC 登录；同时加进 CSP <code>connect-src</code> 放行清单。设了就必须是合法 <code>http(s)</code> URL</td>
@@ -2666,7 +2716,7 @@
 宿主发布口）。两者可以指向同一个部署——但它们回答的是不同的可达性问题，所以是两个键。</p>
 <h2 id="switching-procedure">切换步骤<a class="headerlink" href="#switching-procedure" title="Permanent link">&para;</a></h2>
 <ol>
-<li>在 kailash 服务的 compose environment 里设 <code>KAILASH_AUTH_MODE=external</code> 加五个必填键
+<li>在 kailash 服务的 compose environment 里设 <code>KAILASH_AUTH_MODE=external</code> 加六个必填键
    （Web 界面要提供 IAM 登录就再设 <code>web-authority</code>）。</li>
 <li>重启栈（<code>down</code> / <code>up</code>——配置变更需要重建容器）。</li>
 <li>验证：Web 界面出现 IAM 登录按钮；拿 IAM 签发的 Bearer token 调 API 成功；Basic 认证
