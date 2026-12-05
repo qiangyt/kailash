@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.agent.execute;
 
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.ijsonrpc.JsonRpcClient;
@@ -105,6 +106,30 @@ class AgentConnectionRunnerTest {
 
     assertThatThrownBy(() -> runner.run(null)).isInstanceOf(ServiceUnavailableException.class);
     verify(client, never()).connect(any(), any());
+  }
+
+  @Test
+  void runFailsFastWhenDriverDeclarationValidationFails() {
+    driver.declarationFailure =
+        new BadRequestException(KailashErrorCode.INVALID_ARGUMENT, "invalid endpoint shape");
+
+    assertThatThrownBy(() -> runner.run(null))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("invalid endpoint shape");
+    verify(client, never()).connect(any(), any());
+
+    verify(client, never()).notify(eq("agent.register"), any());
+
+  }
+
+  @Test
+  void runSkipsDeclarationValidationWhenDriverMissing() {
+    properties.setInstances(List.of(instance("inst-x", "nosuchcat")));
+    runner = newRunner();
+
+    runner.run(null);
+
+    verify(client).connect(EXPECTED_WS_URI, "Bearer tok-1");
   }
 
   @Test
@@ -381,7 +406,15 @@ class AgentConnectionRunnerTest {
 
     InstanceHealth nextHealth = InstanceHealth.up("ok");
     RuntimeException probeFailure;
+    RuntimeException declarationFailure;
     List<String> versions = List.of();
+
+    @Override
+    public void validateInstanceDeclaration(InstanceHandle instance) {
+      if (declarationFailure != null) {
+        throw declarationFailure;
+      }
+    }
 
     @Override
     public String categoryId() {

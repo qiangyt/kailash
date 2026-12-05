@@ -42,7 +42,8 @@ final class SlotRequestAssembler {
         slotUsernameOf(slot),
         shellSpecOf(slot.getSpec()),
         routingHandleOf(slot),
-        slot.getSpec());
+        slot.getSpec(),
+        slot.getTenantId());
   }
 
   SeedRequest seedRequestOf(SlotEntity slot) {
@@ -51,12 +52,18 @@ final class SlotRequestAssembler {
         slot.getResourceName(),
         slot.getCredentials(),
         slot.getConnection(),
-        routingHandleOf(slot));
+        routingHandleOf(slot),
+        slot.getTenantId());
   }
 
   SeedRequest seedRequestOf(SlotEntity slot, AcquireResult out, InstanceHandle instance) {
     return new SeedRequest(
-        slot.getSlotId(), out.resourceName(), out.credentials(), slot.getConnection(), instance);
+        slot.getSlotId(),
+        out.resourceName(),
+        out.credentials(),
+        slot.getConnection(),
+        instance,
+        slot.getTenantId());
   }
 
   SeedPayload payloadOf(SlotSpec spec) {

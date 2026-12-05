@@ -121,6 +121,16 @@ com.example.yourplugin.YourSpecModule
   category 的 `urls` 键集——永不落库、不自写编码器：拼装/编码/脱敏归 sdk 共享的
   `com.wxcount.kailash.sdk.dto.ConnectionUrls` 工具。无密键不含凭证；`Auth` 后缀键带凭证。没有 URL 的 category（demo）返回空 map。
 - `seedSpecType()` 缺省 `null`——无 seed 的 category（hatchet、chrome）保持缺省。
+- `payloadType()` 缺省 `null`——要在两个 JSON mapper 上注册的二阶段 payload 子类；没有
+  payload 载体的 category 保持缺省。
+- `resourceSlotCount()` 缺省 `0`——本 category 的位化资源域大小。`0` 表示资源名随机派生；
+  正数声明资源位为 `[0, n)`，引擎据此挑最小空闲位。
+- `requiresBareHttpEndpoint()` 缺省 `false`。本 category 只接受裸
+  `http(s)://host:port` endpoint 时覆写为 `true`（scheme 小写、端口显式且在
+  1-65535、无 userinfo、无 path/query/fragment，单个尾斜杠容忍）。引擎在 `agent.register` 校验形态。
+  这是 WebSocket notify，不是 HTTP 请求：整次申报以 400 类 `BadRequestException` 拒绝，
+  agent 侧看到 WebSocket 断开，close reason 截断到 120 字节。MinIO 覆写为
+  `true`；PostgreSQL 的 JDBC URL 不需要这条约束。
 - `toSeedPayload(SlotSpec, SeedSpec)` 是独立 provision 端点的第二个翻译入口：数据取请求体
   seed、结构基座取 slot 行定型 spec。缺省 `null`；provision 同时受两者驱动时才覆写。
 - `description()` / `usage()` 供给 category 详情端点与 `describe_category` MCP 工具。
@@ -143,12 +153,15 @@ public class YourSlotDriver implements SlotDriver {
     return InstanceTcpProbe.probe(h.endpoint(), 2000);   // 纯端口探测
   }
 
-  // --- 能力声明（接口仅有的两个 default）-----------------------------------
-  // supportsAgent：不覆写 = 「接受 BYOC 实例注册」；slot 交付依赖栈内设施的
-  //   category 覆写 false——agent 注册端点对它答 400（redis-pinned/redis-ns 如此）。
+  // --- 接口 default ---------------------------------------------------------
+  // supportsAgent：不覆写 = 「接受 BYOC 实例」。
+  // performsInlineSeedProvision：不覆写 = 由调用方续调 provision。
+  // validateInstanceDeclaration：不覆写 = 无额外申报校验。
   // reconcile：不覆写 = 「本 category 无对账能力」——default 抛
   //   InternalErrorException（sys.illegal_state 500，见下文）。
   @Override public boolean supportsAgent() { return true; }
+  @Override public boolean performsInlineSeedProvision() { return false; }
+  @Override public void validateInstanceDeclaration(InstanceHandle instance) { }
   @Override public ReconcileResult reconcile(InstanceHandle instance, Collection<Slot> slots) {
     throw new InternalErrorException(SystemErrorCode.ILLEGAL_STATE, "driver of category '"
         + categoryId() + "' does not support reconcile");
@@ -181,14 +194,16 @@ public class YourSlotDriver implements SlotDriver {
 }
 ```
 
-这就是全部契约面：21 个方法，**19 个抽象 + 恰好两个能力声明型 default**（`supportsAgent()` 与
-`reconcile()`）。除这两个 default 外全部抽象——「本 category
+这就是全部契约面：23 个方法，**19 个抽象 + 四个 default**（三个能力声明：
+`supportsAgent()`、`performsInlineSeedProvision()`、`reconcile()`，再加申报校验钩子
+`validateInstanceDeclaration()`）。除这四个 default 外全部抽象——「本 category
 无此步」用带注释的显式空方法体声明，不再有静默继承的
-no-op。两个 default 也按同一标准约束：未覆写的 default 本身就是**明确答复**——
-`supportsAgent()` 缺省 `true`（本 category 接受 agent 注册的实例）、`reconcile()`
-缺省抛 `InternalErrorException`（sys.illegal_state 500——本 category 声明无对账
+no-op。default 同样必须给出明确答复：`supportsAgent()` 缺省 `true`、
+`performsInlineSeedProvision()` 缺省 `false`、`reconcile()` 缺省抛
+`InternalErrorException`（sys.illegal_state 500——本 category 声明无对账
 能力；reconcile 无客户端面，命中即引擎对账类别清单配超 driver 能力的内部装配
-错误）——两者都绝不静默成功。逐方法见下。
+错误）。`validateInstanceDeclaration()` 缺省只校验 instance 非 null、无 category
+额外规则，表示明确声明没有额外规则。这些 default 都不是静默成功的兜底。逐方法见下。
 
 ### `categoryId()` 与 `maxCapacity()` { #categoryid-and-maxcapacity }
 
@@ -325,11 +340,20 @@ release、超时回收、sweeper 对账、provision 失败清理都会调用。�
   `probeHealth(Slot)` 是两回事——实例粒度，不是资源粒度。探测内部建议复用 per-instance 的缓存
   连接，不要每次重建——重建即泄漏。
 
-### 两个 default：`supportsAgent()` 与 `reconcile()` { #the-two-defaults-supportsagent-and-reconcile }
+### 四个 default { #the-two-defaults-supportsagent-and-reconcile }
 
-上面这些全是抽象方法。接口里恰好有两个 default，都是能力声明——default 本身就是明确答复，不是静默 no-op：
+上面这些全是抽象方法。接口里恰好有四个 default：三个能力声明加一个申报校验钩子。
+每个 default 都是明确答复，绝不是静默兜底：
 
 - **`supportsAgent()`**（default `true`）——本 category 是否接受经 BYOC 数据面 agent 注册的实例。「没覆写」等于「接受」，存量 driver 零改动；只有 slot 交付确实无法在 agent 注册的裸实例上完成的 category 才覆写 `false`。覆写只是声明——注册门已不读它（agent-only 拓扑后注册唯一通道 = `agent.register`、引擎镜像零 driver，注册面答 `400` 会把栈内 agent 的合法申报一起堵死）：注册会成功，误申报的裸实例在 acquire 期由 driver 缺管理面属性键（`CamelliaInstanceAttributes`）fail-fast——裸 agent 宿主机拿不出这些键。经 proxy 的两个 redis category 覆写为 `false`：它们的交付依赖 proxy 及其管理面，而那两样住在 kailash 栈里、不在 agent 宿主机上。
+- **`performsInlineSeedProvision()`**（default `false`）——进程内契约是裸 acquire 后续调一次
+  显式 `provision`。远端 agent dispatcher 覆写为 `true`，因为 agent 执行器在 `ACQUIRE`
+  指令内联灌 seed；引擎据此跳过续调，避免 seed 被灌两遍。
+- **`validateInstanceDeclaration(InstanceHandle)`**（default 只校验 instance 非 null，无 category 额外规则）——按 category 校验实例
+  申报。agent 启动时、首次 register 前在本地调用它；坏申报必须抛 `BadRequestException` 并
+  fail-fast，不进入重连循环。MinIO 覆写它，要求 endpoint 是裸 `http(s)://host:port`：scheme 必须小写、
+  端口显式且在 1-65535、不带 userinfo，path 为空或只有 `/`，不带 query 或 fragment。MinIO driver
+  在探测前也做同一检查，因为 MinIO Java client 在构造期就拒绝非根路径 endpoint。
 - **`reconcile(InstanceHandle, Collection<Slot>)`**（default 抛 `InternalErrorException`，`sys.illegal_state` 500）——实例级对账，engine **启动时一次 + 周期执行**（周期值在服务端配置）。engine 把绑定到该实例的全部未删 slot 行交给你；你核对基础设施侧，把事实装进 `ReconcileResult` 返回：
   - `missingResourceSlotIds`——活跃 slot 的底层资源已缺。你只**报告**；置 `FAILED` 是 engine（绝非 driver）经数据库条件更新做的（只有 `ALLOCATED`/`PROVISIONED` 行可置；影响 0 行 = 状态已被并发改过，放弃本次更新）。缺凭证不重建：消费方重新 acquire。
   - `deletedRouteSlotIds` / `deletedAclUsernames`——本轮实际清掉的孤儿（不在防误删集合——即传入的 slot 行集合——之中的路由与 ACL 用户）。
@@ -379,10 +403,15 @@ driver 侧约定：
    agent 提供（它的本地实例目录，数据源是 `agent.yml`）——在你的 auto-configuration 里注入。**不静默兜底**：实例未申报（申报被删）时 `require` 抛
    `IllegalStateException`，调用方把 slot 置 `FAILED` 供人工重试，不静默跳过。`find` 是 `Optional`
    形态；`list(category)` 枚举某 category 全部申报（「按唯一实例解析管理面」类场景用，如 hatchet 管理端点）。
-4. **凭证组是三维键空间。** `CredentialGroupStore` 的键是 `(category, instanceName, username)`
-   三列——同组名在不同实例上是**不同**组。要 per-instance 构造 registry：`new
+4. **凭证组是四维键空间。** `CredentialGroupStore` 的键是 `(category, instanceName, tenantId, username)`
+   四列——同组名在不同实例上、或不同租户里都是**不同**组。`tenantId` 是 slot 的租户口径，随每一次 registry
+   操作透传（`null` = 平台/ROOT 口径）：本租户的查询永远看不到他租户的组行，跨租户入组与「密码不符」探测
+   oracle 就此消除。要 per-instance 构造 registry：`new
    CredentialGroupRegistry(category, instanceName, store)`（store 生产注入 engine 的生产实现，
-   UT 传 `InMemoryCredentialGroupStore`）。不要建单例 registry——组亲和放置按三维键查询「组名当前在哪些实例」，单例会把跨实例组混在一起。`joinGroup`
+   UT 传 `InMemoryCredentialGroupStore`），并把 slot 的 `tenantId` 传给
+   `joinGroup`/`confirmJoin`/`leaveGroup`/`abandonGroup`。不要建单例 registry——组亲和放置在调用者租户口径内查询
+   「组名当前在哪些实例」，单例会把跨实例组混在一起。账本之下有一条边界：底层账号名在单台物理实例上唯一——共享实例上已被他租户占用的名字会被
+   driver 的实例级存在性检查以 `400 already exists on the instance` 拒绝（防覆写既有账号）。`joinGroup`
    创建或复用组凭证、`confirmJoin` 在 driver 真正建好账号后确认敲定（两段式）、`leaveGroup` 计数归零移除、
    `abandonGroup` 回滚失败的创建。语义见
    [凭证组](../guides/credential-groups.zh.md)。

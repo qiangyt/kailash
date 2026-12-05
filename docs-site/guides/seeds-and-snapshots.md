@@ -71,6 +71,50 @@ You can pass both `snapshotId` and an inline `seed` together. The order is
 fixed: **snapshot first, seed after** — the snapshot lays the base, your seed
 applies increments on top. Still one call, still `PROVISIONED`.
 
+## Seed request limits { #seed-request-limits }
+
+Both inline seeds in `acquire` and seeds sent to `POST /api/slots/{slotId}/provision`
+are checked before any state change or driver call. The serialized seed JSON
+must be at most **64 MiB** and contain at most **10,000 entries** by default.
+RabbitMQ counts exchanges, queues and bindings together.
+
+Configure the limits with:
+
+- `kailash.seed.max-bytes`: serialized JSON bytes, default `67108864` (64 MiB).
+- `kailash.seed.max-entries`: total seed entries, default `10000`.
+- `kailash.seed.max-spec-envelope-bytes`: non-seed spec envelope bytes, default
+  `1048576` (1 MiB), hard maximum `4194304` (4 MiB). The engine calculates it as
+  the serialized whole-spec byte count minus the serialized seed byte count.
+
+These settings cannot exceed the global hard ceilings: 64 MiB for seed JSON,
+10,000 entries, and 4 MiB for the spec envelope. The envelope default remains
+1 MiB, but it may be configured up to 4 MiB. A value above any hard ceiling is
+rejected at startup. Exceeding an effective limit returns `400` with the actual
+value and the limit. The error does not include seed contents. Specs without a
+seed are also subject to the envelope limit.
+
+Kailash accepts request bodies up to **69 MiB**, calculated as **64 MiB seed +
+4 MiB spec-envelope hard maximum + 1 MiB JSON request allowance**. The extra
+allowance covers the outer acquire/provision JSON fields, so a legal seed and
+envelope are not rejected by the body filter first. A seed over 64 MiB in a body
+of at most 69 MiB returns the seed-limit `400`; an envelope over its effective
+limit returns `400`; a body over 69 MiB returns `413` before seed validation. The
+shared wxcount default remains 64 MiB.
+
+### Plugin migration { #seed-plugin-migration }
+
+A plugin seed DTO must implement `SeedSpec.seedEntryCount()` and return the
+real number of entries it will write. It may override `seedEntryLimit()` to set
+a stricter per-plugin entry limit; the engine uses the smaller of that value and
+the global limit. Neither method can relax the global limit.
+
+The default `seedEntryCount()` fails fast with an explicit migration error. It
+does not return `0`, because doing so would bypass entry-limit enforcement.
+When an older plugin has not implemented the method, the engine logs the plugin
+class and category that require migration and returns a controlled internal
+error instead of `AbstractMethodError`. Upgrade the plugin before using its
+seed DTO again.
+
 ## Guardrails you will meet
 
 All checked before anything is created:

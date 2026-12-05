@@ -28,7 +28,20 @@ name, category, endpoint, capacity, site and admin credentials. On startup
 (and on every reconnect) the agent sends the whole list to the engine as an
 `agent.register` report with **full-replacement semantics**:
 
-- each declared instance is inserted or updated (upsert by name);
+- re-declaring an instance the **same agent** already owns is a normal upsert
+  by name — live values (version, endpoint, capacity, tenant, site) are
+  overwritten and the admin credential columns are always cleared;
+- a name already owned by a **different** agent cannot be taken over by
+  re-declaring it: the whole register is rejected with
+  `409 SLOT-1026 INSTANCE_AGENT_MISMATCH`, the batch is rolled back, and the
+  requesting agent's connection is dropped. Deployments that (accidentally)
+  declare the same instance name from two agents flip from silent
+  coexistence to fail-fast on upgrade; taking the name over legitimately =
+  remove it from the owning agent's declaration or clear the row via an
+  operator DB intervention. (Two agents racing to first-register the same
+  brand-new name collide on the unique key — the loser surfaces a generic
+  error rather than 409, and its re-sent register converges to the clean
+  409 above.)
 - instances the agent no longer declares are **retired** — the engine refuses
   the whole report (`409 SLOT-1013`) while such an instance still holds active
   slots, so you cannot strand live slots by editing the file;
@@ -59,7 +72,18 @@ two hosts):
 Validation at registration is fail-fast but deliberately **connectivity-free**:
 category must exist (declared by the plugin's spec report), the declared
 version must match the `supportedVersions` list the agent itself reports,
-`capacity ≥ 1`, and the endpoint must pass the SSRF guard. The engine never
+`capacity ≥ 1`, and the endpoint must pass the SSRF guard. MinIO has an
+additional endpoint-shape rule: it must be a bare `http(s)://host:port` with
+a lowercase scheme, an explicit port in 1-65535, no user info, an empty path or
+only `/`, and no query or fragment. The
+agent checks this locally at startup, before the first register, and rejects
+an invalid declaration before entering the reconnect loop. Because
+`agent.register` is a WebSocket notify with no HTTP response, the engine's
+registration validation rejects the whole declaration with a 400-class
+`BadRequestException`; the agent sees the WebSocket disconnect with the
+truncated reason in the close reason. Other categories have no such
+shape requirement (for example, PostgreSQL JDBC URLs legitimately include a
+database path). The engine never
 probes the endpoint and never sees the credentials — only the agent, which
 runs next to the resource, can reach both. An unreachable instance is
 therefore not a registration error: it shows up as `healthy=false` once the
@@ -112,6 +136,19 @@ it never affects the health verdict.
 A DOWN instance's slots keep working until their own operations touch the
 resource; new acquires avoid it (`503 SLOT-1010` when no healthy candidate
 remains).
+
+Every actual health flip — debounce-threshold flips and recoveries from
+heartbeats, disconnect DOWN flips, and register-time resets (including
+cross-agent name-collision takeovers, which record `previousAgentId`) — is
+recorded exactly once as an `INSTANCE_HEALTH_CHANGE` audit event, provided the
+business transaction and its audit write both complete normally (audit rows
+are written after the business transaction commits; a JVM crash in the
+sub-millisecond window between the two can lose the audit row — a platform-wide
+audit constraint, not a concurrency race). Only flips are recorded; the
+direction, the consecutive-failure counter and a probe-detail summary travel in
+`detail_json`. ROOT can list a category's health-flip
+history via the [audit endpoints](../api-reference.md#audit) with `category` +
+`eventType` filters and locate each instance in the rows' `resourceName` field.
 
 ## Placement: where your slot lands
 

@@ -44,6 +44,7 @@ class RedisNsSeedSpecJsonTest {
   void roundTrip_preservesTypeDiscriminator() throws Exception {
     RedisNsSeedSpec.SeedEntry entry = new RedisNsSeedSpec.SeedEntry("key", "value".getBytes(), 60L);
     RedisNsSeedSpec original = new RedisNsSeedSpec(List.of(entry));
+    assertEquals(1, original.seedEntryCount());
     String json = mapper.writeValueAsString(original);
     SeedSpec roundTrip = mapper.readValue(json, SeedSpec.class);
     assertInstanceOf(RedisNsSeedSpec.class, roundTrip);

@@ -76,7 +76,8 @@ class AuditQueryServiceTest {
 
   @Test
   void stats_invalidGroupBy_throws() {
-    when(repository.findAll(any(Specification.class))).thenReturn(List.of(minimalEvent()));
+    when(repository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(minimalEvent())));
 
     assertThatThrownBy(
             () ->
@@ -88,7 +89,8 @@ class AuditQueryServiceTest {
   @Test
   void stats_nullGroupValueFallsIntoNullBucket() {
     AuditEventEntity e = minimalEvent();
-    when(repository.findAll(any(Specification.class))).thenReturn(List.of(e));
+    when(repository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(e)));
 
     AuditStatsResult result =
         service.stats(new AuditStatsQuery("category", null, null, Granularity.HOUR));
@@ -191,6 +193,125 @@ class AuditQueryServiceTest {
   }
 
   @Test
+  void events_multiValueCsvFilters_buildInPredicatesAndRejectInvalidTokens() {
+    when(repository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of()));
+
+    service.events(
+        new AuditEventQuery(
+            null,
+            null,
+            null,
+            "redis, postgresql",
+            null,
+            "ACQUIRE,RELEASE",
+            "SUCCESS,FAILURE",
+            "API,SWEEPER",
+            null,
+            null,
+            0,
+            50,
+            null));
+
+    @SuppressWarnings("unchecked")
+    ArgumentCaptor<Specification<AuditEventEntity>> captor =
+        ArgumentCaptor.forClass(Specification.class);
+    verify(repository).findAll(captor.capture(), any(Pageable.class));
+
+    @SuppressWarnings("unchecked")
+    Root<AuditEventEntity> root = mock(Root.class);
+    @SuppressWarnings("unchecked")
+    jakarta.persistence.criteria.Path<Object> catPath =
+        mock(jakarta.persistence.criteria.Path.class);
+    @SuppressWarnings("unchecked")
+    jakarta.persistence.criteria.Path<Object> typePath =
+        mock(jakarta.persistence.criteria.Path.class);
+    @SuppressWarnings("unchecked")
+    jakarta.persistence.criteria.Path<Object> outcomePath =
+        mock(jakarta.persistence.criteria.Path.class);
+    @SuppressWarnings("unchecked")
+    jakarta.persistence.criteria.Path<Object> triggerPath =
+        mock(jakarta.persistence.criteria.Path.class);
+    when(root.get("category")).thenReturn(catPath);
+    when(root.get("eventType")).thenReturn(typePath);
+    when(root.get("outcome")).thenReturn(outcomePath);
+    when(root.get("triggerSource")).thenReturn(triggerPath);
+
+    captor.getValue().toPredicate(root, mock(CriteriaQuery.class), mock(CriteriaBuilder.class));
+
+    verify(catPath).in(List.of("redis", "postgresql"));
+    verify(typePath).in(List.of("ACQUIRE", "RELEASE"));
+    verify(outcomePath).in(List.of("SUCCESS", "FAILURE"));
+    verify(triggerPath).in(List.of("API", "SWEEPER"));
+
+    assertThatThrownBy(
+            () ->
+                service.events(
+                    new AuditEventQuery(
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        "ACQUIRE,BOGUS",
+                        null,
+                        null,
+                        null,
+                        null,
+                        0,
+                        50,
+                        null)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("eventType must be one of");
+    assertThatThrownBy(
+            () ->
+                service.events(
+                    new AuditEventQuery(
+                        null, null, null, "redis,", null, null, null, null, null, null, 0, 50,
+                        null)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("must not contain empty values");
+    assertThatThrownBy(
+            () ->
+                service.events(
+                    new AuditEventQuery(
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        "SUCCESS,NOPE",
+                        null,
+                        null,
+                        null,
+                        0,
+                        50,
+                        null)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("outcome must be SUCCESS or FAILURE");
+    assertThatThrownBy(
+            () ->
+                service.events(
+                    new AuditEventQuery(
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        "API,NOPE",
+                        null,
+                        null,
+                        0,
+                        50,
+                        null)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("triggerSource must be one of");
+  }
+
+  @Test
   void events_invalidSortVariants_throwBadRequest() {
     for (String bad : new String[] {"a,b,c", " ,desc", "noSuchField", "occurredAt,sideways"}) {
       assertThatThrownBy(
@@ -267,7 +388,8 @@ class AuditQueryServiceTest {
       e.setCallerApp("app-1");
       e.setCallerRun("run-1");
       e.setOperator("root");
-      when(repository.findAll(any(Specification.class))).thenReturn(List.of(e));
+      when(repository.findAll(any(Specification.class), any(Pageable.class)))
+          .thenReturn(new PageImpl<>(List.of(e)));
 
       AuditStatsResult result = service.stats(new AuditStatsQuery(groupBy, null, null, null));
 
@@ -288,7 +410,8 @@ class AuditQueryServiceTest {
     attributed.setTenantId("tenant-a");
     attributed.setAgentId("agent-bob");
     AuditEventEntity legacyNull = minimalEvent();
-    when(repository.findAll(any(Specification.class))).thenReturn(List.of(attributed, legacyNull));
+    when(repository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(attributed, legacyNull)));
 
     AuditStatsResult byTenant = service.stats(new AuditStatsQuery("tenantId", null, null, null));
     assertThat(byTenant.groups())
@@ -303,7 +426,8 @@ class AuditQueryServiceTest {
 
   @Test
   void stats_timeWindowSpecLambda_addsBothBounds() {
-    when(repository.findAll(any(Specification.class))).thenReturn(List.of());
+    when(repository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of()));
 
     service.stats(
         new AuditStatsQuery(
@@ -315,7 +439,7 @@ class AuditQueryServiceTest {
     @SuppressWarnings("unchecked")
     ArgumentCaptor<Specification<AuditEventEntity>> captor =
         ArgumentCaptor.forClass(Specification.class);
-    verify(repository).findAll(captor.capture());
+    verify(repository).findAll(captor.capture(), any(Pageable.class));
 
     captor
         .getValue()
@@ -327,7 +451,8 @@ class AuditQueryServiceTest {
     AuditEventEntity ok = minimalEvent();
     AuditEventEntity failed = minimalEvent();
     failed.setOutcome("FAILURE");
-    when(repository.findAll(any(Specification.class))).thenReturn(List.of(ok, failed));
+    when(repository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(ok, failed)));
 
     AuditStatsResult result = service.stats(new AuditStatsQuery("category", null, null, null));
 
@@ -350,8 +475,8 @@ class AuditQueryServiceTest {
     releaseFailed.setSlotLifetimeMs(9999L);
     AuditEventEntity noLifetime = minimalEvent();
     noLifetime.setEventType("RELEASE");
-    when(repository.findAll(any(Specification.class)))
-        .thenReturn(List.of(withLifetime, longer, releaseFailed, noLifetime));
+    when(repository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(withLifetime, longer, releaseFailed, noLifetime)));
 
     AuditStatsResult result = service.stats(new AuditStatsQuery("category", null, null, null));
 
@@ -370,8 +495,8 @@ class AuditQueryServiceTest {
     sameHour.setOccurredAt(Instant.parse("2026-09-14T10:59:59Z"));
     AuditEventEntity nextHour = minimalEvent();
     nextHour.setOccurredAt(Instant.parse("2026-09-14T11:00:00Z"));
-    when(repository.findAll(any(Specification.class)))
-        .thenReturn(List.of(first, sameHour, nextHour));
+    when(repository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(first, sameHour, nextHour)));
 
     AuditStatsResult result =
         service.stats(new AuditStatsQuery("category", null, null, Granularity.HOUR));
@@ -393,8 +518,8 @@ class AuditQueryServiceTest {
     dayOneFailed.setOccurredAt(Instant.parse("2026-09-14T00:00:01Z"));
     AuditEventEntity dayTwo = minimalEvent();
     dayTwo.setOccurredAt(Instant.parse("2026-09-15T00:00:00Z"));
-    when(repository.findAll(any(Specification.class)))
-        .thenReturn(List.of(dayOne, dayOneFailed, dayTwo));
+    when(repository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(dayOne, dayOneFailed, dayTwo)));
 
     AuditStatsResult result =
         service.stats(new AuditStatsQuery("category", null, null, Granularity.DAY));
@@ -433,5 +558,18 @@ class AuditQueryServiceTest {
     assertThat(detail.get("from").asText()).isEqualTo("2026-09-01T00:00:00Z");
     assertThat(detail.get("to").asText()).isEqualTo("2026-09-14T12:34:56Z");
     assertThat(detail.get("exported").asInt()).isEqualTo(5);
+  }
+
+  @Test
+  void acquiredByOwnerAndLegacyFallback_delegateToExpectedRepositoryMethods() {
+    when(repository.existsBySlotIdAndEventTypeAndOwnerUserIdAndOutcome(
+            "s-1", "ACQUIRE", "u-1", "SUCCESS"))
+        .thenReturn(true);
+    when(repository.existsBySlotIdAndEventTypeAndOperatorAndOutcomeAndOwnerUserIdIsNull(
+            "s-legacy", "ACQUIRE", "alice", "SUCCESS"))
+        .thenReturn(true);
+
+    assertThat(service.acquiredByOwner("s-1", "u-1")).isTrue();
+    assertThat(service.acquiredBy("s-legacy", "alice")).isTrue();
   }
 }

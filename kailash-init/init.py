@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -76,6 +77,8 @@ class OpsTask(NamedTuple):
     argv: tuple[str, ...] | None
     sql_file: str | None
     extra_env: dict[str, str]
+    stdin_text: str | None = None
+    redis_commands: tuple[tuple[str, ...], ...] | None = None
 
 def split_sql_statements(text: str) -> list[str]:
 
@@ -125,18 +128,49 @@ def _ops_plan_mysql(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
 
 def _ops_plan_redis(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
     super_pw = _require_ops_env(env, "OPS_REDIS_SUPERUSER_PASSWORD", spec.name)
-    ops_pw = _require_ops_env(env, "REDIS_OPS_PASSWORD", spec.name)
 
-    argv = (
-        "sh", "-c",
-        f'sed "s/__REDIS_OPS_PASSWORD__/$REDIS_OPS_PASSWORD/" {OPS_SCRIPT_DIR}/redis.txt '
-        f"| grep -vE '^[[:space:]]*(#|$)' "
-        f'| redis-cli --no-auth-warning -h {spec.name} -p 6379',
-    )
+    ops_pw = env.get("REDIS_OPS_PASSWORD", "")
+    if not ops_pw.strip():
+        _fail(f"实例 {spec.name} 声明了 ops 建号但缺 env REDIS_OPS_PASSWORD（compose kailash-init 段注入清单核对）")
+
+    text = (OPS_SCRIPT_DIR / "redis.txt").read_text(encoding="utf-8")
+    lines = [
+        line for line in text.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    base = ("redis-cli", "--json", "--no-auth-warning", "-h", spec.name, "-p", "6379")
+    placeholder = "__REDIS_OPS_PASSWORD__"
+    commands: list[tuple[str, ...]] = []
+    for line_number, line in enumerate(lines, start=1):
+        try:
+            args = shlex.split(line)
+        except ValueError:
+            _fail(f"实例 {spec.name} 的 redis.txt 第 {line_number} 条命令分词失败")
+        if not args:
+            continue
+        normalized: list[str] = []
+        uses_password = False
+        for arg in args:
+            if arg == placeholder:
+                normalized.append(arg)
+                uses_password = True
+            elif arg == f">{placeholder}":
+
+                normalized.extend((">", placeholder))
+                uses_password = True
+            elif placeholder in arg:
+                _fail(f"实例 {spec.name} 的 redis.txt 第 {line_number} 条命令的密码占位符必须独占参数")
+            else:
+                normalized.append(arg)
+        if uses_password:
+            if normalized.count(placeholder) != 1:
+                _fail(f"实例 {spec.name} 的 redis.txt 第 {line_number} 条命令含多个密码占位符")
+            normalized = ["-X", placeholder, *normalized]
+        commands.append(base + tuple(normalized))
 
     return OpsTask(
-        f"{spec.category}/{spec.name}", spec.name, argv, None,
-        {"REDISCLI_AUTH": super_pw, "REDIS_OPS_PASSWORD": ops_pw},
+        f"{spec.category}/{spec.name}", spec.name, None, None,
+        {"REDISCLI_AUTH": super_pw}, ops_pw, tuple(commands),
     )
 
 def _ops_plan_elasticsearch(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
@@ -209,13 +243,53 @@ def _run_ops_bootstrap(env: Mapping[str, str], specs: Sequence[OpsInstance]) -> 
         _fail(f"ops 脚本目录未挂载：{OPS_SCRIPT_DIR}（compose kailash-init 段 volumes 核对）")
     for task in tasks:
         LOG.info("ops 建号: %s", task.label)
-        if task.argv is not None:
+        if task.redis_commands is not None:
+            _run_redis_task(task)
+        elif task.argv is not None:
             result = subprocess.run(task.argv, env={**os.environ, **task.extra_env}, check=False)
             if result.returncode != 0:
                 _fail(f"ops 建号失败（{task.label}，exit {result.returncode}）——输出见上方日志")
         else:
             _run_mysql_task(task)
     LOG.info("ops 建号完成：%d 实例", len(tasks))
+
+def _redact_redis_output(task: OpsTask, text: str) -> str:
+
+    passwords = [task.stdin_text or "", task.extra_env.get("REDISCLI_AUTH", "")]
+    variants: set[str] = set()
+    for password in passwords:
+        if password:
+            variants.update((
+                password,
+                json.dumps(password, ensure_ascii=False)[1:-1],
+                json.dumps(password, ensure_ascii=True)[1:-1],
+            ))
+
+    for variant in sorted(variants, key=len, reverse=True):
+        text = text.replace(variant, "***")
+    return text
+
+def _run_redis_task(task: OpsTask) -> None:
+
+    assert task.redis_commands is not None
+    for argv in task.redis_commands:
+        stdin_kwargs: dict[str, Any] = {}
+        if "-X" in argv:
+            assert task.stdin_text is not None
+            stdin_kwargs = {"input": task.stdin_text}
+        result = subprocess.run(
+            argv, env={**os.environ, **task.extra_env}, check=False,
+            capture_output=True, text=True, **stdin_kwargs,
+        )
+        safe_stdout = _redact_redis_output(task, result.stdout or "")
+        safe_stderr = _redact_redis_output(task, result.stderr or "")
+        if result.returncode != 0 or (result.stdout or "").startswith("error:"):
+            detail = safe_stdout or safe_stderr
+            _fail(f"ops 建号失败（{task.label}，exit {result.returncode}）：{detail}")
+        if safe_stdout:
+            LOG.info("redis-cli 输出（%s）: %s", task.label, safe_stdout.strip())
+        if safe_stderr:
+            LOG.info("redis-cli stderr（%s）: %s", task.label, safe_stderr.strip())
 
 def _run_mysql_task(task: OpsTask) -> None:
 

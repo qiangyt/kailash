@@ -19,7 +19,8 @@ import jakarta.validation.constraints.Min;
  * context; when non-null, the driver combines the configured {@code
  * kailash.plugin.chrome.tunnel-host} (default kailash-tunnel) with the port into {@code
  * socks5://<host>:<port>} and passes it to {@code Target.createBrowserContext} (per-context proxy;
- * a broken tunnel = fail-closed navigation errors). Omitted = direct connection (remote tunnel
+ * a broken tunnel = fail-closed navigation errors). Omitted or null means no proxy is configured;
+ * whether direct connection works depends on the network attached to the Chrome host (remote tunnel
  * design D3, 2026-09-09-kailash-chrome-remote-tunnel-design.md).
  *
  * <p>Seed semantics: chrome has no seed ({@link SlotSpec#seed()} default-null semantics apply, same
@@ -37,16 +38,18 @@ import jakarta.validation.constraints.Min;
 public class ChromeSlotSpec extends SlotSpec {
 
   /**
-   * Optional SOCKS5 proxy port for the chrome context (null = direct connection). The value is the
-   * reverse SOCKS port this developer machine registered on the tunnel server (one person, one
-   * machine, one port; single source = `KAILASH_SOCKS_PORT` in `.env.local`). The host part is not
-   * carried by the consumer — it is a deployment fact (a docker network service name), owned by the
-   * driver config {@code kailash.plugin.chrome.tunnel-host}.
+   * Optional SOCKS5 proxy port for the chrome context (null means no proxy is configured; direct
+   * connectivity depends on the Chrome host's network). The value is the reverse SOCKS port this
+   * developer machine registered on the tunnel server (one person, one machine, one port; single
+   * source = `KAILASH_SOCKS_PORT` in `.env.local`). The host part is not carried by the consumer —
+   * it is a deployment fact (a docker network service name), owned by the driver config {@code
+   * kailash.plugin.chrome.tunnel-host}.
    */
   @Schema(
       description =
           "Optional SOCKS5 proxy port for this browser context (per-context egress via the "
-              + "kailash tunnel); null = direct connection.")
+              + "kailash tunnel); null means no proxy is configured, and direct connectivity "
+              + "depends on the Chrome host network.")
   @Min(1)
   @Max(65_535)
   private Integer proxyPort;

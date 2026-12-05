@@ -32,6 +32,7 @@ import com.wxcount.kailash.engine.slot.service.CategoryEnablement;
 import com.wxcount.kailash.engine.tenant.repository.TenantEntity;
 import com.wxcount.kailash.engine.tenant.repository.TenantRepository;
 import com.wxcount.kailash.engine.tenant.service.TenantRegistryService;
+import com.wxcount.kailash.plugin.minio.MinioSpecModule;
 import com.wxcount.kailash.plugin.pg.PgConnection;
 import com.wxcount.kailash.sdk.driver.AcquireResult;
 import com.wxcount.kailash.sdk.driver.SlotDriver;
@@ -70,8 +71,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -109,7 +108,7 @@ class InstanceServiceTest {
             new MockEnvironment().withProperty("kailash.plugin.postgresql.enabled", "true"),
             LoopbackRepositories.categoryEnablementRepository());
 
-    specModules = new SpecModuleRegistry(List.of(new PgStubSpecModule()));
+    specModules = new SpecModuleRegistry(List.of(new PgStubSpecModule(), new MinioSpecModule()));
     service =
         new InstanceService(
             instanceStore,
@@ -182,7 +181,7 @@ class InstanceServiceTest {
   void selectAndLockGroupFullMessageCarriesGroupSuffix() {
     register(service, CATEGORY, "pg-a", "8.4", 1);
     slotRepository.save(fakeSlot(CATEGORY, "pg-a"));
-    groupStore.create(CATEGORY, "pg-a", "alice", "alicepw");
+    groupStore.create(CATEGORY, "pg-a", null, "alice", "alicepw");
 
     assertThatThrownBy(
             () -> service.selectAndLock(CATEGORY, null, "alice", null, PlacementIdentity.PLATFORM))
@@ -304,6 +303,50 @@ class InstanceServiceTest {
         .isInstanceOfSatisfying(
             BadRequestException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(KailashErrorCode.INVALID_ARGUMENT));
+  }
+
+  @Test
+  @DisplayName("validateAgentInstance: minio endpoint with a path -> 400 INVALID_ARGUMENT")
+  void minioEndpointRejectsPath() {
+    assertThatThrownBy(
+            () ->
+                service.validateAgentInstance(
+                    "minio",
+                    "minio-1",
+                    null,
+                    "http://localhost:9000/minio-tenant",
+                    null,
+                    10,
+                    List.of()))
+        .isInstanceOfSatisfying(
+            BadRequestException.class,
+            e -> assertThat(e.getErrorCode()).isEqualTo(KailashErrorCode.INVALID_ARGUMENT));
+  }
+
+  @Test
+  @DisplayName("validateAgentInstance: minio bare HTTP endpoint passes")
+  void minioBareHttpEndpointPasses() {
+    assertThatCode(
+            () ->
+                service.validateAgentInstance(
+                    "minio", "minio-1", null, "http://localhost:9000", null, 10, List.of()))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
+  @DisplayName("validateAgentInstance: postgresql JDBC endpoint with database path still passes")
+  void postgresqlJdbcEndpointWithPathStillPasses() {
+    assertThatCode(
+            () ->
+                service.validateAgentInstance(
+                    CATEGORY,
+                    "pg-1",
+                    "8.4",
+                    "jdbc:postgresql://pg-host:15432/kailash",
+                    null,
+                    10,
+                    List.of("8.*", "9.*")))
+        .doesNotThrowAnyException();
   }
 
   @Test
@@ -431,14 +474,12 @@ class InstanceServiceTest {
         .thenAnswer(
             inv -> {
 
-              instanceStore.updateAgentHealth(
+              instanceStore.markAgentDown(
                   CATEGORY,
                   "pg-a",
                   "agent-embedded",
-                  false,
                   java.time.Instant.now(),
-                  "flipped during lock wait",
-                  3);
+                  "flipped during lock wait");
               return instanceStore.findByCategoryAndNameForUpdate(CATEGORY, "pg-a");
             });
     InstanceService overMockStore =
@@ -479,14 +520,12 @@ class InstanceServiceTest {
         .thenAnswer(
             inv -> {
 
-              instanceStore.updateAgentHealth(
+              instanceStore.markAgentDown(
                   CATEGORY,
                   "pg-a",
                   "agent-embedded",
-                  false,
                   java.time.Instant.now(),
-                  "flipped during lock wait",
-                  3);
+                  "flipped during lock wait");
               return instanceStore.findByCategoryAndNameForUpdate(CATEGORY, "pg-a");
             });
 
@@ -688,7 +727,7 @@ class InstanceServiceTest {
     register(service, CATEGORY, "pg-b", "8.4");
     slotRepository.save(fakeSlot(CATEGORY, "pg-a"));
     slotRepository.save(fakeSlot(CATEGORY, "pg-a"));
-    groupStore.create(CATEGORY, "pg-a", "alice", "alicepw");
+    groupStore.create(CATEGORY, "pg-a", null, "alice", "alicepw");
 
     for (int i = 0; i < 10; i++) {
       assertThat(
@@ -709,8 +748,7 @@ class InstanceServiceTest {
               assertThat(e.getMessage()).contains("pg-a").contains("cross-site migration");
             });
 
-    instanceStore.updateAgentHealth(
-        CATEGORY, "pg-a", "agent-embedded", true, Instant.now(), "back", 0);
+    instanceStore.findByCategoryAndName(CATEGORY, "pg-a").orElseThrow().setHealthy(true);
     assertThat(
             service
                 .selectAndLock(CATEGORY, null, "bob", null, PlacementIdentity.PLATFORM)
@@ -764,7 +802,7 @@ class InstanceServiceTest {
     assertThat(first.providerFallback()).isTrue();
 
     slotRepository.save(fakeSlot(CATEGORY, "pg-provider-bound"));
-    groupStore.create(CATEGORY, "pg-provider-bound", "alice", "alicepw");
+    groupStore.create(CATEGORY, "pg-provider-bound", tenantId, "alice", "alicepw");
     agentRow(CATEGORY, "pg-provider-cheaper", AgentSlotDriverResolver.EMBEDDED_AGENT_ID);
 
     PlacedInstance second = providerService.selectAndLock(CATEGORY, null, "alice", null, identity);
@@ -1172,18 +1210,22 @@ class InstanceServiceTest {
   @DisplayName(
       "persistAgentInstance new row: all live columns + AGENT origin/agentId + tenant/site + optimistic health persisted")
   void persistAgentInstance_newRow_persistsAllColumns() {
-    service.persistAgentInstance(
-        CATEGORY,
-        "pg-agent-1",
-        "8.4",
-        "jdbc:postgresql://agent:15432/db",
-        "http://agent:18888",
-        5,
-        List.of("8.*", "9.*"),
-        "agent-1",
-        "tenant-a",
-        "site-main");
+    InstanceService.RegisteredInstanceHealth prior =
+        service.persistAgentInstance(
+            CATEGORY,
+            "pg-agent-1",
+            "8.4",
+            "jdbc:postgresql://agent:15432/db",
+            "http://agent:18888",
+            5,
+            List.of("8.*", "9.*"),
+            "agent-1",
+            "tenant-a",
+            "site-main");
 
+    assertThat(prior.wasHealthy()).as("新实例无健康翻转，wasHealthy 恒 true").isTrue();
+    assertThat(prior.previousAgentId()).as("新实例原归属为 null").isNull();
+    verify(instanceStore).findByCategoryAndNameForUpdate(CATEGORY, "pg-agent-1");
     InstanceEntity row = instanceStore.findByCategoryAndName(CATEGORY, "pg-agent-1").orElseThrow();
     assertThat(row.getCategory()).isEqualTo(CATEGORY);
     assertThat(row.getName()).isEqualTo("pg-agent-1");
@@ -1210,16 +1252,10 @@ class InstanceServiceTest {
 
   @Test
   @DisplayName(
-      "persistAgentInstance over an existing row: adminCredentials/attributes cleared, registeredAt refreshed")
+      "persistAgentInstance same-agent over an existing row: adminCredentials/attributes cleared,"
+          + " tenant/site refreshed, registeredAt refreshed；previousAgentId = 同 agent（H1 合成策略下"
+          + " 活行跨 agent 接管一律 409，见 crossAgentClash 用例）")
   void persistAgentInstance_overExistingRow_clearsSecretsRefreshesRegisteredAt() {
-    register(service, CATEGORY, "pg-1", "8.4");
-
-    Instant staleRegisteredAt = Instant.parse("2020-01-01T00:00:00Z");
-    instanceStore
-        .findByCategoryAndName(CATEGORY, "pg-1")
-        .orElseThrow()
-        .setRegisteredAt(staleRegisteredAt);
-
     service.persistAgentInstance(
         CATEGORY,
         "pg-1",
@@ -1229,20 +1265,47 @@ class InstanceServiceTest {
         5,
         null,
         "agent-1",
-        "tenant-a",
-        "site-main");
+        "tenant-default",
+        null);
 
+    Instant staleRegisteredAt = Instant.parse("2020-01-01T00:00:00Z");
+    instanceStore
+        .findByCategoryAndName(CATEGORY, "pg-1")
+        .orElseThrow()
+        .setRegisteredAt(staleRegisteredAt);
+
+    InstanceEntity before = instanceStore.findByCategoryAndName(CATEGORY, "pg-1").orElseThrow();
+    before.setAdminCredentials(
+        new com.wxcount.kailash.sdk.dto.SlotCredentials("legacy-admin", "legacy-secret", null));
+    before.setAttributes(java.util.Map.of("legacy", "value"));
+
+    InstanceService.RegisteredInstanceHealth prior =
+        service.persistAgentInstance(
+            CATEGORY,
+            "pg-1",
+            "8.4",
+            "jdbc:postgresql://agent:15432/db",
+            null,
+            5,
+            null,
+            "agent-1",
+            "tenant-a",
+            "site-main");
+
+    assertThat(prior.wasHealthy()).as("既有行原本 healthy，覆盖不产生健康翻转").isTrue();
+
+    assertThat(prior.previousAgentId()).as("返回锁内读出的原归属 agentId").isEqualTo("agent-1");
     InstanceEntity row = instanceStore.findByCategoryAndName(CATEGORY, "pg-1").orElseThrow();
     assertThat(row.getTenantId())
         .as(
-            "name collision over a default-tenant row -> ownership rewritten to the"
-                + " registering agent's tenant (the later registration wins)")
+            "same-agent re-register -> tenant rewritten to the account mapping's current tenant"
+                + " (repeat register overwrites with the ownership status quo)")
         .isEqualTo("tenant-a");
     assertThat(row.getSite())
         .as("the site is likewise rewritten to the registering agent's declaration")
         .isEqualTo("site-main");
     assertThat(row.getAdminCredentials())
-        .as("in agent form admin credentials are always NULL (a name collision clears them too)")
+        .as("in agent form admin credentials are always NULL (a re-register clears them too)")
         .isNull();
     assertThat(row.getAttributes()).as("in agent form attributes are always NULL").isNull();
     assertThat(row.getRegisteredAt())
@@ -1265,22 +1328,30 @@ class InstanceServiceTest {
         "agent-1",
         null,
         null);
-    instanceStore.updateAgentHealth(
-        CATEGORY, "pg-agent-1", "agent-1", false, Instant.now(), "heartbeat stale", 3);
+    instanceStore.updateAgentHealthGuarded(
+        CATEGORY, "pg-agent-1", "agent-1", Instant.now(), "heartbeat stale", 3, true, 0);
 
-    service.persistAgentInstance(
-        CATEGORY,
-        "pg-agent-1",
-        "9.1",
-        "jdbc:postgresql://agent:15433/db",
-        null,
-        5,
-        null,
-        "agent-1",
-        null,
-        null);
+    InstanceService.RegisteredInstanceHealth prior =
+        service.persistAgentInstance(
+            CATEGORY,
+            "pg-agent-1",
+            "9.1",
+            "jdbc:postgresql://agent:15433/db",
+            null,
+            5,
+            null,
+            "agent-2",
+            null,
+            null);
 
+    assertThat(prior.wasHealthy())
+        .as("行锁内读出原状态 unhealthy——调用方据此记 INSTANCE_HEALTH_CHANGE")
+        .isFalse();
+    assertThat(prior.previousAgentId())
+        .as("跨 agent 接管时返回旧归属 agent-1，供 detail_json 留痕")
+        .isEqualTo("agent-1");
     InstanceEntity row = instanceStore.findByCategoryAndName(CATEGORY, "pg-agent-1").orElseThrow();
+    assertThat(row.getAgentId()).as("归属切换为新注册方").isEqualTo("agent-2");
     assertThat(row.isHealthy())
         .as("re-registration means a placement candidate (optimistic reset)")
         .isTrue();
@@ -1290,13 +1361,98 @@ class InstanceServiceTest {
   }
 
   @Test
+  @DisplayName(
+      "persistAgentInstance cross-agent name clash -> 409 INSTANCE_AGENT_MISMATCH, row ownership"
+          + " unchanged")
+  void persistAgentInstance_crossAgentClash_conflict409() {
+    service.persistAgentInstance(
+        CATEGORY,
+        "pg-own",
+        "8.4",
+        "jdbc:postgresql://agent:15432/db",
+        null,
+        5,
+        null,
+        "public-agent",
+        null,
+        null);
+
+    assertThatThrownBy(
+            () ->
+                service.persistAgentInstance(
+                    CATEGORY,
+                    "pg-own",
+                    "8.4",
+                    "jdbc:postgresql://evil:15432/db",
+                    null,
+                    5,
+                    null,
+                    "evil",
+                    null,
+                    null))
+        .isInstanceOfSatisfying(
+            ConflictException.class,
+            e -> {
+              assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.INSTANCE_AGENT_MISMATCH);
+              assertThat(e.getErrorCode().httpStatus()).isEqualTo(409);
+              assertThat(e.getMessage())
+                  .contains("owned by agent public-agent")
+                  .contains("registration by agent evil rejected");
+            });
+    assertThat(instanceStore.findByCategoryAndName(CATEGORY, "pg-own").orElseThrow().getAgentId())
+        .as("the rejected registration must not take ownership of the row")
+        .isEqualTo("public-agent");
+  }
+
+  @Test
+  @DisplayName("persistAgentInstance same-agent re-register -> normal upsert, no conflict")
+  void persistAgentInstance_sameAgentReRegister_upsertsWithoutConflict() {
+    service.persistAgentInstance(
+        CATEGORY,
+        "pg-own",
+        "8.4",
+        "jdbc:postgresql://agent:15432/db",
+        null,
+        5,
+        null,
+        "agent-1",
+        "tenant-a",
+        null);
+    instanceStore
+        .findByCategoryAndName(CATEGORY, "pg-own")
+        .orElseThrow()
+        .setHealthy(false);
+
+    service.persistAgentInstance(
+        CATEGORY,
+        "pg-own",
+        "9.1",
+        "jdbc:postgresql://agent:15433/db",
+        null,
+        7,
+        null,
+        "agent-1",
+        "tenant-b",
+        "site-x");
+
+    InstanceEntity row = instanceStore.findByCategoryAndName(CATEGORY, "pg-own").orElseThrow();
+    assertThat(row.getAgentId()).isEqualTo("agent-1");
+    assertThat(row.getVersion()).as("same-agent upsert overwrites live values").isEqualTo("9.1");
+    assertThat(row.getEndpoint()).isEqualTo("jdbc:postgresql://agent:15433/db");
+    assertThat(row.getCapacity()).isEqualTo(7);
+    assertThat(row.getTenantId()).isEqualTo("tenant-b");
+    assertThat(row.getSite()).isEqualTo("site-x");
+    assertThat(row.isHealthy()).as("re-register optimistically resets healthy").isTrue();
+  }
+
+  @Test
   @DisplayName("listAgentInstances: repository rows passed through")
   void listAgentInstances_passesThroughRepositoryRows() {
     InstanceEntity row = new InstanceEntity();
     row.setCategory(CATEGORY);
     row.setName("pg-agent-1");
     row.setAgentId("agent-1");
-    when(instanceStore.findByAgentId("agent-1")).thenReturn(List.of(row));
+    when(instanceStore.findByAgentIdOrderByNameAscCategoryAsc("agent-1")).thenReturn(List.of(row));
 
     assertThat(service.listAgentInstances("agent-1")).containsExactly(row);
   }
@@ -1309,13 +1465,27 @@ class InstanceServiceTest {
     assertThatCode(() -> service.retireUnreportedInstance(CATEGORY, "ghost", "agent-1"))
         .doesNotThrowAnyException();
 
-    directRow(CATEGORY, "pg-idle");
+    InstanceEntity idle = new InstanceEntity();
+    idle.setCategory(CATEGORY);
+    idle.setName("pg-idle");
+    idle.setAgentId("agent-1");
+    idle.setEndpoint("jdbc:postgresql://localhost:15432/kailash");
+    idle.setRegisteredAt(Instant.now());
+    idle.setCapacity(10);
+    instanceStore.save(idle);
     service.retireUnreportedInstance(CATEGORY, "pg-idle", "agent-1");
     assertThat(instanceStore.findByCategoryAndName(CATEGORY, "pg-idle"))
         .as("an unreported instance with zero active slots gets its row deleted")
         .isEmpty();
 
-    directRow(CATEGORY, "pg-busy");
+    InstanceEntity busy = new InstanceEntity();
+    busy.setCategory(CATEGORY);
+    busy.setName("pg-busy");
+    busy.setAgentId("agent-1");
+    busy.setEndpoint("jdbc:postgresql://localhost:15432/kailash");
+    busy.setRegisteredAt(Instant.now());
+    busy.setCapacity(10);
+    instanceStore.save(busy);
     slotRepository.save(fakeSlot(CATEGORY, "pg-busy"));
     assertThatThrownBy(() -> service.retireUnreportedInstance(CATEGORY, "pg-busy", "agent-1"))
         .isInstanceOf(ConflictException.class)
@@ -1325,38 +1495,66 @@ class InstanceServiceTest {
         .as("an unreported instance with active slots keeps its row (register rejected as a whole)")
         .isPresent();
     verify(instanceStore, never())
-        .updateAgentHealth(
-            eq(CATEGORY),
-            eq("pg-busy"),
-            anyString(),
-            anyBoolean(),
-            any(Instant.class),
-            anyString(),
-            anyInt());
+        .markAgentDown(eq(CATEGORY), eq("pg-busy"), anyString(), any(Instant.class), anyString());
   }
 
   @Test
-  @DisplayName("updateAgentInstanceHealth (7-arg): repository affected-rows passed through")
-  void updateAgentInstanceHealth_sevenArg_passesThrough() {
-    when(instanceStore.updateAgentHealth(
-            eq(CATEGORY), eq("pg-1"), eq("agent-1"), eq(true), any(Instant.class), any(), eq(0)))
+  @DisplayName("retireUnreportedInstance: row taken over by another agent is left intact")
+  void retireUnreportedInstance_skipsRowTakenOverByAnotherAgent() {
+    InstanceEntity takenOver = new InstanceEntity();
+    takenOver.setCategory(CATEGORY);
+    takenOver.setName("pg-taken");
+    takenOver.setAgentId("agent-2");
+    takenOver.setEndpoint("jdbc:postgresql://agent2:15432/kailash");
+    takenOver.setRegisteredAt(Instant.now());
+    takenOver.setCapacity(10);
+    instanceStore.save(takenOver);
+
+    service.retireUnreportedInstance(CATEGORY, "pg-taken", "agent-1");
+
+    assertThat(instanceStore.findByCategoryAndName(CATEGORY, "pg-taken"))
+        .as("a row re-owned by another agent is not retired by the old agent")
+        .isPresent()
+        .hasValueSatisfying(row -> assertThat(row.getAgentId()).isEqualTo("agent-2"));
+  }
+
+  @Test
+  @DisplayName("markAgentInstanceDown (5-arg): repository affected-rows passed through")
+  void markAgentInstanceDown_fiveArg_passesThrough() {
+    Instant now = Instant.now();
+    when(instanceStore.markAgentDown(
+            eq(CATEGORY), eq("pg-1"), eq("agent-1"), eq(now), eq("agent down since ... (1006)")))
         .thenReturn(1);
 
     assertThat(
-            service.updateAgentInstanceHealth(
-                CATEGORY, "pg-1", "agent-1", true, Instant.now(), "agent down", 0))
+            service.markAgentInstanceDown(
+                CATEGORY, "pg-1", "agent-1", now, "agent down since ... (1006)"))
         .isOne();
   }
 
   @Test
   @DisplayName(
-      "updateAgentInstanceHealthGuarded (9-arg): write values and guard pair passed through")
-  void updateAgentInstanceHealthGuarded_nineArg_passesThrough() {
+      "markAgentInstanceDownStaleDetail (5-arg): episode instant and detail passed through")
+  void markAgentInstanceDownStaleDetail_passesThroughWithEpisodeInstant() {
+    Instant now = Instant.now();
+    when(instanceStore.markAgentDownStaleDetail(
+            eq(CATEGORY), eq("pg-1"), eq("agent-1"), eq(now), eq("agent down since ... (1006)")))
+        .thenReturn(1);
+
+    assertThat(
+            service.markAgentInstanceDownStaleDetail(
+                CATEGORY, "pg-1", "agent-1", now, "agent down since ... (1006)"))
+        .isOne();
+  }
+
+  @Test
+  @DisplayName(
+      "updateAgentInstanceHealthGuarded (8-arg): write values and guard pair passed through")
+  void updateAgentInstanceHealthGuarded_eightArg_passesThrough() {
     when(instanceStore.updateAgentHealthGuarded(
             eq(CATEGORY),
             eq("pg-1"),
             eq("agent-1"),
-            eq(true),
             any(Instant.class),
             any(),
             eq(2),
@@ -1366,7 +1564,28 @@ class InstanceServiceTest {
 
     assertThat(
             service.updateAgentInstanceHealthGuarded(
-                CATEGORY, "pg-1", "agent-1", true, Instant.now(), "agent report", 2, true, 1))
+                CATEGORY, "pg-1", "agent-1", Instant.now(), "agent report", 2, true, 1))
+        .isOne();
+  }
+
+  @Test
+  @DisplayName(
+      "updateAgentInstanceHealthRecovered (8-arg): write values and guard pair passed through")
+  void updateAgentInstanceHealthRecovered_eightArg_passesThrough() {
+    when(instanceStore.updateAgentHealthRecovered(
+            eq(CATEGORY),
+            eq("pg-1"),
+            eq("agent-1"),
+            any(Instant.class),
+            any(),
+            eq(0),
+            eq(false),
+            eq(7)))
+        .thenReturn(1);
+
+    assertThat(
+            service.updateAgentInstanceHealthRecovered(
+                CATEGORY, "pg-1", "agent-1", Instant.now(), "agent report", 0, false, 7))
         .isOne();
   }
 
@@ -1895,7 +2114,7 @@ class InstanceServiceTest {
       "selectAndLock: group bound to a vanished instance -> pin survives narrowing, placement"
           + " rejects GROUP_BOUND_UNAVAILABLE")
   void selectAndLockGroupBoundToVanishedInstance() {
-    groupStore.create(CATEGORY, "pg-gone", "alice", "alicepw");
+    groupStore.create(CATEGORY, "pg-gone", "tenant-1", "alice", "alicepw");
 
     assertThatThrownBy(
             () ->

@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.cdprelay.core;
 
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.sdk.relay.CdpRelayHooks;
 import java.net.InetSocketAddress;
 import java.time.Instant;
@@ -21,6 +22,7 @@ import org.springframework.web.socket.WebSocketSession;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -33,14 +35,14 @@ class RelayManagerTest {
       "① multi-connection registration index: two connections on same slot, one on another"
           + " — connectionCount counts per slot, unknown slot is 0")
   void multiConnectionRegistration_indexedBySlot() {
-    RelayManager manager = new RelayManager();
+    RelayManager manager = new RelayManager(1000);
     StubConnection a1 = new StubConnection("slot-a");
     StubConnection a2 = new StubConnection("slot-a");
     StubConnection b1 = new StubConnection("slot-b");
 
-    manager.register(session(), a1, HOOKS, "alice", Instant.now().plusSeconds(600));
-    manager.register(session(), a2, HOOKS, "bob", Instant.now().plusSeconds(600));
-    manager.register(session(), b1, HOOKS, "carol", Instant.now().plusSeconds(600));
+    register(manager, session(), a1, "alice");
+    register(manager, session(), a2, "bob");
+    register(manager, session(), b1, "carol");
 
     assertThat(manager.connectionCount("slot-a")).isEqualTo(2);
     assertThat(manager.connectionCount("slot-b")).isEqualTo(1);
@@ -52,13 +54,13 @@ class RelayManagerTest {
       "② closeSlot closes all: every connection of the slot gets closeBoth(1000, reason),"
           + " other slots unaffected, index untouched (removal belongs to unregister)")
   void closeSlot_closesAllConnectionsOfSlotOnly() {
-    RelayManager manager = new RelayManager();
+    RelayManager manager = new RelayManager(1000);
     StubConnection a1 = new StubConnection("slot-a");
     StubConnection a2 = new StubConnection("slot-a");
     StubConnection b1 = new StubConnection("slot-b");
-    manager.register(session(), a1, HOOKS, "alice", Instant.now().plusSeconds(600));
-    manager.register(session(), a2, HOOKS, "alice", Instant.now().plusSeconds(600));
-    manager.register(session(), b1, HOOKS, "bob", Instant.now().plusSeconds(600));
+    register(manager, session(), a1, "alice");
+    register(manager, session(), a2, "alice");
+    register(manager, session(), b1, "bob");
 
     manager.closeSlot("slot-a", "slot returned");
 
@@ -84,14 +86,14 @@ class RelayManagerTest {
       "③ unregistered slotId: closeSlot/unregister are no-op without throwing; repeated"
           + " unregister is also no-op")
   void unknownSlot_operationsAreNoOp() {
-    RelayManager manager = new RelayManager();
+    RelayManager manager = new RelayManager(1000);
 
     assertThatCode(() -> manager.closeSlot("slot-none", "ttl sweep")).doesNotThrowAnyException();
 
     StubConnection connection = new StubConnection("slot-none");
     assertThatCode(() -> manager.unregister(session(), connection)).doesNotThrowAnyException();
 
-    manager.register(session(), connection, HOOKS, "alice", Instant.now().plusSeconds(600));
+    register(manager, session(), connection, "alice");
     manager.unregister(session(), connection);
     assertThatCode(() -> manager.unregister(session(), connection))
         .doesNotThrowAnyException();
@@ -103,7 +105,7 @@ class RelayManagerTest {
       "④ concurrent register/closeSlot/unregister: 10 threads truly interleaved, no"
           + " deadlock, no lost registration (exact-count invariant), no leftovers")
   void concurrentRegisterCloseUnregister_noDeadlockNoLoss() throws Exception {
-    RelayManager manager = new RelayManager();
+    RelayManager manager = new RelayManager(1000);
     int threads = 10;
     int iterations = 50;
     String[] slotIds = {"slot-0", "slot-1", "slot-2", "slot-3"};
@@ -130,12 +132,7 @@ class RelayManagerTest {
                     String slotId = slotIds[(threadIdx * 7 + i) % slotIds.length];
                     StubConnection connection = new StubConnection(slotId);
                     registered.add(connection);
-                    manager.register(
-                        session(),
-                        connection,
-                        HOOKS,
-                        "user-" + threadIdx,
-                        Instant.now().plusSeconds(600));
+                    register(manager, session(), connection, "user-" + threadIdx);
                     if (i % 3 == 0) {
                       manager.closeSlot(slotId, "race close");
                     }
@@ -178,12 +175,12 @@ class RelayManagerTest {
           + " closeBoth(1000, \"ttl expired\"), unexpired slots unaffected, returns closed slot"
           + " count")
   void closeExpiredClosesOnlyExpiredSlots() {
-    RelayManager manager = new RelayManager();
+    RelayManager manager = new RelayManager(1000);
     StubConnection expired = new StubConnection("slot-expired");
     StubConnection alive = new StubConnection("slot-alive");
 
-    manager.register(session(), expired, HOOKS, "alice", Instant.now().minusSeconds(1));
-    manager.register(session(), alive, HOOKS, "bob", Instant.now().plusSeconds(600));
+    register(manager, session(), expired, "alice", Instant.now().minusSeconds(1));
+    register(manager, session(), alive, "bob", Instant.now().plusSeconds(600));
 
     int closed = manager.closeExpired(Instant.now());
 
@@ -200,17 +197,140 @@ class RelayManagerTest {
       "⑥ activeSlotIds reflects the registry: snapshot of slots with live bridges, slot"
           + " gone after unregister")
   void activeSlotIdsReflectsRegistry() {
-    RelayManager manager = new RelayManager();
+    RelayManager manager = new RelayManager(1000);
     StubConnection a = new StubConnection("slot-a");
     StubConnection b = new StubConnection("slot-b");
-    manager.register(session(), a, HOOKS, "alice", Instant.now().plusSeconds(600));
-    manager.register(session(), b, HOOKS, "bob", Instant.now().plusSeconds(600));
+    register(manager, session(), a, "alice");
+    register(manager, session(), b, "bob");
 
     assertThat(manager.activeSlotIds()).containsExactlyInAnyOrder("slot-a", "slot-b");
 
     manager.unregister(session(), a);
 
     assertThat(manager.activeSlotIds()).containsExactly("slot-b");
+  }
+
+  @Test
+  @DisplayName(
+      "⑦ concurrent reservations: exactly the limit is admitted and releases are idempotent")
+  void concurrentReservations_neverExceedLimitAndReleaseCleanly() throws Exception {
+    RelayManager manager = new RelayManager(2);
+    int threads = 10;
+    CyclicBarrier start = new CyclicBarrier(threads);
+    ExecutorService pool = Executors.newFixedThreadPool(threads);
+    List<Future<RelayManager.ConnectionReservation>> futures = new ArrayList<>();
+    List<RelayManager.ConnectionReservation> admitted = new ArrayList<>();
+    try {
+      for (int i = 0; i < threads; i++) {
+        futures.add(
+            pool.submit(
+                () -> {
+                  start.await(10, TimeUnit.SECONDS);
+                  return manager.tryReserve("slot-a", "alice").orElse(null);
+                }));
+      }
+      for (Future<RelayManager.ConnectionReservation> future : futures) {
+        RelayManager.ConnectionReservation reservation = future.get(10, TimeUnit.SECONDS);
+        if (reservation != null) {
+          admitted.add(reservation);
+        }
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+    assertThat(admitted).hasSize(2);
+    assertThat(manager.connectionCount("slot-a")).isEqualTo(2);
+
+    manager.release("slot-a", admitted.get(0));
+    manager.release("slot-a", admitted.get(0));
+    assertThat(manager.connectionCount("slot-a")).isEqualTo(1);
+    RelayManager.ConnectionReservation replacement =
+        manager.tryReserve("slot-a", "alice").orElseThrow();
+    assertThat(manager.tryReserve("slot-a", "alice")).isEmpty();
+    manager.release("slot-a", admitted.get(1));
+    manager.release("slot-a", replacement);
+    manager.release("slot-a", replacement);
+    assertThat(manager.connectionCount("slot-a")).isZero();
+    assertThat(manager.activeSlotIds()).doesNotContain("slot-a");
+  }
+
+  @Test
+  @DisplayName("⑧ constructor rejects a limit below 1 with InternalErrorException")
+  void constructorRejectsNonPositiveLimit() {
+    assertThatThrownBy(() -> new RelayManager(0))
+        .isInstanceOf(InternalErrorException.class)
+        .hasMessageContaining("must be at least 1");
+    assertThatThrownBy(() -> new RelayManager(-1))
+        .isInstanceOf(InternalErrorException.class)
+        .hasMessageContaining("must be at least 1");
+  }
+
+  @Test
+  @DisplayName(
+      "⑨ register without an active reservation (already released) fails fast and leaves"
+          + " no state behind")
+  void registerWithoutActiveReservation_throwsAndLeavesNoState() {
+    RelayManager manager = new RelayManager(2);
+    RelayManager.ConnectionReservation reservation =
+        manager.tryReserve("slot-a", "alice").orElseThrow();
+    manager.release("slot-a", reservation);
+    StubConnection connection = new StubConnection("slot-a");
+
+    assertThatThrownBy(
+            () ->
+                manager.register(
+                    session(),
+                    connection,
+                    HOOKS,
+                    "alice",
+                    Instant.now().plusSeconds(600),
+                    reservation))
+        .isInstanceOf(InternalErrorException.class)
+        .hasMessageContaining("no active reservation");
+    assertThat(manager.connectionCount("slot-a")).isZero();
+    assertThat(manager.activeSlotIds()).doesNotContain("slot-a");
+  }
+
+  @Test
+  @DisplayName(
+      "⑩ activeSlotIds only reports slots with established bridges: a reservations-only slot"
+          + " is excluded until register promotes it")
+  void activeSlotIds_excludesReservationOnlySlots() {
+    RelayManager manager = new RelayManager(2);
+    RelayManager.ConnectionReservation reservation =
+        manager.tryReserve("slot-a", "alice").orElseThrow();
+
+    assertThat(manager.activeSlotIds())
+        .as("a slot holding only a handshake reservation has no live bridge yet")
+        .doesNotContain("slot-a");
+
+    manager.register(
+        session(),
+        new StubConnection("slot-a"),
+        HOOKS,
+        "alice",
+        Instant.now().plusSeconds(600),
+        reservation);
+
+    assertThat(manager.activeSlotIds()).containsExactly("slot-a");
+  }
+
+  private static void register(
+      RelayManager manager, WebSocketSession session, StubConnection connection, String user) {
+    RelayManager.ConnectionReservation reservation =
+        manager.tryReserve(connection.slotId(), user).orElseThrow();
+    manager.register(session, connection, HOOKS, user, Instant.now().plusSeconds(600), reservation);
+  }
+
+  private static void register(
+      RelayManager manager,
+      WebSocketSession session,
+      StubConnection connection,
+      String user,
+      Instant expiresAt) {
+    RelayManager.ConnectionReservation reservation =
+        manager.tryReserve(connection.slotId(), user).orElseThrow();
+    manager.register(session, connection, HOOKS, user, expiresAt, reservation);
   }
 
   private static WebSocketSession session() {

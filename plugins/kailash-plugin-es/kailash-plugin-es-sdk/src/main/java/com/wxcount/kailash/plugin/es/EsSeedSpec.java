@@ -43,6 +43,11 @@ public class EsSeedSpec extends SeedSpec {
   }
 
   @Override
+  public int seedEntryCount() {
+    return seedDocs().size();
+  }
+
+  @Override
   public boolean isEmpty() {
     return seedDocs() == null || seedDocs().isEmpty();
   }

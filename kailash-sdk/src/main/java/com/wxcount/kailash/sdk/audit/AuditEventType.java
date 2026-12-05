@@ -10,7 +10,8 @@ package com.wxcount.kailash.sdk.audit;
  * the count assertion in the same change). Source designs: the audit design
  * kailash/docs/superpowers/specs/2026-09-02-kailash-acquire-release-audit-design.md §3.4/§4.1 +
  * auth additions + user/instance management additions + agent compensation failure additions +
- * multitenant placement additions (2026-10-17 multitenant placement design §8).
+ * multitenant placement additions (2026-10-17 multitenant placement design §8) + instance health
+ * flip additions (2026-11-28).
  *
  * <p>"Marking FAILED" has no dedicated event type: it is covered by the FAILURE outcome of
  * ACQUIRE/PROVISION plus the {@code resultingStatus} field of detail_json, avoiding writing the
@@ -80,24 +81,55 @@ public enum AuditEventType {
   /** Instance deregistration (detail_json: category + name). */
   INSTANCE_DEREGISTER,
   /**
-   * Instance health flip (detail_json: category + name + new health value + old health value +
-   * probe details).
+   * Instance health flip (detail_json: name + agentId + healthy + wasHealthy + probeFailures + leg
+   * context — heartbeat legs add threshold + detail, the DOWN leg adds reason + lastHeartbeatAt +
+   * detail, the register leg adds previousAgentId + detail; operator: heartbeat/register legs = the
+   * reporting/registering agent, DOWN leg = system; resourceName = instance name — the audit query
+   * endpoint has no resourceName filter, so query by category + eventType and locate the instance
+   * in the returned rows). Four write points in {@code AgentRegistryFacade}: heartbeat uses a
+   * direction-split guarded UPDATE ({@code updateAgentHealthGuarded} for flip/stay-unhealthy —
+   * {@code WHERE healthy=:wasHealthy AND probeFailures=:wasFailures}, episode column untouched —
+   * and {@code updateAgentHealthRecovered} for recover/stay-healthy, which additionally clears the
+   * DOWN-episode column {@code down_since}), DOWN uses {@code markAgentDown} ({@code WHERE
+   * healthy=true}, {@code SET down_since=:at}) evaluated inside the per-instance {@code
+   * PESSIMISTIC_WRITE} row-lock critical section, and register evaluates the prior state inside the
+   * same row-lock critical section ({@code findByCategoryAndNameForUpdate} with post-lock refresh,
+   * unified {@code (name, category)} ascending lock order) — all three serialize on the instance
+   * row lock so every committed real flip (including cross-agent name-collision takeovers) is
+   * recorded exactly once on the normal transaction + audit-write path even when the legs race: the
+   * heartbeat N-strikes flip to unhealthy, the immediate heartbeat recovery flip, the WS-disconnect
+   * DOWN flip, and the register upsert's unhealthy→healthy reset (instance-level complement to the
+   * agent-level AGENT_DOWN/AGENT_UP episodes — different anchor granularity, not a duplicate
+   * record).
    */
   INSTANCE_HEALTH_CHANGE,
   /**
    * Agent WS disconnect flips DOWN (detail_json: agentId + reason + lastHeartbeatAt + list of
-   * instance names flipped unhealthy; operator=system, resourceName=agentId for querying by
-   * episode). Trigger: the agent's WebSocket connection is truly removed (reverse JSON-RPC rework
-   * design §5.3 — disconnect = DOWN, replacing the former heartbeat-timeout sweep), and the control
-   * plane moves the agent's instances out of placement candidates with a stale marker.
+   * instance names brought into DOWN state by this disconnect; operator=system,
+   * resourceName=agentId for querying by episode). Trigger: the agent's WebSocket connection is
+   * truly removed (reverse JSON-RPC rework design §5.3 — disconnect = DOWN, replacing the former
+   * heartbeat-timeout sweep). Episode marking (V026) is judged inside the per-instance {@code
+   * PESSIMISTIC_WRITE} row-lock critical section on the dedicated {@code down_since} column: each
+   * instance is locked in {@code (name, category)} ascending order, instances still healthy are
+   * flipped unhealthy with {@code down_since=:at} (a real flip, audited as {@code
+   * INSTANCE_HEALTH_CHANGE}), instances already unhealthy with no open episode get the episode
+   * opened plus a human-readable stale detail (no duplicate {@code INSTANCE_HEALTH_CHANGE}), and
+   * instances already inside this episode are skipped idempotently — so {@code AGENT_DOWN} and the
+   * subsequent reconnect {@code AGENT_UP} are preserved exactly once even when in-flight heartbeats
+   * overwrite the stale detail (the column, not the detail text, is the only decision basis).
    */
   AGENT_DOWN,
   /**
    * Agent recovery flips back UP (detail_json: agentId + list of instance names flipped back;
    * operator=the registering agent, resourceName=agentId). Trigger: a register (REST, or the {@code
-   * agent.register} notify sent on every WS reconnect) re-declares instances previously marked down
-   * — the register upsert restores them to placement candidates (per-instance measured health
-   * follows in the next heartbeat report).
+   * agent.register} notify sent on every WS reconnect) re-declares instances currently inside a WS
+   * disconnect DOWN episode — the register upsert reads {@code down_since} inside the instance
+   * row-lock critical section, clears the episode column and restores the instances to placement
+   * candidates (per-instance measured health follows in the next heartbeat report); exactly one
+   * {@code AGENT_UP} per episode even with concurrent double registers (the second register reads
+   * the already-cleared column under the lock). A heartbeat recovery also closes the episode
+   * (clears {@code down_since}) without emitting {@code AGENT_UP} — recovery auditing stays on
+   * register only.
    */
   AGENT_UP,
   /**

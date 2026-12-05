@@ -22,22 +22,7 @@ cd kailash/e2e/stack
 cp .env.example .env
 ```
 
-`.env` 里是镜像 tag、端口和非密默认值——端口撞车时改它。栈还需要一个 `.env.secrets` 放必填口令（缺键 compose 直接 fail-fast；完整键清单见 `.env.example`）。起栈前先建好：
-
-```bash
-cat > .env.secrets <<'EOF'
-KAILASH_ROOT_PASSWORD=<自定，12 位以上>
-KAILASH_CLIENT_PASSWORD=<自定>
-MINIO_ROOT_PASSWORD=<自定>
-MYSQL_ROOT_PASSWORD=<自定>
-RABBITMQ_DEFAULT_PASSWORD=<自定>
-REDIS_ADMIN_PASSWORD=<自定>
-HATCHET_ADMIN_PASSWORD=<自定>
-HATCHET_META_PG_PASSWORD=<自定>
-KAILASH_CDP_RELAY_AGENT_PASSWORD=<自定>
-KAILASH_PUBLIC_AGENT_PASSWORD=<自定>
-EOF
-```
+`.env` 里是镜像 tag、端口和非密默认值——端口撞车时改它。进 git 的 `.env.local` 放的是隔离测试栈专用的团队共享弱口令，绝不能用于共享或真实部署；真实部署自行独立管理凭证，不通过 `e2e/stack/` 目录管理。
 
 `KAILASH_PUBLIC_AGENT_USERNAME`（缺省 `kailash-public-agent`）标识栈内 agent 的账号——`kailash-init-accounts` 一次性容器建号、agent 拿它 login。
 
@@ -58,7 +43,7 @@ export INFRA_HOST_ADDR=<两边都可达的地址，如本机 LAN IP>
 mkdir -p runtime
 sed "s/\${INFRA_HOST_ADDR}/$INFRA_HOST_ADDR/g" agent/agent.yml \
   > runtime/agent-runtime.yml
-docker compose --env-file .env --env-file .env.secrets --profile mysql up -d
+docker compose --env-file .env --env-file .env.local --profile mysql up -d
 docker wait kailash-init
 ```
 
@@ -68,7 +53,7 @@ docker wait kailash-init
 
 ## 4. 拿到第一个 slot（Redis）
 
-所有 `/api/*` 调用都要认证——匿名请求一律 401。`.env.secrets` 里设的 `root` 密码畅通无阻：
+所有 `/api/*` 调用都要认证——匿名请求一律 401。`.env.local` 里设的 `root` 密码畅通无阻：
 
 ```bash
 curl -sS -u root:<password> -X POST http://<your-host>:18080/api/slots \

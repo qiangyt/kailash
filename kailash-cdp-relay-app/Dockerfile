@@ -5,6 +5,8 @@
 
 FROM bellsoft/liberica-openjdk-debian:25
 
+ENV JAVA_TOOL_OPTIONS=-XX:-UseBASE64Intrinsics
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/* \

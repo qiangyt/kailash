@@ -82,17 +82,17 @@ server 的回环控制口拨出，SOCKS 口由 client 反向注册在栈网络�
 
 ## env 键分层 { #env-key-layering }
 
-两个文件驱动每一条 compose 命令（`--env-file .env --env-file .env.secrets`）。两个文件都不随仓
-提供：第一个从 `.env.example` 拷，第二个你自建。
+两个文件驱动每一条 compose 命令（`--env-file .env --env-file .env.local`）。`.env` 从 `.env.example` 拷出来；`.env.local` 是进 git 的团队共享弱口令文件，仅限隔离测试栈。真实部署独立管理强凭证，不通过 `e2e/stack/` 目录管理机密。
 
 - **`.env`**——你从 `.env.example` 拷出来：全部镜像 tag、上面的端口表、以及非敏感值
   （数据库用户名、hatchet 管理员邮箱）。改端口、改镜像都动这里。
-- **`.env.secrets`**——你自建；compose 必填的机密键。缺键时 compose 在 `up` 时以
+- **`.env.local`**——进 git 的隔离测试栈共享弱口令。缺键时 compose 在 `up` 时以
   `missing <KEY>` 直接报错：
 
 | 键 | 含义 |
 | --- | --- |
 | `KAILASH_ROOT_PASSWORD` | ROOT 账号 seed 密码（缺了、或短于 12 字符，kailash 都拒绝启动——root 是单账号最高权，下限严于普通用户建号的 8） |
+| `KAILASH_META_ENCRYPTION_KEY` | meta 数据库加密必填密钥，Base64 编码后必须恰好 32 字节；无默认值，app 与 Flyway 必须同值。仓内 e2e 固定值仅限测试 |
 | `KAILASH_CDP_RELAY_AGENT_PASSWORD` | relay 的 AGENT 账号密码。local 模式由 `kailash-init-accounts` 自动建号，relay 用同一账号密码 login 并缓存 token，401 后自动重 login，不需要手工准备 token；本阶段 external 模式还要把 `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` 配成 IAM 签发的 ROOT 服务 token |
 | `KAILASH_PUBLIC_AGENT_USERNAME` / `KAILASH_PUBLIC_AGENT_PASSWORD` | 栈内 agent 的 AGENT 账号——`kailash-init-accounts` 幂等建号，agent 用同一凭证 login（`agentId` = username） |
 | `KAILASH_CLIENT_PASSWORD` | `kailash-init-accounts` 建的消费方用户的口令（`KAILASH_CLIENT_USER` 可覆盖缺省用户名）——slot 流量用它，`root` 留给管理面 |
@@ -106,13 +106,37 @@ server 的回环控制口拨出，SOCKS 口由 client 反向注册在栈网络�
 `kailash-agent` 服务段的 `HATCHET_META_PG_JDBC_URL`——该变量必须 export（或透传），
 `up` 才能成功。
 
+## meta 加密密钥与 V027
+
+真实部署必须自己生成并注入密钥；`e2e/stack/.env` 里进 git 的值是公开测试值，禁用于生产：
+
+```bash
+openssl rand -base64 32
+```
+
+解码后必须恰好 32 字节。把密钥存进部署秘密管理渠道，并将同一个
+`KAILASH_META_ENCRYPTION_KEY` 注入 kailash app 容器。kailash 使用 AES-256-GCM
+加密 slot 凭证、slot spec、operation payload/result 与凭证组密码；用户名不加密。
+没有默认值，也没有读取明文的回退：缺键、密钥非法、密文损坏或版本未知都会拒绝启动或让操作失败。
+
+已有部署按以下顺序升级：
+
+1. 停止所有写入方，备份 meta 数据库（以及 agent 快照 payload）。
+2. 启动新镜像前，先把密钥注入新 app 容器的环境变量。
+3. 启动新镜像；Flyway 在 app 对外服务前执行 **V027**。V027 每 500 行一批加密旧明文；
+   缺密钥、密文认证失败或仍有明文残留都会让迁移失败。
+4. 确认 app 健康，并实际走一遍 acquire、使用、release 后再恢复写入。
+
+不要只改环境变量做“轮换”：已有 `v1` 数据用旧密钥加密，换键后无法解密。轮换必须停写，
+用旧密钥解密、新密钥重新加密，并先验证备份与恢复流程。
+
 ## 镜像升级（纯手工——compose 不替你自动 pull） { #image-upgrades-manual-compose-never-auto-pulls-for-you }
 
 镜像 tag 在 `.env` 里。升级是刻意四步：
 
 1. **改 `.env`**——在对应 `*_IMAGE` 键上写新 tag（要可复现的拉取就顺手钉 digest）。
 2. **拉**——`docker pull <新镜像>`。
-3. **重建**——`docker compose --env-file .env --env-file .env.secrets up -d`。
+3. **重建**——`docker compose --env-file .env --env-file .env.local up -d`。
 4. **验**——`curl -fsS http://<your-host>:18080/actuator/health`，然后真走一遍 slot 的
    acquire、使用、release。
 

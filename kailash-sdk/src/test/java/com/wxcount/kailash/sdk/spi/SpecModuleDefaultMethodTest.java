@@ -85,6 +85,12 @@ class SpecModuleDefaultMethodTest {
   }
 
   @Test
+  void requiresBareHttpEndpoint_defaultIsFalse() {
+
+    assertThat(module.requiresBareHttpEndpoint()).isFalse();
+  }
+
+  @Test
   void gaugeFields_defaultIsEmptyList() {
 
     assertThat(module.gaugeFields()).isEmpty();
@@ -105,6 +111,11 @@ class SpecModuleDefaultMethodTest {
                   @Override
                   public boolean isEmpty() {
                     return false;
+                  }
+
+                  @Override
+                  public int seedEntryCount() {
+                    return 0;
                   }
                 }))
         .isNull();

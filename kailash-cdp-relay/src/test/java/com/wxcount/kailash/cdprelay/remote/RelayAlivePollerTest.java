@@ -36,7 +36,7 @@ class RelayAlivePollerTest {
   @DisplayName(
       "alive returns only slot-a: slot-b closed with slot released, slot-a stays connected")
   void pollOnceClosesVanishedSlots() {
-    RelayManager manager = new RelayManager();
+    RelayManager manager = new RelayManager(4);
     RelayConnection slotA = connection("slot-a");
     RelayConnection slotB = connection("slot-b");
     register(manager, slotA);
@@ -58,7 +58,7 @@ class RelayAlivePollerTest {
   @DisplayName(
       "control plane 503: round skipped without propagating, both existing bridges stay connected")
   void pollOnceSkipsOnControlPlaneFailure() {
-    RelayManager manager = new RelayManager();
+    RelayManager manager = new RelayManager(4);
     RelayConnection slotA = connection("slot-a");
     RelayConnection slotB = connection("slot-b");
     register(manager, slotA);
@@ -82,7 +82,7 @@ class RelayAlivePollerTest {
   @DisplayName("no local bridges at all: control plane alive not called")
   void pollOnceNoopWhenEmpty() {
     FakeDataplaneClient client = new FakeDataplaneClient(Set.of(), null);
-    RelayAlivePoller poller = new RelayAlivePoller(new RelayManager(), client);
+    RelayAlivePoller poller = new RelayAlivePoller(new RelayManager(4), client);
 
     poller.pollOnce();
 
@@ -96,7 +96,10 @@ class RelayAlivePollerTest {
   }
 
   private static void register(RelayManager manager, RelayConnection connection) {
-    manager.register(session(), connection, HOOKS, "relay-user", Instant.now().plusSeconds(600));
+    RelayManager.ConnectionReservation reservation =
+        manager.tryReserve(connection.slotId(), "relay-user").orElseThrow();
+    manager.register(
+        session(), connection, HOOKS, "relay-user", Instant.now().plusSeconds(600), reservation);
   }
 
   private static WebSocketSession session() {

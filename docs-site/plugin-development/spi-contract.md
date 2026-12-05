@@ -155,6 +155,21 @@ Contract notes:
   empty map.
 - `seedSpecType()` defaults to `null` — categories without seeds (hatchet,
   chrome) keep the default.
+- `payloadType()` defaults to `null` — the phase-two payload subclass to
+  register on both JSON mappers; categories without a payload carrier keep the
+  default.
+- `resourceSlotCount()` defaults to `0` — the category's slotted-resource
+  domain size. `0` means names are derived randomly; a positive value declares
+  positions `[0, n)` and lets the engine pick the smallest free position.
+- `requiresBareHttpEndpoint()` defaults to `false`. Override it to `true`
+  when this category accepts only a bare `http(s)://host:port` endpoint
+  (lowercase scheme, explicit port in 1-65535, no user info, and no
+  path/query/fragment beyond a single trailing slash). The
+  engine validates the shape during `agent.register`. This is a WebSocket
+  notify, not an HTTP request: the whole declaration is rejected with a
+  400-class `BadRequestException`, and the agent sees the WebSocket disconnect
+  with the close reason truncated to 120 bytes.
+  MinIO overrides it to `true`; PostgreSQL JDBC URLs do not need this rule.
 - `toSeedPayload(SlotSpec, SeedSpec)` is a second translation entry for the
   standalone provision endpoint: data comes from the request body seed, the
   structural base from the slot's persisted spec. Default `null`; only
@@ -180,13 +195,15 @@ public class YourSlotDriver implements SlotDriver {
     return InstanceTcpProbe.probe(h.endpoint(), 2000);   // plain TCP probe
   }
 
-  // --- capability declarations (the only two interface defaults) -----------
-  // supportsAgent: not overridden = "yes, BYOC instances welcome"; a category
-  //   whose delivery needs stack-local machinery returns false and the agent
-  //   registration endpoint answers 400 for it (redis-pinned / redis-ns do).
+  // --- interface defaults --------------------------------------------------
+  // supportsAgent: not overridden = "yes, BYOC instances welcome".
+  // performsInlineSeedProvision: not overridden = explicit follow-up provision.
+  // validateInstanceDeclaration: not overridden = no extra declaration checks.
   // reconcile: not overridden = "this category cannot reconcile" — the default
   //   throws InternalErrorException / sys.illegal_state (500; see below).
   @Override public boolean supportsAgent() { return true; }
+  @Override public boolean performsInlineSeedProvision() { return false; }
+  @Override public void validateInstanceDeclaration(InstanceHandle instance) { }
   @Override public ReconcileResult reconcile(InstanceHandle instance, Collection<Slot> slots) {
     throw new InternalErrorException(SystemErrorCode.ILLEGAL_STATE, "driver of category '"
         + categoryId() + "' does not support reconcile");
@@ -219,19 +236,20 @@ public class YourSlotDriver implements SlotDriver {
 }
 ```
 
-That is the full contract surface: 21 methods, **19 abstract + exactly two
-capability-declaration defaults** (`supportsAgent()` and `reconcile()`).
-Every other method is abstract — "this category has no such step" is
-declared with an explicit empty method body (plus a comment saying so), never
-a silent inherited no-op. The two defaults are held to the same standard: an
-unoverridden default must itself be an **explicit answer** —
-`supportsAgent()` defaults to `true` (this category accepts agent-registered
-instances), while `reconcile()` defaults to throwing
+That is the full contract surface: 23 methods, **19 abstract + four defaults**
+(three capability declarations — `supportsAgent()`,
+`performsInlineSeedProvision()`, `reconcile()` — plus the declaration hook
+`validateInstanceDeclaration()`). Every other method is abstract — "this
+category has no such step" is declared with an explicit empty method body
+(plus a comment saying so), never a silent inherited no-op. The defaults must
+also be explicit answers: `supportsAgent()` defaults to `true`,
+`performsInlineSeedProvision()` to `false`, and `reconcile()` to throwing
 `InternalErrorException` (`sys.illegal_state`, 500 — this category declares no
 reconcile capability; reconcile has no client-facing surface, so a hit means
-the engine's reconcile category list was configured beyond driver capability)
-— neither is ever a silent success. Each method is
-covered below.
+the engine's reconcile category list was configured beyond driver capability).
+`validateInstanceDeclaration()` defaults to a non-null instance check because that
+precondition is universal; it adds no category-specific rules. None of these is a
+silent success fallback. Each method is covered below.
 
 ### `categoryId()` and `maxCapacity()`
 
@@ -442,11 +460,11 @@ those values unless your category genuinely differs:
   Reuse a per-instance cached connection inside the probe rather than dialing
   fresh each time (rebuilding per probe is how connection leaks happen).
 
-### The two defaults: `supportsAgent()` and `reconcile()` { #the-two-defaults-supportsagent-and-reconcile }
+### The four defaults { #the-two-defaults-supportsagent-and-reconcile }
 
-Everything above is abstract. The interface carries exactly two defaults,
-both capability declarations — the default is an explicit answer, never a
-silent no-op:
+Everything above is abstract. The interface carries four defaults: three
+capability declarations and one declaration-validation hook. Each default is
+an explicit answer, never a silent fallback:
 
 - **`supportsAgent()`** (default `true`) — whether this category accepts
   instances registered through a BYOC data-plane agent. "Not overridden"
@@ -462,6 +480,20 @@ silent no-op:
   cannot provide. The proxy-backed redis
   categories override to `false`: their delivery needs the proxy and its
   admin plane, which live in the kailash stack, not on a bare agent host.
+- **`performsInlineSeedProvision()`** (default `false`) — the in-process
+  contract is bare acquire followed by an explicit `provision` call. The
+  remote agent dispatcher overrides it to `true` because the agent executor
+  seeds inline inside the `ACQUIRE` instruction; the engine then skips its
+  follow-up provision to avoid loading the seed twice.
+- **`validateInstanceDeclaration(InstanceHandle)`** (default: non-null instance
+  check, no category-specific rules) — category-specific validation of an instance
+  declaration. The agent calls it locally at startup, before the first register; an
+  invalid declaration must throw `BadRequestException` and fail fast, without entering
+  the reconnect loop. MinIO overrides it to require a bare `http(s)://host:port`
+  endpoint with a lowercase scheme, an explicit port in 1-65535, no user info,
+  an empty path or only `/`, and no query or
+  fragment. The MinIO driver repeats this check before probing, because the MinIO
+  Java client rejects a non-root path during construction.
 - **`reconcile(InstanceHandle, Collection<Slot>)`** (default throws
   `InternalErrorException`, `sys.illegal_state`, surfaced as a 500) —
   instance-level reconciliation, run by
@@ -555,15 +587,25 @@ Driver-side conventions:
    `Optional` variant; `list(category)` enumerates all declarations of a
    category (for "resolve the single management-plane instance" scenarios such
    as the hatchet admin endpoint).
-4. **Credential groups are keyed in three dimensions.** `CredentialGroupStore`
-   keys on `(category, instanceName, username)` — the same group name on
-   different instances is a *different* group. Build a per-instance registry:
+4. **Credential groups are keyed in four dimensions.** `CredentialGroupStore`
+   keys on `(category, instanceName, tenantId, username)` — the same group name
+   on different instances, or in different tenants, is a *different* group.
+   `tenantId` is the slot's tenant carried through every registry operation
+   (`null` = the platform/ROOT scope): a tenant's lookups never see another
+   tenant's group rows, which removes cross-tenant group takeover and the
+   password-mismatch probing oracle. Build a per-instance registry:
    `new CredentialGroupRegistry(category, instanceName, store)` (store = the
    engine's production store implementation in production,
-   `InMemoryCredentialGroupStore` in unit tests). Never build a singleton
-   registry — group-affinity placement queries "which instances currently hold
-   this group name" across all three dimensions, and a singleton would mix
-   groups across instances. `joinGroup` creates or reuses the group's credentials,
+   `InMemoryCredentialGroupStore` in unit tests) and pass the slot's
+   `tenantId` to `joinGroup`/`confirmJoin`/`leaveGroup`/`abandonGroup`. Never
+   build a singleton registry — group-affinity placement queries "which
+   instances currently hold this group name" within the caller's tenant scope,
+   and a singleton would mix groups across instances. One boundary lives below
+   the ledger: the underlying account name is unique per physical instance, so
+   on a shared instance a name already held by another tenant is rejected with
+   `400 already exists on the instance` by the driver's instance-level
+   existence check (anti-overwrite of the existing account).
+   `joinGroup` creates or reuses the group's credentials,
    `confirmJoin` seals the join once your driver has actually created the
    account (two-phase), `leaveGroup` removes when the member count reaches
    zero, and `abandonGroup` rolls back a failed creation. Semantics: [Credential Groups](../guides/credential-groups.md).

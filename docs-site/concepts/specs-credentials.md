@@ -34,10 +34,25 @@ Rules that matter:
   password you passed; later acquires with the same username must present the
   **same** password, or the request is rejected with `400` — a group can never
   have two passwords.
-- Groups are per category **and per instance**: the same username on two
-  instances is two different groups. Because the group's account physically
-  exists on one instance, all group slots are pinned there (see
+- Groups are per category, per instance **and per tenant** (`tenantId`;
+  platform/ROOT runs in its own namespace): the same username on two instances
+  or in two tenants is two different groups. A tenant can never join another
+  tenant's group, and no request ever exposes another tenant's
+  password-verification signal. One boundary lives below the ledger: the
+  underlying account is unique per physical instance — on a shared instance
+  (for example a provider-pool instance) a name already held by another tenant
+  is rejected with `400 ... already exists on the instance` (anti-overwrite),
+  never silently shared. Because the group's account physically exists on one
+  instance, all group slots are pinned there (see
   [Instances & Placement](instances-placement.md)).
+- Creating a new group rejects passwords on the built-in top-100 weak-password
+  blacklist with `400`. Five password mismatches for the same
+  `(tenant, category, instance, username)` within five minutes lock further
+  join attempts for five minutes, answered with the same `400` as a mismatch.
+- Reserved infrastructure account names (`root`, `admin`, `elastic`,
+  `postgres`, `kailash`, `default`, …) and internal derived prefixes (`ku_`,
+  `kr_`, `kg-`, `ku-`, `kp-`, `kg_`) are rejected as
+  `requestedCredentials.username` with `400`.
 - Support matrix: `minio`, `postgresql`, `elasticsearch`, `mysql` and
   `rabbitmq` support groups. `redis`, `hatchet`, `chrome` and `demo` do not —
   a non-null `requestedCredentials` there is a fail-fast `400`, never silently

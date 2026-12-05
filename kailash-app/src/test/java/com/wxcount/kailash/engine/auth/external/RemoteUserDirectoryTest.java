@@ -41,10 +41,12 @@ class RemoteUserDirectoryTest {
 
   private static final String DIRECTORY_JSON =
       "[{\"id\":\"u-zhang\",\"username\":\"zhangsan\",\"displayName\":\"Zhang San\","
-          + "\"primaryEmail\":\"z@x.com\",\"status\":\"active\",\"roles\":[\"KB_VIEWER\"],"
+          + "\"primaryEmail\":\"z@x.com\",\"status\":\"active\",\"roles\":[\"IAM_TEAM_VIEW\"],"
           + "\"teams\":[{\"teamId\":\"t1\"}]},"
           + "{\"id\":\"u-root\",\"username\":\"root-ish\",\"displayName\":\"Root-ish\","
-          + "\"status\":\"inactive\",\"roles\":[\"KAILASH_ROOT\",\"OTHER\"],\"teams\":[]}]";
+          + "\"status\":\"inactive\",\"roles\":[\"KAILASH_ROOT\",\"OTHER\"],\"teams\":[]},"
+          + "{\"id\":\"u-agent\",\"username\":\"agent-role\",\"displayName\":\"Agent Role\","
+          + "\"status\":\"active\",\"roles\":[\"KAILASH_AGENT\"],\"teams\":[]}]";
 
   private static final class MutableClock extends Clock {
     private Instant now = Instant.parse("2026-10-04T00:00:00Z");
@@ -145,12 +147,12 @@ class RemoteUserDirectoryTest {
     assertEquals("zhangsan", zhangsan.username());
     assertEquals("Zhang San", zhangsan.displayName());
     assertEquals("active", zhangsan.status());
-    assertEquals(List.of("KB_VIEWER"), zhangsan.roles());
+    assertEquals(List.of("IAM_TEAM_VIEW"), zhangsan.roles());
     assertTrue(
         snapshot.byUsername("root-ish").isPresent(),
         "byUsername hit (directory-surface entry for the username-to-id reverse lookup)");
     assertEquals(
-        2,
+        3,
         snapshot.list().size(),
         "full listing (active+inactive both enter the snapshot; filtering belongs to the consumer)");
     assertEquals(
@@ -268,6 +270,22 @@ class RemoteUserDirectoryTest {
 
   @Test
   @DisplayName(
+      "directory AGENT mapping requires exact user id, not shared IAM_TEAM_VIEW permission")
+  void kailashRoleOf_agentRequiresExactId() {
+    AuthProperties props = propsFor(directoryBaseUrl());
+    RemoteUserDirectory unlisted = directory(props, new MutableClock());
+    DirectoryUser user = unlisted.current().orElseThrow().byUsername("zhangsan").orElseThrow();
+    assertEquals(UserRole.USER, unlisted.kailashRoleOf(user));
+
+    props.getExternal().setAgentUsers(List.of("u-zhang"));
+    RemoteUserDirectory listed = directory(props, new MutableClock());
+    assertEquals(
+        UserRole.AGENT,
+        listed.kailashRoleOf(listed.current().orElseThrow().byUsername("zhangsan").orElseThrow()));
+  }
+
+  @Test
+  @DisplayName(
       "role mapping: root-roles hit -> ROOT; no hit/empty roles -> USER (same predicate as the token side)")
   void kailashRoleOf_mapsByRootRoles() {
     RemoteUserDirectory directory = directory(propsFor(directoryBaseUrl()), new MutableClock());
@@ -276,6 +294,8 @@ class RemoteUserDirectoryTest {
         UserRole.ROOT, directory.kailashRoleOf(snapshot.byUsername("root-ish").orElseThrow()));
     assertEquals(
         UserRole.USER, directory.kailashRoleOf(snapshot.byUsername("zhangsan").orElseThrow()));
+    assertEquals(
+        UserRole.AGENT, directory.kailashRoleOf(snapshot.byUsername("agent-role").orElseThrow()));
   }
 
   @Test

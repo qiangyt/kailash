@@ -80,6 +80,11 @@ public class RabbitmqSeedSpec extends SeedSpec {
   }
 
   @Override
+  public int seedEntryCount() {
+    return exchanges.size() + queues.size() + bindings.size();
+  }
+
+  @Override
   public boolean isEmpty() {
     return exchanges.isEmpty() && queues.isEmpty() && bindings.isEmpty();
   }

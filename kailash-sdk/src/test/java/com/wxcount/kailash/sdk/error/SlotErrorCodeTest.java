@@ -96,7 +96,17 @@ class SlotErrorCodeTest {
   }
 
   @Test
-  void preserveRawMessage_exactSevenCodes() {
+  void instanceAgentMismatch_contract() {
+
+    assertEquals("SLOT-1026", SlotErrorCode.INSTANCE_AGENT_MISMATCH.code());
+    assertEquals(409, SlotErrorCode.INSTANCE_AGENT_MISMATCH.httpStatus());
+    assertEquals(
+        "kailash.slot.instance_agent_mismatch", SlotErrorCode.INSTANCE_AGENT_MISMATCH.messageKey());
+    assertThat(SlotErrorCode.INSTANCE_AGENT_MISMATCH.preserveRawMessage()).isTrue();
+  }
+
+  @Test
+  void preserveRawMessage_exactEightCodes() {
 
     Set<String> preserving =
         Arrays.stream(SlotErrorCode.values())
@@ -111,7 +121,8 @@ class SlotErrorCodeTest {
             "SLOT-1018",
             "SLOT-1019",
             "SLOT-1022",
-            "SLOT-1025");
+            "SLOT-1025",
+            "SLOT-1026");
   }
 
   @Test

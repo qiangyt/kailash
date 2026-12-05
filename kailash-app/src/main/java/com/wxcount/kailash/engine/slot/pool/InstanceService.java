@@ -28,6 +28,8 @@ import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.CredentialGroupStore;
 import com.wxcount.kailash.sdk.slot.VersionMatcher;
+import com.wxcount.kailash.sdk.spi.EndpointShapeValidator;
+import com.wxcount.kailash.sdk.spi.SpecModule;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -89,6 +91,7 @@ public class InstanceService {
     requireSupportedVersion(category, version, supportedVersions);
     requireCapacityAtLeastOne(category, capacity);
     EndpointGuard.check(endpoint);
+    requireEndpointShapeIfDeclared(category, name, endpoint);
     checkManagementUrlIfPresent(managementUrl);
   }
 
@@ -136,7 +139,10 @@ public class InstanceService {
     }
   }
 
-  public void persistAgentInstance(
+  public record RegisteredInstanceHealth(
+      boolean wasHealthy, String previousAgentId, boolean wasDownMarked) {}
+
+  public RegisteredInstanceHealth persistAgentInstance(
       String category,
       String name,
       String version,
@@ -147,8 +153,26 @@ public class InstanceService {
       String agentId,
       String tenantId,
       String site) {
-    InstanceEntity entity =
-        instanceRepository.findByCategoryAndName(category, name).orElseGet(InstanceEntity::new);
+
+    InstanceEntity existing =
+        instanceRepository.findByCategoryAndNameForUpdate(category, name).orElse(null);
+    if (existing != null && existing.isHealthy() && !agentId.equals(existing.getAgentId())) {
+      throw new ConflictException(
+          SlotErrorCode.INSTANCE_AGENT_MISMATCH,
+          "instance "
+              + category
+              + "/"
+              + name
+              + " is owned by agent "
+              + existing.getAgentId()
+              + "; registration by agent "
+              + agentId
+              + " rejected (take over = remove it from the owning agent's declaration first)");
+    }
+    boolean wasHealthy = existing == null || existing.isHealthy();
+    String previousAgentId = existing == null ? null : existing.getAgentId();
+    boolean wasDownMarked = existing != null && existing.getDownSince() != null;
+    InstanceEntity entity = existing == null ? new InstanceEntity() : existing;
     entity.setCategory(category);
     entity.setName(name);
     entity.setAgentId(agentId);
@@ -164,30 +188,47 @@ public class InstanceService {
     entity.setSupportedVersions(supportedVersions);
     entity.setHealthy(true);
     entity.setProbeFailures(0);
+
+    entity.setDownSince(null);
     entity.setRegisteredAt(Instant.now());
     instanceRepository.save(entity);
     log.info(
         "[instance-pool] agent register category={}, name={}, version={}, endpoint={}, capacity={},"
-            + " agentId={}, tenantId={}, site={}",
+            + " agentId={}, previousAgentId={}, wasHealthy={}, wasDownMarked={}, tenantId={}, site={}",
         category,
         name,
         version,
         endpoint,
         capacity,
         agentId,
+        previousAgentId,
+        wasHealthy,
+        wasDownMarked,
         tenantId,
         site);
+    return new RegisteredInstanceHealth(wasHealthy, previousAgentId, wasDownMarked);
   }
 
   public List<InstanceEntity> listAgentInstances(String agentId) {
-    return instanceRepository.findByAgentId(agentId);
+    return instanceRepository.findByAgentIdOrderByNameAscCategoryAsc(agentId);
   }
 
-  public void retireUnreportedInstance(String category, String name, String agentId) {
+  public boolean retireUnreportedInstance(String category, String name, String agentId) {
     InstanceEntity locked =
         instanceRepository.findByCategoryAndNameForUpdate(category, name).orElse(null);
     if (locked == null) {
-      return;
+      return false;
+    }
+    if (!agentId.equals(locked.getAgentId())) {
+
+      log.info(
+          "[instance-pool] unreported instance re-owned by another agent before retire, skipping:"
+              + " {}/{}, retiredBy={}, currentOwner={}",
+          category,
+          name,
+          agentId,
+          locked.getAgentId());
+      return false;
     }
     long active = slotRepository.countByInstanceName(category, name);
     if (active > 0) {
@@ -210,32 +251,43 @@ public class InstanceService {
         category,
         name,
         agentId);
+    return true;
   }
 
-  public int updateAgentInstanceHealth(
-      String category,
-      String name,
-      String agentId,
-      boolean healthy,
-      Instant at,
-      String detail,
-      int failures) {
-    return instanceRepository.updateAgentHealth(
-        category, name, agentId, healthy, at, detail, failures);
+  public int markAgentInstanceDown(
+      String category, String name, String agentId, Instant at, String detail) {
+    return instanceRepository.markAgentDown(category, name, agentId, at, detail);
+  }
+
+  public int markAgentInstanceDownStaleDetail(
+      String category, String name, String agentId, Instant at, String detail) {
+    return instanceRepository.markAgentDownStaleDetail(category, name, agentId, at, detail);
   }
 
   public int updateAgentInstanceHealthGuarded(
       String category,
       String name,
       String agentId,
-      boolean healthy,
       Instant at,
       String detail,
       int failures,
       boolean wasHealthy,
       int wasFailures) {
     return instanceRepository.updateAgentHealthGuarded(
-        category, name, agentId, healthy, at, detail, failures, wasHealthy, wasFailures);
+        category, name, agentId, at, detail, failures, wasHealthy, wasFailures);
+  }
+
+  public int updateAgentInstanceHealthRecovered(
+      String category,
+      String name,
+      String agentId,
+      Instant at,
+      String detail,
+      int failures,
+      boolean wasHealthy,
+      int wasFailures) {
+    return instanceRepository.updateAgentHealthRecovered(
+        category, name, agentId, at, detail, failures, wasHealthy, wasFailures);
   }
 
   public int updateAgentInstanceGauges(
@@ -255,15 +307,19 @@ public class InstanceService {
 
   public record HealthVerdict(boolean healthy, int probeFailures) {}
 
-  public List<InstanceEntity> listStaleMarkedAgentInstances() {
-    return instanceRepository.findByHealthyFalseAndLastProbeDetailStartingWith(STALE_DETAIL_PREFIX);
-  }
-
   public void reconcileHeartbeatContexts(String category, String name, Set<String> discovered) {
     if (discovered == null || discovered.isEmpty()) {
       return;
     }
     reconcileDiscoveredContexts(category, name, discovered);
+  }
+
+  private void requireEndpointShapeIfDeclared(String category, String name, String endpoint) {
+    boolean requiresBareHttpEndpoint =
+        specModules.byCategory(category).map(SpecModule::requiresBareHttpEndpoint).orElse(false);
+    if (requiresBareHttpEndpoint) {
+      EndpointShapeValidator.requireBareHttpUrl(endpoint, category, name);
+    }
   }
 
   private static void checkManagementUrlIfPresent(String managementUrl) {
@@ -322,6 +378,10 @@ public class InstanceService {
 
   public Optional<InstanceEntity> findInstance(String category, String name) {
     return instanceRepository.findByCategoryAndName(category, name);
+  }
+
+  public Optional<InstanceEntity> findInstanceForUpdate(String category, String name) {
+    return instanceRepository.findByCategoryAndNameForUpdate(category, name);
   }
 
   public record InstanceOrigin(String agentId) {
@@ -532,7 +592,8 @@ public class InstanceService {
     if (groupUsername == null) {
       return Set.of();
     }
-    Set<String> pinned = groupStore.findInstanceNames(category, groupUsername);
+    String tenantScope = identity.platform() ? null : identity.tenantId();
+    Set<String> pinned = groupStore.findInstanceNames(category, tenantScope, groupUsername);
     if (pinned.isEmpty() || identity.platform()) {
       return pinned;
     }

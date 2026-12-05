@@ -145,6 +145,7 @@ class AgentOperationExecutorTest {
     assertThat(req.slotId()).isEqualTo("slot-1");
     assertThat(req.resourceName()).isEqualTo("kg-place-1");
     assertThat(req.slotUsername()).isNull();
+    assertThat(req.tenantId()).isNull();
 
     assertThat(req.spec().suffix()).isEqualTo("test-suffix");
 
@@ -167,6 +168,31 @@ class AgentOperationExecutorTest {
     assertThat(executor.reconcileReport("op-1").state())
         .isEqualTo(AgentOperationExecutor.ReconcileState.COMPLETED);
     assertThat(executor.reconcileReport("op-1").outcome().status()).isEqualTo("SUCCEEDED");
+  }
+
+  @Test
+  void acquireAndDeprovisionForwardTenantIdFromPayload() {
+    dispatch(
+        "slot.acquire",
+        "op-tenant-acq",
+        "slot-t1",
+        """
+        {"category":"testcat","spec":{"category":"testcat"},"resourceName":"kg-place-t1","tenantId":"tenant-x"}
+        """);
+    dispatch(
+        "slot.deprovision",
+        "op-tenant-dep",
+        "slot-t1",
+        """
+        {"category":"testcat","resourceName":"kg-final","slotUsername":"slot-user","tenantId":"tenant-x"}
+        """);
+
+    assertThat(driver.acquireCalls).hasSize(1);
+    assertThat(driver.acquireCalls.get(0).tenantId()).isEqualTo("tenant-x");
+    assertThat(driver.provisionCalls).hasSize(1);
+    assertThat(driver.provisionCalls.get(0).request().tenantId()).isEqualTo("tenant-x");
+    assertThat(driver.deprovisionCalls).hasSize(1);
+    assertThat(driver.deprovisionCalls.get(0).tenantId()).isEqualTo("tenant-x");
   }
 
   @Test
@@ -1276,6 +1302,11 @@ class AgentOperationExecutorTest {
     @Override
     public String category() {
       return "testcat";
+    }
+
+    @Override
+    public int seedEntryCount() {
+      return 0;
     }
 
     @Override

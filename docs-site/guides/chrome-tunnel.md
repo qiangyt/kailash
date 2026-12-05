@@ -68,10 +68,17 @@ JSON
 
 Connect over the relay as usual (see [Chrome](../categories/chrome.md)) and
 navigate — this context's traffic, loopback included, exits through your
-machine. (`proxyPort` omitted = direct connection from chrome's host.)
+machine. Omitting `proxyPort` or setting it to `null` means no proxy is
+configured; it does not enable direct access in the bundled isolated stack.
 
 Behavior worth knowing:
 
+- **Your port must be allowlisted.** The chrome instance declares a
+  `proxy-port-allowlist` attribute — a JSON map of tenant ID to allowed ports
+  (`"*"` is the key for tenantless/platform slots). Acquiring with a
+  `proxyPort` your slot's tenant is not listed for — or on an instance without
+  the attribute at all — fails with `400 kailash.slot.spec_field_invalid`
+  (fail-closed). Ask the deployment admin to add your tenant and port.
 - **Loopback is forced through the proxy.** Chrome has bypassed proxies for
   `localhost`/`127.0.0.1` by default since Chrome 72, so the driver sets
   `proxyBypassList="<-loopback>"` — the reversed rule — on the context.
@@ -81,6 +88,21 @@ Behavior worth knowing:
 - **The proxy can only enter through the spec.** The relay intercepts
   client-side `Target.createBrowserContext` calls, so a per-context proxy set
   from your CDP client is blocked — `proxyPort` is the only door.
+
+## Direct access requires an external network
+
+The reference Compose stack attaches Chrome only to an `internal: true`
+network. That network has no external route, and Chrome is not attached to the
+control plane's service-name network. Consequently:
+
+- `proxyPort` omitted or `null` means **no proxy is configured**; external HTTP
+  requests fail rather than falling back to a direct connection.
+- Host-published services such as `http://127.0.0.1:18080` remain reachable when
+  `proxyPort` is set, because the tunnel client dials them from the host's
+  network view.
+- A custom deployment that wants direct browser egress must explicitly attach
+  Chrome to another network with external connectivity. Setting `proxyPort` to
+  `null` alone does not create that route.
 
 ## What's next
 

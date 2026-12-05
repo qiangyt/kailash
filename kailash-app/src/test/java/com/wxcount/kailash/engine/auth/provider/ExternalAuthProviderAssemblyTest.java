@@ -24,6 +24,7 @@ class ExternalAuthProviderAssemblyTest {
   private static AuthProperties externalProps() {
     AuthProperties props = new AuthProperties();
     props.getExternal().setIssuer("https://iam.example.test");
+    props.getExternal().setAudience("tangka-user");
     props.getExternal().setJwksUrl("http://127.0.0.1:1/jwks");
     props.getExternal().setIamBaseUrl("http://127.0.0.1:1");
     props.getExternal().setIamToken("ut-iam-token");

@@ -4,15 +4,18 @@
  */
 package com.wxcount.kailash.engine.agent.repository;
 
+import com.wxcount.kailash.engine.config.MetaTextEncryptionConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @SuppressWarnings({"PMD.UnnecessaryConstructor", "PMD.UncommentedEmptyConstructor"})
 @Entity
@@ -41,16 +44,18 @@ public class OperationEntity {
   @Column(nullable = false, length = 64)
   private String instanceName;
 
-  @Lob
-  @Column(nullable = false, columnDefinition = "text")
+  @Convert(converter = MetaTextEncryptionConverter.class)
+  @Column(nullable = false, columnDefinition = "longtext")
+  @JdbcTypeCode(SqlTypes.VARCHAR)
   private String payload;
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 16)
   private OperationStatus status;
 
-  @Lob
-  @Column(columnDefinition = "text")
+  @Convert(converter = MetaTextEncryptionConverter.class)
+  @Column(columnDefinition = "longtext")
+  @JdbcTypeCode(SqlTypes.VARCHAR)
   private String result;
 
   @Column(nullable = false)

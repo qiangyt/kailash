@@ -6,6 +6,7 @@ package com.wxcount.kailash.engine.agent.dispatch;
 
 import com.wxcount.kailash.agentcore.contract.AgentMessages;
 import com.wxcount.kailash.agentcore.kernel.AgentDriverRegistry;
+import com.wxcount.kailash.agentcore.kernel.AgentInstanceDeclarationValidator;
 import com.wxcount.kailash.agentcore.kernel.AgentInstanceProperties;
 import com.wxcount.kailash.agentcore.kernel.LocalAgentInstanceCatalog;
 import com.wxcount.kailash.engine.agent.facade.AgentRegistryFacade;
@@ -47,6 +48,8 @@ public final class EmbeddedAgentHost implements DisposableBean {
 
   @EventListener(ApplicationReadyEvent.class)
   public void onApplicationReady(ApplicationReadyEvent event) {
+
+    AgentInstanceDeclarationValidator.validateDeclarations(config.properties(), drivers, catalog);
     AgentMessages.RegisterRequest request = registerRequest();
     facade.registerEmbedded(request);
     startHealthLoop();

@@ -55,10 +55,13 @@ public class JwksVerifier {
 
   private final String expectedIssuer;
 
+  private final String expectedAudience;
+
   private final RemoteJWKSet<SecurityContext> jwkSource;
 
   public JwksVerifier(AuthProperties authProperties) {
     this.expectedIssuer = authProperties.getExternal().getIssuer();
+    this.expectedAudience = authProperties.getExternal().getAudience();
     URL jwksUrl;
     try {
       jwksUrl = URI.create(authProperties.getExternal().getJwksUrl()).toURL();
@@ -100,6 +103,9 @@ public class JwksVerifier {
     if (!expectedIssuer.equals(claims.getIssuer())) {
       throw unauthorized(
           "issuer-mismatch: expected=" + expectedIssuer + " got=" + claims.getIssuer());
+    }
+    if (claims.getAudience() == null || !claims.getAudience().contains(expectedAudience)) {
+      throw unauthorized("audience-mismatch: expected=" + expectedAudience);
     }
     if (claims.getExpirationTime() == null) {
       throw unauthorized("missing-exp: sub=" + claims.getSubject());

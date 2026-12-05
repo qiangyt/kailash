@@ -46,6 +46,7 @@ class MysqlSeedSpecJsonTest {
     assertTrue(new MysqlSeedSpec(null).isEmpty());
     assertTrue(new MysqlSeedSpec(List.of()).isEmpty());
     assertFalse(new MysqlSeedSpec(List.of("SELECT 1")).isEmpty());
+    assertEquals(2, new MysqlSeedSpec(List.of("SELECT 1", "SELECT 2")).seedEntryCount());
   }
 
   @Test

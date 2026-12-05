@@ -1,20 +1,35 @@
-# Deploy Your Own
+# Isolated Test Stack
 
-This page is for anyone running kailash on their own machine or server: the
-full first-deploy sequence, the port map, and day-to-day operation of the
-Compose stack. (Just want the five-minute version? See the
-[Quickstart](quickstart.md).)
+This page runs the repository's `e2e/stack/` Compose project as an isolated test
+stack. It is not a real-server deployment guide. The commands below deliberately
+load the git-tracked `.env.local`, which contains team-shared weak credentials;
+never run them against a shared or production environment.
 
-The stack lives in the `e2e/stack/` directory of the repository and runs as one
-Docker Compose project. Two env files drive it: `.env` (created by you from
-`.env.example` — image tags, ports, non-secret defaults) and `.env.secrets`
-(created by you — the required passwords). Every compose invocation below
-passes both with `--env-file`.
+For a real deployment, do not load `e2e/stack/.env.local` and do not reuse any
+credential from the test stack. Create a deployment-specific Compose and agent
+configuration outside `e2e/stack/`, and supply strong passwords and tokens through
+independently managed deployment configuration such as environment injection or a
+secret manager. At minimum, provide `KAILASH_ROOT_PASSWORD`,
+`KAILASH_CLIENT_PASSWORD`, the infrastructure administrator passwords,
+`KAILASH_CDP_RELAY_AGENT_PASSWORD`, `KAILASH_PUBLIC_AGENT_PASSWORD`, and any
+external-auth or tunnel credentials your deployment uses. This page does not
+provide that real-deployment procedure.
 
-## Deployment topologies
+The test stack lives in the `e2e/stack/` directory of the repository and runs as
+one Docker Compose project. Two env files drive the test commands: `.env` (created
+from `.env.example` — image tags, ports, non-secret defaults) and the git-tracked
+`.env.local` (team-shared weak credentials for this isolated test stack only).
 
-kailash ships in two forms; this page walks the Compose stack (the split
-form):
+## Real deployments
+
+Use a separate deployment configuration outside `e2e/stack/`. Manage strong
+credentials independently, rotate them without changing the repository, and never
+point the test-stack commands at a real server. The test-stack sections below are
+only for local or CI isolation.
+
+## Test-stack topology
+
+The isolated test stack uses the split form:
 
 - **Split (this page)** — the kailash control-plane container plus one or
   more standalone `kailash-agent` data-plane containers. The agent holds
@@ -33,28 +48,27 @@ form):
 Both forms share one `agent.yml` schema — the same structure and keys, one
 inventory file for either host.
 
-## First deploy
+## Start the isolated test stack
 
 Run from `e2e/stack/`:
 
 1. **Create `.env`** — `cp .env.example .env` and adjust: image tags, the port
    map below, non-secret identifiers. Ports only need changing if something on
    your machine collides.
-2. **Create `.env.secrets`** — the required passwords, one per line
-   (`KAILASH_ROOT_PASSWORD`, `KAILASH_CLIENT_PASSWORD`, `MINIO_ROOT_PASSWORD`,
-   `MYSQL_ROOT_PASSWORD`, `RABBITMQ_DEFAULT_PASSWORD`, `REDIS_ADMIN_PASSWORD`,
-   `HATCHET_ADMIN_PASSWORD`, `HATCHET_META_PG_PASSWORD`,
-   `KAILASH_CDP_RELAY_AGENT_PASSWORD`, `KAILASH_PUBLIC_AGENT_PASSWORD`).
-   `KAILASH_PUBLIC_AGENT_USERNAME` is not on this list on purpose: it ships a
-   working default (`kailash-public-agent`) in `.env` — rename it there (in
-   `.env`, not `.env.secrets`) if you want a different agent account name;
-   `kailash-init` and the agent container consume the same key.
-   Compose fails fast with `missing <KEY>` when one is absent; pick real
-   values for anything reachable beyond localhost. In local mode,
-   `kailash-init` creates the relay and agent AGENT accounts and both log in
-   with the same credentials; no manual token is needed. In this phase's
-   external mode, also set `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` to an IAM
-   ROOT service token.
+2. **Review `.env.local`** — the repository already provides this git-tracked
+   file with team-shared weak passwords for the isolated test stack. The required
+   keys are `KAILASH_ROOT_PASSWORD`, `KAILASH_CLIENT_PASSWORD`,
+   `MINIO_ROOT_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `RABBITMQ_DEFAULT_PASSWORD`,
+   `REDIS_ADMIN_PASSWORD`, `HATCHET_ADMIN_PASSWORD`, `HATCHET_META_PG_PASSWORD`,
+   `KAILASH_CDP_RELAY_AGENT_PASSWORD`, and `KAILASH_PUBLIC_AGENT_PASSWORD`.
+   `KAILASH_PUBLIC_AGENT_USERNAME` has a working default (`kailash-public-agent`)
+   in `.env`; rename it there if you want a different isolated-test account name.
+   Compose fails fast with `missing <KEY>` when one is absent. Do not reuse these
+   weak values beyond the isolated test stack; real deployments manage their own
+   credentials independently. In local mode, `kailash-init` creates the relay
+   and agent AGENT accounts and both log in with the same credentials; no manual
+   token is needed. In this phase's external mode, also set
+   `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` to an IAM ROOT service token.
 3. **Export the dial address** — the host consumers will reach the stack at.
    It must be dialable both from your machine and from inside the stack's
    containers; the next step renders it into the endpoints the agent
@@ -74,7 +88,7 @@ Run from `e2e/stack/`:
    mkdir -p runtime
    sed "s/\${INFRA_HOST_ADDR}/$INFRA_HOST_ADDR/g" agent/agent.yml \
      > runtime/agent-runtime.yml
-   docker compose --env-file .env --env-file .env.secrets --profile mysql up -d
+   docker compose --env-file .env --env-file .env.local --profile mysql up -d
    ```
 
    (`--profile mysql` brings up the two MySQL instances; drop it to run
@@ -94,7 +108,7 @@ Run from `e2e/stack/`:
    healthy — then exits. Exit code 0 means the whole stack is ready; anything
    else means a specific step failed — inspect with `docker logs kailash-init`.
 
-## Ports
+## Test-stack ports { #ports }
 
 Defaults from `.env.example` — change them there if something collides. All are
 host-published except where noted:
@@ -117,13 +131,15 @@ host-published except where noted:
 Chrome publishes no host port — kailash reaches it over the stack's internal
 network.
 
-## Day-to-day start/stop
+## Day-to-day test-stack start/stop
+
+These commands are for the isolated test stack only:
 
 ```bash
-docker compose --env-file .env --env-file .env.secrets up -d
-docker compose --env-file .env --env-file .env.secrets down
-docker compose --env-file .env --env-file .env.secrets ps
-docker compose --env-file .env --env-file .env.secrets logs -f <service>
+docker compose --env-file .env --env-file .env.local up -d
+docker compose --env-file .env --env-file .env.local down
+docker compose --env-file .env --env-file .env.local ps
+docker compose --env-file .env --env-file .env.local logs -f <service>
 ```
 
 Two behaviors worth knowing:
@@ -136,7 +152,7 @@ Two behaviors worth knowing:
   full-replacement upsert. After moving an instance or rotating credentials,
   cycling `down` / `up` does the same and matches the operations convention.
 
-## Connecting consumers
+## Connect test consumers
 
 - The API is `http://<your-host>:18080`. Sign in as `root` with the
   `KAILASH_ROOT_PASSWORD` you set; create per-person accounts from the web
@@ -154,7 +170,7 @@ Two behaviors worth knowing:
   to the same 1h via `KAILASH_SLOT_MAX_TIMEOUT` in `docker-compose.yml` —
   change that value if you want a different cap.
 
-## Backing up
+## Back up the test stack
 
 kailash keeps all of its own state — slot records, users, the instance
 registry — in a meta database (SQLite by default, under the stack's `./data`
@@ -169,14 +185,14 @@ upgrade cautions are in
 [Meta & Snapshot Stores](../administration/meta-and-snapshot-stores.md), and
 the rest of the operations surface in the Administration chapter.
 
-## Image upgrades (manual — compose never auto-pulls for you)
+## Test-stack image upgrades (manual — compose never auto-pulls for you)
 
 Image tags live in `.env`. Upgrading is a deliberate four-step procedure:
 
 1. **Edit `.env`** — set the new tag on the relevant `*_IMAGE` key (pin a
    digest if you want reproducible pulls).
 2. **Pull** — `docker pull <new image>`.
-3. **Recreate** — `docker compose --env-file .env --env-file .env.secrets up -d`.
+3. **Recreate** — `docker compose --env-file .env --env-file .env.local up -d`.
 4. **Verify** — `curl -fsS http://<your-host>:18080/actuator/health`, then
    acquire, use and release a real slot end to end.
 

@@ -38,6 +38,8 @@ public class ExternalAuthProvider implements AuthProvider {
 
   private final Set<String> agentRoles;
 
+  private final Set<String> agentUsers;
+
   private final String tenantClaim;
 
   private final TenantRegistryService tenantRegistry;
@@ -49,6 +51,7 @@ public class ExternalAuthProvider implements AuthProvider {
     this.jwksVerifier = jwksVerifier;
     this.rootRoles = Set.copyOf(authProperties.getExternal().getRootRoles());
     this.agentRoles = Set.copyOf(authProperties.getExternal().getAgentRoles());
+    this.agentUsers = Set.copyOf(authProperties.getExternal().getAgentUsers());
     this.tenantClaim = authProperties.getExternal().getTenantClaim();
     this.tenantRegistry = tenantRegistry;
   }
@@ -79,7 +82,8 @@ public class ExternalAuthProvider implements AuthProvider {
     }
     String username = displayNameOrSub(claims, sub);
     AuthContext.CurrentUser current =
-        new AuthContext.CurrentUser(sub, username, mapRole(claims), resolveTenantId(claims, sub));
+        new AuthContext.CurrentUser(
+            sub, username, mapRole(claims, sub), resolveTenantId(claims, sub));
     request.setAttribute(CHANNEL_ATTRIBUTE, CHANNEL_BEARER);
     if (log.isDebugEnabled()) {
       log.debug(
@@ -103,17 +107,19 @@ public class ExternalAuthProvider implements AuthProvider {
     return name == null || name.isBlank() ? sub : name;
   }
 
-  private UserRole mapRole(JWTClaimsSet claims) {
+  private UserRole mapRole(JWTClaimsSet claims, String sub) {
     Object raw = claims.getClaim(ROLES_CLAIM);
-    if (!(raw instanceof List<?> list)) {
-      return UserRole.USER;
+    if (raw instanceof List<?> list) {
+      List<String> roles =
+          list.stream().filter(String.class::isInstance).map(String.class::cast).toList();
+      if (RemoteUserDirectory.hasAnyRole(roles, rootRoles)) {
+        return UserRole.ROOT;
+      }
+      if (RemoteUserDirectory.hasAnyRole(roles, agentRoles)) {
+        return UserRole.AGENT;
+      }
     }
-    List<String> roles =
-        list.stream().filter(String.class::isInstance).map(String.class::cast).toList();
-    if (RemoteUserDirectory.hasAnyRole(roles, rootRoles)) {
-      return UserRole.ROOT;
-    }
-    return RemoteUserDirectory.hasAnyRole(roles, agentRoles) ? UserRole.AGENT : UserRole.USER;
+    return agentUsers.contains(sub) ? UserRole.AGENT : UserRole.USER;
   }
 
   private String resolveTenantId(JWTClaimsSet claims, String sub) {

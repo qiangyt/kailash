@@ -15,6 +15,16 @@ public class RelayProperties {
 
   private DataSize maxFrameSize = DataSize.ofMegabytes(64);
 
+  private int maxConnectionsPerSlot = 4;
+
+  public int getMaxConnectionsPerSlot() {
+    return maxConnectionsPerSlot;
+  }
+
+  public void setMaxConnectionsPerSlot(int maxConnectionsPerSlot) {
+    this.maxConnectionsPerSlot = maxConnectionsPerSlot;
+  }
+
   public DataSize getMaxFrameSize() {
     return maxFrameSize;
   }
@@ -25,6 +35,12 @@ public class RelayProperties {
 
   @PostConstruct
   public void validate() {
+    if (maxConnectionsPerSlot < 1) {
+      throw new InternalErrorException(
+          SystemErrorCode.CONFIGURATION_ERROR,
+          "kailash.cdp-relay.max-connections-per-slot must be at least 1, got: "
+              + maxConnectionsPerSlot);
+    }
     long bytes = maxFrameSize.toBytes();
     if (bytes < 1 || bytes > Integer.MAX_VALUE) {
       throw new InternalErrorException(

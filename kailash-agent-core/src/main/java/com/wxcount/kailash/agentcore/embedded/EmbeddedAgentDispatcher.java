@@ -143,7 +143,13 @@ public class EmbeddedAgentDispatcher implements SlotDriver {
     }
     InstanceHandle full = catalog.require(req.instance().category(), req.instance().name());
     return new ShellRequest(
-        req.slotId(), req.resourceName(), req.slotUsername(), req.spec(), full, req.consumerSpec());
+        req.slotId(),
+        req.resourceName(),
+        req.slotUsername(),
+        req.spec(),
+        full,
+        req.consumerSpec(),
+        req.tenantId());
   }
 
   private SeedRequest enrich(SeedRequest req) {
@@ -152,6 +158,11 @@ public class EmbeddedAgentDispatcher implements SlotDriver {
     }
     InstanceHandle full = catalog.require(req.instance().category(), req.instance().name());
     return new SeedRequest(
-        req.slotId(), req.resourceName(), req.slotCredentials(), req.connection(), full);
+        req.slotId(),
+        req.resourceName(),
+        req.slotCredentials(),
+        req.connection(),
+        full,
+        req.tenantId());
   }
 }

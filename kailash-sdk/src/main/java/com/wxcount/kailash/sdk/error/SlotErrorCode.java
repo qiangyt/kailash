@@ -288,6 +288,31 @@ public enum SlotErrorCode implements StandardErrorCode {
     public boolean preserveRawMessage() {
       return true;
     }
+  },
+
+  /**
+   * Instance name already owned by another agent (409 Conflict, does not self-heal — the register
+   * declaration ownership re-check at {@code InstanceService.persistAgentInstance} blocks the
+   * upsert; 2026-12-02 security audit H1: without this gate any AGENT account could re-declare an
+   * existing (category, name) and silently take ownership of the instance row, hijacking an
+   * instance another agent registered). Same-agent re-registration of its own instances is a normal
+   * upsert and never throws this code.
+   *
+   * <p><b>preserveRawMessage = keep the original message</b> (same discipline as {@link
+   * #SPEC_FIELD_INVALID}, the three-part message rule applies): the throw point's message is
+   * self-sufficient — ① what went wrong ② which instance with the actual key ③ who owns it and who
+   * was rejected, e.g. {@code instance mysql/pg-1 is owned by agent agent-a; registration by agent
+   * agent-b rejected} — the operator must learn the conflicting instance and both agentIds from the
+   * response alone. Taking over an instance legitimately = remove it from the owning agent's
+   * declaration first (full-replacement register retires it once it has no active slots) or clear
+   * the row via an operator DB intervention, then re-register. Pinned by {@code
+   * InstanceServiceTest} (UT) and the dual-agent register IT.
+   */
+  INSTANCE_AGENT_MISMATCH("SLOT", 1026, "kailash.slot.instance_agent_mismatch", 409) {
+    @Override
+    public boolean preserveRawMessage() {
+      return true;
+    }
   };
 
   private final String modulePrefix;

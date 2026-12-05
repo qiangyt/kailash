@@ -13,13 +13,21 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 
 @Configuration(proxyBeanMethods = false)
 public class CamelliaAdminApiConfiguration {
 
   @Bean
-  RouteStore routeStore(CamelliaRedisProxyProperties properties) throws IOException {
-    Path dir = Path.of(requireConfig(properties, "admin.route.store.dir"));
+  RouteStore routeStore(Environment environment, CamelliaRedisProxyProperties properties)
+      throws IOException {
+    Path dir =
+        Path.of(
+            resolveConfig(
+                environment,
+                properties,
+                "admin.route.store.dir",
+                "CAMELLIA_REDIS_PROXY_CONFIG_ADMIN_ROUTE_STORE_DIR"));
     Files.createDirectories(dir);
     return new RouteStore(dir);
   }
@@ -31,25 +39,35 @@ public class CamelliaAdminApiConfiguration {
 
   @Bean(initMethod = "start", destroyMethod = "stop")
   AdminApiServer adminApiServer(
+      Environment environment,
       CamelliaRedisProxyProperties properties,
       RouteStore routeStore,
       AdminRouteConfProvider provider) {
-    int port = parsePort(properties);
-    String apiKey = requireConfig(properties, "admin.api.key");
+    int port = parsePort(environment, properties);
+    String apiKey =
+        resolveConfig(
+            environment, properties, "admin.api.key", "CAMELLIA_REDIS_PROXY_CONFIG_ADMIN_API_KEY");
     return new AdminApiServer(port, apiKey, routeStore, provider);
   }
 
-  private static String requireConfig(CamelliaRedisProxyProperties properties, String key) {
-    String value = properties.getConfig().get(key);
+  private static String resolveConfig(
+      Environment environment, CamelliaRedisProxyProperties properties, String key, String envKey) {
+    String fullKey = "camellia-redis-proxy.config." + key;
+    String value = environment.getProperty(fullKey);
+    if (value == null || value.isBlank()) {
+      value = properties.getConfig().get(key);
+    }
     if (value == null || value.isBlank()) {
       throw camelliaConfigError(
-          "camellia-redis-proxy.config." + key + " is required for the admin API assembly");
+          fullKey + " is required for the admin API assembly (set env " + envKey + ")");
     }
     return value.trim();
   }
 
-  private static int parsePort(CamelliaRedisProxyProperties properties) {
-    String raw = requireConfig(properties, "admin.port");
+  private static int parsePort(Environment environment, CamelliaRedisProxyProperties properties) {
+    String raw =
+        resolveConfig(
+            environment, properties, "admin.port", "CAMELLIA_REDIS_PROXY_CONFIG_ADMIN_PORT");
     try {
       return Integer.parseInt(raw);
     } catch (NumberFormatException e) {

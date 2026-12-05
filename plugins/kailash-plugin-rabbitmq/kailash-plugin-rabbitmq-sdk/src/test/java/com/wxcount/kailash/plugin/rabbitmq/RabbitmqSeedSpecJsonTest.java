@@ -31,6 +31,22 @@ class RabbitmqSeedSpecJsonTest {
     assertTrue(seed.bindings().isEmpty());
     assertTrue(seed.isEmpty());
     assertEquals("rabbitmq", seed.category());
+    assertEquals(0, seed.seedEntryCount());
+  }
+
+  @Test
+  void entryCount_sumsAllThreeDeclarationLists() {
+    RabbitmqSeedSpec seed =
+        new RabbitmqSeedSpec(
+            List.of(
+                new RabbitmqSeedSpec.ExchangeDecl("ex1", "direct", true, null),
+                new RabbitmqSeedSpec.ExchangeDecl("ex2", "topic", true, null)),
+            List.of(new RabbitmqSeedSpec.QueueDecl("q", true, false, false, null)),
+            List.of(
+                new RabbitmqSeedSpec.BindingDecl("ex1", "q", "a", null),
+                new RabbitmqSeedSpec.BindingDecl("ex2", "q", "b", null),
+                new RabbitmqSeedSpec.BindingDecl("ex2", "q", "c", null)));
+    assertEquals(6, seed.seedEntryCount());
   }
 
   @Test

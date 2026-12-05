@@ -45,8 +45,8 @@ public class KailashRelayAutoConfiguration {
   }
 
   @Bean
-  RelayManager relayManager() {
-    return new RelayManager();
+  RelayManager relayManager(RelayProperties relayProperties) {
+    return new RelayManager(relayProperties.getMaxConnectionsPerSlot());
   }
 
   @Bean
@@ -68,8 +68,8 @@ public class KailashRelayAutoConfiguration {
 
   @Bean
   CdpHandshakeInterceptor cdpHandshakeInterceptor(
-      RelaySeams seams, CdpTargetCatalog targetCatalog) {
-    return new CdpHandshakeInterceptor(seams, targetCatalog);
+      RelaySeams seams, CdpTargetCatalog targetCatalog, RelayManager relayManager) {
+    return new CdpHandshakeInterceptor(seams, targetCatalog, relayManager);
   }
 
   @Bean

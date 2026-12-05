@@ -41,8 +41,9 @@ class ContractClosureTest {
 
   @Test
   void seedRequest_instanceFieldOnlyReachesDriver() {
+
     Set<String> allowed =
-        Set.of("slotId", "resourceName", "slotCredentials", "connection", "instance");
+        Set.of("slotId", "resourceName", "slotCredentials", "connection", "instance", "tenantId");
     Set<String> actual =
         Arrays.stream(SeedRequest.class.getRecordComponents())
             .map(java.lang.reflect.RecordComponent::getName)
@@ -63,7 +64,14 @@ class ContractClosureTest {
   void shellRequest_carriesInstanceHandle_adminEntryOnlyHere() {
 
     Set<String> allowed =
-        Set.of("slotId", "resourceName", "slotUsername", "spec", "instance", "consumerSpec");
+        Set.of(
+            "slotId",
+            "resourceName",
+            "slotUsername",
+            "spec",
+            "instance",
+            "consumerSpec",
+            "tenantId");
     Set<String> actual =
         Arrays.stream(ShellRequest.class.getRecordComponents())
             .map(java.lang.reflect.RecordComponent::getName)

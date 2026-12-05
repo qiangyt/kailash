@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.sdk.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 /**
@@ -57,4 +58,36 @@ public abstract class SeedSpec {
    * @return true means there is no seed content to fill
    */
   public abstract boolean isEmpty();
+
+  /**
+   * Total number of entries this seed writes, checked against the global limit before driver calls.
+   *
+   * <p>The default implementation fails immediately so older plugins do not throw {@code
+   * AbstractMethodError} after upgrade. Plugins must override this method and return the real entry
+   * count; the default must not return 0 because that would bypass the global entry limit.
+   *
+   * @return entry count, or 0 when nothing is written
+   * @throws SeedEntryCountUnsupportedException the plugin has not implemented entry counting and
+   *     must be upgraded
+   */
+  @JsonIgnore
+  public int seedEntryCount() {
+    throw new SeedEntryCountUnsupportedException(
+        "Plugin seed spec must implement seedEntryCount() during migration: "
+            + getClass().getName()
+            + " (category="
+            + category()
+            + ")");
+  }
+
+  /**
+   * Plugin-specific entry limit. The default adds no restriction; the engine uses the smaller of
+   * the global configured limit and this plugin limit.
+   *
+   * @return plugin entry limit
+   */
+  @JsonIgnore
+  public int seedEntryLimit() {
+    return Integer.MAX_VALUE;
+  }
 }

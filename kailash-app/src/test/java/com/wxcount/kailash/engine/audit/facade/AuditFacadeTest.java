@@ -81,6 +81,31 @@ class AuditFacadeTest {
   }
 
   @Test
+  void slotHistory_deletedSlot_ownerUserIdMatches_passesWithoutOperatorFallback() {
+    AuthContext.set("u9", "alice-renamed", UserRole.USER);
+    when(slotService.findSlot("s-del")).thenReturn(Optional.empty());
+    when(queryService.acquiredByOwner("s-del", "u9")).thenReturn(true);
+    when(queryService.slotHistory("s-del")).thenReturn(List.of());
+
+    assertThat(facade.auditSlotHistory("s-del")).isEmpty();
+    verify(queryService).acquiredByOwner("s-del", "u9");
+    verify(queryService, never()).acquiredBy("s-del", "alice-renamed");
+  }
+
+  @Test
+  void slotHistory_deletedSlot_legacyOperatorFallback_passes() {
+    AuthContext.set("u9", "alice", UserRole.USER);
+    when(slotService.findSlot("s-legacy")).thenReturn(Optional.empty());
+    when(queryService.acquiredByOwner("s-legacy", "u9")).thenReturn(false);
+    when(queryService.acquiredBy("s-legacy", "alice")).thenReturn(true);
+    when(queryService.slotHistory("s-legacy")).thenReturn(List.of());
+
+    assertThat(facade.auditSlotHistory("s-legacy")).isEmpty();
+    verify(queryService).acquiredByOwner("s-legacy", "u9");
+    verify(queryService).acquiredBy("s-legacy", "alice");
+  }
+
+  @Test
   void auditEventsNonRootRejected() {
     AuthContext.set("u9", "alice", UserRole.USER);
     assertThatThrownBy(

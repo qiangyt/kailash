@@ -33,6 +33,8 @@ class ExternalAuthProviderTest {
 
   private static final String SUB = "ut-sub-123456789012345678";
 
+  private static final String RELAY_SUB = "ut-relay-sub-1234567890";
+
   private static JwksVerifier verifierReturning(JWTClaimsSet claims) {
     JwksVerifier verifier = mock(JwksVerifier.class);
     when(verifier.verify(anyString())).thenReturn(claims);
@@ -45,6 +47,13 @@ class ExternalAuthProviderTest {
       props.getExternal().setRootRoles(List.of(rootRoles));
     }
 
+    return new ExternalAuthProvider(verifier, props, mock(TenantRegistryService.class));
+  }
+
+  private static ExternalAuthProvider providerWithAgentUsers(
+      JwksVerifier verifier, String... agentUsers) {
+    AuthProperties props = new AuthProperties();
+    props.getExternal().setAgentUsers(List.of(agentUsers));
     return new ExternalAuthProvider(verifier, props, mock(TenantRegistryService.class));
   }
 
@@ -104,11 +113,14 @@ class ExternalAuthProviderTest {
   }
 
   @Test
-  @DisplayName("roles containing the default mapping code KAILASH_ROOT -> ROOT")
+  @DisplayName("ROOT role wins over both AGENT role and allowlisted subject")
   void defaultRootRole_mapsToRoot() {
     JwksVerifier verifier =
-        verifierReturning(claims(SUB).claim("roles", List.of("OTHER", "KAILASH_ROOT")).build());
-    assertEquals(UserRole.ROOT, provider(verifier).authenticate(bearerRequest("jwt-1")).role());
+        verifierReturning(
+            claims(RELAY_SUB).claim("roles", List.of("KAILASH_ROOT", "KAILASH_AGENT")).build());
+    assertEquals(
+        UserRole.ROOT,
+        providerWithAgentUsers(verifier, RELAY_SUB).authenticate(bearerRequest("jwt-1")).role());
   }
 
   @Test
@@ -119,6 +131,53 @@ class ExternalAuthProviderTest {
     assertEquals(
         UserRole.ROOT,
         provider(verifier, "PLATFORM_ADMIN").authenticate(bearerRequest("jwt-1")).role());
+  }
+
+  @Test
+  @DisplayName("dedicated agent role KAILASH_AGENT -> AGENT (legacy role channel restored)")
+  void dedicatedAgentRole_mapsToAgent() {
+    JwksVerifier verifier =
+        verifierReturning(claims(SUB).claim("roles", List.of("KAILASH_AGENT")).build());
+    assertEquals(UserRole.AGENT, provider(verifier).authenticate(bearerRequest("jwt-1")).role());
+  }
+
+  @Test
+  @DisplayName("shared IAM_TEAM_VIEW permission without subject allowlist -> USER")
+  void sharedPermissionWithoutAllowlist_mapsToUser() {
+    JwksVerifier verifier =
+        verifierReturning(claims(SUB).claim("roles", List.of("IAM_TEAM_VIEW")).build());
+    assertEquals(UserRole.USER, provider(verifier).authenticate(bearerRequest("jwt-1")).role());
+  }
+
+  @Test
+  @DisplayName("allowlisted relay subject -> AGENT (exact sub match)")
+  void allowlistedSubject_mapsToAgent() {
+    JwksVerifier verifier =
+        verifierReturning(claims(RELAY_SUB).claim("roles", List.of("IAM_TEAM_VIEW")).build());
+    assertEquals(
+        UserRole.AGENT,
+        providerWithAgentUsers(verifier, RELAY_SUB).authenticate(bearerRequest("jwt-1")).role());
+  }
+
+  @Test
+  @DisplayName("different subject with the same shared permission -> USER")
+  void unlistedSubjectWithSharedPermission_mapsToUser() {
+    JwksVerifier verifier =
+        verifierReturning(claims(SUB).claim("roles", List.of("IAM_TEAM_VIEW")).build());
+    assertEquals(
+        UserRole.USER,
+        providerWithAgentUsers(verifier, RELAY_SUB).authenticate(bearerRequest("jwt-1")).role());
+  }
+
+  @Test
+  @DisplayName("subject matching is case-sensitive: differently cased relay sub -> USER")
+  void subjectMatchIsCaseSensitive() {
+    JwksVerifier verifier =
+        verifierReturning(
+            claims("UT-RELAY-SUB-1234567890").claim("roles", List.of("IAM_TEAM_VIEW")).build());
+    assertEquals(
+        UserRole.USER,
+        providerWithAgentUsers(verifier, RELAY_SUB).authenticate(bearerRequest("jwt-1")).role());
   }
 
   @Test

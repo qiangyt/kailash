@@ -53,9 +53,9 @@ compose 栈里就是 `./data/agent-snapshots`，本来就在 `./data` 里面，�
 恢复是反过程——停栈、用备份替换、起栈。要为此计划停机；没有在线备份这条路。
 
 ```bash
-docker compose --env-file .env --env-file .env.secrets down
+docker compose --env-file .env --env-file .env.local down
 cp -a data /path/to/backup-$(date +%Y%m%d-%H%M%S)
-docker compose --env-file .env --env-file .env.secrets up -d
+docker compose --env-file .env --env-file .env.local up -d
 ```
 
 恢复后验证：`curl -fsS http://<your-host>:18080/actuator/health`，然后真走一遍 slot 的
@@ -69,9 +69,9 @@ Flyway 每次启动都校验 schema。如果你曾为熬过事故手 `ALTER` 过
 恢复路径：
 
 ```bash
-docker compose --env-file .env --env-file .env.secrets down
+docker compose --env-file .env --env-file .env.local down
 rm -f data/kailash.db          # meta store；agent 的快照 payload 不受影响
-docker compose --env-file .env --env-file .env.secrets up -d
+docker compose --env-file .env --env-file .env.local up -d
 # Flyway 重建 schema；agent 重连后重新注册实例
 ```
 

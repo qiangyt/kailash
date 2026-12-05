@@ -41,6 +41,9 @@ package com.wxcount.kailash.sdk.dto;
  * @param instance full handle of the bound instance (backfilled by the engine, with admin
  *     credentials — for the driver's trusted on-behalf installation to locate the instance only;
  *     null for instanceless categories)
+ * @param tenantId the slot's tenant identifier ({@code ka_slot.tenant_id}; {@code null} for ROOT /
+ *     platform-scoped slots). Carried across seed-side wire operations (PROVISION / RESTORE seed
+ *     step) so agent-side execution preserves tenant context consistently.
  * @author kailash-sdk
  * @since 0.3.0
  */
@@ -49,4 +52,25 @@ public record SeedRequest(
     String resourceName,
     SlotCredentials slotCredentials,
     ResourceConnection connection,
-    InstanceHandle instance) {}
+    InstanceHandle instance,
+    String tenantId) {
+
+  /**
+   * Compatibility constructor without tenantId (defaults to {@code null} — platform scope), for
+   * direct test call sites. Production assembly always uses the canonical constructor.
+   *
+   * @param slotId unique slot identifier
+   * @param resourceName resource name
+   * @param slotCredentials slot credentials
+   * @param connection structured connection
+   * @param instance bound instance handle
+   */
+  public SeedRequest(
+      String slotId,
+      String resourceName,
+      SlotCredentials slotCredentials,
+      ResourceConnection connection,
+      InstanceHandle instance) {
+    this(slotId, resourceName, slotCredentials, connection, instance, null);
+  }
+}

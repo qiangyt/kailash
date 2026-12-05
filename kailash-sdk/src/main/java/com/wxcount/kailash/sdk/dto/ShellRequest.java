@@ -40,6 +40,9 @@ package com.wxcount.kailash.sdk.dto;
  *     translation — the translated {@link ShellSpec} is not polymorphic and cannot carry the type
  *     id, while the inline seed translation needs the full consumer spec. The embedded channel
  *     ignores it (the kernel consumes the already-translated {@code spec}).
+ * @param tenantId the slot's tenant identifier ({@code ka_slot.tenant_id}; {@code null} for ROOT /
+ *     platform-scoped slots). Used by drivers for tenant-scoped credential group isolation (H6) and
+ *     per-tenant allowlists such as chrome proxyPort (M1).
  * @author kailash-sdk
  * @since 0.3.0
  */
@@ -49,12 +52,33 @@ public record ShellRequest(
     String slotUsername,
     ShellSpec spec,
     InstanceHandle instance,
-    SlotSpec consumerSpec) {
+    SlotSpec consumerSpec,
+    String tenantId) {
 
   /**
-   * Compatibility constructor without the consumer spec (the pre-0.6.0 shape) — for direct
-   * construction call sites (driver L2 ITs / UTs) that never cross the remote wire. Production
-   * assembly always uses the canonical constructor.
+   * Compatibility constructor without tenantId (defaults to {@code null} — platform scope).
+   *
+   * @param slotId slot unique identifier
+   * @param resourceName resource name
+   * @param slotUsername slot account name
+   * @param spec shell parameters
+   * @param instance bound instance handle
+   * @param consumerSpec consumer polymorphic spec
+   */
+  public ShellRequest(
+      String slotId,
+      String resourceName,
+      String slotUsername,
+      ShellSpec spec,
+      InstanceHandle instance,
+      SlotSpec consumerSpec) {
+    this(slotId, resourceName, slotUsername, spec, instance, consumerSpec, null);
+  }
+
+  /**
+   * Compatibility constructor without the consumer spec or tenantId (the pre-0.6.0 shape) — for
+   * direct construction call sites (driver L2 ITs / UTs) that never cross the remote wire.
+   * Production assembly always uses the canonical constructor.
    *
    * @param slotId slot unique identifier
    * @param resourceName resource name
@@ -68,6 +92,6 @@ public record ShellRequest(
       String slotUsername,
       ShellSpec spec,
       InstanceHandle instance) {
-    this(slotId, resourceName, slotUsername, spec, instance, null);
+    this(slotId, resourceName, slotUsername, spec, instance, null, null);
   }
 }

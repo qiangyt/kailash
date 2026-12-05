@@ -7,7 +7,7 @@
 <template>
   <header class="topbar">
     <div class="brand">
-      <div class="logo" v-html="logoRaw" />
+      <BrandLogo class="logo" />
       <span class="name">Kailash</span>
     </div>
     <nav class="nav">
@@ -61,8 +61,8 @@ import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { Message } from "@arco-design/web-vue";
 import { IconSun, IconMoon } from "@arco-design/web-vue/es/icon";
-import logoRaw from "@brand/kailash-logo.svg?raw";
 import ProfileDialog from "./ProfileDialog.vue";
+import BrandLogo from "./BrandLogo.vue";
 import { useAuthStore } from "../stores/auth";
 import { getLocale, setLocale } from "../i18n";
 import { dark, toggleTheme } from "../theme";
@@ -128,7 +128,7 @@ async function onPasswordSave(payload: { oldPassword: string; newPassword: strin
   border-bottom: 1px solid var(--color-border-2);
 }
 .brand { display: flex; align-items: center; gap: 8px; }
-.brand .logo :deep(svg) { display: block; width: 22px; height: 22px; }
+.brand .logo { display: block; width: 22px; height: 22px; }
 .brand .name { font-size: 14px; font-weight: 600; letter-spacing: .02em; }
 .nav { display: flex; gap: 4px; }
 .nav a { padding: 5px 12px; border-radius: 4px; font-size: 13px; cursor: pointer; color: var(--color-text-2); text-decoration: none; }

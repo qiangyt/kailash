@@ -507,7 +507,7 @@ public class AgentOperationExecutor {
             operation.slotId(),
             category,
             out.resourceName());
-        kernel.provision(inlineSeedRequest(operation, out, instance), content);
+        kernel.provision(inlineSeedRequest(operation, out, instance, request.tenantId()), content);
       }
     }
     return mapper.writeValueAsString(out);
@@ -531,7 +531,8 @@ public class AgentOperationExecutor {
             textOrThrow(payload, "resourceName", operation),
             slotCredentialsOf(payload),
             connectionOf(operation, payload),
-            instance);
+            instance,
+            textOrNull(payload.get("tenantId")));
     log.info(
         "[kailash-agent] kernel provision slotId={}, category={}, resource={}, identity=slot",
         operation.slotId(),
@@ -588,7 +589,8 @@ public class AgentOperationExecutor {
               shellRequest.resourceName(),
               slotCredentialsOf(payload),
               connectionOf(operation, payload),
-              instance),
+              instance,
+              shellRequest.tenantId()),
           snapshotRef);
       return;
     }
@@ -665,7 +667,9 @@ public class AgentOperationExecutor {
         textOrThrow(payload, "resourceName", operation),
         textOrNull(payload.get("slotUsername")),
         shellSpec,
-        instance);
+        instance,
+        null,
+        textOrNull(payload.get("tenantId")));
   }
 
   private SlotSpec specOrNull(JsonNode payload) {
@@ -679,9 +683,17 @@ public class AgentOperationExecutor {
   }
 
   private static SeedRequest inlineSeedRequest(
-      AgentMessages.OperationView operation, AcquireResult out, InstanceHandle instance) {
+      AgentMessages.OperationView operation,
+      AcquireResult out,
+      InstanceHandle instance,
+      String tenantId) {
     return new SeedRequest(
-        operation.slotId(), out.resourceName(), out.credentials(), out.connection(), instance);
+        operation.slotId(),
+        out.resourceName(),
+        out.credentials(),
+        out.connection(),
+        instance,
+        tenantId);
   }
 
   private ResourceConnection connectionOf(AgentMessages.OperationView operation, JsonNode payload) {

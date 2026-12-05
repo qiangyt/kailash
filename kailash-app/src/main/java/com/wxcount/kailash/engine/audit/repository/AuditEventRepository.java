@@ -16,7 +16,10 @@ public interface AuditEventRepository
 
   List<AuditEventEntity> findBySlotIdOrderByOccurredAtAscIdAsc(String slotId);
 
-  boolean existsBySlotIdAndEventTypeAndOperatorAndOutcome(
+  boolean existsBySlotIdAndEventTypeAndOwnerUserIdAndOutcome(
+      String slotId, String eventType, String ownerUserId, String outcome);
+
+  boolean existsBySlotIdAndEventTypeAndOperatorAndOutcomeAndOwnerUserIdIsNull(
       String slotId, String eventType, String operator, String outcome);
 
   Optional<AuditEventEntity>

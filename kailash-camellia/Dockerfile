@@ -5,6 +5,8 @@
 
 FROM bellsoft/liberica-openjdk-debian:25
 
+ENV JAVA_TOOL_OPTIONS=-XX:-UseBASE64Intrinsics
+
 WORKDIR /app
 
 COPY target/docker/app.jar /app/app.jar

@@ -13,8 +13,9 @@ table is the OpenAPI document served by your own instance
 - **Base URL** — the examples on this site use `http://<your-host>:18080`;
   substitute your instance's host and API port.
 - **Authentication** — everything under `/api/*` requires HTTP Basic or a
-  Bearer token. `POST /api/auth/login`, `/v3/api-docs` and `/actuator/*` are
-  the only anonymous surfaces. See [Auth & Ownership](concepts/auth-ownership.md).
+  Bearer token. `POST /api/auth/login`, `/v3/api-docs` and `/actuator/health`
+  are anonymous. `/actuator/metrics` and `/actuator/prometheus` require ROOT;
+  USER and AGENT tokens receive 403. See [Auth & Ownership](concepts/auth-ownership.md).
 - **Roles** — `ROOT` is the administrator role; "any user" below means any
   authenticated user (ROOT included). `AGENT` is a service account for data-plane
   processes, not a human slot consumer; its allowed surface is listed under
@@ -172,6 +173,24 @@ WebSocket upgrade `/api/slots/{slotId}/cdp` and `/api/slots/{slotId}/cdp/json/ve
 for stock CDP clients that cannot set headers; every other REST endpoint
 requires the `Authorization` header and answers 401 without it.
 
+### CDP WebSocket handshake
+
+`GET /api/slots/{slotId}/cdp` accepts one active relay bridge per occupied
+connection slot. `kailash.cdp-relay.max-connections-per-slot` defaults to **4**
+and must be at least 1. The limit counts both completed bridges and handshakes
+that have passed authentication and ownership checks but have not finished
+connecting. A rejected handshake does not consume capacity; closing a bridge or
+failing to establish its upstream releases the capacity for a later handshake.
+
+| HTTP status | Meaning |
+| --- | --- |
+| `405` | The handshake method is not `GET`. |
+| `400` | `Upgrade` is not a single `websocket` value (protocol lists such as `h2c, websocket` are rejected), `Connection` is not exactly `Upgrade` or `upgrade` (mixed case and lists are rejected), or `Sec-WebSocket-Key` is not valid base64 encoding exactly 16 bytes. |
+| `426` | `Sec-WebSocket-Version` is missing or not `13`; the response includes `Sec-WebSocket-Version: 13`. |
+| `429` | The slot has reached `kailash.cdp-relay.max-connections-per-slot`. Close an existing bridge before reconnecting. |
+
+These checks run before a connection slot is reserved.
+
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
 | `POST` | `/api/auth/login` | anonymous | Validate credentials and return a Bearer token. The token TTL defaults to 12h (`kailash.auth.token-ttl`). Rate-limited: 5 failed attempts lock that IP + username pair for 5 minutes, and failures on the Basic channel count into the same window. In external auth mode this endpoint answers 501 (`AUTH-1011`) — tokens come from your IAM. |
@@ -256,17 +275,20 @@ owner may also read. What gets recorded and retention rules are in
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
-| `GET` | `/api/audit/events` | ROOT | Paged audit-event query. Filters: `slotId`, `callerApp`, `callerRun`, `category`, `operator`, `eventType`, `outcome` (`SUCCESS`/`FAILURE`), `triggerSource`, `from`/`to` (ISO-8601, `from > to` is a 400), `page`, `size` (default 50, max 200), `sort` (default `occurredAt,desc`). |
+| `GET` | `/api/audit/events` | ROOT | Paged audit-event query. Filters: `slotId`, `callerApp`, `callerRun`, `category`, `operator`, `eventType`, `outcome` (`SUCCESS`/`FAILURE`), `triggerSource`, `from`/`to` (ISO-8601, `from > to` is a 400), `page`, `size` (default 50, max 200), `sort` (default `occurredAt,desc`). `category`, `eventType`, `outcome`, and `triggerSource` accept comma-separated values for OR matching within each group (AND across groups). |
 | `GET` | `/api/audit/events/export` | ROOT | Same filters as above, no paging: a streamed `application/x-ndjson` export, one event per line, `occurredAt` ascending. |
-| `GET` | `/api/audit/stats` | ROOT | Usage statistics; `groupBy` is required (`category`, `callerApp`, `callerRun`, `operator`, `tenantId` or `agentId`), `from`/`to` and `granularity` (`HOUR`/`DAY`) optional. |
+| `GET` | `/api/audit/stats` | ROOT | Usage statistics; `groupBy` is required (`category`, `callerApp`, `callerRun`, `operator`, `tenantId` or `agentId`), `from`/`to` and `granularity` (`HOUR`/`DAY`) optional. When `from`/`to` are omitted, the query defaults to a 30-day window (`[now-30d, now]`); queries matching more than 50,000 rows return 400 (`KAILASH-4001`, narrow `from`/`to`). |
 | `DELETE` | `/api/audit/events?before=` | ROOT | Purge events older than the required ISO-8601 `before` timestamp; returns the deleted count. The purge itself is audited. |
+
+**`detail` field truncation**: an event's `detail` object is capped at 65,536 characters at write time. Oversized details are not truncated byte-wise (that would corrupt the JSON); instead they are stored as a valid summary object `{"_truncated": true, "originalLength": <chars>, "preview": "<first 16,384 chars>"}` — always parseable, and the original length is preserved for diagnosis. `operator` is capped at 255 characters. Credentials in `detail.spec.requestedCredentials` are masked (`password`/`token` become `"***"`).
 
 ## Everything else
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
 | `GET` | `/v3/api-docs` | anonymous | The instance's OpenAPI 3 document (JSON), covering every registered category — first-party and third-party, enabled or not. |
-| `GET` | `/actuator/health` · `/metrics` · `/prometheus` | anonymous | Health, metrics and Prometheus scrape endpoints. `/actuator/health` is the quickest liveness check. |
+| `GET` | `/actuator/health` | anonymous | Liveness check; remains available to unauthenticated health probes. |
+| `GET` | `/actuator/metrics` · `/actuator/prometheus` | ROOT | Metrics and Prometheus scrape endpoints. Configure collectors with a ROOT Bearer token; USER and AGENT tokens receive 403. |
 
 There is no interactive Swagger UI: the server ships the springdoc *api*
 starter, which serves the OpenAPI document but no UI. Generate a client from
@@ -308,6 +330,7 @@ expired, reclamation pending) as retry-later too; everything else in the
 | `SLOT-1022` | 409 | Placement conflict — the placement pipeline refuses (tenant sites exhausted with provider fallback disabled / credential-group pinned instance unavailable / provider-pool quota exhausted / provider snapshot with fallback disabled). The response `message` is the verbatim diagnostic sentence (instance name, tenant, quota numbers), not an i18n summary: consume it as `messageKey` + `message` together — the `messageKey` is stable for localization, the `message` names the concrete cause. |
 | `SLOT-1023` | 501 | The category does not support the logs probe (e.g. chrome — browser contexts carry no log semantics; the driver's design-unsupported answer, translated like SLOT-1020). |
 | `SLOT-1025` | 400 | Spec field validation failed — an identifier, timeout/version range, credential shape or snapshot/template match did not pass validation, or an invalid `idempotencyKey` (checked on MCP and direct-call entries; the REST entry pre-intercepts it via bean validation); also answered to an acquire whose `idempotencyKey` is already bound to a slot acquired with a different `spec` or a different `snapshotId` than the one the key is bound to (resend the original request unchanged, use a new key, or release the bound slot first). The `message` is the verbatim diagnostic sentence, not an i18n summary — consume it as `messageKey` + `message` together. |
+| `SLOT-1026` | 409 | Instance name ownership conflict — the `(category, name)` is already registered by another agent, and a register declaring the same name from a different agent refuses to take it over (re-registering your own instances is a normal upsert and never answers this code). The whole register batch is rejected and rolled back; the requesting agent's WS connection (the connection that sent the clashing register) is dropped by the notify router as with any rejected register — the owning agent's connection is unaffected. The `message` is the verbatim diagnostic sentence naming the instance and both agentIds — consume it as `messageKey` + `message` together. Taking over an instance legitimately = remove it from the owning agent's declaration (its next register retires the row once it has no active slots) or clear the row via an operator DB intervention, then re-register. Each rejected attempt also lands one `INSTANCE_REGISTER` audit row with outcome `FAILURE` (detail: `category`/`name`/`existingAgentId`/`requestedAgentId`). |
 
 **Auth (`AUTH-…`)**
 

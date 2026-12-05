@@ -84,6 +84,7 @@ public class RemoteAgentDispatcher implements SlotDriver {
     ObjectNode node = mapper.createObjectNode();
     node.put("category", req.instance().category());
     node.put("resourceName", req.resourceName());
+    putTenantId(node, req.tenantId());
     putSlotCredentials(node, req.slotCredentials());
     putConnection(node, req.connection());
     if (payload != null) {
@@ -135,6 +136,7 @@ public class RemoteAgentDispatcher implements SlotDriver {
     ObjectNode node = mapper.createObjectNode();
     node.put("category", req.instance().category());
     node.put("resourceName", req.resourceName());
+    putTenantId(node, req.tenantId());
     putSlotCredentials(node, req.slotCredentials());
     putConnection(node, req.connection());
     node.put("snapshotRef", snapshotRef);
@@ -157,7 +159,7 @@ public class RemoteAgentDispatcher implements SlotDriver {
 
   @Override
   public ProbeResult.LogsProbe probeLogs(ShellRequest req, int page, int size, String query) {
-    ObjectNode node = shellPayload(req);
+    ObjectNode node = shellPayloadBase(req);
     node.put("page", page);
     node.put("size", size);
     if (query != null) {
@@ -246,6 +248,12 @@ public class RemoteAgentDispatcher implements SlotDriver {
   }
 
   private ObjectNode shellPayload(ShellRequest req) {
+    ObjectNode node = shellPayloadBase(req);
+    putTenantId(node, req.tenantId());
+    return node;
+  }
+
+  private ObjectNode shellPayloadBase(ShellRequest req) {
     ObjectNode node = mapper.createObjectNode();
     node.put("category", req.instance().category());
     if (req.consumerSpec() != null) {
@@ -256,6 +264,14 @@ public class RemoteAgentDispatcher implements SlotDriver {
       node.put("slotUsername", req.slotUsername());
     }
     return node;
+  }
+
+  private static void putTenantId(ObjectNode node, String tenantId) {
+    if (tenantId == null) {
+      node.putNull("tenantId");
+    } else {
+      node.put("tenantId", tenantId);
+    }
   }
 
   private ObjectNode slotPayload(Slot slot) {

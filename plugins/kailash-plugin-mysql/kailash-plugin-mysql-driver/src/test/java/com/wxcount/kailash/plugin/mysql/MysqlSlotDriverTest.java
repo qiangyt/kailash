@@ -556,7 +556,7 @@ class MysqlSlotDriverTest {
     String user = "ku_" + DERIVED_HEX;
 
     verify(jdbc).execute("DROP USER IF EXISTS '" + user + "'@'%'");
-    assertThat(groupStore.find("mysql", INSTANCE_NAME, user)).isEmpty();
+    assertThat(groupStore.find("mysql", INSTANCE_NAME, null, user)).isEmpty();
 
     verify(jdbc, never()).execute(startsWith("CREATE DATABASE"));
     verify(jdbc, never()).execute(startsWith("DROP DATABASE"));
@@ -592,7 +592,7 @@ class MysqlSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(slot2, spec2)))
         .isInstanceOf(InternalErrorException.class);
 
-    assertThat(groupStore.find("mysql", INSTANCE_NAME, "u1")).isPresent();
+    assertThat(groupStore.find("mysql", INSTANCE_NAME, null, "u1")).isPresent();
     verify(jdbc, never()).execute(startsWith("DROP USER"));
 
     doReturn(List.of())
@@ -1433,7 +1433,7 @@ class MysqlSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class);
 
-    assertThat(groupStore.find("mysql", INSTANCE_NAME, "saleor")).isEmpty();
+    assertThat(groupStore.find("mysql", INSTANCE_NAME, null, "saleor")).isEmpty();
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class);
   }
@@ -1648,7 +1648,7 @@ class MysqlSlotDriverTest {
     String user = "ku_" + DERIVED_HEX;
     verify(jdbc).execute("DROP USER IF EXISTS '" + user + "'@'%'");
 
-    assertThat(groupStore.find("mysql", INSTANCE_NAME, user)).isEmpty();
+    assertThat(groupStore.find("mysql", INSTANCE_NAME, null, user)).isEmpty();
   }
 
   @Test

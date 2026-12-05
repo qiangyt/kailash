@@ -20,10 +20,14 @@ import com.wxcount.kailash.sdk.dto.audit.AuditStatsGroup;
 import com.wxcount.kailash.sdk.dto.audit.AuditStatsResult;
 import com.wxcount.kailash.sdk.dto.audit.Granularity;
 import com.wxcount.kailash.sdk.error.KailashErrorCode;
+import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,7 +54,11 @@ import tools.jackson.databind.JsonNode;
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class AuditQueryService {
 
-  private static final java.time.Duration MIN_RETENTION = java.time.Duration.ofHours(24);
+  private static final Duration MIN_RETENTION = Duration.ofHours(24);
+
+  public static final int STATS_MAX_ROWS = 50_000;
+
+  public static final Duration STATS_DEFAULT_WINDOW = Duration.ofDays(30);
 
   public static final Set<String> SORT_FIELDS =
       Set.of(
@@ -78,6 +86,12 @@ public class AuditQueryService {
 
   public AuditEventPage events(AuditEventQuery query) {
     ParsedSort parsed = parseSort(query.sort() == null ? DEFAULT_SORT : query.sort());
+    List<String> categories = parseCsvFilter(query.category(), "category");
+    List<String> eventTypes =
+        requireEnumValues(query.eventType(), AuditEventType.class, "eventType");
+    List<String> outcomes = requireOutcomes(query.outcome());
+    List<String> triggerSources =
+        requireEnumValues(query.triggerSource(), TriggerSource.class, "triggerSource");
     int page = query.page();
     int size = query.size();
     Specification<AuditEventEntity> spec =
@@ -92,21 +106,13 @@ public class AuditQueryService {
           if (query.callerRun() != null) {
             where.add(cb.equal(root.get("callerRun"), query.callerRun()));
           }
-          if (query.category() != null) {
-            where.add(cb.equal(root.get("category"), query.category()));
-          }
+          addMultiValuePredicate(where, root, cb, "category", categories);
           if (query.operator() != null) {
             where.add(cb.equal(root.get("operator"), query.operator()));
           }
-          if (query.eventType() != null) {
-            where.add(cb.equal(root.get("eventType"), query.eventType()));
-          }
-          if (query.outcome() != null) {
-            where.add(cb.equal(root.get("outcome"), query.outcome()));
-          }
-          if (query.triggerSource() != null) {
-            where.add(cb.equal(root.get("triggerSource"), query.triggerSource()));
-          }
+          addMultiValuePredicate(where, root, cb, "eventType", eventTypes);
+          addMultiValuePredicate(where, root, cb, "outcome", outcomes);
+          addMultiValuePredicate(where, root, cb, "triggerSource", triggerSources);
           if (query.from() != null) {
             where.add(cb.greaterThanOrEqualTo(root.get("occurredAt"), query.from()));
           }
@@ -131,25 +137,101 @@ public class AuditQueryService {
         result.getContent(), result.getNumber(), result.getSize(), result.getTotalElements());
   }
 
-  public AuditStatsResult stats(AuditStatsQuery query) {
-    Specification<AuditEventEntity> spec =
-        (root, cq, cb) -> {
-          List<Predicate> where = new ArrayList<>();
-          if (query.from() != null) {
-            where.add(cb.greaterThanOrEqualTo(root.get("occurredAt"), query.from()));
-          }
-          if (query.to() != null) {
-            where.add(cb.lessThanOrEqualTo(root.get("occurredAt"), query.to()));
-          }
-          return cb.and(where.toArray(new Predicate[0]));
-        };
+  public static List<String> parseCsvFilter(String raw, String paramName) {
+    if (raw == null) {
+      return List.of();
+    }
+    String[] parts = raw.split(",", -1);
+    List<String> values = new ArrayList<>(parts.length);
+    for (String part : parts) {
+      String trimmed = part.trim();
+      if (trimmed.isEmpty()) {
+        throw new BadRequestException(
+            KailashErrorCode.INVALID_ARGUMENT,
+            paramName + " must not contain empty values, got: " + raw);
+      }
+      values.add(trimmed);
+    }
+    return List.copyOf(values);
+  }
 
-    List<AuditEventEntity> events = repository.findAll(spec);
+  public static <E extends Enum<E>> List<String> requireEnumValues(
+      String raw, Class<E> type, String paramName) {
+    List<String> values = parseCsvFilter(raw, paramName);
+    for (String token : values) {
+      try {
+        Enum.valueOf(type, token);
+      } catch (IllegalArgumentException e) {
+        throw new BadRequestException(
+            KailashErrorCode.INVALID_ARGUMENT,
+            paramName
+                + " must be one of "
+                + Arrays.toString(type.getEnumConstants())
+                + ", got: "
+                + token,
+            e);
+      }
+    }
+    return values;
+  }
+
+  public static List<String> requireOutcomes(String raw) {
+    List<String> values = parseCsvFilter(raw, "outcome");
+    for (String token : values) {
+      if (!AuditEventRecord.OUTCOME_SUCCESS.equals(token)
+          && !AuditEventRecord.OUTCOME_FAILURE.equals(token)) {
+        throw new BadRequestException(
+            KailashErrorCode.INVALID_ARGUMENT, "outcome must be SUCCESS or FAILURE, got: " + token);
+      }
+    }
+    return values;
+  }
+
+  private static void addMultiValuePredicate(
+      List<Predicate> where,
+      Root<AuditEventEntity> root,
+      CriteriaBuilder cb,
+      String field,
+      List<String> values) {
+    if (values.isEmpty()) {
+      return;
+    }
+    if (values.size() == 1) {
+      where.add(cb.equal(root.get(field), values.get(0)));
+    } else {
+      where.add(root.get(field).in(values));
+    }
+  }
+
+  public AuditStatsResult stats(AuditStatsQuery query) {
+    Instant now = Instant.now();
+    Instant effectiveTo = query.to() != null ? query.to() : now;
+    Instant effectiveFrom =
+        query.from() != null ? query.from() : effectiveTo.minus(STATS_DEFAULT_WINDOW);
+    if (effectiveFrom.isAfter(effectiveTo)) {
+      throw new BadRequestException(
+          KailashErrorCode.INVALID_ARGUMENT,
+          "audit stats window inverted: from " + effectiveFrom + " is after to " + effectiveTo);
+    }
+
+    Specification<AuditEventEntity> spec =
+        (root, cq, cb) ->
+            cb.and(
+                cb.greaterThanOrEqualTo(root.get("occurredAt"), effectiveFrom),
+                cb.lessThanOrEqualTo(root.get("occurredAt"), effectiveTo));
+
+    List<AuditEventEntity> events =
+        repository.findAll(spec, PageRequest.of(0, STATS_MAX_ROWS + 1)).getContent();
+    if (events.size() > STATS_MAX_ROWS) {
+      throw new BadRequestException(
+          KailashErrorCode.INVALID_ARGUMENT,
+          "audit stats window too broad (fetched >50000 rows), narrow from/to");
+    }
     log.debug(
         "[audit-stats] groupBy={} from={} to={} granularity={} fetched={}",
         query.groupBy(),
-        query.from(),
-        query.to(),
+        effectiveFrom,
+        effectiveTo,
         query.granularity(),
         events.size());
 
@@ -163,7 +245,7 @@ public class AuditQueryService {
             .toList();
 
     return new AuditStatsResult(
-        query.groupBy(), query.from(), query.to(), query.granularity(), groups);
+        query.groupBy(), effectiveFrom, effectiveTo, query.granularity(), groups);
   }
 
   private static String getGroupKey(AuditEventEntity entity, String groupBy) {
@@ -298,8 +380,13 @@ public class AuditQueryService {
     return history;
   }
 
+  public boolean acquiredByOwner(String slotId, String ownerUserId) {
+    return repository.existsBySlotIdAndEventTypeAndOwnerUserIdAndOutcome(
+        slotId, AuditEventType.ACQUIRE.name(), ownerUserId, AuditEventRecord.OUTCOME_SUCCESS);
+  }
+
   public boolean acquiredBy(String slotId, String operator) {
-    return repository.existsBySlotIdAndEventTypeAndOperatorAndOutcome(
+    return repository.existsBySlotIdAndEventTypeAndOperatorAndOutcomeAndOwnerUserIdIsNull(
         slotId, AuditEventType.ACQUIRE.name(), operator, AuditEventRecord.OUTCOME_SUCCESS);
   }
 

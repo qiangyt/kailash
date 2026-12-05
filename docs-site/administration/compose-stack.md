@@ -102,18 +102,21 @@ network.
 ## Env key layering
 
 Two files drive every compose invocation (`--env-file .env --env-file
-.env.secrets`). Neither ships in the repository: `.env.example` is the template
-for the first, and the second you create yourself.
+.env.local`). `.env` is created from `.env.example`; `.env.local` is the
+git-tracked team-shared weak-credential file for the isolated test stack only.
+Real deployments manage strong credentials independently and do not use
+`e2e/stack/` for secret management.
 
 - **`.env`** — created from `.env.example`: all image tags, the port map
   above, and non-secret values (database usernames, the hatchet admin email).
   Changing a port or an image tag happens here.
-- **`.env.secrets`** — created by you; the compose-required secrets. Compose
-  fails fast with `missing <KEY>` at `up` when one is absent:
+- **`.env.local`** — git-tracked shared weak credentials for the isolated test
+  stack. Compose fails fast with `missing <KEY>` at `up` when one is absent:
 
 | Key | Meaning |
 | --- | --- |
 | `KAILASH_ROOT_PASSWORD` | ROOT account seed password (kailash refuses to start when it is missing OR shorter than 12 characters — the root account is the single highest-privilege account, so the floor is stricter than the 8 required for user-created accounts) |
+| `KAILASH_META_ENCRYPTION_KEY` | Required Base64-encoded 32-byte key for meta-database encryption. There is no default; the app and Flyway must receive the same value. The tracked e2e value is test-only |
 | `KAILASH_CDP_RELAY_AGENT_PASSWORD` | Password of the relay AGENT account. In local mode, `kailash-init-accounts` seeds this account and the relay logs in with the same credentials, caching the token and logging in again after a 401; no manual token is needed. In external mode during this phase, additionally set `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` to an IAM ROOT service token |
 | `KAILASH_PUBLIC_AGENT_USERNAME` / `KAILASH_PUBLIC_AGENT_PASSWORD` | The stack agent's AGENT account — `kailash-init-accounts` seeds it and the agent logs in with the same credentials (`agentId` = username) |
 | `KAILASH_CLIENT_PASSWORD` | Password of the client user `kailash-init-accounts` seeds (`KAILASH_CLIENT_USER` overrides the default username) — use it for slot traffic and keep `root` for administration |
@@ -129,6 +132,37 @@ still feeds four compose interpolations directly: the `hatchet-1` service's
 and the `kailash-agent` service's `HATCHET_META_PG_JDBC_URL` — the variable
 must be exported (or passed through) for `up` to succeed.
 
+## Meta encryption key and V027
+
+Real deployments must generate and inject their own key; the value tracked in
+`e2e/stack/.env` is deliberately public and test-only:
+
+```bash
+openssl rand -base64 32
+```
+
+The decoded value must be exactly 32 bytes. Store it in your deployment secret
+manager and inject the same `KAILASH_META_ENCRYPTION_KEY` into the kailash app
+container. Kailash uses AES-256-GCM for slot credentials, slot specs, operation
+payloads/results and credential-group passwords. Usernames remain readable.
+There is no default and no plaintext read fallback: a missing/invalid key,
+corrupt ciphertext or unknown version prevents startup or fails the operation.
+
+For an existing deployment, upgrade in this order:
+
+1. Stop all writers and back up the meta database (and agent snapshot payloads).
+2. Inject the key into the new app image's environment before starting it.
+3. Start the new image; Flyway runs **V027** before the app accepts traffic.
+   V027 encrypts legacy plaintext in batches of 500 rows and fails if the key is
+   missing, ciphertext cannot be authenticated, or plaintext remains.
+4. Verify the app is healthy and exercise acquire/use/release before reopening
+   writers.
+
+Do not rotate by changing only the environment variable: existing `v1` rows
+were encrypted with the old key and will no longer decrypt. Rotation requires a
+maintenance window, the old key to decrypt, the new key to re-encrypt, and a
+verified backup/restore path.
+
 ## Image upgrades (manual — compose never auto-pulls for you)
 
 Image tags live in `.env`. Upgrading is a deliberate four-step procedure:
@@ -136,7 +170,7 @@ Image tags live in `.env`. Upgrading is a deliberate four-step procedure:
 1. **Edit `.env`** — set the new tag on the relevant `*_IMAGE` key (pin a
    digest if you want reproducible pulls).
 2. **Pull** — `docker pull <new image>`.
-3. **Recreate** — `docker compose --env-file .env --env-file .env.secrets up -d`.
+3. **Recreate** — `docker compose --env-file .env --env-file .env.local up -d`.
 4. **Verify** — `curl -fsS http://<your-host>:18080/actuator/health`, then
    acquire, use and release a real slot end to end.
 

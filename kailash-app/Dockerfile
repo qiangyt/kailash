@@ -5,6 +5,8 @@
 
 FROM bellsoft/liberica-openjdk-debian:25
 
+ENV JAVA_TOOL_OPTIONS=-XX:-UseBASE64Intrinsics
+
 WORKDIR /app
 
 RUN apt-get update \
@@ -18,6 +20,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends postgresql-client-18 \
     && curl -fsSL -o /tmp/mysql-client.tar.xz \
         "https://dev.mysql.com/get/Downloads/MySQL-9.7/mysql-9.7.2-linux-glibc2.28-x86_64-minimal.tar.xz" \
+    && echo "6fe0baf13792e56afa3d93d6a174b4d5700901db1c8d09665225423dc094d0bb  /tmp/mysql-client.tar.xz" \
+        | sha256sum -c - \
     && mkdir -p /opt/mysql-client \
     && tar -xJf /tmp/mysql-client.tar.xz -C /opt/mysql-client --strip-components=1 \
     && ln -s /opt/mysql-client/bin/mysqldump /usr/local/bin/mysqldump \

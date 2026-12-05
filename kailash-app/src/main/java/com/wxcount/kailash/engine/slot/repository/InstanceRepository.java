@@ -15,7 +15,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface InstanceRepository extends JpaRepository<InstanceEntity, Long> {
+public interface InstanceRepository
+    extends JpaRepository<InstanceEntity, Long>, InstanceRepositoryCustom {
 
   Optional<InstanceEntity> findByCategoryAndName(String category, String name);
 
@@ -31,32 +32,38 @@ public interface InstanceRepository extends JpaRepository<InstanceEntity, Long> 
   @Query("select e from InstanceEntity e where e.category = :category order by e.name")
   List<InstanceEntity> findByCategoryForUpdate(@Param("category") String category);
 
-  @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @Query("select e from InstanceEntity e where e.category = :category and e.name = :name")
-  Optional<InstanceEntity> findByCategoryAndNameForUpdate(
-      @Param("category") String category, @Param("name") String name);
-
-  List<InstanceEntity> findByAgentId(String agentId);
-
-  List<InstanceEntity> findByHealthyFalseAndLastProbeDetailStartingWith(String prefix);
+  @Query("select e from InstanceEntity e where e.agentId = :agentId order by e.name, e.category")
+  List<InstanceEntity> findByAgentIdOrderByNameAscCategoryAsc(@Param("agentId") String agentId);
 
   @Modifying
   @Query(
-      "update InstanceEntity e set e.healthy = :healthy, e.lastProbeAt = :at,"
-          + " e.lastProbeDetail = :detail, e.probeFailures = :failures"
-          + " where e.category = :category and e.name = :name and e.agentId = :agentId")
-  int updateAgentHealth(
+      "update InstanceEntity e set e.healthy = false, e.lastProbeAt = :at,"
+          + " e.lastProbeDetail = :detail, e.probeFailures = 0, e.downSince = :at"
+          + " where e.category = :category and e.name = :name and e.agentId = :agentId"
+          + " and e.healthy = true")
+  int markAgentDown(
       @Param("category") String category,
       @Param("name") String name,
       @Param("agentId") String agentId,
-      @Param("healthy") boolean healthy,
       @Param("at") Instant at,
-      @Param("detail") String detail,
-      @Param("failures") int failures);
+      @Param("detail") String detail);
 
   @Modifying
   @Query(
-      "update InstanceEntity e set e.healthy = :healthy, e.lastProbeAt = :at,"
+      "update InstanceEntity e set e.lastProbeDetail = :detail, e.downSince = :at"
+          + " where e.category = :category and e.name = :name and e.agentId = :agentId"
+          + " and e.healthy = false"
+          + " and e.downSince is null")
+  int markAgentDownStaleDetail(
+      @Param("category") String category,
+      @Param("name") String name,
+      @Param("agentId") String agentId,
+      @Param("at") Instant at,
+      @Param("detail") String detail);
+
+  @Modifying
+  @Query(
+      "update InstanceEntity e set e.healthy = false, e.lastProbeAt = :at,"
           + " e.lastProbeDetail = :detail, e.probeFailures = :failures"
           + " where e.category = :category and e.name = :name and e.agentId = :agentId"
           + " and e.healthy = :wasHealthy and e.probeFailures = :wasFailures")
@@ -64,7 +71,22 @@ public interface InstanceRepository extends JpaRepository<InstanceEntity, Long> 
       @Param("category") String category,
       @Param("name") String name,
       @Param("agentId") String agentId,
-      @Param("healthy") boolean healthy,
+      @Param("at") Instant at,
+      @Param("detail") String detail,
+      @Param("failures") int failures,
+      @Param("wasHealthy") boolean wasHealthy,
+      @Param("wasFailures") int wasFailures);
+
+  @Modifying
+  @Query(
+      "update InstanceEntity e set e.healthy = true, e.lastProbeAt = :at,"
+          + " e.lastProbeDetail = :detail, e.probeFailures = :failures, e.downSince = null"
+          + " where e.category = :category and e.name = :name and e.agentId = :agentId"
+          + " and e.healthy = :wasHealthy and e.probeFailures = :wasFailures")
+  int updateAgentHealthRecovered(
+      @Param("category") String category,
+      @Param("name") String name,
+      @Param("agentId") String agentId,
       @Param("at") Instant at,
       @Param("detail") String detail,
       @Param("failures") int failures,

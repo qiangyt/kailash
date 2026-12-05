@@ -19,7 +19,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 public class SecurityHeadersFilter extends OncePerRequestFilter {
 
-  public static final String CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'";
+  public static final String CSP =
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self';"
+          + " frame-ancestors 'none'";
 
   private final String contentSecurityPolicy;
 
@@ -34,6 +36,13 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
     response.setHeader("X-Content-Type-Options", "nosniff");
     response.setHeader("X-Frame-Options", "DENY");
     response.setHeader("Content-Security-Policy", contentSecurityPolicy);
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    response.setHeader("Strict-Transport-Security", "max-age=31536000");
+    String requestUri = request.getRequestURI();
+    if (requestUri.startsWith("/api/") || requestUri.startsWith("/actuator/")) {
+      response.setHeader("Cache-Control", "no-store");
+    }
     chain.doFilter(request, response);
   }
 

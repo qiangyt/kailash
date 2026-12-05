@@ -59,10 +59,16 @@ JSON
 ```
 
 照常经 relay 连接（见 [Chrome](../categories/chrome.zh.md)）然后导航——这个 context
-的流量（含回环）全部从你的机器出去。（不传 `proxyPort` = 从 chrome 所在主机直连。）
+的流量（含回环）全部从你的机器出去。不传 `proxyPort` 或设为 `null` 表示不配置代理，
+不代表在自带隔离栈里就能直连。
 
 值得知道的行为：
 
+- **你的端口必须在白名单里。** chrome 实例申报 `proxy-port-allowlist`
+  attribute——JSON map：租户 ID → 允许的端口数组（`"*"` 是无租户/平台级 slot
+  的键）。用你的 slot 租户没在列的 `proxyPort` acquire——或实例压根没申报这个
+  attribute——都会 `400 kailash.slot.spec_field_invalid`（fail-closed）。要用自己的
+  端口，找部署管理员把你的租户和端口加进白名单。
 - **回环被强制走代理。** chrome 自 72 起默认对 `localhost`/`127.0.0.1` 绕过代理，
   所以 driver 在 context 上设 `proxyBypassList="<-loopback>"`——反向规则。没有它，
   你的 `127.0.0.1` 页面会静默走直连然后失败。
@@ -70,6 +76,17 @@ JSON
 - **代理只能从 spec 进。** relay 会拦截 client 侧发来的
   `Target.createBrowserContext`，从你的 CDP client 设 per-context 代理会被挡住——
   `proxyPort` 是唯一的门。
+
+## 直连必须另有外部网络 { #direct-access }
+
+参考 Compose 栈只把 Chrome 接到 `internal: true` 网络。该网络没有外部路由，Chrome
+也不接控制面的服务名网络。因此：
+
+- 不传 `proxyPort` 或设为 `null` 表示**不配置代理**；外部 HTTP 请求会失败，不会回落成直连。
+- 配了 `proxyPort` 后，`http://127.0.0.1:18080` 这类宿主发布口仍可访问，因为隧道 client
+  从宿主网络视角拨号。
+- 自定义部署要让浏览器直连外网，必须显式给 Chrome 另接一个可出外网的网络；只把
+  `proxyPort` 设为 `null` 不会凭空产生路由。
 
 ## 接下来 { #whats-next }
 

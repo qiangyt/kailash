@@ -11,6 +11,7 @@ import com.wxcount.kailash.sdk.dto.SeedRequest;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.OptionalInt;
 
 /**
@@ -72,9 +73,10 @@ import java.util.OptionalInt;
  * decisions 32/33), sits on {@link SlotOperations} since the 2026-11-24 merge — it is a business
  * operation executed on the owning agent (agent-only topology: the engine image has no drivers), so
  * it must travel the dispatcher→kernel→driver chain with a compile-pinned signature instead of
- * staying on this interface. All three defaults are of the capability-declaration kind — absence =
- * explicit rejection (false / throws {@link UnsupportedOperationException}), consistent with this
- * principle.
+ * staying on this interface. A fourth default, {@link
+ * #validateInstanceDeclaration(InstanceHandle)}, adds only the universal non-null instance check by
+ * default. All these defaults keep absence explicit rather than silently hiding an unsupported
+ * operation, consistent with this principle.
  *
  * <p>An implementation-level concept that exists only inside the Kailash server process; clients
  * never touch it directly, analogous to a JDBC Driver. The SPI is defined in the contract layer
@@ -113,6 +115,30 @@ public interface SlotDriver extends SlotOperations {
    * credentials (redis instances without a password override this to false).
    */
   boolean requiresAdminCredentials();
+
+  /**
+   * Validates an instance declaration before agent startup or the first registration, using only
+   * constraints the driver can decide locally.
+   *
+   * <p>A violated constraint throws {@link com.wxcount.common.exception.BadRequestException} so the
+   * invalid declaration fails agent startup instead of entering the engine-rejection / WebSocket-
+   * disconnect / reconnect loop. The engine registration chain remains a second validation layer;
+   * this method neither replaces it nor performs network probing.
+   *
+   * <p>The default implementation only verifies that the instance is non-null; it adds no
+   * category-specific declaration constraints. Only MinIO overrides it today, reusing {@link
+   * com.wxcount.kailash.sdk.spi.EndpointShapeValidator} for the bare HTTP(S) endpoint rule ({@code
+   * http(s)://host:port}: lowercase scheme, explicit port 1..65535, no user info, no
+   * path/query/fragment beyond a single trailing slash).
+   *
+   * @param instance the non-null instance declaration loaded by the agent
+   * @throws NullPointerException if the instance is null
+   * @throws com.wxcount.common.exception.BadRequestException if a locally decidable declaration
+   *     constraint is violated
+   */
+  default void validateInstanceDeclaration(InstanceHandle instance) {
+    Objects.requireNonNull(instance, "instance must not be null");
+  }
 
   /**
    * Whether this category's driver supports slot delivery/reconciliation through instances declared

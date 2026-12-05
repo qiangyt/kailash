@@ -957,6 +957,61 @@ class AgentOperationServiceTest {
   }
 
   @Test
+  void compensationCarriesTenantIdFromAcquirePayload() {
+    OperationEntity operation =
+        saveOperation(OperationType.ACQUIRE, AGENT_A, OperationStatus.CANCELLED);
+    operation.setPayload(acquirePayload(null, "\"tenant-a\""));
+
+    service.recordLateResult(
+        AGENT_A, operation.getId(), true, acquireResult("kg-acquire", "slot-user-1"));
+
+    JsonNode payload = JSON.readTree(onlyDeprovision().getPayload());
+    assertThat(payload.get("tenantId").asString()).isEqualTo("tenant-a");
+  }
+
+  @Test
+  void compensationKeepsExplicitNullTenantIdKey() {
+    OperationEntity operation =
+        saveOperation(OperationType.ACQUIRE, AGENT_A, OperationStatus.CANCELLED);
+    operation.setPayload(acquirePayload(null, "null"));
+
+    service.recordLateResult(
+        AGENT_A, operation.getId(), true, acquireResult("kg-acquire", "slot-user-1"));
+
+    JsonNode payload = JSON.readTree(onlyDeprovision().getPayload());
+    assertThat(payload.has("tenantId")).as("tenantId key must be preserved, not dropped").isTrue();
+    assertThat(payload.get("tenantId").isNull()).isTrue();
+  }
+
+  @Test
+  void compensationPutsNullTenantIdKeyWhenAcquirePayloadOmitsIt() {
+    OperationEntity operation =
+        saveOperation(OperationType.ACQUIRE, AGENT_A, OperationStatus.CANCELLED);
+    operation.setPayload(acquirePayload(null));
+
+    service.recordLateResult(
+        AGENT_A, operation.getId(), true, acquireResult("kg-acquire", "slot-user-1"));
+
+    JsonNode payload = JSON.readTree(onlyDeprovision().getPayload());
+    assertThat(payload.has("tenantId")).as("tenantId key must be preserved, not dropped").isTrue();
+    assertThat(payload.get("tenantId").isNull()).isTrue();
+  }
+
+  @Test
+  void compensationSurvivesNonStringTenantIdNode() {
+    OperationEntity operation =
+        saveOperation(OperationType.ACQUIRE, AGENT_A, OperationStatus.CANCELLED);
+    operation.setPayload(acquirePayload(null, "{\"bogus\":1}"));
+
+    service.recordLateResult(
+        AGENT_A, operation.getId(), true, acquireResult("kg-acquire", "slot-user-1"));
+
+    JsonNode payload = JSON.readTree(onlyDeprovision().getPayload());
+    assertThat(payload.has("tenantId")).isTrue();
+    assertThat(payload.get("tenantId").isNull()).isTrue();
+  }
+
+  @Test
   void noCompensationForNonAcquire() {
     OperationEntity operation =
         saveOperation(OperationType.PROVISION, AGENT_A, OperationStatus.CANCELLED);
@@ -2385,8 +2440,13 @@ class AgentOperationServiceTest {
   }
 
   private static String acquirePayload(String snapshotRef) {
+    return acquirePayload(snapshotRef, null);
+  }
+
+  private static String acquirePayload(String snapshotRef, String tenantIdJsonLiteral) {
     return "{\"category\":\"postgresql\",\"spec\":{\"category\":\"postgresql\"}"
         + (snapshotRef == null ? "" : ",\"snapshotRef\":\"" + snapshotRef + "\"")
+        + (tenantIdJsonLiteral == null ? "" : ",\"tenantId\":" + tenantIdJsonLiteral)
         + "}";
   }
 

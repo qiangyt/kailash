@@ -15,6 +15,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.net.MalformedURLException;
 import java.net.URI;
+import java.util.List;
 
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
@@ -23,8 +24,8 @@ import java.net.URI;
 public @interface ExternalModeConfigured {
 
   String message() default
-      "kailash.auth.mode=external requires kailash.auth.external.issuer/jwks-url/iam-base-url"
-          + "/iam-token/iam-tenant-code";
+      "kailash.auth.mode=external requires kailash.auth.external.issuer/jwks-url/audience"
+          + "/iam-base-url/iam-token/iam-tenant-code";
 
   Class<?>[] groups() default {};
 
@@ -45,6 +46,13 @@ public @interface ExternalModeConfigured {
               props.getExternal().getIssuer(),
               "KAILASH_AUTH_EXTERNAL_ISSUER",
               "JwksVerifier cannot verify tokens without an issuer");
+      valid &=
+          requireKey(
+              context,
+              "external.audience",
+              props.getExternal().getAudience(),
+              "KAILASH_AUTH_EXTERNAL_AUDIENCE",
+              "JwksVerifier cannot reject tokens issued for another service without an audience");
       valid &=
           requireKey(
               context,
@@ -75,7 +83,29 @@ public @interface ExternalModeConfigured {
               "M2-P6 directory endpoint is tenant-scoped by path parameter (/api/iam/tenants/{code}/users)");
 
       valid &= validateWebAuthority(context, props.getExternal().getWebAuthority());
+      valid &= validateAgentUsers(context, props.getExternal().getAgentUsers());
       return valid;
+    }
+
+    private static boolean validateAgentUsers(
+        ConstraintValidatorContext context, List<String> agentUsers) {
+      if (agentUsers == null) {
+        return true;
+      }
+      boolean hasViolation = false;
+      for (String subject : agentUsers) {
+        if (subject != null && !subject.isBlank()) {
+          continue;
+        }
+        context
+            .buildConstraintViolationWithTemplate(
+                "kailash.auth.external.agent-users (env KAILASH_AUTH_EXTERNAL_AGENT_USERS)"
+                    + " must not contain blank subjects")
+            .addPropertyNode("external.agent-users")
+            .addConstraintViolation();
+        hasViolation = true;
+      }
+      return !hasViolation;
     }
 
     private static boolean validateWebAuthority(ConstraintValidatorContext context, String value) {

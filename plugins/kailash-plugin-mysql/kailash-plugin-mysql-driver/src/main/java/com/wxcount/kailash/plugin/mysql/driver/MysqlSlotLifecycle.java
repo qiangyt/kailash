@@ -133,6 +133,7 @@ final class MysqlSlotLifecycle {
 
     synchronized (lock) {
 
+      String tenantId = req.tenantId();
       CredentialGroupRegistry.GroupMembership membership =
           groups.joinGroup(
               spec.requestedCredentials(),
@@ -144,7 +145,8 @@ final class MysqlSlotLifecycle {
                             SlotNameDeriver.derive(req.slotId(), null, c -> userExists(jdbc, c)));
                 return new SlotCredentials(
                     userName, UUID.randomUUID().toString().replace("-", ""), null);
-              });
+              },
+              tenantId);
 
       String database = null;
       try {
@@ -186,16 +188,16 @@ final class MysqlSlotLifecycle {
                   + userLiteral(membership.username()));
         }
 
-        groups.confirmJoin(membership.username());
+        groups.confirmJoin(membership.username(), tenantId);
       } catch (BadRequestException e) {
 
         dropDatabaseQuietly(jdbc, database);
         if (membership.newGroup()) {
-          groups.abandonGroup(membership.username());
+          groups.abandonGroup(membership.username(), tenantId);
         }
         throw e;
       } catch (RuntimeException e) {
-        rollbackAcquire(jdbc, groups, req.slotId(), database, membership, e);
+        rollbackAcquire(jdbc, groups, req.slotId(), database, membership, tenantId, e);
         throw new InternalErrorException(SlotErrorCode.PROVISION_FAILED, e);
       }
       slotToDatabase.put(req.slotId(), database);
@@ -289,7 +291,7 @@ final class MysqlSlotLifecycle {
     synchronized (lock) {
       boolean groupEmpty;
       try {
-        groupEmpty = groups.leaveGroup(username);
+        groupEmpty = groups.leaveGroup(username, req.tenantId());
       } catch (SystemException groupMissing) {
 
         log.info(
@@ -453,6 +455,7 @@ final class MysqlSlotLifecycle {
       String slotId,
       String database,
       CredentialGroupRegistry.GroupMembership membership,
+      String tenantId,
       RuntimeException cause) {
     log.error(
         "[mysql-driver] acquire failed, rolling back: slotId={}, user={}, database={}, newGroup={}",
@@ -471,7 +474,7 @@ final class MysqlSlotLifecycle {
             membership.username(),
             cleanupFailure);
       }
-      groups.abandonGroup(membership.username());
+      groups.abandonGroup(membership.username(), tenantId);
     }
   }
 

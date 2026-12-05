@@ -37,6 +37,26 @@ class RelayPropertiesTest {
   }
 
   @Test
+  @DisplayName("④ maxConnectionsPerSlot defaults to 4 and accepts 1")
+  void connectionLimit_defaultAndLowerBoundary() {
+    RelayProperties properties = new RelayProperties();
+    assertThat(properties.getMaxConnectionsPerSlot()).isEqualTo(4);
+    properties.setMaxConnectionsPerSlot(1);
+    properties.validate();
+    assertThat(properties.getMaxConnectionsPerSlot()).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("⑤ maxConnectionsPerSlot below 1 fails fast")
+  void connectionLimit_belowMinimumThrows() {
+    RelayProperties properties = new RelayProperties();
+    properties.setMaxConnectionsPerSlot(0);
+    assertThatThrownBy(properties::validate)
+        .isInstanceOf(InternalErrorException.class)
+        .hasMessageContaining("max-connections-per-slot");
+  }
+
+  @Test
   @DisplayName(
       "③ invalid values: 0B / above Integer.MAX_VALUE bytes → InternalErrorException"
           + " (fail-fast)")

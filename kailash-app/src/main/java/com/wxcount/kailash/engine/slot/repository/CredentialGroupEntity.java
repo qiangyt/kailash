@@ -4,7 +4,9 @@
  */
 package com.wxcount.kailash.engine.slot.repository;
 
+import com.wxcount.kailash.engine.config.MetaTextEncryptionConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -18,8 +20,8 @@ import jakarta.persistence.UniqueConstraint;
     name = "ka_credential_group",
     uniqueConstraints =
         @UniqueConstraint(
-            name = "uk_ka_credential_group_category_instance_username",
-            columnNames = {"category", "instance_name", "username"}))
+            name = "uk_ka_credential_group_cat_inst_tenant_user",
+            columnNames = {"category", "instance_name", "tenant_id", "username"}))
 public class CredentialGroupEntity {
 
   @Id
@@ -33,10 +35,14 @@ public class CredentialGroupEntity {
   @Column(nullable = false, length = 64)
   private String instanceName;
 
+  @Column(length = 64)
+  private String tenantId;
+
   @Column(nullable = false)
   private String username;
 
-  @Column(nullable = false)
+  @Convert(converter = MetaTextEncryptionConverter.class)
+  @Column(nullable = false, columnDefinition = "varchar(1536)")
   private String password;
 
   @Column(nullable = false)
@@ -49,9 +55,15 @@ public class CredentialGroupEntity {
   }
 
   public CredentialGroupEntity(
-      String category, String instanceName, String username, String password, int slotCount) {
+      String category,
+      String instanceName,
+      String tenantId,
+      String username,
+      String password,
+      int slotCount) {
     this.category = category;
     this.instanceName = instanceName;
+    this.tenantId = tenantId;
     this.username = username;
     this.password = password;
     this.slotCount = slotCount;
@@ -79,6 +91,14 @@ public class CredentialGroupEntity {
 
   public void setInstanceName(String instanceName) {
     this.instanceName = instanceName;
+  }
+
+  public String getTenantId() {
+    return tenantId;
+  }
+
+  public void setTenantId(String tenantId) {
+    this.tenantId = tenantId;
   }
 
   public String getUsername() {

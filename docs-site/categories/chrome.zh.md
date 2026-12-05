@@ -12,7 +12,7 @@ tags: [category]
 
 | 字段 | 类型 | 必填 | 默认 | 含义 |
 | --- | --- | --- | --- | --- |
-| `proxyPort` | integer | 否 | `null` | 这个浏览器 context 的 SOCKS5 代理端口——经 kailash 隧道的 per-context 出口。非空时 driver 把 `socks5://<tunnel-host>:<proxyPort>` 传给 `Target.createBrowserContext`；host 部分是部署侧配置（`kailash.plugin.chrome.tunnel-host`），不由你携带。`null` = 直连。校验范围 1–65535，越界 `400`。 |
+| `proxyPort` | integer | 否 | `null` | 这个浏览器 context 的 SOCKS5 代理端口——经 kailash 隧道的 per-context 出口。非空时 driver 把 `socks5://<tunnel-host>:<proxyPort>` 传给 `Target.createBrowserContext`；host 部分是部署侧配置（`kailash.plugin.chrome.tunnel-host`），不由你携带。`null` 表示**不配置代理**，不保证能直连。自带 `internal: true` 隔离栈里，不传 `proxyPort` 不能访问外部 HTTP；自定义部署只有显式给 Chrome 接入可出外网的网络，才可直连。校验范围 1–65535，越界 `400`。放行走按租户白名单（fail-closed）：chrome 实例必须申报 `proxy-port-allowlist` attribute（JSON map：租户 ID → 允许的端口数组，`"*"` 是无租户/平台级 slot 的键）；你的 slot 租户没在列、或端口不在该租户的数组里——乃至实例压根没申报这个 attribute——一律 `400 kailash.slot.spec_field_invalid`。 |
 
 基类 spec 字段同样适用：`callerApp`、`callerRun`、`timeoutSeconds` 是所有 category 必填——见 [spec 与凭证](../concepts/specs-credentials.zh.md)。三个可选引擎级字段在这里刻意受限：
 
@@ -43,13 +43,23 @@ acquire 响应里有：
 
 relay 还在同一路径下代理 chrome 的 HTTP 发现端点（如 `GET {urls.http}/json/list`），所以先探测这些端点的工具链照常工作。
 
+## 网络访问与 `proxyPort`
+
+浏览器页面流量和 CDP relay 连接是两条独立路径。自带 Compose 栈只把 Chrome 接到
+`internal: true` 网络，因此 Chrome 不能直连外部 HTTP，也不与控制面共用服务名网络。
+在该栈里导航页面必须配 `proxyPort`，走 [Chrome 隧道指南](../guides/chrome-tunnel.zh.md)；
+隧道 client 从宿主网络视角拨号，可访问宿主发布口（如 `http://127.0.0.1:18080`）。
+
+不传 `proxyPort` 或设为 `null` 表示不配置代理，不代表一定能直连：隔离栈里直接访问外部
+HTTP 会失败。要直连，自定义部署必须显式给 Chrome 接入可出外网的网络。
+
 ## 最小例子
 
 ```bash
 curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
-{"spec":{"category":"chrome","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}
+{"spec":{"category":"chrome","proxyPort":11080,"callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}
 JSON
 ```
 
@@ -90,7 +100,7 @@ with sync_playwright() as p:
     )
     context = browser.contexts[0]  # 你的 slot 的浏览器 context
     page = context.pages[0]        # 它的 about:blank 壳页面
-    page.goto("https://example.com")
+    page.goto("http://127.0.0.1:<your-app-port>")  # 由隧道 client 拨号
     print(page.title())
 ```
 
@@ -105,7 +115,9 @@ curl -sS -u <user>:<password> -X DELETE \
 
 - **快照和日志是设计性不支持**——浏览器 context 没有快照和日志语义。对 chrome slot 调快照、restore 端点会失败，返回 `501 SLOT-1020`（driver 抛 `UnsupportedOperationException`，由 engine 转译；acquire-with-snapshot 路径为 `kailash.snapshot.template_distribution_unsupported`）。日志端点返回 `501 SLOT-1023`（`kailash.slot.probe_logs_unsupported`）——同款转译，独立错误码。
 - **chrome 重启会清空所有 context。** 浏览器 context 存在 chrome 内存里，实例重启后 slot 账目还在，但探测为 `DOWN`（context 已没了）。release 照常可用——deprovision 遇到「context 不存在」族错误视为目标态已达成。
-- **`proxyPort` 是隧道钩子**：设了它，这个 context 的流量就经 kailash 隧道的 SOCKS5 出口出去——共享无头 chrome 正是靠这个访问你自己机器上的服务，loopback 也不例外（driver 强制 loopback 走代理）。端到端搭建见 Guides 章的 chrome 隧道指南。
+- **`proxyPort` 是隧道钩子**：设了它，这个 context 的流量就经 kailash 隧道的 SOCKS5 出口出去——共享无头 chrome 正是靠这个访问你自己机器上的服务，loopback 也不例外（driver 强制 loopback 走代理）。不设它就是不配置代理；自带隔离栈没有直连外网的路由。端到端搭建见 Guides 章的 chrome 隧道指南。放行按租户白名单：实例申报的 `proxy-port-allowlist` attribute 决定哪个租户能用哪些端口（fail-closed——实例没申报就一个 `proxyPort` 都不收），你的租户和端口都在列才可用。
 - **客户端侧注入代理被拦住**：relay 会拦截来自你客户端的 `Target.createBrowserContext`，所以 per-context 代理只能经 spec 字段进——不能绕过 relay 直接让 chrome 建。
+- **CDP 命令面是白名单**：relay 只放行页面自动化域（`Page.`、`Runtime.`、`Network.`、`DOM.`、`CSS.`、`Log.`、`Performance.`、`Emulation.`、`Input.`、`Accessibility.`、`Storage.`、`Database.`、`IndexedDB.`、`ServiceWorker.`、`Fetch.`、`Tracing.`、`Profiler.`、`HeapProfiler.`、`Schema.`、`SystemInfo.`）、六个点名的浏览器级命令（`Browser.getVersion`、`Browser.getWindowForTarget`、`Browser.getWindowBounds`、`Browser.setWindowBounds`、`Browser.setContentsSizes`、`Browser.setDownloadBehavior`）、隔离模型合成或闸控的 target/context 管理命令（`Target.setAutoAttach`/`createTarget`/`createBrowserContext`/`getBrowserContexts`/`disposeBrowserContext`/`closeTarget`/`attachToTarget`/`getTargetInfo`/`getTargets`/`setDiscoverTargets`、`WebMCP.enable`）——其余全部拒绝。漏带 `browserContextId` 的 context 类命令（如 `Browser.grantPermissions`、`Storage` 的 cookie 三件）由 relay 注入本 slot 的 contextId 后按该路径放行。白名单之外的任何方法（如 `Browser.crash`、`Target.exposeDevToolsProtocol`）都会收到 `CDP method <m> is not allowed on a slot bridge` 错误。`Target.createTarget` 另有 `url` scheme 校验：缺省、`http://`、`https://`、`about:` 开头放行；其余 scheme（`file:`、`javascript:`、`chrome:`、`blob:`、`data:` 等）一律拒绝。
 - **默认关闭**：产品出厂时 chrome 是 disabled（`kailash.plugin.chrome.enabled` 缺省 `false`）；仓库自带的参考 Compose 栈在编排层显式开启了它。你自己的部署里，可部署时用配置开启（`kailash.plugin.chrome.enabled=true`），或运行期热切换 `POST /api/categories/chrome/enable`（ROOT 权限——见[认证与归属](../concepts/auth-ownership.zh.md)）；disabled 时 acquire 报 `400 SLOT-1008`（`CATEGORY_DISABLED`）。
 - **容量**：单实例并发 context 上限缺省 50（driver 护栏 `kailash.plugin.chrome.max-capacity`）；自带栈申报的 `chrome-1` 容量是 20。chrome 实例申报不需要 admin 凭证——CDP 发现端点是匿名可达的。
+- **每 slot 的 relay 连接上限**：`kailash.cdp-relay.max-connections-per-slot` 缺省 **4**，且必须 ≥1。已建立的桥和已认证但仍在连上游的握手都占名额。名额满时 WebSocket 握手返回 **429**；关闭桥或上游建连失败会释放名额。无效 WebSocket 升级请求在占名额前拒绝：非 `GET` → 405；`Upgrade` 不是单一 `websocket` 值、`Connection` 不是恰为 `Upgrade` 或 `upgrade`、或 `Sec-WebSocket-Key` 非法 → 400；`Sec-WebSocket-Version` 缺失或不支持 → 426。

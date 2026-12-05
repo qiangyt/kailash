@@ -21,7 +21,6 @@ replay_pid*
 
 .env.local
 !e2e/stack/.env.local
-e2e/stack/.env.secrets
 
 __pycache__/
 

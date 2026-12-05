@@ -30,6 +30,7 @@ import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.slot.CredentialGroupRegistry;
 import com.wxcount.kailash.sdk.slot.CredentialGroupStore;
 import com.wxcount.kailash.sdk.slot.SlotNameDeriver;
+import com.wxcount.kailash.sdk.spi.EndpointShapeValidator;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -136,6 +137,11 @@ public class MinioSlotDriver implements SlotDriver {
   }
 
   @Override
+  public void validateInstanceDeclaration(InstanceHandle instance) {
+    EndpointShapeValidator.requireBareHttpUrl(instance.endpoint(), CATEGORY_ID, instance.name());
+  }
+
+  @Override
   public OptionalInt pickResourceSlot(Collection<String> existingResourceNames) {
     return OptionalInt.empty();
   }
@@ -180,28 +186,9 @@ public class MinioSlotDriver implements SlotDriver {
 
   private static int fetchLivenessStatusCode(InstanceHandle instance)
       throws java.io.IOException, InterruptedException {
+    EndpointShapeValidator.requireBareHttpUrl(instance.endpoint(), CATEGORY_ID, instance.name());
     String url = trimTrailingSlash(instance.endpoint()) + "/minio/health/live";
-    URI uri;
-    try {
-      uri = URI.create(url);
-    } catch (IllegalArgumentException e) {
-
-      throw new BadRequestException(
-          SystemErrorCode.INVALID_ARGUMENT,
-          "invalid minio endpoint: " + instance.endpoint() + " (instance=" + instance.name() + ")",
-          e);
-    }
-    String scheme = uri.getScheme();
-    if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
-
-      throw new BadRequestException(
-          SystemErrorCode.INVALID_ARGUMENT,
-          "invalid minio endpoint scheme (expected http/https): "
-              + instance.endpoint()
-              + " (instance="
-              + instance.name()
-              + ")");
-    }
+    URI uri = URI.create(url);
     HttpRequest request = HttpRequest.newBuilder(uri).timeout(PROBE_TIMEOUT).GET().build();
     return PROBE_HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
   }
@@ -223,6 +210,7 @@ public class MinioSlotDriver implements SlotDriver {
     String suffix = spec.suffix();
 
     synchronized (groupState.lock()) {
+      String tenantId = req.tenantId();
       SlotCredentials requested = spec.requestedCredentials();
 
       String[] derivedHex = new String[1];
@@ -232,10 +220,12 @@ public class MinioSlotDriver implements SlotDriver {
                   requested,
                   () ->
                       groupState.deriveNewGroupCredentials(
-                          ctx, instanceName, req.slotId(), derivedHex));
+                          ctx, instanceName, req.slotId(), derivedHex),
+                  tenantId);
       boolean newGroup = membership.newGroup();
       String accessKey = membership.username();
       String secretKey = membership.password();
+      String scopedGroupKey = MinioGroupState.groupKey(tenantId, accessKey);
       ConcurrentMap<String, String> groupHexes = groupState.groupHexesFor(instanceName);
       ConcurrentMap<String, Set<String>> groupBuckets = groupState.groupBucketsFor(instanceName);
 
@@ -246,7 +236,7 @@ public class MinioSlotDriver implements SlotDriver {
                 ? derivedHex[0]
                 : groupState.deriveGroupHex(ctx, instanceName, req.slotId());
       } else {
-        hex = groupState.resolveReuseGroupHex(instanceName, accessKey, groupHexes);
+        hex = groupState.resolveReuseGroupHex(instanceName, tenantId, accessKey, groupHexes);
       }
 
       String policyName = POLICY_PREFIX + hex;
@@ -255,13 +245,16 @@ public class MinioSlotDriver implements SlotDriver {
       Set<String> existingBuckets =
           newGroup
               ? Set.of()
-              : groupState.resolveExistingBuckets(ctx, instanceName, accessKey, hex, groupBuckets);
+              : groupState.resolveExistingBuckets(
+                  ctx, instanceName, tenantId, accessKey, hex, groupBuckets);
 
       boolean bucketCreated = false;
       try {
         if (newGroup) {
+          String adminAccessKey =
+              instance.adminCredentials() == null ? null : instance.adminCredentials().username();
           groupState.createNewGroupOnInstance(
-              ctx, spec, accessKey, secretKey, policyName, existingBuckets, bucket);
+              ctx, spec, adminAccessKey, accessKey, secretKey, policyName, existingBuckets, bucket);
         } else {
 
           ctx.adminClient()
@@ -277,13 +270,14 @@ public class MinioSlotDriver implements SlotDriver {
       } catch (BadRequestException e) {
 
         if (newGroup) {
-          ctx.groups().abandonGroup(accessKey);
+          ctx.groups().abandonGroup(accessKey, tenantId);
         }
         throw e;
       } catch (Exception e) {
         rollbackAcquire(
             ctx,
             instanceName,
+            tenantId,
             accessKey,
             policyName,
             newGroup,
@@ -293,15 +287,15 @@ public class MinioSlotDriver implements SlotDriver {
             e);
         throw new InternalErrorException(SlotErrorCode.PROVISION_FAILED, e);
       }
-      ctx.groups().confirmJoin(accessKey);
+      ctx.groups().confirmJoin(accessKey, tenantId);
       if (newGroup) {
 
-        groupStore.saveGroupHex(CATEGORY_ID, instanceName, accessKey, hex);
-        groupHexes.put(accessKey, hex);
-        groupBuckets.put(accessKey, ConcurrentHashMap.newKeySet());
+        groupStore.saveGroupHex(CATEGORY_ID, instanceName, tenantId, accessKey, hex);
+        groupHexes.put(scopedGroupKey, hex);
+        groupBuckets.put(scopedGroupKey, ConcurrentHashMap.newKeySet());
       }
 
-      groupBuckets.computeIfAbsent(accessKey, k -> ConcurrentHashMap.newKeySet()).add(bucket);
+      groupBuckets.computeIfAbsent(scopedGroupKey, k -> ConcurrentHashMap.newKeySet()).add(bucket);
       groupState.slotToBucket().put(req.slotId(), bucket);
       groupState.slotToGroupFor(instanceName).put(req.slotId(), accessKey);
       log.info(
@@ -369,21 +363,24 @@ public class MinioSlotDriver implements SlotDriver {
     }
 
     synchronized (groupState.lock()) {
+      String tenantId = req.tenantId();
+      String scopedGroupKey = MinioGroupState.groupKey(tenantId, accessKey);
       ConcurrentMap<String, String> groupHexes = groupState.groupHexesFor(instanceName);
       ConcurrentMap<String, Set<String>> groupBuckets = groupState.groupBucketsFor(instanceName);
-      boolean knownGroup = groupHexes.containsKey(accessKey);
+      boolean knownGroup = groupHexes.containsKey(scopedGroupKey);
       if (knownGroup) {
 
         Set<String> finalRemainingArns =
             MinioGroupState.minusBucketArns(
-                MinioGroupState.bucketArns(groupBuckets.getOrDefault(accessKey, Set.of()), null),
+                MinioGroupState.bucketArns(
+                    groupBuckets.getOrDefault(scopedGroupKey, Set.of()), null),
                 bucket);
         try {
           if (!finalRemainingArns.isEmpty()) {
 
             ctx.adminClient()
                 .addCannedPolicy(
-                    POLICY_PREFIX + groupHexes.get(accessKey),
+                    POLICY_PREFIX + groupHexes.get(scopedGroupKey),
                     MinioGroupState.policyJson(finalRemainingArns));
           }
         } catch (Exception adminFailure) {
@@ -394,7 +391,7 @@ public class MinioSlotDriver implements SlotDriver {
         boolean groupEmpty;
         try {
 
-          groupEmpty = ctx.groups().leaveGroup(accessKey);
+          groupEmpty = ctx.groups().leaveGroup(accessKey, tenantId);
         } catch (SystemException groupMissing) {
           log.info(
               "[minio-driver] deprovision retry recovery: group {} not in registry (already zeroed and removed last time, cleanup failure left dirty mapping), idempotent re-delete",
@@ -405,15 +402,15 @@ public class MinioSlotDriver implements SlotDriver {
           try {
             groupState.deleteUserIdempotently(ctx.adminClient(), accessKey);
             groupState.removeCannedPolicyIdempotently(
-                ctx.adminClient(), POLICY_PREFIX + groupHexes.get(accessKey));
+                ctx.adminClient(), POLICY_PREFIX + groupHexes.get(scopedGroupKey));
           } catch (Exception adminFailure) {
             logDeprovisionDirty(req, bucket, adminFailure);
             throw new InternalErrorException(SlotErrorCode.DEPROVISION_FAILED, adminFailure);
           }
-          groupHexes.remove(accessKey);
-          groupBuckets.remove(accessKey);
+          groupHexes.remove(scopedGroupKey);
+          groupBuckets.remove(scopedGroupKey);
         } else {
-          groupBuckets.getOrDefault(accessKey, Set.of()).remove(bucket);
+          groupBuckets.getOrDefault(scopedGroupKey, Set.of()).remove(bucket);
         }
       } else {
 
@@ -599,6 +596,7 @@ public class MinioSlotDriver implements SlotDriver {
   private void rollbackAcquire(
       InstanceContext ctx,
       String instanceName,
+      String tenantId,
       String accessKey,
       String policyName,
       boolean newGroup,
@@ -632,7 +630,7 @@ public class MinioSlotDriver implements SlotDriver {
           policyName);
       adminClientQuietly(
           () -> ctx.adminClient().deleteUser(accessKey), "acquire rollback delete user", accessKey);
-      ctx.groups().abandonGroup(accessKey);
+      ctx.groups().abandonGroup(accessKey, tenantId);
     } else {
 
       adminClientQuietly(

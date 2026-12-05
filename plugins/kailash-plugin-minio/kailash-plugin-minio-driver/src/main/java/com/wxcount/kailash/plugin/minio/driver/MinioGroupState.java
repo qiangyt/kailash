@@ -113,27 +113,42 @@ final class MinioGroupState {
         MinioSlotDriver.USER_PREFIX + hex, UUID.randomUUID().toString().replace("-", ""), null);
   }
 
+  static String groupKey(String tenantId, String accessKey) {
+    return (tenantId == null ? "\0" : "t:" + tenantId) + "\0" + accessKey;
+  }
+
+  private static String accessKeyOf(String scopedKey) {
+    int sep = scopedKey.lastIndexOf('\0');
+    return sep < 0 ? scopedKey : scopedKey.substring(sep + 1);
+  }
+
   String resolveReuseGroupHex(
-      String instanceName, String accessKey, ConcurrentMap<String, String> groupHexes) {
-    String hex = groupHexes.get(accessKey);
+      String instanceName,
+      String tenantId,
+      String accessKey,
+      ConcurrentMap<String, String> groupHexes) {
+    String key = groupKey(tenantId, accessKey);
+    String hex = groupHexes.get(key);
     if (hex == null) {
-      hex = groupStore.findGroupHex(MinioSlotDriver.CATEGORY_ID, instanceName, accessKey);
+      hex = groupStore.findGroupHex(MinioSlotDriver.CATEGORY_ID, instanceName, tenantId, accessKey);
       if (hex != null) {
-        groupHexes.put(accessKey, hex);
+        groupHexes.put(key, hex);
         log.info(
-            "[minio-driver] reused group hex back-filled from store: accessKey={}, instance={},"
-                + " hex={}",
+            "[minio-driver] reused group hex back-filled from store: accessKey={}, tenant={},"
+                + " instance={}, hex={}",
             accessKey,
+            tenantId,
             instanceName,
             hex);
       }
     }
     if (hex == null) {
       log.warn(
-          "[minio-driver] reused credential group {} on instance {} missing group hex in both"
-              + " driver cache and store (legacy group created before hex persistence or"
+          "[minio-driver] reused credential group {} (tenant={}) on instance {} missing group hex"
+              + " in both driver cache and store (legacy group created before hex persistence or"
               + " inconsistent state), failing fast",
           accessKey,
+          tenantId,
           instanceName);
       throw new SystemException(
           SystemErrorCode.ILLEGAL_STATE,
@@ -150,10 +165,12 @@ final class MinioGroupState {
   Set<String> resolveExistingBuckets(
       InstanceContext ctx,
       String instanceName,
+      String tenantId,
       String accessKey,
       String hex,
       ConcurrentMap<String, Set<String>> groupBuckets) {
-    Set<String> cached = groupBuckets.get(accessKey);
+    String key = groupKey(tenantId, accessKey);
+    Set<String> cached = groupBuckets.get(key);
     if (cached != null) {
       return cached;
     }
@@ -171,7 +188,7 @@ final class MinioGroupState {
     }
     Set<String> rebuilt = ConcurrentHashMap.newKeySet();
     rebuilt.addAll(scanned);
-    groupBuckets.put(accessKey, rebuilt);
+    groupBuckets.put(key, rebuilt);
     log.info(
         "[minio-driver] reused group buckets rebuilt from instance scan: accessKey={},"
             + " instance={}, buckets={}",
@@ -185,6 +202,7 @@ final class MinioGroupState {
   void createNewGroupOnInstance(
       InstanceContext ctx,
       ShellSpec spec,
+      String adminAccessKey,
       String accessKey,
       String secretKey,
       String policyName,
@@ -192,7 +210,8 @@ final class MinioGroupState {
       String bucket)
       throws Exception {
     if (spec.requestedCredentials() != null
-        && userExistsOnInstance(ctx.adminClient(), spec.requestedCredentials().username())) {
+        && userExistsOnInstance(
+            ctx.adminClient(), spec.requestedCredentials().username(), adminAccessKey)) {
       throw new BadRequestException(
           SlotErrorCode.SPEC_FIELD_INVALID,
           "requestedCredentials.username already exists on the instance (foreign or"
@@ -208,10 +227,11 @@ final class MinioGroupState {
   @SuppressFBWarnings(
       value = "THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION",
       justification = "minio-java has a wide checked-exception surface; callers wrap uniformly")
-  private static boolean userExistsOnInstance(MinioAdminClient adminClient, String username)
-      throws Exception {
-    return adminClient.listUsers().keySet().stream()
-        .anyMatch(existing -> existing.equals(username));
+  static boolean userExistsOnInstance(
+      MinioAdminClient adminClient, String username, String adminAccessKey) throws Exception {
+    return (adminAccessKey != null && adminAccessKey.equals(username))
+        || adminClient.listUsers().keySet().stream()
+            .anyMatch(existing -> existing.equals(username));
   }
 
   static String policyJson(Set<String> bucketArns) {
@@ -350,7 +370,9 @@ final class MinioGroupState {
 
   Map<String, String> debugGroupsByAccessKey() {
     Map<String, String> flat = new ConcurrentHashMap<>();
-    groupHexesByInstance.values().forEach(flat::putAll);
+    groupHexesByInstance
+        .values()
+        .forEach(map -> map.forEach((scopedKey, hex) -> flat.put(accessKeyOf(scopedKey), hex)));
     return Map.copyOf(flat);
   }
 

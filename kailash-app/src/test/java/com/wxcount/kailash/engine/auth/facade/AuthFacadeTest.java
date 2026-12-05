@@ -5,10 +5,12 @@
 package com.wxcount.kailash.engine.auth.facade;
 
 import com.wxcount.common.exception.SystemException;
+import com.wxcount.common.exception.UnauthorizedException;
 import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.auth.AuthProperties;
 import com.wxcount.kailash.engine.auth.service.AuthTokenService;
+import com.wxcount.kailash.engine.auth.service.IpLockedException;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.sdk.dto.LoginResult;
 import com.wxcount.kailash.sdk.error.AuthErrorCode;
@@ -103,5 +105,59 @@ class AuthFacadeTest {
     JsonNode detail = KailashMetaJson.mapper().readTree(captor.getValue().detailJson());
     assertThat(detail.get("username").asText()).isEqualTo("a\nb\"c\\d");
     assertThat(detail.get("ip").asText()).isEqualTo("10.0.0.1");
+  }
+
+  @Test
+  @DisplayName("H3-2: IpLockedException skips LOGIN_FAILED audit and propagates 401")
+  void loginWithIp_ipLocked_skipsLoginFailedAudit() {
+    Mockito.when(authTokenService.login("alice", "wrong-pass")).thenThrow(new IpLockedException());
+    AuthFacade facade = facadeWithMode("local");
+
+    assertThatThrownBy(() -> facade.loginWithIp("alice", "wrong-pass", "198.51.100.7"))
+        .isInstanceOf(IpLockedException.class);
+
+    assertThatThrownBy(() -> facade.loginWithIp("alice", "wrong-pass", "198.51.100.7"))
+        .isInstanceOf(IpLockedException.class);
+
+    verifyNoInteractions(auditService);
+  }
+
+  @Test
+  @DisplayName("ordinary UnauthorizedException still records LOGIN_FAILED audit")
+  void loginWithIp_badCredentials_recordsLoginFailedAudit() {
+    Mockito.when(authTokenService.login("alice", "wrong-pass"))
+        .thenThrow(new UnauthorizedException(AuthErrorCode.BAD_CREDENTIALS));
+
+    assertThatThrownBy(
+            () -> facadeWithMode("local").loginWithIp("alice", "wrong-pass", "198.51.100.8"))
+        .isInstanceOf(UnauthorizedException.class);
+
+    ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
+    Mockito.verify(auditService).record(captor.capture());
+    assertThat(captor.getValue().eventType().name()).isEqualTo("LOGIN_FAILED");
+  }
+
+  @Test
+  @DisplayName("H3-2: warn ledger above IP_WARN_MAX_KEYS is opportunistically swept")
+  @SuppressWarnings("unchecked")
+  void ipWarnLedger_sweptWhenAboveMaxKeys() throws Exception {
+    AuthFacade facade = facadeWithMode("local");
+    Mockito.when(authTokenService.login(Mockito.any(), Mockito.any()))
+        .thenThrow(new IpLockedException());
+
+    java.lang.reflect.Field ledgerField = AuthFacade.class.getDeclaredField("lastIpWarn");
+    ledgerField.setAccessible(true);
+    java.util.concurrent.ConcurrentMap<String, java.time.Instant> ledger =
+        (java.util.concurrent.ConcurrentMap<String, java.time.Instant>) ledgerField.get(facade);
+    java.time.Instant stale = java.time.Instant.now().minus(java.time.Duration.ofMinutes(10));
+    for (int i = 0; i < 10_001; i++) {
+      ledger.put("10.0.0." + (i % 256) + ":" + i, stale);
+    }
+
+    assertThatThrownBy(() -> facade.loginWithIp("root", "wrong-pass", "10.9.9.9"))
+        .isInstanceOf(UnauthorizedException.class);
+
+    assertThat(ledger.size()).isLessThanOrEqualTo(10_000);
+    assertThat(ledger).containsKey("10.9.9.9");
   }
 }

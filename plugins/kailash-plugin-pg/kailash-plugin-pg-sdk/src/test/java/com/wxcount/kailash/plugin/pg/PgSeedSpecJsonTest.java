@@ -45,6 +45,7 @@ class PgSeedSpecJsonTest {
     assertTrue(new PgSeedSpec(null).isEmpty());
     assertTrue(new PgSeedSpec(List.of()).isEmpty());
     org.junit.jupiter.api.Assertions.assertFalse(new PgSeedSpec(List.of("SELECT 1")).isEmpty());
+    assertEquals(2, new PgSeedSpec(List.of("SELECT 1", "SELECT 2")).seedEntryCount());
   }
 
   @Test

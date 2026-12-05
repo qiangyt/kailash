@@ -65,6 +65,16 @@ agent:
       site: site-a               # TENANT 池 agent 必须申报 site
       admin-username: kailash
       admin-password: <password>
+
+    - name: minio-remote-1
+      category: minio
+      # 只接受裸 http(s)://host:port：scheme 必须小写、端口显式且 1-65535、不带 userinfo、
+      # 不带 path/query/fragment。
+      endpoint: http://<your-minio-host>:9000
+      capacity: 100
+      site: site-a               # TENANT 池 agent 必须申报 site
+      admin-username: <minio-admin-user>
+      admin-password: <password>
 ```
 
 要知道的事实：
@@ -72,8 +82,14 @@ agent:
 - 先建 agent 账号（ROOT，`POST /api/users`，`role=AGENT`）；一 agent 进程一账号，
   `agentId` 就是 username。
 - 注册**刻意不探连通性**：引擎校验 category、版本清单与 capacity 下界、对 endpoint 跑
-  SSRF 防护，但从不去拨实例——凭证不出 agent，也只有 agent 够得着。连不通的实例不报
-  注册错误，而是以 `healthy=false` 出现在 agent 的心跳上报里。
+  SSRF 防护。MinIO 的 endpoint 还必须是裸 `http(s)://host:port`：scheme 必须小写，端口显式且在
+  1-65535，不带 userinfo，path 为空或只有 `/`，不带 query 或 fragment；agent 启动时、首次 register
+  前先在本地拒绝坏申报。
+  `agent.register` 是 WebSocket notify，没有 HTTP 回执；注册校验以 400 类
+  `BadRequestException` 拒绝整次申报，agent 侧看到 WebSocket 断开，close reason 带截断后的
+  原因。其他 category 不受影响。引擎从不去拨实例——凭证不出 agent，
+  也只有 agent 够得着。连不通的实例不报注册错误，而是以 `healthy=false` 出现在 agent
+  的心跳上报里。
 - 申报的 `capacity` 是你自己对该实例的容量纪律（`capacity ≥ 1`）；原先约束它的插件
   上限现在是 agent 侧配置（`KAILASH_PLUGIN_<PREFIX>_MAX_CAPACITY` 配在 agent 上）。
 - 从 `agent.yml` 删掉实例后，下次注册会摘除它——该实例还挂着活跃 slot 时拒绝

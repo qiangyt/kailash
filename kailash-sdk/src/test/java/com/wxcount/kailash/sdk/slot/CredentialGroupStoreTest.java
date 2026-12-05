@@ -16,23 +16,26 @@ class CredentialGroupStoreTest {
 
   private static final class DefaultsOnlyStore implements CredentialGroupStore {
     @Override
-    public Optional<GroupCredentials> find(String category, String instanceName, String username) {
+    public Optional<GroupCredentials> find(
+        String category, String instanceName, String tenantId, String username) {
       return Optional.empty();
     }
 
     @Override
-    public void create(String category, String instanceName, String username, String password) {}
+    public void create(
+        String category, String instanceName, String tenantId, String username, String password) {}
 
     @Override
-    public void increment(String category, String instanceName, String username) {}
+    public void increment(String category, String instanceName, String tenantId, String username) {}
 
     @Override
-    public boolean decrementAndRemoveIfZero(String category, String instanceName, String username) {
+    public boolean decrementAndRemoveIfZero(
+        String category, String instanceName, String tenantId, String username) {
       return false;
     }
 
     @Override
-    public void delete(String category, String instanceName, String username) {}
+    public void delete(String category, String instanceName, String tenantId, String username) {}
 
     @Override
     public Set<String> list(String category, String instanceName) {
@@ -40,10 +43,9 @@ class CredentialGroupStoreTest {
     }
 
     @Override
-    public Set<String> findInstanceNames(String category, String username) {
+    public Set<String> findInstanceNames(String category, String tenantId, String username) {
       return Set.of();
     }
-
   }
 
   private final CredentialGroupStore store = new DefaultsOnlyStore();
@@ -51,17 +53,16 @@ class CredentialGroupStoreTest {
   @Test
   @DisplayName("default saveGroupHex is a no-op (third-party store unaware of hex)")
   void defaultSaveGroupHex_isNoOp() {
-    assertThatCode(() -> store.saveGroupHex("cat", "inst-1", "user1", "aaaabbbb"))
+    assertThatCode(() -> store.saveGroupHex("cat", "inst-1", "tenant-a", "user1", "aaaabbbb"))
         .doesNotThrowAnyException();
-
-    assertThat(store.findGroupHex("cat", "inst-1", "user1")).isNull();
+    assertThat(store.findGroupHex("cat", "inst-1", "tenant-a", "user1")).isNull();
   }
 
   @Test
   @DisplayName("default findGroupHex returns null (not an error - driver keeps its ISE path)")
   void defaultFindGroupHex_returnsNull() {
-    assertThat(store.findGroupHex("cat", "inst-1", "user1")).isNull();
-    assertThat(store.findGroupHex("nonexistent-category", "nonexistent-instance", "nobody"))
+    assertThat(store.findGroupHex("cat", "inst-1", "tenant-a", "user1")).isNull();
+    assertThat(store.findGroupHex("nonexistent-category", "nonexistent-instance", null, "nobody"))
         .isNull();
   }
 }

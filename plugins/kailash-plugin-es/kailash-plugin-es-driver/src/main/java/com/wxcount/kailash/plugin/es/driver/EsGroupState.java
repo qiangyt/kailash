@@ -51,26 +51,37 @@ final class EsGroupState {
     return groupHexesByInstance.computeIfAbsent(instanceName, k -> new ConcurrentHashMap<>());
   }
 
+  static String groupKey(String tenantId, String username) {
+    return (tenantId == null ? "\0" : "t:" + tenantId) + "\0" + username;
+  }
+
   String resolveReuseGroupHex(
-      String instanceName, String username, ConcurrentMap<String, String> groupHexes) {
-    String groupHex = groupHexes.get(username);
+      String instanceName,
+      String tenantId,
+      String username,
+      ConcurrentMap<String, String> groupHexes) {
+    String key = groupKey(tenantId, username);
+    String groupHex = groupHexes.get(key);
     if (groupHex == null) {
-      groupHex = groupStore.findGroupHex(this.categoryId, instanceName, username);
+      groupHex = groupStore.findGroupHex(this.categoryId, instanceName, tenantId, username);
       if (groupHex != null) {
-        groupHexes.put(username, groupHex);
+        groupHexes.put(key, groupHex);
         log.info(
-            "[es-driver] reused group hex back-filled from store: user={}, instance={}, hex={}",
+            "[es-driver] reused group hex back-filled from store: user={}, tenant={}, instance={},"
+                + " hex={}",
             username,
+            tenantId,
             instanceName,
             groupHex);
       }
     }
     if (groupHex == null) {
       log.warn(
-          "[es-driver] reused credential group {} on instance {} missing group hex in both"
-              + " driver cache and store (legacy group created before hex persistence or"
+          "[es-driver] reused credential group {} (tenant={}) on instance {} missing group hex in"
+              + " both driver cache and store (legacy group created before hex persistence or"
               + " inconsistent state), failing fast",
           username,
+          tenantId,
           instanceName);
       throw new SystemException(
           SystemErrorCode.ILLEGAL_STATE,
@@ -86,14 +97,15 @@ final class EsGroupState {
 
   void persistNewGroupHex(
       InstanceHandle instance,
+      String tenantId,
       String username,
       String groupHex,
       ConcurrentMap<String, String> groupHexes) {
-    groupStore.saveGroupHex(this.categoryId, instance.name(), username, groupHex);
-    groupHexes.put(username, groupHex);
+    groupStore.saveGroupHex(this.categoryId, instance.name(), tenantId, username, groupHex);
+    groupHexes.put(groupKey(tenantId, username), groupHex);
   }
 
-  void removeGroupHex(String instanceName, String username) {
-    groupHexesFor(instanceName).remove(username);
+  void removeGroupHex(String instanceName, String tenantId, String username) {
+    groupHexesFor(instanceName).remove(groupKey(tenantId, username));
   }
 }

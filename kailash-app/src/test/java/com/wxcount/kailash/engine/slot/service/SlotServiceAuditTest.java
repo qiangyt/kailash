@@ -39,6 +39,7 @@ import com.wxcount.kailash.sdk.dto.ProvisionRequest;
 import com.wxcount.kailash.sdk.dto.SeedRequest;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
+import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.dto.WhenFull;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
@@ -58,6 +59,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.env.Environment;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -192,6 +194,38 @@ class SlotServiceAuditTest {
         .contains("\"timeoutSeconds\":3600")
         .contains("\"expiresAt\":")
         .doesNotContain("resultingStatus");
+  }
+
+  @Test
+  void acquire_withRequestedCredentials_redactsPasswordAndTokenInAuditDetail() {
+    when(driver.acquire(any(ShellRequest.class)))
+        .thenAnswer(
+            inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
+    AtomicReference<SlotEntity> persisted = new AtomicReference<>();
+    when(slotRepository.save(any(SlotEntity.class)))
+        .thenAnswer(
+            inv -> {
+              persisted.set(inv.getArgument(0));
+              return inv.getArgument(0);
+            });
+    when(slotRepository.findBySlotIdForUpdate(anyString()))
+        .thenAnswer(inv -> Optional.ofNullable(persisted.get()));
+    EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-cred", null);
+    spec.setTimeoutSeconds(3600);
+    spec.setRequestedCredentials(new SlotCredentials("team-group", "SuperSecretPass!", null));
+
+    acquire(new AcquireRequest(spec), "u7");
+
+    AuditEventRecord rec = captureSingleRecord();
+    assertThat(rec.detailJson()).doesNotContain("SuperSecretPass!");
+    JsonNode rc =
+        KailashMetaJson.mapper()
+            .readTree(rec.detailJson())
+            .path("spec")
+            .path("requestedCredentials");
+    assertThat(rc.path("username").asText()).isEqualTo("team-group");
+    assertThat(rc.path("password").asText()).isEqualTo("***");
+    assertThat(rc.path("token").asText()).isEqualTo("***");
   }
 
   @Test

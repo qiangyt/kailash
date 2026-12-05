@@ -2,7 +2,7 @@
 
 ---
 name: kailash-plugin-dev
-description: 编写或修改 kailash 插件（新增一种资源 category）——sdk+driver 两个 jar、SpecModule/SlotDriver 注册、22 方法两阶段 driver 契约（19 个抽象方法 + supportsAgent/performsInlineSeedProvision/reconcile 三个能力 default；ShellRequest 管理员凭证 vs SeedRequest slot 凭证）、打包与 /plugins 加载（Kailash-Sdk-Version manifest、启动对账）、四级测试。新增 kailash category 或修改插件的 acquire/provision/snapshot/restore/probe/reconcile 行为时使用。
+description: 编写或修改 kailash 插件（新增一种资源 category）——sdk+driver 两个 jar、SpecModule/SlotDriver 注册、23 方法两阶段 driver 契约（19 个抽象方法 + supportsAgent/performsInlineSeedProvision/validateInstanceDeclaration/reconcile 四个 default；ShellRequest 管理员凭证 vs SeedRequest slot 凭证）、打包与 /plugins 加载（Kailash-Sdk-Version manifest、启动对账）、四级测试。新增 kailash category 或修改插件的 acquire/provision/snapshot/restore/probe/reconcile 行为时使用。
 ---
 
 # kailash-plugin-dev
@@ -86,17 +86,23 @@ agent、slot 行 JSON converter 三处都从它注册）——`urlsOf(connection
 现算 `urls` 键集（委托你子类的 `deriveUrls`；拼装/编码/脱敏走 sdk 共享的 `ConnectionUrls` 工具——
 绝不自写编码器；无密键不含凭证，`Auth` 后缀键带凭证）、
 `toShellSpec(SlotSpec)` / `toSeedPayload(SlotSpec)` 翻译器（非法标识符在这里拒——翻译期就 fail-fast，
-永远到不了 driver）、`description()` / `usage()`——这两个喂给 `GET /api/categories/{cat}` 和
-`describe_category` MCP 工具，所以是写给消费方看的。
+永远到不了 driver）、`payloadType()`（默认 null：在两个 JSON mapper 上注册的二阶段 payload
+子类）、`resourceSlotCount()`（默认 0：位化资源域大小；正数 `n` 声明资源位为 `[0, n)`，引擎据此
+挑最小空闲位）、`requiresBareHttpEndpoint()`（默认 false：本 category 只接受裸
+`http(s)://host:port` 时覆写为 true——scheme 小写、端口显式 1-65535、无 userinfo、无 path/query/fragment（单个尾斜杠容忍）；`agent.register` 会以 400 类 `BadRequestException`
+整次拒绝坏形态（它是 WebSocket notify，不是 HTTP 回执），agent 侧看到 WS 断开，close reason
+截断到 120 字节——MinIO 即如此）、`description()` / `usage()`——这两个喂给
+`GET /api/categories/{cat}` 和 `describe_category` MCP 工具，所以是写给消费方看的。
 
 connection 子类是值对象：`equals`/`hashCode` 必须**全字段**实现（`getClass()` 判型，基类
 `scheme`/`host`/`port` 三字段经 getter 比较——基类两个方法都不声明），且必须带与 spec 鉴别名一致的
 `@JsonTypeName("yourcat")`。
 
-## SlotDriver——契约（22 个方法，三个能力 default）
+## SlotDriver——契约（23 个方法，四个 default）
 
-19 个抽象方法 + 恰好三个接口 default（`supportsAgent()`、`performsInlineSeedProvision()`、`reconcile()`），三个都是能力声明——default
-是一个明确的回答（接受 / 拒绝），绝不是静默的空操作。抽象方法那边，"这个 category 没有这一步"要用带注释的
+19 个抽象方法 + 恰好四个接口 default（`supportsAgent()`、`performsInlineSeedProvision()`、
+`validateInstanceDeclaration()`、`reconcile()`）。前三个声明能力/校验行为，`reconcile()`
+默认拒绝。每个 default 都是明确答复，绝不是静默兜底。抽象方法那边，"这个 category 没有这一步"要用带注释的
 空方法体显式声明，绝不是静默继承的空操作。
 
 身份与容量：
@@ -120,8 +126,12 @@ connection 子类是值对象：`equals`/`hashCode` 必须**全字段**实现（
   `GET _cluster/health`、PostgreSQL `SELECT 1`、redis `PING`，或普通端口用 sdk 助手
   `InstanceTcpProbe.probe(endpoint, 2000)`）。复用按实例缓存的连接——每次探测新建连接是连接泄露的成因。
 
-三个接口 default（能力声明——default = 明确回答，绝不静默成功）：
+四个接口 default（明确答复，绝不静默兜底）：
 
+- `validateInstanceDeclaration(InstanceHandle)`——default 只校验 instance 非 null，无 category 额外规则。agent
+  启动时、首次 register 前在本地调用；坏申报抛 `BadRequestException`，让启动 fail-fast，
+  不进入重连循环。MinIO 覆写它，要求裸 `http(s)://host:port` endpoint：scheme 必须小写、端口
+  显式且在 1-65535、不带 userinfo，path 为空或只有 `/`，不带 query/fragment；driver 在探测前也做同一检查。
 - `supportsAgent()`——default `true`（"欢迎 BYOC 实例"，既有 driver 零改动）。仅当 slot 交付在 agent
   申报的裸实例上真的跑不通时才覆写为 `false`（redis-pinned/redis-ns 就是——它们的交付依赖栈内 proxy
   及其管理面）。该覆写如今只是声明性的：注册闸门不再读它（agent-only 拓扑下 `agent.register` 是唯一

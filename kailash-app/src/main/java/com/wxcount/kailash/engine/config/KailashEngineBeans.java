@@ -9,6 +9,7 @@ import com.wxcount.kailash.engine.agent.dispatch.AgentSlotDriverResolver;
 import com.wxcount.kailash.engine.agent.dispatch.EmbeddedAgentProperties;
 import com.wxcount.kailash.engine.agent.service.AgentOperationService;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
+import com.wxcount.kailash.engine.slot.service.SeedLimitValidator;
 import com.wxcount.kailash.engine.slot.service.SlotDriverResolver;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import java.util.Arrays;
@@ -27,6 +28,11 @@ import tools.jackson.databind.ObjectMapper;
 public class KailashEngineBeans {
 
   public static final String KAILASH_META_JSON_INITIALIZER_BEAN = "kailashMetaJsonInitializer";
+
+  @Bean
+  SeedLimitValidator seedLimitValidator(SeedLimitProperties properties, ObjectMapper objectMapper) {
+    return new SeedLimitValidator(properties, objectMapper);
+  }
 
   @Bean
   SlotDriverResolver slotDriverResolver(

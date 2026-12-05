@@ -126,6 +126,29 @@ public interface SpecModule {
   }
 
   /**
+   * Whether instance endpoints for this category must be bare HTTP(S) URLs, without a path, query,
+   * or fragment.
+   *
+   * <p>The canonical shape accepted by the validator is {@code http(s)://host:port}: a lowercase
+   * {@code http} or {@code https} scheme, an explicit port in 1..65535, no user info, and a path
+   * that is empty or a single trailing slash (query and fragment components must be absent
+   * entirely, including an empty {@code ?} or {@code #}).
+   *
+   * <p>This category-level contract fact is reported here because the engine image carries no
+   * drivers and cannot read the requirement from a driver. When {@code true}, the engine
+   * registration chain calls {@link EndpointShapeValidator#requireBareHttpUrl}. The rule follows a
+   * construction- time client constraint: minio-java rejects a non-root path with {@code
+   * IllegalArgumentException("no path allowed in endpoint")}, which must surface before
+   * registration succeeds.
+   *
+   * <p>The default {@code false} means the category has no such constraint; only MinIO overrides it
+   * to {@code true} today.
+   */
+  default boolean requiresBareHttpEndpoint() {
+    return false;
+  }
+
+  /**
    * Consumer spec → the phase-one shell parameters {@link ShellSpec} (the engine-side translation
    * entry of the 2026-10-11 privileged execution containment design §2.2; each plugin's
    * registration overrides it and delegates to its own translator).

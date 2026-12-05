@@ -5,6 +5,8 @@
 package com.wxcount.kailash.engine;
 
 import com.wxcount.common.json.Jackson;
+import com.wxcount.framework.web.BoundedRequestWrapper;
+import com.wxcount.framework.web.RequestSizeLimitFilter;
 import com.wxcount.ijsonrpc.JsonRpcServer;
 import com.wxcount.kailash.cdprelay.seam.RelayAuthorizer;
 import com.wxcount.kailash.engine.agent.AgentOperationProperties;
@@ -15,8 +17,9 @@ import com.wxcount.kailash.engine.auth.controller.AgentScopeFilter;
 import com.wxcount.kailash.engine.auth.controller.AuthFilter;
 import com.wxcount.kailash.engine.auth.provider.AuthProvider;
 import com.wxcount.kailash.engine.cdprelay.EngineRelayAuthorizer;
-import com.wxcount.kailash.engine.config.RequestSizeLimitFilter;
+import com.wxcount.kailash.engine.config.ObservabilityAuthFilter;
 import com.wxcount.kailash.engine.config.SecurityHeadersFilter;
+import com.wxcount.kailash.engine.config.SeedLimitProperties;
 import com.wxcount.kailash.engine.placement.PlacementProperties;
 import com.wxcount.kailash.engine.slot.RouteReconcileProperties;
 import com.wxcount.kailash.engine.slot.SlotStatsProperties;
@@ -62,6 +65,7 @@ import tools.jackson.databind.ObjectMapper;
 @EnableConfigurationProperties({
   AgentOperationProperties.class,
   SlotTimeoutProperties.class,
+  SeedLimitProperties.class,
   SlotWaitProperties.class,
   AuthProperties.class,
   PlacementProperties.class,
@@ -71,6 +75,11 @@ import tools.jackson.databind.ObjectMapper;
   SlotStatsProperties.class
 })
 public class KailashEngineAutoConfiguration {
+
+  public static final long MAX_REQUEST_BODY_BYTES =
+      SeedLimitProperties.HARD_MAX_BYTES
+          + SeedLimitProperties.HARD_MAX_SPEC_ENVELOPE_BYTES
+          + 1024L * 1024;
 
   @Bean
   public Sleeper sleeper() {
@@ -94,6 +103,17 @@ public class KailashEngineAutoConfiguration {
   }
 
   @Bean
+  public FilterRegistrationBean<ObservabilityAuthFilter> observabilityAuthFilter(
+      AuthProvider authProvider, ObjectMapper objectMapper) {
+    FilterRegistrationBean<ObservabilityAuthFilter> registration = new FilterRegistrationBean<>();
+    registration.setFilter(new ObservabilityAuthFilter(authProvider, objectMapper));
+    registration.addUrlPatterns("/actuator/metrics", "/actuator/prometheus");
+    registration.setDispatcherTypes(DispatcherType.REQUEST);
+    registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 2);
+    return registration;
+  }
+
+  @Bean
   public FilterRegistrationBean<AgentScopeFilter> agentScopeFilter(ObjectMapper objectMapper) {
     FilterRegistrationBean<AgentScopeFilter> registration = new FilterRegistrationBean<>();
     registration.setFilter(new AgentScopeFilter(objectMapper));
@@ -107,7 +127,13 @@ public class KailashEngineAutoConfiguration {
   public FilterRegistrationBean<RequestSizeLimitFilter> requestSizeLimitFilter(
       ObjectMapper objectMapper) {
     FilterRegistrationBean<RequestSizeLimitFilter> registration = new FilterRegistrationBean<>();
-    registration.setFilter(new RequestSizeLimitFilter(objectMapper));
+    registration.setFilter(
+        new RequestSizeLimitFilter(
+            objectMapper,
+            MAX_REQUEST_BODY_BYTES,
+            BoundedRequestWrapper.DEFAULT_MAX_PARAMETERS,
+            BoundedRequestWrapper.DEFAULT_MAX_PARTS,
+            BoundedRequestWrapper.DEFAULT_MAX_FIELD_BYTES));
     registration.addUrlPatterns("/api/*");
     registration.setDispatcherTypes(DispatcherType.REQUEST);
     registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 3);

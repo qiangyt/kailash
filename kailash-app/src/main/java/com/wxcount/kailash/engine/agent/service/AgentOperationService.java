@@ -758,6 +758,13 @@ public class AgentOperationService {
         "category", requiredField(acquirePayload, "category", "ACQUIRE payload"));
     compensationPayload.set("spec", requiredField(acquirePayload, "spec", "ACQUIRE payload"));
     compensationPayload.put("resourceName", resourceName);
+    JsonNode tenantIdNode = acquirePayload.get("tenantId");
+    if (tenantIdNode == null || !tenantIdNode.isString()) {
+
+      compensationPayload.putNull("tenantId");
+    } else {
+      compensationPayload.put("tenantId", tenantIdNode.asString());
+    }
     String slotUsername = slotUsernameOf(result);
     if (slotUsername == null) {
       compensationPayload.putNull("slotUsername");

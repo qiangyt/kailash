@@ -11,9 +11,11 @@ import ch.qos.logback.core.read.ListAppender;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.ConflictException;
 import com.wxcount.kailash.agentcore.contract.AgentMessages;
+import com.wxcount.kailash.engine.agent.dispatch.EmbeddedAgentProperties;
 import com.wxcount.kailash.engine.agent.facade.AgentRegistryFacade;
 import com.wxcount.kailash.engine.agent.repository.AgentEntity;
 import com.wxcount.kailash.engine.agent.service.AgentRegistryService;
+import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.auth.repository.UserEntity;
 import com.wxcount.kailash.engine.auth.service.UserManagementService;
@@ -21,7 +23,9 @@ import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.slot.pool.InstanceService;
 import com.wxcount.kailash.engine.slot.repository.InstanceEntity;
 import com.wxcount.kailash.sdk.audit.AuditEventType;
+import com.wxcount.kailash.sdk.audit.TriggerSource;
 import com.wxcount.kailash.sdk.auth.UserRole;
+import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import java.time.Instant;
 import java.util.List;
@@ -31,6 +35,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -43,9 +48,11 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class AgentRegistryFacadeTest {
@@ -92,13 +99,39 @@ class AgentRegistryFacadeTest {
             anyString(),
             anyString(),
             anyString(),
-            anyBoolean(),
             any(Instant.class),
             anyString(),
             anyInt(),
             anyBoolean(),
             anyInt()))
         .thenReturn(1);
+    when(instanceService.updateAgentInstanceHealthRecovered(
+            anyString(),
+            anyString(),
+            anyString(),
+            any(Instant.class),
+            anyString(),
+            anyInt(),
+            anyBoolean(),
+            anyInt()))
+        .thenReturn(1);
+
+    when(instanceService.markAgentInstanceDown(
+            anyString(), anyString(), anyString(), any(Instant.class), anyString()))
+        .thenReturn(1);
+
+    when(instanceService.persistAgentInstance(
+            anyString(),
+            anyString(),
+            any(),
+            anyString(),
+            any(),
+            any(),
+            any(),
+            anyString(),
+            any(),
+            any()))
+        .thenReturn(new InstanceService.RegisteredInstanceHealth(true, null, false));
     java.util.concurrent.atomic.AtomicReference<AgentRegistryFacade> holder =
         new java.util.concurrent.atomic.AtomicReference<>();
     org.springframework.beans.factory.ObjectFactory<AgentRegistryFacade> self = holder::get;
@@ -171,11 +204,10 @@ class AgentRegistryFacadeTest {
     facade.heartbeatInTransaction("agent-a", heartbeatRequest("pg-1", false).instances());
 
     verify(instanceService)
-        .updateAgentInstanceHealthGuarded(
+        .updateAgentInstanceHealthRecovered(
             eq("postgresql"),
             eq("pg-1"),
             eq("agent-a"),
-            eq(true),
             any(Instant.class),
             anyString(),
             eq(2),
@@ -189,6 +221,9 @@ class AgentRegistryFacadeTest {
                   .contains("[agent-registry] probe strike 2/3 (still in placement)")
                   .contains("instance=postgresql/pg-1");
             });
+
+    verify(auditService, never()).record( any());
+
   }
 
   @Test
@@ -204,7 +239,6 @@ class AgentRegistryFacadeTest {
             eq("postgresql"),
             eq("pg-1"),
             eq("agent-a"),
-            eq(false),
             any(Instant.class),
             anyString(),
             eq(3),
@@ -221,6 +255,22 @@ class AgentRegistryFacadeTest {
                   .contains("probeFailures=3 (threshold 3)")
                   .contains("agent report: healthy=false");
             });
+    ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
+    verify(auditService).record(captor.capture());
+    assertThat(captor.getValue().eventType()).isEqualTo(AuditEventType.INSTANCE_HEALTH_CHANGE);
+    assertThat(captor.getValue().outcome()).isEqualTo(AuditEventRecord.OUTCOME_SUCCESS);
+    assertThat(captor.getValue().operator()).isEqualTo("agent-a");
+    assertThat(captor.getValue().triggerSource()).isEqualTo(TriggerSource.API);
+    assertThat(captor.getValue().category()).isEqualTo("postgresql");
+    assertThat(captor.getValue().resourceName()).isEqualTo("pg-1");
+    assertThat(captor.getValue().detailJson())
+        .contains("\"name\":\"pg-1\"")
+        .contains("\"agentId\":\"agent-a\"")
+        .contains("\"healthy\":false")
+        .contains("\"wasHealthy\":true")
+        .contains("\"probeFailures\":3")
+        .contains("\"threshold\":3")
+        .contains("agent report: healthy=false");
   }
 
   @Test
@@ -232,11 +282,10 @@ class AgentRegistryFacadeTest {
     facade.heartbeatInTransaction("agent-a", heartbeatRequest("pg-1", true).instances());
 
     verify(instanceService)
-        .updateAgentInstanceHealthGuarded(
+        .updateAgentInstanceHealthRecovered(
             eq("postgresql"),
             eq("pg-1"),
             eq("agent-a"),
-            eq(true),
             any(Instant.class),
             anyString(),
             eq(0),
@@ -250,6 +299,15 @@ class AgentRegistryFacadeTest {
                   .contains("[agent-registry] instance marked healthy by heartbeat")
                   .contains("probeFailures cleared (was 7)");
             });
+    ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
+    verify(auditService).record(captor.capture());
+    assertThat(captor.getValue().eventType()).isEqualTo(AuditEventType.INSTANCE_HEALTH_CHANGE);
+    assertThat(captor.getValue().operator()).isEqualTo("agent-a");
+    assertThat(captor.getValue().detailJson())
+        .contains("\"healthy\":true")
+        .contains("\"wasHealthy\":false")
+        .contains("\"probeFailures\":0")
+        .contains("\"threshold\":3");
   }
 
   @Test
@@ -265,7 +323,6 @@ class AgentRegistryFacadeTest {
             eq("postgresql"),
             eq("pg-1"),
             eq("agent-a"),
-            eq(false),
             any(Instant.class),
             anyString(),
             eq(4),
@@ -278,6 +335,9 @@ class AgentRegistryFacadeTest {
                 event.getLevel() == Level.WARN
                     || (event.getLevel() == Level.INFO
                         && event.getFormattedMessage().contains("[agent-registry]")));
+
+    verify(auditService, never()).record( any());
+
   }
 
   @Test
@@ -295,7 +355,6 @@ class AgentRegistryFacadeTest {
             eq("postgresql"),
             eq("pg-1"),
             eq("agent-a"),
-            eq(false),
             any(Instant.class),
             anyString(),
             eq(1),
@@ -313,18 +372,17 @@ class AgentRegistryFacadeTest {
   void heartbeat_dropsBeatWhenConcurrentFlipSupersedesReadState() {
     AgentRegistryFacade facade = facade();
     when(instanceService.findInstance("postgresql", "pg-1"))
-        .thenReturn(Optional.of(instanceRow(true, 1)));
+        .thenReturn(Optional.of(instanceRow(true, 2)));
 
     when(instanceService.updateAgentInstanceHealthGuarded(
             eq("postgresql"),
             eq("pg-1"),
             eq("agent-a"),
-            anyBoolean(),
             any(Instant.class),
             anyString(),
             anyInt(),
             eq(true),
-            eq(1)))
+            eq(2)))
         .thenReturn(0);
 
     facade.heartbeatInTransaction("agent-a", heartbeatRequest("pg-1", false).instances());
@@ -334,12 +392,11 @@ class AgentRegistryFacadeTest {
             eq("postgresql"),
             eq("pg-1"),
             eq("agent-a"),
-            eq(true),
             any(Instant.class),
             anyString(),
-            eq(2),
+            eq(3),
             eq(true),
-            eq(1));
+            eq(2));
     assertThat(facadeLogEvents.list)
         .anySatisfy(
             event -> {
@@ -347,7 +404,7 @@ class AgentRegistryFacadeTest {
               assertThat(event.getFormattedMessage())
                   .contains("[agent-registry] heartbeat superseded by concurrent state change")
                   .contains("instance=postgresql/pg-1")
-                  .contains("readState=(healthy=true, probeFailures=1)");
+                  .contains("readState=(healthy=true, probeFailures=2)");
             })
         .noneMatch(
             event ->
@@ -356,7 +413,51 @@ class AgentRegistryFacadeTest {
                     || event.getFormattedMessage().contains("marked healthy by heartbeat"));
 
     verify(instanceService, never()).reconcileHeartbeatContexts( anyString(), anyString(), any());
+    verify(auditService, never()).record( any());
 
+  }
+
+  @Test
+  void heartbeat_writesInstancesInNameAscendingOrderRegardlessOfReportOrder() {
+    AgentRegistryFacade facade = facade();
+    when(instanceService.findInstance("postgresql", "pg-c"))
+        .thenReturn(Optional.of(instanceRowNamed("pg-c", true, 0)));
+    when(instanceService.findInstance("postgresql", "pg-a"))
+        .thenReturn(Optional.of(instanceRowNamed("pg-a", true, 0)));
+
+    AgentMessages.HeartbeatRequest request =
+        new AgentMessages.HeartbeatRequest(
+            List.of(
+                new AgentMessages.HeartbeatRequest.AgentInstanceHealth(
+                    "pg-c", "postgresql", true, null, null, null),
+                new AgentMessages.HeartbeatRequest.AgentInstanceHealth(
+                    "pg-a", "postgresql", true, null, null, null)));
+
+    facade.heartbeatInTransaction("agent-a", request.instances());
+
+    org.mockito.InOrder order = org.mockito.Mockito.inOrder(instanceService);
+    order
+        .verify(instanceService)
+        .updateAgentInstanceHealthRecovered(
+            eq("postgresql"),
+            eq("pg-a"),
+            eq("agent-a"),
+            any(Instant.class),
+            anyString(),
+            eq(0),
+            eq(true),
+            eq(0));
+    order
+        .verify(instanceService)
+        .updateAgentInstanceHealthRecovered(
+            eq("postgresql"),
+            eq("pg-c"),
+            eq("agent-a"),
+            any(Instant.class),
+            anyString(),
+            eq(0),
+            eq(true),
+            eq(0));
   }
 
   @Test
@@ -365,11 +466,10 @@ class AgentRegistryFacadeTest {
     when(instanceService.findInstance("postgresql", "pg-1"))
         .thenReturn(Optional.of(instanceRow(true, 1)));
 
-    when(instanceService.updateAgentInstanceHealthGuarded(
+    when(instanceService.updateAgentInstanceHealthRecovered(
             anyString(),
             anyString(),
             anyString(),
-            anyBoolean(),
             any(Instant.class),
             anyString(),
             anyInt(),
@@ -424,7 +524,6 @@ class AgentRegistryFacadeTest {
             eq("postgresql"),
             eq("pg-1"),
             eq("agent-a"),
-            eq(false),
             any(Instant.class),
             eq("agent report: SELECT 1 failed: Connection refused"),
             eq(3),
@@ -445,7 +544,6 @@ class AgentRegistryFacadeTest {
             eq("postgresql"),
             eq("pg-1"),
             eq("agent-a"),
-            eq(false),
             any(Instant.class),
             eq("agent report: healthy=false"),
             eq(3),
@@ -469,7 +567,6 @@ class AgentRegistryFacadeTest {
             eq("postgresql"),
             eq("pg-1"),
             eq("agent-a"),
-            eq(false),
             any(Instant.class),
             argThat(
                 detail ->
@@ -482,9 +579,13 @@ class AgentRegistryFacadeTest {
   }
 
   private static InstanceEntity instanceRow(boolean healthy, int probeFailures) {
+    return instanceRowNamed("pg-1", healthy, probeFailures);
+  }
+
+  private static InstanceEntity instanceRowNamed(String name, boolean healthy, int probeFailures) {
     InstanceEntity instance = new InstanceEntity();
     instance.setCategory("postgresql");
-    instance.setName("pg-1");
+    instance.setName(name);
     instance.setAgentId("agent-a");
     instance.setHealthy(healthy);
     instance.setProbeFailures(probeFailures);
@@ -562,24 +663,88 @@ class AgentRegistryFacadeTest {
   }
 
   @Test
-  void applyAgentDown_noopWhenNothingHealthyToFlip() {
+  void applyAgentDown_noopWhenInstanceAlreadyInDownEpisode() {
     AgentRegistryFacade facade = facade();
     AgentEntity agent = new AgentEntity();
     agent.setAgentId("agent-a");
     agent.setLastHeartbeatAt(Instant.now().minusSeconds(120));
     when(agentRegistryService.findAgent("agent-a")).thenReturn(Optional.of(agent));
-    InstanceEntity down = new InstanceEntity();
-    down.setCategory("postgresql");
-    down.setName("pg-1");
-    down.setAgentId("agent-a");
-    down.setHealthy(false);
-    when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of(down));
+    InstanceEntity inEpisode = new InstanceEntity();
+    inEpisode.setCategory("postgresql");
+    inEpisode.setName("pg-1");
+    inEpisode.setAgentId("agent-a");
+    inEpisode.setHealthy(false);
+    inEpisode.setDownSince(Instant.now().minusSeconds(60));
+    when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of(inEpisode));
+    when(instanceService.findInstanceForUpdate("postgresql", "pg-1"))
+        .thenReturn(Optional.of(inEpisode));
 
     facade.applyAgentDown("agent-a", "ws closed: 1001");
 
-    verify(instanceService, never()).updateAgentInstanceHealth( anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.anyBoolean(), any(Instant.class), anyString(), org.mockito.ArgumentMatchers.anyInt());
+    verify(instanceService).findInstanceForUpdate("postgresql", "pg-1");
+
+    verify(instanceService, never()).markAgentInstanceDown( anyString(), anyString(), anyString(), any(Instant.class), anyString());
+    verify(instanceService, never()).markAgentInstanceDownStaleDetail( anyString(), anyString(), anyString(), any(Instant.class), anyString());
     verify(auditService, never()).record( any());
 
+  }
+
+  @Test
+  void applyAgentDown_skipsInstanceVanishedBeforeLock() {
+    AgentRegistryFacade facade = facade();
+    AgentEntity agent = new AgentEntity();
+    agent.setAgentId("agent-a");
+    agent.setLastHeartbeatAt(Instant.now().minusSeconds(30));
+    when(agentRegistryService.findAgent("agent-a")).thenReturn(Optional.of(agent));
+    InstanceEntity ghost = new InstanceEntity();
+    ghost.setCategory("postgresql");
+    ghost.setName("pg-ghost");
+    ghost.setAgentId("agent-a");
+    when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of(ghost));
+    when(instanceService.findInstanceForUpdate("postgresql", "pg-ghost"))
+        .thenReturn(Optional.empty());
+
+    facade.applyAgentDown("agent-a", "ws closed: 1008");
+
+    verify(instanceService).findInstanceForUpdate("postgresql", "pg-ghost");
+
+    verify(instanceService, never()).markAgentInstanceDown( anyString(), anyString(), anyString(), any(Instant.class), anyString());
+    verify(instanceService, never()).markAgentInstanceDownStaleDetail( anyString(), anyString(), anyString(), any(Instant.class), anyString());
+    verify(auditService, never()).record( any());
+
+  }
+
+  @Test
+  void applyAgentDown_processesInstancesInNameAscendingOrder() {
+    AgentRegistryFacade facade = facade();
+    AgentEntity agent = new AgentEntity();
+    agent.setAgentId("agent-a");
+    agent.setLastHeartbeatAt(Instant.now().minusSeconds(30));
+    when(agentRegistryService.findAgent("agent-a")).thenReturn(Optional.of(agent));
+    InstanceEntity c = new InstanceEntity();
+    c.setCategory("postgresql");
+    c.setName("pg-c");
+    c.setAgentId("agent-a");
+    InstanceEntity a = new InstanceEntity();
+    a.setCategory("postgresql");
+    a.setName("pg-a");
+    a.setAgentId("agent-a");
+
+    when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of(c, a));
+    when(instanceService.findInstanceForUpdate("postgresql", "pg-c")).thenReturn(Optional.of(c));
+    when(instanceService.findInstanceForUpdate("postgresql", "pg-a")).thenReturn(Optional.of(a));
+
+    facade.applyAgentDown("agent-a", "ws closed: 1006");
+
+    org.mockito.InOrder order = org.mockito.Mockito.inOrder(instanceService);
+    order
+        .verify(instanceService)
+        .markAgentInstanceDown(
+            eq("postgresql"), eq("pg-a"), eq("agent-a"), any(Instant.class), anyString());
+    order
+        .verify(instanceService)
+        .markAgentInstanceDown(
+            eq("postgresql"), eq("pg-c"), eq("agent-a"), any(Instant.class), anyString());
   }
 
   @Test
@@ -597,17 +762,109 @@ class AgentRegistryFacadeTest {
     up.setProbeFailures(2);
     when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of(up));
 
+    when(instanceService.findInstanceForUpdate("postgresql", "pg-1")).thenReturn(Optional.of(up));
+
     facade.applyAgentDown("agent-a", "ws closed: 1006");
 
     verify(instanceService)
-        .updateAgentInstanceHealth(
+        .markAgentInstanceDown(
             eq("postgresql"),
             eq("pg-1"),
             eq("agent-a"),
-            eq(false),
             any(Instant.class),
-            argThat(detail -> detail.contains("agent down") && detail.contains("1006")),
-            eq(0));
+            argThat(detail -> detail.contains("agent down") && detail.contains("1006")));
+
+    verify(instanceService, never()).markAgentInstanceDownStaleDetail( anyString(), anyString(), anyString(), any(Instant.class), anyString());
+
+    ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
+    verify(auditService, org.mockito.Mockito.times(2)).record(captor.capture());
+    assertThat(captor.getAllValues())
+        .anySatisfy(
+            record -> {
+              assertThat(record.eventType()).isEqualTo(AuditEventType.INSTANCE_HEALTH_CHANGE);
+              assertThat(record.outcome()).isEqualTo(AuditEventRecord.OUTCOME_SUCCESS);
+              assertThat(record.operator()).isEqualTo("system");
+              assertThat(record.triggerSource()).isEqualTo(TriggerSource.API);
+              assertThat(record.category()).isEqualTo("postgresql");
+              assertThat(record.resourceName()).isEqualTo("pg-1");
+              assertThat(record.detailJson())
+                  .contains("\"healthy\":false")
+                  .contains("\"wasHealthy\":true")
+                  .contains("\"probeFailures\":0")
+                  .contains("\"reason\":\"ws closed: 1006\"")
+                  .contains("\"lastHeartbeatAt\":")
+                  .contains("agent down");
+            })
+        .anySatisfy(
+            record -> {
+              assertThat(record.eventType()).isEqualTo(AuditEventType.AGENT_DOWN);
+              assertThat(record.operator()).isEqualTo("system");
+            });
+  }
+
+  @Test
+  void
+      applyAgentDown_recordsAgentDownWithoutSecondHealthFlipWhenStaleDetailMarksAlreadyUnhealthy() {
+    AgentRegistryFacade facade = facade();
+    AgentEntity agent = new AgentEntity();
+    agent.setAgentId("agent-a");
+    agent.setLastHeartbeatAt(Instant.now().minusSeconds(30));
+    when(agentRegistryService.findAgent("agent-a")).thenReturn(Optional.of(agent));
+    InstanceEntity alreadyDownByHeartbeat = new InstanceEntity();
+    alreadyDownByHeartbeat.setCategory("postgresql");
+    alreadyDownByHeartbeat.setName("pg-1");
+    alreadyDownByHeartbeat.setAgentId("agent-a");
+    alreadyDownByHeartbeat.setHealthy(false);
+    when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of(alreadyDownByHeartbeat));
+
+    when(instanceService.findInstanceForUpdate("postgresql", "pg-1"))
+        .thenReturn(Optional.of(alreadyDownByHeartbeat));
+    when(instanceService.markAgentInstanceDown(
+            eq("postgresql"), eq("pg-1"), eq("agent-a"), any(Instant.class), anyString()))
+        .thenReturn(0);
+    when(instanceService.markAgentInstanceDownStaleDetail(
+            eq("postgresql"),
+            eq("pg-1"),
+            eq("agent-a"),
+            any(Instant.class),
+            argThat(detail -> detail.contains("agent down") && detail.contains("1006"))))
+        .thenReturn(1);
+
+    facade.applyAgentDown("agent-a", "ws closed: 1006");
+
+    ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
+    verify(auditService).record(captor.capture());
+    assertThat(captor.getValue().eventType()).isEqualTo(AuditEventType.AGENT_DOWN);
+    assertThat(captor.getValue().operator()).isEqualTo("system");
+    assertThat(captor.getValue().detailJson()).contains("postgresql/pg-1");
+  }
+
+  @Test
+  void applyAgentDown_skipsAuditWhenBothConditionalUpdatesMiss() {
+    AgentRegistryFacade facade = facade();
+    AgentEntity agent = new AgentEntity();
+    agent.setAgentId("agent-a");
+    agent.setLastHeartbeatAt(Instant.now().minusSeconds(30));
+    when(agentRegistryService.findAgent("agent-a")).thenReturn(Optional.of(agent));
+    InstanceEntity up = new InstanceEntity();
+    up.setCategory("postgresql");
+    up.setName("pg-1");
+    up.setAgentId("agent-a");
+    up.setHealthy(true);
+    when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of(up));
+
+    when(instanceService.findInstanceForUpdate("postgresql", "pg-1")).thenReturn(Optional.of(up));
+    when(instanceService.markAgentInstanceDown(
+            eq("postgresql"), eq("pg-1"), eq("agent-a"), any(Instant.class), anyString()))
+        .thenReturn(0);
+    when(instanceService.markAgentInstanceDownStaleDetail(
+            eq("postgresql"), eq("pg-1"), eq("agent-a"), any(Instant.class), anyString()))
+        .thenReturn(0);
+
+    facade.applyAgentDown("agent-a", "ws closed: 1007");
+
+    verify(auditService, never()).record( any());
+
   }
 
   @Test
@@ -615,18 +872,25 @@ class AgentRegistryFacadeTest {
     AgentRegistryFacade facade = facade();
     UserEntity account = agentAccount("agent-a", "PROVIDER", null);
     when(userManagementService.requireByUsername("agent-a")).thenReturn(account);
-    InstanceEntity staleMarked = new InstanceEntity();
-    staleMarked.setCategory("postgresql");
-    staleMarked.setName("pg-1");
-    staleMarked.setAgentId("agent-a");
-    staleMarked.setHealthy(false);
-    when(instanceService.listStaleMarkedAgentInstances()).thenReturn(List.of(staleMarked));
     InstanceEntity restored = new InstanceEntity();
     restored.setCategory("postgresql");
     restored.setName("pg-1");
     restored.setAgentId("agent-a");
     restored.setHealthy(true);
     when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of(restored));
+
+    when(instanceService.persistAgentInstance(
+            eq("postgresql"),
+            eq("pg-1"),
+            isNull(),
+            eq("pg:5432"),
+            isNull(),
+            eq(10),
+            isNull(),
+            eq("agent-a"),
+            isNull(),
+            isNull()))
+        .thenReturn(new InstanceService.RegisteredInstanceHealth(true, null, true));
 
     AgentMessages.RegisterRequest request =
         new AgentMessages.RegisterRequest(
@@ -639,10 +903,245 @@ class AgentRegistryFacadeTest {
             "u", "agent-a", com.wxcount.kailash.sdk.auth.UserRole.AGENT, null),
         request);
 
-    verify(auditService)
-        .record(
-            org.mockito.ArgumentMatchers.argThat(
-                record -> record.eventType() == AuditEventType.AGENT_UP));
+    ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
+    verify(auditService, org.mockito.Mockito.times(2)).record(captor.capture());
+    assertThat(captor.getAllValues())
+        .anySatisfy(
+            record -> {
+              assertThat(record.eventType()).isEqualTo(AuditEventType.INSTANCE_REGISTER);
+            })
+        .anySatisfy(
+            record -> {
+              assertThat(record.eventType()).isEqualTo(AuditEventType.AGENT_UP);
+              assertThat(record.operator()).isEqualTo("agent-a");
+              assertThat(record.resourceName()).isEqualTo("agent-a");
+              assertThat(record.detailJson())
+                  .contains("\"instancesMarkedUp\":[\"postgresql/pg-1\"]");
+            });
+  }
+
+  @Test
+  void register_withoutDownEpisode_doesNotAuditAgentUp() {
+    AgentRegistryFacade facade = facade();
+    UserEntity account = agentAccount("agent-a", "PROVIDER", null);
+    when(userManagementService.requireByUsername("agent-a")).thenReturn(account);
+    when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of());
+
+    AgentMessages.RegisterRequest request =
+        new AgentMessages.RegisterRequest(
+            List.of(
+                new AgentMessages.RegisterRequest.AgentInstanceSpec(
+                    "pg-1", "postgresql", null, "pg:5432", null, 10, null, null, null)));
+
+    facade.register(
+        new com.wxcount.kailash.sdk.auth.AuthContext.CurrentUser(
+            "u", "agent-a", com.wxcount.kailash.sdk.auth.UserRole.AGENT, null),
+        request);
+
+    verify(auditService, never()).record( argThat(record -> record != null && AuditEventType.AGENT_UP.equals(record.eventType())));
+
+    verify(auditService, org.mockito.Mockito.times(1)).record(any(AuditEventRecord.class));
+  }
+
+  @Test
+  void register_afterDownAlsoAuditsInstanceLevelRecovery() {
+    AgentRegistryFacade facade = facade();
+    UserEntity account = agentAccount("agent-a", "PROVIDER", null);
+    when(userManagementService.requireByUsername("agent-a")).thenReturn(account);
+    InstanceEntity restored = new InstanceEntity();
+    restored.setCategory("postgresql");
+    restored.setName("pg-1");
+    restored.setAgentId("agent-a");
+    restored.setHealthy(true);
+    when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of(restored));
+
+    when(instanceService.persistAgentInstance(
+            eq("postgresql"),
+            eq("pg-1"),
+            isNull(),
+            eq("pg:5432"),
+            isNull(),
+            eq(10),
+            isNull(),
+            eq("agent-a"),
+            isNull(),
+            isNull()))
+        .thenReturn(new InstanceService.RegisteredInstanceHealth(false, "agent-a", true));
+
+    AgentMessages.RegisterRequest request =
+        new AgentMessages.RegisterRequest(
+            List.of(
+                new AgentMessages.RegisterRequest.AgentInstanceSpec(
+                    "pg-1", "postgresql", null, "pg:5432", null, 10, null, null, null)));
+
+    facade.register(
+        new com.wxcount.kailash.sdk.auth.AuthContext.CurrentUser(
+            "u", "agent-a", com.wxcount.kailash.sdk.auth.UserRole.AGENT, null),
+        request);
+
+    ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
+    verify(auditService, org.mockito.Mockito.times(3)).record(captor.capture());
+    assertThat(captor.getAllValues())
+        .anySatisfy(
+            record -> {
+              assertThat(record.eventType()).isEqualTo(AuditEventType.INSTANCE_REGISTER);
+            })
+        .anySatisfy(
+            record -> {
+              assertThat(record.eventType()).isEqualTo(AuditEventType.INSTANCE_HEALTH_CHANGE);
+              assertThat(record.operator()).isEqualTo("agent-a");
+              assertThat(record.category()).isEqualTo("postgresql");
+              assertThat(record.resourceName()).isEqualTo("pg-1");
+              assertThat(record.detailJson())
+                  .contains("\"agentId\":\"agent-a\"")
+                  .contains("\"previousAgentId\":\"agent-a\"")
+                  .contains("\"healthy\":true")
+                  .contains("\"wasHealthy\":false")
+                  .contains("\"probeFailures\":0")
+                  .contains("agent register");
+            })
+        .anySatisfy(
+            record -> {
+              assertThat(record.eventType()).isEqualTo(AuditEventType.AGENT_UP);
+            });
+  }
+
+  @Test
+  void register_crossAgentTakeoverUnhealthyAuditsWithPreviousAgentId() {
+    AgentRegistryFacade facade = facadeForReplacement();
+    when(instanceService.persistAgentInstance(
+            eq("postgresql"),
+            eq("pg-1"),
+            isNull(),
+            eq("pg-pg-1:5432"),
+            isNull(),
+            eq(10),
+            isNull(),
+            eq("agent-a"),
+            isNull(),
+            isNull()))
+        .thenReturn(new InstanceService.RegisteredInstanceHealth(false, "agent-old", false));
+
+    facade.register(agentPrincipal(), requestOf(spec("pg-1")));
+
+    ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
+    verify(auditService, org.mockito.Mockito.times(2)).record(captor.capture());
+    assertThat(captor.getAllValues())
+        .anySatisfy(
+            record -> {
+              assertThat(record.eventType()).isEqualTo(AuditEventType.INSTANCE_HEALTH_CHANGE);
+              assertThat(record.operator()).isEqualTo("agent-a");
+              assertThat(record.detailJson())
+                  .contains("\"agentId\":\"agent-a\"")
+                  .contains("\"previousAgentId\":\"agent-old\"")
+                  .contains("\"healthy\":true")
+                  .contains("\"wasHealthy\":false");
+            });
+  }
+
+  @Test
+  void register_locksDeclaredAndUnreportedInUnifiedNameAscendingOrder() {
+    AgentRegistryFacade facade = facadeForReplacement();
+    when(instanceService.listAgentInstances("agent-a"))
+        .thenReturn(List.of(agentRow("pg-b"), agentRow("pg-a")));
+
+    facade.register(agentPrincipal(), requestOf(spec("pg-c"), spec("pg-a")));
+
+    org.mockito.InOrder order = org.mockito.Mockito.inOrder(instanceService);
+    order
+        .verify(instanceService)
+        .persistAgentInstance(
+            eq("postgresql"),
+            eq("pg-a"),
+            isNull(),
+            anyString(),
+            isNull(),
+            eq(10),
+            isNull(),
+            eq("agent-a"),
+            isNull(),
+            isNull());
+    order.verify(instanceService).retireUnreportedInstance("postgresql", "pg-b", "agent-a");
+    order
+        .verify(instanceService)
+        .persistAgentInstance(
+            eq("postgresql"),
+            eq("pg-c"),
+            isNull(),
+            anyString(),
+            isNull(),
+            eq(10),
+            isNull(),
+            eq("agent-a"),
+            isNull(),
+            isNull());
+  }
+
+  @Test
+  void registerInTransaction_locksAgentRowBeforeReadingInventory() {
+    AgentRegistryFacade facade = facadeForReplacement();
+
+    facade.register(agentPrincipal(), requestOf(spec("pg-1")));
+
+    org.mockito.InOrder order = org.mockito.Mockito.inOrder(agentRegistryService, instanceService);
+    order
+        .verify(agentRegistryService)
+        .upsertAgent(
+            eq("agent-a"), eq("PROVIDER"), isNull(), isNull(), eq(1.0), any(Instant.class));
+    order.verify(agentRegistryService).findAgentForUpdate("agent-a");
+    order.verify(instanceService).listAgentInstances("agent-a");
+  }
+
+  @Test
+  void register_endpointShapeRejectionNeverEntersTransaction() {
+    AgentRegistryFacade transactionLeg = mock(AgentRegistryFacade.class);
+    AgentRegistryFacade facade =
+        new AgentRegistryFacade(
+            agentRegistryService,
+            instanceService,
+            userManagementService,
+            new AgentOperationProperties(),
+            new EmbeddedAgentProperties(),
+            auditService,
+            () -> transactionLeg);
+    UserEntity account = agentAccount("agent-a", "PROVIDER", null);
+    when(userManagementService.requireByUsername("agent-a")).thenReturn(account);
+    doThrow(
+            new BadRequestException(
+                KailashErrorCode.INVALID_ARGUMENT,
+                "minio endpoint must be a bare HTTP URL, got: http://localhost:9000/bucket"))
+        .when(instanceService)
+        .validateAgentInstance(
+            "minio", "minio-bad", null, "http://localhost:9000/bucket", null, 10, null);
+
+    AgentMessages.RegisterRequest request =
+        requestOf(
+            new AgentMessages.RegisterRequest.AgentInstanceSpec(
+                "pg-ok",
+                "postgresql",
+                null,
+                "jdbc:postgresql://pg-host:15432/kailash",
+                null,
+                10,
+                null,
+                null,
+                null),
+            new AgentMessages.RegisterRequest.AgentInstanceSpec(
+                "minio-bad",
+                "minio",
+                null,
+                "http://localhost:9000/bucket",
+                null,
+                10,
+                null,
+                null,
+                null));
+
+    assertThatThrownBy(() -> facade.register(agentPrincipal(), request))
+        .isInstanceOfSatisfying(
+            BadRequestException.class,
+            e -> assertThat(e.getErrorCode()).isEqualTo(KailashErrorCode.INVALID_ARGUMENT));
+    verifyNoInteractions(transactionLeg);
   }
 
   @Test
@@ -746,6 +1245,50 @@ class AgentRegistryFacadeTest {
   }
 
   @Test
+  void register_ownershipConflictAuditsFailureAndRethrows() {
+    AgentRegistryFacade facade = facadeForReplacement();
+    org.mockito.Mockito.doThrow(
+            new ConflictException(
+                SlotErrorCode.INSTANCE_AGENT_MISMATCH,
+                "instance postgresql/pg-own is owned by agent public-agent; registration by agent"
+                    + " agent-a rejected"))
+        .when(instanceService)
+        .persistAgentInstance(
+            eq("postgresql"),
+            eq("pg-own"),
+            isNull(),
+            anyString(),
+            isNull(),
+            eq(10),
+            isNull(),
+            eq("agent-a"),
+            isNull(),
+            isNull());
+
+    InstanceEntity owned = new InstanceEntity();
+    owned.setCategory("postgresql");
+    owned.setName("pg-own");
+    owned.setAgentId("public-agent");
+    when(instanceService.findInstance("postgresql", "pg-own")).thenReturn(Optional.of(owned));
+
+    assertThatThrownBy(() -> facade.register(agentPrincipal(), requestOf(spec("pg-own"))))
+        .isInstanceOf(ConflictException.class)
+        .hasMessageContaining("owned by agent public-agent");
+
+    verify(auditService)
+        .record(
+            argThat(
+                record ->
+                    record.eventType() == AuditEventType.INSTANCE_REGISTER
+                        && AuditEventRecord.OUTCOME_FAILURE.equals(record.outcome())
+                        && "agent-a".equals(record.operator())
+                        && "postgresql".equals(record.category())
+                        && "pg-own".equals(record.resourceName())
+                        && record.detailJson().contains("public-agent")
+                        && record.detailJson().contains("agent-a")));
+  }
+
+  @Test
   void register_passesSupportedVersionsToPersistence() {
     AgentRegistryFacade facade = facadeForReplacement();
     AgentMessages.RegisterRequest.AgentInstanceSpec spec =
@@ -796,5 +1339,71 @@ class AgentRegistryFacadeTest {
     row.setName(name);
     row.setAgentId("agent-a");
     return row;
+  }
+
+  @Test
+  void alertLongDownAgent_missingRow_noOp() {
+
+    when(agentRegistryService.findAgent("ghost")).thenReturn(java.util.Optional.empty());
+
+    org.assertj.core.api.Assertions.assertThatCode(
+            () -> facade().alertLongDownAgent("ghost", Instant.now()))
+        .doesNotThrowAnyException();
+    org.mockito.Mockito.verifyNoInteractions(auditService);
+  }
+
+  @Test
+  void register_ownershipConflict_conflictInstanceNotLocatable_warnsAndAuditsFailure() {
+
+    AgentRegistryFacade facade = facade();
+    when(userManagementService.requireByUsername("agent-a"))
+        .thenReturn(agentAccount("agent-a", "PROVIDER", null));
+    when(instanceService.findInstance(
+            org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString()))
+        .thenReturn(java.util.Optional.empty());
+    org.mockito.Mockito.doThrow(
+            new com.wxcount.common.exception.ConflictException(
+                com.wxcount.kailash.sdk.error.SlotErrorCode.INSTANCE_AGENT_MISMATCH,
+                "instance demo/demo-1 is owned by agent someone-else"))
+        .when(instanceService)
+        .persistAgentInstance(
+            org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any());
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () ->
+                facade.register(
+                    new com.wxcount.kailash.sdk.auth.AuthContext.CurrentUser(
+                        "u", "agent-a", com.wxcount.kailash.sdk.auth.UserRole.AGENT, null),
+                    new AgentMessages.RegisterRequest(
+                        java.util.List.of(
+                            new AgentMessages.RegisterRequest.AgentInstanceSpec(
+                                "demo-1", "demo", null, "stub://x", null, 5, null, null, null)))))
+        .isInstanceOf(com.wxcount.common.exception.ConflictException.class);
+
+    org.assertj.core.api.Assertions.assertThat(facadeLogEvents.list)
+        .anyMatch(
+            event ->
+                event.getFormattedMessage().contains("ownership-conflict instance not locatable"));
+
+    org.mockito.ArgumentCaptor<com.wxcount.kailash.engine.audit.service.AuditEventRecord>
+        clashCaptor =
+            org.mockito.ArgumentCaptor.forClass(
+                com.wxcount.kailash.engine.audit.service.AuditEventRecord.class);
+    org.mockito.Mockito.verify(auditService).record(clashCaptor.capture());
+    org.assertj.core.api.Assertions.assertThat(clashCaptor.getValue().eventType())
+        .isEqualTo(com.wxcount.kailash.sdk.audit.AuditEventType.INSTANCE_REGISTER);
+    org.assertj.core.api.Assertions.assertThat(clashCaptor.getValue().outcome())
+        .isEqualTo(com.wxcount.kailash.engine.audit.service.AuditEventRecord.OUTCOME_FAILURE);
+    org.assertj.core.api.Assertions.assertThat(clashCaptor.getValue().failureReason())
+        .contains("someone-else");
   }
 }

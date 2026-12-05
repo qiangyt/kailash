@@ -281,6 +281,7 @@ public class PostgresSlotDriver implements SlotDriver {
               .replace('-', '_');
       PgIdentifierValidator.validate(schema, "schema");
 
+      String tenantId = req.tenantId();
       CredentialGroupRegistry.GroupMembership membership =
           groups.joinGroup(
               spec.requestedCredentials(),
@@ -292,7 +293,8 @@ public class PostgresSlotDriver implements SlotDriver {
                     ROLE_PREFIX + SlotNameDeriver.hexOf(probe),
                     UUID.randomUUID().toString().replace("-", ""),
                     null);
-              });
+              },
+              tenantId);
       boolean newGroup = membership.newGroup();
 
       PgInstanceAddress address;
@@ -300,7 +302,7 @@ public class PostgresSlotDriver implements SlotDriver {
         address = PgInstanceAddress.parse(req.instance().endpoint());
       } catch (BadRequestException endpointReject) {
         if (newGroup) {
-          groups.abandonGroup(membership.username());
+          groups.abandonGroup(membership.username(), tenantId);
         }
         throw endpointReject;
       }
@@ -309,7 +311,7 @@ public class PostgresSlotDriver implements SlotDriver {
           && spec.requestedCredentials() != null
           && roleAccountExists(jdbc, spec.requestedCredentials().username())) {
 
-        groups.abandonGroup(membership.username());
+        groups.abandonGroup(membership.username(), tenantId);
         throw new BadRequestException(
             SlotErrorCode.SPEC_FIELD_INVALID,
             "requestedCredentials.username already exists on the instance (foreign or infrastructure"
@@ -370,10 +372,10 @@ public class PostgresSlotDriver implements SlotDriver {
                 + "\" GRANT ALL ON SEQUENCES TO "
                 + roleLiteral(membership.username()));
       } catch (DataAccessException e) {
-        rollbackAcquire(jdbc, groups, schema, membership, e);
+        rollbackAcquire(jdbc, groups, schema, membership, tenantId, e);
         throw new InternalErrorException(SlotErrorCode.PROVISION_FAILED, e);
       }
-      groups.confirmJoin(membership.username());
+      groups.confirmJoin(membership.username(), tenantId);
       log.info(
           "[pg-driver] acquire ok: slotId={}, instance={}, role={}, schema={}",
           req.slotId(),
@@ -466,7 +468,7 @@ public class PostgresSlotDriver implements SlotDriver {
     synchronized (lock) {
       boolean groupEmpty;
       try {
-        groupEmpty = groups.leaveGroup(username);
+        groupEmpty = groups.leaveGroup(username, req.tenantId());
       } catch (SystemException groupMissing) {
 
         log.info(
@@ -660,6 +662,7 @@ public class PostgresSlotDriver implements SlotDriver {
       CredentialGroupRegistry groups,
       String schema,
       CredentialGroupRegistry.GroupMembership membership,
+      String tenantId,
       DataAccessException cause) {
     log.error(
         "[pg-driver] acquire failed, rolling back: role={}, schema={}, newGroup={}",
@@ -685,7 +688,7 @@ public class PostgresSlotDriver implements SlotDriver {
             membership.username(),
             cleanupFailure);
       }
-      groups.abandonGroup(membership.username());
+      groups.abandonGroup(membership.username(), tenantId);
     }
   }
 }

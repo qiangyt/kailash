@@ -4,38 +4,91 @@
  */
 package com.wxcount.kailash.cdprelay.core;
 
+import com.wxcount.common.error.SystemErrorCode;
+import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.cdprelay.seam.RelayLifecycle;
 import com.wxcount.kailash.sdk.relay.CdpRelayHooks;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.socket.WebSocketSession;
 
 @Slf4j
 public final class RelayManager implements RelayLifecycle {
 
-  private final ConcurrentMap<String, Set<OpenConnection>> connections = new ConcurrentHashMap<>();
+  private final ConcurrentMap<String, SlotState> slots = new ConcurrentHashMap<>();
+  private final int maxConnectionsPerSlot;
+
+  public RelayManager(int maxConnectionsPerSlot) {
+    if (maxConnectionsPerSlot < 1) {
+      throw new InternalErrorException(
+          SystemErrorCode.CONFIGURATION_ERROR,
+          "maxConnectionsPerSlot must be at least 1, got: " + maxConnectionsPerSlot);
+    }
+    this.maxConnectionsPerSlot = maxConnectionsPerSlot;
+  }
+
+  public int maxConnectionsPerSlot() {
+    return maxConnectionsPerSlot;
+  }
+
+  public Optional<ConnectionReservation> tryReserve(String slotId, String user) {
+    ConnectionReservation[] reserved = new ConnectionReservation[1];
+    slots.compute(
+        slotId,
+        (key, state) -> {
+          SlotState current = state != null ? state : new SlotState();
+          if (current.occupiedCount() >= maxConnectionsPerSlot) {
+            return current;
+          }
+          ConnectionReservation reservation = new ConnectionReservation();
+          current.reservations().add(reservation);
+          reserved[0] = reservation;
+          return current;
+        });
+    if (reserved[0] != null) {
+      log.debug("[cdp-relay] connection reserved: slotId={} user={}", slotId, user);
+    }
+    return Optional.ofNullable(reserved[0]);
+  }
+
+  public void release(String slotId, ConnectionReservation reservation) {
+    slots.computeIfPresent(
+        slotId,
+        (key, state) -> {
+          state.reservations().remove(reservation);
+          return state.isEmpty() ? null : state;
+        });
+  }
 
   public void register(
       WebSocketSession session,
       ManagedConnection connection,
       CdpRelayHooks hooks,
       String user,
-      Instant expiresAt) {
+      Instant expiresAt,
+      ConnectionReservation reservation) {
     String slotId = connection.slotId();
     String hooksLabel = hooks.getClass().getName();
-
-    connections.compute(
+    slots.compute(
         slotId,
-        (key, open) -> {
-          Set<OpenConnection> set = open != null ? open : ConcurrentHashMap.newKeySet();
-          set.add(new OpenConnection(connection, user, hooksLabel, Instant.now(), expiresAt));
-          return set;
+        (key, state) -> {
+          if (state == null || !state.reservations().remove(reservation)) {
+            throw new InternalErrorException(
+                SystemErrorCode.CONFIGURATION_ERROR,
+                "relay connection has no active reservation: slotId=" + slotId);
+          }
+          state
+              .open()
+              .add(new OpenConnection(connection, user, hooksLabel, Instant.now(), expiresAt));
+          return state;
         });
     log.info(
         "[cdp-relay] open slotId={} user={} remote={} hooks={}",
@@ -62,13 +115,14 @@ public final class RelayManager implements RelayLifecycle {
 
   @Override
   public void closeSlot(String slotId, String reason) {
-    Set<OpenConnection> open = connections.get(slotId);
-    if (open == null || open.isEmpty()) {
+    SlotState state = slots.get(slotId);
+    if (state == null || state.open().isEmpty()) {
       log.debug(
           "[cdp-relay] closeSlot with no live connections: slotId={} reason={}", slotId, reason);
       return;
     }
-    List<OpenConnection> snapshot = List.copyOf(open);
+    List<OpenConnection> snapshot =
+        List.copyOf(state.open());
     for (OpenConnection entry : snapshot) {
       entry.connection().closeBoth(1000, reason);
     }
@@ -80,18 +134,22 @@ public final class RelayManager implements RelayLifecycle {
   }
 
   public int connectionCount(String slotId) {
-    Set<OpenConnection> open = connections.get(slotId);
-    return open == null ? 0 : open.size();
+    SlotState state = slots.get(slotId);
+    return state == null ? 0 : state.occupiedCount();
   }
 
   public Set<String> activeSlotIds() {
-    return Set.copyOf(connections.keySet());
+    return slots.entrySet().stream()
+        .filter(entry -> !entry.getValue().open().isEmpty())
+        .map(Map.Entry::getKey)
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   public int closeExpired(Instant now) {
     int closed = 0;
-    for (Map.Entry<String, Set<OpenConnection>> entry : connections.entrySet()) {
-      boolean expired = entry.getValue().stream().anyMatch(oc -> oc.expiresAt().isBefore(now));
+    for (Map.Entry<String, SlotState> entry : slots.entrySet()) {
+      boolean expired =
+          entry.getValue().open().stream().anyMatch(oc -> oc.expiresAt().isBefore(now));
       if (expired) {
         closeSlot(entry.getKey(), "ttl expired");
         closed++;
@@ -103,23 +161,50 @@ public final class RelayManager implements RelayLifecycle {
   @SuppressWarnings("PMD.CompareObjectsWithEquals")
   private OpenConnection take(String slotId, ManagedConnection connection) {
     OpenConnection[] removed = new OpenConnection[1];
-    connections.compute(
+    slots.compute(
         slotId,
-        (key, open) -> {
-          if (open == null) {
+        (key, state) -> {
+          if (state == null) {
             return null;
           }
-          open.removeIf(
-              entry -> {
-                boolean match = entry.connection() == connection;
-                if (match) {
-                  removed[0] = entry;
-                }
-                return match;
-              });
-          return open.isEmpty() ? null : open;
+          state
+              .open()
+              .removeIf(
+                  entry -> {
+                    boolean match = entry.connection() == connection;
+                    if (match) {
+                      removed[0] = entry;
+                    }
+                    return match;
+                  });
+          return state.isEmpty() ? null : state;
         });
     return removed[0];
+  }
+
+  public static final class ConnectionReservation {
+    private ConnectionReservation() {}
+  }
+
+  private static final class SlotState {
+    private final Set<ConnectionReservation> reservations = ConcurrentHashMap.newKeySet();
+    private final Set<OpenConnection> open = ConcurrentHashMap.newKeySet();
+
+    private Set<ConnectionReservation> reservations() {
+      return reservations;
+    }
+
+    private Set<OpenConnection> open() {
+      return open;
+    }
+
+    private int occupiedCount() {
+      return reservations.size() + open.size();
+    }
+
+    private boolean isEmpty() {
+      return reservations.isEmpty() && open.isEmpty();
+    }
   }
 
   private record OpenConnection(

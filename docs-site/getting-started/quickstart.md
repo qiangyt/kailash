@@ -31,24 +31,10 @@ cp .env.example .env
 ```
 
 `.env` holds image tags, ports and non-secret defaults — adjust it if a port
-collides. The stack also needs a `.env.secrets` with the required passwords
-(compose fails fast on a missing one; `.env.example` lists every key). Create
-it before starting:
-
-```bash
-cat > .env.secrets <<'EOF'
-KAILASH_ROOT_PASSWORD=<pick a password, 12+ characters>
-KAILASH_CLIENT_PASSWORD=<pick a password>
-MINIO_ROOT_PASSWORD=<pick a password>
-MYSQL_ROOT_PASSWORD=<pick a password>
-RABBITMQ_DEFAULT_PASSWORD=<pick a password>
-REDIS_ADMIN_PASSWORD=<pick a password>
-HATCHET_ADMIN_PASSWORD=<pick a password>
-HATCHET_META_PG_PASSWORD=<pick a password>
-KAILASH_CDP_RELAY_AGENT_PASSWORD=<pick a password>
-KAILASH_PUBLIC_AGENT_PASSWORD=<pick a password>
-EOF
-```
+collides. The git-tracked `.env.local` holds team-shared weak passwords for the
+isolated test stack only. Do not reuse these credentials for a shared or real
+deployment; real deployments manage their own credentials independently and do
+not use `e2e/stack/` for secret management.
 
 `KAILASH_PUBLIC_AGENT_USERNAME` (default `kailash-public-agent`) identifies the
 stack agent's account — the `kailash-init-accounts` one-shot container seeds
@@ -77,7 +63,7 @@ redirecting into it:
 mkdir -p runtime
 sed "s/\${INFRA_HOST_ADDR}/$INFRA_HOST_ADDR/g" agent/agent.yml \
   > runtime/agent-runtime.yml
-docker compose --env-file .env --env-file .env.secrets --profile mysql up -d
+docker compose --env-file .env --env-file .env.local --profile mysql up -d
 docker wait kailash-init
 ```
 
@@ -94,7 +80,7 @@ means the stack is ready.** If `docker wait` prints anything else,
 ## 4. Acquire your first slot (Redis)
 
 Every `/api/*` call is authenticated — anonymous requests get 401. The `root`
-password you set in `.env.secrets` works for everything:
+password you set in `.env.local` works for everything:
 
 ```bash
 curl -sS -u root:<password> -X POST http://<your-host>:18080/api/slots \

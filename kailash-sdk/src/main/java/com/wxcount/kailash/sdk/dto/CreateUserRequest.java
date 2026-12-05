@@ -6,6 +6,7 @@ package com.wxcount.kailash.sdk.dto;
 
 import com.wxcount.kailash.sdk.validation.NotWeakPassword;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -45,7 +46,10 @@ import jakarta.validation.constraints.Size;
  * @since 1.0
  */
 public record CreateUserRequest(
-    @NotBlank String username,
+    @NotBlank
+        @Size(max = LoginRequest.USERNAME_MAX_LENGTH, message = LoginRequest.USERNAME_MESSAGE)
+        @Pattern(regexp = LoginRequest.USERNAME_PATTERN, message = LoginRequest.USERNAME_MESSAGE)
+        String username,
     @NotBlank String nickName,
     @NotBlank @Size(min = 8) @NotWeakPassword String password,
     @NotBlank String role,

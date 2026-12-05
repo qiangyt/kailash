@@ -8,6 +8,7 @@ import com.wxcount.common.error.SystemErrorCode;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.audit.repository.AuditEventEntity;
 import com.wxcount.kailash.engine.audit.repository.AuditEventRepository;
+import com.wxcount.kailash.engine.config.KailashMetaJson;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.EntityTransaction;
@@ -21,6 +22,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 @Slf4j
 public class AuditService {
+
+  public static final int OPERATOR_MAX = 255;
+
+  public static final int DETAIL_JSON_MAX = 65_536;
 
   private final AuditEventRepository repository;
   private final EntityManagerFactory entityManagerFactory;
@@ -85,7 +90,7 @@ public class AuditService {
     entity.setCategory(record.category());
     entity.setCallerApp(record.callerApp());
     entity.setCallerRun(record.callerRun());
-    entity.setOperator(record.operator());
+    entity.setOperator(abbreviate(record.operator(), OPERATOR_MAX));
 
     entity.setOwnerUserId(record.ownerUserId());
     entity.setTenantId(record.tenantId());
@@ -97,9 +102,27 @@ public class AuditService {
     entity.setResourceName(record.resourceName());
     entity.setSnapshotId(record.snapshotId());
     entity.setSlotLifetimeMs(record.slotLifetimeMs());
-    entity.setDetailJson(record.detailJson());
+    entity.setDetailJson(abbreviateDetailJson(record.detailJson()));
 
     entity.setClientIp(record.clientIp() != null ? record.clientIp() : ClientIpContext.get());
     return entity;
+  }
+
+  private static String abbreviate(String value, int maxLen) {
+    if (value == null || value.length() <= maxLen) {
+      return value;
+    }
+    return value.substring(0, maxLen);
+  }
+
+  private static String abbreviateDetailJson(String value) {
+    if (value == null || value.length() <= DETAIL_JSON_MAX) {
+      return value;
+    }
+    tools.jackson.databind.node.ObjectNode summary = KailashMetaJson.mapper().createObjectNode();
+    summary.put("_truncated", true);
+    summary.put("originalLength", value.length());
+    summary.put("preview", value.substring(0, DETAIL_JSON_MAX / 4));
+    return KailashMetaJson.mapper().writeValueAsString(summary);
   }
 }

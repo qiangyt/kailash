@@ -38,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -177,8 +178,10 @@ class AuthTokenServiceTest {
       when(userRepository.findByUsername("root"))
           .thenReturn(Optional.of(user("root", UserRole.ROOT, "pw123456")));
       assertThrows(UnauthorizedException.class, () -> service.authenticateBasic("root", "wrong"));
+      verify(loginRateLimiter).checkIp("10.3.3.3");
       verify(loginRateLimiter).check("10.3.3.3", "root");
       verify(loginRateLimiter).recordFailure("10.3.3.3", "root");
+      verify(loginRateLimiter).recordIpFailure("10.3.3.3");
 
       verify(loginRateLimiter, never()).clear( anyString(), anyString());
 
@@ -194,11 +197,55 @@ class AuthTokenServiceTest {
       when(userRepository.findByUsername("nobody")).thenReturn(Optional.empty());
       assertThrows(
           UnauthorizedException.class, () -> service.authenticateBasic("nobody", "whatever"));
+      verify(loginRateLimiter).checkIp("10.4.4.4");
       verify(loginRateLimiter).check("10.4.4.4", "nobody");
       verify(loginRateLimiter).recordFailure("10.4.4.4", "nobody");
+      verify(loginRateLimiter).recordIpFailure("10.4.4.4");
 
       verify(loginRateLimiter, never()).clear( anyString(), anyString());
 
+    } finally {
+      ClientIpContext.clear();
+    }
+  }
+
+  @Test
+  void authenticateBasic_ipLocked_shortCircuitsBeforeUserLookupAndFailureRecording() {
+    ClientIpContext.set("10.5.5.5");
+    try {
+      doThrow(new IpLockedException()).when(loginRateLimiter).checkIp("10.5.5.5");
+      IpLockedException ex =
+          assertThrows(
+              IpLockedException.class, () -> service.authenticateBasic("root", "any-pass"));
+      assertEquals("AUTH-1002", ex.getErrorCode().code());
+
+      verify(loginRateLimiter, never()).check( anyString(), anyString());
+      verify(loginRateLimiter, never()).recordFailure( anyString(), anyString());
+      verify(loginRateLimiter, never()).recordIpFailure( anyString());
+      verify(userRepository, never()).findByUsername( anyString());
+
+    } finally {
+      ClientIpContext.clear();
+    }
+  }
+
+  @Test
+  void authenticateBasic_sameUsernameRepeatedFailures_triggersIpLockedOn31stAttempt() {
+    AuthTokenService realService = serviceWithRealLimiter();
+    when(userRepository.findByUsername("alice")).thenReturn(Optional.empty());
+    ClientIpContext.set("10.9.9.9");
+    try {
+      for (int i = 0; i < 30; i++) {
+        UnauthorizedException ex =
+            assertThrows(
+                UnauthorizedException.class, () -> realService.authenticateBasic("alice", "wrong"));
+        assertThat(ex).isNotInstanceOf(IpLockedException.class);
+        assertEquals("AUTH-1002", ex.getErrorCode().code());
+      }
+      IpLockedException locked =
+          assertThrows(
+              IpLockedException.class, () -> realService.authenticateBasic("alice", "wrong"));
+      assertEquals("AUTH-1002", locked.getErrorCode().code());
     } finally {
       ClientIpContext.clear();
     }

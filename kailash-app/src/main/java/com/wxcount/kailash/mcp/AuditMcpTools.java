@@ -67,11 +67,16 @@ public class AuditMcpTools implements McpToolProvider {
     props.put("slotId", McpToolSupport.str("Filter by slotId"));
     props.put("callerApp", McpToolSupport.str("Filter by caller app, e.g. kailash-mcp"));
     props.put("callerRun", McpToolSupport.str("Filter by run identifier"));
-    props.put("category", McpToolSupport.str("Filter by category"));
+    props.put("category", McpToolSupport.str("Filter by category (comma-separated for OR)"));
     props.put("operator", McpToolSupport.str("Filter by operator username"));
-    props.put("eventType", McpToolSupport.str("Event type, e.g. ACQUIRE/RELEASE"));
-    props.put("outcome", McpToolSupport.str("Outcome, e.g. SUCCESS/FAILURE"));
-    props.put("triggerSource", McpToolSupport.str("Trigger source, e.g. API/SWEEPER"));
+    props.put(
+        "eventType",
+        McpToolSupport.str("Event type (comma-separated for OR, e.g. ACQUIRE,RELEASE)"));
+    props.put(
+        "outcome", McpToolSupport.str("Outcome (comma-separated for OR, e.g. SUCCESS,FAILURE)"));
+    props.put(
+        "triggerSource",
+        McpToolSupport.str("Trigger source (comma-separated for OR, e.g. API,SWEEPER)"));
     props.put("from", McpToolSupport.str("Start time (ISO-8601, e.g. 2026-09-23T00:00:00Z)"));
     props.put("to", McpToolSupport.str("End time (ISO-8601)"));
     props.put("page", McpToolSupport.integer("Page number (0-based, default 0)"));

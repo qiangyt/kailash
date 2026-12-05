@@ -58,7 +58,15 @@ public class AuthTokenService {
 
     String clientIp = ClientIpContext.get();
     if (clientIp != null) {
-      loginRateLimiter.check(clientIp, username);
+
+      loginRateLimiter.checkIp(clientIp);
+      try {
+        loginRateLimiter.check(clientIp, username);
+      } catch (UnauthorizedException e) {
+
+        loginRateLimiter.recordIpFailure(clientIp);
+        throw e;
+      }
     }
     UserEntity user = userRepository.findByUsername(username).orElse(null);
     if (user == null) {
@@ -66,12 +74,14 @@ public class AuthTokenService {
       passwordEncoder.matches(password, DUMMY_PASSWORD_HASH);
       if (clientIp != null) {
         loginRateLimiter.recordFailure(clientIp, username);
+        loginRateLimiter.recordIpFailure(clientIp);
       }
       throw new UnauthorizedException(AuthErrorCode.BAD_CREDENTIALS);
     }
     if (!passwordEncoder.matches(password, user.getPasswordHash())) {
       if (clientIp != null) {
         loginRateLimiter.recordFailure(clientIp, username);
+        loginRateLimiter.recordIpFailure(clientIp);
       }
       throw new UnauthorizedException(AuthErrorCode.BAD_CREDENTIALS);
     }

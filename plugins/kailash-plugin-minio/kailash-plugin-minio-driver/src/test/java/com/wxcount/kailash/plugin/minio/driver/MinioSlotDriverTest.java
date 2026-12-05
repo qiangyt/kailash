@@ -50,6 +50,7 @@ import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -145,6 +146,26 @@ class MinioSlotDriverTest {
     MinioPluginProperties props = new MinioPluginProperties();
     props.setMaxCapacity(500);
     assertThat(newDriver(props).maxCapacity()).isEqualTo(500);
+  }
+
+  @Test
+  void validateInstanceDeclaration_endpointWithPath_throwsBadRequest() {
+    assertThatThrownBy(
+            () ->
+                driver.validateInstanceDeclaration(
+                    handleWithEndpoint("http://127.0.0.1:9000/prefix")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining(
+            "minio endpoint must be bare http(s) URL (path: no path allowed),"
+                + " instance=ut-minio, got=http://127.0.0.1:9000/prefix");
+  }
+
+  @Test
+  void validateInstanceDeclaration_bareEndpoint_doesNotThrow() {
+    assertThatCode(
+            () -> driver.validateInstanceDeclaration(handleWithEndpoint("http://127.0.0.1:9000")))
+        .doesNotThrowAnyException();
+    verifyNoInteractions(dataClient, adminClient);
   }
 
   @Test
@@ -264,8 +285,75 @@ class MinioSlotDriverTest {
 
     assertThatThrownBy(() -> driver.probeInstanceHealth(ftp))
         .isInstanceOf(BadRequestException.class)
-        .hasMessageContaining("invalid minio endpoint scheme")
-        .hasMessageContaining("ftp://127.0.0.1:9000");
+        .hasMessageContaining(
+            "minio endpoint must be bare http(s) URL (scheme: must be lowercase http or https),"
+                + " instance=ut-minio, got=ftp://127.0.0.1:9000");
+  }
+
+  @Test
+  void probeInstanceHealth_endpointWithPath_propagatesBadRequest() {
+    assertThatThrownBy(
+            () -> driver.probeInstanceHealth(handleWithEndpoint("http://127.0.0.1:9000/prefix")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining(
+            "minio endpoint must be bare http(s) URL (path: no path allowed),"
+                + " instance=ut-minio, got=http://127.0.0.1:9000/prefix");
+  }
+
+  @Test
+  void probeInstanceHealth_endpointWithQuery_propagatesBadRequest() {
+    assertThatThrownBy(
+            () ->
+                driver.probeInstanceHealth(handleWithEndpoint("http://127.0.0.1:9000?probe=true")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining(
+            "minio endpoint must be bare http(s) URL (query: no query allowed),"
+                + " instance=ut-minio, got=http://127.0.0.1:9000?probe=true");
+  }
+
+  @Test
+  void probeInstanceHealth_endpointWithEmptyQuery_propagatesBadRequest() {
+    assertThatThrownBy(
+            () -> driver.probeInstanceHealth(handleWithEndpoint("http://127.0.0.1:9000?")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining(
+            "minio endpoint must be bare http(s) URL (query: no query allowed),"
+                + " instance=ut-minio, got=http://127.0.0.1:9000?");
+  }
+
+  @Test
+  void probeInstanceHealth_endpointWithMultipleTrailingSlashes_propagatesBadRequest() {
+    assertThatThrownBy(
+            () -> driver.probeInstanceHealth(handleWithEndpoint("http://127.0.0.1:9000//")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining(
+            "minio endpoint must be bare http(s) URL (path: no path allowed),"
+                + " instance=ut-minio, got=http://127.0.0.1:9000//");
+  }
+
+  @Test
+  void probeInstanceHealth_nullEndpoint_propagatesBadRequest() {
+    assertThatThrownBy(() -> driver.probeInstanceHealth(handleWithEndpoint(null)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining(
+            "minio endpoint must be bare http(s) URL (blank: empty),"
+                + " instance=ut-minio, got=null");
+  }
+
+  @Test
+  void probeInstanceHealth_bareEndpointWithTrailingSlash_usesSingleLivenessPath() throws Exception {
+    List<String> paths = new CopyOnWriteArrayList<>();
+    HttpServer server = startLivenessServer(200, paths);
+    try {
+      MinioSlotDriver liveDriver = newDriverWithEndpoint();
+      InstanceHandle handle =
+          handleWithEndpoint("http://127.0.0.1:" + server.getAddress().getPort() + "/");
+
+      assertThat(liveDriver.probeInstanceHealth(handle).up()).isTrue();
+      assertThat(paths).containsExactly("/minio/health/live");
+    } finally {
+      server.stop(0);
+    }
   }
 
   @Test
@@ -343,11 +431,15 @@ class MinioSlotDriverTest {
   }
 
   private static InstanceHandle liveHandle(HttpServer server) {
+    return handleWithEndpoint(endpointOf(server));
+  }
+
+  private static InstanceHandle handleWithEndpoint(String endpoint) {
     return new InstanceHandle(
         INSTANCE_NAME,
         "minio",
         null,
-        endpointOf(server),
+        endpoint,
         null,
         new SlotCredentials("root", "root-secret", null),
         Map.of());
@@ -583,7 +675,7 @@ class MinioSlotDriverTest {
   void acquire_legacyGroupWithoutHexAnywhere_throwsSystemException() throws Exception {
     InMemoryCredentialGroupStore sharedStore = new InMemoryCredentialGroupStore();
 
-    sharedStore.create("minio", INSTANCE_NAME, "g-legacy", "g-p");
+    sharedStore.create("minio", INSTANCE_NAME, null, "g-legacy", "g-p");
     MinioSlotDriver driver = newDriver(sharedStore);
     MinioSlotSpec spec = new MinioSlotSpec("main", null);
     spec.setRequestedCredentials(new SlotCredentials("g-legacy", "g-p", null));

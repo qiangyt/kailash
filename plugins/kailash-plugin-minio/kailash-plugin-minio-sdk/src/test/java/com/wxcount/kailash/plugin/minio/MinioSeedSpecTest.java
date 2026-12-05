@@ -31,6 +31,7 @@ class MinioSeedSpecTest {
         new MinioSeedSpec(List.of(new MinioSeedSpec.Entry("a.txt", "hi".getBytes(), null)));
     assertThat(spec.entries()).hasSize(1);
     assertThat(spec.isEmpty()).isFalse();
+    assertThat(spec.seedEntryCount()).isEqualTo(1);
   }
 
   @Test

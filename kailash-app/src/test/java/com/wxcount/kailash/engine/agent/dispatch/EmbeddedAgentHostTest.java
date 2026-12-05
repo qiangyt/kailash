@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.engine.agent.dispatch;
 
+import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.agentcore.contract.AgentMessages;
 import com.wxcount.kailash.agentcore.kernel.AgentDriverRegistry;
 import com.wxcount.kailash.agentcore.kernel.AgentInstanceProperties;
@@ -12,6 +13,7 @@ import com.wxcount.kailash.engine.agent.facade.AgentRegistryFacade;
 import com.wxcount.kailash.sdk.driver.SlotDriver;
 import com.wxcount.kailash.sdk.dto.InstanceHandle;
 import com.wxcount.kailash.sdk.dto.InstanceHealth;
+import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +24,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -74,6 +78,23 @@ class EmbeddedAgentHostTest {
         ArgumentCaptor.forClass(AgentMessages.HeartbeatRequest.class);
     verify(facade).heartbeatEmbedded(captor.capture());
     return captor.getValue();
+  }
+
+  @Test
+  @DisplayName("startup declaration validation failure propagates before registerEmbedded")
+  void onApplicationReady_declarationValidationFailureFailsFast() {
+    when(catalog.require(CATEGORY, INSTANCE)).thenReturn(handle());
+    doThrow(new BadRequestException(KailashErrorCode.INVALID_ARGUMENT, "invalid endpoint shape"))
+        .when(driver)
+        .validateInstanceDeclaration(any());
+
+    assertThatThrownBy(() -> host.onApplicationReady(null))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("invalid endpoint shape");
+
+    verify(facade, never()).registerEmbedded(any());
+
+    verify(facade, never()).heartbeatEmbedded(any());
   }
 
   @Test

@@ -211,11 +211,15 @@ public interface AuditApi {
    * @param slotId filter by slot (null = no filtering)
    * @param callerApp filter by caller app name (null = no filtering)
    * @param callerRun filter by caller run identifier (null = no filtering)
-   * @param category filter by category (null = no filtering)
+   * @param category filter by category (null = no filtering; HTTP form accepts comma-separated
+   *     multi-values — OR within the parameter, AND across parameters, empty segment 400)
    * @param operator filter by operator (null = no filtering)
-   * @param eventType filter by event type (null = no filtering)
-   * @param outcome filter by outcome (null = no filtering)
-   * @param triggerSource filter by trigger source (null = no filtering)
+   * @param eventType filter by event type (null = no filtering; HTTP form accepts comma-separated
+   *     multi-values with the same semantics)
+   * @param outcome filter by outcome (null = no filtering; HTTP form accepts comma-separated
+   *     multi-values with the same semantics)
+   * @param triggerSource filter by trigger source (null = no filtering; HTTP form accepts
+   *     comma-separated multi-values with the same semantics)
    * @param from lower bound of the {@code occurred_at} range (ISO-8601, inclusive; null = no lower
    *     bound)
    * @param to upper bound of the {@code occurred_at} range (ISO-8601, inclusive; null = no upper

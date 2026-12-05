@@ -16,16 +16,52 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName(
-    "SecurityHeadersFilter: mode-aware CSP (external allowlists the iam connect-src, local unchanged)")
+    "SecurityHeadersFilter: hardened headers and mode-aware CSP (external adds the iam connect-src)")
 class SecurityHeadersFilterTest {
 
   private static String contentSecurityPolicyOf(AuthProperties props) throws Exception {
-    SecurityHeadersFilter filter = new SecurityHeadersFilter(props);
-    MockHttpServletResponse response = new MockHttpServletResponse();
-    filter.doFilter(new MockHttpServletRequest(), response, new MockFilterChain());
+    MockHttpServletResponse response = responseFor(props, "/assets/app.js");
     assertThat(response.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
     assertThat(response.getHeader("X-Frame-Options")).isEqualTo("DENY");
-    return response.getHeader("Content-Security-Policy");
+    assertThat(response.getHeader("Referrer-Policy")).isEqualTo("no-referrer");
+    assertThat(response.getHeader("Permissions-Policy"))
+        .isEqualTo("camera=(), microphone=(), geolocation=()");
+    assertThat(response.getHeader("Strict-Transport-Security")).isEqualTo("max-age=31536000");
+    assertThat(response.getHeader("Cache-Control")).isNull();
+    String csp = response.getHeader("Content-Security-Policy");
+    assertThat(csp)
+        .contains("object-src 'none'")
+        .contains("base-uri 'self'")
+        .contains("frame-ancestors 'none'");
+    return csp;
+  }
+
+  private static MockHttpServletResponse responseFor(AuthProperties props, String uri)
+      throws Exception {
+    SecurityHeadersFilter filter = new SecurityHeadersFilter(props);
+    MockHttpServletRequest request = new MockHttpServletRequest("GET", uri);
+    MockHttpServletResponse response = new MockHttpServletResponse();
+    filter.doFilter(request, response, new MockFilterChain());
+    return response;
+  }
+
+  @Test
+  @DisplayName("API and actuator responses disable caching")
+  void apiAndActuator_disableCaching() throws Exception {
+    assertThat(responseFor(props("local", null), "/api/slots").getHeader("Cache-Control"))
+        .isEqualTo("no-store");
+    assertThat(responseFor(props("local", null), "/actuator/health").getHeader("Cache-Control"))
+        .isEqualTo("no-store");
+  }
+
+  @Test
+  @DisplayName("static resources and paths only sharing a prefix keep their normal cache policy")
+  void nonApiPaths_doNotDisableCaching() throws Exception {
+    for (String uri : new String[] {"/assets/app.js", "/apiary", "/actuatorish"}) {
+      assertThat(responseFor(props("local", null), uri).getHeader("Cache-Control"))
+          .as("Cache-Control for %s", uri)
+          .isNull();
+    }
   }
 
   private static AuthProperties props(String mode, String webAuthority) {
@@ -38,14 +74,14 @@ class SecurityHeadersFilterTest {
   }
 
   @Test
-  @DisplayName("local mode -> CSP verbatim original value (zero behavior change)")
-  void localMode_cspExactOriginal() throws Exception {
+  @DisplayName("local mode -> CSP uses the hardened base directives")
+  void localMode_usesHardenedBaseCsp() throws Exception {
     assertThat(contentSecurityPolicyOf(props("local", null))).isEqualTo(SecurityHeadersFilter.CSP);
   }
 
   @Test
-  @DisplayName("default mode (unset) -> CSP verbatim original value")
-  void defaultMode_cspExactOriginal() throws Exception {
+  @DisplayName("default mode (unset) -> CSP uses the hardened base directives")
+  void defaultMode_usesHardenedBaseCsp() throws Exception {
     assertThat(contentSecurityPolicyOf(props(null, null))).isEqualTo(SecurityHeadersFilter.CSP);
   }
 
@@ -76,17 +112,18 @@ class SecurityHeadersFilterTest {
 
   @Test
   @DisplayName(
-      "external + web-authority unset -> CSP unchanged (a legitimate state for pure-API deployments)")
-  void externalWithoutWebAuthority_cspUnchanged() throws Exception {
+      "external + web-authority unset -> CSP uses the hardened base (a legitimate state for pure-API"
+          + " deployments)")
+  void externalWithoutWebAuthority_usesHardenedBaseCsp() throws Exception {
     assertThat(contentSecurityPolicyOf(props("external", null)))
         .isEqualTo(SecurityHeadersFilter.CSP);
   }
 
   @Test
   @DisplayName(
-      "local + web-authority configured -> CSP still verbatim original (zero behavior change in"
-          + " local; the key is consumed only under external)")
-  void localModeWithWebAuthority_cspUnchanged() throws Exception {
+      "local + web-authority configured -> CSP uses the hardened base without connect-src (the"
+          + " key is consumed only under external)")
+  void localModeWithWebAuthority_ignoresWebAuthority() throws Exception {
     assertThat(contentSecurityPolicyOf(props("local", "http://127.0.0.1:28170")))
         .isEqualTo(SecurityHeadersFilter.CSP);
   }

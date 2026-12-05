@@ -87,6 +87,16 @@ agent:
       site: site-a                # TENANT-pool agents must declare one site
       admin-username: kailash
       admin-password: <password>
+
+    - name: minio-remote-1
+      category: minio
+      # Bare http(s)://host:port only: lowercase scheme, explicit port 1-65535,
+      # no userinfo, no path/query/fragment.
+      endpoint: http://<your-minio-host>:9000
+      capacity: 100
+      site: site-a                # TENANT-pool agents must declare one site
+      admin-username: <minio-admin-user>
+      admin-password: <password>
 ```
 
 Facts to know:
@@ -95,7 +105,16 @@ Facts to know:
   account per agent process, `agentId` equals the username.
 - Registration is **connectivity-free by design**: the engine validates the
   category, version list and capacity lower bound and runs the SSRF guard on
-  the endpoint, but never dials the instance — the credentials never leave
+  the endpoint. MinIO endpoints must additionally be bare
+  `http(s)://host:port` values with a lowercase scheme, an explicit port in
+  1-65535, no user info, an empty path or only
+  `/`, and no query or fragment; the agent rejects invalid declarations locally
+  at startup, before the first register. Because `agent.register` is a
+  WebSocket notify with no HTTP response, registration validation rejects the
+  whole declaration with a 400-class `BadRequestException`; the agent sees the
+  WebSocket disconnect with the truncated reason in the close reason. Other
+  categories are unaffected. The engine never dials the instance — the
+  credentials never leave
   the agent, and only the agent can reach them. An unreachable instance
   shows up as `healthy=false` in the agent's heartbeat reports instead of
   failing registration.

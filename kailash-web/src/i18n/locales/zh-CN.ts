@@ -196,7 +196,7 @@ export default {
     indexConfigPlaceholder: "JSON 索引配置，如分片/副本设置",
     indexConfigInvalidJson: "indexConfig 不是合法 JSON",
     templates: "templates（JSON，可空）",
-    templatesPlaceholder: "声明式模板清单数组（每项含 name 与 body），body 的 index_patterns 须以本组前缀 kg-<组hex>- 开头；最终模板名 = kg-<组hex>-<name>",
+    templatesPlaceholder: "声明式模板清单数组（每项含 name 与 body），body 的 index_patterns 须以本组前缀 kg-[组hex]- 开头；最终模板名 = kg-[组hex]-[name]",
     templatesInvalidJson: "templates 不是合法 JSON",
     bucket: "bucket",
     bucketPlaceholder: "如 kg-d8f3c1",

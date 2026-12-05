@@ -25,9 +25,14 @@ class DependencyResolutionPinTest {
   private static final Pattern NETTY_PIN =
       Pattern.compile("netty-bom[\\s\\S]{0,200}?<version>([^<]+)</version>");
 
+  private static final Pattern FASTJSON_PIN =
+      Pattern.compile("<artifactId>fastjson</artifactId>\\s*<version>([^<]+)</version>");
+
   private static final String BOOT_PREFIX = "spring-boot";
 
   private static final String NETTY_PREFIX = "netty-";
+
+  private static final String FASTJSON_PREFIX = "fastjson-";
 
   @Test
   void resolvedClasspathMatchesModuleDeclaredPins() throws IOException {
@@ -40,11 +45,17 @@ class DependencyResolutionPinTest {
     assertThat(nettyPin.find())
         .as("pom.xml 须在 dependencyManagement 内声明 netty-bom 钉版（4.2-only API 的硬前提）")
         .isTrue();
+    Matcher fastjsonPin = FASTJSON_PIN.matcher(pom);
+    assertThat(fastjsonPin.find())
+        .as("pom.xml 须在 dependencyManagement 内声明 fastjson 安全钉版（H5，CVE-2026-16723）")
+        .isTrue();
     String bootVersion = bootPin.group(1);
     String nettyVersion = nettyPin.group(1);
+    String fastjsonVersion = fastjsonPin.group(1);
 
     List<String> bootJars = new ArrayList<>();
     List<String> nettyJars = new ArrayList<>();
+    List<String> fastjsonJars = new ArrayList<>();
     String pathSeparator = java.io.File.pathSeparator;
     for (String entry : System.getProperty("java.class.path").split(pathSeparator)) {
       String fileName =
@@ -53,6 +64,8 @@ class DependencyResolutionPinTest {
         bootJars.add(fileName);
       } else if (fileName.startsWith(NETTY_PREFIX)) {
         nettyJars.add(fileName);
+      } else if (fileName.startsWith(FASTJSON_PREFIX)) {
+        fastjsonJars.add(fileName);
       }
     }
 
@@ -60,6 +73,7 @@ class DependencyResolutionPinTest {
         .as("classpath 须含 spring-boot* jar（断言不空转——surefire 传 classpath 的形态变化时此处先红）")
         .isNotEmpty();
     assertThat(nettyJars).as("classpath 须含 netty-* jar").isNotEmpty();
+    assertThat(fastjsonJars).as("classpath 须含 fastjson-* jar（fork starter 传递依赖）").isNotEmpty();
 
     for (String jar : bootJars) {
       assertThat(versionOf(jar))
@@ -75,6 +89,14 @@ class DependencyResolutionPinTest {
                   + " NoClassDefFoundError——netty-bom 必须保持在 spring-boot-dependencies 之前）",
               nettyVersion, jar)
           .isEqualTo(nettyVersion);
+    }
+    for (String jar : fastjsonJars) {
+      assertThat(versionOf(jar))
+          .as(
+              "fastjson 解析漂移：pom 钉 %s，classpath 实际 %s（fork starter 升级带回旧传递版本 ="
+                  + " CVE-2026-16723 触发面回归——dependencyManagement 钉点不得移除）",
+              fastjsonVersion, jar)
+          .isEqualTo(fastjsonVersion);
     }
   }
 

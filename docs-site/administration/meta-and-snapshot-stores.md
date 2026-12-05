@@ -72,9 +72,9 @@ replace with the copy, start. Plan for the downtime; there is no online
 backup.
 
 ```bash
-docker compose --env-file .env --env-file .env.secrets down
+docker compose --env-file .env --env-file .env.local down
 cp -a data /path/to/backup-$(date +%Y%m%d-%H%M%S)
-docker compose --env-file .env --env-file .env.secrets up -d
+docker compose --env-file .env --env-file .env.local up -d
 ```
 
 Verify after a restore: `curl -fsS http://<your-host>:18080/actuator/health`,
@@ -90,9 +90,9 @@ mismatch. The clean recovery when the meta data is disposable — it usually is,
 slots being ephemeral:
 
 ```bash
-docker compose --env-file .env --env-file .env.secrets down
+docker compose --env-file .env --env-file .env.local down
 rm -f data/kailash.db          # the meta store; the agent's snapshot payloads survive
-docker compose --env-file .env --env-file .env.secrets up -d
+docker compose --env-file .env --env-file .env.local up -d
 # Flyway rebuilds the schema; the agent re-registers its instances on reconnect
 ```
 

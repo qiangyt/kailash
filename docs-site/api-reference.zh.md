@@ -5,7 +5,7 @@ kailash 服务端暴露的全部端点，一页看完：method、path、谁能�
 ## 约定 { #conventions }
 
 - **Base URL**——本站示例都用 `http://<your-host>:18080`；换成你实例的 host 与 API 端口即可。
-- **认证**——`/api/*` 之下的一切都要 HTTP Basic 或 Bearer token。`POST /api/auth/login`、`/v3/api-docs` 与 `/actuator/*` 是仅有的匿名面。见[认证与归属](concepts/auth-ownership.zh.md)。
+- **认证**——`/api/*` 之下的一切都要 HTTP Basic 或 Bearer token。`POST /api/auth/login`、`/v3/api-docs` 与 `/actuator/health` 匿名访问；`/actuator/metrics` 与 `/actuator/prometheus` 仅 ROOT 可调，USER/AGENT token 一律 403。见[认证与归属](concepts/auth-ownership.zh.md)。
 - **角色**——`ROOT` 是管理员角色；下文的「any user」指任何已认证用户（含 ROOT）。`AGENT` 是给数据面进程用的服务账号，不是给人用的 slot 消费账号；它能访问的范围见[数据面内部端点](#data-plane-internal-endpoints)。slot 与 snapshot 端点受**归属**门禁：非 ROOT 调用方只能碰自己 acquire 的资源。
 - **错误**——失败返回 JSON body，含 `code`、`message`、`messageKey`、`args`。`code` 是稳定可 grep 的 `PREFIX-NNNN` 形态（如 `SLOT-1017`）；全表见[下方错误码节](#error-codes)。bean 校验失败（请求体缺必填字段）以 `400` + message key `wxcount.validation.failed` 呈现。
 - **过渡态**——端点答 `409 SLOT_TRANSITIONAL` 意味着同一 slot 上另一个操作的 driver IO 正在进行；语义是**稍后重试**，会自愈。见 [slot 与生命周期](concepts/slots-lifecycle.zh.md#why-you-sometimes-get-409-slot_transitional)。
@@ -88,6 +88,22 @@ Bearer 通道的 token 兑换。完整认证模型——Basic vs Bearer、`?toke
 
 `?token=<bearer>` 查询参数**只在 CDP 面路径**受理（WebSocket 升级 `/api/slots/{slotId}/cdp` 与 `/api/slots/{slotId}/cdp/json/version|list`）——给无法设置请求头的 CDP 生态客户端兜底；其余 REST 端点一律要求 `Authorization` 头，缺头即 401。
 
+### CDP WebSocket 握手
+
+`GET /api/slots/{slotId}/cdp` 按 slot 限制同时在用的 relay 桥数量。
+`kailash.cdp-relay.max-connections-per-slot` 缺省 **4**，且必须 ≥1。已建立的桥和
+已通过认证/归属校验但尚未建完的连接都占名额；被拒握手不占名额。关闭桥或上游建连失败
+都会释放名额，之后可以重连。
+
+| HTTP 状态 | 含义 |
+| --- | --- |
+| `405` | 握手方法不是 `GET`。 |
+| `400` | `Upgrade` 不是单一 `websocket` 值（`h2c, websocket` 这类列表拒绝），`Connection` 不是恰为 `Upgrade` 或 `upgrade`（混合大小写和列表都拒绝），或 `Sec-WebSocket-Key` 不是合法 base64 编码的 16 字节。 |
+| `426` | `Sec-WebSocket-Version` 缺失或不是 `13`；响应带 `Sec-WebSocket-Version: 13`。 |
+| `429` | 该 slot 已达到 `kailash.cdp-relay.max-connections-per-slot`；先关闭一条现有桥再重连。 |
+
+这些校验都发生在占名额之前。
+
 | Method | Path | 谁能调 | 说明 |
 | --- | --- | --- | --- |
 | `POST` | `/api/auth/login` | anonymous | 验密并返回 Bearer token。token TTL 缺省 12h（`kailash.auth.token-ttl`）。有限流：同一 IP + 用户名下 5 次失败锁定 5 分钟，Basic 通道的失败计入同一窗口。external 认证模式下该端点答 501（`AUTH-1011`）——token 从你的 IAM 拿。 |
@@ -144,17 +160,20 @@ HTTP 面已随反向 JSON-RPC 改造删除（`kailash-agent` 只消费该 WebSoc
 
 | Method | Path | 谁能调 | 说明 |
 | --- | --- | --- | --- |
-| `GET` | `/api/audit/events` | ROOT | 审计事件分页查询。过滤：`slotId`、`callerApp`、`callerRun`、`category`、`operator`、`eventType`、`outcome`（`SUCCESS`/`FAILURE`）、`triggerSource`、`from`/`to`（ISO-8601，`from > to` 是 400）、`page`、`size`（缺省 50、上限 200）、`sort`（缺省 `occurredAt,desc`）。 |
+| `GET` | `/api/audit/events` | ROOT | 审计事件分页查询。过滤：`slotId`、`callerApp`、`callerRun`、`category`、`operator`、`eventType`、`outcome`（`SUCCESS`/`FAILURE`）、`triggerSource`、`from`/`to`（ISO-8601，`from > to` 是 400）、`page`、`size`（缺省 50、上限 200）、`sort`（缺省 `occurredAt,desc`）。`category`、`eventType`、`outcome`、`triggerSource` 支持逗号分隔多值，组内 OR、组间 AND。 |
 | `GET` | `/api/audit/events/export` | ROOT | 过滤参数同上，不分页：流式 `application/x-ndjson` 导出，一行一事件，`occurredAt` 升序。 |
-| `GET` | `/api/audit/stats` | ROOT | 用量统计；`groupBy` 必填（`category`、`callerApp`、`callerRun`、`operator`、`tenantId` 或 `agentId`），`from`/`to` 与 `granularity`（`HOUR`/`DAY`）可选。 |
+| `GET` | `/api/audit/stats` | ROOT | 用量统计；`groupBy` 必填（`category`、`callerApp`、`callerRun`、`operator`、`tenantId` 或 `agentId`），`from`/`to` 与 `granularity`（`HOUR`/`DAY`）可选。缺省时间窗口为近 30 天（`[now-30d, now]`），单次命中超过 50,000 行返回 400（`KAILASH-4001`，需收窄 `from`/`to`）。 |
 | `DELETE` | `/api/audit/events?before=` | ROOT | 清掉必填 ISO-8601 `before` 时间点之前的全部事件；返回删除条数。purge 操作自身也落审计。 |
+
+**`detail` 字段的截断**：事件的 `detail` 对象在写入时封顶 65,536 字符。超限的 detail 不按字节硬截（那会把 JSON 截成非法半截），而是落为一个合法的摘要对象 `{"_truncated": true, "originalLength": <原长>, "preview": "<原文前 16,384 字符>"}`——始终可解析，且原始长度保留以便诊断。`operator` 封顶 255 字符。`detail.spec.requestedCredentials` 里的凭证被脱敏（`password`/`token` 落为 `"***"`）。
 
 ## 其余端点 { #everything-else }
 
 | Method | Path | 谁能调 | 说明 |
 | --- | --- | --- | --- |
 | `GET` | `/v3/api-docs` | anonymous | 本实例的 OpenAPI 3 文档（JSON），覆盖全部已注册 category——第一方第三方都在，disabled 的也在。 |
-| `GET` | `/actuator/health` · `/metrics` · `/prometheus` | anonymous | 健康、指标与 Prometheus 抓取端点。`/actuator/health` 是最快的存活检查。 |
+| `GET` | `/actuator/health` | anonymous | 存活检查；匿名健康探针仍可访问。 |
+| `GET` | `/actuator/metrics` · `/actuator/prometheus` | ROOT | 指标与 Prometheus 抓取端点。采集器须使用 ROOT Bearer token；USER/AGENT token 一律 403。 |
 
 没有交互式 Swagger UI：服务端装的是 springdoc 的 *api* starter——只伺服 OpenAPI 文档，不带 UI。改从 spec 生成 client（[REST API](clients/rest-api.zh.md#generating-your-own-client)）。
 
@@ -190,6 +209,7 @@ code 是稳定的 `PREFIX-NNNN` 标识；每个 code 的 HTTP 状态固定。`40
 | `SLOT-1022` | 409 | 放置冲突——放置流水线拒绝（租户站点耗尽且 PROVIDER 兜底禁用 / 凭证组绑定实例不可用 / PROVIDER 配额耗尽 / PROVIDER 快照 × 兜底禁用）。响应体 `message` 是逐字诊断文案（实例名、租户、配额数字），**不是 i18n 摘要**：客户端按 `messageKey` + `message` 组合消费——`messageKey` 稳定可做本地化复刻，`message` 给出具体原因。 |
 | `SLOT-1023` | 501 | 该资源类别不支持日志探测（如 chrome——浏览器 context 没有日志语义；driver 的设计性不支持回答，与 SLOT-1020 同款转译）。 |
 | `SLOT-1025` | 400 | spec 字段校验失败——标识符、timeout/版本范围、凭证形态或快照/模板匹配没过校验，或非法的 `idempotencyKey`（MCP/直调入口 service 层复校；REST 入口已由 bean validation 注解先行拦截）；带 `idempotencyKey` 的 acquire 命中一个以*不同* `spec` 获取、或以与键绑定*不同*的 `snapshotId` 获取的键绑定 slot 时也答它（原样重发原请求、换新键、或先 release 绑定的 slot）。响应体 `message` 是逐字诊断文案，**不是 i18n 摘要**——按 `messageKey` + `message` 组合消费。 |
+| `SLOT-1026` | 409 | 实例名归属冲突——`(category, name)` 已被其他 agent 注册，另一 agent 的 register 申报同名实例时拒绝接管（重注册自己的实例是正常 upsert，不答此码）。整批注册被拒并回滚；抢名 agent（发起注册一方）的 WS 连接与任何被拒 register 一样由 notify 路由断开——归属 agent 的连接不受影响。响应体 `message` 是逐字诊断文案（实例名与双方 agentId）——按 `messageKey` + `message` 组合消费。合法接管 = 先从归属 agent 的申报清单摘除该实例（其下次 register 在无活跃 slot 时退役该行）或由运维清 DB 行，再重注册。每次被拒尝试同时落一条 outcome 为 `FAILURE` 的 `INSTANCE_REGISTER` 审计行（detail：`category`/`name`/`existingAgentId`/`requestedAgentId`）。 |
 
 **认证（`AUTH-…`）**
 

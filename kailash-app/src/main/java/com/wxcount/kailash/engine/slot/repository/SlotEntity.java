@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.engine.slot.repository;
 
+import com.wxcount.kailash.engine.config.MetaTextEncryptionConverter;
 import com.wxcount.kailash.sdk.dto.ResourceConnection;
 import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
@@ -20,7 +21,9 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.Mutability;
+import org.hibernate.type.SqlTypes;
 
 @SuppressWarnings({
   "PMD.UnnecessaryConstructor",
@@ -74,7 +77,13 @@ public class SlotEntity {
   private ResourceConnection connection;
 
   private String credentialsUsername;
+
+  @Convert(converter = MetaTextEncryptionConverter.class)
+  @Column(columnDefinition = "varchar(1536)")
   private String credentialsPassword;
+
+  @Convert(converter = MetaTextEncryptionConverter.class)
+  @Column(columnDefinition = "varchar(6144)")
   private String credentialsToken;
 
   @Enumerated(EnumType.STRING)
@@ -92,6 +101,8 @@ public class SlotEntity {
 
   @Mutability(ImmutableSlotSpecMutabilityPlan.class)
   @Convert(converter = SlotSpecJsonConverter.class)
+  @Column(columnDefinition = "longtext")
+  @JdbcTypeCode(SqlTypes.VARCHAR)
   private SlotSpec spec;
 
   private String managementUrl;

@@ -39,6 +39,7 @@ class EsSeedSpecJsonTest {
   @Test
   void roundTrip_preservesTypeDiscriminator() throws Exception {
     EsSeedSpec original = new EsSeedSpec(List.of(Map.of("k", "v")));
+    assertEquals(1, original.seedEntryCount());
     String json = mapper.writeValueAsString(original);
     SeedSpec roundTrip = mapper.readValue(json, SeedSpec.class);
     assertInstanceOf(EsSeedSpec.class, roundTrip);

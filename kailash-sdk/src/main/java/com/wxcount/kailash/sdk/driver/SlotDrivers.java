@@ -88,7 +88,9 @@ public final class SlotDrivers {
             out.resourceName(),
             out.credentials() == null ? null : out.credentials().username(),
             req.spec(),
-            req.instance());
+            req.instance(),
+            req.consumerSpec(),
+            req.tenantId());
     SeedRequest seedReq = seedRequestOf(req, out);
     try {
       driver.restoreCrossNamespace(materialized, snapshotRef);
@@ -115,6 +117,11 @@ public final class SlotDrivers {
    */
   private static SeedRequest seedRequestOf(ShellRequest req, AcquireResult out) {
     return new SeedRequest(
-        req.slotId(), out.resourceName(), out.credentials(), out.connection(), req.instance());
+        req.slotId(),
+        out.resourceName(),
+        out.credentials(),
+        out.connection(),
+        req.instance(),
+        req.tenantId());
   }
 }

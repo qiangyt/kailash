@@ -6,6 +6,7 @@ package com.wxcount.kailash.engine.slot.repository;
 
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
+import com.wxcount.kailash.engine.config.MetaTextEncryptor;
 import com.wxcount.kailash.engine.slot.EngineTestSlotSpec;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import org.junit.jupiter.api.BeforeAll;
@@ -22,6 +23,12 @@ class SlotSpecJsonConverterTest {
 
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
+    MetaTextEncryptor.install(
+        new MetaTextEncryptor(
+            java.util.Base64.getEncoder()
+                .encodeToString(
+                    "0123456789abcdef0123456789abcdef"
+                        .getBytes(java.nio.charset.StandardCharsets.US_ASCII))));
   }
 
   @Test
@@ -30,7 +37,10 @@ class SlotSpecJsonConverterTest {
     EngineTestSlotSpec spec = new EngineTestSlotSpec("tenant_x", null);
     spec.setTimeoutSeconds(300);
     String json = converter.convertToDatabaseColumn(spec);
-    assertThat(json).contains("\"category\":\"engine-test\"");
+    assertThat(json).startsWith("v1:");
+    String plaintext = MetaTextEncryptor.encryptor().decrypt(json);
+    assertThat(plaintext).contains("\"category\":\"engine-test\"");
+    assertThat(json).doesNotContain("tenant_x");
     SlotSpec back = converter.convertToEntityAttribute(json);
     assertThat(back).isInstanceOf(EngineTestSlotSpec.class);
     assertThat(((EngineTestSlotSpec) back).resourceName("ignored")).isEqualTo("tenant_x");
@@ -47,9 +57,12 @@ class SlotSpecJsonConverterTest {
   @Test
   void corruptJsonFailsFastInsteadOfReturningNull() {
     SlotSpecJsonConverter converter = new SlotSpecJsonConverter();
-    assertThatThrownBy(
-            () -> converter.convertToEntityAttribute("{\"category\":\"never-registered\"}"))
+    String corruptJson = "{\"category\":\"never-registered\"}";
+    String encrypted = MetaTextEncryptor.encryptor().encrypt(corruptJson);
+    assertThatThrownBy(() -> converter.convertToEntityAttribute(encrypted))
         .isInstanceOf(InternalErrorException.class)
-        .hasMessageContaining("corrupt spec json");
+        .hasMessageContaining("corrupt spec json")
+        .hasMessageNotContaining(corruptJson)
+        .hasMessageNotContaining(encrypted);
   }
 }

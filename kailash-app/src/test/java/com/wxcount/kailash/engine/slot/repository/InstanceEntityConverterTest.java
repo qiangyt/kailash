@@ -90,4 +90,18 @@ class InstanceEntityConverterTest {
     entity.setGauges(null);
     assertThat(entity.getGauges()).isNull();
   }
+
+  @Test
+  void adminCredentials_allBlankReturnsNull_partialBuildsSlotCredentials() {
+
+    com.wxcount.kailash.engine.slot.repository.InstanceEntity entity =
+        new com.wxcount.kailash.engine.slot.repository.InstanceEntity();
+    org.assertj.core.api.Assertions.assertThat(entity.getAdminCredentials()).isNull();
+
+    entity.setAdminCredentials(new com.wxcount.kailash.sdk.dto.SlotCredentials("root", "pw", null));
+    org.assertj.core.api.Assertions.assertThat(entity.getAdminCredentials().username())
+        .isEqualTo("root");
+    org.assertj.core.api.Assertions.assertThat(entity.getAdminCredentials().password())
+        .isEqualTo("pw");
+  }
 }

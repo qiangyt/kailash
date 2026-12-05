@@ -48,6 +48,11 @@ public class InMemoryContractDriver implements SlotDriver {
     }
 
     @Override
+    public int seedEntryCount() {
+      return statements.size();
+    }
+
+    @Override
     public boolean isEmpty() {
       return statements.isEmpty();
     }

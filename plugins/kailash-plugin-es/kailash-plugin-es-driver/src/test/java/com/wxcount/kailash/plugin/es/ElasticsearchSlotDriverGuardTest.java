@@ -387,7 +387,7 @@ class ElasticsearchSlotDriverGuardTest {
   void acquire_legacyGroupWithoutHexAnywhere_throwsSystemException() throws Exception {
     InMemoryCredentialGroupStore sharedStore = new InMemoryCredentialGroupStore();
 
-    sharedStore.create("elasticsearch", INSTANCE_NAME, "u_legacy", "p1");
+    sharedStore.create("elasticsearch", INSTANCE_NAME, null, "u_legacy", "p1");
     ElasticsearchSlotDriver driver = newDriver(sharedStore);
     EsSlotSpec spec = new EsSlotSpec("it_a", null, null);
     spec.setRequestedCredentials(new SlotCredentials("u_legacy", "p1", null));

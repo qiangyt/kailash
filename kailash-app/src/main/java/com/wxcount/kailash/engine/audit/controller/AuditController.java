@@ -7,11 +7,8 @@ package com.wxcount.kailash.engine.audit.controller;
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.kailash.engine.audit.facade.AuditFacade;
 import com.wxcount.kailash.engine.audit.service.AuditEventQuery;
-import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.sdk.api.AuditApi;
-import com.wxcount.kailash.sdk.audit.AuditEventType;
-import com.wxcount.kailash.sdk.audit.TriggerSource;
 import com.wxcount.kailash.sdk.dto.audit.AuditEventPage;
 import com.wxcount.kailash.sdk.dto.audit.AuditEventView;
 import com.wxcount.kailash.sdk.dto.audit.AuditStatsResult;
@@ -25,7 +22,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -68,9 +64,7 @@ public class AuditController implements AuditApi {
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "50") int size,
       @RequestParam(required = false) String sort) {
-    requireEnumValue(eventType, AuditEventType.class, "eventType");
-    requireOutcome(outcome);
-    requireEnumValue(triggerSource, TriggerSource.class, "triggerSource");
+    auditFacade.validateEventFilters(category, eventType, outcome, triggerSource);
     requirePage(page);
     requireSize(size);
     requireWindow(from, to);
@@ -222,9 +216,7 @@ public class AuditController implements AuditApi {
           Instant to,
       HttpServletResponse response)
       throws IOException {
-    requireEnumValue(eventType, AuditEventType.class, "eventType");
-    requireOutcome(outcome);
-    requireEnumValue(triggerSource, TriggerSource.class, "triggerSource");
+    auditFacade.validateEventFilters(category, eventType, outcome, triggerSource);
     requireWindow(from, to);
     AuditEventQuery filter =
         new AuditEventQuery(
@@ -251,34 +243,6 @@ public class AuditController implements AuditApi {
           response.getWriter().write("\n");
           response.getWriter().flush();
         });
-  }
-
-  private static <E extends Enum<E>> void requireEnumValue(
-      String value, Class<E> type, String paramName) {
-    if (value == null) {
-      return;
-    }
-    try {
-      Enum.valueOf(type, value);
-    } catch (IllegalArgumentException e) {
-      throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT,
-          paramName
-              + " must be one of "
-              + Arrays.toString(type.getEnumConstants())
-              + ", got: "
-              + value,
-          e);
-    }
-  }
-
-  private static void requireOutcome(String outcome) {
-    if (outcome != null
-        && !AuditEventRecord.OUTCOME_SUCCESS.equals(outcome)
-        && !AuditEventRecord.OUTCOME_FAILURE.equals(outcome)) {
-      throw new BadRequestException(
-          KailashErrorCode.INVALID_ARGUMENT, "outcome must be SUCCESS or FAILURE, got: " + outcome);
-    }
   }
 
   private static void requirePage(int page) {

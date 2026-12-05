@@ -9,6 +9,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class RedisSeedSpecTest {
 
@@ -24,6 +25,7 @@ class RedisSeedSpecTest {
     assertTrue(new RedisSeedSpec(List.of()).isEmpty());
     RedisSeedSpec.SeedEntry entry = new RedisSeedSpec.SeedEntry("k", "v".getBytes(), null);
     assertFalse(new RedisSeedSpec(List.of(entry)).isEmpty());
+    assertEquals(1, new RedisSeedSpec(List.of(entry)).seedEntryCount());
   }
 
   @Test

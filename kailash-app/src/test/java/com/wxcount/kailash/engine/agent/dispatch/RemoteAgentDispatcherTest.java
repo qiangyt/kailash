@@ -364,4 +364,74 @@ class RemoteAgentDispatcherTest {
     assertThat(out.missingResourceSlotIds()).containsExactly("slot-9");
     assertThat(out.helperUserRestored()).isTrue();
   }
+
+  @Test
+  void fiveLifecyclePayloadsCarryTenantIdAndProbesOmitIt() {
+    ShellRequest tenantShell =
+        new ShellRequest(
+            "slot-1",
+            "kg-abcd1234-0",
+            "kg_abcd1234",
+            new ShellSpec("kg-abcd1234-0", true, null, "16.4", null, null),
+            handle(),
+            new PgSlotSpec("kg-abcd1234-0", null, true),
+            "tenant-alpha");
+    SeedRequest tenantSeed =
+        new SeedRequest(
+            "slot-1",
+            "kg-abcd1234-0",
+            new SlotCredentials("kg_abcd1234", "secret-pw", null),
+            new PgConnection("postgresql", "10.0.0.1", 5432, null, null, null),
+            handle(),
+            "tenant-alpha");
+
+    when(operations.executeAndAwait(
+            anyString(), anyString(), anyString(), anyString(), anyString()))
+        .thenReturn(
+            "{\"credentials\":{\"username\":\"kg_abcd1234\",\"password\":\"pw\"},\"resourceName\":\"kg-abcd1234-0\"}",
+            null,
+            null,
+            "{\"snapshotRef\":\"snap-1\",\"sizeBytes\":10}",
+            null,
+            null,
+            "{\"credentials\":{\"username\":\"kg_abcd1234\",\"password\":\"pw\"},\"resourceName\":\"kg-abcd1234-0\"}",
+            "{\"slotId\":\"slot-1\",\"status\":\"ALLOCATED\",\"healthDetail\":\"green\",\"probedAt\":\"2026-12-01T10:00:00Z\"}",
+            "{\"slotId\":\"slot-1\",\"page\":0,\"size\":10,\"total\":0,\"entries\":[]}",
+            "{\"slotId\":\"slot-1\",\"docCount\":0,\"sizeBytes\":\"0b\",\"extra\":{}}");
+
+    dispatcher.acquire(tenantShell);
+    dispatcher.provision(tenantSeed, new StatementsPayload(List.of("SELECT 1")));
+    dispatcher.deprovision(tenantShell);
+    dispatcher.snapshot(tenantShell);
+    dispatcher.restoreSameNamespace(tenantShell, "snap-1");
+    dispatcher.restoreSameNamespace(tenantSeed, "snap-1");
+
+    dispatcher.acquire(shellRequest());
+
+    dispatcher.probeHealth(slot());
+    dispatcher.probeLogs(tenantShell, 0, 10, null);
+    dispatcher.probeStats(slot());
+
+    ArgumentCaptor<String> payloadCaptor = ArgumentCaptor.forClass(String.class);
+    verify(operations, times(10))
+        .executeAndAwait(
+            anyString(), anyString(), anyString(), anyString(), payloadCaptor.capture());
+    List<String> payloads = payloadCaptor.getAllValues();
+    for (int i = 0; i < 6; i++) {
+      JsonNode node = mapper.readTree(payloads.get(i));
+      assertThat(node.has("tenantId")).as("op #" + i + " must have tenantId key").isTrue();
+      assertThat(node.get("tenantId").asString()).isEqualTo("tenant-alpha");
+    }
+
+    JsonNode rootAcquire = mapper.readTree(payloads.get(6));
+    assertThat(rootAcquire.has("tenantId")).isTrue();
+    assertThat(rootAcquire.get("tenantId").isNull()).isTrue();
+
+    for (int i = 7; i < 10; i++) {
+      JsonNode probeNode = mapper.readTree(payloads.get(i));
+      assertThat(probeNode.has("tenantId"))
+          .as("probe #" + i + " must not carry tenantId")
+          .isFalse();
+    }
+  }
 }

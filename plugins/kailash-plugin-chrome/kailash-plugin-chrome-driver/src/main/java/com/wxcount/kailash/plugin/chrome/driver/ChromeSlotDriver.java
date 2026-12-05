@@ -20,6 +20,7 @@ import com.wxcount.kailash.sdk.dto.SeedRequest;
 import com.wxcount.kailash.sdk.dto.ShellRequest;
 import com.wxcount.kailash.sdk.dto.ShellSpec;
 import com.wxcount.kailash.sdk.dto.Slot;
+import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
 import java.net.URI;
@@ -31,6 +32,9 @@ import java.util.OptionalInt;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.StringUtils;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Slf4j
 
@@ -38,6 +42,12 @@ import org.springframework.util.StringUtils;
 public class ChromeSlotDriver implements SlotDriver {
 
   static final String CATEGORY_ID = "chrome";
+
+  public static final String PROXY_PORT_ALLOWLIST_ATTRIBUTE = "proxy-port-allowlist";
+
+  private static final String WILDCARD_TENANT = "*";
+
+  private static final ObjectMapper ALLOWLIST_MAPPER = new ObjectMapper();
 
   private final InstanceCatalog catalog;
 
@@ -142,6 +152,10 @@ public class ChromeSlotDriver implements SlotDriver {
     }
     Integer proxyPort = spec.proxyPort();
     InstanceHandle instance = requireShellInstance(req);
+    if (proxyPort != null) {
+
+      requireProxyPortAllowed(instance, req.tenantId(), proxyPort);
+    }
     try {
 
       String contextId = admin.createShell(instance.endpoint(), proxyPort);
@@ -158,6 +172,60 @@ public class ChromeSlotDriver implements SlotDriver {
       disposeHalfBuiltContext(req, instance, e.contextId(), e.cause());
       throw unwrappedCause(e);
     }
+  }
+
+  private static void requireProxyPortAllowed(
+      InstanceHandle instance, String tenantId, int proxyPort) {
+    String raw = instance.attributes().get(PROXY_PORT_ALLOWLIST_ATTRIBUTE);
+    if (!StringUtils.hasText(raw)) {
+
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "chrome instance "
+              + instance.name()
+              + " does not allow proxyPort="
+              + proxyPort
+              + " (no proxy-port-allowlist attribute; tenantId="
+              + tenantId
+              + ")");
+    }
+    JsonNode allowlist;
+    try {
+      allowlist = ALLOWLIST_MAPPER.readTree(raw);
+    } catch (JacksonException e) {
+      throw new BadRequestException(
+          KailashErrorCode.INVALID_ARGUMENT,
+          "chrome instance "
+              + instance.name()
+              + " attribute proxy-port-allowlist is not valid JSON: "
+              + e.getMessage());
+    }
+    String lookupKey = tenantId == null ? WILDCARD_TENANT : tenantId;
+    JsonNode ports = allowlist.path(lookupKey);
+    if (!ports.isArray() || ports.isEmpty()) {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "chrome instance "
+              + instance.name()
+              + " does not allow proxyPort="
+              + proxyPort
+              + " (no proxy-port-allowlist entry for tenantId="
+              + tenantId
+              + (tenantId == null ? ", wildcard key absent)" : ")"));
+    }
+    for (JsonNode port : ports) {
+      if (port.asInt(-1) == proxyPort) {
+        return;
+      }
+    }
+    throw new BadRequestException(
+        SlotErrorCode.SPEC_FIELD_INVALID,
+        "chrome instance "
+            + instance.name()
+            + " does not allow proxyPort="
+            + proxyPort
+            + " for tenantId="
+            + tenantId);
   }
 
   private String publicBaseUrlOf(InstanceHandle instance) {

@@ -14,21 +14,24 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
- * In-memory default implementation of {@link CredentialGroupStore} — structure {@code category →
- * (instanceName → (username → group state))} (instance pool extension 2026-09-03: the key space
- * grew from two dimensions to three with the instance dimension).
+ * In-memory implementation of {@link CredentialGroupStore} — structure {@code category →
+ * (instanceName → (scopedKey(tenantId, username) → group state))} (four-dimensional key space
+ * {@code (category, instanceName, tenantId, username)}, 2026-12-02 security audit H6).
  *
  * <p>Concurrency semantics: synchronized protection is guaranteed by the outer {@link
  * CredentialGroupRegistry} (called single-threaded per instance), so this implementation relies on
  * ConcurrentHashMap + atomic counters and adds no locking of its own. Positioning: handed to driver
- * UTs via explicit {@code new} (the only legitimate source for production wiring is engine's JPA
- * implementation, no-fallback, see
- * kailash/docs/superpowers/specs/2026-09-09-kailash-engine-layering-package-store-design.md §2 D2).
+ * UTs and standalone agents via explicit {@code new} (the only legitimate source for engine
+ * production wiring is engine's JPA implementation, no-fallback).
  */
 public final class InMemoryCredentialGroupStore implements CredentialGroupStore {
 
-  /** Group state: credentials plus the in-group slot count. */
-  private record GroupState(String username, String password, AtomicInteger count) {}
+  /** Sentinel key segment representing {@code tenantId == null} (platform / ROOT scope). */
+  private static final String PLATFORM_TENANT_SENTINEL = "\0";
+
+  /** Group state: credentials, owning tenant id, plus the in-group slot count. */
+  private record GroupState(
+      String username, String password, String tenantId, AtomicInteger count) {}
 
   /**
    * The group state record is immutable except for the AtomicInteger — snapshot semantics suffice
@@ -39,79 +42,92 @@ public final class InMemoryCredentialGroupStore implements CredentialGroupStore 
       new ConcurrentHashMap<>();
 
   /**
-   * Group hex table (i6, 2026-10-12 security ledger batch 5; method-by-method aligned with the JPA
-   * implementation's {@code group_hex} column) — keys are {@code category|instance| username}
-   * composite strings (three-dimensional key space consistent with the group state; the same
-   * username never bleeds across instances or categories). {@link #create} does not persist a hex
-   * (matching the JPA group creation's initial {@code group_hex} column NULL state); only {@link
-   * #saveGroupHex} writes it; it disappears together with the group when the group is removed.
+   * Group hex table (i6, 2026-10-12 security ledger batch 5; four-dimensional key space aligned
+   * with the JPA implementation's {@code group_hex} column) — keys encode {@code
+   * category/instance/tenantId/username}.
    */
   private final Map<String, String> groupHexes = new ConcurrentHashMap<>();
 
   @Override
-  public Optional<GroupCredentials> find(String category, String instanceName, String username) {
-    GroupState state = stateOf(category, instanceName, username);
+  public Optional<GroupCredentials> find(
+      String category, String instanceName, String tenantId, String username) {
+    GroupState state = stateOf(category, instanceName, tenantId, username);
     return state == null
         ? Optional.empty()
-        : Optional.of(new GroupCredentials(state.username(), state.password()));
+        : Optional.of(new GroupCredentials(state.username(), state.password(), state.tenantId()));
   }
 
   @Override
-  public void create(String category, String instanceName, String username, String password) {
+  public void create(
+      String category, String instanceName, String tenantId, String username, String password) {
+    String key = scopedKey(tenantId, username);
     GroupState existing =
         byInstance(category, instanceName)
-            .putIfAbsent(username, new GroupState(username, password, new AtomicInteger(0)));
+            .putIfAbsent(key, new GroupState(username, password, tenantId, new AtomicInteger(0)));
     if (existing != null) {
       throw new SystemException(
           SystemErrorCode.ILLEGAL_STATE,
-          "credential group already exists: " + category + "/" + instanceName + "/" + username);
+          "credential group already exists: "
+              + category
+              + "/"
+              + instanceName
+              + "/"
+              + tenantLabel(tenantId)
+              + "/"
+              + username);
     }
   }
 
   @Override
-  public void increment(String category, String instanceName, String username) {
-    requiredState(category, instanceName, username).count().incrementAndGet();
+  public void increment(String category, String instanceName, String tenantId, String username) {
+    requiredState(category, instanceName, tenantId, username).count().incrementAndGet();
   }
 
   @Override
-  public boolean decrementAndRemoveIfZero(String category, String instanceName, String username) {
+  public boolean decrementAndRemoveIfZero(
+      String category, String instanceName, String tenantId, String username) {
     Map<String, GroupState> byInstance = instanceMapOf(category, instanceName);
-    GroupState state = byInstance == null ? null : byInstance.get(username);
+    String key = scopedKey(tenantId, username);
+    GroupState state = byInstance == null ? null : byInstance.get(key);
     if (state == null) {
-      throw missingGroup(category, instanceName, username);
+      throw missingGroup(category, instanceName, tenantId, username);
     }
-
-    boolean removed = state.count().decrementAndGet() <= 0 && byInstance.remove(username) != null;
+    boolean removed = state.count().decrementAndGet() <= 0 && byInstance.remove(key) != null;
     if (removed) {
-      groupHexes.remove(hexKey(category, instanceName, username));
+      groupHexes.remove(hexKey(category, instanceName, tenantId, username));
     }
     return removed;
   }
 
   @Override
-  public void delete(String category, String instanceName, String username) {
+  public void delete(String category, String instanceName, String tenantId, String username) {
     Map<String, GroupState> byInstance = instanceMapOf(category, instanceName);
     if (byInstance != null) {
-      byInstance.remove(username);
-      groupHexes.remove(hexKey(category, instanceName, username));
+      byInstance.remove(scopedKey(tenantId, username));
+      groupHexes.remove(hexKey(category, instanceName, tenantId, username));
     }
   }
 
   @Override
   public Set<String> list(String category, String instanceName) {
     Map<String, GroupState> byInstance = instanceMapOf(category, instanceName);
-    return byInstance == null ? Set.of() : Set.copyOf(byInstance.keySet());
+    if (byInstance == null) {
+      return Set.of();
+    }
+    return byInstance.values().stream()
+        .map(GroupState::username)
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   @Override
-  public Set<String> findInstanceNames(String category, String username) {
+  public Set<String> findInstanceNames(String category, String tenantId, String username) {
     Map<String, Map<String, GroupState>> byCategory = groups.get(category);
     if (byCategory == null) {
       return Set.of();
     }
-
+    String key = scopedKey(tenantId, username);
     return byCategory.entrySet().stream()
-        .filter(entry -> entry.getValue().containsKey(username))
+        .filter(entry -> entry.getValue().containsKey(key))
         .map(Map.Entry::getKey)
         .collect(Collectors.toUnmodifiableSet());
   }
@@ -121,9 +137,10 @@ public final class InMemoryCredentialGroupStore implements CredentialGroupStore 
    * calls overwrite, last write wins).
    */
   @Override
-  public void saveGroupHex(String category, String instanceName, String username, String hex) {
-    requiredState(category, instanceName, username);
-    groupHexes.put(hexKey(category, instanceName, username), hex);
+  public void saveGroupHex(
+      String category, String instanceName, String tenantId, String username, String hex) {
+    requiredState(category, instanceName, tenantId, username);
+    groupHexes.put(hexKey(category, instanceName, tenantId, username), hex);
   }
 
   /**
@@ -131,18 +148,23 @@ public final class InMemoryCredentialGroupStore implements CredentialGroupStore 
    * the JPA implementation's column NULL semantics; null is not an error).
    */
   @Override
-  public String findGroupHex(String category, String instanceName, String username) {
-    return groupHexes.get(hexKey(category, instanceName, username));
+  public String findGroupHex(
+      String category, String instanceName, String tenantId, String username) {
+    return groupHexes.get(hexKey(category, instanceName, tenantId, username));
   }
 
-  /**
-   * Composite key of the group hex table (three dimensions joined with {@code |}). This
-   * implementation is only handed to driver UTs via explicit {@code new} (production wiring uses
-   * the JPA implementation); the UTs' category/instance/username values contain no {@code |}, so
-   * there is no key ambiguity surface.
-   */
-  private static String hexKey(String category, String instanceName, String username) {
-    return category + "|" + instanceName + "|" + username;
+  private static String scopedKey(String tenantId, String username) {
+    String tenantPart = tenantId == null ? PLATFORM_TENANT_SENTINEL : "t:" + tenantId;
+    return tenantPart + "\0" + username;
+  }
+
+  private static String hexKey(
+      String category, String instanceName, String tenantId, String username) {
+    return category + "\0" + instanceName + "\0" + scopedKey(tenantId, username);
+  }
+
+  private static String tenantLabel(String tenantId) {
+    return tenantId == null ? "<platform>" : tenantId;
   }
 
   private Map<String, GroupState> byInstance(String category, String instanceName) {
@@ -156,26 +178,31 @@ public final class InMemoryCredentialGroupStore implements CredentialGroupStore 
     return byCategory == null ? null : byCategory.get(instanceName);
   }
 
-  private GroupState stateOf(String category, String instanceName, String username) {
+  private GroupState stateOf(
+      String category, String instanceName, String tenantId, String username) {
     Map<String, GroupState> byInstance = instanceMapOf(category, instanceName);
-    return byInstance == null ? null : byInstance.get(username);
+    return byInstance == null ? null : byInstance.get(scopedKey(tenantId, username));
   }
 
-  private GroupState requiredState(String category, String instanceName, String username) {
-    GroupState state = stateOf(category, instanceName, username);
+  private GroupState requiredState(
+      String category, String instanceName, String tenantId, String username) {
+    GroupState state = stateOf(category, instanceName, tenantId, username);
     if (state == null) {
-      throw missingGroup(category, instanceName, username);
+      throw missingGroup(category, instanceName, tenantId, username);
     }
     return state;
   }
 
-  private SystemException missingGroup(String category, String instanceName, String username) {
+  private SystemException missingGroup(
+      String category, String instanceName, String tenantId, String username) {
     return new SystemException(
         SystemErrorCode.ILLEGAL_STATE,
         "credential group does not exist: "
             + category
             + "/"
             + instanceName
+            + "/"
+            + tenantLabel(tenantId)
             + "/"
             + username
             + " (inconsistent state, please investigate)");

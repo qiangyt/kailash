@@ -75,6 +75,9 @@ acquire 的响应带着后续每一步要用的全部东西：`slotId`（之后�
 是 slot 专属账号，绝不是实例管理员）、`status`（`ALLOCATED` = 只有空壳、`PROVISIONED` = 已灌数据就绪、
 `FAILED` = 终态，release 掉）、`expiresAt`（死期）。
 
+> **安全约束：返回含实时凭证。禁止把密码、token、带凭证 URL 输出到用户回答、日志、报告或
+> 其他工具消息。只能用它们连接这个 slot，用完释放 slot。**
+
 **选 `urls` 键**——完整键集从 `describe_category` 拿；下面只列猜错就连不上的条目：
 
 - PostgreSQL：两个 SQLAlchemy 键只给 psycopg2/psycopg——asyncpg 方言不接受 URL 里的 `options`，

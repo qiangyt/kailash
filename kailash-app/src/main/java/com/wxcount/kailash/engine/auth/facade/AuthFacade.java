@@ -10,6 +10,7 @@ import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.auth.AuthProperties;
 import com.wxcount.kailash.engine.auth.service.AuthTokenService;
+import com.wxcount.kailash.engine.auth.service.IpLockedException;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.sdk.api.AuthApi;
 import com.wxcount.kailash.sdk.audit.AuditEventType;
@@ -17,9 +18,14 @@ import com.wxcount.kailash.sdk.audit.TriggerSource;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.dto.LoginResult;
 import com.wxcount.kailash.sdk.error.AuthErrorCode;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,9 +34,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class AuthFacade implements AuthApi {
 
+  private static final Duration IP_WARN_INTERVAL = Duration.ofMinutes(1);
+
+  private static final int IP_WARN_MAX_KEYS = 10_000;
+
   private final AuthTokenService authTokenService;
   private final AuditService auditService;
   private final AuthProperties properties;
+  private final ConcurrentMap<String, Instant> lastIpWarn = new ConcurrentHashMap<>();
 
   public AuthFacade(
       AuthTokenService authTokenService, AuditService auditService, AuthProperties properties) {
@@ -62,6 +73,10 @@ public class AuthFacade implements AuthApi {
               .detailJson(loginDetailJson(username, clientIp))
               .build());
       return result;
+    } catch (IpLockedException e) {
+
+      warnIpLockedThrottled(clientIp);
+      throw e;
     } catch (UnauthorizedException e) {
 
       auditService.record(
@@ -101,6 +116,28 @@ public class AuthFacade implements AuthApi {
   @Transactional
   public void sweepExpiredTokens() {
     authTokenService.sweepExpiredTokens();
+  }
+
+  private void warnIpLockedThrottled(String clientIp) {
+    String key = Objects.requireNonNullElse(clientIp, "unknown");
+    Instant now = Instant.now();
+    AtomicBoolean shouldLog = new AtomicBoolean(false);
+    lastIpWarn.compute(
+        key,
+        (k, prev) -> {
+          if (prev == null || !prev.plus(IP_WARN_INTERVAL).isAfter(now)) {
+            shouldLog.set(true);
+            return now;
+          }
+          return prev;
+        });
+    if (shouldLog.get()) {
+      log.warn("[auth-facade] login rejected by IP failure gate (throttled): ip={}", key);
+    }
+    if (lastIpWarn.size() > IP_WARN_MAX_KEYS) {
+      Instant cutoff = now.minus(IP_WARN_INTERVAL);
+      lastIpWarn.entrySet().removeIf(entry -> entry.getValue().isBefore(cutoff));
+    }
   }
 
   @SuppressWarnings("PMD.UseConcurrentHashMap")

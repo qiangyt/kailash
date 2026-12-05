@@ -44,6 +44,11 @@ public class DemoSeedSpec extends SeedSpec {
   }
 
   @Override
+  public int seedEntryCount() {
+    return entries.size();
+  }
+
+  @Override
   public boolean isEmpty() {
     return entries.isEmpty();
   }

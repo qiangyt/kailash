@@ -6,4 +6,5 @@ package com.wxcount.kailash.engine.agent.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface AgentRepository extends JpaRepository<AgentEntity, String> {}
+public interface AgentRepository
+    extends JpaRepository<AgentEntity, String>, AgentRepositoryCustom {}

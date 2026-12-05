@@ -14,9 +14,9 @@ a restart.
 `root` user (its password comes from the `KAILASH_ROOT_PASSWORD` environment
 variable; kailash refuses to start without it), and ROOT creates further USER
 accounts for people and AGENT accounts for data-plane processes via the API.
-Every `/api/*` request is authenticated — the only
-exemptions are `/actuator/*` (anonymous) and the login endpoint itself — over
-two channels:
+Every `/api/*` request is authenticated; the login endpoint itself,
+`/actuator/health`, and `/v3/api-docs` are anonymous. `/actuator/metrics` and
+`/actuator/prometheus` require ROOT. Authentication uses two channels:
 
 - **Basic** — `Authorization: Basic ...` on every request. Convenient for
   scripts and CI; it can be turned off with `kailash.auth.basic-enabled=false`
@@ -50,6 +50,43 @@ root-role code (default `KAILASH_ROOT`) is treated as ROOT. The mode requires
 its issuer/JWKS/directory settings to be present; kailash refuses to start on
 a half-configured external mode rather than accepting unverifiable tokens.
 
+## Observability endpoints
+
+`/actuator/health` and `/v3/api-docs` stay anonymous so liveness probes and
+OpenAPI client generation keep working without credentials.
+`/actuator/metrics` and `/actuator/prometheus` are ROOT-only: a request without
+credentials receives 401, while an authenticated USER or AGENT receives 403.
+Prometheus collectors must send a ROOT Bearer token in the
+`Authorization: Bearer ...` header; do not configure them with an ordinary
+USER or AGENT token.
+
+## Browser security headers
+
+Every response carries `Referrer-Policy: no-referrer`,
+`Permissions-Policy: camera=(), microphone=(), geolocation=()`, and
+`Strict-Transport-Security: max-age=31536000`. HSTS only takes effect when
+clients reach kailash over HTTPS; deployments must terminate TLS in front of
+the service and continue to enforce HTTPS there.
+
+The Content Security Policy includes `object-src 'none'; base-uri 'self';
+frame-ancestors 'none'`. External authentication mode additionally allows the
+configured IAM web origin in `connect-src`, without widening the script policy.
+The SPA loads only external scripts and does not require `unsafe-eval`; the
+brand SVG is loaded as an image rather than inserted as document HTML.
+
+The management UI still stores its Bearer token in `localStorage`, so these
+headers and text-rendering safeguards do not eliminate XSS risk. Any script
+that executes in the management origin can read that token. Hostile slot names,
+error messages, and URL values are covered by frontend regression tests, and
+the dependency audit fails on known vulnerabilities. The Maven test phase and the
+daily UT web task run both full and production dependency audits before lint and
+unit tests, so an audit failure fails the build. Neither control makes
+`localStorage` safe against arbitrary script execution.
+
+`/api/*` and `/actuator/*` responses also carry `Cache-Control: no-store`.
+Static SPA resources do not receive this header, so their normal caching
+behavior is preserved.
+
 ## ROOT, USER and AGENT
 
 There are three roles. AGENT is a machine account for a data-plane process —
@@ -69,6 +106,7 @@ kind of human slot user.
 | Dataplane `alive` | — | yes | yes |
 | Agent WS channel (`agent-ws` handshake / notify / reverse RPC) | — | yes | yes |
 | Login/logout and token self-management | yes | yes | yes |
+| Actuator `/actuator/metrics` and `/actuator/prometheus` | — | — | yes |
 | User management: create / list / delete users, reset passwords | — | — | yes |
 | Category enable/disable (`POST /api/categories/{cat}/enable\|disable`) | — | — | yes |
 | hatchet admin tenant delete, audit search/stats | — | — | yes |
@@ -81,13 +119,12 @@ in again once after a 401 before retrying the original request. A fail-closed
 allowlist rejects every other `/api/*` path for AGENT; it cannot acquire slots,
 manage users, or administer instances.
 
-In `external` mode, an IAM token whose roles include any entry of
-`kailash.auth.external.agent-roles` (default `KAILASH_AGENT`) maps to an AGENT
-service account; tokens with no such role keep mapping to ROOT or USER. The
-data-plane process (relay or agent) therefore authenticates with an IAM-issued
-AGENT service token. It still forwards each end user's credentials separately
-for `authorize`, so the service token is never reused as the end user's
-identity.
+In `external` mode, an IAM token maps to an AGENT service account when its
+roles contain a dedicated code from `kailash.auth.external.agent-roles`
+(default `KAILASH_AGENT`), or when its exact `sub` is listed in
+`kailash.auth.external.agent-users`. ROOT takes precedence. Shared permissions
+such as `IAM_TEAM_VIEW` must not be configured as an agent role. The data-plane
+process still forwards each end user's credentials separately for `authorize`.
 
 ## Tenants
 

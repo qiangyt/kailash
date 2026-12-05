@@ -124,5 +124,29 @@ class SlotRequestAssemblerTest {
     assertThat(req.slotId()).isEqualTo(entity.getSlotId());
     assertThat(req.instance().name()).isEqualTo("ghost-inst");
     assertThat(req.instance().category()).isEqualTo("redis");
+    assertThat(req.tenantId()).isNull();
+  }
+
+  @Test
+  @DisplayName("shellRequestOf / seedRequestOf: 透传 slot 行 tenantId（租户槽非空、平台槽 null）")
+  void shellAndSeedRequest_carryTenantIdFromSlotEntity() {
+    SlotEntity entity = entityWithoutConnection("kg-tenant-a");
+    entity.setCategory("redis");
+    entity.setInstanceName("redis-1");
+    entity.setTenantId("tenant-a");
+    entity.setSpec(new com.wxcount.kailash.plugin.redis.RedisSlotSpec(null));
+    entity.setConnection(new RedisConnection("redis", "127.0.0.1", 6379, 0, "kg_11223344"));
+
+    ShellRequest shellReq = assembler.shellRequestOf(entity);
+    com.wxcount.kailash.sdk.dto.SeedRequest seedReq = assembler.seedRequestOf(entity);
+    com.wxcount.kailash.sdk.dto.SeedRequest inlineSeedReq =
+        assembler.seedRequestOf(
+            entity,
+            new com.wxcount.kailash.sdk.driver.AcquireResult(null, "res-1", entity.getConnection()),
+            shellReq.instance());
+
+    assertThat(shellReq.tenantId()).isEqualTo("tenant-a");
+    assertThat(seedReq.tenantId()).isEqualTo("tenant-a");
+    assertThat(inlineSeedReq.tenantId()).isEqualTo("tenant-a");
   }
 }

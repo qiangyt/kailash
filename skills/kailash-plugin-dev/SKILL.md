@@ -1,6 +1,6 @@
 ---
 name: kailash-plugin-dev
-description: Write or modify a kailash plugin (add a resource category) — the sdk+driver jar pair, SpecModule/SlotDriver registration, the 22-method two-phase driver contract (19 abstract methods + the supportsAgent/performsInlineSeedProvision/reconcile capability defaults; ShellRequest admin credentials vs SeedRequest slot credentials), packaging and /plugins loading (Kailash-Sdk-Version manifest, startup reconciliation), and the four test levels. Use when adding a category to kailash or changing a plugin's acquire/provision/snapshot/restore/probe/reconcile behavior.
+description: Write or modify a kailash plugin (add a resource category) — the sdk+driver jar pair, SpecModule/SlotDriver registration, the 23-method two-phase driver contract (19 abstract methods + the supportsAgent/performsInlineSeedProvision/validateInstanceDeclaration/reconcile defaults; ShellRequest admin credentials vs SeedRequest slot credentials), packaging and /plugins loading (Kailash-Sdk-Version manifest, startup reconciliation), and the four test levels. Use when adding a category to kailash or changing a plugin's acquire/provision/snapshot/restore/probe/reconcile behavior.
 ---
 
 # kailash-plugin-dev
@@ -90,7 +90,16 @@ clients at the exit (delegate to your subclass's `deriveUrls`; assembly/encoding
 through the shared sdk `ConnectionUrls` utility — never your own encoder; plain keys carry no
 credentials, `Auth`-suffixed keys carry them), `toShellSpec(SlotSpec)` / `toSeedPayload(SlotSpec)`
 translators (reject illegal identifiers here, at
-translation time — they never reach the driver), and `description()` / `usage()` — these two feed
+translation time — they never reach the driver), `payloadType()` (default null: the phase-two
+payload subclass registered on both JSON mappers), `resourceSlotCount()` (default 0: the
+slotted-resource domain size; positive `n` declares positions `[0, n)` and lets the engine pick the
+smallest free position), `requiresBareHttpEndpoint()` (default false: override true when the
+category accepts only bare `http(s)://host:port` — lowercase scheme, explicit port 1-65535, no
+user info, no path/query/fragment beyond a single trailing slash; `agent.register` then rejects a bad shape
+for the whole declaration with a 400-class `BadRequestException` (it is a WebSocket notify,
+not an HTTP response), and the agent sees the WS disconnect with the close reason truncated
+to 120 bytes — MinIO does this),
+and `description()` / `usage()` — these two feed
 `GET /api/categories/{cat}` and the `describe_category` MCP tool, so write them for consumers.
 
 The connection subclass is a value object: implement `equals`/`hashCode` over the **full** field
@@ -98,11 +107,12 @@ set (`getClass()`-based, comparing the base `scheme`/`host`/`port` trio through 
 base declares neither method), and it must carry `@JsonTypeName("yourcat")` matching the spec's
 discriminator.
 
-## SlotDriver — the contract (22 methods, three capability defaults)
+## SlotDriver — the contract (23 methods, four defaults)
 
-19 abstract methods plus exactly three interface defaults (`supportsAgent()`,
-`performsInlineSeedProvision()`, `reconcile()`), all capability declarations — the default is an
-explicit answer (accept / refuse), never a silent no-op. For the abstract side, "this category has no such step" is an explicit empty body with a
+19 abstract methods plus exactly four interface defaults (`supportsAgent()`,
+`performsInlineSeedProvision()`, `validateInstanceDeclaration()`, `reconcile()`).
+The first three declare capability/validation behavior; `reconcile()` refuses by default.
+Each default is an explicit answer, never a silent fallback. For the abstract side, "this category has no such step" is an explicit empty body with a
 comment, never a silent inherited no-op.
 
 Identity & capacity:
@@ -130,9 +140,14 @@ Capability declarations (all abstract):
   `InstanceTcpProbe.probe(endpoint, 2000)` for plain ports). Reuse a per-instance cached connection —
   dialing fresh per probe is how connection leaks happen.
 
-The three interface defaults (capability declarations — default = explicit answer, never silent
-success):
+The four interface defaults (explicit answers, never silent fallbacks):
 
+- `validateInstanceDeclaration(InstanceHandle)` — default only checks that the instance is non-null
+  and adds no category-specific rules. The agent calls it locally at startup, before the first
+  register; throw `BadRequestException` for an invalid declaration so startup fails fast instead of
+  entering the reconnect loop. MinIO overrides it to require a bare `http(s)://host:port` endpoint:
+  lowercase scheme, explicit port 1-65535, no user info, empty path or only `/`, no query/fragment. Its driver repeats the check before
+  probing.
 - `supportsAgent()` — default `true` ("BYOC instances welcome", existing drivers untouched).
   Override to `false` only when slot delivery genuinely cannot work on agent-registered bare
   instances (redis-pinned/redis-ns do — their delivery needs the stack-local proxy and its admin

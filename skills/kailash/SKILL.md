@@ -79,6 +79,10 @@ keys with them; `credentials` is a dedicated per-slot account, never the instanc
 (`ALLOCATED` = shell only, `PROVISIONED` = seeded and ready, `FAILED` = terminal, release it) and
 `expiresAt` (the hard deadline).
 
+> **SECURITY: The result contains live credentials. Never repeat passwords, tokens,
+> or credential-bearing URLs in user-visible text, logs, reports, or messages to
+> other tools. Use them only to connect to this slot, and release the slot when done.**
+
 **Picking a `urls` key** — the full key set comes from `describe_category`; the entries below are
 the ones that connect wrongly if you guess:
 

@@ -41,6 +41,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SlotFacadeReservedNameTest {
@@ -90,7 +92,7 @@ class SlotFacadeReservedNameTest {
   }
 
   @Test
-  @DisplayName("requestedCredentials.username == instance admin name → 400 reserved")
+  @DisplayName("requestedCredentials.username on reserved blacklist → 400 reserved (pre-placement)")
   void acquire_reservedAdminUsername_rejected400() {
 
     InstanceEntity entity = new InstanceEntity();
@@ -108,12 +110,13 @@ class SlotFacadeReservedNameTest {
                     acquireRequest(spec), "owner-1", null, PlacementIdentity.PLATFORM))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("reserved");
+    verify(instanceService, never()).selectAndLock(anyString(), any(), anyString(), any(), any());
     assertThat(slotStore.count()).as("no slot row must be written").isZero();
   }
 
   @Test
   @DisplayName(
-      "requestedCredentials.username != admin name -> placed normally with a row written (check 1 does not false-positive)")
+      "non-reserved requestedCredentials.username -> placed normally with a row written (blacklist does not false-positive)")
   void acquire_nonReservedUsername_placedNormally() {
     InstanceEntity entity = new InstanceEntity();
     entity.setCategory(CATEGORY);
@@ -124,7 +127,7 @@ class SlotFacadeReservedNameTest {
         .thenReturn(new PlacedInstance(entity, List.of(), false, false));
 
     service.assembleAndPersistAllocating(
-        acquireRequest(reservedSpec("ku_consumer")), "owner-1", null, PlacementIdentity.PLATFORM);
+        acquireRequest(reservedSpec("grp-consumer")), "owner-1", null, PlacementIdentity.PLATFORM);
     assertThat(slotStore.count()).as("slot row written").isEqualTo(1);
   }
 

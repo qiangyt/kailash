@@ -21,6 +21,7 @@ import com.wxcount.kailash.engine.audit.service.AuditEventRecord;
 import com.wxcount.kailash.engine.audit.service.AuditQueryService;
 import com.wxcount.kailash.engine.audit.service.AuditService;
 import com.wxcount.kailash.engine.config.KailashMetaJson;
+import com.wxcount.kailash.engine.config.SeedLimitProperties;
 import com.wxcount.kailash.engine.config.SpecModuleRegistry;
 import com.wxcount.kailash.engine.placement.service.AffinityService;
 import com.wxcount.kailash.engine.placement.service.AgentPlacementMeta;
@@ -52,6 +53,7 @@ import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.error.SlotErrorCode;
+import com.wxcount.kailash.sdk.slot.ReservedSlotNames;
 import com.wxcount.kailash.sdk.slot.VersionMatcher;
 import com.wxcount.kailash.sdk.spi.SnapshotStore;
 import com.wxcount.kailash.sdk.spi.SnapshotStoreException;
@@ -70,12 +72,16 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @Service
 @Slf4j
@@ -109,6 +115,7 @@ public class SlotService {
   private final AffinityService affinityService;
   private final AuditQueryService auditQueryService;
   private final SlotDriverResolver driverResolver;
+  private final SeedLimitValidator seedLimitValidator;
 
   @SuppressWarnings("PMD.ExcessiveParameterList")
   public SlotService(
@@ -129,6 +136,48 @@ public class SlotService {
       AffinityService affinityService,
       AuditQueryService auditQueryService,
       SlotDriverResolver driverResolver) {
+    this(
+        specModules,
+        slotRepository,
+        snapshotRepository,
+        snapshotStoreProvider,
+        enablement,
+        timeoutProperties,
+        instanceService,
+        instanceRepository,
+        environment,
+        auditService,
+        agentOperationService,
+        agentRepository,
+        relayLifecycleProvider,
+        snapshotQuotaGuard,
+        affinityService,
+        auditQueryService,
+        driverResolver,
+        defaultSeedLimitValidator(specModules));
+  }
+
+  @Autowired
+  @SuppressWarnings("PMD.ExcessiveParameterList")
+  public SlotService(
+      SpecModuleRegistry specModules,
+      SlotRepository slotRepository,
+      SnapshotRepository snapshotRepository,
+      ObjectProvider<SnapshotStore> snapshotStoreProvider,
+      CategoryEnablement enablement,
+      SlotTimeoutProperties timeoutProperties,
+      InstanceService instanceService,
+      InstanceRepository instanceRepository,
+      Environment environment,
+      AuditService auditService,
+      AgentOperationService agentOperationService,
+      AgentRepository agentRepository,
+      ObjectProvider<RelayLifecycle> relayLifecycleProvider,
+      SnapshotQuotaGuard snapshotQuotaGuard,
+      AffinityService affinityService,
+      AuditQueryService auditQueryService,
+      SlotDriverResolver driverResolver,
+      SeedLimitValidator seedLimitValidator) {
     this.specModules = specModules;
     this.slotRepository = slotRepository;
     this.snapshotRepository = snapshotRepository;
@@ -146,7 +195,18 @@ public class SlotService {
     this.auditQueryService = auditQueryService;
     this.instanceRepository = instanceRepository;
     this.driverResolver = driverResolver;
+    this.seedLimitValidator = seedLimitValidator;
     this.assembler = new SlotRequestAssembler(specModules, instanceRepository);
+  }
+
+  private static SeedLimitValidator defaultSeedLimitValidator(SpecModuleRegistry specModules) {
+    JsonMapper.Builder builder = JsonMapper.builder();
+    specModules.data().forEach(module -> builder.registerSubtypes(module.slotSpecType()));
+    specModules.data().stream()
+        .map(SpecModule::seedSpecType)
+        .filter(type -> type != null)
+        .forEach(builder::registerSubtypes);
+    return new SeedLimitValidator(new SeedLimitProperties(), builder.build());
   }
 
   private void checkEnabled(String category) {
@@ -180,25 +240,21 @@ public class SlotService {
     requireKnownCategory(
         category);
     validateVersion(spec, category);
+    seedLimitValidator.validate(spec);
     checkTotalCapacity(category);
 
     checkEnabled(category);
-    String groupUsername =
-        spec.requestedCredentials() == null ? null : spec.requestedCredentials().username();
+
+    SlotCredentials requested = spec.requestedCredentials();
+    if (requested != null && ReservedSlotNames.isReserved(requested.username())) {
+      throw new BadRequestException(
+          SlotErrorCode.SPEC_FIELD_INVALID,
+          "requestedCredentials.username is reserved (infrastructure account namespace)");
+    }
+    String groupUsername = requested == null ? null : requested.username();
     PlacedInstance placed =
         instanceService.selectAndLock(
             category, spec.version(), groupUsername, snapshotAffinity, identity);
-
-    SlotCredentials requested = spec.requestedCredentials();
-    SlotCredentials instanceAdmin = placed.entity().getAdminCredentials();
-    if (requested != null
-        && requested.username() != null
-        && instanceAdmin != null
-        && requested.username().equals(instanceAdmin.username())) {
-      throw new BadRequestException(
-          SlotErrorCode.SPEC_FIELD_INVALID,
-          "requestedCredentials.username is reserved (instance admin account)");
-    }
     SlotEntity slot = assembleSlot(spec, placed, owner, identity);
     slot.setIdempotencyKey(request.idempotencyKey());
     slot.setStatus(SlotStatus.ALLOCATING);
@@ -572,6 +628,7 @@ public class SlotService {
               + slot.getCategory()
               + "]");
     }
+    seedLimitValidator.validateProvision(seed);
     if (slotRepository.claimTransition(
             slotId, SlotStatus.ALLOCATED, SlotStatus.PROVISIONING, Instant.now())
         == 0) {
@@ -1226,7 +1283,14 @@ public class SlotService {
     ObjectMapper mapper = KailashMetaJson.mapper();
     Map<String, Object> detail = new LinkedHashMap<>();
 
-    detail.put("spec", mapper.readTree(mapper.writerFor(SlotSpec.class).writeValueAsString(spec)));
+    JsonNode specNode = mapper.readTree(mapper.writerFor(SlotSpec.class).writeValueAsString(spec));
+    JsonNode rc = specNode.path("requestedCredentials");
+    if (rc.isObject()) {
+      ObjectNode rcObj = (ObjectNode) rc;
+      rcObj.put("password", "***");
+      rcObj.put("token", "***");
+    }
+    detail.put("spec", specNode);
     detail.put(
         "timeoutSeconds", Duration.between(slot.getCreatedAt(), slot.getExpiresAt()).toSeconds());
     detail.put("expiresAt", slot.getExpiresAt().toString());

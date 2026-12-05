@@ -137,4 +137,19 @@ class SlotDriverDefaultsTest {
   void supportsAgentDefaultsToTrue() {
     assertThat(new BareDriver().supportsAgent()).isTrue();
   }
+
+  @Test
+  void validateInstanceDeclarationDefaultIsNoOp() {
+    BareDriver driver = new BareDriver();
+    InstanceHandle instance =
+        new InstanceHandle("i-1", STUB_CATEGORY, null, "ep", null, null, null);
+    driver.validateInstanceDeclaration(instance);
+  }
+
+  @Test
+  void validateInstanceDeclarationDefaultRejectsNull() {
+    assertThatThrownBy(() -> new BareDriver().validateInstanceDeclaration(null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessageContaining("instance must not be null");
+  }
 }

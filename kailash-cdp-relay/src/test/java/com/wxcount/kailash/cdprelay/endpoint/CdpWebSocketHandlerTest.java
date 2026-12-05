@@ -185,6 +185,152 @@ class CdpWebSocketHandlerTest {
     assertDoesNotThrow(() -> handler.handleTextMessage(session, new TextMessage("test")));
   }
 
+  @Test
+  void upstreamResolutionFailure_releasesReservation() throws IOException {
+    WebSocketSession session = pageBridgeSession("http://chrome:9222");
+    Map<String, Object> attributes = session.getAttributes();
+    attributes.remove(CdpWebSocketHandler.ATTR_TARGET_ID);
+    RelayManager connections = new RelayManager(1);
+    attributes.put(
+        CdpWebSocketHandler.ATTR_RESERVATION,
+        connections.tryReserve("test-slot", "test-user").orElseThrow());
+    UpstreamJsonClient upstreamJson = mock(UpstreamJsonClient.class);
+    when(upstreamJson.browserWsUrl("http://chrome:9222"))
+        .thenThrow(new ChromeUpstreamException("Connection refused", "detail", null));
+
+    new CdpWebSocketHandler(upstreamJson, connections, 1024).afterConnectionEstablished(session);
+
+    assertConnectionCountZero(connections);
+    verify(session).close(argThat(cs -> cs.getCode() == 1011));
+  }
+
+  @Test
+  void upstreamOpenFailure_releasesReservation() throws IOException {
+    WebSocketSession session = pageBridgeSession("http://chrome:9222");
+    Map<String, Object> attributes = session.getAttributes();
+    RelayManager connections = new RelayManager(1);
+    attributes.put(
+        CdpWebSocketHandler.ATTR_RESERVATION,
+        connections.tryReserve("test-slot", "test-user").orElseThrow());
+    CdpWebSocketHandler handler =
+        new CdpWebSocketHandler(mock(UpstreamJsonClient.class), connections, 1024);
+
+    try (MockedStatic<UpstreamConnection> upstream = mockStatic(UpstreamConnection.class)) {
+      upstream
+          .when(() -> UpstreamConnection.open(any(), any(), anyLong()))
+          .thenReturn(CompletableFuture.failedFuture(new IOException("upstream refused")));
+
+      handler.afterConnectionEstablished(session);
+    }
+
+    assertConnectionCountZero(connections);
+    verify(session).close(argThat(cs -> cs.getCode() == 1011));
+  }
+
+  @Test
+  void upstreamOpenException_releasesReservation() throws IOException {
+    WebSocketSession session = pageBridgeSession("http://chrome:9222");
+    Map<String, Object> attributes = session.getAttributes();
+    RelayManager connections = new RelayManager(1);
+    attributes.put(
+        CdpWebSocketHandler.ATTR_RESERVATION,
+        connections.tryReserve("test-slot", "test-user").orElseThrow());
+    CdpWebSocketHandler handler =
+        new CdpWebSocketHandler(mock(UpstreamJsonClient.class), connections, 1024);
+
+    try (MockedStatic<UpstreamConnection> upstream = mockStatic(UpstreamConnection.class)) {
+      upstream
+          .when(() -> UpstreamConnection.open(any(), any(), anyLong()))
+          .thenThrow(new IllegalStateException("upstream open threw"));
+
+      handler.afterConnectionEstablished(session);
+    }
+
+    assertConnectionCountZero(connections);
+    verify(session).close(argThat(cs -> cs.getCode() == 1011));
+  }
+
+  @Test
+  void registrationFailure_releasesReservationAndClosesSession() throws IOException {
+    WebSocketSession session = pageBridgeSession("http://chrome:9222");
+    Map<String, Object> attributes = session.getAttributes();
+    RelayManager connections = new RelayManager(1);
+    RelayManager.ConnectionReservation stale =
+        connections.tryReserve("test-slot", "test-user").orElseThrow();
+    connections.release("test-slot", stale);
+    attributes.put(CdpWebSocketHandler.ATTR_RESERVATION, stale);
+    UpstreamJsonClient upstreamJson = mock(UpstreamJsonClient.class);
+
+    new CdpWebSocketHandler(upstreamJson, connections, 1024).afterConnectionEstablished(session);
+
+    assertConnectionCountZero(connections);
+    assertFalse(attributes.containsKey("relay.connection"));
+    verify(upstreamJson, never()).browserWsUrl(any());
+    verify(session).close(argThat(cs -> cs.getCode() == 1011));
+  }
+
+  @Test
+  void missingHooksWithSlotPresent_releasesReservation() throws IOException {
+    WebSocketSession session = pageBridgeSession("http://chrome:9222");
+    Map<String, Object> attributes = session.getAttributes();
+    attributes.remove(CdpWebSocketHandler.ATTR_HOOKS);
+    RelayManager connections = new RelayManager(1);
+    attributes.put(
+        CdpWebSocketHandler.ATTR_RESERVATION,
+        connections.tryReserve("test-slot", "test-user").orElseThrow());
+
+    new CdpWebSocketHandler(mock(UpstreamJsonClient.class), connections, 1024)
+        .afterConnectionEstablished(session);
+
+    assertConnectionCountZero(connections);
+    verify(session).close(argThat(cs -> cs.getCode() == 1011));
+  }
+
+  @Test
+  void upstreamResolutionRuntimeException_releasesReservation() {
+    WebSocketSession session = pageBridgeSession("http://chrome:9222");
+    Map<String, Object> attributes = session.getAttributes();
+    attributes.remove(CdpWebSocketHandler.ATTR_TARGET_ID);
+    RelayManager connections = new RelayManager(1);
+    attributes.put(
+        CdpWebSocketHandler.ATTR_RESERVATION,
+        connections.tryReserve("test-slot", "test-user").orElseThrow());
+    UpstreamJsonClient upstreamJson = mock(UpstreamJsonClient.class);
+    when(upstreamJson.browserWsUrl("http://chrome:9222"))
+        .thenThrow(new IllegalStateException("resolver failed"));
+
+    assertDoesNotThrow(
+        () ->
+            new CdpWebSocketHandler(upstreamJson, connections, 1024)
+                .afterConnectionEstablished(session));
+
+    assertConnectionCountZero(connections);
+  }
+
+  @Test
+  void transportErrorBeforeEstablished_releasesReservation() {
+    WebSocketSession session = pageBridgeSession("http://chrome:9222");
+    Map<String, Object> attributes = session.getAttributes();
+    attributes.remove("relay.connection");
+    RelayManager connections = new RelayManager(1);
+    attributes.put(
+        CdpWebSocketHandler.ATTR_RESERVATION,
+        connections.tryReserve("test-slot", "test-user").orElseThrow());
+
+    new CdpWebSocketHandler(mock(UpstreamJsonClient.class), connections, 1024)
+        .handleTransportError(session, new IOException("transport failed before established"));
+
+    assertConnectionCountZero(connections);
+  }
+
+  private static void assertConnectionCountZero(RelayManager connections) {
+    assertConnectionCountZeroFor(connections, "test-slot");
+  }
+
+  private static void assertConnectionCountZeroFor(RelayManager connections, String slotId) {
+    assertEquals(0, connections.connectionCount(slotId));
+  }
+
   private static WebSocketSession pageBridgeSession(String chromeHttpBase) {
     WebSocketSession session = mock(WebSocketSession.class);
     Map<String, Object> attributes = new HashMap<>();

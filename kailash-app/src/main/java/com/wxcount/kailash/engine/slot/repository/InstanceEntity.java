@@ -89,6 +89,8 @@ public class InstanceEntity {
   @Column(nullable = false)
   private int probeFailures;
 
+  private Instant downSince;
+
   @Column(length = 64)
   private String tenantId;
 
@@ -234,6 +236,15 @@ public class InstanceEntity {
 
   public void setProbeFailures(int probeFailures) {
     this.probeFailures = probeFailures;
+  }
+
+  public Instant getDownSince() {
+    return downSince;
+  }
+
+  @SuppressWarnings("PMD.NullAssignment")
+  public void setDownSince(Instant downSince) {
+    this.downSince = downSince;
   }
 
   public String getTenantId() {

@@ -36,6 +36,7 @@ class DemoSeedSpecTest {
     DemoSeedSpec spec = new DemoSeedSpec(List.of("a"));
     assertEquals(List.of("a"), spec.entries());
     assertFalse(spec.isEmpty());
+    assertEquals(1, spec.seedEntryCount());
   }
 
   @Test

@@ -30,18 +30,30 @@ you in the release notes unless you prefer to stay anonymous.
 
 - Every `/api/*` endpoint requires authentication: HTTP Basic, or a Bearer token
   obtained via `POST /api/auth/login` (opaque random token, default TTL 12 hours,
-  revocable via logout; password change revokes all sessions). `/actuator/*` health
-  endpoints are anonymous.
+  revocable via logout; password change revokes all sessions). `/actuator/health`
+  and `/v3/api-docs` remain anonymous. `/actuator/metrics` and
+  `/actuator/prometheus` require ROOT; USER and AGENT credentials receive 403.
 - Passwords are stored with BCrypt and validated against a minimum-length policy plus a
   common-password blacklist. Tokens and passwords never appear in logs.
+- Meta-database secrets (slot passwords/tokens, slot specs, operation payloads/results
+  and credential-group passwords) are encrypted with AES-256-GCM. Usernames remain
+  readable. `KAILASH_META_ENCRYPTION_KEY` is required, must be Base64-encoded 32 bytes,
+  has no default, and must be the same for the app and Flyway. Missing/invalid keys,
+  corrupt ciphertext and unknown versions fail closed; there is no plaintext fallback.
 - Login failures are rate-limited (temporary lockout) and audited.
 - Slots and snapshots are ownership-isolated: regular users only see their own slots;
   user administration, category enable/disable, and instance registration are
   ROOT-only.
 - The chrome relay validates slot ownership and target binding on every WebSocket
-  handshake; a hardening set of response headers (including
-  `Content-Security-Policy: default-src 'self'` with a narrow style exception) is sent
-  on all responses.
+  handshake. All responses carry `Referrer-Policy: no-referrer`,
+  `Permissions-Policy: camera=(), microphone=(), geolocation=()`, and
+  `Strict-Transport-Security: max-age=31536000`. HSTS is enforced by browsers
+  only for HTTPS connections, so it depends on TLS termination in front of
+  kailash. The Content Security Policy includes `object-src 'none'`,
+  `base-uri 'self'`, and `frame-ancestors 'none'`; external authentication mode
+  additionally allows only the configured IAM web origin in `connect-src`.
+  `/api/*` and `/actuator/*` responses carry `Cache-Control: no-store`; static
+  SPA resources keep their normal caching behavior.
 
 ## Known trade-offs in the current release
 
@@ -59,33 +71,60 @@ whether the product fits their environment.
    trusted intranet.
 2. **The management UI stores the Bearer token in `localStorage`.** This keeps the SPA
    simple (no server-side session affinity), but means a successful XSS could exfiltrate
-   the token. Mitigations: the UI renders no user-supplied content beyond slot names,
-   the dependency surface is small, and the build enforces a `default-src 'self'`
-   script policy with no `unsafe-eval`. A move to HttpOnly cookies is on the roadmap
-   if Kailash grows a more public deployment story.
+   the token. The UI renders slot data, server error messages, and URL query values as
+   text; its only former raw HTML use (the bundled brand SVG) now loads as a same-origin
+   image. Regression tests cover hostile slot names, error messages, and URLs, and the
+   frontend dependency audit fails on known vulnerabilities. The Maven test phase and
+   the daily UT web task run both the full and production dependency audits before
+   lint and unit tests, so an audit failure fails the build. These measures reduce XSS
+   exposure but do not cure it: any script execution in the management origin can still
+   read the token. A move to HttpOnly cookies is on the roadmap if Kailash grows a more
+   public deployment story.
 3. **HTTP only — no built-in TLS.** Traffic between runners and Kailash (including
    Basic credentials) is plaintext unless you terminate TLS in front of the service.
    Put a reverse proxy in front of it when that matters for your network.
 4. **Basic authentication is enabled by default** for compatibility with common test
    tooling. Deployments that only need Bearer tokens can set
    `KAILASH_AUTH_BASIC_ENABLED=false`; the login/Bearer channel is always available.
-5. **Weak bootstrap secrets are the operator's responsibility.** There is no default
-   root password (`KAILASH_ROOT_PASSWORD` is mandatory and the server refuses to start
-   without it), but nothing stops an operator from choosing a weak one. The bundled
-   e2e compose stack keeps the git-tracked `e2e/stack/.env` to image tags, ports, and
-   non-secret identifiers; all real credentials live in the gitignored
-   `e2e/stack/.env.local` (expected keys are listed in `e2e/stack/.env.example`) — generate
-   your own strong values there before any shared deployment. Note that the git
-   history predates this split and contains earlier, now-rotated credential values;
-   history rewriting is being evaluated ahead of the public release.
+5. **The bundled e2e stack uses shared weak credentials.** The git-tracked
+   `e2e/stack/.env.local` contains team-shared passwords only for the isolated local
+   test stack. They are not production credentials and must never be reused for a
+   shared or real deployment. Real deployments manage their own credentials
+   independently and do not use the `e2e/stack/` directory for secret management.
+   Note that the git history predates this split and contains earlier credential
+   values; history rewriting is being evaluated ahead of the public release.
 
 ## Deployment guidance
 
 - Run Kailash on a trusted network. Do not expose it unfiltered to the public internet.
 - Give it its own credentials on the infrastructure instances you register; slot
   credentials are derived with the minimum grants the driver supports.
+- Generate the meta encryption key with `openssl rand -base64 32`, store it in a
+  deployment secret manager, and inject the same value into the app and Flyway.
+  The git-tracked e2e key is public and test-only; never reuse it for a shared or
+  real deployment.
+- Before upgrading an existing meta database, stop writers and back up both the
+  meta database and agent snapshot payloads. Start the new image with the key
+  already present so Flyway can run V027 before the app accepts traffic. V027
+  encrypts legacy plaintext in 500-row batches and fails on a missing key,
+  authentication failure or residual plaintext. Verify health and a full
+  acquire/use/release cycle before reopening writers.
+- Do not rotate the meta key by changing only the environment variable. Existing
+  `v1` rows require the old key to decrypt and the new key to re-encrypt; perform
+  rotation in a maintenance window with a verified backup/restore path.
+- Keep `kailash.cdp-relay.max-connections-per-slot` at a value that matches the
+  expected fan-out per chrome slot (default **4**, minimum **1**). The relay
+  rejects a full slot's WebSocket handshake with 429 and releases capacity on
+  close or upstream setup failure. Invalid upgrade requests are rejected before
+  reservation (405 for non-`GET`, 400 for an `Upgrade` value other than a single
+  `websocket` value, a `Connection` value other than exactly `Upgrade` or
+  `upgrade`, or an invalid `Sec-WebSocket-Key`, 426 for missing/unsupported
+  `Sec-WebSocket-Version`).
 - Aggregate and retain the audit log (`/api/audit/events`) if you need an
   accountability trail across teams.
+- Configure Prometheus scrapes of `/actuator/prometheus` with a ROOT Bearer
+  token. Do not use a regular USER or AGENT token for collection; those roles
+  are intentionally rejected with 403.
 
 ## Security update policy
 

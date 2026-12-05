@@ -196,7 +196,7 @@ export default {
     indexConfigPlaceholder: "JSON index config, e.g. shards/replicas",
     indexConfigInvalidJson: "indexConfig is not valid JSON",
     templates: "templates (JSON, optional)",
-    templatesPlaceholder: "Declarative template array (each item has name and body); body index_patterns must start with the group prefix kg-<group-hex>-. Final template name = kg-<group-hex>-<name>",
+    templatesPlaceholder: "Declarative template array (each item has name and body); body index_patterns must start with the group prefix kg-[group-hex]-. Final template name = kg-[group-hex]-[name]",
     templatesInvalidJson: "templates is not valid JSON",
     bucket: "bucket",
     bucketPlaceholder: "e.g. kg-d8f3c1",

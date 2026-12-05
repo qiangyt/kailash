@@ -194,7 +194,7 @@ public class RemoteUserDirectory {
     if (hasAnyRole(user.roles(), Set.copyOf(config.getAgentRoles()))) {
       return UserRole.AGENT;
     }
-    return UserRole.USER;
+    return config.getAgentUsers().contains(user.id()) ? UserRole.AGENT : UserRole.USER;
   }
 
   public static boolean hasRootRole(List<String> roles, Set<String> rootRoles) {

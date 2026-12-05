@@ -111,7 +111,8 @@ class SlotServiceReservedNameTest {
     entity.setCategory(CATEGORY);
     entity.setName(name);
     entity.setEndpoint("jdbc:postgresql://pg-a:15432/kailash");
-    entity.setAdminCredentials(new SlotCredentials(adminUsername, adminPassword, null));
+    entity.setAdminCredentials(
+        adminUsername == null ? null : new SlotCredentials(adminUsername, adminPassword, null));
     entity.setRegisteredAt(Instant.now());
     entity.setCapacity(10);
     instanceStore.save(entity);
@@ -126,7 +127,7 @@ class SlotServiceReservedNameTest {
 
   @Test
   void acquire_requestedUsernameEqualsInstanceAdmin_rejected400() {
-    registerInstance("pg-a", "postgres", "kailash");
+    registerInstance("pg-a", null, null);
 
     assertThatThrownBy(
             () ->
@@ -136,12 +137,38 @@ class SlotServiceReservedNameTest {
                     null,
                     PlacementIdentity.PLATFORM))
         .isInstanceOf(BadRequestException.class)
-        .hasMessageContaining("reserved")
-        .hasMessageContaining("admin");
+        .hasMessage("requestedCredentials.username is reserved (infrastructure account namespace)");
 
     org.mockito.Mockito.verify( driver, org.mockito.Mockito.never()).acquire(org.mockito.ArgumentMatchers.any());
 
     org.assertj.core.api.Assertions.assertThat(slotStore.count()).isZero();
+  }
+
+  @Test
+  void acquire_reservedPrefixAndCaseInsensitiveName_rejected400_andLookalikeAllowed() {
+    registerInstance("pg-a", null, null);
+
+    for (String reserved : List.of("ROOT", "Tangka", "ku_0000abcd", "kg-deadbeef")) {
+      assertThatThrownBy(
+              () ->
+                  service.assembleAndPersistAllocating(
+                      new AcquireRequest(spec(new SlotCredentials(reserved, "Str0ngPass!9", null))),
+                      OWNER_ID,
+                      null,
+                      PlacementIdentity.PLATFORM))
+          .isInstanceOf(BadRequestException.class)
+          .hasMessage(
+              "requestedCredentials.username is reserved (infrastructure account namespace)");
+    }
+
+    assertThatCode(
+            () ->
+                service.assembleAndPersistAllocating(
+                    new AcquireRequest(spec(new SlotCredentials("kuang", "Str0ngPass!9", null))),
+                    OWNER_ID,
+                    null,
+                    PlacementIdentity.PLATFORM))
+        .doesNotThrowAnyException();
   }
 
   @Test
@@ -163,11 +190,25 @@ class SlotServiceReservedNameTest {
   }
 
   @Test
-  void acquire_instancelessSkipsCheck1() {
+  void acquire_reservedName_instanceless_stillRejected400BeforePlacement() {
     assertThatThrownBy(
             () ->
                 service.assembleAndPersistAllocating(
                     new AcquireRequest(spec(new SlotCredentials("postgres", "pw123456", null))),
+                    OWNER_ID,
+                    null,
+                    PlacementIdentity.PLATFORM))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessage("requestedCredentials.username is reserved (infrastructure account namespace)");
+    org.assertj.core.api.Assertions.assertThat(slotStore.count()).isZero();
+  }
+
+  @Test
+  void acquire_nonReservedName_instanceless_placementUnavailable503() {
+    assertThatThrownBy(
+            () ->
+                service.assembleAndPersistAllocating(
+                    new AcquireRequest(spec(new SlotCredentials("someuser", "pw123456", null))),
                     OWNER_ID,
                     null,
                     PlacementIdentity.PLATFORM))

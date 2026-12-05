@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -39,6 +40,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class JwksVerifierTest {
 
   private static final String ISSUER = "https://iam.example.test";
+
+  private static final String AUDIENCE = "tangka-user";
 
   private static final String KID = "ut-signing-key-1";
 
@@ -75,6 +78,7 @@ class JwksVerifierTest {
   private static JwksVerifier verifier() {
     AuthProperties props = new AuthProperties();
     props.getExternal().setIssuer(ISSUER);
+    props.getExternal().setAudience(AUDIENCE);
     props.getExternal().setJwksUrl(jwksUrl());
     return new JwksVerifier(props);
   }
@@ -195,12 +199,75 @@ class JwksVerifierTest {
         "error must contain the config key name: " + e.getMessage());
   }
 
+  @Test
+  @DisplayName("token without aud -> 401")
+  void missingAudience_rejected() {
+    assertThrows(
+        UnauthorizedException.class,
+        () ->
+            verifier()
+                .verify(
+                    signTokenWithAudiences(SUB(), ISSUER, Instant.now().plusSeconds(600), null)));
+  }
+
+  @Test
+  @DisplayName("token with a different aud -> 401")
+  void wrongAudience_rejected() {
+    assertThrows(
+        UnauthorizedException.class,
+        () ->
+            verifier()
+                .verify(
+                    signTokenWithAudiences(
+                        SUB(),
+                        ISSUER,
+                        Instant.now().plusSeconds(600),
+                        List.of("another-service"))));
+  }
+
+  @Test
+  @DisplayName("token aud list containing the configured audience -> accepted")
+  void audienceListContainingExpectedValue_accepted() {
+    JWTClaimsSet claims =
+        verifier()
+            .verify(
+                signTokenWithAudiences(
+                    SUB(),
+                    ISSUER,
+                    Instant.now().plusSeconds(600),
+                    List.of("another-service", AUDIENCE)));
+    assertEquals(SUB(), claims.getSubject());
+    assertEquals(List.of("another-service", AUDIENCE), claims.getAudience());
+  }
+
   private static String SUB() {
     return "ut-sub-123456789012345678";
   }
 
   private static String signToken(String sub, String issuer, Instant expiresAt) {
     return signTokenWith(SIGNING_KEY, KID, sub, issuer, expiresAt);
+  }
+
+  private static String signTokenWithAudiences(
+      String sub, String issuer, Instant expiresAt, List<String> audiences) {
+    try {
+      JWTClaimsSet.Builder claims =
+          new JWTClaimsSet.Builder()
+              .subject(sub)
+              .issuer(issuer)
+              .expirationTime(Date.from(expiresAt))
+              .issueTime(Date.from(Instant.now()));
+      if (audiences != null) {
+        claims.audience(audiences);
+      }
+      SignedJWT jwt =
+          new SignedJWT(
+              new JWSHeader.Builder(JWSAlgorithm.EdDSA).keyID(KID).build(), claims.build());
+      jwt.sign(new Ed25519Signer(SIGNING_KEY));
+      return jwt.serialize();
+    } catch (JOSEException e) {
+      throw new IllegalStateException("failed to issue test token", e);
+    }
   }
 
   private static String signTokenWith(
@@ -212,6 +279,7 @@ class JwksVerifierTest {
               new JWTClaimsSet.Builder()
                   .subject(sub)
                   .issuer(issuer)
+                  .audience(AUDIENCE)
                   .expirationTime(Date.from(expiresAt))
                   .issueTime(Date.from(Instant.now()))
                   .build());
@@ -227,7 +295,7 @@ class JwksVerifierTest {
       SignedJWT jwt =
           new SignedJWT(
               new JWSHeader.Builder(JWSAlgorithm.EdDSA).keyID(KID).build(),
-              new JWTClaimsSet.Builder().subject(sub).issuer(issuer).build());
+              new JWTClaimsSet.Builder().subject(sub).issuer(issuer).audience(AUDIENCE).build());
       jwt.sign(new Ed25519Signer(SIGNING_KEY));
       return jwt.serialize();
     } catch (JOSEException e) {

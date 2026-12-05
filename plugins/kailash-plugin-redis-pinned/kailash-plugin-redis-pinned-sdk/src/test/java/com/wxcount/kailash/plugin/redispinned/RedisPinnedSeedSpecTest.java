@@ -28,6 +28,7 @@ class RedisPinnedSeedSpecTest {
     RedisPinnedSeedSpec.SeedEntry entry =
         new RedisPinnedSeedSpec.SeedEntry("k", "v".getBytes(), null);
     assertFalse(new RedisPinnedSeedSpec(List.of(entry)).isEmpty());
+    assertEquals(1, new RedisPinnedSeedSpec(List.of(entry)).seedEntryCount());
   }
 
   @Test

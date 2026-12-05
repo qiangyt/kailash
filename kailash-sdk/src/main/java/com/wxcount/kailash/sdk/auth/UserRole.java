@@ -22,13 +22,11 @@ package com.wxcount.kailash.sdk.auth;
  * check of the hatchet admin REST endpoint); that consumer was removed together with the hatchet
  * admin endpoint (2026-11-25).
  *
- * <p><b>AGENT generation in external mode (from phase-three Task 5 of the control-plane/data-plane
- * separation)</b>: in external mode JWT roles map to the three levels — tokens matching {@code
- * kailash.auth.external.agent-roles} (default {@code KAILASH_AGENT}) map to AGENT (precedence
- * root-roles &gt; agent-roles &gt; USER), with the same predicate on the directory side. The
- * earlier note that "AGENT is not generated from external (local service accounts created by root
- * on the deployment side)" is voided by the BYOC data-plane form: agents in the customer VPC call
- * dataplane endpoints with iam-issued service tokens, and credentials never leave the customer VPC.
+ * <p><b>AGENT generation in external mode</b>: tokens map to AGENT when their roles contain a
+ * dedicated code from {@code kailash.auth.external.agent-roles} (default {@code KAILASH_AGENT}), or
+ * their exact {@code sub} is listed in {@code kailash.auth.external.agent-users}. Precedence is
+ * root-roles &gt; either AGENT channel &gt; USER, with the same predicate on the directory side.
+ * Shared user permissions must not be configured as agent roles.
  *
  * @author kailash-sdk
  * @since 1.0
@@ -42,9 +40,10 @@ public enum UserRole {
   /** Regular user (day-to-day operations on its own slots only). */
   USER,
   /**
-   * Data-plane service account (added in phase two of the control-plane/data-plane separation; from
-   * phase three Task 5, external mode generates it via {@code kailash.auth.external.agent-roles}
-   * mapping): restricted to dataplane internal endpoints ({@code /api/internal/dataplane/*}) and
+   * Data-plane service account (added in phase two of the control-plane/data-plane separation):
+   * from phase three, external mode generates it via dedicated {@code
+   * kailash.auth.external.agent-roles} or exact-subject {@code kailash.auth.external.agent-users}
+   * matching: restricted to dataplane internal endpoints ({@code /api/internal/dataplane/*}) and
    * read-only queries; in local mode it is created by deployment-side root, and in external mode it
    * is generated from iam-issued service tokens via mapping (see the class javadoc).
    */

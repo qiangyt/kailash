@@ -374,12 +374,212 @@ class ChromeCdpRewriterTest {
   }
 
   @Test
-  @DisplayName("layer2 unlisted commands: not rejected by layer1 → passes (everything else)")
-  void unknownMethod_passesThrough() {
+  @DisplayName(
+      "layer2 prefix whitelist: Page.navigate ∈ Page. prefix → passes (2026-12-02 audit H2"
+          + " default-deny rewrite)")
+  void prefixWhitelistCommand_passesThrough() {
     CommandDecision decision =
         command("{\"id\":35,\"method\":\"Page.navigate\",\"params\":{\"url\":\"http://x\"}}");
 
     assertThat(decision.action()).isEqualTo(CommandDecision.Action.PASS_THROUGH);
+  }
+
+  @Test
+  @DisplayName(
+      "layer2 whitelist default-deny: Browser.crash ∉ prefix/named sets → REJECT (pinned message)")
+  void whitelist_deniedCommand_rejected() {
+    CommandDecision decision = command("{\"id\":40,\"method\":\"Browser.crash\"}");
+
+    assertThat(decision.action()).isEqualTo(CommandDecision.Action.REJECT);
+    assertThat(decision.errorMessage())
+        .isEqualTo("CDP method Browser.crash is not allowed on a slot bridge");
+  }
+
+  @Test
+  @DisplayName(
+      "layer2 whitelist default-deny: Target.exposeDevToolsProtocol (privilege-escalation"
+          + " surface) → REJECT")
+  void whitelist_deniedTargetCommand_rejected() {
+    CommandDecision decision =
+        command(
+            "{\"id\":41,\"method\":\"Target.exposeDevToolsProtocol\","
+                + "\"params\":{\"targetId\":\"T1\"}}");
+
+    assertThat(decision.action()).isEqualTo(CommandDecision.Action.REJECT);
+    assertThat(decision.errorMessage())
+        .isEqualTo("CDP method Target.exposeDevToolsProtocol is not allowed on a slot bridge");
+  }
+
+  @Test
+  @DisplayName(
+      "layer2 prefix must include the dot: RuntimeX.foo does not match Runtime. → REJECT"
+          + " (prefix-spoofing guard)")
+  void whitelist_prefixIsDotExact_rejectsSpoofedPrefix() {
+    CommandDecision decision = command("{\"id\":42,\"method\":\"RuntimeX.foo\"}");
+
+    assertThat(decision.action()).isEqualTo(CommandDecision.Action.REJECT);
+  }
+
+  @Test
+  @DisplayName(
+      "layer2 whitelist: Runtime.evaluate (prefix) and the named Browser commands" + " → PASS")
+  void whitelist_allowedCommands_pass() {
+    assertThat(
+            command("{\"id\":43,\"method\":\"Runtime.evaluate\",\"params\":{\"expression\":\"1\"}}")
+                .action())
+        .isEqualTo(CommandDecision.Action.PASS_THROUGH);
+    for (String method :
+        new String[] {
+          "Browser.getVersion",
+          "Browser.getWindowForTarget",
+          "Browser.getWindowBounds",
+          "Browser.setWindowBounds",
+          "Browser.setContentsSizes"
+        }) {
+      CommandDecision decision = command("{\"id\":44,\"method\":\"" + method + "\"}");
+      assertThat(decision.action()).as(method).isEqualTo(CommandDecision.Action.PASS_THROUGH);
+    }
+
+    org.assertj.core.api.Assertions.assertThat(ChromeCdpRewriter.ALLOWED_BROWSER_COMMANDS)
+        .containsExactlyInAnyOrder(
+            "Browser.getVersion",
+            "Browser.getWindowForTarget",
+            "Browser.getWindowBounds",
+            "Browser.setWindowBounds",
+            "Browser.setContentsSizes",
+            "Browser.setDownloadBehavior");
+  }
+
+  @Test
+  @DisplayName(
+      "layer2 whitelist: Browser.setDownloadBehavior without context → layer1 injects own"
+          + " contextId (PASS_WITH_REWRITE, INJECT semantics) — never hits the whitelist deny")
+  void whitelist_browserSetDownloadBehavior_contextless_injected() {
+    CommandDecision decision =
+        command(
+            "{\"id\":53,\"method\":\"Browser.setDownloadBehavior\","
+                + "\"params\":{\"behavior\":\"allow\"}}");
+
+    assertThat(decision.action()).isEqualTo(CommandDecision.Action.PASS_WITH_REWRITE);
+    assertThat(decision.rewrittenParams())
+        .isEqualTo(
+            MAPPER.readTree("{\"behavior\":\"allow\",\"browserContextId\":\"" + OWN + "\"}"));
+  }
+
+  @Test
+  @DisplayName(
+      "layer2 whitelist: Browser.setDownloadBehavior with explicit own contextId → PASS"
+          + " (stock playwright sends it on every new_context() with its own contextId —"
+          + " e2e gate evidence: chrome suite test_07 red, probe 2026-12-02)")
+  void whitelist_browserSetDownloadBehavior_explicitOwnContext_passes() {
+    CommandDecision decision =
+        command(
+            "{\"id\":52,\"method\":\"Browser.setDownloadBehavior\","
+                + "\"params\":{\"behavior\":\"allow\",\"browserContextId\":\""
+                + OWN
+                + "\"}}");
+
+    assertThat(decision.action()).isEqualTo(CommandDecision.Action.PASS_THROUGH);
+  }
+
+  @Test
+  @DisplayName(
+      "layer2 whitelist: Target.setDiscoverTargets + WebMCP.enable → PASS (agent-browser"
+          + " connect handshake sends both — probe evidence 2026-12-02, e2e browser suite client)")
+  void whitelist_agentBrowserConnectCommands_pass() {
+    for (String method : new String[] {"Target.setDiscoverTargets", "WebMCP.enable"}) {
+      CommandDecision decision = command("{\"id\":45,\"method\":\"" + method + "\"}");
+      assertThat(decision.action()).as(method).isEqualTo(CommandDecision.Action.PASS_THROUGH);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "layer2 createTarget url gate (layer1, missing context): url=file:///etc/passwd → REJECT"
+          + " before injection (pinned scheme message)")
+  void createTarget_fileUrl_rejectedBeforeInjection() {
+    CommandDecision decision =
+        command(
+            "{\"id\":46,\"method\":\"Target.createTarget\",\"params\":{\"url\":\"file:///etc/passwd\"}}");
+
+    assertThat(decision.action()).isEqualTo(CommandDecision.Action.REJECT);
+    assertThat(decision.rewrittenParams()).isNull();
+    assertThat(decision.errorMessage())
+        .isEqualTo("Target.createTarget url scheme is not allowed: file");
+  }
+
+  @Test
+  @DisplayName(
+      "layer2 createTarget url gate: url=https://x → PASS_WITH_REWRITE with injected"
+          + " contextId (INJECT semantics preserved)")
+  void createTarget_httpsUrl_injectsAndPasses() {
+    CommandDecision decision =
+        command(
+            "{\"id\":47,\"method\":\"Target.createTarget\",\"params\":{\"url\":\"https://x\"}}");
+
+    assertThat(decision.action()).isEqualTo(CommandDecision.Action.PASS_WITH_REWRITE);
+    assertThat(decision.rewrittenParams())
+        .isEqualTo(MAPPER.readTree("{\"url\":\"https://x\",\"browserContextId\":\"" + OWN + "\"}"));
+  }
+
+  @Test
+  @DisplayName(
+      "layer2 createTarget url gate: url=javascript:... → REJECT (script-url navigation"
+          + " surface)")
+  void createTarget_javascriptUrl_rejected() {
+    CommandDecision decision =
+        command(
+            "{\"id\":48,\"method\":\"Target.createTarget\",\"params\":{\"url\":\"javascript:alert(1)\"}}");
+
+    assertThat(decision.action()).isEqualTo(CommandDecision.Action.REJECT);
+    assertThat(decision.errorMessage())
+        .isEqualTo("Target.createTarget url scheme is not allowed: javascript");
+  }
+
+  @Test
+  @DisplayName(
+      "layer2 createTarget url gate: missing url → PASS_WITH_REWRITE (about:blank shell"
+          + " shape; chrome semantics handle the argument)")
+  void createTarget_missingUrl_injectsAndPasses() {
+    CommandDecision decision = command("{\"id\":49,\"method\":\"Target.createTarget\"}");
+
+    assertThat(decision.action()).isEqualTo(CommandDecision.Action.PASS_WITH_REWRITE);
+    assertThat(decision.rewrittenParams())
+        .isEqualTo(MAPPER.readTree("{\"browserContextId\":\"" + OWN + "\"}"));
+  }
+
+  @Test
+  @DisplayName(
+      "layer2 createTarget url gate (layer2, explicit own context): file url with own"
+          + " browserContextId → still REJECT (own value cannot bypass the scheme gate)")
+  void createTarget_explicitOwnContext_fileUrl_rejected() {
+    CommandDecision decision =
+        command(
+            "{\"id\":50,\"method\":\"Target.createTarget\",\"params\":{\"url\":\"file:///etc/passwd\","
+                + "\"browserContextId\":\""
+                + OWN
+                + "\"}}");
+
+    assertThat(decision.action()).isEqualTo(CommandDecision.Action.REJECT);
+    assertThat(decision.errorMessage())
+        .isEqualTo("Target.createTarget url scheme is not allowed: file");
+  }
+
+  @Test
+  @DisplayName(
+      "layer1 INJECT set untouched: Browser.grantPermissions without context → injects own"
+          + " contextId and passes (layer1 terminal — never hits the layer2 whitelist)")
+  void layer1_injectMethods_stillInjected() {
+    CommandDecision decision =
+        command(
+            "{\"id\":51,\"method\":\"Browser.grantPermissions\","
+                + "\"params\":{\"permissions\":[\"geolocation\"]}}");
+
+    assertThat(decision.action()).isEqualTo(CommandDecision.Action.PASS_WITH_REWRITE);
+    assertThat(decision.rewrittenParams())
+        .isEqualTo(
+            MAPPER.readTree(
+                "{\"permissions\":[\"geolocation\"],\"browserContextId\":\"" + OWN + "\"}"));
   }
 
   @Test

@@ -6,6 +6,7 @@ package com.wxcount.kailash.engine.auth;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
@@ -43,6 +44,8 @@ public class AuthProperties {
 
     private String issuer;
 
+    private String audience;
+
     private String jwksUrl;
 
     private String iamBaseUrl;
@@ -54,6 +57,8 @@ public class AuthProperties {
     private List<String> rootRoles = List.of("KAILASH_ROOT");
 
     private List<String> agentRoles = List.of("KAILASH_AGENT");
+
+    private List<String> agentUsers = List.of();
 
     private String webAuthority;
 
@@ -73,6 +78,14 @@ public class AuthProperties {
 
     public void setIssuer(String issuer) {
       this.issuer = issuer;
+    }
+
+    public String getAudience() {
+      return audience;
+    }
+
+    public void setAudience(String audience) {
+      this.audience = audience;
     }
 
     public String getJwksUrl() {
@@ -123,6 +136,14 @@ public class AuthProperties {
       this.agentRoles = agentRoles;
     }
 
+    public List<String> getAgentUsers() {
+      return agentUsers;
+    }
+
+    public void setAgentUsers(List<String> agentUsers) {
+      this.agentUsers = agentUsers;
+    }
+
     public String getWebAuthority() {
       return webAuthority;
     }
@@ -133,6 +154,9 @@ public class AuthProperties {
   }
 
   private boolean basicEnabled = true;
+
+  @Positive(message = "kailash.auth.ip-failure-limit must be positive")
+  private int ipFailureLimit = 30;
 
   public Duration getTokenTtl() {
     return tokenTtl;
@@ -180,5 +204,13 @@ public class AuthProperties {
 
   public void setBasicEnabled(boolean basicEnabled) {
     this.basicEnabled = basicEnabled;
+  }
+
+  public int getIpFailureLimit() {
+    return ipFailureLimit;
+  }
+
+  public void setIpFailureLimit(int ipFailureLimit) {
+    this.ipFailureLimit = ipFailureLimit;
   }
 }

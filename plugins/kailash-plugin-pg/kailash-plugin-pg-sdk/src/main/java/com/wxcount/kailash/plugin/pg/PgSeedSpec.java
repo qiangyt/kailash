@@ -60,6 +60,11 @@ public class PgSeedSpec extends SeedSpec {
   }
 
   @Override
+  public int seedEntryCount() {
+    return seedSql.size();
+  }
+
+  @Override
   public boolean isEmpty() {
     return seedSql.isEmpty();
   }

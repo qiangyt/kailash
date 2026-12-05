@@ -9,6 +9,7 @@ import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.ijsonrpc.JsonRpcClient;
 import com.wxcount.kailash.agentcore.contract.AgentMessages;
 import com.wxcount.kailash.agentcore.kernel.AgentDriverRegistry;
+import com.wxcount.kailash.agentcore.kernel.AgentInstanceDeclarationValidator;
 import com.wxcount.kailash.agentcore.kernel.AgentInstanceProperties;
 import com.wxcount.kailash.agentcore.kernel.AgentOperationExecutor;
 import com.wxcount.kailash.agentcore.kernel.AgentStripeExecutor;
@@ -81,6 +82,8 @@ public class AgentConnectionRunner implements ApplicationRunner, DisposableBean 
 
   @Override
   public void run(ApplicationArguments args) {
+
+    AgentInstanceDeclarationValidator.validateDeclarations(properties, registry, catalog);
     client.onAck(executor::handleAck);
     client.onConnected(this::onConnected);
 

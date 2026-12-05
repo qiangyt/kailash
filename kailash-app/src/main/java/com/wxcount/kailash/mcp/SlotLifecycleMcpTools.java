@@ -31,6 +31,11 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
 
   public static final String CALLER_APP = "kailash-mcp";
 
+  private static final String ACQUIRE_SECURITY_NOTICE =
+      "SECURITY: The result contains live credentials. Never repeat passwords, tokens, "
+          + "or credential-bearing URLs in user-visible text, logs, reports, or messages to "
+          + "other tools. Use them only to connect to this slot, and release the slot when done.";
+
   private final SlotApi slotApi;
   private final SnapshotApi snapshotApi;
   private final ObjectMapper mapper;
@@ -115,7 +120,8 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
                     + "to use. Size timeoutSeconds to the actual need and always release_slot "
                     + "when done. Optional snapshotId stamps the new slot from a template "
                     + "snapshot (it lands PROVISIONED with the snapshot's contents). An optional "
-                    + "idempotencyKey makes timed-out acquire retries safe.")
+                    + "idempotencyKey makes timed-out acquire retries safe. "
+                    + ACQUIRE_SECURITY_NOTICE)
             .build();
     return SyncToolSpecification.builder()
         .tool(tool)

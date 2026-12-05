@@ -102,6 +102,11 @@ class ChromeSlotDriverTest {
   }
 
   private static ShellRequest shell(Slot slot, ChromeSlotSpec spec) {
+    return shell(slot, spec, chromeInstance(), null);
+  }
+
+  private static ShellRequest shell(
+      Slot slot, ChromeSlotSpec spec, InstanceHandle instance, String tenantId) {
     return new ShellRequest(
         slot.slotId(),
         slot.resourceName(),
@@ -113,7 +118,13 @@ class ChromeSlotDriverTest {
             spec.version(),
             null,
             spec.proxyPort()),
-        chromeInstance());
+        instance,
+        null,
+        tenantId);
+  }
+
+  private static InstanceHandle chromeInstanceWithAllowlist(String allowlistJson) {
+    return chromeInstance(Map.of(ChromeSlotDriver.PROXY_PORT_ALLOWLIST_ATTRIBUTE, allowlistJson));
   }
 
   private static ShellRequest shell(Slot slot) {
@@ -319,8 +330,8 @@ class ChromeSlotDriverTest {
 
   @Test
   @DisplayName(
-      "acquire: proxyPort set → passed through to Admin (socks5 + <-loopback> assembly"
-          + " pinned in the Admin UT)")
+      "acquire: proxyPort set + wildcard allowlist → passed through to Admin (socks5 +"
+          + " <-loopback> assembly pinned in the Admin UT)")
   void acquire_withProxyPort_passesProxyPortToAdmin() {
     ChromeCdpAdmin admin = mock(ChromeCdpAdmin.class);
     when(admin.createShell(INSTANCE_ENDPOINT, 11081)).thenReturn("CTX1");
@@ -330,14 +341,19 @@ class ChromeSlotDriverTest {
     spec.setCallerApp("kailash-it");
     spec.setCallerRun("ut");
     spec.setProxyPort(11081);
+    ShellRequest request =
+        shell(
+            slotForAcquire("slot-p1"), spec, chromeInstanceWithAllowlist("{\"*\": [11081]}"), null);
 
-    driver.acquire(shell(slotForAcquire("slot-p1"), spec));
+    driver.acquire(request);
 
     verify(admin).createShell(INSTANCE_ENDPOINT, 11081);
   }
 
   @Test
-  @DisplayName("acquire: proxyPort absent → null passed (empty means direct connection, unchanged)")
+  @DisplayName(
+      "acquire: proxyPort absent → null passed, allowlist gate not consulted (direct connection"
+          + " needs no allowlist; empty means direct, unchanged)")
   void acquire_withoutProxyPort_nullProxyPort() {
     ChromeCdpAdmin admin = mock(ChromeCdpAdmin.class);
     when(admin.createShell(INSTANCE_ENDPOINT, null)).thenReturn("CTX1");
@@ -350,6 +366,186 @@ class ChromeSlotDriverTest {
     driver.acquire(shell(slotForAcquire("slot-p2"), spec));
 
     verify(admin).createShell(eq(INSTANCE_ENDPOINT), isNull());
+  }
+
+  @Test
+  @DisplayName(
+      "acquire proxyPort gate: no proxy-port-allowlist attribute → 400 SPEC_FIELD_INVALID"
+          + " (fail-closed, before any admin call)")
+  void acquire_proxyPort_noAllowlistAttribute_400() {
+    ChromeCdpAdmin admin = mock(ChromeCdpAdmin.class);
+    ChromeSlotDriver driver =
+        newDriver(new RecordingCatalog(), propertiesWith("http://kailash-test:18080"), admin);
+    ChromeSlotSpec spec = new ChromeSlotSpec();
+    spec.setProxyPort(16410);
+
+    assertThatThrownBy(
+            () ->
+                driver.acquire(
+                    shell(slotForAcquire("slot-m1"), spec, chromeInstance(), "tenant-default")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("proxyPort=16410")
+        .hasMessageContaining("tenant-default")
+        .satisfies(
+            e ->
+                assertThat(((BadRequestException) e).getErrorCode())
+                    .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID));
+    verifyNoInteractions(admin);
+  }
+
+  @Test
+  @DisplayName(
+      "acquire proxyPort gate: tenant listed and port listed → createShell receives the port")
+  void acquire_proxyPort_tenantAndPortListed_passes() {
+    ChromeCdpAdmin admin = mock(ChromeCdpAdmin.class);
+    when(admin.createShell(INSTANCE_ENDPOINT, 16410)).thenReturn("CTX1");
+    ChromeSlotDriver driver =
+        newDriver(new RecordingCatalog(), propertiesWith("http://kailash-test:18080"), admin);
+    ChromeSlotSpec spec = new ChromeSlotSpec();
+    spec.setProxyPort(16410);
+
+    driver.acquire(
+        shell(
+            slotForAcquire("slot-m2"),
+            spec,
+            chromeInstanceWithAllowlist("{\"tenant-default\": [16410]}"),
+            "tenant-default"));
+
+    verify(admin).createShell(INSTANCE_ENDPOINT, 16410);
+  }
+
+  @Test
+  @DisplayName("acquire proxyPort gate: tenant listed but port not in its array → 400")
+  void acquire_proxyPort_portNotListed_400() {
+    ChromeCdpAdmin admin = mock(ChromeCdpAdmin.class);
+    ChromeSlotDriver driver =
+        newDriver(new RecordingCatalog(), propertiesWith("http://kailash-test:18080"), admin);
+    ChromeSlotSpec spec = new ChromeSlotSpec();
+    spec.setProxyPort(16411);
+
+    assertThatThrownBy(
+            () ->
+                driver.acquire(
+                    shell(
+                        slotForAcquire("slot-m3"),
+                        spec,
+                        chromeInstanceWithAllowlist("{\"tenant-default\": [16410]}"),
+                        "tenant-default")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("proxyPort=16411")
+        .hasMessageContaining("tenant-default")
+        .satisfies(
+            e ->
+                assertThat(((BadRequestException) e).getErrorCode())
+                    .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID));
+    verifyNoInteractions(admin);
+  }
+
+  @Test
+  @DisplayName("acquire proxyPort gate: other tenant borrowing another tenant's entry → 400")
+  void acquire_proxyPort_tenantNotListed_400() {
+    ChromeCdpAdmin admin = mock(ChromeCdpAdmin.class);
+    ChromeSlotDriver driver =
+        newDriver(new RecordingCatalog(), propertiesWith("http://kailash-test:18080"), admin);
+    ChromeSlotSpec spec = new ChromeSlotSpec();
+    spec.setProxyPort(16410);
+
+    assertThatThrownBy(
+            () ->
+                driver.acquire(
+                    shell(
+                        slotForAcquire("slot-m4"),
+                        spec,
+                        chromeInstanceWithAllowlist("{\"tenant-default\": [16410]}"),
+                        "tenant-evil")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("proxyPort=16410")
+        .hasMessageContaining("tenant-evil")
+        .satisfies(
+            e ->
+                assertThat(((BadRequestException) e).getErrorCode())
+                    .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID));
+    verifyNoInteractions(admin);
+  }
+
+  @Test
+  @DisplayName(
+      "acquire proxyPort gate: null tenantId (platform) consults the wildcard key only;"
+          + " tenant-only allowlist → 400")
+  void acquire_proxyPort_nullTenantNoWildcard_400() {
+    ChromeCdpAdmin admin = mock(ChromeCdpAdmin.class);
+    ChromeSlotDriver driver =
+        newDriver(new RecordingCatalog(), propertiesWith("http://kailash-test:18080"), admin);
+    ChromeSlotSpec spec = new ChromeSlotSpec();
+    spec.setProxyPort(16410);
+
+    assertThatThrownBy(
+            () ->
+                driver.acquire(
+                    shell(
+                        slotForAcquire("slot-m5"),
+                        spec,
+                        chromeInstanceWithAllowlist("{\"tenant-default\": [16410]}"),
+                        null)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("proxyPort=16410")
+        .hasMessageContaining("tenantId=null")
+        .satisfies(
+            e ->
+                assertThat(((BadRequestException) e).getErrorCode())
+                    .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID));
+    verifyNoInteractions(admin);
+  }
+
+  @Test
+  @DisplayName(
+      "acquire proxyPort gate: null tenantId + wildcard key listed → passes (platform explicit"
+          + " opt-in)")
+  void acquire_proxyPort_nullTenantWildcardListed_passes() {
+    ChromeCdpAdmin admin = mock(ChromeCdpAdmin.class);
+    when(admin.createShell(INSTANCE_ENDPOINT, 16410)).thenReturn("CTX1");
+    ChromeSlotDriver driver =
+        newDriver(new RecordingCatalog(), propertiesWith("http://kailash-test:18080"), admin);
+    ChromeSlotSpec spec = new ChromeSlotSpec();
+    spec.setProxyPort(16410);
+
+    driver.acquire(
+        shell(
+            slotForAcquire("slot-m6"),
+            spec,
+            chromeInstanceWithAllowlist("{\"*\": [16410]}"),
+            null));
+
+    verify(admin).createShell(INSTANCE_ENDPOINT, 16410);
+  }
+
+  @Test
+  @DisplayName(
+      "acquire proxyPort gate: malformed allowlist JSON → 400 INVALID_ARGUMENT (registration"
+          + " data corruption)")
+  void acquire_proxyPort_malformedAllowlist_400() {
+    ChromeCdpAdmin admin = mock(ChromeCdpAdmin.class);
+    ChromeSlotDriver driver =
+        newDriver(new RecordingCatalog(), propertiesWith("http://kailash-test:18080"), admin);
+    ChromeSlotSpec spec = new ChromeSlotSpec();
+    spec.setProxyPort(16410);
+
+    assertThatThrownBy(
+            () ->
+                driver.acquire(
+                    shell(
+                        slotForAcquire("slot-m7"),
+                        spec,
+                        chromeInstanceWithAllowlist("not-json"),
+                        "tenant-default")))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("proxy-port-allowlist")
+        .hasMessageContaining("not valid JSON")
+        .satisfies(
+            e ->
+                assertThat(((BadRequestException) e).getErrorCode())
+                    .isEqualTo(KailashErrorCode.INVALID_ARGUMENT));
+    verifyNoInteractions(admin);
   }
 
   @Test

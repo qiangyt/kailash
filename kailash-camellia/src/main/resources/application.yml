@@ -22,9 +22,11 @@ camellia-redis-proxy:
     console.port: "-16379"
 
     admin.port: "18081"
-    admin.api.key: "change-me-in-real-deployment"
+
     admin.route.store.dir: "/data/kailash-camellia/routes"
 
     proxy.plugin.list: "com.wxcount.kailash.camellia.KailashProxySecurityPlugin,commandDisablePlugin,converterPlugin"
+
+    disabled.commands: "RANDOMKEY,FCALL,FCALL_RO,TFCALL,TFCALLASYNC,FUNCTION,TFUNCTION"
 
     converter.key.className: "com.netease.nim.camellia.redis.proxy.plugin.converter.ChannelOnlyKeyConverter"

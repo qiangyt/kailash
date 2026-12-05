@@ -19,6 +19,10 @@
     <artifactId>kailash-redis-common</artifactId>
     <name>kailash-redis-common</name>
 
+    <properties>
+        <java.version>21</java.version>
+    </properties>
+
     <description>Redis family shared library (not a plugin, no category) - single source of the ACL deny rules (shared rule layers for redis direct / redis-pinned / redis-ns) + Camellia admin API HTTP client + KeySnapshot codec; consumed by the redis direct driver and the redis-pinned/redis-ns drivers</description>
 
     <dependencies>

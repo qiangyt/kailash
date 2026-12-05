@@ -25,6 +25,11 @@ public class EngineTestSeedSpec extends SeedSpec {
   }
 
   @Override
+  public int seedEntryCount() {
+    return empty ? 0 : 1;
+  }
+
+  @Override
   @JsonProperty("empty")
   public boolean isEmpty() {
     return empty;

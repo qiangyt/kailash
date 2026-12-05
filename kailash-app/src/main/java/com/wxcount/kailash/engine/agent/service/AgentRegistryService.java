@@ -57,6 +57,10 @@ public class AgentRegistryService {
     return agentRepository.findById(agentId);
   }
 
+  public Optional<AgentEntity> findAgentForUpdate(String agentId) {
+    return agentRepository.findByAgentIdForUpdate(agentId);
+  }
+
   public List<AgentEntity> listAgents() {
     return agentRepository.findAll();
   }

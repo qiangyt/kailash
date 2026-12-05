@@ -75,6 +75,9 @@ logging:
     org.hibernate.orm.core: info
 server:
   port: 18080
+  tomcat:
+
+    max-swallow-size: 64MB
 ---
 
 spring:

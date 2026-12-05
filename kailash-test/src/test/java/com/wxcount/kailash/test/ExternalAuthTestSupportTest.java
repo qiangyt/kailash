@@ -33,6 +33,10 @@ class ExternalAuthTestSupportTest {
     JWTClaimsSet claims = jwt.getJWTClaimsSet();
     assertEquals(
         ExternalAuthTestSupport.ISSUER, claims.getIssuer(), "iss should be the test issuer");
+    assertEquals(
+        List.of(ExternalAuthTestSupport.AUDIENCE),
+        claims.getAudience(),
+        "aud should be the configured test audience");
     assertEquals("sub-1", claims.getSubject(), "sub should be the passed-in user id");
     assertEquals(
         "Zhang San", claims.getStringClaim("name"), "name claim should be the passed-in name");

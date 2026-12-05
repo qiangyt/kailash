@@ -25,6 +25,16 @@ public class MinioSpecModule implements SpecModule {
     return MinioConnection.class;
   }
 
+  /**
+   * MinIO Java clients reject non-root paths at construction time; liveness is rooted at /. The
+   * accepted shape is {@code http(s)://host:port} (lowercase scheme, explicit port 1..65535, no
+   * user info, no path/query/fragment beyond a single trailing slash).
+   */
+  @Override
+  public boolean requiresBareHttpEndpoint() {
+    return true;
+  }
+
   @Override
   public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
 

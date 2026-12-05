@@ -59,6 +59,42 @@ JSON
 `snapshotId` 和内联 `seed` 可以同时给。顺序固定：**快照先打底，seed 后增量**。仍是
 一次调用，仍落在 `PROVISIONED`。
 
+## seed 请求限额 { #seed-request-limits }
+
+acquire 内联 seed 和 `POST /api/slots/{slotId}/provision` 的独立 seed 都会在状态变更、
+driver 调用之前检查。seed 序列化后的 JSON 缺省最多 **64 MiB**，条目总数缺省最多
+**10,000 条**。RabbitMQ 的 exchange、queue、binding 三类合在一起计数。
+
+配置项：
+
+- `kailash.seed.max-bytes`：序列化 JSON 字节数，缺省 `67108864`（64 MiB）。
+- `kailash.seed.max-entries`：seed 条目总数，缺省 `10000`。
+- `kailash.seed.max-spec-envelope-bytes`：非 seed 规格外壳字节数，缺省
+  `1048576`（1 MiB），硬上限 `4194304`（4 MiB）。引擎按「整个 spec 序列化字节数
+  减去 seed 序列化字节数」计算。
+
+这三个配置不能超过全局硬上限：seed JSON 64 MiB、条目数 10,000、规格外壳 4 MiB。
+外壳缺省仍为 1 MiB，但可以配置到 4 MiB。配置值超过任一硬上限会在启动时直接被拒。
+超过有效上限返回 `400`，消息含实际值和上限，不含 seed 内容。没有 seed 的 spec 也要检查
+外壳限额。
+
+kailash 的请求体上限为 **69 MiB**，公式是 **seed 64 MiB + 规格外壳硬上限 4 MiB +
+JSON 请求余量 1 MiB**。这 1 MiB 用于 acquire/provision 最外层的 JSON 字段，保证合法
+seed 与外壳不会被 body Filter 提前拦截。seed 超过 64 MiB、但请求体不超过 69 MiB 时
+返回 seed 限额的 `400`；外壳超过有效上限返回 `400`；请求体超过 69 MiB 时在 seed
+校验之前返回 `413`。wxcount 公共默认仍为 64 MiB。
+
+### 插件迁移 { #seed-plugin-migration }
+
+插件 seed DTO 必须实现 `SeedSpec.seedEntryCount()`，返回它实际要写入的真实条目数。
+插件可以覆盖 `seedEntryLimit()` 设置更严的插件条目上限；引擎取插件上限与全局上限中
+较小的值。两个方法都不能放宽全局限制。
+
+`seedEntryCount()` 的默认实现会立即报明确的迁移错误，不会返回 `0`——返回 0 会让
+旧插件绕过条数校验。旧插件尚未实现该方法时，引擎日志会点名需要迁移的插件类和
+category，并返回可控的内部错误，而不是 `AbstractMethodError`。升级插件后才能继续
+使用它的 seed DTO。
+
 ## 会碰到的护栏 { #guardrails-you-will-meet }
 
 全部在任何东西被创建之前检查：

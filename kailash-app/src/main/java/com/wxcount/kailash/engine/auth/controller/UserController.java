@@ -82,7 +82,8 @@ public class UserController implements UserApi {
 
   @Operation(operationId = "updateOwnProfile")
   @PatchMapping("/me")
-  public UserResponse updateOwnProfileEndpoint(@RequestBody UpdateOwnProfileRequest request) {
+  public UserResponse updateOwnProfileEndpoint(
+      @Valid @RequestBody UpdateOwnProfileRequest request) {
     return updateOwnProfile(AuthContext.get().userId(), request.username(), request.nickName());
   }
 

@@ -35,9 +35,10 @@ package com.wxcount.kailash.sdk.dto;
  * @param createSchemaPrivilege plugin boolean toggle (pg/mysql): whether to grant the consumer the
  *     privilege to create schemas/databases within this resource; null is treated as false
  * @param proxyPort plugin numeric parameter (chrome): the socks5 proxy port of the consumer context
- *     (null = direct connection; ownership validation P0 ③ is listed separately in docs/18 and
- *     skipped this iteration). The first numeric shell parameter — still a port value with
- *     kailash-derived semantics, not free content
+ *     (null means no proxy is configured; direct connectivity depends on the Chrome host network;
+ *     ownership validation P0 ③ is listed separately in docs/18 and skipped this iteration). The
+ *     first numeric shell parameter — still a port value with kailash-derived semantics, not free
+ *     content
  * @author kailash-sdk
  * @since 0.3.0
  */

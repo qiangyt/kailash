@@ -29,6 +29,11 @@ class MinioSpecModuleTest {
   }
 
   @Test
+  void requiresBareHttpEndpoint_isTrue() {
+    assertThat(module.requiresBareHttpEndpoint()).isTrue();
+  }
+
+  @Test
   void description_nonBlank() {
     org.junit.jupiter.api.Assertions.assertFalse(module.description().isBlank());
   }

@@ -31,6 +31,8 @@ public final class ExternalAuthTestSupport {
 
   public static final String ISSUER = "https://iam.example.test";
 
+  public static final String AUDIENCE = "tangka-user";
+
   public static final String KID = "it-signing-key-1";
 
   public static final String USER_SUB = "V1StGXR8_Z5jdHi6B-myT";
@@ -91,6 +93,7 @@ public final class ExternalAuthTestSupport {
       JWTClaimsSet.Builder claims =
           new JWTClaimsSet.Builder()
               .issuer(ISSUER)
+              .audience(List.of(AUDIENCE))
               .subject(sub)
               .expirationTime(Date.from(Instant.now().plusSeconds(TOKEN_TTL_SECONDS)))
               .issueTime(Date.from(Instant.now()))

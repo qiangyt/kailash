@@ -8,7 +8,7 @@
   <div class="login-split">
     <div class="brand-pane">
       <div class="brand-inner">
-        <div class="logo" v-html="logoRaw" />
+        <BrandLogo class="logo" />
         <div class="brand-name">Kailash</div>
         <div class="brand-tagline">{{ $t("login.tagline") }}</div>
       </div>
@@ -73,7 +73,7 @@ import { useI18n } from "vue-i18n";
 import type { FieldRule } from "@arco-design/web-vue";
 import { Message } from "@arco-design/web-vue";
 import { IconSun, IconMoon } from "@arco-design/web-vue/es/icon";
-import logoRaw from "@brand/kailash-logo.svg?raw";
+import BrandLogo from "../components/BrandLogo.vue";
 import { dark, toggleTheme } from "../theme";
 import { useAuthStore } from "../stores/auth";
 
@@ -136,7 +136,7 @@ async function handleOidcLogin(): Promise<void> {
   display: flex; align-items: center; justify-content: center;
 }
 .brand-inner { text-align: center; margin-bottom: 15vh; }
-.logo :deep(svg) { display: block; margin: 0 auto; width: 64px; height: 64px; }
+.logo { display: block; width: 64px; height: 64px; margin: 0 auto; }
 .brand-name { font-size: 28px; font-weight: 600; letter-spacing: .03em; margin-top: 14px; }
 .brand-tagline { font-size: 13px; color: var(--color-text-3); margin-top: 6px; }
 .brand-ridge { position: absolute; bottom: 0; left: 0; width: 100%; height: 120px; }

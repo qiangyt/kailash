@@ -79,6 +79,11 @@ class ChromeSpecModuleTest {
           public boolean isEmpty() {
             return false;
           }
+
+          @Override
+          public int seedEntryCount() {
+            return 0;
+          }
         };
     assertThatThrownBy(() -> module.toSeedPayload(new ChromeSlotSpec(), nonEmpty))
         .isInstanceOf(UnsupportedOperationException.class)

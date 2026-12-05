@@ -278,32 +278,43 @@ public final class LoopbackRepositories {
     when(repository.findByCategory(anyString())).thenAnswer(inv -> rowsOfCategory(rows, inv));
     when(repository.findByCategoryForUpdate(anyString()))
         .thenAnswer(inv -> rowsOfCategory(rows, inv));
-    when(repository.updateAgentHealth(
-            anyString(),
-            anyString(),
-            anyString(),
-            anyBoolean(),
-            any(Instant.class),
-            any(),
-            anyInt()))
+    when(repository.markAgentDown(anyString(), anyString(), anyString(), any(Instant.class), any()))
         .thenAnswer(
             inv -> {
               InstanceEntity entity = rows.get(key(inv));
 
-              if (entity == null || !inv.getArgument(2, String.class).equals(entity.getAgentId())) {
+              if (entity == null
+                  || !inv.getArgument(2, String.class).equals(entity.getAgentId())
+                  || !entity.isHealthy()) {
                 return 0;
               }
-              entity.setHealthy(inv.getArgument(3, Boolean.class));
-              entity.setLastProbeAt(inv.getArgument(4, Instant.class));
-              entity.setLastProbeDetail(inv.getArgument(5, String.class));
-              entity.setProbeFailures(inv.getArgument(6, Integer.class));
+              entity.setHealthy(false);
+              entity.setLastProbeAt(inv.getArgument(3, Instant.class));
+              entity.setLastProbeDetail(inv.getArgument(4, String.class));
+              entity.setProbeFailures(0);
+              entity.setDownSince(inv.getArgument(3, Instant.class));
+              return 1;
+            });
+    when(repository.markAgentDownStaleDetail(
+            anyString(), anyString(), anyString(), any(Instant.class), anyString()))
+        .thenAnswer(
+            inv -> {
+              InstanceEntity entity = rows.get(key(inv));
+
+              if (entity == null
+                  || !inv.getArgument(2, String.class).equals(entity.getAgentId())
+                  || entity.isHealthy()
+                  || entity.getDownSince() != null) {
+                return 0;
+              }
+              entity.setLastProbeDetail(inv.getArgument(4, String.class));
+              entity.setDownSince(inv.getArgument(3, Instant.class));
               return 1;
             });
     when(repository.updateAgentHealthGuarded(
             anyString(),
             anyString(),
             anyString(),
-            anyBoolean(),
             any(Instant.class),
             any(),
             anyInt(),
@@ -315,14 +326,40 @@ public final class LoopbackRepositories {
 
               if (entity == null
                   || !inv.getArgument(2, String.class).equals(entity.getAgentId())
-                  || entity.isHealthy() != inv.getArgument(7, Boolean.class)
-                  || entity.getProbeFailures() != inv.getArgument(8, Integer.class)) {
+                  || entity.isHealthy() != inv.getArgument(6, Boolean.class)
+                  || entity.getProbeFailures() != inv.getArgument(7, Integer.class)) {
                 return 0;
               }
-              entity.setHealthy(inv.getArgument(3, Boolean.class));
-              entity.setLastProbeAt(inv.getArgument(4, Instant.class));
-              entity.setLastProbeDetail(inv.getArgument(5, String.class));
-              entity.setProbeFailures(inv.getArgument(6, Integer.class));
+              entity.setHealthy(false);
+              entity.setLastProbeAt(inv.getArgument(3, Instant.class));
+              entity.setLastProbeDetail(inv.getArgument(4, String.class));
+              entity.setProbeFailures(inv.getArgument(5, Integer.class));
+              return 1;
+            });
+    when(repository.updateAgentHealthRecovered(
+            anyString(),
+            anyString(),
+            anyString(),
+            any(Instant.class),
+            any(),
+            anyInt(),
+            anyBoolean(),
+            anyInt()))
+        .thenAnswer(
+            inv -> {
+              InstanceEntity entity = rows.get(key(inv));
+
+              if (entity == null
+                  || !inv.getArgument(2, String.class).equals(entity.getAgentId())
+                  || entity.isHealthy() != inv.getArgument(6, Boolean.class)
+                  || entity.getProbeFailures() != inv.getArgument(7, Integer.class)) {
+                return 0;
+              }
+              entity.setHealthy(true);
+              entity.setLastProbeAt(inv.getArgument(3, Instant.class));
+              entity.setLastProbeDetail(inv.getArgument(4, String.class));
+              entity.setProbeFailures(inv.getArgument(5, Integer.class));
+              entity.setDownSince(null);
               return 1;
             });
     return repository;

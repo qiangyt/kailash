@@ -13,7 +13,17 @@
 要紧的规则：
 
 - 某个 username 的**首次** acquire 以你传的密码**建组**；之后同 username 的 acquire 必须出示**同一个**密码，否则请求被 `400` 拒掉——一个组永远不会有两个密码。
-- 组按 category **和实例**隔离：同一个 username 在两台实例上是两个不同的组。因为组的账号物理上只建在某一台实例上，组内 slot 全部钉在那台（见[实例池与放置](instances-placement.zh.md)）。
+- 组按 category、实例**与租户**三重分键（`tenantId`；平台/ROOT 独占自己的命名空间）：同一个
+  username 在两台实例上或两个租户里是两个不同的组。租户永远加入不了他租户的组，任何请求也
+  不会暴露他租户的密码校验信号。账本之下有一条边界：底层账号在单台物理实例上唯一——共享实例
+  （如资源池实例）上已被他租户占用的名字会被 `400 ... already exists on the instance` 拒绝
+  （防覆写既有账号），不会被静默共享。因为组的账号物理上只建在某一台实例上，组内 slot 全部钉
+  在那台（见[实例池与放置](instances-placement.zh.md)）。
+- 新建组拒绝命中内置 top-100 弱口令黑名单的密码（`400`）。同一 `(租户, category, 实例, 组名)`
+  在 5 分钟内 5 次密码不符会锁定 5 分钟，锁定期间返回与密码不符完全一致的 `400`。
+- 保留基础设施账号名（`root`、`admin`、`elastic`、`postgres`、`kailash`、`default` 等）与
+  内部派生前缀（`ku_`、`kr_`、`kg-`、`ku-`、`kp-`、`kg_`）作为 `requestedCredentials.username`
+  会被 `400` 拒绝。
 - 支持矩阵：`minio`、`postgresql`、`elasticsearch`、`mysql`、`rabbitmq` 五家支持组；`redis`、`hatchet`、`chrome`、`demo` 不支持——给它们传非空 `requestedCredentials` 是 fail-fast 的 `400`，绝不静默忽略。
 
 ## `precreateResource`——资源何时物化

@@ -37,7 +37,8 @@ public class ChromeSpecModule implements SpecModule {
   /**
    * Shell-parameter translation: base-class fields pass through from the SPI default, plus chrome's
    * {@code proxyPort} (the context's socks5 proxy port — the numeric shell parameter of {@link
-   * ShellSpec}; null = direct connection).
+   * ShellSpec}; null means no proxy is configured, and direct connectivity depends on the Chrome
+   * host network).
    *
    * <p>Fixed on 2026-10-18: the translation-layer rework of the 2026-10-11 privileged-execution
    * consolidation left this field out of the SPI default (always null) — per-context tunnel proxy

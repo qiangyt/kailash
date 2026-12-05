@@ -13,6 +13,8 @@ import com.wxcount.kailash.engine.config.KailashMetaJson;
 import com.wxcount.kailash.engine.slot.repository.SlotEntity;
 import com.wxcount.kailash.engine.slot.service.SlotService;
 import com.wxcount.kailash.sdk.api.AuditApi;
+import com.wxcount.kailash.sdk.audit.AuditEventType;
+import com.wxcount.kailash.sdk.audit.TriggerSource;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.auth.UserRole;
 import com.wxcount.kailash.sdk.dto.audit.AuditEventPage;
@@ -46,6 +48,14 @@ public class AuditFacade implements AuditApi {
   public AuditFacade(AuditQueryService queryService, SlotService slotService) {
     this.queryService = queryService;
     this.slotService = slotService;
+  }
+
+  public void validateEventFilters(
+      String category, String eventType, String outcome, String triggerSource) {
+    AuditQueryService.parseCsvFilter(category, "category");
+    AuditQueryService.requireEnumValues(eventType, AuditEventType.class, "eventType");
+    AuditQueryService.requireOutcomes(outcome);
+    AuditQueryService.requireEnumValues(triggerSource, TriggerSource.class, "triggerSource");
   }
 
   @SuppressWarnings("PMD.ExcessiveParameterList")
@@ -242,7 +252,9 @@ public class AuditFacade implements AuditApi {
     }
     SlotEntity slot = slotService.findSlot(slotId).orElse(null);
     if (slot == null
-        ? queryService.acquiredBy(slotId, current.username())
+        ? (queryService.acquiredByOwner(slotId, current.userId())
+
+            || queryService.acquiredBy(slotId, current.username()))
         : current.userId().equals(slot.getOwner())) {
       return;
     }
