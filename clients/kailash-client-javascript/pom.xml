@@ -99,7 +99,7 @@
                             <generateModelDocumentation>false</generateModelDocumentation>
                             <configOptions>
                                 <npmName>kailash-client-js</npmName>
-                                <npmVersion>0.9.13</npmVersion>
+                                <npmVersion>0.10.0</npmVersion>
                             </configOptions>
                         </configuration>
                     </execution>

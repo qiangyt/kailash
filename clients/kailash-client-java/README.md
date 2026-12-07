@@ -23,13 +23,13 @@ below) live in the per-category plugin sdk artifacts
 <dependency>
     <groupId>com.wxcount</groupId>
     <artifactId>kailash-client-java</artifactId>
-    <version>0.9.13</version>
+    <version>0.10.0</version>
 </dependency>
 
 <dependency>
     <groupId>com.wxcount</groupId>
     <artifactId>kailash-plugin-demo-sdk</artifactId>
-    <version>0.9.13</version>
+    <version>0.10.0</version>
 </dependency>
 ```
 
