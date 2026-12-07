@@ -3160,7 +3160,7 @@ notify 只承载逐实例健康实测值。引擎经同一通道反向派发 dri
 推送快照对账 ref 清单。agent 无 REST 端点——原 register / heartbeat / poll / result / snapshots 五端点的
 HTTP 面已随反向 JSON-RPC 改造删除（<code>kailash-agent</code> 只消费该 WebSocket）。</p>
 <h2 id="users">用户<a class="headerlink" href="#users" title="Permanent link">&para;</a></h2>
-<p>用户管理仅 ROOT；<code>/me</code> 端点面向调用者本人。external 认证模式下，写端点（<code>POST</code>、<code>DELETE</code>、ROOT 改密）与三个 <code>/me</code> 端点答 501（<code>AUTH-1011</code>）——用户管理在你的 IAM；<code>GET /api/users</code> 照常可用，改列 IAM 目录。密码哈希永不出 API。</p>
+<p>用户管理仅 ROOT；<code>/me</code> 端点面向调用者本人。external 认证模式下，写端点（<code>POST</code>、<code>DELETE</code>、ROOT 改密、<code>PATCH /api/users/me</code>、<code>PATCH /api/users/me/password</code>）答 501（<code>AUTH-1011</code>）——用户管理在你的 IAM；<code>GET /api/users</code> 与 <code>GET /api/users/me</code> 照常可用，改读 IAM 目录，<code>/me</code> 返回服务端算好的调用者角色。密码哈希永不出 API。</p>
 <table>
 <thead>
 <tr>
@@ -3199,7 +3199,7 @@ HTTP 面已随反向 JSON-RPC 改造删除（<code>kailash-agent</code> 只消�
 <td><code>GET</code></td>
 <td><code>/api/users/me</code></td>
 <td>any user</td>
-<td>调用者本人资料（id、username、nickName、role）。</td>
+<td>调用者本人资料（id、username、nickName、role）。external 认证模式下改读 IAM 目录，返回服务端算好的角色。</td>
 </tr>
 <tr>
 <td><code>PATCH</code></td>

@@ -2687,7 +2687,9 @@ inventory file for either host.</p>
    credentials independently. In local mode, <code>kailash-init</code> creates the relay
    and agent AGENT accounts and both log in with the same credentials; no manual
    token is needed. In this phase's external mode, also set
-   <code>KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN</code> to an IAM ROOT service token.</li>
+   <code>KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN</code> to the token of a dedicated IAM user that maps to AGENT (its <code>sub</code>
+   listed in <code>KAILASH_AUTH_EXTERNAL_AGENT_USERS</code>, or its roles contain an
+   <code>agent-roles</code> code) — not an admin token, not a machine token.</li>
 <li><strong>Export the dial address</strong> — the host consumers will reach the stack at.
    It must be dialable both from your machine and from inside the stack's
    containers; the next step renders it into the endpoints the agent

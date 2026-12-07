@@ -2833,7 +2833,7 @@ Real deployments manage strong credentials independently and do not use
 </tr>
 <tr>
 <td><code>KAILASH_CDP_RELAY_AGENT_PASSWORD</code></td>
-<td>Password of the relay AGENT account. In local mode, <code>kailash-init-accounts</code> seeds this account and the relay logs in with the same credentials, caching the token and logging in again after a 401; no manual token is needed. In external mode during this phase, additionally set <code>KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN</code> to an IAM ROOT service token</td>
+<td>Password of the relay AGENT account. In local mode, <code>kailash-init-accounts</code> seeds this account and the relay logs in with the same credentials, caching the token and logging in again after a 401; no manual token is needed. In external mode during this phase, additionally set <code>KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN</code> to the token of a dedicated IAM user that maps to AGENT (<code>sub</code> listed in <code>KAILASH_AUTH_EXTERNAL_AGENT_USERS</code>, or roles contain an <code>agent-roles</code> code) — not an admin token, not a machine token</td>
 </tr>
 <tr>
 <td><code>KAILASH_PUBLIC_AGENT_USERNAME</code> / <code>KAILASH_PUBLIC_AGENT_PASSWORD</code></td>

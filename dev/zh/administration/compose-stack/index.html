@@ -2809,7 +2809,7 @@ server 的回环控制口拨出，SOCKS 口由 client 反向注册在栈网络�
 </tr>
 <tr>
 <td><code>KAILASH_CDP_RELAY_AGENT_PASSWORD</code></td>
-<td>relay 的 AGENT 账号密码。local 模式由 <code>kailash-init-accounts</code> 自动建号，relay 用同一账号密码 login 并缓存 token，401 后自动重 login，不需要手工准备 token；本阶段 external 模式还要把 <code>KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN</code> 配成 IAM 签发的 ROOT 服务 token</td>
+<td>relay 的 AGENT 账号密码。local 模式由 <code>kailash-init-accounts</code> 自动建号，relay 用同一账号密码 login 并缓存 token，401 后自动重 login，不需要手工准备 token；本阶段 external 模式还要把 <code>KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN</code> 配成能映射为 AGENT 的专用 IAM 用户 token（<code>sub</code> 列在 <code>KAILASH_AUTH_EXTERNAL_AGENT_USERS</code> 里，或 roles 含 <code>agent-roles</code> 配的码）——不要用管理员 token，也不要用机器流 token</td>
 </tr>
 <tr>
 <td><code>KAILASH_PUBLIC_AGENT_USERNAME</code> / <code>KAILASH_PUBLIC_AGENT_PASSWORD</code></td>

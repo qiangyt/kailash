@@ -3266,9 +3266,10 @@ result / snapshots HTTP surface was removed with the reverse JSON-RPC rework
 <h2 id="users">Users<a class="headerlink" href="#users" title="Permanent link">&para;</a></h2>
 <p>User management is ROOT-only; the <code>/me</code> endpoints are for the caller's own
 account. In external auth mode the write endpoints (<code>POST</code>, <code>DELETE</code>, the
-ROOT password reset) and the three <code>/me</code> endpoints answer 501 (<code>AUTH-1011</code>)
-— user management lives in your IAM — while <code>GET /api/users</code> keeps working
-and lists the IAM directory instead. Password hashes never leave the API.</p>
+ROOT password reset, <code>PATCH /api/users/me</code>, and <code>PATCH /api/users/me/password</code>)
+answer 501 (<code>AUTH-1011</code>) — user management lives in your IAM. <code>GET /api/users</code>
+and <code>GET /api/users/me</code> keep working and read the IAM directory; <code>/me</code> returns
+the caller's server-calculated role. Password hashes never leave the API.</p>
 <table>
 <thead>
 <tr>
@@ -3307,7 +3308,7 @@ and lists the IAM directory instead. Password hashes never leave the API.</p>
 <td><code>GET</code></td>
 <td><code>/api/users/me</code></td>
 <td>any user</td>
-<td>The caller's own profile (id, username, nickName, role).</td>
+<td>The caller's own profile (id, username, nickName, role). In external auth mode this reads the IAM directory and returns the server-calculated role.</td>
 </tr>
 <tr>
 <td><code>PATCH</code></td>

@@ -2113,6 +2113,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Optional keys">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mapping-codes-must-be-real-permission-codes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mapping codes must be real permission codes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2538,6 +2555,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Optional keys">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mapping-codes-must-be-real-permission-codes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mapping codes must be real permission codes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2624,16 +2658,19 @@ targets standalone or delivered deployments that run next to an IAM.</p>
   endpoints answer <code>501 AUTH-1011</code> (<code>MODE_EXTERNAL</code>) — including
   <code>POST /api/auth/login</code>, since logging in <em>is</em> local user administration;
   <code>GET /api/users</code> reads the IAM's user directory instead of the local
-  table.</li>
+  table, and derives each listed user's role from the directory roles with
+  the same mapping as tokens.</li>
 <li><strong>The web UI redirects.</strong> The login form is replaced by a "Sign in with IAM"
   button that runs an OIDC redirect (see <a href="../../guides/web-ui/">Web UI</a>).</li>
 <li><strong>ROOT is mapped, not seeded into use.</strong> A token whose <code>roles</code> claim
-  contains any configured root-role code is treated as ROOT.</li>
+  contains any configured root-role code is treated as ROOT. Those roles are
+  the IAM's permission codes, so the mapping has to name real ones — see
+  <a href="#mapping-codes-must-be-real-permission-codes">Mapping codes must be real permission codes</a>.</li>
 <li><strong>AGENT mapping.</strong> A token maps to AGENT when its roles contain a dedicated
-  code from <code>kailash.auth.external.agent-roles</code> (default <code>KAILASH_AGENT</code>), or
-  when its exact <code>sub</code> is listed in <code>kailash.auth.external.agent-users</code>. ROOT
-  takes precedence. Do not put shared permissions such as <code>IAM_TEAM_VIEW</code> in
-  <code>agent-roles</code>.</li>
+  permission code from <code>kailash.auth.external.agent-roles</code> (default
+  <code>KAILASH_AGENT</code> — also a placeholder, see below), or when its exact <code>sub</code>
+  is listed in <code>kailash.auth.external.agent-users</code>. ROOT takes precedence.
+  Do not put shared permissions such as <code>IAM_TEAM_VIEW</code> in <code>agent-roles</code>.</li>
 <li><strong><code>KAILASH_ROOT_PASSWORD</code> is still required</strong> at startup even though the
   local credential path is closed — the root row keeps being seeded.</li>
 </ul>
@@ -2690,13 +2727,14 @@ used. First-party clients seed <code>idp.audience</code> to their own client id.
 <code>KAILASH_AUTH_EXTERNAL_AUDIENCE</code> to that value — not automatically to the
 client id. The <code>iam-token</code> directory credential is unrelated: it is used
 only for directory requests and does not determine the expected audience.
-The relay uses a dedicated IAM user and a PKCE client whose <code>idp.audience</code>
-equals <code>KAILASH_AUTH_EXTERNAL_AUDIENCE</code>. The bundled stack puts that user's
-exact <code>sub</code> in <code>KAILASH_AUTH_EXTERNAL_AGENT_USERS</code>; it keeps <code>agent-roles</code> at
-the dedicated default <code>KAILASH_AGENT</code> and does not put <code>IAM_TEAM_VIEW</code> there.
-An unlisted user holding <code>IAM_TEAM_VIEW</code> therefore remains USER. The directory
-machine token must not be reused as the relay credential; machine-client
-tokens currently carry no roles and are not service-account identities.</p>
+The relay uses a dedicated IAM user whose token maps to AGENT: its exact
+<code>sub</code> is listed in <code>KAILASH_AUTH_EXTERNAL_AGENT_USERS</code>, or its roles contain
+a code from <code>agent-roles</code>. Do not give the relay an administrator token (it
+passes the same gate with full privileges) or a machine-client token (it
+carries no roles and maps to USER unless its subject is listed). A user who
+only holds a shared permission such as <code>IAM_TEAM_VIEW</code> stays USER. The
+directory machine token must not be reused as the relay credential: the two
+are issued for different audiences.</p>
 <p>The bundled external stack registers <code>kailash-web</code> from the seeded SPA
 client's settings and enforces the seed <code>idp.audience</code> on every run, including
 when reusing an existing IAM database row. Its access tokens therefore carry
@@ -2704,6 +2742,10 @@ that audience value, not the new <code>kailash-web</code> client id. Tokens with
 <code>aud</code>, or whose <code>aud</code> list does not contain the configured value, receive
 <code>401 AUTH-1001</code>; a multi-value list containing the value is accepted.</p>
 <h2 id="optional-keys">Optional keys<a class="headerlink" href="#optional-keys" title="Permanent link">&para;</a></h2>
+<p>The first three rows are the mapping keys. kailash treats <code>root-roles</code> as
+optional because it has a default, but a deployment whose IAM does not issue
+<code>KAILASH_ROOT</code> must set it (see the next section); the compose file in this
+repository makes it required.</p>
 <table>
 <thead>
 <tr>
@@ -2716,17 +2758,17 @@ that audience value, not the new <code>kailash-web</code> client id. Tokens with
 <tr>
 <td><code>kailash.auth.external.root-roles</code></td>
 <td><code>KAILASH_AUTH_EXTERNAL_ROOT_ROLES</code></td>
-<td>Comma-separated role codes that map to ROOT (default <code>KAILASH_ROOT</code>) — configurable so IAM-side role renames need no kailash code change</td>
+<td>Comma-separated permission codes that map to ROOT (default <code>KAILASH_ROOT</code> — a placeholder; set a code your IAM really issues, see below)</td>
 </tr>
 <tr>
 <td><code>kailash.auth.external.agent-roles</code></td>
 <td><code>KAILASH_AUTH_EXTERNAL_AGENT_ROLES</code></td>
-<td>Comma-separated dedicated role codes that map to AGENT (default <code>KAILASH_AGENT</code>); never configure shared user permissions</td>
+<td>Comma-separated permission codes that map to AGENT (default <code>KAILASH_AGENT</code> — also a placeholder). Grant the code only to agent accounts; never shared user permissions</td>
 </tr>
 <tr>
 <td><code>kailash.auth.external.agent-users</code></td>
 <td><code>KAILASH_AUTH_EXTERNAL_AGENT_USERS</code></td>
-<td>Comma-separated exact token subjects (<code>sub</code>) allowed to map to AGENT; default empty. OR-ed with dedicated agent roles</td>
+<td>Comma-separated exact token subjects (<code>sub</code>) allowed to map to AGENT; default empty. OR-ed with the agent permission codes</td>
 </tr>
 <tr>
 <td><code>kailash.auth.external.web-authority</code></td>
@@ -2741,16 +2783,36 @@ that audience value, not the new <code>kailash-web</code> client id. Tokens with
 token fetches (e.g. a published port on the host). Both may point at the same
 deployment — they answer different reachability questions, which is why they
 are separate keys.</p>
+<h3 id="mapping-codes-must-be-real-permission-codes">Mapping codes must be real permission codes<a class="headerlink" href="#mapping-codes-must-be-real-permission-codes" title="Permanent link">&para;</a></h3>
+<p>An IAM-issued token carries the user's role or permission codes in its
+<code>roles</code> claim, and <code>GET /api/users</code> reads the same codes from the IAM's user
+directory to decide each listed user's role. Token side and directory side
+therefore share one mapping, and one user gets the same role both ways —
+with one delay: the directory snapshot is cached for up to 5 minutes and an
+already-issued token keeps its roles until it expires, so a permission change
+reaches the token side first and the listing a few minutes later.</p>
+<p>kailash does not know which codes your IAM issues. The two defaults,
+<code>KAILASH_ROOT</code> and <code>KAILASH_AGENT</code>, are placeholders: unless the IAM puts
+those exact strings into a token, nobody maps to ROOT through <code>root-roles</code>
+and the <code>agent-roles</code> channel never hits — on the token side and in the
+listing alike. The IAM used by this repository's e2e stack issues codes such
+as <code>IAM_USER_MANAGE</code> and has neither placeholder. Set <code>root-roles</code> to a code
+your kailash administrators hold (the e2e stack uses <code>IAM_USER_MANAGE</code>). For
+AGENT, either list the agent accounts in <code>agent-users</code>, or set <code>agent-roles</code>
+to a code granted only to them.</p>
+<p>The directory side also needs an IAM whose user directory returns roles. The
+IAM image pinned by <code>e2e/stack/iam-compose.yml</code> does; with an older one the
+listing shows nobody as ROOT or AGENT except through <code>agent-users</code>.</p>
 <h2 id="switching-procedure">Switching procedure<a class="headerlink" href="#switching-procedure" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Set <code>KAILASH_AUTH_MODE=external</code> plus the six required keys (and
-   <code>web-authority</code> if the web UI should offer IAM login) in the kailash
-   service's compose environment.</li>
+<li>Set <code>KAILASH_AUTH_MODE=external</code> plus the six required keys, a real
+   <code>root-roles</code> code (and <code>web-authority</code> if the web UI should offer IAM
+   login) in the kailash service's compose environment.</li>
 <li>Restart the stack (<code>down</code> / <code>up</code> — configuration changes need recreated
    containers).</li>
 <li>Verify: the web UI shows the IAM sign-in button; an API call with an
-   IAM-issued Bearer token succeeds; Basic auth answers <code>401</code> and
-   <code>POST /api/auth/login</code> answers <code>501</code>.</li>
+   IAM-issued Bearer token succeeds; <code>GET /api/users</code> lists administrators as
+   <code>ROOT</code>; Basic auth answers <code>401</code> and <code>POST /api/auth/login</code> answers <code>501</code>.</li>
 </ol>
 <p>Rolling back is the same in reverse: set the mode back to <code>local</code> and restart
 — the local accounts were never deleted, they were just unreachable while
