@@ -9,6 +9,7 @@ env:
   POSTGRES_IMAGE: postgres:18.4
   MYSQL_IMAGE: mysql:8.4
   REDIS_IMAGE: redis:8.8.0
+  KAILASH_META_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
 
 on:
   push:
