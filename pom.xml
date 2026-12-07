@@ -421,6 +421,15 @@
                             <excludeArtifact>kailash-cdp-relay-app</excludeArtifact>
                             <excludeArtifact>kailash-agent-core</excludeArtifact>
                             <excludeArtifact>kailash-agent</excludeArtifact>
+
+                            <excludeArtifact>kailash-plugin-demo-sdk</excludeArtifact>
+                            <excludeArtifact>kailash-plugin-demo-driver</excludeArtifact>
+
+                            <excludeArtifact>kailash-client-python</excludeArtifact>
+                            <excludeArtifact>kailash-client-typescript</excludeArtifact>
+                            <excludeArtifact>kailash-client-javascript</excludeArtifact>
+                            <excludeArtifact>kailash-client-rust</excludeArtifact>
+                            <excludeArtifact>kailash-client-go</excludeArtifact>
                         </excludeArtifacts>
                     </configuration>
                 </plugin>
