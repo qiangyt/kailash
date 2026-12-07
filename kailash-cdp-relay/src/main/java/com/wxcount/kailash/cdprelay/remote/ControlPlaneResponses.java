@@ -25,8 +25,10 @@ final class ControlPlaneResponses {
       JsonNode message = body.get("message");
       return message != null && message.isString() ? message.asString() : null;
     } catch (IOException | JacksonException e) {
-      log.debug(
-          "[cdp-relay] control plane error body has no readable message, status={}", status, e);
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[cdp-relay] control plane error body has no readable message, status={}", status, e);
+      }
       return null;
     }
   }

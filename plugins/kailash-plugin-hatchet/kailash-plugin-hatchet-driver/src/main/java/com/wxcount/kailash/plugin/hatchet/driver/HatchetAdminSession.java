@@ -169,7 +169,9 @@ public final class HatchetAdminSession implements AutoCloseable {
                   "hatchet management plane call failed: status=" + status + " path=" + path,
                   status);
             }
-            log.debug("[hatchet-admin] {} ok: status={}", path, status);
+            if (log.isDebugEnabled()) {
+              log.debug("[hatchet-admin] {} ok: status={}", path, status);
+            }
             return readJson(resp.getEntity());
           });
     } catch (IOException e) {

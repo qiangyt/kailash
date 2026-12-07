@@ -90,7 +90,7 @@ class UpstreamWire implements WebSocket.Listener {
     if (!closeInitiated) {
       closeInitiated = true;
       int sendable = UpstreamConnection.sendableCloseCode(code);
-      if (sendable != code) {
+      if (sendable != code && log.isDebugEnabled()) {
         log.debug(
             "[cdp-upstream] close code {} normalized to {} (JDK sendClose restriction)",
             code,

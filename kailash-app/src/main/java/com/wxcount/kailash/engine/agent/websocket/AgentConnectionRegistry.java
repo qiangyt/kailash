@@ -101,10 +101,12 @@ public class AgentConnectionRegistry {
   public void disconnect(String agentId, String reason) {
     WebSocketSession session = liveSession(agentId);
     if (session == null) {
-      log.debug(
-          "[agent-ws] disconnect requested but no live connection, agentId={}, reason={}",
-          agentId,
-          reason);
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[agent-ws] disconnect requested but no live connection, agentId={}, reason={}",
+            agentId,
+            reason);
+      }
       return;
     }
     String trimmed = reason == null ? "" : reason;
@@ -227,7 +229,9 @@ public class AgentConnectionRegistry {
               conn == null
                   ? new AgentConnection(null, session)
                   : new AgentConnection(conn.principal(), session));
-      log.debug("[agent-ws] session established, agentId={}, sessionId={}", key, session.getId());
+      if (log.isDebugEnabled()) {
+        log.debug("[agent-ws] session established, agentId={}, sessionId={}", key, session.getId());
+      }
     }
 
     @Override
@@ -252,7 +256,9 @@ public class AgentConnectionRegistry {
       AgentConnection conn = connections.get(key);
       if (conn != null && session.equals(conn.session())) {
         connections.remove(key, conn);
-        log.debug("[agent-ws] session gone, agentId={}, sessionId={}", key, session.getId());
+        if (log.isDebugEnabled()) {
+          log.debug("[agent-ws] session gone, agentId={}, sessionId={}", key, session.getId());
+        }
       }
     }
 

@@ -112,8 +112,10 @@ final class ControlPlaneTokenManager {
           elapsedMillis(startedNanos));
       return result.token();
     } catch (RestClientException e) {
-      log.debug(
-          "[cdp-relay] control plane login failed, elapsedMs={}", elapsedMillis(startedNanos), e);
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[cdp-relay] control plane login failed, elapsedMs={}", elapsedMillis(startedNanos), e);
+      }
       throw new ServiceUnavailableException(
           KailashErrorCode.SERVICE_UNAVAILABLE, "control plane login failed", e);
     }

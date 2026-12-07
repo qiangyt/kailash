@@ -44,9 +44,11 @@ public class AuditService {
             public void afterCompletion(int status) {
               if (status != STATUS_COMMITTED) {
 
-                log.debug(
-                    "[audit] business transaction rolled back, dropping audit event, type={}",
-                    entity.getEventType());
+                if (log.isDebugEnabled()) {
+                  log.debug(
+                      "[audit] business transaction rolled back, dropping audit event, type={}",
+                      entity.getEventType());
+                }
                 return;
               }
               persistInLocalTransaction(entity);

@@ -159,7 +159,10 @@ public final class RelayConnection implements UpstreamConnection.Listener, Manag
         closeBoth(1011, "auto-attach setup failed");
       }
     } else {
-      log.debug("[cdp-relay] own command ok: slotId={} method={} ownId={}", slotId, method, ownId);
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[cdp-relay] own command ok: slotId={} method={} ownId={}", slotId, method, ownId);
+      }
     }
   }
 

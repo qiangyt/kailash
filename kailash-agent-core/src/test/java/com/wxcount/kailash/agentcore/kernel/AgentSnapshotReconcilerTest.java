@@ -8,11 +8,15 @@ import com.wxcount.ijsonrpc.JsonRpcDispatcher;
 import com.wxcount.ijsonrpc.JsonRpcRequest;
 import com.wxcount.ijsonrpc.JsonRpcResponse;
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -82,6 +86,40 @@ class AgentSnapshotReconcilerTest {
 
     assertThat(deleted).containsExactly("stale-orphan.snap");
     assertThat(Files.exists(orphan)).isFalse();
+  }
+
+  @Test
+  void brokenSymlinkOrphanTreatedAsOldAndDeleted() throws IOException {
+    Path link = dir.resolve("broken-link.snap");
+    try {
+      Files.createSymbolicLink(link, dir.resolve("no-such-target"));
+    } catch (UnsupportedOperationException | IOException e) {
+      Assumptions.assumeTrue(false, "文件系统不支持符号链接: " + e);
+    }
+    Instant fetchedAt = Instant.now().plus(AgentSnapshotReconciler.RECENT_WINDOW.multipliedBy(2));
+
+    List<String> deleted = reconciler.reconcile(Set.of(), fetchedAt);
+
+    assertThat(deleted).containsExactly("broken-link.snap");
+    assertThat(Files.exists(link, java.nio.file.LinkOption.NOFOLLOW_LINKS)).isFalse();
+  }
+
+  @Test
+  void unreadableDirScanReturnsPartialWithoutThrowing() throws IOException {
+    Assumptions.assumeTrue(
+        FileSystems.getDefault().supportedFileAttributeViews().contains("posix"),
+        "非 POSIX 文件系统跳过（权限模拟不可用）");
+    Path locked = dir.resolve("locked");
+    Set<PosixFilePermission> noRead = PosixFilePermissions.fromString("-wx------");
+    Files.createDirectory(locked, PosixFilePermissions.asFileAttribute(noRead));
+    try {
+      AgentSnapshotReconciler lockedReconciler = new AgentSnapshotReconciler(locked);
+
+      assertThat(lockedReconciler.reconcile(Set.of(), Instant.now())).isEmpty();
+    } finally {
+
+      Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwx------"));
+    }
   }
 
   @Test

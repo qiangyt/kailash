@@ -198,6 +198,45 @@ class CdpDiscoveryControllerTest {
 
   @Test
   @DisplayName(
+      "④b list: item without targetId is skipped (fail-closed), valid targets still rendered")
+  void list_itemWithoutTargetIdIsSkipped() throws Exception {
+    UpstreamJsonClient upstreamJson = new UpstreamJsonClient(Duration.ofSeconds(5));
+    tools.jackson.databind.JsonNode noTargetId = Json.MAPPER.createObjectNode().put("type", "page");
+    GetTargetsFetcher fetcher =
+        browserWsUrl -> List.of(noTargetId, targetInfo("T9", CONTEXT_ID, "kept"));
+    mvc =
+        MockMvcBuilders.standaloneSetup(
+                new CdpDiscoveryController(
+                    new RelaySeams(
+                        TestObjectProviders.fixed(authorizer),
+                        TestObjectProviders.fixed(category -> null)),
+                    upstreamJson,
+                    new CdpTargetCatalog(upstreamJson, fetcher)))
+            .setControllerAdvice(new BaseExceptionStatusAdvice())
+            .defaultResponseCharacterEncoding(StandardCharsets.UTF_8)
+            .build();
+
+    mvc.perform(get("/api/slots/slot-1/cdp/json/list").header(HttpHeaders.HOST, HOST))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$", hasSize(1)))
+        .andExpect(jsonPath("$[0].id").value("T9"));
+  }
+
+  @Test
+  @DisplayName(
+      "②b version: upstream /json/version is not a JSON object (array) → 502, error body"
+          + " without the upstream address")
+  void version_upstreamNotAnObject_badGateway() throws Exception {
+    versionBody = "[{\"Browser\":\"Chrome/149.0.7399.0\"}]";
+
+    mvc.perform(get("/api/slots/slot-1/cdp/json/version").header(HttpHeaders.HOST, HOST))
+        .andExpect(status().isBadGateway())
+        .andExpect(jsonPath("$.error").exists())
+        .andExpect(content().string(not(containsString(chromeHttpBase))));
+  }
+
+  @Test
+  @DisplayName(
       "⑤ seam denial: 403 (Forbidden) / 404 (NotFound) passed through per host advice contract")
   void seamDenial_mapsSeemlessHttpStatus() throws Exception {
     Mockito.doThrow(new ForbiddenException(AuthErrorCode.FORBIDDEN))

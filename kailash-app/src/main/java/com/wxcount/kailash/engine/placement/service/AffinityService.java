@@ -91,13 +91,15 @@ public class AffinityService {
     affinityRepository.save(entity);
     auditRewrites(
         tenantId, clientId, category, previous, instanceName, instance.getSite(), operator);
-    log.debug(
-        "[placement] affinity remember tenant={}, client={}, category={}, instance={}, site={}",
-        tenantId,
-        clientId,
-        category,
-        instanceName,
-        instance.getSite());
+    if (log.isDebugEnabled()) {
+      log.debug(
+          "[placement] affinity remember tenant={}, client={}, category={}, instance={}, site={}",
+          tenantId,
+          clientId,
+          category,
+          instanceName,
+          instance.getSite());
+    }
   }
 
   private boolean notExpired(AffinityEntity entity) {

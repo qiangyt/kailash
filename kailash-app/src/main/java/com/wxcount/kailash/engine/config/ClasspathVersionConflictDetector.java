@@ -39,7 +39,9 @@ public final class ClasspathVersionConflictDetector {
         p = Path.of(url.toURI());
       } catch (Exception e) {
 
-        log.debug("[classpath-conflict] skip unparseable classpath url: {}", url, e);
+        if (log.isDebugEnabled()) {
+          log.debug("[classpath-conflict] skip unparseable classpath url: {}", url, e);
+        }
         continue;
       }
       if (!Files.isRegularFile(p) || !p.toString().endsWith(".jar")) {
@@ -88,7 +90,9 @@ public final class ClasspathVersionConflictDetector {
       }
     } catch (IOException | RuntimeException ex) {
 
-      log.debug("jar scan skipped: {}", jarPath, ex);
+      if (log.isDebugEnabled()) {
+        log.debug("jar scan skipped: {}", jarPath, ex);
+      }
     }
   }
 }

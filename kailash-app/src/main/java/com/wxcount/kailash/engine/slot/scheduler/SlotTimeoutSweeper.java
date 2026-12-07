@@ -65,14 +65,18 @@ public class SlotTimeoutSweeper implements SchedulingConfigurer {
               slot.getCreatedAt(),
               slot.getExpiresAt());
         } catch (NotFoundException e) {
-          log.debug(
-              "[slot-timeout] slot already returned concurrently: slotId={}", slot.getSlotId());
+          if (log.isDebugEnabled()) {
+            log.debug(
+                "[slot-timeout] slot already returned concurrently: slotId={}", slot.getSlotId());
+          }
         } catch (ConflictException e) {
 
-          log.debug(
-              "[slot-timeout] slot in transitional state, skip this round: slotId={}",
-              slot.getSlotId(),
-              e);
+          if (log.isDebugEnabled()) {
+            log.debug(
+                "[slot-timeout] slot in transitional state, skip this round: slotId={}",
+                slot.getSlotId(),
+                e);
+          }
         } catch (Exception e) {
           log.warn(
               "[slot-timeout] reclaim failed, will retry next round: slotId={}, category={}",
@@ -88,15 +92,19 @@ public class SlotTimeoutSweeper implements SchedulingConfigurer {
           slotFacade.reconcileStuckSlot(stuck);
         } catch (NotFoundException e) {
 
-          log.debug(
-              "[slot-timeout] stuck slot already reconciled concurrently: slotId={}",
-              stuck.getSlotId());
+          if (log.isDebugEnabled()) {
+            log.debug(
+                "[slot-timeout] stuck slot already reconciled concurrently: slotId={}",
+                stuck.getSlotId());
+          }
         } catch (ConflictException e) {
 
-          log.debug(
-              "[slot-timeout] stuck slot state conflict, skip this round: slotId={}",
-              stuck.getSlotId(),
-              e);
+          if (log.isDebugEnabled()) {
+            log.debug(
+                "[slot-timeout] stuck slot state conflict, skip this round: slotId={}",
+                stuck.getSlotId(),
+                e);
+          }
         } catch (Exception e) {
 
           log.warn(

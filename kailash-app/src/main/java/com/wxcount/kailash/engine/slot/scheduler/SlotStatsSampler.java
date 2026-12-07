@@ -74,7 +74,9 @@ public class SlotStatsSampler implements SchedulingConfigurer {
           sampled,
           skipped);
     } else {
-      log.debug("[slot-stats] sample round done: no sampleable slots");
+      if (log.isDebugEnabled()) {
+        log.debug("[slot-stats] sample round done: no sampleable slots");
+      }
     }
   }
 
@@ -82,10 +84,12 @@ public class SlotStatsSampler implements SchedulingConfigurer {
     String signature = e.getClass().getSimpleName() + ": " + e.getMessage();
     String previous = lastFailures.put(slot.getSlotId(), signature);
     if (signature.equals(previous)) {
-      log.debug(
-          "[slot-stats] sample failed again for slot {}, skipping: {}",
-          slot.getSlotId(),
-          signature);
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[slot-stats] sample failed again for slot {}, skipping: {}",
+            slot.getSlotId(),
+            signature);
+      }
     } else {
       log.warn(
           "[slot-stats] sample failed for slot {}, skipping (repeats log at debug): {}",

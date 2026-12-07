@@ -712,10 +712,12 @@ public class SlotService {
           .ifPresent(row -> auditService.record(reconcileFailedAudit(row, startMillis)));
       return true;
     }
-    log.debug(
-        "[slot-service] reconcile skipped FAILED marking for slot {} (row vanished or status"
-            + " changed concurrently)",
-        slotId);
+    if (log.isDebugEnabled()) {
+      log.debug(
+          "[slot-service] reconcile skipped FAILED marking for slot {} (row vanished or status"
+              + " changed concurrently)",
+          slotId);
+    }
     return false;
   }
 
@@ -850,9 +852,11 @@ public class SlotService {
         new TransactionSynchronization() {
           @Override
           public void afterCommit() {
-            log.debug(
-                "[slot-service] snapshot delete committed, pushing agent refs list, agentId={}",
-                agentId);
+            if (log.isDebugEnabled()) {
+              log.debug(
+                  "[slot-service] snapshot delete committed, pushing agent refs list, agentId={}",
+                  agentId);
+            }
             agentOperationService.pushSnapshotRefs(agentId);
           }
         });

@@ -73,10 +73,12 @@ public final class CdpDiscoveryController {
           targetCatalog.slotTargets(slot.chromeHttpBase(), slot.contextId())) {
         String targetId = targetInfo.path("targetId").asString(null);
         if (targetId == null) {
-          log.debug(
-              "[cdp-relay] list item without targetId skipped: slotId={} item={}",
-              slotId,
-              targetInfo);
+          if (log.isDebugEnabled()) {
+            log.debug(
+                "[cdp-relay] list item without targetId skipped: slotId={} item={}",
+                slotId,
+                targetInfo);
+          }
           continue;
         }
         ObjectNode item = items.addObject();

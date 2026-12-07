@@ -50,8 +50,10 @@ public final class TransientGetTargetsFetcher implements GetTargetsFetcher {
             });
     try {
       List<JsonNode> targets = result.get(RESPONSE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
-      log.debug(
-          "[cdp-relay] transient getTargets ok: url={}, count={}", browserWsUrl, targets.size());
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[cdp-relay] transient getTargets ok: url={}, count={}", browserWsUrl, targets.size());
+      }
       return targets;
     } catch (TimeoutException e) {
 
@@ -104,9 +106,11 @@ public final class TransientGetTargetsFetcher implements GetTargetsFetcher {
     @Override
     public void onFrame(JsonNode frame, String methodOfPendingCommand) {
 
-      log.debug(
-          "[cdp-relay] transient browser ws unexpected frame dropped: method={}",
-          frame.path("method").asString());
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[cdp-relay] transient browser ws unexpected frame dropped: method={}",
+            frame.path("method").asString());
+      }
     }
 
     @Override

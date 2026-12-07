@@ -126,13 +126,15 @@ public class AuditQueryService {
         PageRequest.of(
             page, size, Sort.by(direction, parsed.field()).and(Sort.by(direction, "id")));
     Page<AuditEventView> result = repository.findAll(spec, pageable).map(AuditQueryService::toView);
-    log.debug(
-        "[audit-query] events total={} items={} page={} size={} sort={}",
-        result.getTotalElements(),
-        result.getNumberOfElements(),
-        page,
-        size,
-        parsed.field() + "," + (parsed.asc() ? "asc" : "desc"));
+    if (log.isDebugEnabled()) {
+      log.debug(
+          "[audit-query] events total={} items={} page={} size={} sort={}",
+          result.getTotalElements(),
+          result.getNumberOfElements(),
+          page,
+          size,
+          parsed.field() + "," + (parsed.asc() ? "asc" : "desc"));
+    }
     return new AuditEventPage(
         result.getContent(), result.getNumber(), result.getSize(), result.getTotalElements());
   }
@@ -227,13 +229,15 @@ public class AuditQueryService {
           KailashErrorCode.INVALID_ARGUMENT,
           "audit stats window too broad (fetched >50000 rows), narrow from/to");
     }
-    log.debug(
-        "[audit-stats] groupBy={} from={} to={} granularity={} fetched={}",
-        query.groupBy(),
-        effectiveFrom,
-        effectiveTo,
-        query.granularity(),
-        events.size());
+    if (log.isDebugEnabled()) {
+      log.debug(
+          "[audit-stats] groupBy={} from={} to={} granularity={} fetched={}",
+          query.groupBy(),
+          effectiveFrom,
+          effectiveTo,
+          query.granularity(),
+          events.size());
+    }
 
     Map<String, List<AuditEventEntity>> grouped =
         events.stream().collect(Collectors.groupingBy(e -> getGroupKey(e, query.groupBy())));
@@ -376,7 +380,9 @@ public class AuditQueryService {
         repository.findBySlotIdOrderByOccurredAtAscIdAsc(slotId).stream()
             .map(AuditQueryService::toView)
             .toList();
-    log.debug("[audit-query] slotHistory slotId={} items={}", slotId, history.size());
+    if (log.isDebugEnabled()) {
+      log.debug("[audit-query] slotHistory slotId={} items={}", slotId, history.size());
+    }
     return history;
   }
 

@@ -186,8 +186,11 @@ public class AgentOperationService {
     List<OperationEntity> unresolved =
         repository.findByAgentIdAndStatusIn(agentId, UNRESOLVED_STATES);
     if (unresolved.isEmpty()) {
-      log.debug(
-          "[agent-operation] reconnect reconcile skipped, no unresolved rows, agentId={}", agentId);
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[agent-operation] reconnect reconcile skipped, no unresolved rows, agentId={}",
+            agentId);
+      }
       return;
     }
     List<String> operationIds = unresolved.stream().map(OperationEntity::getId).toList();
@@ -491,11 +494,13 @@ public class AgentOperationService {
       String source, String agentId, AgentMessages.OpReport report) {
     OperationEntity operation = repository.findById(report.operationId()).orElse(null);
     if (operation == null) {
-      log.debug(
-          "[agent-operation] {} report for unknown operation skipped, operationId={}, agentId={}",
-          source,
-          report.operationId(),
-          agentId);
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[agent-operation] {} report for unknown operation skipped, operationId={}, agentId={}",
+            source,
+            report.operationId(),
+            agentId);
+      }
       return null;
     }
     if (!operation.getAgentId().equals(agentId)) {

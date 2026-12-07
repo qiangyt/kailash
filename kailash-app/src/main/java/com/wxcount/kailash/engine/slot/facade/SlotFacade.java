@@ -627,7 +627,7 @@ public class SlotFacade implements SlotApi {
   @Transactional
   public boolean reconcileClaimInTransaction(String slotId, SlotStatus status) {
     boolean claimed = slotService.claimStuckSlot(slotId, status);
-    if (!claimed) {
+    if (!claimed && log.isDebugEnabled()) {
       log.debug(
           "[slot-timeout] stuck slot already claimed or transitioned, skip: slotId={}, status={}",
           slotId,

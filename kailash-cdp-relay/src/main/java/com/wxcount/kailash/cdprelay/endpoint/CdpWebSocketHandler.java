@@ -154,10 +154,12 @@ public final class CdpWebSocketHandler extends TextWebSocketHandler {
   public void afterConnectionClosed(WebSocketSession session, CloseStatus closeStatus) {
     RelayConnection connection = (RelayConnection) session.getAttributes().get(ATTR_CONNECTION);
     if (connection == null) {
-      log.debug(
-          "[cdp-relay] downstream closed without connection: sessionId={} status={}",
-          session.getId(),
-          closeStatus);
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[cdp-relay] downstream closed without connection: sessionId={} status={}",
+            session.getId(),
+            closeStatus);
+      }
       releaseReservation(session.getAttributes(), null);
       return;
     }
@@ -211,10 +213,12 @@ public final class CdpWebSocketHandler extends TextWebSocketHandler {
     try {
       session.close(new CloseStatus(code, reason));
     } catch (IOException | IllegalStateException e) {
-      log.debug(
-          "[cdp-relay] session close failed (already closed?): sessionId={}, {}",
-          session.getId(),
-          e.toString());
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[cdp-relay] session close failed (already closed?): sessionId={}, {}",
+            session.getId(),
+            e.toString());
+      }
     }
   }
 

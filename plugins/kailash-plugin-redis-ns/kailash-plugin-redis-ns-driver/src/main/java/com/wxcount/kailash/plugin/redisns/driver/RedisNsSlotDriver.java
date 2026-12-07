@@ -384,10 +384,12 @@ public class RedisNsSlotDriver implements SlotDriver {
 
             long pttl = jedis.pttl(physicalKey);
             if (pttl == -2) {
-              log.debug(
-                  "[redis-ns-driver] snapshot skips key expired after DUMP: prefix={}, key={}",
-                  prefix,
-                  physicalKey);
+              if (log.isDebugEnabled()) {
+                log.debug(
+                    "[redis-ns-driver] snapshot skips key expired after DUMP: prefix={}, key={}",
+                    prefix,
+                    physicalKey);
+              }
               continue;
             }
             long ttlMillis = pttl == -1 ? -1L : pttl;

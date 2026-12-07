@@ -36,7 +36,9 @@ public final class EndpointGuard {
       addresses = InetAddress.getAllByName(host);
     } catch (Exception e) {
 
-      log.debug("[endpoint-guard] DNS resolution failed for host={}, passing to probe", host, e);
+      if (log.isDebugEnabled()) {
+        log.debug("[endpoint-guard] DNS resolution failed for host={}, passing to probe", host, e);
+      }
       return;
     }
     for (InetAddress addr : addresses) {

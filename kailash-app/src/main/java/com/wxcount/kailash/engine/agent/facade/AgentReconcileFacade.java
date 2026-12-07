@@ -99,10 +99,12 @@ public class AgentReconcileFacade implements DisposableBean {
 
   private void markSnapshotPushOutcome(String agentId, Boolean accepted, Throwable error) {
     if (error != null) {
-      log.debug(
-          "[agent-reconcile] snapshot refs push not delivered, agentId={}, kept/next trigger",
-          agentId,
-          error);
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[agent-reconcile] snapshot refs push not delivered, agentId={}, kept/next trigger",
+            agentId,
+            error);
+      }
       return;
     }
     if (accepted) {

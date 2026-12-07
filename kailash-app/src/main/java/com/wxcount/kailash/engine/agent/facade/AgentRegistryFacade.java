@@ -429,11 +429,13 @@ public class AgentRegistryFacade {
             heartbeatFlipContext(health, threshold));
       }
     }
-    log.debug(
-        "[agent-registry] heartbeat applied, agentId={}, instances={}, at={}",
-        agentId,
-        instances.size(),
-        now);
+    if (log.isDebugEnabled()) {
+      log.debug(
+          "[agent-registry] heartbeat applied, agentId={}, instances={}, at={}",
+          agentId,
+          instances.size(),
+          now);
+    }
   }
 
   private void logHeartbeatVerdict(

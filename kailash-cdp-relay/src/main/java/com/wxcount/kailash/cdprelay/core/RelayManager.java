@@ -53,7 +53,7 @@ public final class RelayManager implements RelayLifecycle {
           reserved[0] = reservation;
           return current;
         });
-    if (reserved[0] != null) {
+    if (reserved[0] != null && log.isDebugEnabled()) {
       log.debug("[cdp-relay] connection reserved: slotId={} user={}", slotId, user);
     }
     return Optional.ofNullable(reserved[0]);
@@ -101,7 +101,9 @@ public final class RelayManager implements RelayLifecycle {
   public void unregister(WebSocketSession session, ManagedConnection connection) {
     OpenConnection open = take(connection.slotId(), connection);
     if (open == null) {
-      log.debug("[cdp-relay] unregister of unknown connection: slotId={}", connection.slotId());
+      if (log.isDebugEnabled()) {
+        log.debug("[cdp-relay] unregister of unknown connection: slotId={}", connection.slotId());
+      }
       return;
     }
     log.info(
@@ -117,8 +119,10 @@ public final class RelayManager implements RelayLifecycle {
   public void closeSlot(String slotId, String reason) {
     SlotState state = slots.get(slotId);
     if (state == null || state.open().isEmpty()) {
-      log.debug(
-          "[cdp-relay] closeSlot with no live connections: slotId={} reason={}", slotId, reason);
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[cdp-relay] closeSlot with no live connections: slotId={} reason={}", slotId, reason);
+      }
       return;
     }
     List<OpenConnection> snapshot =

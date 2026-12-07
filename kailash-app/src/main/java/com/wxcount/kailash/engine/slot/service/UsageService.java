@@ -120,15 +120,17 @@ public class UsageService {
               snapshotRepository.sumSizeByOwner(owner),
               latestHourOf(hourlyByOwner.get(owner))));
     }
-    log.debug(
-        "[usage-summary] user={} root={} owners={} total={} page={} size={} ownerFilter={}",
-        current.username(),
-        isRoot,
-        pageOwners.size(),
-        total,
-        page,
-        size,
-        ownerFilter);
+    if (log.isDebugEnabled()) {
+      log.debug(
+          "[usage-summary] user={} root={} owners={} total={} page={} size={} ownerFilter={}",
+          current.username(),
+          isRoot,
+          pageOwners.size(),
+          total,
+          page,
+          size,
+          ownerFilter);
+    }
     return new UsageSummaryPage(items, page, size, total);
   }
 

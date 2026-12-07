@@ -130,13 +130,15 @@ public class SlotQueryService {
             .distinct()
             .toList();
     Map<String, OwnerView> owners = loadOwnerViews(ownerIds);
-    log.debug(
-        "[slot-query] pageSlots user={} root={} q={} total={} items={}",
-        current.username(),
-        isRoot,
-        query.q(),
-        page.getTotalElements(),
-        page.getNumberOfElements());
+    if (log.isDebugEnabled()) {
+      log.debug(
+          "[slot-query] pageSlots user={} root={} q={} total={} items={}",
+          current.username(),
+          isRoot,
+          query.q(),
+          page.getTotalElements(),
+          page.getNumberOfElements());
+    }
     return page.map(slot -> toView(slot, owners.get(slot.getOwner())));
   }
 
@@ -234,14 +236,16 @@ public class SlotQueryService {
                         s.getCategory(),
                         s.getAgentId(),
                         s.getTenantId()));
-    log.debug(
-        "[slot-query] pageSnapshots user={} root={} slotId={} q={} total={} items={}",
-        current.username(),
-        isRoot,
-        query.slotId(),
-        query.q(),
-        page.getTotalElements(),
-        page.getNumberOfElements());
+    if (log.isDebugEnabled()) {
+      log.debug(
+          "[slot-query] pageSnapshots user={} root={} slotId={} q={} total={} items={}",
+          current.username(),
+          isRoot,
+          query.slotId(),
+          query.q(),
+          page.getTotalElements(),
+          page.getNumberOfElements());
+    }
     return page;
   }
 

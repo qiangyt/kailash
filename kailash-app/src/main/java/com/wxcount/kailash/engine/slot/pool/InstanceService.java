@@ -460,22 +460,26 @@ public class InstanceService {
       if (!locked.isHealthy()) {
 
         requirePinnedHealthy(locked, pinnedInstance, category);
-        log.debug(
-            "[slot-placement] candidate {} skipped in lock re-check: unhealthy (detail={})",
-            locked.getName(),
-            locked.getLastProbeDetail());
+        if (log.isDebugEnabled()) {
+          log.debug(
+              "[slot-placement] candidate {} skipped in lock re-check: unhealthy (detail={})",
+              locked.getName(),
+              locked.getLastProbeDetail());
+        }
         rejectedInLock.add(
             locked.getName() + " (unhealthy, detail=" + locked.getLastProbeDetail() + ")");
         continue;
       }
       if (requestedVersion != null
           && !VersionMatcher.matches(List.of(requestedVersion), locked.getVersion())) {
-        log.debug(
-            "[slot-placement] candidate {} skipped in lock re-check: version {} does not match"
-                + " requested {}",
-            locked.getName(),
-            locked.getVersion(),
-            requestedVersion);
+        if (log.isDebugEnabled()) {
+          log.debug(
+              "[slot-placement] candidate {} skipped in lock re-check: version {} does not match"
+                  + " requested {}",
+              locked.getName(),
+              locked.getVersion(),
+              requestedVersion);
+        }
         rejectedInLock.add(
             locked.getName()
                 + " (version "
@@ -488,11 +492,13 @@ public class InstanceService {
 
       long used = slotRepository.countByInstanceName(category, locked.getName());
       if (used >= locked.getCapacity()) {
-        log.debug(
-            "[slot-placement] candidate {} skipped in lock re-check: at capacity ({}/{})",
-            locked.getName(),
-            used,
-            locked.getCapacity());
+        if (log.isDebugEnabled()) {
+          log.debug(
+              "[slot-placement] candidate {} skipped in lock re-check: at capacity ({}/{})",
+              locked.getName(),
+              used,
+              locked.getCapacity());
+        }
         rejectedInLock.add(
             locked.getName() + " (at capacity " + used + "/" + locked.getCapacity() + ")");
         continue;
@@ -777,11 +783,13 @@ public class InstanceService {
 
     if (slotRepository.existsByCategoryAndInstanceNameAndStatusIn(
         category, instanceName, EnumSet.of(SlotStatus.ALLOCATING, SlotStatus.PROVISIONING))) {
-      log.debug(
-          "[instance-pool] skip context reconciliation on {}/{}: in-flight acquire/provision"
-              + " slot row detected (ALLOCATING/PROVISIONING), retry next probe cycle",
-          category,
-          instanceName);
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[instance-pool] skip context reconciliation on {}/{}: in-flight acquire/provision"
+                + " slot row detected (ALLOCATING/PROVISIONING), retry next probe cycle",
+            category,
+            instanceName);
+      }
       return;
     }
     Set<String> ledgered = Set.copyOf(slotRepository.findResourceNames(category, instanceName));

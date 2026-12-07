@@ -183,8 +183,11 @@ public class UserFacade implements UserApi {
 
   private void rejectExternalMode(String operation) {
     if (isExternalMode()) {
-      log.debug(
-          "[user-facade] external mode rejected local account operation: operation={}", operation);
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[user-facade] external mode rejected local account operation: operation={}",
+            operation);
+      }
       throw new SystemException(AuthErrorCode.MODE_EXTERNAL);
     }
   }

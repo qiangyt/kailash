@@ -67,8 +67,10 @@ public class SlotStatsRollupScheduler implements SchedulingConfigurer {
       Instant start = state.getLastAttemptedHour().plus(ONE_HOUR);
       long pendingHours = Duration.between(start, lastCompletedHour).toHours() + 1;
       if (pendingHours <= 0) {
-        log.debug(
-            "[slot-stats-rollup] nothing pending (watermark={})", state.getLastAttemptedHour());
+        if (log.isDebugEnabled()) {
+          log.debug(
+              "[slot-stats-rollup] nothing pending (watermark={})", state.getLastAttemptedHour());
+        }
         return;
       }
 

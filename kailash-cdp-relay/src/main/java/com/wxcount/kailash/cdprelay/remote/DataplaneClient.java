@@ -119,7 +119,9 @@ public class DataplaneClient {
       request.header(HttpHeaders.AUTHORIZATION, credentials);
     }
     long startedNanos = System.nanoTime();
-    log.debug("[cdp-relay] control plane request start, path={}", path);
+    if (log.isDebugEnabled()) {
+      log.debug("[cdp-relay] control plane request start, path={}", path);
+    }
     try {
       T response =
           request
@@ -130,17 +132,21 @@ public class DataplaneClient {
                   (httpRequest, httpResponse) -> {
                     int status = httpResponse.getStatusCode().value();
                     String message = ControlPlaneResponses.message(httpResponse, status);
-                    log.debug(
-                        "[cdp-relay] control plane request rejected, path={}, status={}",
-                        path,
-                        status);
+                    if (log.isDebugEnabled()) {
+                      log.debug(
+                          "[cdp-relay] control plane request rejected, path={}, status={}",
+                          path,
+                          status);
+                    }
                     throw remoteException(status, message);
                   })
               .requiredBody(responseType);
-      log.debug(
-          "[cdp-relay] control plane request succeeded, path={}, elapsedMs={}",
-          path,
-          elapsedMillis(startedNanos));
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[cdp-relay] control plane request succeeded, path={}, elapsedMs={}",
+            path,
+            elapsedMillis(startedNanos));
+      }
       return response;
     } catch (ResourceAccessException e) {
       throw requestUnavailable(path, startedNanos, e);
@@ -154,7 +160,9 @@ public class DataplaneClient {
       request.header(HttpHeaders.AUTHORIZATION, credentials);
     }
     long startedNanos = System.nanoTime();
-    log.debug("[cdp-relay] control plane request start, path={}", path);
+    if (log.isDebugEnabled()) {
+      log.debug("[cdp-relay] control plane request start, path={}", path);
+    }
     try {
       T response =
           request
@@ -164,17 +172,21 @@ public class DataplaneClient {
                   (httpRequest, httpResponse) -> {
                     int status = httpResponse.getStatusCode().value();
                     String message = ControlPlaneResponses.message(httpResponse, status);
-                    log.debug(
-                        "[cdp-relay] control plane request rejected, path={}, status={}",
-                        path,
-                        status);
+                    if (log.isDebugEnabled()) {
+                      log.debug(
+                          "[cdp-relay] control plane request rejected, path={}, status={}",
+                          path,
+                          status);
+                    }
                     throw remoteException(status, message);
                   })
               .requiredBody(responseType);
-      log.debug(
-          "[cdp-relay] control plane request succeeded, path={}, elapsedMs={}",
-          path,
-          elapsedMillis(startedNanos));
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[cdp-relay] control plane request succeeded, path={}, elapsedMs={}",
+            path,
+            elapsedMillis(startedNanos));
+      }
       return response;
     } catch (ResourceAccessException e) {
       throw requestUnavailable(path, startedNanos, e);
@@ -183,11 +195,13 @@ public class DataplaneClient {
 
   private static ServiceUnavailableException requestUnavailable(
       String path, long startedNanos, ResourceAccessException cause) {
-    log.debug(
-        "[cdp-relay] control plane request failed, path={}, elapsedMs={}",
-        path,
-        elapsedMillis(startedNanos),
-        cause);
+    if (log.isDebugEnabled()) {
+      log.debug(
+          "[cdp-relay] control plane request failed, path={}, elapsedMs={}",
+          path,
+          elapsedMillis(startedNanos),
+          cause);
+    }
     return new ServiceUnavailableException(
         KailashErrorCode.SERVICE_UNAVAILABLE, "control plane request failed: " + path, cause);
   }

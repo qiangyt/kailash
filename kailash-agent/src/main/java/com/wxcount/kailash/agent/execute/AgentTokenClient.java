@@ -103,10 +103,12 @@ public class AgentTokenClient {
           TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos));
       return result;
     } catch (RestClientResponseException | ResourceAccessException e) {
-      log.debug(
-          "[kailash-agent] control plane login failed, elapsedMs={}",
-          TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos),
-          e);
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[kailash-agent] control plane login failed, elapsedMs={}",
+            TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos),
+            e);
+      }
       throw new ServiceUnavailableException(
           KailashErrorCode.SERVICE_UNAVAILABLE, "control plane login failed", e);
     }

@@ -140,7 +140,9 @@ public class AgentConnectionRunner implements ApplicationRunner, DisposableBean 
       List<AgentMessages.HeartbeatRequest.AgentInstanceHealth> reports =
           properties.getInstances().stream().map(this::probeInstance).toList();
       client.notify(NOTIFY_HEARTBEAT, new AgentMessages.HeartbeatRequest(reports));
-      log.debug("[kailash-agent] heartbeat sent, instances={}", reports.size());
+      if (log.isDebugEnabled()) {
+        log.debug("[kailash-agent] heartbeat sent, instances={}", reports.size());
+      }
     } catch (Exception e) {
       log.warn("[kailash-agent] heartbeat failed", e);
     }

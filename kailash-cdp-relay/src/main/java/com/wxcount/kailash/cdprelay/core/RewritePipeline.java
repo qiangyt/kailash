@@ -46,13 +46,15 @@ public final class RewritePipeline {
     boolean closeDownstreamAfterSend =
         decision.action() == CommandDecision.Action.SYNTHESIZE
             && METHOD_BROWSER_CLOSE.equals(frame.method());
-    log.debug(
-        "[cdp-pipeline] command slotId={} id={} method={} -> {} closeDownstream={}",
-        state.slotId(),
-        frame.id(),
-        frame.method(),
-        decision.action(),
-        closeDownstreamAfterSend);
+    if (log.isDebugEnabled()) {
+      log.debug(
+          "[cdp-pipeline] command slotId={} id={} method={} -> {} closeDownstream={}",
+          state.slotId(),
+          frame.id(),
+          frame.method(),
+          decision.action(),
+          closeDownstreamAfterSend);
+    }
     return switch (decision.action()) {
       case PASS_THROUGH -> new DownstreamVerdict(true, frame.raw(), null, false);
       case PASS_WITH_REWRITE ->

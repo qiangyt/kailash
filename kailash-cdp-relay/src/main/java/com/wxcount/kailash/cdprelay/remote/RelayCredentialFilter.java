@@ -63,7 +63,9 @@ public final class RelayCredentialFilter extends OncePerRequestFilter {
         try {
           token = URLDecoder.decode(rawValue, StandardCharsets.UTF_8);
         } catch (IllegalArgumentException e) {
-          log.debug("[cdp-relay] malformed token query parameter; treating it as missing", e);
+          if (log.isDebugEnabled()) {
+            log.debug("[cdp-relay] malformed token query parameter; treating it as missing", e);
+          }
           return null;
         }
       }

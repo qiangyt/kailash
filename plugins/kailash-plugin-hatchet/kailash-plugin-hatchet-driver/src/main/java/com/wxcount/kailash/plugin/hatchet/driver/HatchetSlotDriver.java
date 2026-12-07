@@ -282,8 +282,10 @@ public class HatchetSlotDriver implements SlotDriver {
   private void deleteTenant(HatchetAdminClient admin, String slotId, String tenantId) {
     try {
       admin.deleteTenant(tenantId);
-      log.debug(
-          "[hatchet-driver] delete tenant executed: slotId={}, tenantId={}", slotId, tenantId);
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[hatchet-driver] delete tenant executed: slotId={}, tenantId={}", slotId, tenantId);
+      }
     } catch (RuntimeException e) {
       log.error(
           "[hatchet-driver] delete tenant failed: slotId={}, tenantId={}", slotId, tenantId, e);

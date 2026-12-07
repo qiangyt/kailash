@@ -337,7 +337,7 @@ public class AgentOperationExecutor {
 
   public void handleAck(String operationId) {
     UnconfirmedEntry removed = unconfirmed.remove(operationId);
-    if (removed != null) {
+    if (removed != null && log.isDebugEnabled()) {
       log.debug(
           "[kailash-agent] operation {} acked by control plane, status={}",
           operationId,

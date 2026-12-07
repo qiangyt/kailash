@@ -36,9 +36,11 @@ public final class RelayWsContainerBuffers implements ServletContextAware, Initi
     }
     Object container = servletContext.getAttribute(ServerContainer.class.getName());
     if (!(container instanceof ServerContainer serverContainer)) {
-      log.debug(
-          "[cdp-relay] no jakarta websocket ServerContainer in ServletContext (mock servlet"
-              + " environment?), skip receive-buffer config");
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[cdp-relay] no jakarta websocket ServerContainer in ServletContext (mock servlet"
+                + " environment?), skip receive-buffer config");
+      }
       return;
     }
     serverContainer.setDefaultMaxTextMessageBufferSize(maxTextMessageBufferSize);

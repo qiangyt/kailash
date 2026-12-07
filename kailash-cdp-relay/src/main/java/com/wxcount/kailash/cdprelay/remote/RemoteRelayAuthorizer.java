@@ -25,11 +25,13 @@ public final class RemoteRelayAuthorizer implements RelayAuthorizer {
     AuthContext.set(
         new AuthContext.CurrentUser(
             authorization.userId(), authorization.username(), authorization.role(), null));
-    log.debug(
-        "[cdp-relay] AuthContext populated after control plane authorization, slotId={}, userId={}, role={}",
-        slotId,
-        authorization.userId(),
-        authorization.role());
+    if (log.isDebugEnabled()) {
+      log.debug(
+          "[cdp-relay] AuthContext populated after control plane authorization, slotId={}, userId={}, role={}",
+          slotId,
+          authorization.userId(),
+          authorization.role());
+    }
     return authorization.toSlotView();
   }
 }

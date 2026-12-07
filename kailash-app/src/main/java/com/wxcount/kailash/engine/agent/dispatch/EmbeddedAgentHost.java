@@ -102,10 +102,12 @@ public final class EmbeddedAgentHost implements DisposableBean {
       List<AgentMessages.HeartbeatRequest.AgentInstanceHealth> reports =
           config.properties().getInstances().stream().map(this::probeInstance).toList();
       facade.heartbeatEmbedded(new AgentMessages.HeartbeatRequest(reports));
-      log.debug(
-          "[embedded-agent] heartbeat applied, agentId={}, instances={}",
-          properties.getEmbeddedId(),
-          reports.size());
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[embedded-agent] heartbeat applied, agentId={}, instances={}",
+            properties.getEmbeddedId(),
+            reports.size());
+      }
     } catch (Exception e) {
       log.warn("[embedded-agent] heartbeat failed", e);
     }

@@ -374,10 +374,12 @@ public class RedisPinnedSlotDriver implements SlotDriver {
             long pttl = jedis.pttl(key);
             if (pttl == -2) {
 
-              log.debug(
-                  "[redis-pinned-driver] snapshot skips key expired after DUMP: dbIndex={}, key={}",
-                  dbIndex,
-                  key);
+              if (log.isDebugEnabled()) {
+                log.debug(
+                    "[redis-pinned-driver] snapshot skips key expired after DUMP: dbIndex={}, key={}",
+                    dbIndex,
+                    key);
+              }
               continue;
             }
             data.put(key, new KeySnapshot(dumped, pttl == -1 ? -1L : pttl));

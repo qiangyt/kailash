@@ -140,9 +140,11 @@ final class WsTransientCdpClient implements TransientCdpClient {
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
     } catch (Exception e) {
-      log.debug(
-          "[transient-cdp] close handshake failed (connection already terminal?): {}",
-          e.toString());
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[transient-cdp] close handshake failed (connection already terminal?): {}",
+            e.toString());
+      }
     } finally {
       httpClient.close();
     }

@@ -67,6 +67,17 @@ class RelayCredentialFilterTest {
   }
 
   @Test
+  @DisplayName("malformed query token (%zz not decodable): treated as missing, chain still runs")
+  void malformedQueryTokenTreatedAsMissing() throws Exception {
+    MockHttpServletRequest request = request(CDP_PATH);
+    request.setQueryString("token=%zz");
+
+    String duringChain = doFilterAndCapture(request);
+
+    assertThat(duringChain).as("解不了的 token 按缺失处理，凭证不设置").isNull();
+  }
+
+  @Test
   @DisplayName("empty Authorization header: falls back to ?token=t1 and converts to Bearer t1")
   void emptyAuthorizationHeaderFallsBackToQueryToken() throws Exception {
     MockHttpServletRequest request = request(CDP_PATH);

@@ -93,12 +93,14 @@ public final class HatchetSchedulerPartitionAssigner implements AutoCloseable {
       ps.setString(1, tenantId);
 
       int affected = ps.executeUpdate();
-      log.debug(
-          "[hatchet-driver] assign scheduler partition executed: slotId={}, tenantId={},"
-              + " affectedRows={}",
-          req.slotId(),
-          tenantId,
-          affected);
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[hatchet-driver] assign scheduler partition executed: slotId={}, tenantId={},"
+                + " affectedRows={}",
+            req.slotId(),
+            tenantId,
+            affected);
+      }
     } catch (SQLException | RuntimeException e) {
 
       log.error(

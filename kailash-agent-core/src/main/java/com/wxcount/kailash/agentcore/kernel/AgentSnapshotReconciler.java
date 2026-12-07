@@ -54,9 +54,11 @@ public class AgentSnapshotReconciler {
   public ReconcileResult reconcilePushed(Set<String> liveRefs, BooleanSupplier busyGate) {
     if (busyGate.getAsBoolean()) {
       pendingRefs.set(liveRefs);
-      log.debug(
-          "[agent-snapshot-reconcile] push skipped, operation in flight (will re-push on next"
-              + " trigger; local retry armed for inflight drain)");
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "[agent-snapshot-reconcile] push skipped, operation in flight (will re-push on next"
+                + " trigger; local retry armed for inflight drain)");
+      }
       return new ReconcileResult(List.of(), true);
     }
     return reconcileNow(liveRefs);
@@ -65,10 +67,12 @@ public class AgentSnapshotReconciler {
   private ReconcileResult reconcileNow(Set<String> liveRefs) {
     Instant refsFetchedAt = Instant.now();
     List<String> deleted = reconcile(liveRefs, refsFetchedAt);
-    log.debug(
-        "[agent-snapshot-reconcile] reconcile done, liveRefs={}, deleted={}",
-        liveRefs.size(),
-        deleted.size());
+    if (log.isDebugEnabled()) {
+      log.debug(
+          "[agent-snapshot-reconcile] reconcile done, liveRefs={}, deleted={}",
+          liveRefs.size(),
+          deleted.size());
+    }
     return new ReconcileResult(deleted, false);
   }
 
@@ -131,8 +135,10 @@ public class AgentSnapshotReconciler {
         }
         if (isModifiedAfter(file, recentCutoff)) {
 
-          log.debug(
-              "[agent-snapshot-reconcile] skip recently modified file (in-flight?): {}", name);
+          if (log.isDebugEnabled()) {
+            log.debug(
+                "[agent-snapshot-reconcile] skip recently modified file (in-flight?): {}", name);
+          }
           continue;
         }
         try {
@@ -157,7 +163,9 @@ public class AgentSnapshotReconciler {
     try {
       return Files.getLastModifiedTime(file).toInstant().isAfter(cutoff);
     } catch (IOException e) {
-      log.debug("[agent-snapshot-reconcile] mtime read failed, treat as old: {}", file, e);
+      if (log.isDebugEnabled()) {
+        log.debug("[agent-snapshot-reconcile] mtime read failed, treat as old: {}", file, e);
+      }
       return false;
     }
   }

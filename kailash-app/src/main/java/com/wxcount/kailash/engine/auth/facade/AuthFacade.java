@@ -57,7 +57,9 @@ public class AuthFacade implements AuthApi {
 
   public LoginResult loginWithIp(String username, String password, String clientIp) {
     if ("external".equals(properties.getMode())) {
-      log.debug("[auth-facade] external mode rejected login: username={}", username);
+      if (log.isDebugEnabled()) {
+        log.debug("[auth-facade] external mode rejected login: username={}", username);
+      }
       throw new SystemException(AuthErrorCode.MODE_EXTERNAL);
     }
     try {

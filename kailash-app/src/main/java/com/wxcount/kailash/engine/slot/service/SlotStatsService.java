@@ -161,14 +161,16 @@ public class SlotStatsService {
         sampleRepository
             .findAll(spec, pageableOf(query, sortField))
             .map(SlotStatsService::toSampleView);
-    log.debug(
-        "[slot-stats] pageSamples user={} root={} slotId={} categories={} total={} items={}",
-        current.username(),
-        isRoot,
-        query.slotId(),
-        query.categories(),
-        page.getTotalElements(),
-        page.getNumberOfElements());
+    if (log.isDebugEnabled()) {
+      log.debug(
+          "[slot-stats] pageSamples user={} root={} slotId={} categories={} total={} items={}",
+          current.username(),
+          isRoot,
+          query.slotId(),
+          query.categories(),
+          page.getTotalElements(),
+          page.getNumberOfElements());
+    }
     return page;
   }
 
@@ -205,13 +207,15 @@ public class SlotStatsService {
         hourlyRepository
             .findAll(spec, pageableOf(query, sortField))
             .map(SlotStatsService::toHourlyView);
-    log.debug(
-        "[slot-stats] pageHourly user={} root={} categories={} total={} items={}",
-        current.username(),
-        isRoot,
-        query.categories(),
-        page.getTotalElements(),
-        page.getNumberOfElements());
+    if (log.isDebugEnabled()) {
+      log.debug(
+          "[slot-stats] pageHourly user={} root={} categories={} total={} items={}",
+          current.username(),
+          isRoot,
+          query.categories(),
+          page.getTotalElements(),
+          page.getNumberOfElements());
+    }
     return page;
   }
 

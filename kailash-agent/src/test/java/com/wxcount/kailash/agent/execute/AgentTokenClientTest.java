@@ -84,6 +84,19 @@ class AgentTokenClientTest {
   }
 
   @Test
+  void unresponsiveControlPlaneLoginThrowsServiceUnavailable() throws IOException {
+    try (java.net.ServerSocket silent = new java.net.ServerSocket(0)) {
+      AgentTokenClient unresponsive =
+          new AgentTokenClient(
+              "http://127.0.0.1:" + silent.getLocalPort(), "agent-1", "pw", Duration.ofMillis(500));
+
+      assertThatThrownBy(unresponsive::authorizationHeader)
+          .isInstanceOf(ServiceUnavailableException.class)
+          .hasCauseInstanceOf(org.springframework.web.client.ResourceAccessException.class);
+    }
+  }
+
+  @Test
   void loginResponseWithoutTokenRejected() {
     server.tokenToReturn = "";
     server.expiresAt = Instant.now().plus(Duration.ofHours(12));
