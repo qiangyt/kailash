@@ -161,7 +161,9 @@ public class UserFacade implements UserApi {
   @Override
   @Transactional(readOnly = true)
   public UserResponse getCurrentUser(String userId) {
-    rejectExternalMode("getCurrentUser");
+    if (isExternalMode()) {
+      return userManagementService.getCurrentUserFromDirectory(userId);
+    }
     return toResponse(userManagementService.getCurrentUser(userId));
   }
 

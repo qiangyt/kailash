@@ -24,7 +24,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -165,6 +164,15 @@ public class RemoteUserDirectory {
           e.getMessage());
       return Optional.empty();
     }
+    if (users == null
+        || users.stream()
+            .anyMatch(user -> user == null || user.id() == null || user.id().isBlank())) {
+      log.warn(
+          "[user-directory] directory response has no user list or an entry without id: url={}, entryCount={}",
+          url,
+          users == null ? "null" : users.size());
+      return Optional.empty();
+    }
     DirectorySnapshot snapshot = new DirectorySnapshot(List.copyOf(users));
     this.cache = new CachedSnapshot(snapshot, clock.instant().plus(CACHE_TTL));
     log.info("[user-directory] directory snapshot refreshed: users={}, url={}", users.size(), url);
@@ -179,29 +187,17 @@ public class RemoteUserDirectory {
   }
 
   private static String snippet(String body) {
-    if (body == null) {
-      return "-";
-    }
     return body.length() > FAILURE_BODY_SNIPPET_MAX
         ? body.substring(0, FAILURE_BODY_SNIPPET_MAX) + "...(truncated)"
         : body;
   }
 
   public UserRole kailashRoleOf(DirectoryUser user) {
-    if (hasAnyRole(user.roles(), Set.copyOf(config.getRootRoles()))) {
-      return UserRole.ROOT;
-    }
-    if (hasAnyRole(user.roles(), Set.copyOf(config.getAgentRoles()))) {
-      return UserRole.AGENT;
-    }
-    return config.getAgentUsers().contains(user.id()) ? UserRole.AGENT : UserRole.USER;
-  }
-
-  public static boolean hasRootRole(List<String> roles, Set<String> rootRoles) {
-    return hasAnyRole(roles, rootRoles);
-  }
-
-  public static boolean hasAnyRole(List<String> roles, Set<String> roleCodes) {
-    return roles != null && roles.stream().anyMatch(roleCodes::contains);
+    return ExternalRoleMapper.mapRole(
+        user.roles(),
+        user.id(),
+        config.getRootRoles(),
+        config.getAgentRoles(),
+        config.getAgentUsers());
   }
 }

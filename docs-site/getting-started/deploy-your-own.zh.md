@@ -24,7 +24,7 @@
 以下命令都在 `e2e/stack/` 目录下执行，只用于隔离测试栈：
 
 1. **建 `.env`**——`cp .env.example .env` 后按需调整：镜像 tag、下面的端口表、非密标识符。端口只在撞车时才需要改。
-2. **检查 `.env.local`**——仓里已提供这份进 git 的文件，里面是隔离测试栈专用的团队共享弱口令。必填键为 `KAILASH_ROOT_PASSWORD`、`KAILASH_CLIENT_PASSWORD`、`MINIO_ROOT_PASSWORD`、`MYSQL_ROOT_PASSWORD`、`RABBITMQ_DEFAULT_PASSWORD`、`REDIS_ADMIN_PASSWORD`、`HATCHET_ADMIN_PASSWORD`、`HATCHET_META_PG_PASSWORD`、`KAILASH_CDP_RELAY_AGENT_PASSWORD`、`KAILASH_PUBLIC_AGENT_PASSWORD`。`KAILASH_PUBLIC_AGENT_USERNAME` 在 `.env` 里自带可用缺省值（`kailash-public-agent`）；要给隔离测试栈换 agent 账号名就改 `.env` 里的这一键。缺键时 compose 直接以 `missing <KEY>` fail-fast。这些弱口令不得用于隔离测试栈之外的任何部署；真实部署独立管理自己的凭证。local 模式下 init 自动建 relay 与 agent 的 AGENT 账号，两者用各自账号密码 login，不需要手工准备 token；本阶段 external 模式还要把 `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` 配成 IAM 签发的 ROOT 服务 token。
+2. **检查 `.env.local`**——仓里已提供这份进 git 的文件，里面是隔离测试栈专用的团队共享弱口令。必填键为 `KAILASH_ROOT_PASSWORD`、`KAILASH_CLIENT_PASSWORD`、`MINIO_ROOT_PASSWORD`、`MYSQL_ROOT_PASSWORD`、`RABBITMQ_DEFAULT_PASSWORD`、`REDIS_ADMIN_PASSWORD`、`HATCHET_ADMIN_PASSWORD`、`HATCHET_META_PG_PASSWORD`、`KAILASH_CDP_RELAY_AGENT_PASSWORD`、`KAILASH_PUBLIC_AGENT_PASSWORD`。`KAILASH_PUBLIC_AGENT_USERNAME` 在 `.env` 里自带可用缺省值（`kailash-public-agent`）；要给隔离测试栈换 agent 账号名就改 `.env` 里的这一键。缺键时 compose 直接以 `missing <KEY>` fail-fast。这些弱口令不得用于隔离测试栈之外的任何部署；真实部署独立管理自己的凭证。local 模式下 init 自动建 relay 与 agent 的 AGENT 账号，两者用各自账号密码 login，不需要手工准备 token；本阶段 external 模式还要把 `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` 配成能映射为 AGENT 的专用 IAM 用户 token（它的 `sub` 列在 `KAILASH_AUTH_EXTERNAL_AGENT_USERS` 里，或 roles 含 `agent-roles` 配的码）——不要用管理员 token，也不要用机器流 token。
 3. **export 拨号地址**——消费方访问栈所用的宿主地址。它必须同时被你的机器和栈内容器拨通（下一步会把它渲染进 agent 注册的 endpoint）：
 
    ```bash

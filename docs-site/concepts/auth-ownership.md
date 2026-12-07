@@ -45,8 +45,12 @@ JWKS-compatible identity provider) instead. Bearer
 JWTs verified against the provider's JWKS endpoint are the **only** channel: Basic
 and the login endpoint are off, and the local user-management endpoints answer
 `501 AUTH-1011` — user administration lives in the IAM, whose user directory
-backs `GET /api/users` instead. A token whose roles include the configured
-root-role code (default `KAILASH_ROOT`) is treated as ROOT. The mode requires
+backs `GET /api/users` instead. A token whose roles include any configured
+root-role code (`kailash.auth.external.root-roles`) is treated as ROOT, and
+the same mapping decides the role shown for each user in that directory
+listing. Token roles are the IAM's permission codes, so `root-roles` has to
+name a real one — the `KAILASH_ROOT` default is only a placeholder (see
+[External Auth (IAM)](../administration/external-auth.md)). The mode requires
 its issuer/JWKS/directory settings to be present; kailash refuses to start on
 a half-configured external mode rather than accepting unverifiable tokens.
 
@@ -101,7 +105,7 @@ kind of human slot user.
 | --- | --- | --- | --- |
 | Slot day-to-day: acquire, provision, release, snapshot, restore — **own** slots/snapshots only | yes | — | yes |
 | Category discovery and read-only instance lists | yes | yes | yes |
-| Other read-only views: slot lists (own), `/api/users/me` | yes | — | yes |
+| Other read-only views: slot lists (own), `/api/users/me` | yes | yes | yes |
 | Dataplane `authorize` | yes, subject to slot ownership | yes, subject to the same checks | yes |
 | Dataplane `alive` | — | yes | yes |
 | Agent WS channel (`agent-ws` handshake / notify / reverse RPC) | — | yes | yes |
@@ -120,10 +124,11 @@ allowlist rejects every other `/api/*` path for AGENT; it cannot acquire slots,
 manage users, or administer instances.
 
 In `external` mode, an IAM token maps to an AGENT service account when its
-roles contain a dedicated code from `kailash.auth.external.agent-roles`
-(default `KAILASH_AGENT`), or when its exact `sub` is listed in
+roles contain a dedicated permission code from
+`kailash.auth.external.agent-roles` (default `KAILASH_AGENT` — a placeholder
+unless the IAM issues that exact code), or when its exact `sub` is listed in
 `kailash.auth.external.agent-users`. ROOT takes precedence. Shared permissions
-such as `IAM_TEAM_VIEW` must not be configured as an agent role. The data-plane
+such as `IAM_TEAM_VIEW` must not be configured in `agent-roles`. The data-plane
 process still forwards each end user's credentials separately for `authorize`.
 
 ## Tenants

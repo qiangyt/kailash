@@ -93,7 +93,7 @@ server 的回环控制口拨出，SOCKS 口由 client 反向注册在栈网络�
 | --- | --- |
 | `KAILASH_ROOT_PASSWORD` | ROOT 账号 seed 密码（缺了、或短于 12 字符，kailash 都拒绝启动——root 是单账号最高权，下限严于普通用户建号的 8） |
 | `KAILASH_META_ENCRYPTION_KEY` | meta 数据库加密必填密钥，Base64 编码后必须恰好 32 字节；无默认值，app 与 Flyway 必须同值。仓内 e2e 固定值仅限测试 |
-| `KAILASH_CDP_RELAY_AGENT_PASSWORD` | relay 的 AGENT 账号密码。local 模式由 `kailash-init-accounts` 自动建号，relay 用同一账号密码 login 并缓存 token，401 后自动重 login，不需要手工准备 token；本阶段 external 模式还要把 `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` 配成 IAM 签发的 ROOT 服务 token |
+| `KAILASH_CDP_RELAY_AGENT_PASSWORD` | relay 的 AGENT 账号密码。local 模式由 `kailash-init-accounts` 自动建号，relay 用同一账号密码 login 并缓存 token，401 后自动重 login，不需要手工准备 token；本阶段 external 模式还要把 `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` 配成能映射为 AGENT 的专用 IAM 用户 token（`sub` 列在 `KAILASH_AUTH_EXTERNAL_AGENT_USERS` 里，或 roles 含 `agent-roles` 配的码）——不要用管理员 token，也不要用机器流 token |
 | `KAILASH_PUBLIC_AGENT_USERNAME` / `KAILASH_PUBLIC_AGENT_PASSWORD` | 栈内 agent 的 AGENT 账号——`kailash-init-accounts` 幂等建号，agent 用同一凭证 login（`agentId` = username） |
 | `KAILASH_CLIENT_PASSWORD` | `kailash-init-accounts` 建的消费方用户的口令（`KAILASH_CLIENT_USER` 可覆盖缺省用户名）——slot 流量用它，`root` 留给管理面 |
 | `MINIO_ROOT_USER` / `RABBITMQ_DEFAULT_USER` / `MINIO_ROOT_PASSWORD` / `MYSQL_ROOT_PASSWORD` / `RABBITMQ_DEFAULT_PASSWORD` / `REDIS_ADMIN_PASSWORD` / `HATCHET_ADMIN_PASSWORD` | infra 管理员用户名与凭证——agent 用同一批值解析 `agent-runtime.yml` 里的占位符，所以必须和 `docker-compose.yml` 里的服务配置一致 |

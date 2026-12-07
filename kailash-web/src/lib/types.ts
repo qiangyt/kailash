@@ -106,7 +106,7 @@ export interface UserView {
   id: string;
   username: string;
   nickName: string;
-  role: "ROOT" | "USER";
+  role: "ROOT" | "AGENT" | "USER";
   createdAt: string;
 }
 

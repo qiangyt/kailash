@@ -13,6 +13,8 @@ import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.common.misc.NanoIdGenerator;
 import com.wxcount.kailash.engine.agent.websocket.AgentConnectionRegistry;
 import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory;
+import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory.DirectorySnapshot;
+import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory.DirectoryUser;
 import com.wxcount.kailash.engine.auth.repository.UserEntity;
 import com.wxcount.kailash.engine.auth.repository.UserRepository;
 import com.wxcount.kailash.engine.slot.repository.SlotRepository;
@@ -179,34 +181,52 @@ public class UserManagementService {
   }
 
   public List<UserResponse> listFromDirectory() {
+    RemoteUserDirectory directory = requireRemoteDirectory("listFromDirectory");
+    DirectorySnapshot snapshot =
+        directory.current().orElseThrow(() -> directoryUnavailable("GET /api/users"));
+    return snapshot.list().stream().map(user -> toDirectoryResponse(directory, user)).toList();
+  }
+
+  public UserResponse getCurrentUserFromDirectory(String userId) {
+    RemoteUserDirectory directory = requireRemoteDirectory("getCurrentUserFromDirectory");
+    DirectorySnapshot snapshot =
+        directory.current().orElseThrow(() -> directoryUnavailable("GET /api/users/me"));
+    return snapshot.list().stream()
+        .filter(user -> user.id().equals(userId))
+        .findFirst()
+        .map(user -> toDirectoryResponse(directory, user))
+        .orElseThrow(() -> new NotFoundException(AuthErrorCode.USER_NOT_FOUND));
+  }
+
+  private RemoteUserDirectory requireRemoteDirectory(String operation) {
     RemoteUserDirectory directory = remoteUserDirectory.getIfAvailable();
     if (directory == null) {
 
       throw new InternalErrorException(
           SystemErrorCode.ILLEGAL_STATE,
-          "RemoteUserDirectory not wired (should be present when kailash.auth.mode=external) - listFromDirectory is only callable in external mode");
+          "RemoteUserDirectory not wired (should be present when kailash.auth.mode=external) - "
+              + operation
+              + " is only callable in external mode");
     }
-    return directory
-        .current()
-        .map(
-            snapshot ->
-                snapshot.list().stream()
-                    .map(
-                        user ->
-                            new UserResponse(
-                                user.id(),
-                                user.username(),
-                                user.displayName(),
-                                directory.kailashRoleOf(user).name(),
-                                null,
-                                null,
-                                null))
-                    .toList())
-        .orElseThrow(
-            () ->
-                new ServiceUnavailableException(
-                    KailashErrorCode.SERVICE_UNAVAILABLE,
-                    "wxcount-iam user directory unavailable (data source of GET /api/users)"));
+    return directory;
+  }
+
+  private static ServiceUnavailableException directoryUnavailable(String operation) {
+    return new ServiceUnavailableException(
+        KailashErrorCode.SERVICE_UNAVAILABLE,
+        "wxcount-iam user directory unavailable (data source of " + operation + ")");
+  }
+
+  private static UserResponse toDirectoryResponse(
+      RemoteUserDirectory directory, DirectoryUser user) {
+    return new UserResponse(
+        user.id(),
+        user.username(),
+        user.displayName(),
+        directory.kailashRoleOf(user).name(),
+        null,
+        null,
+        null);
   }
 
   public void delete(String userId) {

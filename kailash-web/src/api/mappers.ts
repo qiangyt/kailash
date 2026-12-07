@@ -138,7 +138,7 @@ export function toViewUser(user: UserResponse): UserView {
     id: user.id ?? "",
     username: user.username ?? "",
     nickName: user.nickName ?? "",
-    role: (user.role === "ROOT" ? "ROOT" : "USER") as UserView["role"],
+    role: (user.role === "ROOT" || user.role === "AGENT" ? user.role : "USER") as UserView["role"],
     createdAt: iso(user.createdAt),
   };
 }

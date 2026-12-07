@@ -7,7 +7,7 @@ import { ResponseError } from "kailash-client-ts";
 import { api, apiErrorMessage } from "./client";
 import type { UserResponse } from "kailash-client-ts";
 
-export type UserRole = "ROOT" | "USER";
+export type UserRole = "ROOT" | "AGENT" | "USER";
 
 export interface AuthUser {
   username: string;
@@ -36,7 +36,7 @@ function toAuthUser(user: UserResponse): AuthUser {
   return {
     username: user.username ?? "",
     nickName: user.nickName ?? "",
-    role: user.role === "ROOT" ? "ROOT" : "USER",
+    role: user.role === "ROOT" || user.role === "AGENT" ? user.role : "USER",
   };
 }
 

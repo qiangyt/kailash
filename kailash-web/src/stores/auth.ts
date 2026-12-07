@@ -12,15 +12,12 @@ import {
   oidcRemoveUser,
   oidcSigninCallback,
 } from "../oidc/kailashOidc";
-import type { User } from "oidc-client-ts";
 
 export type { AuthUser, UserRole };
 
 export type AuthMode = "local" | "external";
 
 const TOKEN_STORAGE_KEY = "kailash_token";
-
-const ROOT_ROLE_CODE = "KAILASH_ROOT";
 
 export function hasOidcCallbackParams(): boolean {
   const params = new URLSearchParams(window.location.search);
@@ -42,18 +39,6 @@ function stripOidcCallbackParams(): void {
   const url = new URL(window.location.href);
   url.search = "";
   window.history.replaceState(window.history.state, "", url.href);
-}
-
-function oidcUserToAuthUser(user: User): AuthUser {
-  const profile = user.profile as Record<string, unknown>;
-  const name = typeof profile.name === "string" ? profile.name : "";
-  const sub = typeof profile.sub === "string" ? profile.sub : "";
-  const roles = Array.isArray(profile.roles) ? profile.roles.filter((r): r is string => typeof r === "string") : [];
-  return {
-    username: name || sub,
-    nickName: name || sub,
-    role: roles.includes(ROOT_ROLE_CODE) ? "ROOT" : "USER",
-  };
 }
 
 export const useAuthStore = defineStore("auth", {
@@ -97,15 +82,16 @@ export const useAuthStore = defineStore("auth", {
       const user = await oidcSigninCallback();
       this.mode = "external";
       this.token = user.access_token;
-      this.user = oidcUserToAuthUser(user);
+      await this.fetchMe();
       stripOidcCallbackParams();
     },
 
     async hydrateOidcSession(): Promise<void> {
       const user = await getOidcUser();
       if (user !== null) {
+        this.mode = "external";
         this.token = user.access_token;
-        this.user = oidcUserToAuthUser(user);
+        await this.fetchMe();
       }
     },
 

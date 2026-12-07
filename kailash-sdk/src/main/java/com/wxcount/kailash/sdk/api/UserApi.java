@@ -13,10 +13,10 @@ import java.util.List;
  * {@link UserResponse} (passwordHash never leaves the API surface).
  *
  * <p><b>External authentication mode gate</b>: when {@code kailash.auth.mode=external}, the write
- * surface of the local account system and the self endpoints (create / delete / changePassword /
- * changeOwnPassword / getCurrentUser / updateOwnProfile) all return 501 {@code MODE_EXTERNAL} (user
- * management belongs to wxcount-iam); {@code list} is not gated, and its data source switches to
- * the wxcount-iam user directory.
+ * surface of the local account system (create / delete / changePassword / changeOwnPassword /
+ * updateOwnProfile) returns 501 {@code MODE_EXTERNAL} (user management belongs to wxcount-iam).
+ * {@code list} and {@code getCurrentUser} are not gated: they read the wxcount-iam user directory,
+ * including the role calculated by the same mapping used for token authentication.
  */
 public interface UserApi {
 
@@ -113,11 +113,12 @@ public interface UserApi {
    *
    * @param userId the caller's own user id (the HTTP entry resolves it from AuthContext in the
    *     controller)
-   * @return the caller's own profile (without passwordHash)
+   * @return the caller's own profile (without passwordHash); in external mode this is the matching
+   *     wxcount-iam directory entry, with {@code createdAt/tenantId/agentPool} set to null
    * @throws com.wxcount.common.exception.NotFoundException user does not exist (USER_NOT_FOUND,
    *     404; extremely rare — the account was deleted concurrently while the token was still valid)
-   * @throws com.wxcount.common.exception.SystemException external authentication mode
-   *     (MODE_EXTERNAL, 501)
+   * @throws com.wxcount.common.exception.ServiceUnavailableException in external mode, the
+   *     wxcount-iam user directory is unavailable (503)
    */
   UserResponse getCurrentUser(String userId);
 

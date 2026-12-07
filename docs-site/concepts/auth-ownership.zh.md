@@ -15,7 +15,7 @@
 
 另有一条窄口回退：`?token=<bearer>` **只在 CDP（Chrome DevTools Protocol）面路径**受理——WebSocket 升级 `/api/slots/{slotId}/cdp` 与 `/cdp/json/version|list` 发现端点——因为 CDP 生态的 stock 客户端没法给 WebSocket 升级请求带头。其余 REST 端点一律要求 `Authorization` 头、缺头即 401——token 不必出现在普通 API 面的 URL 里。
 
-**`external`**——kailash 改为信任外部 IAM 提供方（任何兼容 OIDC / JWKS 的身份提供方）。经该提供方的 JWKS 端点验签的 Bearer JWT 是**唯一**通道：Basic 和登录端点关闭，本地用户管理端点一律答 `501 AUTH-1011`——用户管理归该 IAM，`GET /api/users` 也改为列它的用户目录。token 的 roles 里带配置的 root 角色码（默认 `KAILASH_ROOT`）即为 ROOT。external 模式要求 issuer/JWKS/目录等配置齐全；配了一半的 external 模式 kailash 拒绝启动，而不是收下无法验签的 token 带病运行。
+**`external`**——kailash 改为信任外部 IAM 提供方（任何兼容 OIDC / JWKS 的身份提供方）。经该提供方的 JWKS 端点验签的 Bearer JWT 是**唯一**通道：Basic 和登录端点关闭，本地用户管理端点一律答 `501 AUTH-1011`——用户管理归该 IAM，`GET /api/users` 也改为列它的用户目录。token 的 roles 里带任一配置的 root 映射码（`kailash.auth.external.root-roles`）即为 ROOT；目录列表里每个用户的角色也按同一份映射码判定。token 的 roles 是 IAM 的权限码，所以 `root-roles` 必须配成真实存在的码——缺省 `KAILASH_ROOT` 只是占位（见[外部认证（IAM）](../administration/external-auth.zh.md)）。external 模式要求 issuer/JWKS/目录等配置齐全；配了一半的 external 模式 kailash 拒绝启动，而不是收下无法验签的 token 带病运行。
 
 ## 可观测性端点
 
@@ -50,7 +50,7 @@ URL 值，依赖审计发现已知漏洞也会失败；Maven test 阶段和日�
 | --- | --- | --- | --- |
 | slot 日常：acquire、provision、release、snapshot、restore——仅限**自己的** slot/快照 | 可 | — | 可 |
 | category 发现与实例只读列表 | 可 | 可 | 可 |
-| 其他只读视图：（自己的）slot 列表、`/api/users/me` | 可 | — | 可 |
+| 其他只读视图：（自己的）slot 列表、`/api/users/me` | 可 | 可 | 可 |
 | dataplane `authorize` | 可，仍查 slot 归属 | 可，执行相同检查 | 可 |
 | dataplane `alive` | — | 可 | 可 |
 | agent WS 通道（`agent-ws` 握手 / notify / 反向 RPC） | — | 可 | 可 |
@@ -62,7 +62,7 @@ URL 值，依赖审计发现已知漏洞也会失败；Maven test 阶段和日�
 
 `local` 模式下，参考栈的 `kailash-init` 经 `POST /api/users` 以 `role=AGENT` 自动建号——一个给独立 CDP relay、一个给栈内数据面 agent。各用自己账号的用户名和密码调 `POST /api/auth/login`，缓存 Bearer token；请求 401 时自动重 login 一次并重试原请求。AGENT 走一份默认拒绝的白名单，其余 `/api/*` 路径一律 403；它不能 acquire slot、管理用户或管理实例。
 
-`external` 模式下，IAM token 的 roles 含 `kailash.auth.external.agent-roles` 的专用角色码（缺省 `KAILASH_AGENT`），或 `sub` 精确命中 `kailash.auth.external.agent-users`，任一处命中即映射为本控制面的 AGENT 服务账号；ROOT 优先。不要把 `IAM_TEAM_VIEW` 等共享权限配成 agent 角色。握手 `authorize` 仍单独透传最终用户凭证，不会把服务 token 当成最终用户身份。
+`external` 模式下，IAM token 的 roles 含 `kailash.auth.external.agent-roles` 的专用权限码（缺省 `KAILASH_AGENT`——除非 IAM 确实签发这个码，否则只是占位），或 `sub` 精确命中 `kailash.auth.external.agent-users`，任一处命中即映射为本控制面的 AGENT 服务账号；ROOT 优先。不要把 `IAM_TEAM_VIEW` 等共享权限配进 `agent-roles`。握手 `authorize` 仍单独透传最终用户凭证，不会把服务 token 当成最终用户身份。
 
 ## 租户 { #租户 }
 

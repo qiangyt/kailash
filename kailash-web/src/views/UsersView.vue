@@ -47,6 +47,7 @@
       </template>
       <template #role="{ record }">
         <a-tag v-if="record.role === 'ROOT'" size="small" color="arcoblue">ROOT</a-tag>
+        <a-tag v-else-if="record.role === 'AGENT'" size="small" color="green">AGENT</a-tag>
         <a-tag v-else size="small">USER</a-tag>
       </template>
       <template #createdAt="{ record }">
@@ -142,7 +143,7 @@ const filteredRows = computed(() => {
   return sortByField(result, sortField.value as keyof UserView & string, sortAsc.value);
 });
 
-const roleOptions: FilterOption[] = [{ value: "ROOT" }, { value: "USER" }];
+const roleOptions: FilterOption[] = [{ value: "ROOT" }, { value: "AGENT" }, { value: "USER" }];
 
 const columns = computed<TableColumnData[]>(() => {
   const sortOrder = (field: string): "ascend" | "descend" | undefined =>

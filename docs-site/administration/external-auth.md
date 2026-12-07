@@ -37,16 +37,19 @@ targets standalone or delivered deployments that run next to an IAM.
   endpoints answer `501 AUTH-1011` (`MODE_EXTERNAL`) — including
   `POST /api/auth/login`, since logging in *is* local user administration;
   `GET /api/users` reads the IAM's user directory instead of the local
-  table.
+  table, and derives each listed user's role from the directory roles with
+  the same mapping as tokens.
 - **The web UI redirects.** The login form is replaced by a "Sign in with IAM"
   button that runs an OIDC redirect (see [Web UI](../guides/web-ui.md)).
 - **ROOT is mapped, not seeded into use.** A token whose `roles` claim
-  contains any configured root-role code is treated as ROOT.
+  contains any configured root-role code is treated as ROOT. Those roles are
+  the IAM's permission codes, so the mapping has to name real ones — see
+  [Mapping codes must be real permission codes](#mapping-codes-must-be-real-permission-codes).
 - **AGENT mapping.** A token maps to AGENT when its roles contain a dedicated
-  code from `kailash.auth.external.agent-roles` (default `KAILASH_AGENT`), or
-  when its exact `sub` is listed in `kailash.auth.external.agent-users`. ROOT
-  takes precedence. Do not put shared permissions such as `IAM_TEAM_VIEW` in
-  `agent-roles`.
+  permission code from `kailash.auth.external.agent-roles` (default
+  `KAILASH_AGENT` — also a placeholder, see below), or when its exact `sub`
+  is listed in `kailash.auth.external.agent-users`. ROOT takes precedence.
+  Do not put shared permissions such as `IAM_TEAM_VIEW` in `agent-roles`.
 - **`KAILASH_ROOT_PASSWORD` is still required** at startup even though the
   local credential path is closed — the root row keeps being seeded.
 
@@ -75,13 +78,14 @@ used. First-party clients seed `idp.audience` to their own client id. Set
 `KAILASH_AUTH_EXTERNAL_AUDIENCE` to that value — not automatically to the
 client id. The `iam-token` directory credential is unrelated: it is used
 only for directory requests and does not determine the expected audience.
-The relay uses a dedicated IAM user and a PKCE client whose `idp.audience`
-equals `KAILASH_AUTH_EXTERNAL_AUDIENCE`. The bundled stack puts that user's
-exact `sub` in `KAILASH_AUTH_EXTERNAL_AGENT_USERS`; it keeps `agent-roles` at
-the dedicated default `KAILASH_AGENT` and does not put `IAM_TEAM_VIEW` there.
-An unlisted user holding `IAM_TEAM_VIEW` therefore remains USER. The directory
-machine token must not be reused as the relay credential; machine-client
-tokens currently carry no roles and are not service-account identities.
+The relay uses a dedicated IAM user whose token maps to AGENT: its exact
+`sub` is listed in `KAILASH_AUTH_EXTERNAL_AGENT_USERS`, or its roles contain
+a code from `agent-roles`. Do not give the relay an administrator token (it
+passes the same gate with full privileges) or a machine-client token (it
+carries no roles and maps to USER unless its subject is listed). A user who
+only holds a shared permission such as `IAM_TEAM_VIEW` stays USER. The
+directory machine token must not be reused as the relay credential: the two
+are issued for different audiences.
 
 The bundled external stack registers `kailash-web` from the seeded SPA
 client's settings and enforces the seed `idp.audience` on every run, including
@@ -92,11 +96,16 @@ that audience value, not the new `kailash-web` client id. Tokens with no
 
 ## Optional keys
 
+The first three rows are the mapping keys. kailash treats `root-roles` as
+optional because it has a default, but a deployment whose IAM does not issue
+`KAILASH_ROOT` must set it (see the next section); the compose file in this
+repository makes it required.
+
 | Property | Env | Meaning |
 | --- | --- | --- |
-| `kailash.auth.external.root-roles` | `KAILASH_AUTH_EXTERNAL_ROOT_ROLES` | Comma-separated role codes that map to ROOT (default `KAILASH_ROOT`) — configurable so IAM-side role renames need no kailash code change |
-| `kailash.auth.external.agent-roles` | `KAILASH_AUTH_EXTERNAL_AGENT_ROLES` | Comma-separated dedicated role codes that map to AGENT (default `KAILASH_AGENT`); never configure shared user permissions |
-| `kailash.auth.external.agent-users` | `KAILASH_AUTH_EXTERNAL_AGENT_USERS` | Comma-separated exact token subjects (`sub`) allowed to map to AGENT; default empty. OR-ed with dedicated agent roles |
+| `kailash.auth.external.root-roles` | `KAILASH_AUTH_EXTERNAL_ROOT_ROLES` | Comma-separated permission codes that map to ROOT (default `KAILASH_ROOT` — a placeholder; set a code your IAM really issues, see below) |
+| `kailash.auth.external.agent-roles` | `KAILASH_AUTH_EXTERNAL_AGENT_ROLES` | Comma-separated permission codes that map to AGENT (default `KAILASH_AGENT` — also a placeholder). Grant the code only to agent accounts; never shared user permissions |
+| `kailash.auth.external.agent-users` | `KAILASH_AUTH_EXTERNAL_AGENT_USERS` | Comma-separated exact token subjects (`sub`) allowed to map to AGENT; default empty. OR-ed with the agent permission codes |
 | `kailash.auth.external.web-authority` | `KAILASH_AUTH_EXTERNAL_WEB_AUTHORITY` | IAM base **from the user's browser point of view**, for web OIDC login; also added to the CSP `connect-src` allowlist. Must be a valid `http(s)` URL when set |
 
 The two IAM addresses are easy to confuse: `iam-base-url` is where the
@@ -106,16 +115,40 @@ token fetches (e.g. a published port on the host). Both may point at the same
 deployment — they answer different reachability questions, which is why they
 are separate keys.
 
+### Mapping codes must be real permission codes
+
+An IAM-issued token carries the user's role or permission codes in its
+`roles` claim, and `GET /api/users` reads the same codes from the IAM's user
+directory to decide each listed user's role. Token side and directory side
+therefore share one mapping, and one user gets the same role both ways —
+with one delay: the directory snapshot is cached for up to 5 minutes and an
+already-issued token keeps its roles until it expires, so a permission change
+reaches the token side first and the listing a few minutes later.
+
+kailash does not know which codes your IAM issues. The two defaults,
+`KAILASH_ROOT` and `KAILASH_AGENT`, are placeholders: unless the IAM puts
+those exact strings into a token, nobody maps to ROOT through `root-roles`
+and the `agent-roles` channel never hits — on the token side and in the
+listing alike. The IAM used by this repository's e2e stack issues codes such
+as `IAM_USER_MANAGE` and has neither placeholder. Set `root-roles` to a code
+your kailash administrators hold (the e2e stack uses `IAM_USER_MANAGE`). For
+AGENT, either list the agent accounts in `agent-users`, or set `agent-roles`
+to a code granted only to them.
+
+The directory side also needs an IAM whose user directory returns roles. The
+IAM image pinned by `e2e/stack/iam-compose.yml` does; with an older one the
+listing shows nobody as ROOT or AGENT except through `agent-users`.
+
 ## Switching procedure
 
-1. Set `KAILASH_AUTH_MODE=external` plus the six required keys (and
-   `web-authority` if the web UI should offer IAM login) in the kailash
-   service's compose environment.
+1. Set `KAILASH_AUTH_MODE=external` plus the six required keys, a real
+   `root-roles` code (and `web-authority` if the web UI should offer IAM
+   login) in the kailash service's compose environment.
 2. Restart the stack (`down` / `up` — configuration changes need recreated
    containers).
 3. Verify: the web UI shows the IAM sign-in button; an API call with an
-   IAM-issued Bearer token succeeds; Basic auth answers `401` and
-   `POST /api/auth/login` answers `501`.
+   IAM-issued Bearer token succeeds; `GET /api/users` lists administrators as
+   `ROOT`; Basic auth answers `401` and `POST /api/auth/login` answers `501`.
 
 Rolling back is the same in reverse: set the mode back to `local` and restart
 — the local accounts were never deleted, they were just unreachable while

@@ -26,9 +26,7 @@ public class AuthProperties {
   @DurationUnit(ChronoUnit.SECONDS)
   private Duration scanInterval = Duration.ofSeconds(60);
 
-  @NotBlank(
-      message =
-          "kailash.auth.root-password (env KAILASH_ROOT_PASSWORD) required — the kailash/e2e/stack/up.py stack injects it via compose env_file")
+  @NotBlank(message = "kailash.auth.root-password (env KAILASH_ROOT_PASSWORD) required")
   @Size(
       min = 12,
       message =

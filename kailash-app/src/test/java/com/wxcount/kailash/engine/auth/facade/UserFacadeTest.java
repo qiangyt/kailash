@@ -123,9 +123,19 @@ class UserFacadeTest {
     assertModeExternal(() -> externalFacade.delete("u9"));
     assertModeExternal(() -> externalFacade.changePassword("u9", "pw-87654321"));
     assertModeExternal(() -> externalFacade.changeOwnPassword("old-pw-1", "new-pw-12345"));
-    assertModeExternal(() -> externalFacade.getCurrentUser("1"));
     assertModeExternal(() -> externalFacade.updateOwnProfile("1", "u2", "nick2"));
     org.mockito.Mockito.verifyNoInteractions(userManagementService);
+  }
+
+  @Test
+  void externalMode_getCurrentUser_delegatesToDirectorySource() {
+    UserResponse fromDirectory =
+        new UserResponse("sub-1", "zhangsan", "Zhang San", "USER", null, null, null);
+    when(userManagementService.getCurrentUserFromDirectory("sub-1")).thenReturn(fromDirectory);
+
+    assertThat(externalFacade().getCurrentUser("sub-1")).isSameAs(fromDirectory);
+    org.mockito.Mockito.verify(userManagementService, org.mockito.Mockito.never())
+        .getCurrentUser("sub-1");
   }
 
   @Test

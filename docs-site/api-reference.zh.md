@@ -132,7 +132,7 @@ HTTP 面已随反向 JSON-RPC 改造删除（`kailash-agent` 只消费该 WebSoc
 
 ## 用户 { #users }
 
-用户管理仅 ROOT；`/me` 端点面向调用者本人。external 认证模式下，写端点（`POST`、`DELETE`、ROOT 改密）与三个 `/me` 端点答 501（`AUTH-1011`）——用户管理在你的 IAM；`GET /api/users` 照常可用，改列 IAM 目录。密码哈希永不出 API。
+用户管理仅 ROOT；`/me` 端点面向调用者本人。external 认证模式下，写端点（`POST`、`DELETE`、ROOT 改密、`PATCH /api/users/me`、`PATCH /api/users/me/password`）答 501（`AUTH-1011`）——用户管理在你的 IAM；`GET /api/users` 与 `GET /api/users/me` 照常可用，改读 IAM 目录，`/me` 返回服务端算好的调用者角色。密码哈希永不出 API。
 
 | Method | Path | 谁能调 | 说明 |
 | --- | --- | --- | --- |
@@ -140,7 +140,7 @@ HTTP 面已随反向 JSON-RPC 改造删除（`kailash-agent` 只消费该 WebSoc
 | `GET` | `/api/users` | ROOT | 列全部用户。external 认证模式下改列 IAM 目录。 |
 | `DELETE` | `/api/users/{id}` | ROOT | 删用户。名下仍有活跃 slot → 409（`AUTH-1007`）；名下仍有快照 → 409（`AUTH-1012`）。 |
 | `PATCH` | `/api/users/{id}/password` | ROOT | 重置任意用户密码；不验旧密。 |
-| `GET` | `/api/users/me` | any user | 调用者本人资料（id、username、nickName、role）。 |
+| `GET` | `/api/users/me` | any user | 调用者本人资料（id、username、nickName、role）。external 认证模式下改读 IAM 目录，返回服务端算好的角色。 |
 | `PATCH` | `/api/users/me` | any user | 改本人 username 和/或 nickName（至少一个字段；角色不可自改）。 |
 | `PATCH` | `/api/users/me/password` | any user | 改本人密码；验旧密。 |
 

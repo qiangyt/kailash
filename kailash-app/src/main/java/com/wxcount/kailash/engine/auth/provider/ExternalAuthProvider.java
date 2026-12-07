@@ -8,8 +8,8 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.wxcount.common.exception.ForbiddenException;
 import com.wxcount.common.exception.UnauthorizedException;
 import com.wxcount.kailash.engine.auth.AuthProperties;
+import com.wxcount.kailash.engine.auth.external.ExternalRoleMapper;
 import com.wxcount.kailash.engine.auth.external.JwksVerifier;
-import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory;
 import com.wxcount.kailash.engine.tenant.service.TenantRegistryService;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 import com.wxcount.kailash.sdk.auth.UserRole;
@@ -109,17 +109,11 @@ public class ExternalAuthProvider implements AuthProvider {
 
   private UserRole mapRole(JWTClaimsSet claims, String sub) {
     Object raw = claims.getClaim(ROLES_CLAIM);
-    if (raw instanceof List<?> list) {
-      List<String> roles =
-          list.stream().filter(String.class::isInstance).map(String.class::cast).toList();
-      if (RemoteUserDirectory.hasAnyRole(roles, rootRoles)) {
-        return UserRole.ROOT;
-      }
-      if (RemoteUserDirectory.hasAnyRole(roles, agentRoles)) {
-        return UserRole.AGENT;
-      }
-    }
-    return agentUsers.contains(sub) ? UserRole.AGENT : UserRole.USER;
+    List<String> roles =
+        raw instanceof List<?> list
+            ? list.stream().filter(String.class::isInstance).map(String.class::cast).toList()
+            : List.of();
+    return ExternalRoleMapper.mapRole(roles, sub, rootRoles, agentRoles, agentUsers);
   }
 
   private String resolveTenantId(JWTClaimsSet claims, String sub) {

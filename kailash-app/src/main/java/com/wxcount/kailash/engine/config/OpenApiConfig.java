@@ -106,12 +106,13 @@ public class OpenApiConfig {
                         + " POST /api/auth/login; external delegates authentication to wxcount-iam"
                         + " — every request must carry a Bearer JWT issued by wxcount-iam"
                         + " (verified against the configured JWKS endpoint), HTTP Basic and the"
-                        + " login endpoint are unavailable, and the local user-management"
+                        + " login endpoint are unavailable, and the local user-management write"
                         + " endpoints (POST /api/users, DELETE /api/users/{id}, PATCH"
-                        + " /api/users/{id}/password, GET/PATCH /api/users/me, PATCH"
+                        + " /api/users/{id}/password, PATCH /api/users/me, PATCH"
                         + " /api/users/me/password) respond 501 AUTH-1011 because user"
-                        + " management belongs to wxcount-iam; GET /api/users still works and"
-                        + " lists the wxcount-iam user directory. Interactive documentation"
+                        + " management belongs to wxcount-iam; GET /api/users and GET /api/users/me"
+                        + " still work and read the wxcount-iam user directory, including the role"
+                        + " calculated by the server. Interactive documentation"
                         + " lives in the bundled management UI at the server root.")
                 .contact(
                     new Contact()

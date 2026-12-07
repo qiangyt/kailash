@@ -4,6 +4,10 @@
  */
 package com.wxcount.kailash.engine.auth.external;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.sun.net.httpserver.HttpServer;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.kailash.engine.auth.AuthProperties;
@@ -18,19 +22,26 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 @DisplayName("RemoteUserDirectory: directory fetch/cache/failure shapes/role mapping")
 class RemoteUserDirectoryTest {
@@ -77,13 +88,28 @@ class RemoteUserDirectoryTest {
 
   private static final AtomicReference<String> SEEN_AUTH = new AtomicReference<>();
 
+  private static final String OVERSIZED_BODY_TAIL = "-TAIL-MUST-NOT-BE-LOGGED";
+
+  private static final String OVERSIZED_BODY = "x".repeat(200) + OVERSIZED_BODY_TAIL;
+
+  private static final String MISSING_ID_JSON =
+      "[{\"username\":\"no-id\",\"displayName\":\"No Id\",\"status\":\"active\",\"roles\":[]}]";
+
   private enum Behavior {
     OK,
     ERROR_500,
-    MALFORMED
+    ERROR_500_OVERSIZED_BODY,
+    MALFORMED,
+    MISSING_ID,
+    NULL_DIRECTORY,
+    HOLD
   }
 
   private static volatile Behavior behavior = Behavior.OK;
+
+  private static volatile CountDownLatch handlerEntered;
+
+  private static volatile CountDownLatch releaseHandler;
 
   @BeforeAll
   static void startDirectoryServer() throws IOException {
@@ -93,11 +119,36 @@ class RemoteUserDirectoryTest {
         exchange -> {
           HITS.incrementAndGet();
           SEEN_AUTH.set(exchange.getRequestHeaders().getFirst("Authorization"));
-          if (behavior == Behavior.ERROR_500) {
+
+          Behavior serving = behavior;
+          if (serving == Behavior.HOLD) {
+            handlerEntered.countDown();
+            try {
+
+              releaseHandler.await();
+            } catch (InterruptedException e) {
+
+              Thread.currentThread().interrupt();
+              return;
+            }
+          } else if (serving == Behavior.ERROR_500) {
             exchange.sendResponseHeaders(500, -1);
             return;
+          } else if (serving == Behavior.ERROR_500_OVERSIZED_BODY) {
+            byte[] oversized = OVERSIZED_BODY.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(500, oversized.length);
+            try (var out = exchange.getResponseBody()) {
+              out.write(oversized);
+            }
+            return;
           }
-          String body = behavior == Behavior.MALFORMED ? "not-json{" : DIRECTORY_JSON;
+          String body =
+              switch (serving) {
+                case MALFORMED -> "not-json{";
+                case MISSING_ID -> MISSING_ID_JSON;
+                case NULL_DIRECTORY -> "null";
+                default -> DIRECTORY_JSON;
+              };
           byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
           exchange.getResponseHeaders().set("Content-Type", "application/json");
           exchange.sendResponseHeaders(200, bytes.length);
@@ -231,6 +282,33 @@ class RemoteUserDirectoryTest {
 
   @Test
   @DisplayName(
+      "directory entry without id -> Optional.empty (invalid directory response, not a later mapping NPE)")
+  void missingDirectoryUserId_returnsEmpty() {
+    RemoteUserDirectory directory = directory(propsFor(directoryBaseUrl()), new MutableClock());
+    behavior = Behavior.MISSING_ID;
+    try {
+      assertTrue(
+          directory.current().isEmpty(),
+          "a directory entry without an id cannot be mapped safely -- reject the whole snapshot");
+    } finally {
+      behavior = Behavior.OK;
+    }
+  }
+
+  @Test
+  @DisplayName("JSON null directory -> Optional.empty (invalid response shape, no NPE escapes)")
+  void nullDirectory_returnsEmpty() {
+    RemoteUserDirectory directory = directory(propsFor(directoryBaseUrl()), new MutableClock());
+    behavior = Behavior.NULL_DIRECTORY;
+    try {
+      assertTrue(directory.current().isEmpty(), "200 + JSON null is not a user directory");
+    } finally {
+      behavior = Behavior.OK;
+    }
+  }
+
+  @Test
+  @DisplayName(
       "invalid iam-base-url URL -> construction-time fail-fast (InternalErrorException with the"
           + " key name -- not deferred to the first request)")
   void malformedBaseUrl_failsFastAtConstruction() {
@@ -270,6 +348,171 @@ class RemoteUserDirectoryTest {
 
   @Test
   @DisplayName(
+      "single flight: two callers hit an expired cache -- the one queued on the lock reuses the"
+          + " snapshot the winner fetched, one HTTP request in total")
+  void concurrentExpiredCallers_singleFetch() throws Exception {
+    MutableClock clock = new MutableClock();
+    RemoteUserDirectory directory = directory(propsFor(directoryBaseUrl()), clock);
+    assertTrue(directory.current().isPresent(), "warm the cache");
+    clock.advanceSeconds(6 * 60);
+
+    handlerEntered = new CountDownLatch(1);
+    releaseHandler = new CountDownLatch(1);
+    behavior = Behavior.HOLD;
+    FutureTask<Optional<DirectorySnapshot>> winner = new FutureTask<>(directory::current);
+    FutureTask<Optional<DirectorySnapshot>> queued = new FutureTask<>(directory::current);
+    Thread winnerThread = new Thread(winner, "directory-winner");
+    Thread queuedThread = new Thread(queued, "directory-queued");
+    try {
+      winnerThread.start();
+      assertTrue(handlerEntered.await(5, TimeUnit.SECONDS), "winner did not reach the HTTP call");
+      int hitsWhileHeld = HITS.get();
+
+      queuedThread.start();
+      awaitBlockedInCurrent(queuedThread);
+      assertEquals(
+          hitsWhileHeld,
+          HITS.get(),
+          "a caller queued on the lock must not issue its own HTTP request");
+
+      releaseHandler.countDown();
+      Optional<DirectorySnapshot> winnerSnapshot = winner.get(5, TimeUnit.SECONDS);
+      Optional<DirectorySnapshot> queuedSnapshot = queued.get(5, TimeUnit.SECONDS);
+
+      assertTrue(winnerSnapshot.isPresent(), "the winner gets the freshly fetched snapshot");
+      assertTrue(queuedSnapshot.isPresent());
+      assertSame(
+          winnerSnapshot.orElseThrow(),
+          queuedSnapshot.orElseThrow(),
+          "the queued caller returns the snapshot the winner fetched (double-check inside the lock)");
+      assertEquals(hitsWhileHeld, HITS.get(), "two expired callers, one HTTP request");
+    } finally {
+      releaseHandler.countDown();
+      behavior = Behavior.OK;
+      try {
+        joinThread(winnerThread);
+      } finally {
+        joinThread(queuedThread);
+      }
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "interrupted fetch -> Optional.empty (no exception escapes), interrupt flag restored, nothing cached")
+  void interruptedFetch_returnsEmptyAndRestoresInterruptFlag() throws Exception {
+    RemoteUserDirectory directory = directory(propsFor(directoryBaseUrl()), new MutableClock());
+    handlerEntered = new CountDownLatch(1);
+    releaseHandler = new CountDownLatch(1);
+    behavior = Behavior.HOLD;
+    AtomicReference<Optional<DirectorySnapshot>> outcome = new AtomicReference<>();
+    AtomicBoolean interruptFlagAfterCall = new AtomicBoolean();
+    FutureTask<Void> caller =
+        new FutureTask<>(
+            () -> {
+              outcome.set(directory.current());
+              interruptFlagAfterCall.set(Thread.currentThread().isInterrupted());
+              return null;
+            });
+    Thread callerThread = new Thread(caller, "directory-interrupted-caller");
+    try {
+      callerThread.start();
+      assertTrue(handlerEntered.await(5, TimeUnit.SECONDS), "caller did not reach the HTTP call");
+      callerThread.interrupt();
+      caller.get(5, TimeUnit.SECONDS);
+    } finally {
+      releaseHandler.countDown();
+      behavior = Behavior.OK;
+      joinThread(callerThread);
+    }
+
+    assertTrue(
+        outcome.get().isEmpty(), "a fetch interrupted midway is a failed fetch: Optional.empty");
+    assertTrue(
+        interruptFlagAfterCall.get(),
+        "the interrupt flag is restored for the caller (the catch block re-sets it)");
+    int hitsBeforeRetry = HITS.get();
+    DirectorySnapshot recovered = directory.current().orElseThrow();
+    assertEquals(
+        hitsBeforeRetry + 1,
+        HITS.get(),
+        "the interrupted fetch cached nothing -- the next call must issue a new HTTP request");
+    assertEquals(
+        3, recovered.list().size(), "the recovered snapshot is the real directory, not empty");
+  }
+
+  @Test
+  @DisplayName(
+      "non-200 with an oversized body -> Optional.empty and the warn log carries only a truncated"
+          + " snippet of it")
+  void oversizedFailureBody_logsTruncatedSnippet() {
+    Logger logger = (Logger) LoggerFactory.getLogger(RemoteUserDirectory.class);
+    ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    try {
+      RemoteUserDirectory directory = directory(propsFor(directoryBaseUrl()), new MutableClock());
+      behavior = Behavior.ERROR_500_OVERSIZED_BODY;
+      try {
+        assertTrue(directory.current().isEmpty(), "500 + oversized body -> empty");
+      } finally {
+        behavior = Behavior.OK;
+      }
+
+      String warnMessage =
+          appender.list.stream()
+              .filter(event -> event.getLevel() == Level.WARN)
+              .map(ILoggingEvent::getFormattedMessage)
+              .filter(message -> message.contains("directory fetch returned non-200"))
+              .findFirst()
+              .orElseThrow(() -> new AssertionError("expected the non-200 warn log"));
+      assertTrue(warnMessage.contains("status=500"), "the warn log names the status");
+      assertTrue(
+          warnMessage.contains("x".repeat(200) + "...(truncated)"),
+          "the body is cut at the snippet limit and marked as truncated");
+      assertFalse(
+          warnMessage.contains(OVERSIZED_BODY_TAIL),
+          "the part of the body beyond the limit is not logged");
+    } finally {
+      logger.detachAppender(appender);
+      appender.stop();
+    }
+  }
+
+  private static void joinThread(Thread thread) throws InterruptedException {
+    thread.join(TimeUnit.SECONDS.toMillis(5));
+    if (thread.isAlive()) {
+      thread.interrupt();
+      thread.join(TimeUnit.SECONDS.toMillis(5));
+    }
+    assertFalse(thread.isAlive(), "test thread did not exit: " + thread.getName());
+  }
+
+  private static void awaitBlockedInCurrent(Thread thread) throws InterruptedException {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+    String lastStack = "thread never entered BLOCKED state";
+    while (System.nanoTime() < deadline) {
+      if (thread.getState() == Thread.State.BLOCKED) {
+        lastStack = stackTrace(thread);
+        if (lastStack.contains(RemoteUserDirectory.class.getName() + ".current")) {
+          return;
+        }
+      }
+      Thread.sleep(10);
+    }
+    fail("thread did not block in RemoteUserDirectory.current: " + lastStack);
+  }
+
+  private static String stackTrace(Thread thread) {
+    StringBuilder result = new StringBuilder();
+    for (StackTraceElement frame : thread.getStackTrace()) {
+      result.append(frame).append('\n');
+    }
+    return result.toString();
+  }
+
+  @Test
+  @DisplayName(
       "directory AGENT mapping requires exact user id, not shared IAM_TEAM_VIEW permission")
   void kailashRoleOf_agentRequiresExactId() {
     AuthProperties props = propsFor(directoryBaseUrl());
@@ -296,20 +539,5 @@ class RemoteUserDirectoryTest {
         UserRole.USER, directory.kailashRoleOf(snapshot.byUsername("zhangsan").orElseThrow()));
     assertEquals(
         UserRole.AGENT, directory.kailashRoleOf(snapshot.byUsername("agent-role").orElseThrow()));
-  }
-
-  @Test
-  @DisplayName(
-      "hasRootRole predicate: null roles is safe (treated as unprivileged); a hit on any mapped code is true")
-  void hasRootRole_nullSafe_anyMatch() {
-    assertTrue(
-        RemoteUserDirectory.hasRootRole(List.of("A", "KAILASH_ROOT"), Set.of("KAILASH_ROOT")));
-    assertFalse(RemoteUserDirectory.hasRootRole(List.of("A"), Set.of("KAILASH_ROOT")));
-    assertFalse(
-        RemoteUserDirectory.hasRootRole(null, Set.of("KAILASH_ROOT")),
-        "null roles treated as unprivileged");
-    assertFalse(
-        RemoteUserDirectory.hasRootRole(List.of("A"), Set.of()),
-        "an empty mapped-code set is always false");
   }
 }

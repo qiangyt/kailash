@@ -11,6 +11,7 @@ import com.wxcount.common.exception.NotFoundException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.kailash.engine.agent.websocket.AgentConnectionRegistry;
 import com.wxcount.kailash.engine.auth.AuthProperties;
+import com.wxcount.kailash.engine.auth.external.ExternalRoleMapper;
 import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory;
 import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory.DirectorySnapshot;
 import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory.DirectoryUser;
@@ -460,12 +461,71 @@ class UserManagementServiceTest {
         .thenAnswer(
             invocation -> {
               DirectoryUser user = invocation.getArgument(0);
-              return RemoteUserDirectory.hasRootRole(
-                      user.roles(), java.util.Set.copyOf(props.getExternal().getRootRoles()))
-                  ? UserRole.ROOT
-                  : UserRole.USER;
+              return ExternalRoleMapper.mapRole(
+                  user.roles(),
+                  user.id(),
+                  props.getExternal().getRootRoles(),
+                  props.getExternal().getAgentRoles(),
+                  props.getExternal().getAgentUsers());
             });
     return stub;
+  }
+
+  @Test
+  void getCurrentUserFromDirectory_mapsCurrentUserWithRole() {
+    DirectorySnapshot snapshot =
+        new DirectorySnapshot(
+            List.of(
+                new DirectoryUser("u-1", "zhangsan", "Zhang San", "active", List.of("KB_VIEWER")),
+                new DirectoryUser(
+                    "u-2", "root-ish", "Root-ish", "active", List.of("KAILASH_ROOT"))));
+    RemoteUserDirectory directory = directoryWith(snapshot);
+    when(remoteUserDirectory.getIfAvailable()).thenReturn(directory);
+
+    UserResponse current = service.getCurrentUserFromDirectory("u-2");
+
+    assertEquals("u-2", current.id());
+    assertEquals("root-ish", current.username());
+    assertEquals("Root-ish", current.nickName());
+    assertEquals("ROOT", current.role());
+    assertNull(current.tenantId());
+    assertNull(current.agentPool());
+    assertNull(current.createdAt());
+    verify(userRepository, never()).findById("u-2");
+  }
+
+  @Test
+  void getCurrentUserFromDirectory_unknownUser_throws404() {
+    RemoteUserDirectory directory = mock(RemoteUserDirectory.class);
+    when(directory.current())
+        .thenReturn(
+            Optional.of(
+                new DirectorySnapshot(
+                    List.of(
+                        new DirectoryUser(
+                            "u-1", "zhangsan", "Zhang San", "active", List.of("KB_VIEWER"))))));
+    when(remoteUserDirectory.getIfAvailable()).thenReturn(directory);
+
+    assertThrows(NotFoundException.class, () -> service.getCurrentUserFromDirectory("missing"));
+  }
+
+  @Test
+  void getCurrentUserFromDirectory_directoryUnavailable_throws503() {
+    RemoteUserDirectory unavailable = mock(RemoteUserDirectory.class);
+    when(unavailable.current()).thenReturn(Optional.empty());
+    when(remoteUserDirectory.getIfAvailable()).thenReturn(unavailable);
+
+    ServiceUnavailableException ex =
+        assertThrows(
+            ServiceUnavailableException.class, () -> service.getCurrentUserFromDirectory("u-1"));
+    assertEquals("KAILASH-4003", ex.getErrorCode().code());
+  }
+
+  @Test
+  void getCurrentUserFromDirectory_directoryBeanMissing_throwsIllegalState() {
+    when(remoteUserDirectory.getIfAvailable()).thenReturn(null);
+
+    assertThrows(InternalErrorException.class, () -> service.getCurrentUserFromDirectory("u-1"));
   }
 
   @Test

@@ -238,9 +238,10 @@ result / snapshots HTTP surface was removed with the reverse JSON-RPC rework
 
 User management is ROOT-only; the `/me` endpoints are for the caller's own
 account. In external auth mode the write endpoints (`POST`, `DELETE`, the
-ROOT password reset) and the three `/me` endpoints answer 501 (`AUTH-1011`)
-— user management lives in your IAM — while `GET /api/users` keeps working
-and lists the IAM directory instead. Password hashes never leave the API.
+ROOT password reset, `PATCH /api/users/me`, and `PATCH /api/users/me/password`)
+answer 501 (`AUTH-1011`) — user management lives in your IAM. `GET /api/users`
+and `GET /api/users/me` keep working and read the IAM directory; `/me` returns
+the caller's server-calculated role. Password hashes never leave the API.
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
@@ -248,7 +249,7 @@ and lists the IAM directory instead. Password hashes never leave the API.
 | `GET` | `/api/users` | ROOT | List all users. In external auth mode this lists the IAM directory. |
 | `DELETE` | `/api/users/{id}` | ROOT | Delete a user. User still owns active slots → 409 (`AUTH-1007`); still owns snapshots → 409 (`AUTH-1012`). |
 | `PATCH` | `/api/users/{id}/password` | ROOT | Reset any user's password; no old-password check. |
-| `GET` | `/api/users/me` | any user | The caller's own profile (id, username, nickName, role). |
+| `GET` | `/api/users/me` | any user | The caller's own profile (id, username, nickName, role). In external auth mode this reads the IAM directory and returns the server-calculated role. |
 | `PATCH` | `/api/users/me` | any user | Change own username and/or nickName (at least one field; role is not self-serviceable). |
 | `PATCH` | `/api/users/me/password` | any user | Change own password; the old password is verified. |
 

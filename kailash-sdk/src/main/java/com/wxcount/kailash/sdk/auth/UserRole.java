@@ -23,10 +23,12 @@ package com.wxcount.kailash.sdk.auth;
  * admin endpoint (2026-11-25).
  *
  * <p><b>AGENT generation in external mode</b>: tokens map to AGENT when their roles contain a
- * dedicated code from {@code kailash.auth.external.agent-roles} (default {@code KAILASH_AGENT}), or
- * their exact {@code sub} is listed in {@code kailash.auth.external.agent-users}. Precedence is
- * root-roles &gt; either AGENT channel &gt; USER, with the same predicate on the directory side.
- * Shared user permissions must not be configured as agent roles.
+ * dedicated code from {@code kailash.auth.external.agent-roles} (default {@code KAILASH_AGENT} — a
+ * placeholder wxcount-iam never issues), or their exact {@code sub} is listed in {@code
+ * kailash.auth.external.agent-users}. Precedence is root-roles &gt; either AGENT channel &gt; USER,
+ * with the same mapping on the directory side. Mapping codes are the permission codes the IAM
+ * writes into the roles claim; shared user permissions must not be configured in {@code
+ * agent-roles}.
  *
  * @author kailash-sdk
  * @since 1.0
