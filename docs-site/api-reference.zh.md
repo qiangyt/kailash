@@ -4,11 +4,11 @@ kailash 服务端暴露的全部端点，一页看完：method、path、谁能�
 
 ## 约定 { #conventions }
 
-- **Base URL**——本站示例都用 `http://<your-host>:18080`；换成你实例的 host 与 API 端口即可。
+- **Base URL**——本站示例都用 `http://<your-host>:48080`；换成你实例的 host 与 API 端口即可。
 - **认证**——`/api/*` 之下的一切都要 HTTP Basic 或 Bearer token。`POST /api/auth/login`、`/v3/api-docs` 与 `/actuator/health` 匿名访问；`/actuator/metrics` 与 `/actuator/prometheus` 仅 ROOT 可调，USER/AGENT token 一律 403。见[认证与归属](concepts/auth-ownership.zh.md)。
-- **角色**——`ROOT` 是管理员角色；下文的「any user」指任何已认证用户（含 ROOT）。`AGENT` 是给数据面进程用的服务账号，不是给人用的 slot 消费账号；它能访问的范围见[数据面内部端点](#data-plane-internal-endpoints)。slot 与 snapshot 端点受**归属**门禁：非 ROOT 调用方只能碰自己 acquire 的资源。
+- **角色**——`ROOT` 是管理员角色；下文的「any user」指 `ROOT` 或 `USER`。`AGENT` 是给数据面进程用的服务账号，不是给人用的 slot 消费账号；白名单只有 `/api/internal/dataplane/**`、只读 `GET /api/categories` 及其子路径、`/api/auth/**`。其余 `/api/*` 一律 403——包括 `GET /api/slots` 与 `GET /api/users/me`。slot 与 snapshot 端点还受**归属**门禁：非 ROOT 调用方只能碰自己 acquire 的资源。
 - **错误**——失败返回 JSON body，含 `code`、`message`、`messageKey`、`args`。`code` 是稳定可 grep 的 `PREFIX-NNNN` 形态（如 `SLOT-1017`）；全表见[下方错误码节](#error-codes)。bean 校验失败（请求体缺必填字段）以 `400` + message key `wxcount.validation.failed` 呈现。
-- **过渡态**——端点答 `409 SLOT_TRANSITIONAL` 意味着同一 slot 上另一个操作的 driver IO 正在进行；语义是**稍后重试**，会自愈。见 [slot 与生命周期](concepts/slots-lifecycle.zh.md#why-you-sometimes-get-409-slot_transitional)。
+- **过渡态**——端点答 `409 SLOT-1017`（`SLOT_TRANSITIONAL`）意味着同一 slot 上另一个操作的 driver IO 正在进行；语义是**稍后重试**，会自愈。见 [slot 与生命周期](concepts/slots-lifecycle.zh.md#why-you-sometimes-get-409-slot_transitional)。
 
 ## slot { #slots }
 
@@ -55,7 +55,7 @@ slot 生命周期写操作与列表。acquire 请求体是 `AcquireRequest`：`s
 
 ## 快照 { #snapshots }
 
-快照是独立的长生命周期资源：release slot 永远不删快照，显式 `DELETE` 是唯一出路（[快照](concepts/snapshots.zh.md)）。不属于你的快照与不存在的快照不可区分（两者都是同一个 404——防枚举）。
+快照有两种生命周期。默认基线快照（`autoDeleteOnRelease: true`）随源 slot 释放级联删除——显式 release 与 TTL sweeper 回收都一样。模板快照（`autoDeleteOnRelease: false`）不级联，没有 TTL，只能由属主或 ROOT 显式 `DELETE /api/snapshots/{snapshotId}` 回收（[快照](concepts/snapshots.zh.md)）。不属于你的快照与不存在的快照不可区分（两者都是同一个 404——防枚举）。
 
 | Method | Path | 谁能调 | 说明 |
 | --- | --- | --- | --- |
@@ -104,10 +104,31 @@ Bearer 通道的 token 兑换。完整认证模型——Basic vs Bearer、`?toke
 
 这些校验都发生在占名额之前。
 
+### CDP HTTP 发现 { #cdp-http-discovery }
+
+chrome 原生的 HTTP 发现路径，由 relay 按 slot 镜像提供（`CdpDiscoveryController`）——认证与
+slot 归属检查与 WebSocket 握手同一套，另支持上文提到的 `?token=` 兜底：
+
+| Method | Path | 谁能调 | 说明 |
+| --- | --- | --- | --- |
+| `GET` | `/api/slots/{slotId}/cdp/json/version` | owner 或 ROOT | 透传上游 chrome 的 `/json/version`；`webSocketDebuggerUrl` 改写为 relay 的浏览器级桥地址（按请求 `Host` 头推导——内网 chrome 地址不外泄）。上游失败 → 502。 |
+| `GET` | `/api/slots/{slotId}/cdp/json/list` | owner 或 ROOT | 跑一次瞬态 `Target.getTargets`，按本 slot 的浏览器 context 过滤并渲染出 chrome 兼容的列表；`url` 与 `webSocketDebuggerUrl` 都指向 relay 的页级代理地址。上游失败 → 502。 |
+
 | Method | Path | 谁能调 | 说明 |
 | --- | --- | --- | --- |
 | `POST` | `/api/auth/login` | anonymous | 验密并返回 Bearer token。token TTL 缺省 12h（`kailash.auth.token-ttl`）。有限流：同一 IP + 用户名下 5 次失败锁定 5 分钟，Basic 通道的失败计入同一窗口。external 认证模式下该端点答 501（`AUTH-1011`）——token 从你的 IAM 拿。 |
 | `POST` | `/api/auth/logout` | authenticated | 吊销本请求所用的 Bearer token（幂等）。Basic 通道调用 → 400。 |
+
+## MCP { #mcp }
+
+kailash 内嵌一个 MCP（Model Context Protocol）server，走 streamable-HTTP transport，以普通
+servlet 注册在 `/api/mcp`（`McpServerConfiguration`）。它把与 REST API 相同的操作以 MCP tools
+暴露，无状态、逐请求认证；完整客户端指南见 [MCP Server](guides/mcp-server.zh.md)。
+
+| Method | Path | 谁能调 | 说明 |
+| --- | --- | --- | --- |
+| `POST` | `/api/mcp` | any user | MCP JSON-RPC over streamable HTTP。用与 REST API 相同的 Basic/Bearer 凭证认证（auth filter 覆盖该路径；AGENT 白名单账号与其余非数据面 `/api/*` 路径一样被拒），每个 tool 都以调用者身份执行——归属规则照常。要求 `Accept: application/json, text/event-stream`。无状态：不下发也不校验 `Mcp-Session-Id`。 |
+| `GET` / `DELETE` | `/api/mcp` | any user | 答 `405`——server 从不主动推送消息，也没有可关闭的会话。 |
 
 ## 数据面内部端点（dataplane） { #data-plane-internal-endpoints }
 
@@ -195,7 +216,7 @@ code 是稳定的 `PREFIX-NNNN` 标识；每个 code 的 HTTP 状态固定。`40
 | `SLOT-1008` | 400 | category 被禁用——先 enable。 |
 | `SLOT-1009` | 404 | category 不存在（enable/disable 打在未知 category 上）。 |
 | `SLOT-1010` | 503 | 该 category（及请求的 version）没有健康的已注册实例——一个实例都没申报时也是它（一切 category 都落在已注册实例上）。 |
-| `SLOT-1011` | 400 | 实例版本不被该资源类别支持。 |
+| `SLOT-1011` | 400 | agent 注册时，实例申报的版本不被该 category 支持。acquire 侧的版本校验使用 `SLOT-1025`。 |
 | `SLOT-1012` | 400 | 快照来源实例当前不健康（acquire-with-snapshot 如实上报，不换台）。 |
 | `SLOT-1013` | 409 | 实例仍有活跃 slot——agent 的全量替换 register 拒绝将其退役。 |
 | `SLOT-1014` | 404 | 实例不存在（acquire-with-snapshot 钉住的来源实例已不在注册表）。 |
@@ -238,6 +259,10 @@ code 是稳定的 `PREFIX-NNNN` 标识；每个 code 的 HTTP 状态固定。`40
 | `KAILASH-4003` | 503 | 服务不可用——如外部用户目录不可达。 |
 | `KAILASH-4004` | 500 | 内部错误。 |
 | `KAILASH-4005` | 409 | 租户 id 已注册（`POST /api/tenants` 撞已存在 id）。 |
+| `KAILASH-4006` | 422 | 请求语法合法但语义上被拒；也用于引擎侧收口远端 422 响应。 |
+| `KAILASH-4007` | 429 | 请求被限流；也用于引擎侧收口远端 429 响应。 |
+| `KAILASH-4008` | 502 | 上游或上游 agent 失败；也用于引擎侧收口远端 502 响应。 |
+| `KAILASH-4009` | 504 | 上游或上游 agent 超时；也用于引擎侧收口远端 504 响应。 |
 
 **数据面 agent（`AGENT-…`）**——反向 JSON-RPC 派发给 slot 的归属 agent 失败时返回给
 slot 调用方（分离式部署）：
@@ -255,7 +280,7 @@ slot 调用方（分离式部署）：
 - **从在跑实例拿**——`GET /v3/api-docs`；不需要凭证。它如实反映你实例上注册了什么，第三方插件也在：
 
   ```bash
-  curl -sS http://<your-host>:18080/v3/api-docs -o kailash-api.json
+  curl -sS http://<your-host>:48080/v3/api-docs -o kailash-api.json
   ```
 
 如果本页与你的实例有出入，以实例的 `/v3/api-docs` 为准并提 issue。

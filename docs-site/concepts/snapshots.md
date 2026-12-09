@@ -200,7 +200,6 @@ not wait the full 1800 seconds to fail — the request-level or step-level limit
 fires first and the step fails through its normal path. Acquire-with-snapshot is one instruction (the agent
 chains the two restore phases internally) and therefore one 1800s budget,
 timed as a restore.
->>>>>>> 58ff74f20faba084c964f768bc24c3e5793a1fa3
 
 ## What's next
 

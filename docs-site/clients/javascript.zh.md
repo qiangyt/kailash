@@ -14,16 +14,23 @@ npm install kailash-client-js
 
 client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本。当前版本发布到哪里，见 client README。
 
-**Node 与 bundler 的消费差别**：生成的 api 层用的是不带扩展名的 ESM import（为 bundler 解析而设计）。从 bundler（webpack/vite 等）消费，主入口开箱即用；纯 Node 直跑请用深层 wrapper 入口 `kailash-client-js/wrapper`（如下例），并为不带扩展名的 import 注册一个 resolve hook（Node 的 module customization hooks），把这些 import 映射到对应 `.js` 文件。
+**Node 与 bundler 的消费差别**：生成的 api 层用的是不带扩展名的 ESM import（为 bundler 解析而设计）。从 bundler（webpack/vite 等）消费，主入口开箱即用；纯 Node 直跑请用深层 wrapper 入口 `kailash-client-js/wrapper`（如下例），并为不带扩展名的 import 注册一个 resolve hook（Node 的 module customization hooks），把这些 import 映射到对应 `.js` 文件。仓内 `clients/kailash-client-javascript/test/extensionless-loader.mjs` 是一份最小实现。要在脚本运行前注册它，建一个 `register-loader.mjs`，内容为：
+
+```js
+import { register } from "node:module";
+register("./extensionless-loader.mjs", import.meta.url);
+```
+
+然后运行 `node --import ./register-loader.mjs your-script.mjs`。
 
 ## 最小例子 { #minimal-example }
 
-acquire 一个 `redis` slot、打印连接 URL、在 `finally` 里 release（这种形态会把底层资源一起清掉）。生成的 api 方法是回调风格——要 `await` 就自己包一层 Promise：
+acquire 一个 `redis` slot、打印连接 URL、在 `finally` 里 release（这种形态会把底层资源一起清掉）。示例显式传 full 参考栈的本机地址（`48080`；standard 栈是 `12080`，embedded 栈是 `14080`）。生成的 api 方法是回调风格——要 `await` 就自己包一层 Promise：
 
 ```js
 import { KailashClient } from "kailash-client-js/wrapper";
 
-const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
+const client = new KailashClient("http://localhost:48080", ["<user>", "<password>"]);
 
 const slot = await new Promise((resolve, reject) => {
   client.slots.acquire(
@@ -49,7 +56,7 @@ acquire 请求还收可选的 `idempotencyKey`：你的键绑定的 slot 还活�
 
 ## `KailashClient` 门面 { #the-kailashclient-facade }
 
-门面构造一个生成层 `ApiClient`、设好 `basePath`，并把每个生成 api 挂成属性：`client.slots`、`client.snapshots`、`client.categories`、`client.instances`、`client.users`、`client.auth`、`client.slotList`、`client.probe`、`client.audit`、`client.cdp`、`client.hatchetAdmin`。不传 `baseUrl` 时缺省 `http://localhost:18080`。`login` / `logout` 已由门面包成 Promise。
+门面构造一个生成层 `ApiClient`、设好 `basePath`，并把每个生成 api 挂成属性：`client.slots`、`client.snapshots`、`client.categories`、`client.instances`、`client.users`、`client.auth`、`client.slotList`、`client.probe`、`client.audit`、`client.cdp`。不传 `baseUrl` 时缺省 `http://localhost:18080`。`login` / `logout` 已由门面包成 Promise。
 
 ## 认证 { #authentication }
 
@@ -75,4 +82,4 @@ try {
 }
 ```
 
-client 不托管超时与重试——在传给门面的生成层 `ApiClient` 上设 `apiClient.timeout`（superagent，缺省 60s）。
+client 不会自动重试；生成的 `ApiClient` 默认使用 superagent 的 60 秒超时，可在传给门面的 `ApiClient` 上设 `apiClient.timeout`。

@@ -13,23 +13,23 @@ to get the OpenAPI spec the clients are generated from.
 ## Authentication
 
 All `/api/*` endpoints require authentication. Two options, both shown
-against `http://<your-host>:18080`:
+against `http://<your-host>:48080`:
 
 - **HTTP Basic** — send credentials on every request:
 
   ```bash
-  curl -sS -u <user>:<password> http://<your-host>:18080/api/categories
+  curl -sS -u <user>:<password> http://<your-host>:48080/api/categories
   ```
 
 - **Bearer token** — exchange the credentials once (token TTL is 12h on the
   server), then send the token:
 
   ```bash
-  TOKEN=$(curl -sS -X POST http://<your-host>:18080/api/auth/login \
+  TOKEN=$(curl -sS -X POST http://<your-host>:48080/api/auth/login \
     -H 'Content-Type: application/json' \
     -d '{"username":"<user>","password":"<password>"}' | jq -r .token)
 
-  curl -sS -H "Authorization: Bearer $TOKEN" http://<your-host>:18080/api/categories
+  curl -sS -H "Authorization: Bearer $TOKEN" http://<your-host>:48080/api/categories
   ```
 
   Revoke with `POST /api/auth/logout` (same `Authorization` header).
@@ -44,7 +44,7 @@ where Basic and login are disabled — is in
 (`callerApp`, `callerRun`, `timeoutSeconds` — required on every category):
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   -d '{"spec":{"category":"redis","callerApp":"my-app","callerRun":"run-1","timeoutSeconds":600}}'
 ```
@@ -58,11 +58,11 @@ Response `200` (values abbreviated):
   "resourceName": "3",
   "connection": {
     "category": "redis", "scheme": "redis",
-    "host": "<your-host>", "port": 16379, "db": 3, "channelPrefix": "kg_a1b2c3d4"
+    "host": "<your-host>", "port": 46379, "db": 3, "channelPrefix": "kg_a1b2c3d4"
   },
   "urls": {
-    "redis": "redis://<your-host>:16379/3",
-    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3"
+    "redis": "redis://<your-host>:46379/3",
+    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:46379/3"
   },
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
   "status": "ALLOCATED",
@@ -90,7 +90,7 @@ resource together with the slot record:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Getting the OpenAPI spec
@@ -103,7 +103,7 @@ a running instance:
   instance — first-party and third-party, enabled and disabled alike:
 
   ```bash
-  curl -sS http://<your-host>:18080/v3/api-docs -o kailash-api.json
+  curl -sS http://<your-host>:48080/v3/api-docs -o kailash-api.json
   ```
 
 ## Generating your own client
@@ -116,7 +116,7 @@ Maven — the generator plugin is pulled from Maven Central):
 ```bash
 # python (pydantic v2)
 mvn org.openapitools:openapi-generator-maven-plugin:7.23.0:generate \
-  -Dopenapi.generator.maven.plugin.inputSpec=http://<your-host>:18080/v3/api-docs \
+  -Dopenapi.generator.maven.plugin.inputSpec=http://<your-host>:48080/v3/api-docs \
   -Dopenapi.generator.maven.plugin.generatorName=python \
   -Dopenapi.generator.maven.plugin.output=<output-dir> \
   -Dopenapi.generator.maven.plugin.packageName=kailash_client \

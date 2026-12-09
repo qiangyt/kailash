@@ -14,7 +14,7 @@ the API directly and how to generate your own client from the spec.
 
 All examples acquire a `redis` slot, print its connection URL, and release it in a
 `finally` (or the language's equivalent) — the form that
-also deprovisions the underlying resource. Replace `http://<your-host>:18080`
+also deprovisions the underlying resource. Replace `http://<your-host>:48080`
 with your server's address and `<user>` / `<password>` with your account.
 Every snippet also carries an `idempotencyKey` (`idempotency_key` in Python
 and Rust): while the slot bound to your key is alive, resending the same key
@@ -36,7 +36,7 @@ second one — see
     import com.wxcount.kailash.sdk.dto.WhenFull;
 
     ApiClient apiClient = KailashApiClient.builder()
-        .baseUrl("http://<your-host>:18080")
+        .baseUrl("http://<your-host>:48080")
         .basicAuth("<user>", "<password>")
         .build();
     SlotControllerApi slots = new SlotControllerApi(apiClient);
@@ -51,7 +51,7 @@ second one — see
     try {
         System.out.println(slot.slotId() + " -> " + slot.urls().get("redis"));
     } finally {
-        slots.release(slot.slotId(), true);
+        slots.release(slot.slotId());
     }
     ```
 
@@ -60,7 +60,7 @@ second one — see
     ```python
     from kailash_client import AcquireRequest, KailashClient, RedisSlotSpec, Slot, SlotSpec
 
-    client = KailashClient("http://<your-host>:18080", auth=("<user>", "<password>"))
+    client = KailashClient("http://<your-host>:48080", auth=("<user>", "<password>"))
 
     slot: Slot = client.slots.acquire(
         AcquireRequest(
@@ -81,7 +81,7 @@ second one — see
     ```ts
     import { KailashClient } from "kailash-client-ts";
 
-    const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
+    const client = new KailashClient("http://<your-host>:48080", ["<user>", "<password>"]);
 
     const slot = await client.slots.acquire({
       acquireRequest: {
@@ -101,7 +101,7 @@ second one — see
     ```js
     import { KailashClient } from "kailash-client-js/wrapper";
 
-    const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
+    const client = new KailashClient("http://<your-host>:48080", ["<user>", "<password>"]);
 
     const slot = await new Promise((resolve, reject) => {
       client.slots.acquire(
@@ -136,7 +136,7 @@ second one — see
 
     func main() {
         ctx := context.Background()
-        client := kailashclient.NewKailashClient("http://<your-host>:18080", "<user>", "<password>")
+        client := kailashclient.NewKailashClient("http://<your-host>:48080", "<user>", "<password>")
 
         request := kailashclient.AcquireRequest{
             Spec: kailashclient.RedisSlotSpecAsSlotSpec(
@@ -150,11 +150,11 @@ second one — see
         }
         defer func() {
             if _, err := client.SlotControllerAPI.Release(ctx, slot.GetSlotId()).
-            Execute(); err != nil {
+                Execute(); err != nil {
                 log.Print(err)
             }
         }()
-        fmt.Println(slot.GetSlotId(), slot.GetEndpoint())
+        fmt.Println(slot.GetSlotId(), slot.GetUrls()["redis"])
     }
     ```
 
@@ -167,7 +167,7 @@ second one — see
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let client = kailash_client::KailashClient::new(
-            "http://<your-host>:18080",
+            "http://<your-host>:48080",
             Some(("<user>", "<password>")),
         );
 
@@ -181,7 +181,7 @@ second one — see
         println!("{:?} {:?}", slot.slot_id, slot.urls);
 
         let slot_id = slot.slot_id.clone().unwrap_or_default();
-        slot_controller_api::release(&client.configuration, &slot_id, Some(true)).await?;
+        slot_controller_api::release(&client.configuration, &slot_id).await?;
         Ok(())
     }
     ```
@@ -217,8 +217,10 @@ READMEs for where the current release is published.
 - **The same error shape**: server errors normalize to a
   `status` / `message` / `messageKey` triple, so you can branch on
   `messageKey` or feed it to i18n.
-- **No built-in timeouts or retries**: each client page shows where to inject
-  your own (per-request option, custom HTTP client, or context deadline).
+- **No automatic retries; timeout defaults differ**: Java defaults to 10 seconds
+  (`ApiClient.DEFAULT_TIMEOUT`), overridable with
+  `KailashApiClient.builder().timeout(...)`. The other client pages document
+  their own timeout configuration. None of the clients retries automatically.
 - **The same polymorphic spec**: the acquire `spec` is keyed by `category` —
   the per-category field shapes are documented under
   [Categories](../categories/redis.md).

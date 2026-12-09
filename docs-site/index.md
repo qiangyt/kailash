@@ -38,8 +38,9 @@ Eleven resource types out of the box, each with its own page under
 | [Chrome](categories/chrome.md) | A browser context on a shared headless Chrome, driven over CDP (Chrome DevTools Protocol). |
 | [Demo](categories/demo.md) | An in-memory toy slot — zero containers — for trying the API and learning the lifecycle. |
 
-New resource types are plugins: a category is one Maven module implementing
-the SDK's small SPI, with zero core changes.
+New resource types are plugins: a category is one Maven aggregate module with
+two child modules (sdk + driver) implementing the SDK's small SPI, with zero core
+changes.
 
 ## Where to go next
 
@@ -48,5 +49,7 @@ the SDK's small SPI, with zero core changes.
 - Building on kailash? [Clients](clients/index.md) cover six languages plus
   plain REST, and the [API Reference](api-reference.md) lists every endpoint
   and error code.
+- Running your own? [Deploy Your Own](getting-started/deploy-your-own.md)
+  covers the full, standard and embedded reference stacks under `deploy/`.
 - Need a resource type kailash doesn't have? Write a plugin —
   [Plugin Development](plugin-development/anatomy.md) walks the whole path.

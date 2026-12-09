@@ -88,7 +88,7 @@ Connection rules:
 ## Minimal example
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"redis-pinned","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
@@ -105,7 +105,7 @@ Response `200` (values abbreviated):
   "resourceName": "3",
   "connection": {
     "category": "redis-pinned", "scheme": "redis",
-    "host": "<your-host>", "port": 16380, "db": 3
+    "host": "<your-host>", "port": 46400, "db": 3
   },
   "urls": {
     "redis": "redis://<your-host>:<proxy-port>",
@@ -129,7 +129,7 @@ down with the slot:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Command surface

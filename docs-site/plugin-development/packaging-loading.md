@@ -5,7 +5,7 @@ tags: [plugin-dev]
 # Packaging & Loading
 
 How your jars are governed and loaded: the sdk-version manifest, dependency
-and shading rules, the `/plugins` mount, the three-phase startup
+and shading rules, the `/plugins` mount, the startup
 reconciliation, and the restart-only loading rule. What goes *in* the jars is
 [Anatomy](anatomy.md) and the [SPI Contract](spi-contract.md).
 
@@ -95,7 +95,7 @@ namespace (a different package name = a different artifact):
         <transformers>
           <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
             <manifestEntries>
-              <Kailash-Sdk-Version>${project.version}</Kailash-Sdk-Version>
+              <Kailash-Sdk-Version>${kailash.sdk.version}</Kailash-Sdk-Version>
             </manifestEntries>
           </transformer>
 
@@ -107,29 +107,52 @@ namespace (a different package name = a different artifact):
 </plugin>
 ```
 
-A startup gate enforces the rule: a classpath
-scan looks for the same artifact at
-multiple versions → fail-fast (this covers the `/plugins` mount on the agent).
+A startup gate enforces the rule: an engine-side
+classpath scan looks for the same artifact at multiple versions → fail-fast
+(`KailashSpecRegistrar.conflictDetect` scans the engine classpath, which
+includes the `/plugins` mount).
 
 ## Deployment: mounting `/plugins`
 
+The two halves of a plugin are discovered in **two different JVMs**, so the
+jars must reach two classpaths:
+
+| Host | Needs | Why |
+| --- | --- | --- |
+| engine (`kailash` service, kailash-app image) | the **sdk jar** | spec discovery runs in the engine JVM: `SpecModuleRegistry` loads `SpecModule`s via `ServiceLoader` (`META-INF/services/com.wxcount.kailash.sdk.spi.SpecModule`) and `KailashSpecRegistrar` reconciles collisions + registers Jackson subtypes from that report. Without the sdk jar the control plane does not know your category. |
+| agent (`kailash-agent` service) | the **driver jar** (+ the sdk jar it depends on) | drivers execute in the agent (`AgentDriverRegistry` collects the driver beans; `AgentSpecModules` runs the same ServiceLoader spec discovery on the agent side for acquire routing). The eleven first-party drivers are compile-time dependencies inside the agent fat jar (`AgentDriverConfiguration` assembles them). |
+| embedded (single combined image) | **both jars** | the combined image is built from the app image and hosts the embedded agent in the same JVM — both discovery paths share one classpath and one `/plugins` directory. |
+
 1. **Build the jars** — `mvn package` produces the sdk jar + driver jar (+
    any plugin-specific runtime dependency jars).
-2. **Drop them into the plugin directory** — put all of them into a plugin
-   directory next to the compose file (create it; in the bundled stack that is
-   `e2e/stack/plugins/`; the eleven
-   first-party plugins ship inside the `kailash-agent` image and do
-   not mix with it).
-3. **Uncomment the mount** — in the stack's `docker-compose.yml`, uncomment
-   `#- ./plugins:/plugins:ro` on the **kailash-agent** service (the deployment
-   file is the configuration; compose mounts the directory read-only at the
-   agent container's `/plugins`; there is no CLI flag). Drivers execute in
-   the agent — mounting them on the engine has no effect.
+2. **Create the plugin directory** — a directory next to the compose file
+   (for example `plugins/`), holding the jar(s) your topology needs from the
+   table above.
+3. **Mount it** — in the stack's `docker-compose.yml`, mount the directory
+   read-only at `/plugins` on the services your topology needs (the compose
+   files mark the agent-side spot with a commented line):
+
+   ```yaml
+   services:
+     kailash:                    # engine — spec discovery (sdk jar)
+       volumes:
+         #- ./plugins:/plugins:ro
+     kailash-agent:              # agent — driver execution (driver jar)
+       volumes:
+         #- ./plugins:/plugins:ro
+   ```
+
+   Loader mechanics per image: the **kailash-app image** ships the Spring Boot
+   `PropertiesLauncher` with `LOADER_PATH=/plugins` set in its Dockerfile — the
+   engine mount works as shipped. The **combined embedded image** is built
+   `FROM` the app image, so it inherits the same `/plugins` loader path and
+   loads both jars from one mount. The **kailash-agent image** bundles the
+   first-party drivers inside its fat jar (`BOOT-INF/lib`); its compose files
+   carry the same commented `./plugins` mount as the designated spot for
+   third-party driver jars. **Plugins load on restart — no hot reload, no hot
+   unload.**
 4. **Restart kailash** — restart the compose stack (down + up, see the
    [Compose Stack Reference](../administration/compose-stack.md)).
-   `PropertiesLauncher` loads the directory via
-   `LOADER_PATH=/plugins`.
-   **Plugins load on restart — no hot reload, no hot unload.**
 5. **Enable your category** — new categories start **disabled** (the
    `kailash.plugin.<cat>.enabled` baseline defaults to `false`): set the env
    baseline in your compose file or flip it at runtime via the enable endpoint
@@ -146,9 +169,6 @@ multiple versions → fail-fast (this covers the `/plugins` mount on the agent).
    restart the agent, and its register reports it. Ready when the
    instance shows up under `GET /api/categories/<cat>/instances` with
    `healthy=true`.
-
-The `/plugins` mount belongs to the **agent** service (drivers execute there);
-the engine image is driver-free and has no plugin directory.
 
 ## Startup reconciliation
 

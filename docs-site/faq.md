@@ -11,7 +11,7 @@ a command you can copy. The concepts behind the answers live in
 [Administration](administration/compose-stack.md); the endpoint reference is
 [API Reference](api-reference.md).
 
-All examples assume the API at `http://<your-host>:18080` and Basic
+All examples assume the API at `http://<your-host>:48080` and Basic
 authentication — swap in your instance's host/port and your credentials.
 
 ## Acquire fails with 400: validation failed
@@ -23,7 +23,8 @@ authentication — swap in your instance's host/port and your credentials.
 **Why:** the spec failed bean validation or a bound check. The two field
 rules people trip over most:
 
-- `timeoutSeconds` is **required** on every category. Missing → `400 wxcount.validation.failed`. `0`, negative, or above the server cap (`kailash.slot.max-timeout`, default **1h**) → `400 kailash.invalid_argument`. There is no "never expires" value.
+- `timeoutSeconds` is **required** on every category. Missing → `400 wxcount.validation.failed`. `0`, negative, or above the server cap (`kailash.slot.max-timeout`, default **1h**) → `400 SLOT-1025` (`kailash.slot.spec_field_invalid`). There is no "never expires" value.
+- `version` is optional. When supplied, it must match a version supported by the category; categories with no version concept require it to be omitted. Supplying a version to a category with no version concept, or requesting one outside the supported list → `400 SLOT-1025` (`kailash.slot.spec_field_invalid`). Omitting it means no version filter.
 - `callerApp` and `callerRun` are required (max 64 chars each) — they are the audit attribution dimensions.
 
 **What to do:** re-check the spec against the category's field list
@@ -31,7 +32,7 @@ rules people trip over most:
 field's constraints). The error message names the rejected field.
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   -d '{"spec":{"category":"redis","callerApp":"my-app","callerRun":"run-1","timeoutSeconds":600}}'
 ```
@@ -63,7 +64,9 @@ release waits out a transitional window (up to
 `kailash.slot.claim-retry-attempts` × `claim-retry-backoff`, 3 × 5s by
 default) for the rival operation to commit, and only answers `409` when the
 slot is still transitional after that. If you see `409` on release, the
-window is genuinely stuck — check `GET /api/slots/{id}` and the server logs.
+window is genuinely stuck — find the slot with `GET /api/slots` (filter by
+`q`, `callerApp` or `callerRun`) or inspect the server logs. There is no
+single-slot `GET` endpoint.
 
 ## My acquire timed out — will resending it create a second slot?
 
@@ -83,7 +86,7 @@ resend; expired `410` → wait for the key to free up; mismatched `400` →
 resend verbatim, change the key, or release first):
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   -d '{"spec":{"category":"redis","callerApp":"my-app","callerRun":"run-1","timeoutSeconds":600},"idempotencyKey":"run-1:redis-main"}'
 ```
@@ -100,7 +103,7 @@ possibly for a category that `GET /api/categories` clearly lists.
 
 **Why:** the category exists but is disabled. Every category ships disabled
 by default; a deployment enables the ones it needs (the repository's
-reference stack enables all eleven at startup). Disabled
+full reference stack enables all eleven at startup). Disabled
 categories remain visible and their instances keep registering — only acquire
 is gated.
 
@@ -108,7 +111,7 @@ is gated.
 
 ```bash
 curl -sS -u <user>:<password> -X POST \
-  http://<your-host>:18080/api/categories/mysql/enable
+  http://<your-host>:48080/api/categories/mysql/enable
 ```
 
 Enablement semantics and the stack's default state:
@@ -134,7 +137,7 @@ reconnects and re-registers.
 **What to do:** look at the instances and their health:
 
 ```bash
-curl -sS -u <user>:<password> http://<your-host>:18080/api/categories/redis/instances
+curl -sS -u <user>:<password> http://<your-host>:48080/api/categories/redis/instances
 ```
 
 - Instance `healthy: false` → check that the resource is actually reachable at
@@ -162,10 +165,10 @@ touch slots owned by a run that is still going — ownership isolation gives you
 
 ```bash
 curl -sS -u <user>:<password> \
-  'http://<your-host>:18080/api/slots?callerApp=my-app&callerRun=run-42&size=100'
+  'http://<your-host>:48080/api/slots?callerApp=my-app&callerRun=run-42&size=100'
 
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 Releasing deprovisions the underlying resource too, so nothing is left
@@ -186,7 +189,7 @@ release, and can be distributed onto new slots afterwards:
 
 ```bash
 curl -sS -u <user>:<password> -X POST \
-  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshots \
+  http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot \
   -H 'Content-Type: application/json' \
   --data '{"autoDeleteOnRelease": false}'
 ```
@@ -254,7 +257,7 @@ host/port. This is a network-level refusal — the request never reached the API
 1. Probe the anonymous health endpoint:
 
    ```bash
-   curl -sS http://<your-host>:18080/actuator/health
+   curl -sS http://<your-host>:48080/actuator/health
    ```
 
    If this answers `{"status":"UP",...}`, the API is up and your client is
@@ -300,7 +303,7 @@ sweeper reclaims the slot and deletes its row — subsequent calls return
 the 404 message carries the reclaim fact — `<time>` is ISO-8601 UTC, taken
 from the audit row. Two attributions exist: the TTL wording above appears only
 when the slot was past its `expiresAt` at reclaim time, while
-`a release was in flight and the sweeper completed the reclaim at <time>` is
+`a release was in flight and the sweeper completed the reclaim at <time>; acquire a new slot if still needed` is
 the neutral variant — a stuck in-flight release that the sweeper's reconcile
 finished off, not a TTL expiry. A plain `slot not found: <id>` (no "reclaimed"
 segment) means the slot never existed, was released manually, its audit rows
@@ -320,7 +323,7 @@ audit rows are gone (retention or purge), only ROOT can query — ROOT sees the
 
 ```bash
 curl -sS -u <user>:<password> \
-  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/history
+  http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/history
 ```
 
 For sizing `timeoutSeconds` properly, see

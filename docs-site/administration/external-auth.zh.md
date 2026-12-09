@@ -16,7 +16,7 @@ tags: [administration]
   JWT 是唯一入口。
 
 切模式 = **改配置 + 重启**——没有热切换。值拼错（如 `externl`）会在启动期被拒，不会静默
-乱行为。共享参考栈维持 `local`；`external` 面向与 IAM 同部署的独立/交付形态。
+乱行为。共享 full 参考栈维持 `local`；`external` 面向与 IAM 同部署的独立/交付形态。
 
 ## external 模式下什么变了 { #what-changes-in-external-mode }
 
@@ -93,7 +93,7 @@ kailash 不知道你的 IAM 签发哪些码。`KAILASH_ROOT` 和 `KAILASH_AGENT`
 本仓 e2e 栈用的 IAM 签发的是 `IAM_USER_MANAGE` 这类码，两个占位值都没有。请把 `root-roles` 配成 kailash 管理员持有的码
 （e2e 栈配 `IAM_USER_MANAGE`）。AGENT 二选一：把 agent 账号列进 `agent-users`，或把 `agent-roles` 配成只授给它们的码。
 
-目录侧还要求 IAM 的用户目录接口返回 roles。`e2e/stack/iam-compose.yml` 钉的 IAM 镜像满足这一点；用更旧的版本时，
+目录侧还要求 IAM 的用户目录接口返回 roles。E2E 测试栈的 `e2e/stack/iam-compose.yml` 钉的 IAM 镜像满足这一点；用更旧的版本时，
 列表里除经 `agent-users` 映射的人以外，没有人显示为 ROOT 或 AGENT。
 
 ## 切换步骤 { #switching-procedure }

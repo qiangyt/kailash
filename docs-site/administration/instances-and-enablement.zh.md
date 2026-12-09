@@ -9,7 +9,8 @@ category 的热开关行为。池子的概念——健康上报、放置、多�
 
 ## 栈启动申报：agent.yml + init 容器 { #stack-startup-registration-the-init-container }
 
-三个组件分摊这件事，缺一不可：
+本节描述**分离式形态**——`full`、`standard` 两套参考栈与（内部的）e2e 测试栈，数据面
+是独立的 `kailash-agent` 容器。这个形态下三个组件分摊这件事，缺一不可：
 
 - **`kailash-agent`**（数据面）读自己的 `agent.yml`——agent 名下实例的声明式完整清单
   （name、category、endpoint、capacity、site、admin 凭证）——用它的 AGENT 账号连控制面，
@@ -42,6 +43,24 @@ category 的热开关行为。池子的概念——健康上报、放置、多�
 - 建号/就绪逻辑装在 init 镜像里——要和 app、agent 镜像一起升（见
   [Compose 栈参考](compose-stack.zh.md)）。
 
+## embedded 栈：进程内注册 { #embedded-stack-in-process-registration }
+
+`deploy/embedded/` 不跑独立数据面容器。agent 内核直接装配进引擎所在 JVM
+（`KAILASH_AGENT_EMBEDDED=true` + `KAILASH_AGENT_EMBEDDED_CONFIG=/agent/agent.yml`），
+应用启动完成后在进程内注册自己的实例——`agent.yml` 的声明式 schema 与全量替换 upsert
+语义不变，但没有独立 agent 进程、没有独立 CDP relay、没有反向隧道、也没有公共 agent
+账号。因此：
+
+- 两个 init 容器都带 `--no-relay`（`kailash-init-accounts` 另带 `--accounts-only`）：
+  不建 relay 的 AGENT 账号，就绪门只轮询各 category 实例计数
+  （`KAILASH_EXPECTED_INSTANCES: "postgresql=1"`）——没有 relay 健康检查；
+- 内嵌 agent 归系统 PROVIDER 池、固定身份 `agent-embedded`；它的 `configs/agent.yml`
+  不申报 `site`，租户经 PROVIDER 兜底使用它的实例；
+- 本栈没有 ops 建号段（没有任何实例声明 ops 凭证）。
+
+本页其余内容——改清单、enable/disable 热开关、摘除语义——行为完全一致，差别只在
+agent 内核的宿主是谁。
+
 ## 外部实例：栈外的资源 { #external-instances-resources-outside-the-stack }
 
 凡是不是 compose 服务的资源——另一台机器上的数据库、托管的 Elasticsearch——走同一条
@@ -51,7 +70,7 @@ category 的热开关行为。池子的概念——健康上报、放置、多�
 ```yaml
 # agent.yml（节选）——完整样例见 kailash-agent/src/main/resources/agent-example.yml
 agent:
-  control-plane-url: http://<your-host>:18080
+  control-plane-url: http://<your-host>:48080
   username: <agent账号>          # role=AGENT；agentId = username
   password: <agent账号密码>
   snapshot:
@@ -60,7 +79,7 @@ agent:
     - name: pg-remote-1
       category: postgresql
       version: "18"
-      endpoint: jdbc:postgresql://<your-host>:15432/kailash
+      endpoint: jdbc:postgresql://<your-host>:45432/kailash
       capacity: 50
       site: site-a               # TENANT 池 agent 必须申报 site
       admin-username: kailash
@@ -111,9 +130,9 @@ AGENT 账号（平台基础设施）见全量；带租户的 AGENT 账号见本�
 
 ```bash
 curl -sS -u root:<password> -X POST \
-  http://<your-host>:18080/api/categories/mysql/disable
+  http://<your-host>:48080/api/categories/mysql/disable
 curl -sS -u root:<password> -X POST \
-  http://<your-host>:18080/api/categories/mysql/enable
+  http://<your-host>:48080/api/categories/mysql/enable
 ```
 
 开关刻意很窄——enabled 只门控 **acquire**：

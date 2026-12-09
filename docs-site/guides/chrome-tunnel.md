@@ -58,10 +58,10 @@ browser's loopback navigations then all dial the wrong host and fail with
 Pass your SOCKS port as `proxyPort` in the chrome spec:
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
-{"spec":{"category":"chrome","proxyPort":11080,
+{"spec":{"category":"chrome","proxyPort":1080,
           "callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}
 JSON
 ```
@@ -97,7 +97,7 @@ control plane's service-name network. Consequently:
 
 - `proxyPort` omitted or `null` means **no proxy is configured**; external HTTP
   requests fail rather than falling back to a direct connection.
-- Host-published services such as `http://127.0.0.1:18080` remain reachable when
+- Host-published services such as `http://127.0.0.1:48080` remain reachable when
   `proxyPort` is set, because the tunnel client dials them from the host's
   network view.
 - A custom deployment that wants direct browser egress must explicitly attach

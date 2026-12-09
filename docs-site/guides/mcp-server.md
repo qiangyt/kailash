@@ -10,7 +10,7 @@ streamable HTTP.
 
 ## Connect
 
-- **URL**: `http://<kailash-host>:<port>/api/mcp` (e.g. `http://127.0.0.1:18080/api/mcp` for a
+- **URL**: `http://<kailash-host>:<port>/api/mcp` (e.g. `http://127.0.0.1:48080/api/mcp` for a
   local stack)
 - **Auth**: HTTP **Basic** — your own kailash account (tools run as *you*; ownership rules apply)
 - **Accept**: every request must carry `Accept: application/json, text/event-stream` (the MCP

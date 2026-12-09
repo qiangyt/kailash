@@ -59,7 +59,7 @@ acquire 响应里有：
 ## 最小例子 { #minimal-example }
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"redis-ns","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
@@ -76,7 +76,7 @@ JSON
   "resourceName": "slot-V1StGXR8-Z5jdHi6B-myT",
   "connection": {
     "category": "redis-ns", "scheme": "redis",
-    "host": "<your-host>", "port": 16390
+    "host": "<your-host>", "port": 46401
   },
   "urls": {
     "redis": "redis://<your-host>:<proxy-port>",
@@ -99,7 +99,7 @@ redis-cli -u 'redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:<pr
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 命令面 { #command-surface }

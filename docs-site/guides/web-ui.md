@@ -6,7 +6,7 @@ tags: [guide]
 
 This page tours the management UI bundled into the kailash server — no
 separate deployment: the SPA is served at the server root
-(`http://<your-host>:18080/`, hash-based routing). It is the same REST API you
+(`http://<your-host>:48080/`, hash-based routing). It is the same REST API you
 call from code, with a login screen in front.
 
 ## Signing in
@@ -67,8 +67,10 @@ seconds), and the advanced fields — `precreateResource`, `version`,
   registered instance's live health, active-slot/capacity counts and resource
   gauges, expand a row for the probe detail.
 - **Snapshots** — your snapshots with their source slot and age; restore one
-  onto its slot. Deletion is not in the UI — use `DELETE /api/snapshots/{id}`
-  (explicit delete is the only reclaim path — see
+  onto its slot. Deletion is not in the UI — use `DELETE /api/snapshots/{id}`.
+  Default baseline snapshots are deleted automatically when their source slot is
+  released; template snapshots (`autoDeleteOnRelease: false`) do not cascade and
+  require this explicit delete (see
   [Seeds & Snapshots](seeds-and-snapshots.md)).
 - **Categories** (ROOT) — every registered category with its enabled state,
   supported versions and sdk version; the toggle hot-switches a category

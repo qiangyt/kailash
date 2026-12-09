@@ -26,7 +26,7 @@ Add `requestedCredentials` with `username` + `password` to each spec that
 should share the login:
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"postgresql","schemaSuffix":"app",
@@ -34,7 +34,7 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
           "requestedCredentials":{"username":"it-suite","password":"<group-password>"}}}
 JSON
 
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"minio","bucket":"uploads",

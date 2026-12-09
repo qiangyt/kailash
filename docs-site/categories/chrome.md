@@ -6,12 +6,12 @@ tags: [category]
 
 A `chrome` slot is a browser context on a shared headless Chrome instance:
 acquire issues `Target.createBrowserContext` over CDP (Chrome DevTools
-Protocol — Chrome's remote-control API) and opens an
-`about:blank` page in it, so the context is ready the moment you connect. You
+Protocol — Chrome's remote-control API). The context starts without any
+pages, so create a page after connecting. You
 never talk to the chrome instance directly — your client connects to a
 kailash **CDP relay**, which authenticates you and rewrites the traffic so only
 your context is reachable. The bundled Compose stack serves that relay from
-the data-plane agent (its embedded relay, host port `18082`); a standalone
+the data-plane agent (its embedded relay, host port `48082`); a standalone
 `kailash-cdp-relay` service is also available for deployments that want
 bridges to survive control-plane restarts. This page is the reference for the
 category.
@@ -52,7 +52,10 @@ The acquire response carries:
 - `connection` — the structured connection: `scheme` (`http`/`https`),
   `host`/`port` (the **CDP relay that serves the slot**, not chrome's own
   port; the base is agent-side configuration — `KAILASH_AGENT_PUBLIC_BASE_URL`,
-  default `http://127.0.0.1:18082` in the reference stack — overridable per
+  which the reference stacks set to
+  `http://${KAILASH_PUBLIC_HOST}:${KAILASH_AGENT_RELAY_PORT}` — the published
+  host port is `48082` in the full stack, `12082` in standard, `18082` in the
+  e2e stack — overridable per
   instance via the chrome instance's `public_base_url` attribute; set it to the
   host-and-port your consumers actually dial) and `path`
   (`/api/slots/<slotId>/cdp`, carried in full by both url keys).
@@ -62,7 +65,7 @@ The acquire response carries:
   fit the relay path):
 
   ```text
-  ws://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp
+  ws://<your-host>:48082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp
   ```
 - `credentials` — `null`. CDP has no credential semantics; authentication
   happens at the relay with your kailash account instead (see below).
@@ -89,7 +92,7 @@ Chrome cannot reach external HTTP directly and does not share the control
 plane's service-name network. Use `proxyPort` and the
 [Chrome Tunnel guide](../guides/chrome-tunnel.md) for page navigation in that
 stack; the tunnel client dials from the host's network view, including host
-published ports such as `http://127.0.0.1:18080`.
+published ports such as `http://127.0.0.1:48080`.
 
 Omitting `proxyPort` or setting it to `null` means no proxy is configured. It
 is not a promise of direct connectivity: in the isolated stack, direct
@@ -99,10 +102,10 @@ explicitly attaches Chrome to a network with external egress.
 ## Minimal example
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
-{"spec":{"category":"chrome","proxyPort":11080,"callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}
+{"spec":{"category":"chrome","proxyPort":1080,"callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}
 JSON
 ```
 
@@ -115,15 +118,15 @@ Response `200` (values abbreviated):
   "resourceName": "A1B2C3D4E5F60718293A4B5C6D7E8F90",
   "connection": {
     "category": "chrome", "scheme": "http",
-    "host": "<your-host>", "port": 18082,
+    "host": "<your-host>", "port": 48082,
     "path": "/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"
   },
   "urls": {
-    "http": "http://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp",
-    "ws": "ws://<your-host>:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"
+    "http": "http://<your-host>:48082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp",
+    "ws": "ws://<your-host>:48082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"
   },
   "credentials": null,
-  "status": "PROVISIONED",
+  "status": "ALLOCATED",
   "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
@@ -142,7 +145,7 @@ with sync_playwright() as p:
         ws_url, headers={"Authorization": f"Basic {auth}"}
     )
     context = browser.contexts[0]  # your slot's browser context
-    page = context.pages[0]        # its about:blank shell page
+    page = context.new_page()      # acquire created the context, not a page
     page.goto("http://127.0.0.1:<your-app-port>")  # dialed by the tunnel client
     print(page.title())
 ```
@@ -151,7 +154,7 @@ Release when done — the browser context and every page in it are disposed:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Notes
@@ -208,8 +211,9 @@ curl -sS -u <user>:<password> -X DELETE \
   [Auth & Ownership](../concepts/auth-ownership.md)); acquiring while
   disabled fails with `400 SLOT-1008` (`CATEGORY_DISABLED`).
 - **Capacity**: the per-instance concurrent-context ceiling defaults to 50
-  (driver guardrail `kailash.plugin.chrome.max-capacity`); the bundled stack
-  declares `chrome-1` with capacity 20. Chrome instances are declared
+  (driver guardrail `kailash.plugin.chrome.max-capacity`); the reference
+  stacks declare `chrome-1` with capacity **40** (full and standard) and the
+  e2e test stack with **20**. Chrome instances are declared
   without admin credentials — the CDP discovery endpoint is anonymous.
 - **Per-slot relay connection limit**: `kailash.cdp-relay.max-connections-per-slot`
   defaults to **4** and must be at least 1. It counts established bridges and

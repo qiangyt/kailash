@@ -16,12 +16,12 @@ client 版本跟随 kailash 发版版本——用与你服务器一致的那个�
 
 ## 最小例子 { #minimal-example }
 
-acquire 一个 `redis` slot、打印连接 URL、在 `finally` 里 release（这种形态会把底层资源一起清掉）：
+acquire 一个 `redis` slot、打印连接 URL、在 `finally` 里 release（这种形态会把底层资源一起清掉）。示例显式传 full 参考栈的本机地址（`48080`；standard 栈是 `12080`，embedded 栈是 `14080`）：
 
 ```python
 from kailash_client import AcquireRequest, KailashClient, RedisSlotSpec, Slot, SlotSpec
 
-client = KailashClient("http://<your-host>:18080", auth=("<user>", "<password>"))
+client = KailashClient("http://localhost:48080", auth=("<user>", "<password>"))
 
 slot: Slot = client.slots.acquire(
     AcquireRequest(
@@ -43,7 +43,7 @@ finally:
 
 ## `KailashClient` 门面 { #the-kailashclient-facade }
 
-门面组装生成层的 `Configuration` / `ApiClient`，并把每个生成 api 挂成属性：`client.slots`、`client.snapshots`、`client.categories`、`client.instances`、`client.users`、`client.auth`、`client.slot_list`、`client.probes`、`client.audit`、`client.cdp`、`client.hatchet_admin`。不传 `base_url` 时缺省 `http://localhost:18080`。
+门面组装生成层的 `Configuration` / `ApiClient`，并把每个生成 api 挂成属性：`client.slots`、`client.snapshots`、`client.categories`、`client.instances`、`client.users`、`client.auth`、`client.slot_list`、`client.probes`、`client.audit`、`client.cdp`。不传 `base_url` 时缺省 `http://localhost:18080`。
 
 ## 认证 { #authentication }
 

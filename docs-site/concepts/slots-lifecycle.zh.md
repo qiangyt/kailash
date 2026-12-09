@@ -29,7 +29,7 @@ slot 就是引擎 meta 数据库里的一行，带一个 `status` 列。三个�
 acquire spec 里的 `timeoutSeconds` 是**必填**——没有"永不过期"这回事：
 
 - 不传 → `400 wxcount.validation.failed`（请求在到引擎之前就被 bean validation 拦下）。
-- 传 0、负数、或超过上限的值 → `400 kailash.invalid_argument`。上限是服务端 `kailash.slot.max-timeout`（默认 **1h**）。
+- 传 0、负数、或超过上限的值 → `400 SLOT-1025 kailash.slot.spec_field_invalid`。上限是服务端 `kailash.slot.max-timeout`（默认 **1h**）。
 
 引擎把 `expiresAt`（每个 slot 响应里都可见）算成 acquire 受理时刻 + TTL。TTL 是兜底，不是使用计划——测试跑完就主动 release，每个 acquire 的 TTL 按该测试实际所需来取。
 

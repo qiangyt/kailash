@@ -40,14 +40,14 @@ The acquire response carries:
 - `resourceName` — the tenant UUID (not the slug).
 - `connection` — the structured connection: `host`/`port` with `scheme` left
   `null` — a bare gRPC address has no URL scheme — plus `managementUrl` (the
-  REST address, e.g. `http://<your-host>:18888`; `null` when the instance
+  REST address, e.g. `http://<your-host>:48888`; `null` when the instance
   registers none). The REST port is independent of the gRPC port — don't try
   to derive one from the other.
 - `urls` — `grpc`: the bare `host:port` — the category's only key, and there
   is no `Auth` variant (the token is a credential option, not URL material):
 
   ```text
-  <your-host>:17077
+  <your-host>:47077
   ```
 - `credentials` — `token` only (`username`/`password` are `null`): a
   tenant-scoped token minted at acquire.
@@ -66,7 +66,7 @@ Two ways in:
 ## Minimal example
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"hatchet","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}
@@ -82,12 +82,12 @@ Response `200` (values abbreviated):
   "resourceName": "7f3d9c2e-1a2b-4c5d-8e9f-0a1b2c3d4e5f",
   "connection": {
     "category": "hatchet", "scheme": null,
-    "host": "<your-host>", "port": 17077,
-    "managementUrl": "http://<your-host>:18888"
+    "host": "<your-host>", "port": 47077,
+    "managementUrl": "http://<your-host>:48888"
   },
-  "urls": { "grpc": "<your-host>:17077" },
+  "urls": { "grpc": "<your-host>:47077" },
   "credentials": { "token": "..." },
-  "status": "PROVISIONED",
+  "status": "ALLOCATED",
   "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
@@ -95,16 +95,17 @@ Response `200` (values abbreviated):
 Use it with any Hatchet SDK:
 
 ```bash
-export HATCHET_CLIENT_HOST_PORT='<your-host>:17077'
+export HATCHET_CLIENT_HOST_PORT='<your-host>:47077'
 export HATCHET_CLIENT_TOKEN='<token>'
 # register workers and trigger workflows as usual — everything lands in your tenant
 ```
 
-Release when done — all tokens are revoked and the tenant is deleted:
+Release when done — token records are revoked and the tenant is soft-deleted,
+immediately freeing its slug:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Snapshots and restore
@@ -127,10 +128,12 @@ direction, not a current capability.
 
 ## Notes
 
-- **Deprovision is a single path**: release revokes every token minted for
-  the tenant, then deletes the tenant through the engine's
-  `DELETE /api/v1/tenants/{tenant}` API — the slug is freed for reuse. The
-  token you held stops working immediately.
+- **Deprovision is a single path**: release revokes the tenant's token records,
+  then soft-deletes the tenant through the engine's
+  `DELETE /api/v1/tenants/{tenant}` API — the slug is freed for reuse
+  immediately. A reap job deletes the physical data after a grace period.
+  Already-issued JWTs may still be accepted by individual read endpoints, so
+  release must not be treated as immediate token invalidation.
 - **First-task latency is pre-paid**: scheduling is already set up for the
   tenant at acquire time, so the first workflow
   typically starts in seconds, not tens of seconds.

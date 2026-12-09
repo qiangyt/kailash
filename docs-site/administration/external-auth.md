@@ -22,7 +22,7 @@ model — roles, ownership, token hygiene — is in
 
 Switching modes is a **configuration change plus a restart** — there is no hot
 switch. A misspelled value (`externl`) is rejected at startup rather than
-silently misbehaving. The shared reference stack stays on `local`; `external`
+silently misbehaving. The shared full reference stack stays on `local`; `external`
 targets standalone or delivered deployments that run next to an IAM.
 
 ## What changes in external mode
@@ -136,7 +136,7 @@ AGENT, either list the agent accounts in `agent-users`, or set `agent-roles`
 to a code granted only to them.
 
 The directory side also needs an IAM whose user directory returns roles. The
-IAM image pinned by `e2e/stack/iam-compose.yml` does; with an older one the
+IAM image pinned by the e2e test stack's `e2e/stack/iam-compose.yml` does; with an older one the
 listing shows nobody as ROOT or AGENT except through `agent-users`.
 
 ## Switching procedure

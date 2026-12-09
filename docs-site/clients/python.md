@@ -22,12 +22,12 @@ published.
 
 ## Minimal example
 
-Acquire a `redis` slot, print its connection URL, release in `finally` (the form that also deprovisions the underlying resource):
+Acquire a `redis` slot, print its connection URL, release in `finally` (the form that also deprovisions the underlying resource). The example passes the full reference stack's local address explicitly (`48080`; the standard stack serves `12080`, the embedded stack `14080`):
 
 ```python
 from kailash_client import AcquireRequest, KailashClient, RedisSlotSpec, Slot, SlotSpec
 
-client = KailashClient("http://<your-host>:18080", auth=("<user>", "<password>"))
+client = KailashClient("http://localhost:48080", auth=("<user>", "<password>"))
 
 slot: Slot = client.slots.acquire(
     AcquireRequest(
@@ -63,9 +63,8 @@ acquisition; semantics and recipes:
 The facade assembles the generated `Configuration` / `ApiClient` and exposes
 every generated api as an attribute: `client.slots`, `client.snapshots`,
 `client.categories`, `client.instances`, `client.users`, `client.auth`,
-`client.slot_list`, `client.probes`, `client.audit`, `client.cdp`,
-`client.hatchet_admin`. Pass no `base_url` and it defaults to
-`http://localhost:18080`.
+`client.slot_list`, `client.probes`, `client.audit`, `client.cdp`.
+Pass no `base_url` and it defaults to `http://localhost:18080`.
 
 ## Authentication
 

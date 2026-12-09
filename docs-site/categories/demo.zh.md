@@ -46,7 +46,7 @@ acquire 响应里有：
 带 label 和内联 seed acquire——一次调用直接到 `PROVISIONED`：
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"demo","label":"hello","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
@@ -74,24 +74,24 @@ JSON
 ```bash
 # 抓当前 entries
 curl -sS -u <user>:<password> -X POST \
-  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot
+  http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot
 
 # 把 entries 回滚到快照时刻
 curl -sS -u <user>:<password> -X POST \
-  http://<your-host>:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB/restore
+  http://<your-host>:48080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB/restore
 
-# 删除快照（快照比源 slot 活得久——显式删除是唯一回收路径）
+# 删除快照（默认快照随源 slot 删除；要跨 release 保留须设 autoDeleteOnRelease:false）
 curl -sS -u <user>:<password> -X DELETE \
-  http://<your-host>:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB
+  http://<your-host>:48080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB
 
 # 释放 slot
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 注意事项 { #notes }
 
-- **instance-mode 是实际生效形态**（agent-only 拓扑）：一切 acquire 都落在已注册实例上，demo 也不例外——没有申报 demo 实例时 acquire 报 `503 SLOT-1010`。给 agent 侧 demo driver 开 `kailash.plugin.demo.instance-mode=true`，并在它的 `agent.yml` 里申报一个 demo 实例（参考栈申报 `demo-1`、`capacity: 1`——endpoint 只服务实例级 TCP 健康探测，背后没有容器）。配合 driver 的 `maxCapacity()=1` 语义，一台申报实例就是零容器的独占容量控制——这正是这个开关要验证的东西。
+- **instance-mode 是实际生效形态**（agent-only 拓扑）：一切 acquire 都落在已注册实例上，demo 也不例外——没有申报 demo 实例时 acquire 报 `503 SLOT-1010`。给 agent 侧 demo driver 开 `kailash.plugin.demo.instance-mode=true`，并在它的 `agent.yml` 里申报一个 demo 实例（full 参考栈申报 `demo-1`、`capacity: 1`——endpoint 只服务实例级 TCP 健康探测，背后没有容器）。配合 driver 的 `maxCapacity()=1` 语义，一台申报实例就是零容器的独占容量控制——这正是这个开关要验证的东西。
 - **默认关闭**：产品出厂时 demo 是 disabled（`kailash.plugin.demo.enabled` 缺省 `false`）；仓库自带的参考 Compose 栈在编排层显式开启了它。你自己的部署里，可用配置开启（`kailash.plugin.demo.enabled=true`），或运行期热切换 `POST /api/categories/demo/enable`（ROOT 权限——见[认证与归属](../concepts/auth-ownership.zh.md)）；disabled 时 acquire 报 `400 SLOT-1008`（`CATEGORY_DISABLED`）。
 - **快照也在内存里**：snapshot 把 slot 的 entries 深拷进 driver 侧的内存 map。与 payload 落盘的数据插件不同，demo 快照**挺不过 agent 重启**——restore 一个 driver 已不持有的引用会以 `400`（`snapshot does not exist`）失败。通用模型见[快照](../concepts/snapshots.zh.md)。
 - **探测结果恒定**：健康恒 `UP`（没有可坏的东西），日志返回空页，统计报当前条目数。

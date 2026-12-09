@@ -496,6 +496,68 @@ class AgentOperationExecutorTest {
   }
 
   @Test
+  void probeHealthRestoresConnectionFromPayload() {
+    JsonRpcResponse response =
+        dispatch(
+            "slot.probe_health",
+            "op-ph-conn",
+            "slot-ph-conn",
+            """
+            {
+              "category": "testcat",
+              "resourceName": "kg-final",
+              "status": "ALLOCATED",
+              "connection": {"category": "testcat", "scheme": "redis", "host": "proxy", "port": 6379}
+            }
+            """);
+
+    assertThat(resultOf(response).status()).isEqualTo("SUCCEEDED");
+    assertThat(driver.probeHealthCalls).hasSize(1);
+    assertThat(driver.probeHealthCalls.get(0).connection()).isInstanceOf(TestConnection.class);
+    assertThat(driver.probeHealthCalls.get(0).connection().host()).isEqualTo("proxy");
+  }
+
+  @Test
+  void probeHealthPassesNullConnectionToDriverWhenPayloadOmitsIt() {
+    JsonRpcResponse response =
+        dispatch(
+            "slot.probe_health",
+            "op-ph-no-conn",
+            "slot-ph-no-conn",
+            """
+            {"category": "testcat", "resourceName": "kg-final", "status": "ALLOCATED"}
+            """);
+
+    assertThat(resultOf(response).status()).isEqualTo("SUCCEEDED");
+    assertThat(driver.probeHealthCalls).hasSize(1);
+    assertThat(driver.probeHealthCalls.get(0).connection()).isNull();
+  }
+
+  @Test
+  void probeHealthRejectsInvalidConnectionType() {
+    JsonRpcResponse response =
+        dispatch(
+            "slot.probe_health",
+            "op-ph-bad-conn",
+            "slot-ph-bad-conn",
+            """
+            {
+              "category": "testcat",
+              "resourceName": "kg-final",
+              "status": "ALLOCATED",
+              "connection": {"category": "unknown"}
+            }
+            """);
+
+    var result = resultOf(response);
+    assertThat(result.status()).isEqualTo("FAILED");
+    JsonNode error = MAPPER.readTree(result.result());
+    assertThat(error.get("messageKey").asString()).contains("InvalidTypeIdException");
+    assertThat(error.get("message").asString()).contains("unknown");
+    assertThat(driver.probeHealthCalls).isEmpty();
+  }
+
+  @Test
   void probeBypassesSlotLockWhileLockHeld() throws Exception {
     CountDownLatch holdStarted = new CountDownLatch(1);
     CountDownLatch holdRelease = new CountDownLatch(1);

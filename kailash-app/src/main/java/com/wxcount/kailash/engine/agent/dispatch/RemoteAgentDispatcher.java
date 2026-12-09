@@ -281,6 +281,8 @@ public class RemoteAgentDispatcher implements SlotDriver {
       node.put("resourceName", slot.resourceName());
     }
     putSlotCredentials(node, slot.credentials());
+
+    putConnection(node, slot.connection());
     node.put("status", slot.status().name());
     return node;
   }

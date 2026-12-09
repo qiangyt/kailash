@@ -117,7 +117,7 @@ Follow the first-party layout so readers can navigate any plugin the same way:
   behind its `kailash.plugin.demo.instance-mode` switch (default off), but
   under the agent-only topology the engine always places acquires on a
   registered instance — deployments run it in instance mode and declare one
-  demo instance in the agent's `agent.yml` (the reference stack declares
+  demo instance in the agent's `agent.yml` (the full reference stack declares
   `demo-1`; [Demo](../categories/demo.md)).
 - **`kailash-plugin-pg` / `kailash-plugin-es`** — full instance-pool pattern:
   `InstanceHandle`-keyed client caching, credential groups, permission-scoped

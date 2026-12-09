@@ -1,117 +1,160 @@
-# 隔离测试栈
+# 部署自己的实例
 
-本页只讲如何把仓里的 `e2e/stack/` Compose 项目作为隔离测试栈运行，不是真实服务器部署指南。下面命令会刻意加载进 git 的 `.env.local`，其中是团队共享弱口令；严禁把这些命令用于共享或生产环境。
+kailash 在 `deploy/` 下提供三套参考 Compose 栈，按需要的资源类别选择：
 
-真实部署不要加载 `e2e/stack/.env.local`，也不要复用测试栈里的任何凭证。请在 `e2e/stack/` 之外单独准备部署用 Compose 与 agent 配置，通过部署环境独立管理强口令和 token，例如环境注入或密钥管理服务。至少需要独立提供 `KAILASH_ROOT_PASSWORD`、`KAILASH_CLIENT_PASSWORD`、各基础设施管理员口令、`KAILASH_CDP_RELAY_AGENT_PASSWORD`、`KAILASH_PUBLIC_AGENT_PASSWORD`，以及实际使用的外部认证或隧道凭证。本页不提供真实部署流程。
+| 栈 | 服务 | 宿主端口 | 适用场景 |
+| --- | --- | --- | --- |
+| `deploy/full/` | 全部 11 类 + 独立 CDP relay + 反向隧道 server + 公共数据面 agent | `4xxxx` | 需要完整参考部署 |
+| `deploy/standard/` | PostgreSQL、Elasticsearch、redis-pinned、MinIO、MySQL 8、RabbitMQ、Chrome | `12xxx` | 常用类别，不要 Hatchet/直接 Redis/redis-ns/MySQL 9/Demo |
+| `deploy/embedded/` | kailash（内嵌 agent）+ 仅 PostgreSQL | `14xxx` | 单 JVM 的演示/内嵌形态 |
 
-测试栈位于仓的 `e2e/stack/` 目录，以单个 Docker Compose 项目运行。两个 env 文件驱动测试命令：`.env`（你从 `.env.example` 拷出来——镜像 tag、端口、非敏感默认值）和进 git 的 `.env.local`（仅限本隔离测试栈的团队共享弱口令）。
+`e2e/stack/` 是独立的 **e2e 测试栈**，只供自动化测试使用，不能当真实部署。它的开发者流程见
+[E2E 测试栈](../administration/e2e-stack.zh.md)。
 
-## 真实部署
-
-请在 `e2e/stack/` 之外使用独立部署配置，强凭证独立管理、独立轮换，不通过改仓内文件完成，也不要把下面的测试栈命令指向真实服务器。下面各节只供本机或 CI 隔离测试使用。
-
-## 测试栈形态 { #topologies }
-
-隔离测试栈使用分离式：
-
-- **分离式（本页）**——kailash 控制面容器 + 一个或多个独立 `kailash-agent` 数据面容器。agent 持有全部 driver 与实例凭证，经反向 WebSocket RPC 连控制面。公共、局域网、BYOC 场景的 agent 都是这个形态。
-- **一体式（单 JVM）**——设 `kailash.agent.embedded=true` 并把 `kailash.agent.embedded-config` 指向一份 `agent.yml`：agent 内核直接装配进引擎所在 JVM，指令为方法直调（不走 WebSocket）。适合单机部署与本地开发；仓库自身的集成测试全跑这个形态。内嵌 agent 是系统提供的，按 PROVIDER 池注册：它的 `agent.yml` 不得申报 `site`（申报了启动即失败，报 `400 site must not be declared …`）；租户经 PROVIDER 兜底使用它的实例——内建 `default` 租户自带开启。
-
-两种形态共用同一份 `agent.yml` schema——同结构同键，一份清单文件两种宿主。
-
-## 启动隔离测试栈
-
-以下命令都在 `e2e/stack/` 目录下执行，只用于隔离测试栈：
-
-1. **建 `.env`**——`cp .env.example .env` 后按需调整：镜像 tag、下面的端口表、非密标识符。端口只在撞车时才需要改。
-2. **检查 `.env.local`**——仓里已提供这份进 git 的文件，里面是隔离测试栈专用的团队共享弱口令。必填键为 `KAILASH_ROOT_PASSWORD`、`KAILASH_CLIENT_PASSWORD`、`MINIO_ROOT_PASSWORD`、`MYSQL_ROOT_PASSWORD`、`RABBITMQ_DEFAULT_PASSWORD`、`REDIS_ADMIN_PASSWORD`、`HATCHET_ADMIN_PASSWORD`、`HATCHET_META_PG_PASSWORD`、`KAILASH_CDP_RELAY_AGENT_PASSWORD`、`KAILASH_PUBLIC_AGENT_PASSWORD`。`KAILASH_PUBLIC_AGENT_USERNAME` 在 `.env` 里自带可用缺省值（`kailash-public-agent`）；要给隔离测试栈换 agent 账号名就改 `.env` 里的这一键。缺键时 compose 直接以 `missing <KEY>` fail-fast。这些弱口令不得用于隔离测试栈之外的任何部署；真实部署独立管理自己的凭证。local 模式下 init 自动建 relay 与 agent 的 AGENT 账号，两者用各自账号密码 login，不需要手工准备 token；本阶段 external 模式还要把 `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` 配成能映射为 AGENT 的专用 IAM 用户 token（它的 `sub` 列在 `KAILASH_AUTH_EXTERNAL_AGENT_USERS` 里，或 roles 含 `agent-roles` 配的码）——不要用管理员 token，也不要用机器流 token。
-3. **export 拨号地址**——消费方访问栈所用的宿主地址。它必须同时被你的机器和栈内容器拨通（下一步会把它渲染进 agent 注册的 endpoint）：
-
-   ```bash
-   export INFRA_HOST_ADDR=<两边都可达的地址，如本机 LAN IP>
-   ```
-
-4. **渲染 agent 清单并起栈**——栈内数据面 agent 读的是实例清单的渲染件（`agent.yml` 是带 `${INFRA_HOST_ADDR}` 占位符的模板；`runtime/` 不进 git，先建目录再重定向——启动脚本会代建，手工路径跳过这步下面的重定向会失败）：
-
-   ```bash
-   mkdir -p runtime
-   sed "s/\${INFRA_HOST_ADDR}/$INFRA_HOST_ADDR/g" agent/agent.yml \
-     > runtime/agent-runtime.yml
-   docker compose --env-file .env --env-file .env.local --profile mysql up -d
-   ```
-
-   （`--profile mysql` 带上两个 MySQL 实例；不跑 MySQL 就去掉它。建了仓 venv 的仓库开发者可以在仓根改跑 `venv/bin/python e2e/stack/up.py`——探测、渲染、起栈一步完成。）
-
-5. **等就绪**——
-
-   ```bash
-   docker wait kailash-init
-   ```
-
-   `kailash-init` 是一次性容器：建号（client 用户、relay AGENT、公共 agent AGENT）、完成就绪校验（各 category 实例计数达到 agent 申报数、relay 健康）后退出。退出码 0 = 全栈就绪；非零说明某一步失败——用 `docker logs kailash-init` 查看原因。
-
-## 测试栈端口 { #ports }
-
-以下为 `.env.example` 自带的默认值——撞端口就改 `.env`：
-
-| 端口 | 用途 |
-| --- | --- |
-| 18080 | kailash REST API + 内嵌管理 UI |
-| 18081 | 独立 CDP relay（Chrome WebSocket 流量） |
-| 18082 | 栈内 agent 的内嵌 CDP relay（chrome slot endpoint 缺省基址） |
-| 19100 | 反向隧道（chisel）控制口——只绑回环 |
-| 15432 | PostgreSQL |
-| 15433 | Hatchet 自己的 meta PostgreSQL |
-| 16379 | Redis |
-| 19200 | Elasticsearch |
-| 19000 / 19001 | MinIO API / 控制台 |
-| 17077 / 18888 | Hatchet gRPC / REST |
-| 13306 / 13307 | MySQL 8.4 / 9.x |
-| 15672 / 19672 | RabbitMQ AMQP / 管理 UI |
-
-Chrome 不发布任何宿主端口——kailash 经栈内网络直连它。
-
-## 测试栈日常启停
-
-以下命令只用于隔离测试栈：
+## full 完整参考栈
 
 ```bash
-docker compose --env-file .env --env-file .env.local up -d
-docker compose --env-file .env --env-file .env.local down
-docker compose --env-file .env --env-file .env.local ps
-docker compose --env-file .env --env-file .env.local logs -f <service>
+git clone https://github.com/qiangyt/kailash.git
+cd kailash/deploy/full
+cp .env.example .env
+python3 init.py
+docker compose --env-file .env --env-file .env.local pull
+python3 check.py
+python3 up.py
+python3 check.py --smoke-slot
 ```
 
-两个值得知道的行为：
+- `init.py` 生成 `.env.local`（随机凭证 + 本机地址 + `KAILASH_META_ENCRYPTION_KEY`），预建
+  `data/`、`logs/`，初始化隧道用户文件。密钥等已有键不覆盖；缺失键交互式生成。`KAILASH_TUNNEL_UID/GID` 是唯一自动校正的既有键，每次 init 按当前宿主 UID/GID 更新
+  （`--non-interactive` 把必须手填的缺值变成报错而不是提示）。
+- `check.py` 做 preflight（必填键、本地镜像、端口空闲）；栈在跑时校验健康/enabled/实例数，
+  `--smoke-slot` 再执行一次真实 slot acquire/use/release。
+- `up.py` 渲染 `configs/agent.yml` 到 agent 运行时文件、修数据目录属主、起 compose，然后等
+  `kailash-init` 退出码 0。`down.py` 停栈，数据保留在 `./data`。
 
-- 配置没变时重复 `up` **会**重跑已退出的 `kailash-init` 一次性容器——compose 会重建它；init 每一步都幂等，重跑秒级完成、安全，随时可以再 `up`。
-- 实例清单的变更走 agent：改 `agent.yml`、重新渲染 `agent-runtime.yml`（同一条 sed）、重启 agent——它的注册是全量替换 upsert。实例换地址或轮换凭证后，走一轮 `down` / `up` 效果相同，与运维约定一致。
+`configs/agent.yml` 声明 12 个实例（11 个类别；MySQL 两个大版本，Redis 三种类别各一个实例）。
+小权限运维账号由一次性 init 容器在 agent 连接实例前建好。
 
-## 接入测试消费方
+## standard 精简栈
 
-- API 地址是 `http://<your-host>:18080`。用 `.env.local` 里设的 `KAILASH_ROOT_PASSWORD` 以 `root` 登录；按人建号走 Web UI 的用户管理（或用户管理端点）——不用共享账号；slot 归属按账号判定。
-- slot endpoint 按实例申报时所用的地址下发（`INFRA_HOST_ADDR`，渲染进 agent 清单）——把它配成消费方确实能拨通的地址。
-- Chrome slot endpoint 默认指向栈内 agent 的内嵌 relay：`KAILASH_AGENT_PUBLIC_BASE_URL`（缺省 `http://127.0.0.1:18082`——默认端口表中的宿主端口 `18082`；逐实例的 `public_base_url` 属性可覆盖）。把它指到消费方实际能拨的 relay 地址。
-- slot TTL 上限默认 1h；参考 compose 里用 `KAILASH_SLOT_MAX_TIMEOUT`（`docker-compose.yml`）显式钉成同样的 1h——要不同的上限就改这个值。
+`deploy/standard/` 保留 PostgreSQL、Elasticsearch、redis-pinned、MinIO、MySQL 8、RabbitMQ 和
+Chrome——agent 声明 7 个实例。明确不含 Hatchet、直接 Redis、redis-ns、MySQL 9、Demo。宿主
+端口在 `12xxx` 段；控制面元数据库是独立的 `mysql-meta` 服务（不是 slot 资源）。standard 同样
+带独立 agent、独立 relay、两个一次性 init 容器和 `mysql-meta`；redis-pinned 由 `redis-b` +
+`proxy-a` 承载。流程相同：
 
-## 备份测试栈
+```bash
+cd kailash/deploy/standard
+cp .env.example .env
+python3 init.py
+docker compose --env-file .env --env-file .env.local pull
+python3 check.py && python3 up.py
+python3 check.py --smoke-slot
+```
 
-kailash 自身的全部状态——slot 记录、用户、实例注册表——存于一个 meta 数据库（缺省 SQLite，落在栈的 `./data` 目录下）。快照 payload 是归属 agent 自己的文件：本栈 `kailash-agent` 服务的 payload 落在 `./data/agent-snapshots`（agent 容器内快照目录的 bind mount 挂载点）。停栈后整体拷贝 `./data`（内含 `./data/agent-snapshots`）即一次完整备份——漏掉快照子目录会留下「meta 数据库里有快照元数据、payload 已不在」的状态，恢复不出来。存储布局、切外部 MySQL meta 库的引擎开关与升级注意见 [Meta 与快照存储](../administration/meta-and-snapshot-stores.zh.md)，其余运维面在运维管理章。
+## embedded 内嵌演示栈
 
-## 测试栈镜像升级（手工——compose 不会替你自动拉）
+`deploy/embedded/` 把 agent 装在 kailash 引擎自己的 JVM 里（`KAILASH_AGENT_EMBEDDED=true`），
+只挂一个 PostgreSQL 实例，元数据库用默认 SQLite。没有独立 agent、CDP relay、隧道，也没有公共 agent 账号。内嵌
+agent 归属系统 PROVIDER 池，固定身份 `agent-embedded`；它的 `configs/agent.yml` **不得申报
+`site`**，`default` 租户经 PROVIDER 兜底使用它的实例。
 
-镜像 tag 在 `.env` 里。升级是刻意的四步：
+组合镜像在本地构建：app 镜像 + 从 agent 镜像提取的 PostgreSQL driver（app 镜像已带 PG SDK，不重复复制）；`up.py` 会先跑
+`docker compose build`。两个 init 容器都带显式 `--no-relay`，在该模式发布进 init 镜像之前，
+init 镜像必须本地构建：
 
-1. **改 `.env`**——在对应的 `*_IMAGE` 键上设新 tag（要可复现的拉取就顺手钉 digest）。
-2. **拉镜像**——`docker pull <新镜像>`。
-3. **重建**——`docker compose --env-file .env --env-file .env.local up -d`。
-4. **验证**——`curl -fsS http://<your-host>:18080/actuator/health`，然后真走一遍 slot 的 acquire、使用、release。
+```bash
+cd kailash
+mkdir -p kailash-init/target/docker && cp LICENSE kailash-init/target/docker/LICENSE
+docker build -t kailash-init-local:dev kailash-init
 
-`KAILASH_INIT_IMAGE` 和 `KAILASH_AGENT_IMAGE` 与 `KAILASH_APP_IMAGE` 要一起升——建号与就绪校验逻辑在 init 镜像里，agent 的注册/指令通道随控制面同批发版。`KAILASH_CDP_RELAY_IMAGE` 同批升级；relay 与控制面的 SDK 主版本不一致时会拒绝启动。
+cd deploy/embedded
+cp .env.example .env
+python3 init.py
+python3 up.py              # 先本地构建 init/组合镜像并拉基础镜像；不要先跑要求镜像齐全的 check
+python3 check.py --smoke-slot   # PostgreSQL slot，实例归属必须是 agent-embedded
+```
 
-升级若涉及 meta 数据库 schema 变化，先读 [Meta 与快照存储](../administration/meta-and-snapshot-stores.zh.md) 里的 Flyway 注意再切镜像。
+SQLite（`./data/kailash/kailash.db`）与 agent 快照（`./data/agent-snapshots`）都是 bind
+mount，均纳入备份。
 
-## 接下来
+## 拿到第一个 slot
 
-实例怎么申报（以及怎么把栈外的资源加进来）、category 冷热开关：
-[实例与开关](../administration/instances-and-enablement.zh.md)。
+所有 `/api/*` 调用都要认证。用 `.env.local` 里设置的 ROOT 密码，或先建普通用户：
+
+```bash
+python3 user.py create alice '<password>'
+```
+
+首次申请哪个类、打哪个端口，按栈不同。下表与各栈 `stack.json` 对齐
+（`default_smoke_category`、`.env.example` 的 `KAILASH_API_PORT`）——这正是各栈
+`check.py --smoke-slot` 实际跑的组合：
+
+| 栈 | API 基址 | 申请的类 |
+| --- | --- | --- |
+| `deploy/full/` | `http://<your-host>:48080` | `redis` |
+| `deploy/standard/` | `http://<your-host>:12080` | `redis-pinned` |
+| `deploy/embedded/` | `http://<your-host>:14080` | `postgresql` |
+
+```bash
+curl -sS -u alice:<password> -X POST http://<your-host>:<API_PORT>/api/slots \
+  -H 'Content-Type: application/json' \
+  -d '{"spec":{"category":"<category-from-table>","callerApp":"quickstart","callerRun":"first-try","timeoutSeconds":300}}'
+```
+
+响应包含 slot id、连接字段、现成 URL 与 per-slot 凭证。释放会连带销毁底层资源；TTL 只是
+兜底。`first-slot.md` 用 PostgreSQL 演示 seed 与快照。资源端口见各栈 `.env.example`。
+
+## 端口 { #ports }
+
+full 用 `4xxxx` 段（`48080` API、`48081` relay、`48082` agent relay、`49100` 隧道，资源端口见
+`deploy/full/.env.example`）。standard 用 `12xxx`（`12080` API、`12100` 隧道，资源见
+`deploy/standard/.env.example`）。embedded 用 `14xxx`（`14080` API、`14432` PostgreSQL）。各栈
+的 `.env.example` 就是它完整端口表的单一源。
+
+## 运维
+
+三套栈的薄入口一致：
+
+```bash
+python3 user.py create|delete|passwd|list ...
+python3 backup.py state|infra
+python3 restore.py state|infra <archive>
+python3 update-deps.py                 # 按 registry 巡检镜像钉点
+python3 down.py
+```
+
+`update-deps.py --apply` 接受你要升级的钉点键，键集合按栈不同（见各 `stack.json` 的
+`image_pins`）：
+
+- **full / standard**——七枚 kailash 业务镜像同号发布、必须同 tag：
+  `app=0.10.1 init=0.10.1 agent=0.10.1 cdp-relay=0.10.1 chrome=0.10.1 chisel=0.10.1 camellia=0.10.1`。
+  只 apply 组内一部分会被拒。
+- **embedded**——只有 `app=… init=… agent=…` 三枚跟同号组（组合镜像由 `up.py` 用它们
+  本地重建）。注意 embedded 的 init 钉点是本地构建的 `kailash-init-local:dev`，
+  registry 巡检会跳过它、`--apply init=…` 也没有可改写的 registry 引用——init 升级
+  走本地重新构建。`postgres` 是第三方镜像、候选 tag 按构建后缀与 major 版本（18）过滤，
+  独立于 kailash 组单独升级。
+
+`update-deps.py` 从 `.env` 读镜像引用，按每个引用独立解析 registry host（自建 registry、
+GHCR、Docker Hub、Elastic），只改写 `.env`，不 commit、不部署。`backup.py`/`restore.py` 都是
+全停式操作：state 覆盖配置/SQLite，infra 覆盖资源数据与 agent 快照。
+
+## 部署到服务器
+
+- 把栈内容拷到部署目录：`docker-compose.yml`、入口脚本、`configs/`、`stack.json`，
+  **外加 `.env.example` 与 `.env.local.example`**——`init.py` 靠拷贝 `.env.example` 生成
+  `.env`（缺模板直接报错），`.env.local` 的键在模板存在时从 `.env.local.example` 播种。
+  再把 `deploy/ops/` 拷成同级的 `ops/`。入口优先用同目录 `ops/`，无需改路径。
+- **仅 embedded 栈**：还要拷栈内 `Dockerfile`（组合引擎镜像由 `up.py` 在服务器上经
+  `docker compose build` 构建），并且**先在源码仓构建好 init 镜像再搬运**——本栈把
+  `KAILASH_INIT_IMAGE` 钉成 `kailash-init-local:dev` 且 `pull_policy: never`：
+  `mkdir -p kailash-init/target/docker && cp LICENSE kailash-init/target/docker/LICENSE && docker build -t kailash-init-local:dev kailash-init`。
+  full/standard 全部镜像走 registry，两样都不需要。
+- 用 `.env.local`（或你的密钥管理服务）提供强凭证。不要复用示例占位值。
+- `KAILASH_META_ENCRYPTION_KEY` 必须是 Base64 编码的 32 字节 key；生成一次后必须保留——已
+  加密的数据换 key 解不开。
+- Chrome slot 页面流量走 per-context SOCKS 端口；`configs/agent.yml` 的白名单是 fail-closed，
+  空映射/非法配置时 `up.py` 拒绝启动。
+- full 栈的隧道 server 面向自己跑 chisel client 的消费方；e2e 测试栈才会在 compose 内再跑
+  一个 client。完整运维解剖见[Compose 栈参考](../administration/compose-stack.zh.md)。

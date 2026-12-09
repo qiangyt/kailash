@@ -55,7 +55,7 @@ import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.WhenFull;
 
 ApiClient apiClient = KailashApiClient.builder()
-    .baseUrl("http://<your-host>:18080")
+    .baseUrl("http://<your-host>:48080")
     .basicAuth("<user>", "<password>")
     .build();
 SlotControllerApi slots = new SlotControllerApi(apiClient);
@@ -115,7 +115,7 @@ for integration tests:
 ```java
 @RegisterExtension
 static KailashSlotExtension kailash =
-    KailashSlotExtension.forSpec("http://<your-host>:18080", spec, "<user>", "<password>");
+    KailashSlotExtension.forSpec("http://<your-host>:48080", spec, "<user>", "<password>");
 ```
 
 `beforeAll` acquires and snapshots, `beforeEach` restores, `afterAll`
@@ -143,5 +143,7 @@ in [Auth & Ownership](../concepts/auth-ownership.md).
 read `getErrorCode().messageKey()` for branching or i18n — the same
 `status` / `message` / `messageKey` triple the other clients normalize to.
 
-The client imposes no timeouts or retries of its own; set one on the
-transport with `KailashApiClient.builder().timeout(...)`.
+The transport defaults to a 10-second timeout
+(`wxcount-common`'s `ApiClient.DEFAULT_TIMEOUT`). Override it with
+`KailashApiClient.builder().timeout(...)`; the client does not retry
+automatically.

@@ -16,7 +16,7 @@ visibility rules, the DDL payload, why snapshots outlive their slots — are in
 slot lands at `PROVISIONED` already loaded:
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"postgresql","schemaSuffix":"base","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
@@ -35,7 +35,7 @@ are the default, templates are opt-in.)
 
 ```bash
 curl -sS -u <user>:<password> -X POST \
-  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot \
+  http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot \
   -H 'Content-Type: application/json' \
   -d '{"autoDeleteOnRelease": false}'
 ```
@@ -52,7 +52,7 @@ cascade, the snapshot stays.
 `snapshotId` to an ordinary acquire:
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"postgresql","schemaSuffix":"run","callerApp":"my-suite","callerRun":"run-002","timeoutSeconds":900},
@@ -126,18 +126,21 @@ All checked before anything is created:
 - creation would exceed a configured quota → `400 SLOT-1019`, with the error
   message pointing at `DELETE`.
 
-## Quotas and the only way out
+## Template quotas and cleanup
 
-Snapshots have **no TTL** and the sweeper never touches them — the only
-reclaim path is an explicit delete by the owner (or ROOT):
+Template snapshots (`autoDeleteOnRelease: false`) have **no TTL** and the sweeper
+never touches them — the only reclaim path is an explicit delete by the owner
+(or ROOT). Default baseline snapshots (`autoDeleteOnRelease: true`) are instead
+deleted automatically when their source slot is released:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  http://<your-host>:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB
+  http://<your-host>:48080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB
 ```
 
-Because nothing auto-deletes them, creation is guarded by per-owner quotas
-instead of expiry: `kailash.snapshot.max-per-owner` (count, default **20**),
+Because templates have no automatic reclaim path, their creation is guarded by
+per-owner quotas instead of expiry: `kailash.snapshot.max-per-owner` (count,
+default **20**),
 `kailash.snapshot.max-bytes-per-owner` (bytes, unlimited by default) and the
 global backstop `kailash.snapshot.max-total-bytes` (default **20 GB**). All
 three unset does not mean "no limit" — the count and global-bytes defaults

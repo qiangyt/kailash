@@ -84,7 +84,7 @@ class RemoteAgentDispatcherTest {
         "slot-1",
         "postgresql",
         "kg-abcd1234-0",
-        null,
+        new PgConnection("postgresql", "10.0.0.1", 5432, "kailash", null, null),
         null,
         new SlotCredentials("kg_abcd1234", "secret-pw", null),
         SlotStatus.ALLOCATED,
@@ -432,6 +432,11 @@ class RemoteAgentDispatcherTest {
       assertThat(probeNode.has("tenantId"))
           .as("probe #" + i + " must not carry tenantId")
           .isFalse();
+      if (i == 7 || i == 9) {
+        assertThat(probeNode.path("connection").path("category").asString())
+            .as("probe payload must carry the persisted connection")
+            .isEqualTo("postgresql");
+      }
     }
   }
 }

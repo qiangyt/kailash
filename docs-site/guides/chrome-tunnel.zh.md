@@ -50,10 +50,10 @@ docker compose 服务或原生 daemon——两种形态都是配一次后常驻�
 把你的 SOCKS 端口作为 `proxyPort` 传进 chrome spec：
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
-{"spec":{"category":"chrome","proxyPort":11080,
+{"spec":{"category":"chrome","proxyPort":1080,
           "callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}
 JSON
 ```
@@ -83,7 +83,7 @@ JSON
 也不接控制面的服务名网络。因此：
 
 - 不传 `proxyPort` 或设为 `null` 表示**不配置代理**；外部 HTTP 请求会失败，不会回落成直连。
-- 配了 `proxyPort` 后，`http://127.0.0.1:18080` 这类宿主发布口仍可访问，因为隧道 client
+- 配了 `proxyPort` 后，`http://127.0.0.1:48080` 这类宿主发布口仍可访问，因为隧道 client
   从宿主网络视角拨号。
 - 自定义部署要让浏览器直连外网，必须显式给 Chrome 另接一个可出外网的网络；只把
   `proxyPort` 设为 `null` 不会凭空产生路由。

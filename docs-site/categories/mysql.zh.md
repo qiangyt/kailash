@@ -53,7 +53,7 @@ acquire 响应里有：
 acquire 时内联 seed、钉在 8.4 线——一次调用直接到 `PROVISIONED`：
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"mysql","databaseName":"demo","version":"8.4","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
@@ -72,16 +72,16 @@ JSON
   "resourceName": "kg-a1b2c3d4-demo",
   "connection": {
     "category": "mysql", "scheme": "mysql",
-    "host": "<your-host>", "port": 13306, "database": "kg-a1b2c3d4-demo"
+    "host": "<your-host>", "port": 43306, "database": "kg-a1b2c3d4-demo"
   },
   "urls": {
-    "jdbc": "jdbc:mysql://<your-host>:13306/kg-a1b2c3d4-demo",
-    "jdbcAuth": "jdbc:mysql://ku_a1b2c3d4:<password>@<your-host>:13306/kg-a1b2c3d4-demo",
-    "mysql": "mysql://<your-host>:13306/kg-a1b2c3d4-demo",
-    "mysqlAuth": "mysql://ku_a1b2c3d4:<password>@<your-host>:13306/kg-a1b2c3d4-demo",
-    "sqlalchemyPymysql": "mysql+pymysql://<your-host>:13306/kg-a1b2c3d4-demo",
-    "sqlalchemyMysqldb": "mysql+mysqldb://<your-host>:13306/kg-a1b2c3d4-demo",
-    "sqlalchemyMysqlconnector": "mysql+mysqlconnector://<your-host>:13306/kg-a1b2c3d4-demo"
+    "jdbc": "jdbc:mysql://<your-host>:43306/kg-a1b2c3d4-demo",
+    "jdbcAuth": "jdbc:mysql://ku_a1b2c3d4:<password>@<your-host>:43306/kg-a1b2c3d4-demo",
+    "mysql": "mysql://<your-host>:43306/kg-a1b2c3d4-demo",
+    "mysqlAuth": "mysql://ku_a1b2c3d4:<password>@<your-host>:43306/kg-a1b2c3d4-demo",
+    "sqlalchemyPymysql": "mysql+pymysql://<your-host>:43306/kg-a1b2c3d4-demo",
+    "sqlalchemyMysqldb": "mysql+mysqldb://<your-host>:43306/kg-a1b2c3d4-demo",
+    "sqlalchemyMysqlconnector": "mysql+mysqlconnector://<your-host>:43306/kg-a1b2c3d4-demo"
   },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
@@ -92,7 +92,7 @@ JSON
 使用：
 
 ```bash
-mysql -h <your-host> -P 13306 -u ku_a1b2c3d4 -p'<password>' \
+mysql -h <your-host> -P 43306 -u ku_a1b2c3d4 -p'<password>' \
   kg-a1b2c3d4-demo -e 'SELECT * FROM t;'
 ```
 
@@ -100,7 +100,7 @@ mysql -h <your-host> -P 13306 -u ku_a1b2c3d4 -p'<password>' \
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 注意事项 { #notes }

@@ -226,7 +226,7 @@ instance (`supported_versions`) and aggregates it into the category's
 `mysql-8` and `version: "9.1"` only to `mysql-9`; omitting `version` lets
 placement choose among all healthy instances of that category. A version
 string outside the declared list is rejected at acquire with
-`400 SLOT-1011`.
+`400 SLOT-1025`.
 
 ## What's next
 

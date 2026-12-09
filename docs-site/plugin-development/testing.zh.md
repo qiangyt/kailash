@@ -164,7 +164,6 @@ class YourCatDriverContractIT {
         .statsFailure(DriverContractProfile.StatsFailureStyle.THROW)
         .instanceless(false)
         .credentialsNullable(false)
-        .channelPrefix(false)
         .build();
 
     DriverContractReport report = DriverContractHarness.builder()
@@ -277,6 +276,7 @@ bean 包成记录代理——`BeanPostProcessor` **原位**包装（引擎按 Li
 `TwoPhaseSequence` 常量比对：
 
 ```java
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Import(RecordingDriverConfiguration.class)
 class YourCatSlotLifecycleIT extends AbstractKailashRestIT {
 

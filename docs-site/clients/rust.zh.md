@@ -27,7 +27,7 @@ use kailash_client::models::{AcquireRequest, RedisSlotSpec, SlotSpec};
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let client = kailash_client::KailashClient::new(
-        "http://<your-host>:18080",
+        "http://<your-host>:48080",
         Some(("<user>", "<password>")),
     );
 

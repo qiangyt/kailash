@@ -58,7 +58,7 @@ Entry shapes:
 | --- | --- | --- | --- | --- |
 | `name` | string | yes | — | Exchange name; blank is rejected with `400`. |
 | `type` | string | yes | — | Exchange type: `direct`, `topic`, `fanout` or `headers`. Blank is rejected with `400`. |
-| `durable` | boolean | no | `false` | Survive a broker restart. |
+| `durable` | boolean | yes — JSON required; the DTO currently uses primitive `boolean`, so omitting it returns `400` | — | Survive a broker restart. |
 | `arguments` | object | no | `{}` | Optional extension arguments (e.g. `alternate-exchange` and other `x-` arguments). A `null` value is rejected with a key-bearing error. |
 
 `QueueDecl`:
@@ -66,9 +66,9 @@ Entry shapes:
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `name` | string | yes | — | Queue name; blank is rejected with `400`. |
-| `durable` | boolean | no | `false` | Survive a broker restart. |
-| `exclusive` | boolean | no | `false` | Restrict to the declaring connection. |
-| `autoDelete` | boolean | no | `false` | Delete when the last consumer unsubscribes. |
+| `durable` | boolean | yes — JSON required; the DTO currently uses primitive `boolean`, so omitting it returns `400` | — | Survive a broker restart. |
+| `exclusive` | boolean | yes — JSON required; the DTO currently uses primitive `boolean`, so omitting it returns `400` | — | Restrict to the declaring connection. |
+| `autoDelete` | boolean | yes — JSON required; the DTO currently uses primitive `boolean`, so omitting it returns `400` | — | Delete when the last consumer unsubscribes. |
 | `arguments` | object | no | `{}` | Optional extension arguments (e.g. `x-max-length`, `x-message-ttl`). A `null` value is rejected with a key-bearing error. |
 
 `BindingDecl`:
@@ -98,14 +98,14 @@ The acquire response carries:
 - `resourceName` — the vhost actually created, e.g. `kg-a1b2c3d4-demo`.
 - `connection` — the structured connection: `scheme: amqp`, `host`/`port`,
   `vhost` (your vhost) and `managementUrl` (the instance's management API/UI
-  base URL, e.g. `http://<your-host>:19672`). Read fields from here when
+  base URL, e.g. `http://<your-host>:49672`). Read fields from here when
   your client cannot use a ready-made URL.
 - `urls` — ready-made AMQP connection strings, computed fresh on every
   response, your vhost already carried as the path segment: `amqp` (no
   credentials) and `amqpAuth` (credentials in the URL userinfo):
 
   ```text
-  amqp://ku_a1b2c3d4:<password>@<your-host>:15672/kg-a1b2c3d4-demo
+  amqp://ku_a1b2c3d4:<password>@<your-host>:45672/kg-a1b2c3d4-demo
   ```
 - `credentials` — `username` + `password` of the group AMQP user
   (`ku_<8hex>` for a standalone slot, or your group username). This is never
@@ -120,13 +120,13 @@ Acquire with an inline seed — one call lands you at `PROVISIONED` with the
 topology in place:
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"rabbitmq","vhostName":"demo","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
  "seed":{
    "exchanges":[{"name":"orders","type":"topic","durable":true}],
-   "queues":[{"name":"orders-q","durable":true}],
+   "queues":[{"name":"orders-q","durable":true,"exclusive":false,"autoDelete":false}],
    "bindings":[{"source":"orders","destination":"orders-q","routingKey":"orders.#"}]}}}
 JSON
 ```
@@ -140,12 +140,12 @@ Response `200` (values abbreviated):
   "resourceName": "kg-a1b2c3d4-demo",
   "connection": {
     "category": "rabbitmq", "scheme": "amqp",
-    "host": "<your-host>", "port": 15672,
-    "vhost": "kg-a1b2c3d4-demo", "managementUrl": "http://<your-host>:19672"
+    "host": "<your-host>", "port": 45672,
+    "vhost": "kg-a1b2c3d4-demo", "managementUrl": "http://<your-host>:49672"
   },
   "urls": {
-    "amqp": "amqp://<your-host>:15672/kg-a1b2c3d4-demo",
-    "amqpAuth": "amqp://ku_a1b2c3d4:<password>@<your-host>:15672/kg-a1b2c3d4-demo"
+    "amqp": "amqp://<your-host>:45672/kg-a1b2c3d4-demo",
+    "amqpAuth": "amqp://ku_a1b2c3d4:<password>@<your-host>:45672/kg-a1b2c3d4-demo"
   },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
@@ -162,7 +162,7 @@ deleted, and the last slot of a group also deletes the group user:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Notes

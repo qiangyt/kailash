@@ -6,7 +6,7 @@ tags: [faq]
 
 kailash 日常使用中最常撞上的报错与意外，按「症状」组织：每条都是**你看到什么 → 为什么 → 怎么处置**，附可直接照抄的命令。答案背后的概念在[概念章](concepts/slots-lifecycle.zh.md)与[运维章](administration/compose-stack.zh.md)；端点全表在 [API 参考](api-reference.zh.md)。
 
-所有示例都假设 API 在 `http://<your-host>:18080`、走 Basic 认证——换成你实例的 host/端口和自己的凭证即可。
+所有示例都假设 API 在 `http://<your-host>:48080`、走 Basic 认证——换成你实例的 host/端口和自己的凭证即可。
 
 ## acquire 报 400：校验失败 { #acquire-fails-with-400-validation-failed }
 
@@ -14,13 +14,14 @@ kailash 日常使用中最常撞上的报错与意外，按「症状」组织：
 
 **原因：** spec 没过 bean 校验或边界检查。最容易踩的两条字段规则：
 
-- `timeoutSeconds` 在所有 category 上都**必填**。缺 → `400 wxcount.validation.failed`；`0`、负数、超过服务端上限（`kailash.slot.max-timeout`，缺省 **1h**）→ `400 kailash.invalid_argument`。没有「永不过期」这个取值。
+- `timeoutSeconds` 在所有 category 上都**必填**。缺 → `400 wxcount.validation.failed`；`0`、负数、超过服务端上限（`kailash.slot.max-timeout`，缺省 **1h**）→ `400 SLOT-1025`（`kailash.slot.spec_field_invalid`）。没有「永不过期」这个取值。
+- `version` 可选。传了就必须匹配 category 支持的版本；无版本概念的 category 则必须省略。给无版本概念的 category 传版本、或传支持清单之外的版本 → `400 SLOT-1025`（`kailash.slot.spec_field_invalid`）。不传表示不做版本过滤。
 - `callerApp` 与 `callerRun` 必填（各 ≤64 字符）——它们是审计追溯的维度。
 
 **处置：** 对照该 category 的字段清单复查 spec（[Categories 章](categories/postgresql.zh.md)每个 category 一页，字段约束都在）。报错消息会指明被拒的字段。
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   -d '{"spec":{"category":"redis","callerApp":"my-app","callerRun":"run-1","timeoutSeconds":600}}'
 ```
@@ -33,7 +34,7 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
 
 **处置：** 稍等片刻原样重试——`SLOT-1017` 的语义就是*稍后重试*，在途操作结束后自愈。测试里撞上就退避重试，别直接判失败。若这个 409 来自带了 `idempotencyKey` 的 acquire，说明键绑定的 slot 上还有一次获取在飞——键不变、原样重发即可；等待上界就是那次在飞窗口（裸 acquire ≤ 60s，带 `snapshotId` ≤ 30min，引擎崩溃后 ≤ 12min）。细节：[slot 与生命周期](concepts/slots-lifecycle.zh.md#why-you-sometimes-get-409-slot_transitional)与[幂等 acquire](concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
-**release** 在放弃前已内置短重试：release 先等过渡态窗口结束（最多 `kailash.slot.claim-retry-attempts` × `claim-retry-backoff`，缺省 3 × 5s）让对手操作提交，窗口结束后仍处过渡态才答 `409`——release 上见到 `409` 说明窗口真的卡住了，查 `GET /api/slots/{id}` 与服务端日志。
+**release** 在放弃前已内置短重试：release 先等过渡态窗口结束（最多 `kailash.slot.claim-retry-attempts` × `claim-retry-backoff`，缺省 3 × 5s）让对手操作提交，窗口结束后仍处过渡态才答 `409`——release 上见到 `409` 说明窗口真的卡住了，用 `GET /api/slots` 列表按 `q`、`callerApp` 或 `callerRun` 找，或直接看服务端日志。没有按 id 查单个 slot 的 GET 端点。
 
 ## acquire 超时了，重发会多建一个 slot 吗？ { #my-acquire-timed-out-will-resending-it-create-a-second-slot }
 
@@ -44,7 +45,7 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
 **处置：** 从一开始 acquire 就带上 `idempotencyKey`，超时后原样重发即可。键绑定的 slot 还活着时，重发返回既有 slot 而不是建第二个；你能撞上的每个分支都会告诉你下一步做什么（在飞 `409` → 退避重发；已过期 `410` → 等键释放；参数不一致 `400` → 逐字重发、换键、或先 release）：
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   -d '{"spec":{"category":"redis","callerApp":"my-app","callerRun":"run-1","timeoutSeconds":600},"idempotencyKey":"run-1:redis-main"}'
 ```
@@ -55,13 +56,13 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
 
 **你看到：** `400` + code `SLOT-1008`（`kailash.slot.category_disabled`），而 `GET /api/categories` 里明明列着这个 category。
 
-**原因：** category 存在但被禁用。所有 category 缺省都是 disabled；部署时启用需要的那几个（仓库自带的参考栈起栈即全量启用）。disabled 的 category 仍然可见、实例照常注册——只有 acquire 被门控。
+**原因：** category 存在但被禁用。所有 category 缺省都是 disabled；部署时启用需要的那几个（仓库自带的 full 参考栈起栈即全量启用）。disabled 的 category 仍然可见、实例照常注册——只有 acquire 被门控。
 
 **处置：** 先 enable（要 ROOT）再 acquire：
 
 ```bash
 curl -sS -u <user>:<password> -X POST \
-  http://<your-host>:18080/api/categories/mysql/enable
+  http://<your-host>:48080/api/categories/mysql/enable
 ```
 
 开关语义与栈的缺省状态：[实例与开关](administration/instances-and-enablement.zh.md#category-enablement-the-hot-switch)。
@@ -75,7 +76,7 @@ curl -sS -u <user>:<password> -X POST \
 **处置：** 先看实例与健康状态：
 
 ```bash
-curl -sS -u <user>:<password> http://<your-host>:18080/api/categories/redis/instances
+curl -sS -u <user>:<password> http://<your-host>:48080/api/categories/redis/instances
 ```
 
 - 实例 `healthy: false` → 确认该资源在其申报 endpoint 上真的可达；agent 的探测再次成功会自动翻回健康。若地址或凭证已永久变更，改 agent 的 `agent.yml` 后重启 agent（注册是 upsert 语义）。
@@ -93,10 +94,10 @@ curl -sS -u <user>:<password> http://<your-host>:18080/api/categories/redis/inst
 
 ```bash
 curl -sS -u <user>:<password> \
-  'http://<your-host>:18080/api/slots?callerApp=my-app&callerRun=run-42&size=100'
+  'http://<your-host>:48080/api/slots?callerApp=my-app&callerRun=run-42&size=100'
 
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 release 会连底层资源一起 deprovision，基础设施侧不留任何东西。想还原某个 slot 经历过什么，读它的审计轨迹：`GET /api/slots/{slotId}/history`。
@@ -111,7 +112,7 @@ release 会连底层资源一起 deprovision，基础设施侧不留任何东西
 
 ```bash
 curl -sS -u <user>:<password> -X POST \
-  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshots \
+  http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot \
   -H 'Content-Type: application/json' \
   --data '{"autoDeleteOnRelease": false}'
 ```
@@ -145,7 +146,7 @@ curl -sS -u <user>:<password> -X POST \
 1. 先探匿名健康端点：
 
    ```bash
-   curl -sS http://<your-host>:18080/actuator/health
+   curl -sS http://<your-host>:48080/actuator/health
    ```
 
    答 `{"status":"UP",...}` 说明 API 活着，是你 client 配置错了；同样 refused 说明栈没起。
@@ -173,7 +174,7 @@ TTL 与 sweeper 的完整模型：[slot 与生命周期](concepts/slots-lifecycl
 
 ```bash
 curl -sS -u <user>:<password> \
-  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/history
+  http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/history
 ```
 
 `timeoutSeconds` 怎么取值见[slot 用到一半消失了](#your-slot-vanished-mid-test-ttl-and-the-sweeper)。

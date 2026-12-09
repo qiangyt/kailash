@@ -11,7 +11,7 @@ MCP 客户端都能调。
 ## 连接 { #connect }
 
 - **URL**：`http://<kailash-host>:<port>/api/mcp`（本地栈就是
-  `http://127.0.0.1:18080/api/mcp`）
+  `http://127.0.0.1:48080/api/mcp`）
 - **认证**：HTTP **Basic**——用你自己的 kailash 账号（工具以*你*的身份执行；归属规则
   照常生效）
 - **Accept**：每个请求都要带 `Accept: application/json, text/event-stream`（MCP

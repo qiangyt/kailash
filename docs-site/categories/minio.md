@@ -75,17 +75,19 @@ The acquire response carries:
   there is no `Auth` variant (S3 clients take the AK/SK as options):
 
   ```text
-  http://<your-host>:19000
+  http://<your-host>:49000
   ```
 - `credentials` — `username` + `password` are the group's access key and
   secret key (`ku-<8hex>` for a standalone slot, or your group username).
   This is never the instance root account.
 - `status`, `expiresAt` — the usual slot bookkeeping.
 
-Talk to the instance with any S3 client, using the AK/SK pair — e.g. `mc`:
+Talk to the instance with any S3 client, using the AK/SK pair. **Use path-style
+addressing** (`forcePathStyle: true` — otherwise the bucket name is folded into
+the hostname) — e.g. `mc`:
 
 ```bash
-mc alias set slot http://<your-host>:19000 <accessKey> <secretKey>
+mc alias set slot http://<your-host>:49000 <accessKey> <secretKey>
 mc ls slot/kg-a1b2c3d4-main
 ```
 
@@ -94,7 +96,7 @@ mc ls slot/kg-a1b2c3d4-main
 Acquire with an inline seed — one call lands you at `PROVISIONED`:
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"minio","bucket":"main","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
@@ -112,9 +114,9 @@ Response `200` (values abbreviated):
   "resourceName": "kg-a1b2c3d4-main",
   "connection": {
     "category": "minio", "scheme": "http",
-    "host": "<your-host>", "port": 19000
+    "host": "<your-host>", "port": 49000
   },
-  "urls": { "http": "http://<your-host>:19000" },
+  "urls": { "http": "http://<your-host>:49000" },
   "credentials": { "username": "ku-a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -125,7 +127,7 @@ Release when done:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Notes

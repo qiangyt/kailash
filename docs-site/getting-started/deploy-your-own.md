@@ -1,215 +1,193 @@
-# Isolated Test Stack
+# Deploy Your Own
 
-This page runs the repository's `e2e/stack/` Compose project as an isolated test
-stack. It is not a real-server deployment guide. The commands below deliberately
-load the git-tracked `.env.local`, which contains team-shared weak credentials;
-never run them against a shared or production environment.
+kailash ships three reference Compose stacks under `deploy/`. Pick the one that
+matches the resource categories you need:
 
-For a real deployment, do not load `e2e/stack/.env.local` and do not reuse any
-credential from the test stack. Create a deployment-specific Compose and agent
-configuration outside `e2e/stack/`, and supply strong passwords and tokens through
-independently managed deployment configuration such as environment injection or a
-secret manager. At minimum, provide `KAILASH_ROOT_PASSWORD`,
-`KAILASH_CLIENT_PASSWORD`, the infrastructure administrator passwords,
-`KAILASH_CDP_RELAY_AGENT_PASSWORD`, `KAILASH_PUBLIC_AGENT_PASSWORD`, and any
-external-auth or tunnel credentials your deployment uses. This page does not
-provide that real-deployment procedure.
+| Stack | Services | Host ports | Use it when |
+| --- | --- | --- | --- |
+| `deploy/full/` | All 11 categories, the standalone CDP relay, the reverse tunnel server and a public data-plane agent | `4xxxx` | You want the complete reference deployment |
+| `deploy/standard/` | PostgreSQL, Elasticsearch, redis-pinned, MinIO, MySQL 8, RabbitMQ, Chrome | `12xxx` | You need the common categories without Hatchet/plain Redis/redis-ns/MySQL 9/demo |
+| `deploy/embedded/` | kailash with the embedded agent + PostgreSQL only | `14xxx` | You want the single-JVM demo/embedded form |
 
-The test stack lives in the `e2e/stack/` directory of the repository and runs as
-one Docker Compose project. Two env files drive the test commands: `.env` (created
-from `.env.example` — image tags, ports, non-secret defaults) and the git-tracked
-`.env.local` (team-shared weak credentials for this isolated test stack only).
+The `e2e/stack/` directory is a separate **e2e test stack** for automated tests;
+never use it as a real deployment. See [E2E Test Stack](../administration/e2e-stack.md)
+for its developer workflow.
 
-## Real deployments
-
-Use a separate deployment configuration outside `e2e/stack/`. Manage strong
-credentials independently, rotate them without changing the repository, and never
-point the test-stack commands at a real server. The test-stack sections below are
-only for local or CI isolation.
-
-## Test-stack topology
-
-The isolated test stack uses the split form:
-
-- **Split (this page)** — the kailash control-plane container plus one or
-  more standalone `kailash-agent` data-plane containers. The agent holds
-  every driver and instance credential and connects to the control plane over
-  a reverse WebSocket RPC. Public, LAN, and BYOC agents all use this form.
-- **Embedded (single JVM)** — set `kailash.agent.embedded=true` and point
-  `kailash.agent.embedded-config` at an `agent.yml`; the agent kernel is
-  wired into the engine's JVM and commands are direct method calls (no
-  WebSocket). Suited to single-machine deployments and local development; the
-  repository's own integration tests run this form. The embedded agent is
-  system-provided and registers in the PROVIDER pool: its `agent.yml` must not
-  declare `site` (startup fails with `400 site must not be declared …` if it
-  does), and tenants use its instances through provider fallback — the
-  built-in `default` tenant ships with it enabled.
-
-Both forms share one `agent.yml` schema — the same structure and keys, one
-inventory file for either host.
-
-## Start the isolated test stack
-
-Run from `e2e/stack/`:
-
-1. **Create `.env`** — `cp .env.example .env` and adjust: image tags, the port
-   map below, non-secret identifiers. Ports only need changing if something on
-   your machine collides.
-2. **Review `.env.local`** — the repository already provides this git-tracked
-   file with team-shared weak passwords for the isolated test stack. The required
-   keys are `KAILASH_ROOT_PASSWORD`, `KAILASH_CLIENT_PASSWORD`,
-   `MINIO_ROOT_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `RABBITMQ_DEFAULT_PASSWORD`,
-   `REDIS_ADMIN_PASSWORD`, `HATCHET_ADMIN_PASSWORD`, `HATCHET_META_PG_PASSWORD`,
-   `KAILASH_CDP_RELAY_AGENT_PASSWORD`, and `KAILASH_PUBLIC_AGENT_PASSWORD`.
-   `KAILASH_PUBLIC_AGENT_USERNAME` has a working default (`kailash-public-agent`)
-   in `.env`; rename it there if you want a different isolated-test account name.
-   Compose fails fast with `missing <KEY>` when one is absent. Do not reuse these
-   weak values beyond the isolated test stack; real deployments manage their own
-   credentials independently. In local mode, `kailash-init` creates the relay
-   and agent AGENT accounts and both log in with the same credentials; no manual
-   token is needed. In this phase's external mode, also set
-   `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` to the token of a dedicated IAM user that maps to AGENT (its `sub`
-   listed in `KAILASH_AUTH_EXTERNAL_AGENT_USERS`, or its roles contain an
-   `agent-roles` code) — not an admin token, not a machine token.
-3. **Export the dial address** — the host consumers will reach the stack at.
-   It must be dialable both from your machine and from inside the stack's
-   containers; the next step renders it into the endpoints the agent
-   registers:
-
-   ```bash
-   export INFRA_HOST_ADDR=<an address both sides can reach, e.g. your LAN IP>
-   ```
-
-4. **Render the agent inventory and start** — the stack's data-plane agent
-   reads a rendered copy of its instance inventory (`agent.yml` is a template
-   with `${INFRA_HOST_ADDR}` placeholders; `runtime/` is gitignored, so create
-   it first — the launcher does this for you, the manual path must not skip
-   it or the redirect below fails):
-
-   ```bash
-   mkdir -p runtime
-   sed "s/\${INFRA_HOST_ADDR}/$INFRA_HOST_ADDR/g" agent/agent.yml \
-     > runtime/agent-runtime.yml
-   docker compose --env-file .env --env-file .env.local --profile mysql up -d
-   ```
-
-   (`--profile mysql` brings up the two MySQL instances; drop it to run
-   without MySQL. Repository developers with the repo venv can run
-   `venv/bin/python e2e/stack/up.py` from the repo root instead — probe,
-   render, and start in one step.)
-
-5. **Wait for readiness** —
-
-   ```bash
-   docker wait kailash-init
-   ```
-
-   `kailash-init` is a one-shot container: it seeds the accounts (client
-   user, relay AGENT, public agent AGENT) and verifies readiness — every
-   category's instance count reaching what the agent declared, and the relay
-   healthy — then exits. Exit code 0 means the whole stack is ready; anything
-   else means a specific step failed — inspect with `docker logs kailash-init`.
-
-## Test-stack ports { #ports }
-
-Defaults from `.env.example` — change them there if something collides. All are
-host-published except where noted:
-
-| Port | Serves |
-| --- | --- |
-| 18080 | kailash REST API + embedded web UI |
-| 18081 | standalone CDP relay (Chrome WebSocket traffic) |
-| 18082 | the stack agent's embedded CDP relay (default endpoint base for chrome slots) |
-| 19100 | reverse tunnel (chisel) control port — bound on loopback |
-| 15432 | PostgreSQL |
-| 15433 | Hatchet's own meta PostgreSQL |
-| 16379 | Redis |
-| 19200 | Elasticsearch |
-| 19000 / 19001 | MinIO API / console |
-| 17077 / 18888 | Hatchet gRPC / REST |
-| 13306 / 13307 | MySQL 8.4 / 9.x |
-| 15672 / 19672 | RabbitMQ AMQP / management UI |
-
-Chrome publishes no host port — kailash reaches it over the stack's internal
-network.
-
-## Day-to-day test-stack start/stop
-
-These commands are for the isolated test stack only:
+## The full reference stack
 
 ```bash
-docker compose --env-file .env --env-file .env.local up -d
-docker compose --env-file .env --env-file .env.local down
-docker compose --env-file .env --env-file .env.local ps
-docker compose --env-file .env --env-file .env.local logs -f <service>
+git clone https://github.com/qiangyt/kailash.git
+cd kailash/deploy/full
+cp .env.example .env
+python3 init.py
+docker compose --env-file .env --env-file .env.local pull
+python3 check.py
+python3 up.py
+python3 check.py --smoke-slot
 ```
 
-Two behaviors worth knowing:
+- `init.py` creates `.env.local` (random credentials + your machine address +
+  `KAILASH_META_ENCRYPTION_KEY`), pre-creates `data/` and `logs/`, and seeds the
+  tunnel-user file. Existing secret keys are never overwritten; missing keys are
+  generated interactively (`--non-interactive` turns a missing manual value into
+  an error instead of a prompt). `KAILASH_TUNNEL_UID` / `KAILASH_TUNNEL_GID` are
+  auto-calibrated to the current host on every init.
+- `check.py` runs the preflight (required keys, local images, free ports). With
+  the stack running it verifies health, enabled categories and instance counts;
+  `--smoke-slot` additionally acquires, uses and releases a real slot.
+- `up.py` renders `configs/agent.yml` into the agent runtime file, fixes data
+  directory ownership, starts compose, then waits for `kailash-init` to exit 0.
+  `down.py` stops the stack and keeps `./data`.
 
-- Re-running `up` (with unchanged config) re-runs the exited `kailash-init`
-  one-shot container — compose recreates it, every init step is idempotent,
-  and the re-run finishes in seconds. It is safe to `up` again at any time.
-- Inventory changes go through the agent: edit `agent.yml`, re-render
-  `agent-runtime.yml` (same sed), and restart the agent — its register is a
-  full-replacement upsert. After moving an instance or rotating credentials,
-  cycling `down` / `up` does the same and matches the operations convention.
+`configs/agent.yml` declares the 12 instances (11 categories; MySQL has two
+versions and Redis has one instance per Redis category). Ops-side credentials
+are provisioned by the one-shot init container before the agent connects.
 
-## Connect test consumers
+## Standard stack
 
-- The API is `http://<your-host>:18080`. Sign in as `root` with the
-  `KAILASH_ROOT_PASSWORD` you set; create per-person accounts from the web
-  UI's user management (or the user endpoints) — no shared accounts; slot
-  ownership follows the account.
-- Slot endpoints are handed out with the host the instances were declared
-  with (`INFRA_HOST_ADDR`, rendered into the agent's inventory) — set it to
-  an address your consumers can actually dial.
-- Chrome slot endpoints point at the stack agent's embedded relay by default:
-  `KAILASH_AGENT_PUBLIC_BASE_URL` (default `http://127.0.0.1:18082` — host
-  port `18082` in the default port map; the per-instance
-  `public_base_url` attribute overrides it). Point it wherever your
-  consumers actually dial the relay.
-- The slot TTL cap defaults to 1h; the reference compose explicitly pins it
-  to the same 1h via `KAILASH_SLOT_MAX_TIMEOUT` in `docker-compose.yml` —
-  change that value if you want a different cap.
+`deploy/standard/` keeps PostgreSQL, Elasticsearch, redis-pinned, MinIO, MySQL 8,
+RabbitMQ and Chrome — the agent declares 7 instances. It excludes Hatchet, plain Redis, redis-ns, MySQL 9 and Demo. Ports are in the `12xxx` segment and
+the control-plane metadata database is the dedicated `mysql-meta` service (not a
+slot resource). Standard keeps the independent agent, the standalone relay, both
+one-shot init containers and `mysql-meta`; redis-pinned runs as `redis-b` +
+`proxy-a`. The workflow is identical:
 
-## Back up the test stack
+```bash
+cd kailash/deploy/standard
+cp .env.example .env
+python3 init.py
+docker compose --env-file .env --env-file .env.local pull
+python3 check.py && python3 up.py
+python3 check.py --smoke-slot
+```
 
-kailash keeps all of its own state — slot records, users, the instance
-registry — in a meta database (SQLite by default, under the stack's `./data`
-directory). Snapshot payloads are the owning agent's files: for this stack's
-`kailash-agent` service they live under `./data/agent-snapshots` (the bind
-mount of the agent's in-container snapshot dir). With the stack stopped,
-copying `./data` — which includes `./data/agent-snapshots` — is a complete
-backup; skipping the snapshot subdirectory leaves snapshot metadata in the
-meta database pointing at payloads you no longer have, which does not restore.
-The storage layout, the engine switch to an external MySQL meta database, and
-upgrade cautions are in
-[Meta & Snapshot Stores](../administration/meta-and-snapshot-stores.md), and
-the rest of the operations surface in the Administration chapter.
+## Embedded demo stack
 
-## Test-stack image upgrades (manual — compose never auto-pulls for you)
+`deploy/embedded/` runs the agent inside the kailash JVM
+(`KAILASH_AGENT_EMBEDDED=true`) with one PostgreSQL instance and SQLite as the
+metadata store. It has no standalone agent, no CDP relay, no tunnel and no public agent
+account. The
+embedded agent belongs to the system PROVIDER pool with the fixed identity
+`agent-embedded`; its `configs/agent.yml` must not declare `site`, and the
+`default` tenant reaches its instances through provider fallback.
 
-Image tags live in `.env`. Upgrading is a deliberate four-step procedure:
+The combined image is built locally from the app image plus the PostgreSQL
+driver extracted from the agent image (the app image already ships the PG SDK); `up.py` runs `docker compose build`
+first. The init containers use the explicit `--no-relay` mode, and the init
+image must be built locally until that mode ships in a published image:
 
-1. **Edit `.env`** — set the new tag on the relevant `*_IMAGE` key (pin a
-   digest if you want reproducible pulls).
-2. **Pull** — `docker pull <new image>`.
-3. **Recreate** — `docker compose --env-file .env --env-file .env.local up -d`.
-4. **Verify** — `curl -fsS http://<your-host>:18080/actuator/health`, then
-   acquire, use and release a real slot end to end.
+```bash
+cd kailash
+mkdir -p kailash-init/target/docker && cp LICENSE kailash-init/target/docker/LICENSE
+docker build -t kailash-init-local:dev kailash-init
 
-Upgrade the `KAILASH_INIT_IMAGE` and `KAILASH_AGENT_IMAGE` together with
-`KAILASH_APP_IMAGE` — the account seeding and readiness logic ships in the
-init image, and the agent's register/instruction channel ships with the
-control plane. Upgrade `KAILASH_CDP_RELAY_IMAGE` in the same step;
-the relay refuses to start on an SDK-major mismatch with the control plane.
+cd deploy/embedded
+cp .env.example .env
+python3 init.py
+python3 up.py              # 先本地构建 init/组合镜像并拉取基础镜像；不要先跑要求镜像齐全的 check
+python3 check.py --smoke-slot   # PostgreSQL slot; instance agent must be agent-embedded
+```
 
-If the upgrade changes the meta database schema, read the Flyway caution in
-[Meta & Snapshot Stores](../administration/meta-and-snapshot-stores.md) before
-switching images.
+SQLite (`./data/kailash/kailash.db`) and agent snapshots
+(`./data/agent-snapshots`) are bind-mounted and included in backups.
 
-## What's next
+## Getting a slot
 
-How instances get declared (and how to add ones outside the stack), plus the
-category on/off switch:
-[Instances & Enablement](../administration/instances-and-enablement.md).
+Every `/api/*` call is authenticated. Use the ROOT password you set in
+`.env.local`, or create a normal user:
+
+```bash
+python3 user.py create alice '<password>'
+```
+
+The category and port to acquire your first slot differ per stack. The table
+below mirrors each stack's `stack.json` (`default_smoke_category`,
+`KAILASH_API_PORT` in `.env.example`) — these are the values `check.py
+--smoke-slot` exercises on each stack:
+
+| Stack | API base | Category to ask for |
+| --- | --- | --- |
+| `deploy/full/` | `http://<your-host>:48080` | `redis` |
+| `deploy/standard/` | `http://<your-host>:12080` | `redis-pinned` |
+| `deploy/embedded/` | `http://<your-host>:14080` | `postgresql` |
+
+```bash
+curl -sS -u alice:<password> -X POST http://<your-host>:<API_PORT>/api/slots \
+  -H 'Content-Type: application/json' \
+  -d '{"spec":{"category":"<category-from-table>","callerApp":"quickstart","callerRun":"first-try","timeoutSeconds":300}}'
+```
+
+The response carries the slot id, connection fields, ready-made URLs and the
+per-slot credentials. Release destroys the underlying resource; the TTL is only
+a safety net. `first-slot.md` walks through seeds and snapshots with PostgreSQL.
+The resource ports are in each stack's `.env.example`.
+
+## Ports
+
+Full uses the `4xxxx` segment (`48080` API, `48081` relay, `48082` agent
+relay, `49100` tunnel, resource ports in `deploy/full/.env.example`). Standard
+uses `12xxx` (`12080` API, `12100` tunnel, resources in
+`deploy/standard/.env.example`). Embedded uses `14xxx` (`14080` API, `14432`
+PostgreSQL). Each stack's `.env.example` is the single source of truth for its
+full port map.
+
+## Operations
+
+Each stack has the same thin entry points:
+
+```bash
+python3 user.py create|delete|passwd|list ...
+python3 backup.py state|infra
+python3 restore.py state|infra <archive>
+python3 update-deps.py                 # inspect image pins per registry
+python3 down.py
+```
+
+`update-deps.py --apply` takes the pin keys you want to upgrade, and the set of
+keys differs per stack (see each `stack.json` `image_pins`):
+
+- **full / standard** — the seven kailash business images move in lockstep and
+  must carry the same tag: `app=0.10.1 init=0.10.1 agent=0.10.1
+  cdp-relay=0.10.1 chrome=0.10.1 chisel=0.10.1 camellia=0.10.1`. Applying only
+  part of the group is rejected.
+- **embedded** — only `app=… init=… agent=…` follow the lockstep group (the
+  combined image is rebuilt from them by `up.py`). Note the init pin here is
+  the locally built `kailash-init-local:dev`, so registry inspection skips it
+  and `--apply init=…` has nothing to rewrite — rebuild the init image locally
+  instead. The `postgres` pin is a third-party image whose candidate tags are
+  filtered to the pinned build suffix and major version (18), upgraded
+  independently of the kailash group.
+
+`update-deps.py` reads image references from `.env`, resolves each registry host
+independently (self-hosted registry, GHCR, Docker Hub, Elastic) and rewrites
+only `.env`; it never commits or deploys. `backup.py`/`restore.py` are full-stop
+operations: state covers configuration/SQLite, infra covers resource data and
+agent snapshots.
+
+## Deploying to a server
+
+- Copy the stack contents to your deployment directory: `docker-compose.yml`,
+  the entry scripts, `configs/`, `stack.json`, **plus `.env.example` and
+  `.env.local.example`** — `init.py` creates `.env` by copying `.env.example`
+  (it fails fast without the template) and seeds `.env.local` keys from
+  `.env.local.example` when present. Then copy `deploy/ops/` to `ops/`
+  beside them. Entry points prefer the local `ops/` directory, so no paths
+  need editing.
+- **Embedded stack only**: also copy the stack's `Dockerfile` (the combined
+  engine image is built on the server by `up.py` via `docker compose build`),
+  and build the init image in the source repository **before** transferring —
+  the stack pins `KAILASH_INIT_IMAGE=kailash-init-local:dev` with
+  `pull_policy: never`:
+  `mkdir -p kailash-init/target/docker && cp LICENSE kailash-init/target/docker/LICENSE && docker build -t kailash-init-local:dev kailash-init`.
+  full/standard pull every image from the registry and need neither.
+- Provide strong credentials through `.env.local` (or your secret manager).
+  Never reuse the example placeholder values.
+- `KAILASH_META_ENCRYPTION_KEY` must be a Base64-encoded 32-byte key. Generate
+  it once and keep it: existing rows encrypted with it cannot be decrypted with
+  a new key.
+- Chrome slot traffic egresses through per-context SOCKS ports; the allowlist in
+  `configs/agent.yml` is fail-closed and `up.py` refuses to start when it is
+  empty or invalid.
+- The full stack's tunnel server is for consumers running a chisel client;
+  the e2e test stack additionally runs a client inside compose. All of it is
+  documented in [Compose Stack Reference](../administration/compose-stack.md).

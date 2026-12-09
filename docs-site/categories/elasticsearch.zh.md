@@ -66,7 +66,7 @@ acquire 响应里有：
 - `urls`——`http`：集群基址——本类别唯一的键，没有带密变体（ES 客户端的凭证走 basic auth 参数，不进 URL）：
 
   ```text
-  http://<your-host>:19200
+  http://<your-host>:49200
   ```
 - `credentials`——slot 用户的 `username` + `password`（独立 slot 是 `ku_<8hex>`，组内 slot 是你的组 username）。背后的角色（`kr_<8hex>`）把索引权限授到 `kg-<8hex>-*`——同一个 8 位 hex 组标识同时出现在用户名、角色名和索引前缀里。
 - `status`、`expiresAt`——常规的 slot 账目字段。
@@ -78,7 +78,7 @@ acquire 响应里有：
 acquire 时带上索引结构和内联 seed——一次调用直接到 `PROVISIONED`：
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"elasticsearch","indexSuffix":"docs","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
@@ -96,9 +96,9 @@ JSON
   "resourceName": "kg-a1b2c3d4-docs",
   "connection": {
     "category": "elasticsearch", "scheme": "http",
-    "host": "<your-host>", "port": 19200
+    "host": "<your-host>", "port": 49200
   },
-  "urls": { "http": "http://<your-host>:19200" },
+  "urls": { "http": "http://<your-host>:49200" },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -109,7 +109,7 @@ JSON
 
 ```bash
 curl -sS -u ku_a1b2c3d4:<password> \
-  'http://<your-host>:19200/kg-a1b2c3d4-docs/_search?q=status:PUBLISHED'
+  'http://<your-host>:49200/kg-a1b2c3d4-docs/_search?q=status:PUBLISHED'
 ```
 
 纯命名空间 slot（前缀下的索引以后自己建）：

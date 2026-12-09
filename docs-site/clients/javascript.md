@@ -25,18 +25,29 @@ extensionless ESM imports (designed for bundler resolution). From a bundler
 (webpack/vite/…) the main entry works out of the box; from plain Node use the
 deep wrapper import `kailash-client-js/wrapper` (shown below) and
 register a resolve hook (Node module customization hooks) that maps the
-extensionless imports to the corresponding `.js` files.
+extensionless imports to the corresponding `.js` files. A minimal hook is in
+`clients/kailash-client-javascript/test/extensionless-loader.mjs` in this
+repository. To register it before your script, create `register-loader.mjs`
+with:
+
+```js
+import { register } from "node:module";
+register("./extensionless-loader.mjs", import.meta.url);
+```
+
+Then run `node --import ./register-loader.mjs your-script.mjs`.
 
 ## Minimal example
 
 Acquire a `redis` slot, print its connection URL, release in `finally` (the form that also deprovisions the underlying resource).
+The example passes the full reference stack's local address explicitly (`48080`; the standard stack serves `12080`, the embedded stack `14080`).
 The generated api methods are callback-style; wrap them in a Promise for
 `await`:
 
 ```js
 import { KailashClient } from "kailash-client-js/wrapper";
 
-const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
+const client = new KailashClient("http://localhost:48080", ["<user>", "<password>"]);
 
 const slot = await new Promise((resolve, reject) => {
   client.slots.acquire(
@@ -71,10 +82,9 @@ logical acquisition; semantics and recipes:
 The facade builds a generated `ApiClient`, sets its `basePath`, and exposes
 every generated api as a property: `client.slots`, `client.snapshots`,
 `client.categories`, `client.instances`, `client.users`, `client.auth`,
-`client.slotList`, `client.probe`, `client.audit`, `client.cdp`,
-`client.hatchetAdmin`. Omitting `baseUrl` defaults to
-`http://localhost:18080`. `login` / `logout` are wrapped in Promises by the
-facade.
+`client.slotList`, `client.probe`, `client.audit`, `client.cdp`.
+Omitting `baseUrl` defaults to `http://localhost:18080`. `login` / `logout` are
+wrapped in Promises by the facade.
 
 ## Authentication
 
@@ -105,6 +115,6 @@ try {
 }
 ```
 
-The client imposes no timeouts or retries of its own — set
-`apiClient.timeout` (superagent, default 60s) on the generated `ApiClient`
+The client does not retry automatically. Its generated `ApiClient` defaults to
+a 60-second superagent timeout; set `apiClient.timeout` on the `ApiClient`
 you pass to the facade.

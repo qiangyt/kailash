@@ -50,7 +50,7 @@ URL 值，依赖审计发现已知漏洞也会失败；Maven test 阶段和日�
 | --- | --- | --- | --- |
 | slot 日常：acquire、provision、release、snapshot、restore——仅限**自己的** slot/快照 | 可 | — | 可 |
 | category 发现与实例只读列表 | 可 | 可 | 可 |
-| 其他只读视图：（自己的）slot 列表、`/api/users/me` | 可 | 可 | 可 |
+| 其他只读视图：（自己的）slot 列表、`/api/users/me` | 可 | — | 可 |
 | dataplane `authorize` | 可，仍查 slot 归属 | 可，执行相同检查 | 可 |
 | dataplane `alive` | — | 可 | 可 |
 | agent WS 通道（`agent-ws` 握手 / notify / 反向 RPC） | — | 可 | 可 |
@@ -58,9 +58,8 @@ URL 值，依赖审计发现已知漏洞也会失败；Maven test 阶段和日�
 | Actuator `/actuator/metrics` 与 `/actuator/prometheus` | — | — | 可 |
 | 用户管理：建 / 列 / 删用户、重置密码 | — | — | 可 |
 | category 启停（`POST /api/categories/{cat}/enable\|disable`） | — | — | 可 |
-| hatchet admin 租户删除、审计查询/统计 | — | — | 可 |
 
-`local` 模式下，参考栈的 `kailash-init` 经 `POST /api/users` 以 `role=AGENT` 自动建号——一个给独立 CDP relay、一个给栈内数据面 agent。各用自己账号的用户名和密码调 `POST /api/auth/login`，缓存 Bearer token；请求 401 时自动重 login 一次并重试原请求。AGENT 走一份默认拒绝的白名单，其余 `/api/*` 路径一律 403；它不能 acquire slot、管理用户或管理实例。
+`local` 模式下，full 参考栈的 `kailash-init-accounts` 经 `POST /api/users` 以 `role=AGENT` 自动建号——一个给独立 CDP relay、一个给栈内数据面 agent。各用自己账号的用户名和密码调 `POST /api/auth/login`，缓存 Bearer token；请求 401 时自动重 login 一次并重试原请求。AGENT 走一份默认拒绝的白名单，其余 `/api/*` 路径一律 403；它不能 acquire slot、管理用户或管理实例。
 
 `external` 模式下，IAM token 的 roles 含 `kailash.auth.external.agent-roles` 的专用权限码（缺省 `KAILASH_AGENT`——除非 IAM 确实签发这个码，否则只是占位），或 `sub` 精确命中 `kailash.auth.external.agent-users`，任一处命中即映射为本控制面的 AGENT 服务账号；ROOT 优先。不要把 `IAM_TEAM_VIEW` 等共享权限配进 `agent-roles`。握手 `authorize` 仍单独透传最终用户凭证，不会把服务 token 当成最终用户身份。
 
@@ -78,13 +77,13 @@ acquire 请求里可选的 `clientId`（≤128 个可打印 ASCII 字符）是**
 
 ## 归属隔离
 
-每个 slot 记录 owner（acquire 用户的 id），每个快照记录取材时 slot 的 owner。动别人的 slot 或快照——读和写都一样——是 `403 AUTH-1004`；ROOT 是万能放行；没有 owner 的行只有 ROOT 能碰。存在性永不泄露：查无此行先回 `404`，归属检查在其后，所以"存在但不是你的"和"不存在"无法区分。
+每个 slot 记录 owner（acquire 用户的 id），每个快照记录取材时 slot 的 owner。动别人的 slot——读和写都一样——返回 `403 AUTH-1004`；slot 不存在时先返回 `404`，还没走到归属检查。快照的规则不同：别人的快照和不存在的快照都返回同一个 `404`，因此不会泄露快照是否存在。ROOT 是万能放行；没有 owner 的行只有 ROOT 能碰。
 
 系统内部路径也按同一套规则玩：超时 sweeper 以系统身份回收过期 slot，该身份按 ROOT 算——见 [slot 与生命周期](slots-lifecycle.zh.md)。
 
 ## ID 不可猜测
 
-`slotId` 和 `snapshotId` 都是服务端生成的 nanoID——`slot-` / `snap-` 前缀加 21 个 URL-safe 字符，约 126 bit 熵，与 UUID v4 相当但更短。客户端永远不能自选 id，猜别人的 id 也不现实——这正是上面"404 先于 403"约定敢依赖的前提。
+`slotId` 和 `snapshotId` 都是服务端生成的 nanoID——`slot-` / `snap-` 前缀加 21 个 URL-safe 字符，约 126 bit 熵，与 UUID v4 相当但更短。客户端永远不能自选 id，猜别人的 id 也不现实。已存在的他人 slot 在归属检查时返回 `403`；快照读取则把别人的 id 与不存在的 id 一律藏在同一个 `404` 后面。
 
 ## 接下来
 

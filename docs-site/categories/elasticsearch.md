@@ -95,7 +95,7 @@ The acquire response carries:
   not in the URL):
 
   ```text
-  http://<your-host>:19200
+  http://<your-host>:49200
   ```
 - `credentials` — `username` + `password` of the slot user
   (`ku_<8hex>` for a standalone slot, or your group username). The backing
@@ -111,7 +111,7 @@ Acquire with an index structure and an inline seed — one call lands you at
 `PROVISIONED`:
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"elasticsearch","indexSuffix":"docs","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
@@ -129,9 +129,9 @@ Response `200` (values abbreviated):
   "resourceName": "kg-a1b2c3d4-docs",
   "connection": {
     "category": "elasticsearch", "scheme": "http",
-    "host": "<your-host>", "port": 19200
+    "host": "<your-host>", "port": 49200
   },
-  "urls": { "http": "http://<your-host>:19200" },
+  "urls": { "http": "http://<your-host>:49200" },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -142,7 +142,7 @@ Search with the slot credentials:
 
 ```bash
 curl -sS -u ku_a1b2c3d4:<password> \
-  'http://<your-host>:19200/kg-a1b2c3d4-docs/_search?q=status:PUBLISHED'
+  'http://<your-host>:49200/kg-a1b2c3d4-docs/_search?q=status:PUBLISHED'
 ```
 
 A namespace-only slot (create your own indices under the prefix later):

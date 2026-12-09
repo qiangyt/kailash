@@ -21,7 +21,7 @@ slot——靠 acquire spec 里的 `requestedCredentials` 字段。底层模型�
 在每个要共享登录的 spec 里加 `requestedCredentials`，带 `username` + `password`：
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"postgresql","schemaSuffix":"app",
@@ -29,7 +29,7 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
           "requestedCredentials":{"username":"it-suite","password":"<group-password>"}}}
 JSON
 
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"minio","bucket":"uploads",

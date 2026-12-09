@@ -85,6 +85,11 @@ public class YourSpecModule implements SpecModule {
     //（拼装/编码走 sdk 共享的 ConnectionUrls 工具——不自写编码器）
   }
 
+  @Override public List<GaugeFieldDoc> gaugeFields() {
+    // 缺省为 List.of()；需要文档化 InstanceHealth.gauges 上报的键时覆写
+    return List.of();
+  }
+
   @Override public Class<? extends SeedSpec> seedSpecType() { return YourSeedSpec.class; }
 
   @Override public ShellSpec toShellSpec(SlotSpec spec) {
@@ -120,6 +125,9 @@ com.example.yourplugin.YourSpecModule
 - `urlsOf(connection, credentials)` 在出口（acquire 响应与 slot 列表行）由持久化 connection + 本次凭证现算该
   category 的 `urls` 键集——永不落库、不自写编码器：拼装/编码/脱敏归 sdk 共享的
   `com.wxcount.kailash.sdk.dto.ConnectionUrls` 工具。无密键不含凭证；`Auth` 后缀键带凭证。没有 URL 的 category（demo）返回空 map。
+- `default List<GaugeFieldDoc> gaugeFields()` 缺省返回 `List.of()`。需要文档化 driver 在实例探测时写入
+  `InstanceHealth.gauges` 的键就覆写它。`GET /api/categories/{category}` 详情里的
+  `gaugeFields` 字段就来自这项报到内容。
 - `seedSpecType()` 缺省 `null`——无 seed 的 category（hatchet、chrome）保持缺省。
 - `payloadType()` 缺省 `null`——要在两个 JSON mapper 上注册的二阶段 payload 子类；没有
   payload 载体的 category 保持缺省。
@@ -402,7 +410,7 @@ driver 侧约定：
    `Slot`，要自己解析真实句柄：`catalog.require(category, slot.instance().name())`。`InstanceCatalog` bean 由
    agent 提供（它的本地实例目录，数据源是 `agent.yml`）——在你的 auto-configuration 里注入。**不静默兜底**：实例未申报（申报被删）时 `require` 抛
    `IllegalStateException`，调用方把 slot 置 `FAILED` 供人工重试，不静默跳过。`find` 是 `Optional`
-   形态；`list(category)` 枚举某 category 全部申报（「按唯一实例解析管理面」类场景用，如 hatchet 管理端点）。
+   形态；`list(category)` 枚举某 category 的全部申报（用于「按唯一实例解析管理面」类场景）。
 4. **凭证组是四维键空间。** `CredentialGroupStore` 的键是 `(category, instanceName, tenantId, username)`
    四列——同组名在不同实例上、或不同租户里都是**不同**组。`tenantId` 是 slot 的租户口径，随每一次 registry
    操作透传（`null` = 平台/ROOT 口径）：本租户的查询永远看不到他租户的组行，跨租户入组与「密码不符」探测

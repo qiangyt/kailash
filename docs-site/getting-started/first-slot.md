@@ -4,13 +4,14 @@ This page walks through the complete slot lifecycle — acquire, seed, use,
 snapshot, re-acquire from the snapshot, release — using PostgreSQL, the
 category that exercises every stage. It is for readers who want to understand
 what is actually happening behind the [Quickstart](quickstart.md) calls. All
-examples assume the stack from [Deploy Your Own](deploy-your-own.md) at
-`http://<your-host>:18080` and HTTP Basic auth (`-u <user>:<password>`).
+examples assume the full stack from [Deploy Your Own](deploy-your-own.md) at
+`http://<your-host>:48080` and HTTP Basic auth (`-u <user>:<password>`). The
+standard and embedded stacks expose the same API on `12080` and `14080`.
 
 ## 1. Acquire
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   -d '{"spec":{"category":"postgresql","schemaSuffix":"demo","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}'
 ```
@@ -35,12 +36,12 @@ Response `200` (values abbreviated):
   "resourceName": "kg_a1b2c3d4_demo",
   "connection": {
     "category": "postgresql", "scheme": "postgresql",
-    "host": "<your-host>", "port": 15432, "database": "kailash",
-    "searchPath": "kg_a1b2c3d4_demo,public", "parameters": {}
+    "host": "<your-host>", "port": 45432, "database": "kailash",
+    "searchPath": "kg_a1b2c3d4_demo,public", "parameters": null
   },
   "urls": {
-    "jdbc": "jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
-    "libpqAuth": "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"
+    "jdbc": "jdbc:postgresql://<your-host>:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "libpqAuth": "postgresql://ku_a1b2c3d4:<password>@<your-host>:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"
   },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "ALLOCATED",
@@ -64,7 +65,7 @@ Response `200` (values abbreviated):
 ## 2. Seed (provision)
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/provision \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/provision \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"postgresql","seedSql":[
@@ -90,7 +91,7 @@ example still qualifies the table with your schema (`resourceName`), which
 works the same:
 
 ```bash
-psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
+psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
   -c 'SELECT * FROM kg_a1b2c3d4_demo.t;'
 ```
 
@@ -106,7 +107,7 @@ psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%2
 
 ```bash
 curl -sS -u <user>:<password> -X POST \
-  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot \
+  http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot \
   -H 'Content-Type: application/json' \
   -d '{"autoDeleteOnRelease": false}'
 ```
@@ -130,7 +131,7 @@ only the owner (or ROOT) can see or use them.
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 The schema `kg_a1b2c3d4_demo` is dropped with the slot; the snapshot is
@@ -141,7 +142,7 @@ untouched — because it was created with `autoDeleteOnRelease: false`.
 Add the top-level `snapshotId` to a normal acquire:
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"postgresql","schemaSuffix":"replay","callerApp":"my-suite","callerRun":"run-002","timeoutSeconds":900},
@@ -153,7 +154,7 @@ The response is a **new** slot — new `slotId`, new schema `kg_<8hex>_replay` �
 already at `status: PROVISIONED`, with the snapshot's tables and rows in it:
 
 ```bash
-psql "postgresql://ku_e5f6a7b8:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_e5f6a7b8_replay%2Cpublic" \
+psql "postgresql://ku_e5f6a7b8:<password>@<your-host>:45432/kailash?options=-c%20search_path%3Dkg_e5f6a7b8_replay%2Cpublic" \
   -c 'SELECT * FROM kg_e5f6a7b8_replay.t;'
 ```
 
@@ -163,14 +164,15 @@ its own snapshot in place via `POST /api/snapshots/{snapshotId}/restore`.)
 
 ## 7. Clean up
 
-Release the second slot, then delete the snapshot — explicit deletion is the
-only way snapshots are reclaimed:
+Release the second slot — this also deletes any default baseline snapshots
+attached to it — then delete the template snapshot created in step 4. Templates
+do not cascade-delete with their source slot, so they require explicit deletion:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/<secondSlotId>'
+  'http://<your-host>:48080/api/slots/<secondSlotId>'
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB'
+  'http://<your-host>:48080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB'
 ```
 
 ## What's next
@@ -179,5 +181,4 @@ The mechanics behind each stage: [Slots & lifecycle](../concepts/slots-lifecycle
 (the eight slot states and the sweeper), [Specs & credentials](../concepts/specs-credentials.md)
 (credential groups), [Snapshots](../concepts/snapshots.md) (quotas and
 visibility). The full PostgreSQL spec field table is on its [category
-page](../categories/postgresql.md); each of the other eight categories has
-one too.
+page](../categories/postgresql.md); every other category has one too.

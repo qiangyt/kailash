@@ -36,7 +36,7 @@ class OrdersRepositoryIT {
 
   @RegisterExtension
   static KailashSlotExtension kailash =
-      KailashSlotExtension.forSpec("http://<your-host>:18080", spec(), "<user>", "<password>");
+      KailashSlotExtension.forSpec("http://<your-host>:48080", spec(), "<user>", "<password>");
 
   // @BeforeAll: build your own JDBC / ES / ... client from kailash.urls(),
   // kailash.credentials() and kailash.resourceName() — the fixtures deliberately
@@ -85,7 +85,7 @@ class OrdersRepositoryIT {
 import com.wxcount.kailash.client.test.KailashSlot;
 
 KailashSlot slot = KailashSlot.acquire(
-    "http://<your-host>:18080", spec(), "<user>", "<password>");
+    "http://<your-host>:48080", spec(), "<user>", "<password>");
 try {
   // slot.urls(), slot.resourceName(), slot.credentials() ...
   slot.restore();   // roll back to the acquire-time snapshot

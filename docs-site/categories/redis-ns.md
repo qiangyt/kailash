@@ -92,7 +92,7 @@ Connection rules:
 ## Minimal example
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"redis-ns","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
@@ -110,7 +110,7 @@ the urls carry no `/db` segment:
   "resourceName": "slot-V1StGXR8-Z5jdHi6B-myT",
   "connection": {
     "category": "redis-ns", "scheme": "redis",
-    "host": "<your-host>", "port": 16390
+    "host": "<your-host>", "port": 46401
   },
   "urls": {
     "redis": "redis://<your-host>:<proxy-port>",
@@ -134,7 +134,7 @@ torn down with the slot:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Command surface

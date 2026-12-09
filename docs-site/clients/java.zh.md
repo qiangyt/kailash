@@ -46,7 +46,7 @@ import com.wxcount.kailash.sdk.dto.Slot;
 import com.wxcount.kailash.sdk.dto.WhenFull;
 
 ApiClient apiClient = KailashApiClient.builder()
-    .baseUrl("http://<your-host>:18080")
+    .baseUrl("http://<your-host>:48080")
     .basicAuth("<user>", "<password>")
     .build();
 SlotControllerApi slots = new SlotControllerApi(apiClient);
@@ -83,7 +83,7 @@ try {
 ```java
 @RegisterExtension
 static KailashSlotExtension kailash =
-    KailashSlotExtension.forSpec("http://<your-host>:18080", spec, "<user>", "<password>");
+    KailashSlotExtension.forSpec("http://<your-host>:48080", spec, "<user>", "<password>");
 ```
 
 `beforeAll` acquire + 建快照，`beforeEach` restore，`afterAll` release。只需要端点、不需要快照/restore 的套件用 `forSpecWithoutSnapshot`。
@@ -101,4 +101,5 @@ static KailashSlotExtension kailash =
 
 4xx/5xx 响应被映射成异常类型（`UnauthorizedException`、`ForbiddenException` 等），携带 `RemoteErrorCode`（code、messageKey、httpStatus）：catch `BaseException` 后读 `getErrorCode().messageKey()` 做分支或 i18n——与其他 client 归一出的 `status` / `message` / `messageKey` 三个字段相同。
 
-client 不托管超时与重试；在传输层上设：`KailashApiClient.builder().timeout(...)`。
+传输层默认超时 10 秒（wxcount-common 的 `ApiClient.DEFAULT_TIMEOUT`）；可用
+`KailashApiClient.builder().timeout(...)` 覆盖。client 不会自动重试。

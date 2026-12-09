@@ -5,7 +5,7 @@ tags: [guide]
 # Web 界面
 
 本页带你过一遍 kailash 服务器内嵌的管理界面——不需要单独部署：SPA 直接由服务端在
-根路径伺服（`http://<your-host>:18080/`，hash 路由）。它就是你在代码里调的那套 REST
+根路径伺服（`http://<your-host>:48080/`，hash 路由）。它就是你在代码里调的那套 REST
 API，前面加了个登录页。
 
 ## 登录 { #signing-in }
@@ -54,7 +54,9 @@ API，前面加了个登录页。
 - **实例页（Instances）**——实例池的只读视图：按 category 选单类，看每台已注册实例的
   实时健康、活跃 slot/容量计数与资源水位，行展开看探测明细。
 - **Snapshots**——你的快照列表，带来源 slot 和时长；可以把快照 restore 回它的
-  slot。删除不在 UI 里——用 `DELETE /api/snapshots/{id}`（显式删除是唯一回收路径——见 [Seed 与快照](seeds-and-snapshots.zh.md)）。
+  slot。删除不在 UI 里——用 `DELETE /api/snapshots/{id}`。默认基线快照会随源 slot
+  释放自动删除；模板快照（`autoDeleteOnRelease: false`）不级联删除，需要显式清理（见
+  [Seed 与快照](seeds-and-snapshots.zh.md)）。
 - **Categories**（ROOT）——全部已注册 category，含启用状态、支持的版本和 sdk 版本；
   开关即热切换（有活跃 slot 的 category 禁用会被 `409` 拒掉）。
 - **Users**（ROOT）——建用户（密码最少 8 位）、改任何人密码、删用户（名下有活跃

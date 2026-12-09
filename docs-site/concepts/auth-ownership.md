@@ -105,7 +105,7 @@ kind of human slot user.
 | --- | --- | --- | --- |
 | Slot day-to-day: acquire, provision, release, snapshot, restore — **own** slots/snapshots only | yes | — | yes |
 | Category discovery and read-only instance lists | yes | yes | yes |
-| Other read-only views: slot lists (own), `/api/users/me` | yes | yes | yes |
+| Other read-only views: slot lists (own), `/api/users/me` | yes | — | yes |
 | Dataplane `authorize` | yes, subject to slot ownership | yes, subject to the same checks | yes |
 | Dataplane `alive` | — | yes | yes |
 | Agent WS channel (`agent-ws` handshake / notify / reverse RPC) | — | yes | yes |
@@ -113,9 +113,8 @@ kind of human slot user.
 | Actuator `/actuator/metrics` and `/actuator/prometheus` | — | — | yes |
 | User management: create / list / delete users, reset passwords | — | — | yes |
 | Category enable/disable (`POST /api/categories/{cat}/enable\|disable`) | — | — | yes |
-| hatchet admin tenant delete, audit search/stats | — | — | yes |
 
-In `local` mode the reference stack's `kailash-init` creates the AGENT
+In `local` mode the full reference stack's `kailash-init-accounts` creates the AGENT
 accounts with `POST /api/users` using `role=AGENT` — one for the standalone
 CDP relay, one for the stack's data-plane agent. Each uses its account's
 username/password at `POST /api/auth/login`, caches the Bearer token, and logs
@@ -172,10 +171,11 @@ unavailable.
 
 Every slot records its owner (the acquiring user's id), and every snapshot
 records the owner of the slot it was taken from. Operating on someone else's
-slot or snapshot — read or write — is `403 AUTH-1004`; ROOT is the universal
-override, and rows with no owner are ROOT-only. Existence is never leaked:
-the not-found `404` is returned before the ownership check, so "exists but
-not yours" is indistinguishable from "does not exist".
+slot — read or write — is `403 AUTH-1004`; a nonexistent slot returns `404`
+before the ownership check. Snapshots use a different rule: another user's
+snapshot and a nonexistent snapshot both return the same `404`, so snapshot
+existence is never leaked. ROOT is the universal override, and rows with no
+owner are ROOT-only.
 
 The internal system paths play by the same rules: the timeout sweeper
 reclaims expired slots under the system identity, which acts as ROOT — see
@@ -186,8 +186,9 @@ reclaims expired slots under the system identity, which acts as ROOT — see
 `slotId` and `snapshotId` are server-generated nanoIDs — a `slot-` / `snap-`
 prefix plus 21 URL-safe characters, about 126 bits of entropy, comparable to a
 UUID v4 but shorter. Clients never choose ids, and guessing another user's id
-is not a realistic attack — which is what makes the 404-before-403 convention
-above safe to rely on.
+is not a realistic attack. Slot ownership checks return `403` for another
+user's existing slot, while snapshot reads hide both foreign and unknown ids
+behind the same `404`.
 
 ## What's next
 

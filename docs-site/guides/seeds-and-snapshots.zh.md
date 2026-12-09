@@ -14,7 +14,7 @@ slot 拍成快照、之后永远从快照复制出新 slot**。背后的概念�
 `PROVISIONED`：
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"postgresql","schemaSuffix":"base","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
@@ -28,7 +28,7 @@ JSON
 
 ```bash
 curl -sS -u <user>:<password> -X POST \
-  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot \
+  http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot \
   -H 'Content-Type: application/json' \
   -d '{"autoDeleteOnRelease": false}'
 ```
@@ -42,7 +42,7 @@ curl -sS -u <user>:<password> -X POST \
 **第 4 步——从此从快照 acquire。** 在普通 acquire 里加顶层 `snapshotId`：
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"postgresql","schemaSuffix":"run","callerApp":"my-suite","callerRun":"run-002","timeoutSeconds":900},
@@ -105,16 +105,16 @@ category，并返回可控的内部错误，而不是 `AbstractMethodError`。�
 - 快照的 category 与你 spec 的 category 不符 → `400`；
 - 创建会超出已配置的配额 → `400 SLOT-1019`，报错信息会指你去 `DELETE`。
 
-## 配额与唯一出口 { #quotas-and-the-only-way-out }
+## 模板配额与清理 { #template-quotas-and-cleanup }
 
-快照**没有 TTL**，sweeper 永远不动它——唯一的回收路径是属主（或 ROOT）显式删除：
+模板快照（`autoDeleteOnRelease: false`）**没有 TTL**，sweeper 永远不动它——只能由属主（或 ROOT）显式删除。默认基线快照（`autoDeleteOnRelease: true`）则在源 slot 释放时自动删除：
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  http://<your-host>:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB
+  http://<your-host>:48080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB
 ```
 
-正因为没有任何东西自动删它们，创建改由按属主的配额把守：`kailash.snapshot.max-per-owner`
+正因为模板没有自动回收路径，创建改由按属主的配额把守：`kailash.snapshot.max-per-owner`
 （个数，缺省 **20**）、`kailash.snapshot.max-bytes-per-owner`（字节数，缺省不限）和全局兜底
 `kailash.snapshot.max-total-bytes`（缺省 **20 GB**）。三个键都不设**不等于**不限——个数和全局字节的缺省值照样生效；要放开就显式配更大的值。配额只拒绝新快照，从不
 淘汰已有的。

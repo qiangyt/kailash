@@ -21,11 +21,11 @@ tags: [category]
 acquire 响应里有：
 
 - `resourceName`——租户 UUID（不是 slug）。
-- `connection`——结构化连接字段：`host`/`port`，`scheme` 恒为 `null`（裸 gRPC 地址没有 URL scheme），外加 `managementUrl`（REST 地址，如 `http://<your-host>:18888`；实例没注册时为 `null`）。REST 端口与 gRPC 端口相互独立——别试图从一个推另一个。
+- `connection`——结构化连接字段：`host`/`port`，`scheme` 恒为 `null`（裸 gRPC 地址没有 URL scheme），外加 `managementUrl`（REST 地址，如 `http://<your-host>:48888`；实例没注册时为 `null`）。REST 端口与 gRPC 端口相互独立——别试图从一个推另一个。
 - `urls`——`grpc`：裸 `host:port`——本类别唯一的键，没有带密变体（token 是凭证参数，不进 URL）：
 
   ```text
-  <your-host>:17077
+  <your-host>:47077
   ```
 - `credentials`——只有 `token`（`username`/`password` 为 `null`）：acquire 时铸的租户范围 token。
 - `status`、`expiresAt`——常规的 slot 账目字段。
@@ -38,7 +38,7 @@ acquire 响应里有：
 ## 最小例子
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"hatchet","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}
@@ -54,12 +54,12 @@ JSON
   "resourceName": "7f3d9c2e-1a2b-4c5d-8e9f-0a1b2c3d4e5f",
   "connection": {
     "category": "hatchet", "scheme": null,
-    "host": "<your-host>", "port": 17077,
-    "managementUrl": "http://<your-host>:18888"
+    "host": "<your-host>", "port": 47077,
+    "managementUrl": "http://<your-host>:48888"
   },
-  "urls": { "grpc": "<your-host>:17077" },
+  "urls": { "grpc": "<your-host>:47077" },
   "credentials": { "token": "..." },
-  "status": "PROVISIONED",
+  "status": "ALLOCATED",
   "expiresAt": "2027-01-01T12:15:00Z"
 }
 ```
@@ -67,16 +67,16 @@ JSON
 配合任意 Hatchet SDK 使用：
 
 ```bash
-export HATCHET_CLIENT_HOST_PORT='<your-host>:17077'
+export HATCHET_CLIENT_HOST_PORT='<your-host>:47077'
 export HATCHET_CLIENT_TOKEN='<token>'
 # 照常注册 worker、触发 workflow——全部落在你的租户里
 ```
 
-用完释放——全部 token 被吊销、租户被删：
+用完释放——撤销 token 记录并软删租户，slug 立即释放：
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 快照与恢复
@@ -87,6 +87,6 @@ hatchet 的快照是**回滚重置**，不是数据拷贝。`POST /api/slots/{sl
 
 ## 注意事项 { #notes }
 
-- **deprovision 只有一条路径**：release 先吊销该租户铸过的全部 token，再经引擎的 `DELETE /api/v1/tenants/{tenant}` API 删除租户——slug 随之释放可复用。你手里的 token 立刻失效。
+- **deprovision 只有一条路径**：release 撤销该租户的 token 记录，再经引擎的 `DELETE /api/v1/tenants/{tenant}` API 软删租户——slug 立即释放可复用。物理数据由 reap job 在宽限期后清理。已签发的 JWT 在个别读端点可能仍可用，不能把 release 当作 token 立即失效。
 - **首任务延迟已预付**：建完租户后调度侧在 acquire 阶段就完成预置，所以首个 workflow 一般几秒内起跑，而不是几十秒。
 - **容量**：单实例租户上限缺省 20（driver 护栏 `kailash.plugin.hatchet.max-capacity`）。

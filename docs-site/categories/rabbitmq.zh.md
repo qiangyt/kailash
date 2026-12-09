@@ -39,7 +39,7 @@ tags: [category]
 | --- | --- | --- | --- | --- |
 | `name` | string | 是 | — | exchange 名；空白被 `400` 拒掉。 |
 | `type` | string | 是 | — | exchange 类型：`direct`、`topic`、`fanout`、`headers`。空白被 `400` 拒掉。 |
-| `durable` | boolean | 否 | `false` | broker 重启后存活。 |
+| `durable` | boolean | JSON 必填（当前 DTO 是 primitive boolean，省略返回 400） | — | broker 重启后存活。 |
 | `arguments` | object | 否 | `{}` | 扩展参数（如 `alternate-exchange` 等 `x-` 参数）。`null` 值被拒，报错带键名。 |
 
 `QueueDecl`：
@@ -47,9 +47,9 @@ tags: [category]
 | 字段 | 类型 | 必填 | 默认 | 含义 |
 | --- | --- | --- | --- | --- |
 | `name` | string | 是 | — | queue 名；空白被 `400` 拒掉。 |
-| `durable` | boolean | 否 | `false` | broker 重启后存活。 |
-| `exclusive` | boolean | 否 | `false` | 仅限声明它的连接使用。 |
-| `autoDelete` | boolean | 否 | `false` | 最后一个消费者退订后自动删除。 |
+| `durable` | boolean | JSON 必填（当前 DTO 是 primitive boolean，省略返回 400） | — | broker 重启后存活。 |
+| `exclusive` | boolean | JSON 必填（当前 DTO 是 primitive boolean，省略返回 400） | — | 仅限声明它的连接使用。 |
+| `autoDelete` | boolean | JSON 必填（当前 DTO 是 primitive boolean，省略返回 400） | — | 最后一个消费者退订后自动删除。 |
 | `arguments` | object | 否 | `{}` | 扩展参数（如 `x-max-length`、`x-message-ttl`）。`null` 值被拒，报错带键名。 |
 
 `BindingDecl`：
@@ -71,11 +71,11 @@ tags: [category]
 acquire 响应里有：
 
 - `resourceName`——实际建好的 vhost 名，如 `kg-a1b2c3d4-demo`。
-- `connection`——结构化连接字段：`scheme: amqp`、`host`/`port`、`vhost`（你的 vhost）、`managementUrl`（该实例的管理 API/UI 基址，如 `http://<your-host>:19672`）。客户端用不了现成 URL 时从这里取字段。
+- `connection`——结构化连接字段：`scheme: amqp`、`host`/`port`、`vhost`（你的 vhost）、`managementUrl`（该实例的管理 API/UI 基址，如 `http://<your-host>:49672`）。客户端用不了现成 URL 时从这里取字段。
 - `urls`——拿来即用的 AMQP 连接串，每次响应现算，你的 vhost 已作为路径段带上：无密键 `amqp`、带密键 `amqpAuth`（凭证在 URL userinfo 里）：
 
   ```text
-  amqp://ku_a1b2c3d4:<password>@<your-host>:15672/kg-a1b2c3d4-demo
+  amqp://ku_a1b2c3d4:<password>@<your-host>:45672/kg-a1b2c3d4-demo
   ```
 - `credentials`——组 AMQP 用户的 `username` + `password`（独立 slot 是 `ku_<8hex>`，组内 slot 是你的组 username）。绝不是实例管理员账号，且**不带任何 user tag**——登不了管理界面；`connection.managementUrl` 是给管理员看拓扑用的。
 - `status`、`expiresAt`——常规的 slot 账目字段。
@@ -85,13 +85,13 @@ acquire 响应里有：
 acquire 时内联 seed——一次调用直接到 `PROVISIONED`，拓扑已就位：
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"rabbitmq","vhostName":"demo","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
  "seed":{
    "exchanges":[{"name":"orders","type":"topic","durable":true}],
-   "queues":[{"name":"orders-q","durable":true}],
+   "queues":[{"name":"orders-q","durable":true,"exclusive":false,"autoDelete":false}],
    "bindings":[{"source":"orders","destination":"orders-q","routingKey":"orders.#"}]}}}
 JSON
 ```
@@ -105,12 +105,12 @@ JSON
   "resourceName": "kg-a1b2c3d4-demo",
   "connection": {
     "category": "rabbitmq", "scheme": "amqp",
-    "host": "<your-host>", "port": 15672,
-    "vhost": "kg-a1b2c3d4-demo", "managementUrl": "http://<your-host>:19672"
+    "host": "<your-host>", "port": 45672,
+    "vhost": "kg-a1b2c3d4-demo", "managementUrl": "http://<your-host>:49672"
   },
   "urls": {
-    "amqp": "amqp://<your-host>:15672/kg-a1b2c3d4-demo",
-    "amqpAuth": "amqp://ku_a1b2c3d4:<password>@<your-host>:15672/kg-a1b2c3d4-demo"
+    "amqp": "amqp://<your-host>:45672/kg-a1b2c3d4-demo",
+    "amqpAuth": "amqp://ku_a1b2c3d4:<password>@<your-host>:45672/kg-a1b2c3d4-demo"
   },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
@@ -124,7 +124,7 @@ JSON
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 注意事项 { #notes }

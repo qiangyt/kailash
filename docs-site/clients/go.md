@@ -38,7 +38,7 @@ import (
 
 func main() {
 	ctx := context.Background()
-	client := kailashclient.NewKailashClient("http://<your-host>:18080", "<user>", "<password>")
+	client := kailashclient.NewKailashClient("http://<your-host>:48080", "<user>", "<password>")
 
 	request := kailashclient.AcquireRequest{
 		Spec: kailashclient.RedisSlotSpecAsSlotSpec(
@@ -56,7 +56,7 @@ func main() {
 			log.Print(err)
 		}
 	}()
-	fmt.Println(slot.GetSlotId(), slot.GetEndpoint())
+	fmt.Println(slot.GetSlotId(), slot.GetUrls()["redis"])
 }
 ```
 

@@ -1,6 +1,6 @@
 # 快速开始
 
-本页面向第一次接触 kailash 的读者：用 Docker Compose 把整栈拉起来，并拿到你的第一个 slot——全程约五分钟。
+本页面向第一次接触 kailash 的读者：用 Docker Compose 把 `deploy/full/` 完整参考栈拉起来，并拿到你的第一个 slot——全程约五分钟。
 
 ## 前置条件
 
@@ -11,52 +11,37 @@
 
 ```bash
 git clone https://github.com/qiangyt/kailash.git
-cd kailash/e2e/stack
+cd kailash/deploy/full
 ```
 
-`e2e/stack/` 目录自带整套 Compose 栈：kailash 控制面、承担全部资源 category driver 工作的数据面 agent（PostgreSQL、Elasticsearch、Redis、MinIO、Hatchet、MySQL 8.4 + 9.x、RabbitMQ、无头 Chrome）、独立 CDP（Chrome DevTools Protocol，Chrome 的远程控制协议）relay、chrome slot 用的反向隧道 server，以及负责建本地账号与就绪门的一次性容器 `kailash-init`（实例注册由 agent 完成）。
+`deploy/full/` 目录自带完整 Compose 栈：kailash 控制面、承担全部资源 category driver 工作的公共数据面 agent（PostgreSQL、Elasticsearch、Redis、Redis Pinned、Redis Namespace、MinIO、Hatchet、MySQL 8.4 + 9.x、RabbitMQ、无头 Chrome、Demo）、独立 CDP（Chrome DevTools Protocol，Chrome 的远程控制协议）relay、chrome slot 用的反向隧道 server、负责建本地账号的一次性容器 `kailash-init-accounts`，以及负责 ops 建号与就绪门的一次性容器 `kailash-init`（实例注册由 agent 完成）。
 
 ## 2. 配置
 
 ```bash
 cp .env.example .env
+python3 init.py
+docker compose --env-file .env --env-file .env.local pull
 ```
 
-`.env` 里是镜像 tag、端口和非密默认值——端口撞车时改它。进 git 的 `.env.local` 放的是隔离测试栈专用的团队共享弱口令，绝不能用于共享或真实部署；真实部署自行独立管理凭证，不通过 `e2e/stack/` 目录管理。
-
-`KAILASH_PUBLIC_AGENT_USERNAME`（缺省 `kailash-public-agent`）标识栈内 agent 的账号——`kailash-init-accounts` 一次性容器建号、agent 拿它 login。
-
-local 模式下 accounts 容器会自动建 relay 的 AGENT 账号，relay 用同一账号密码 login，
-不需要你手工准备 token。
-
-最后 export 消费方拨号用的地址——它必须同时被你的机器和栈内容器到达（它会进 agent 注册的 endpoint）：
-
-```bash
-export INFRA_HOST_ADDR=<两边都可达的地址，如本机 LAN IP>
-```
+`init.py` 写入 `.env.local`（生成的凭证、本机地址、必填的 `KAILASH_META_ENCRYPTION_KEY`）。密钥等已有键不覆盖；缺失键交互式询问。`KAILASH_TUNNEL_UID` / `KAILASH_TUNNEL_GID` 每次按当前宿主自动校正。`.env` 里是镜像引用、端口和非密标识——端口撞车时改它。
 
 ## 3. 起栈
 
-渲染一步把你 export 的地址烤进 agent 的实例清单（模板保持通用），然后 compose 起全栈。`runtime/` 不进 git、干净克隆下不存在，先建目录再重定向：
-
 ```bash
-mkdir -p runtime
-sed "s/\${INFRA_HOST_ADDR}/$INFRA_HOST_ADDR/g" agent/agent.yml \
-  > runtime/agent-runtime.yml
-docker compose --env-file .env --env-file .env.local --profile mysql up -d
-docker wait kailash-init
+python3 check.py          # preflight：必填键、本地镜像、端口空闲
+python3 up.py             # 渲染 agent 清单、修属主、compose up、等 init 退出码
+python3 check.py --smoke-slot
 ```
 
-（建了仓 venv 的仓库开发者可以在仓根改跑 `venv/bin/python e2e/stack/up.py`——探测地址、渲染、起栈一步完成。）
-
-`kailash-init` 是一次性容器：建号（client 用户、relay AGENT、公共 agent AGENT）、校验就绪（实例计数达到 agent 申报数、relay 健康），然后退出。**退出码 0 表示全栈就绪。** 若 `docker wait` 打印非零值，用 `docker logs kailash-init` 看是哪一步出了问题。
+`kailash-init` 退出码非零时 `up.py` 直接失败。`kailash-init-accounts` 建本地账号（relay AGENT 与公共 agent AGENT；ROOT 密码来自 `.env.local`），`kailash-init` 执行条件触发的 ops 建号并校验就绪（每类实例计数达到 agent 申报数、独立 relay 健康）。`check.py --smoke-slot` 额外执行一次真实 slot 的 acquire/use/release。
 
 ## 4. 拿到第一个 slot（Redis）
 
 所有 `/api/*` 调用都要认证——匿名请求一律 401。`.env.local` 里设的 `root` 密码畅通无阻：
 
 ```bash
-curl -sS -u root:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u root:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   -d '{"spec":{"category":"redis","callerApp":"quickstart","callerRun":"first-try","timeoutSeconds":300}}'
 ```
@@ -70,11 +55,11 @@ curl -sS -u root:<password> -X POST http://<your-host>:18080/api/slots \
   "resourceName": "3",
   "connection": {
     "category": "redis", "scheme": "redis",
-    "host": "<your-host>", "port": 16379, "db": 3
+    "host": "<your-host>", "port": 46379, "db": 3
   },
   "urls": {
-    "redis": "redis://<your-host>:16379/3",
-    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3"
+    "redis": "redis://<your-host>:46379/3",
+    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:46379/3"
   },
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
   "status": "ALLOCATED",
@@ -91,7 +76,7 @@ curl -sS -u root:<password> -X POST http://<your-host>:18080/api/slots \
 把 acquire 响应里的 `urls.redisAuth` 连接串（已含凭证）喂给 `redis-cli`：
 
 ```bash
-redis-cli -u redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3 ping
+redis-cli -u redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:46379/3 ping
 # PONG
 ```
 
@@ -99,13 +84,13 @@ redis-cli -u redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:1637
 
 ```bash
 curl -sS -u root:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 release 会把底层资源连同 slot 一起销毁。TTL 只是兜底——给进程崩溃的调用方留的回收网；用完主动 release 才是本分。
 
 ## 接下来
 
-- [部署自己的实例](deploy-your-own.zh.md)——部署全流程：首次部署步骤、端口表、日常启停。
+- [部署自己的实例](deploy-your-own.zh.md)——full / standard / embedded 三套栈的部署全流程：首次部署步骤、端口表、日常运维。
 - [第一个 slot](first-slot.zh.md)——以 PostgreSQL 为例走完整个生命周期：seed 灌数、快照、从快照拿新 slot。
 - [认证与归属](../concepts/auth-ownership.zh.md)——用户、角色与 slot 归属（ownership）的玩法。

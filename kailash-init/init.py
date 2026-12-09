@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 #
 # Copyright (c) 2026 Yiting Qiang
 # SPDX-License-Identifier: BUSL-1.1
@@ -77,8 +76,12 @@ class OpsTask(NamedTuple):
     argv: tuple[str, ...] | None
     sql_file: str | None
     extra_env: dict[str, str]
-    stdin_text: str | None = None
-    redis_commands: tuple[tuple[str, ...], ...] | None = None
+    redis_commands: tuple["RedisCommand", ...] | None = None
+
+class RedisCommand(NamedTuple):
+
+    argv: tuple[str, ...]
+    stdin_text: str | None
 
 def split_sql_statements(text: str) -> list[str]:
 
@@ -108,8 +111,10 @@ def _ops_plan_postgresql(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
         _fail(f"实例 {spec.name} 的 PG endpoint 无法解析合法库名：{spec.endpoint}")
     argv = (
         "sh", "-c",
-        f'psql -h {spec.name} -p 5432 -U "$PG_SUPER_USER" -d "{db}" '
-        f"-v ON_ERROR_STOP=1 -f {OPS_SCRIPT_DIR}/pg.sql",
+        (
+            f'psql -h {spec.name} -p 5432 -U "$PG_SUPER_USER" -d "{db}" '
+            f"-v ON_ERROR_STOP=1 -f {OPS_SCRIPT_DIR}/pg.sql"
+        ),
     )
     return OpsTask(
         f"postgresql/{spec.name}", spec.name, argv, None,
@@ -140,7 +145,7 @@ def _ops_plan_redis(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
     ]
     base = ("redis-cli", "--json", "--no-auth-warning", "-h", spec.name, "-p", "6379")
     placeholder = "__REDIS_OPS_PASSWORD__"
-    commands: list[tuple[str, ...]] = []
+    commands: list[RedisCommand] = []
     for line_number, line in enumerate(lines, start=1):
         try:
             args = shlex.split(line)
@@ -148,29 +153,28 @@ def _ops_plan_redis(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
             _fail(f"实例 {spec.name} 的 redis.txt 第 {line_number} 条命令分词失败")
         if not args:
             continue
-        normalized: list[str] = []
-        uses_password = False
-        for arg in args:
-            if arg == placeholder:
-                normalized.append(arg)
-                uses_password = True
-            elif arg == f">{placeholder}":
+        placeholder_args = [arg for arg in args if placeholder in arg]
+        if not placeholder_args:
+            commands.append(RedisCommand(base + tuple(args), None))
+            continue
+        if len(placeholder_args) > 1:
+            _fail(f"实例 {spec.name} 的 redis.txt 第 {line_number} 条命令含多个密码占位符")
+        token = placeholder_args[0]
 
-                normalized.extend((">", placeholder))
-                uses_password = True
-            elif placeholder in arg:
-                _fail(f"实例 {spec.name} 的 redis.txt 第 {line_number} 条命令的密码占位符必须独占参数")
-            else:
-                normalized.append(arg)
-        if uses_password:
-            if normalized.count(placeholder) != 1:
-                _fail(f"实例 {spec.name} 的 redis.txt 第 {line_number} 条命令含多个密码占位符")
-            normalized = ["-X", placeholder, *normalized]
-        commands.append(base + tuple(normalized))
+        if token == f">{placeholder}":
+            stdin_text = f">{ops_pw}"
+        elif token == placeholder:
+            stdin_text = ops_pw
+        else:
+            _fail(
+                f"实例 {spec.name} 的 redis.txt 第 {line_number} 条命令的密码占位符必须独占参数"
+                f"（{placeholder} 或 >{placeholder}）"
+            )
+        commands.append(RedisCommand(base + ("-X", token, *args), stdin_text))
 
     return OpsTask(
         f"{spec.category}/{spec.name}", spec.name, None, None,
-        {"REDISCLI_AUTH": super_pw}, ops_pw, tuple(commands),
+        {"REDISCLI_AUTH": super_pw}, tuple(commands),
     )
 
 def _ops_plan_elasticsearch(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
@@ -255,7 +259,11 @@ def _run_ops_bootstrap(env: Mapping[str, str], specs: Sequence[OpsInstance]) -> 
 
 def _redact_redis_output(task: OpsTask, text: str) -> str:
 
-    passwords = [task.stdin_text or "", task.extra_env.get("REDISCLI_AUTH", "")]
+    passwords: set[str] = {task.extra_env.get("REDISCLI_AUTH", "")}
+    for command in task.redis_commands or ():
+        if command.stdin_text:
+            passwords.add(command.stdin_text)
+            passwords.add(command.stdin_text.removeprefix(">"))
     variants: set[str] = set()
     for password in passwords:
         if password:
@@ -272,13 +280,12 @@ def _redact_redis_output(task: OpsTask, text: str) -> str:
 def _run_redis_task(task: OpsTask) -> None:
 
     assert task.redis_commands is not None
-    for argv in task.redis_commands:
+    for command in task.redis_commands:
         stdin_kwargs: dict[str, Any] = {}
-        if "-X" in argv:
-            assert task.stdin_text is not None
-            stdin_kwargs = {"input": task.stdin_text}
+        if command.stdin_text is not None:
+            stdin_kwargs = {"input": command.stdin_text}
         result = subprocess.run(
-            argv, env={**os.environ, **task.extra_env}, check=False,
+            command.argv, env={**os.environ, **task.extra_env}, check=False,
             capture_output=True, text=True, **stdin_kwargs,
         )
         safe_stdout = _redact_redis_output(task, result.stdout or "")
@@ -522,6 +529,26 @@ def _create_local_user(
     else:
         LOG.info("%s 账号已创建: %s", role, user)
 
+def _category_readiness(items: object, expected: Mapping[str, int]) -> dict[str, str]:
+
+    pending: dict[str, str] = {}
+    if not isinstance(items, list):
+        return {category: "?/0/0 → 响应非数组" for category in expected}
+    counts: dict[str, tuple[int, int]] = {}
+    for item in items:
+        if isinstance(item, dict):
+            total = item.get("instanceCount", 0)
+            healthy = item.get("healthyCount", 0)
+            counts[str(item.get("category"))] = (
+                int(total) if isinstance(total, (int, float)) else 0,
+                int(healthy) if isinstance(healthy, (int, float)) else 0,
+            )
+    for category, want in expected.items():
+        have, healthy = counts.get(category, (0, 0))
+        if have < want or healthy < want:
+            pending[category] = f"{have}/{healthy}/{want}"
+    return pending
+
 def _wait_ready(
     base_url: str,
     expected: Mapping[str, int],
@@ -542,21 +569,11 @@ def _wait_ready(
         status, body = _request("GET", f"{base_url}/api/categories", **auth)
         if status == 200:
             items: Any = json.loads(body)
-            if isinstance(items, list):
-                counts = {
-                    str(item.get("category")): int(item.get("instanceCount", 0))
-                    for item in items if isinstance(item, dict)
-                }
-                pending = {
-                    cat: want for cat, want in expected.items()
-                    if counts.get(cat, 0) < want
-                }
-                if not pending:
-                    LOG.info("agent 注册实例到齐: %s", counts)
-                    return
-                LOG.info("实例未到齐（当前/预期）: %s", {
-                    cat: f"{counts.get(cat, 0)}/{want}" for cat, want in pending.items()
-                })
+            pending = _category_readiness(items, expected)
+            if not pending:
+                LOG.info("agent 注册实例到齐（含健康门）")
+                return
+            LOG.info("实例未到齐（注册/健康/预期）: %s", pending)
         if time.monotonic() >= deadline:
             _fail(
                 f"就绪校验超时（{_READY_DEADLINE_SECONDS:.0f}s）——最近响应 HTTP {status}: {body[:200]}"
@@ -598,7 +615,9 @@ def _e2e_credentials() -> tuple[str, str] | None:
     e2e_user = os.environ.get("KAILASH_CLIENT_USER", "e2e-runner").strip()
     return (e2e_user, e2e_password)
 
-def _create_local_accounts(base_url: str, root_password: str) -> None:
+def _create_local_accounts(
+    base_url: str, root_password: str, *, no_relay: bool = False
+) -> None:
 
     e2e_creds = _e2e_credentials()
     if e2e_creds is None:
@@ -606,6 +625,9 @@ def _create_local_accounts(base_url: str, root_password: str) -> None:
     else:
         e2e_user, e2e_password = e2e_creds
         _create_local_user(base_url, root_password, e2e_user, e2e_password, "USER")
+    if no_relay:
+        LOG.info("--no-relay：跳过 relay 与公共 agent 建号（embedded 内嵌 agent 无独立账号）")
+        return
     relay_agent_password = _require_env("KAILASH_CDP_RELAY_AGENT_PASSWORD")
     relay_agent_user = os.environ.get(
         "KAILASH_CDP_RELAY_AGENT_USERNAME", "kailash-cdp-relay"
@@ -646,12 +668,14 @@ def main() -> None:
     root_password = _require_env("KAILASH_ROOT_PASSWORD")
     expected = parse_expected_instances(os.environ)
 
+    no_relay = "--no-relay" in sys.argv[1:]
+
     if "--accounts-only" in sys.argv[1:]:
         if os.environ.get("KAILASH_AUTH_MODE", "").strip() == "external":
             LOG.info("accounts-only 模式 + external：无本地建号，直接退出")
             return
         LOG.info("accounts-only 模式：只跑建号段（就绪校验归 kailash-init 全量容器）")
-        _create_local_accounts(base_url, root_password)
+        _create_local_accounts(base_url, root_password, no_relay=no_relay)
         LOG.info("accounts-only 模式：建号段完成，退出")
         return
 
@@ -679,9 +703,12 @@ def main() -> None:
 
     _run_ops_bootstrap(os.environ, parse_ops_instances(os.environ))
     _wait_ready(base_url, expected, basic=ready_basic, token_source=token_source)
-    _wait_relay_ready(
-        os.environ.get("KAILASH_CDP_RELAY_URL", "http://kailash-cdp-relay:18081").strip()
-    )
+    if no_relay:
+        LOG.info("--no-relay：跳过独立 cdp-relay 健康门（embedded 无 relay 服务）")
+    else:
+        _wait_relay_ready(
+            os.environ.get("KAILASH_CDP_RELAY_URL", "http://kailash-cdp-relay:18081").strip()
+        )
     LOG.info("kailash-init 完成")
 
 if __name__ == "__main__":

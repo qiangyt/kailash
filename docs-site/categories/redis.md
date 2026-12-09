@@ -63,7 +63,7 @@ The acquire response carries:
   credentials as URL userinfo:
 
   ```text
-  redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3
+  redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:46379/3
   ```
 - `credentials` — `username` + `password` of the per-slot ACL user. The
   username is `slot-<slotId>` — with a slotId of
@@ -88,7 +88,7 @@ Two connection rules that bite if ignored:
 Acquire with an inline seed — one call lands you at `PROVISIONED`:
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"redis","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
@@ -105,11 +105,11 @@ Response `200` (values abbreviated):
   "resourceName": "3",
   "connection": {
     "category": "redis", "scheme": "redis",
-    "host": "<your-host>", "port": 16379, "db": 3, "channelPrefix": "kg_a1b2c3d4"
+    "host": "<your-host>", "port": 46379, "db": 3, "channelPrefix": "kg_a1b2c3d4"
   },
   "urls": {
-    "redis": "redis://<your-host>:16379/3",
-    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3"
+    "redis": "redis://<your-host>:46379/3",
+    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:46379/3"
   },
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
   "status": "PROVISIONED",
@@ -120,7 +120,7 @@ Response `200` (values abbreviated):
 Use it — `urls.redisAuth` is the `redis-cli -u` argument below:
 
 ```bash
-redis-cli -u 'redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3' GET greeting
+redis-cli -u 'redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:46379/3' GET greeting
 "hello"
 ```
 
@@ -128,7 +128,7 @@ Release when done — the db is flushed and the ACL user deleted:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Notes

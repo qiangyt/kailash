@@ -107,6 +107,11 @@ public class YourSpecModule implements SpecModule {
     // (assembly/encoding goes through the shared sdk ConnectionUrls utility — never your own encoder)
   }
 
+  @Override public List<GaugeFieldDoc> gaugeFields() {
+    // default is List.of(); override to document keys reported in InstanceHealth.gauges
+    return List.of();
+  }
+
   @Override public Class<? extends SeedSpec> seedSpecType() { return YourSeedSpec.class; }
 
   @Override public ShellSpec toShellSpec(SlotSpec spec) {
@@ -153,6 +158,10 @@ Contract notes:
   owns assembly/encoding/masking. Plain keys carry no credentials;
   `Auth`-suffixed keys carry them. A category with no URL (demo) returns an
   empty map.
+- `default List<GaugeFieldDoc> gaugeFields()` defaults to `List.of()`.
+  Override it to document the keys your driver writes into
+  `InstanceHealth.gauges` during instance probing. The `gaugeFields` component
+  of `GET /api/categories/{category}` detail comes from this report entry.
 - `seedSpecType()` defaults to `null` — categories without seeds (hatchet,
   chrome) keep the default.
 - `payloadType()` defaults to `null` — the phase-two payload subclass to
@@ -585,8 +594,7 @@ Driver-side conventions:
    removed) makes `require` throw `IllegalStateException`, the caller marks the
    slot `FAILED` for manual retry, nothing is silently skipped. `find` is the
    `Optional` variant; `list(category)` enumerates all declarations of a
-   category (for "resolve the single management-plane instance" scenarios such
-   as the hatchet admin endpoint).
+   category (for "resolve the single management-plane instance" scenarios).
 4. **Credential groups are keyed in four dimensions.** `CredentialGroupStore`
    keys on `(category, instanceName, tenantId, username)` — the same group name
    on different instances, or in different tenants, is a *different* group.

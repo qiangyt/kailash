@@ -10,26 +10,28 @@ table is the OpenAPI document served by your own instance
 
 ## Conventions
 
-- **Base URL** — the examples on this site use `http://<your-host>:18080`;
+- **Base URL** — the examples on this site use `http://<your-host>:48080`;
   substitute your instance's host and API port.
 - **Authentication** — everything under `/api/*` requires HTTP Basic or a
   Bearer token. `POST /api/auth/login`, `/v3/api-docs` and `/actuator/health`
   are anonymous. `/actuator/metrics` and `/actuator/prometheus` require ROOT;
   USER and AGENT tokens receive 403. See [Auth & Ownership](concepts/auth-ownership.md).
-- **Roles** — `ROOT` is the administrator role; "any user" below means any
-  authenticated user (ROOT included). `AGENT` is a service account for data-plane
-  processes, not a human slot consumer; its allowed surface is listed under
-  [Data-plane internal endpoints](#data-plane-internal-endpoints). Slot and snapshot
-  endpoints are gated by **ownership**: a non-ROOT caller can only touch resources
-  it acquired.
+- **Roles** — `ROOT` is the administrator role; "any user" below means `ROOT` or
+  `USER`. `AGENT` is a service account for data-plane processes, not a human slot
+  consumer; its allowlist is `/api/internal/dataplane/**`, read-only
+  `GET /api/categories` and its subpaths, and `/api/auth/**`. Every other
+  `/api/*` path is denied with 403 — including `GET /api/slots` and
+  `GET /api/users/me`. Slot and snapshot endpoints are also gated by **ownership**:
+  a non-ROOT caller can only touch resources it acquired.
 - **Errors** — failures return a JSON body with `code`, `message`,
   `messageKey` and `args`. The `code` is stable and greppable, shaped
   `PREFIX-NNNN` (for example `SLOT-1017`); the full list is
   [below](#error-codes). Bean-validation failures (a missing required field in
   the request body) surface as `400` with message key
   `wxcount.validation.failed`.
-- **Transitional states** — an endpoint answered with `409 SLOT_TRANSITIONAL`
-  means another operation's driver I/O is in flight on the same slot; the
+- **Transitional states** — an endpoint answered with `409 SLOT-1017`
+  (`SLOT_TRANSITIONAL`) means another operation's driver I/O is in flight on
+  the same slot; the
   semantics are *retry later* and it heals by itself. See
   [Slots & Lifecycle](concepts/slots-lifecycle.md#why-you-sometimes-get-409-slot_transitional).
 
@@ -127,8 +129,11 @@ their own rows; ROOT sees all and may filter precisely with `owner`.
 
 ## Snapshots
 
-Snapshots are independent, long-lived resources: releasing a slot never deletes
-them, and explicit `DELETE` is the only way out
+Snapshots have two lifecycles. Default baseline snapshots
+(`autoDeleteOnRelease: true`) cascade-delete when their source slot is released,
+whether release is explicit or performed by the TTL sweeper. Template snapshots
+(`autoDeleteOnRelease: false`) do not cascade; they have no TTL and require an
+explicit `DELETE /api/snapshots/{snapshotId}` by the owner or ROOT
 ([Snapshots](concepts/snapshots.md)). A snapshot you do not own is
 indistinguishable from one that does not exist (both get the identical 404 — anti-enumeration).
 
@@ -191,10 +196,34 @@ failing to establish its upstream releases the capacity for a later handshake.
 
 These checks run before a connection slot is reserved.
 
+### CDP HTTP discovery
+
+Chrome's stock HTTP discovery paths, mirrored on the relay per slot
+(`CdpDiscoveryController`) — same authentication and slot-ownership checks as
+the WebSocket handshake, plus the `?token=` fallback noted above:
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| `GET` | `/api/slots/{slotId}/cdp/json/version` | owner or ROOT | Forwards the upstream chrome `/json/version`; the `webSocketDebuggerUrl` value is rewritten to the relay's browser-level bridge address (derived from the request `Host` header — the internal chrome address is never leaked). Upstream failure → 502. |
+| `GET` | `/api/slots/{slotId}/cdp/json/list` | owner or ROOT | Runs a transient `Target.getTargets`, filters to the slot's browser context and renders a chrome-compatible list; both `url` and `webSocketDebuggerUrl` point at the relay's proxied page-level addresses. Upstream failure → 502. |
+
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
 | `POST` | `/api/auth/login` | anonymous | Validate credentials and return a Bearer token. The token TTL defaults to 12h (`kailash.auth.token-ttl`). Rate-limited: 5 failed attempts lock that IP + username pair for 5 minutes, and failures on the Basic channel count into the same window. In external auth mode this endpoint answers 501 (`AUTH-1011`) — tokens come from your IAM. |
 | `POST` | `/api/auth/logout` | authenticated | Revoke the Bearer token used for this request (idempotent). Calling it over Basic → 400. |
+
+## MCP
+
+kailash embeds an MCP (Model Context Protocol) server on the streamable-HTTP
+transport, registered as a plain servlet at `/api/mcp`
+(`McpServerConfiguration`). It exposes the same operations as the REST API as
+MCP tools, stateless and authenticated per request; the full client guide is
+[MCP Server](guides/mcp-server.md).
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| `POST` | `/api/mcp` | any user | MCP JSON-RPC over streamable HTTP. Authenticates with the same Basic/Bearer credentials as the REST API (the auth filter covers the path; AGENT allowlist accounts are denied like every other non-dataplane `/api/*` path) and every tool runs as the calling user — ownership rules apply. Requires `Accept: application/json, text/event-stream`. Stateless: no `Mcp-Session-Id` is issued or validated. |
+| `GET` / `DELETE` | `/api/mcp` | any user | Answer `405` — the server never pushes server-initiated messages and keeps no session to close. |
 
 ## Data-plane internal endpoints
 
@@ -317,7 +346,7 @@ expired, reclamation pending) as retry-later too; everything else in the
 | `SLOT-1008` | 400 | Category is disabled — enable it first. |
 | `SLOT-1009` | 404 | Category not found (enable/disable on an unknown category). |
 | `SLOT-1010` | 503 | No healthy registered instance for this category (and version, when requested) — including the case of no declared instance at all (every category places on registered instances). |
-| `SLOT-1011` | 400 | Instance version is not supported by the category. |
+| `SLOT-1011` | 400 | An instance declaration's version is not supported by the category during agent registration. Acquire-side version validation uses `SLOT-1025`. |
 | `SLOT-1012` | 400 | The pinned snapshot-source instance is currently unhealthy (acquire-with-snapshot reports it instead of re-homing). |
 | `SLOT-1013` | 409 | Instance still has active slots — the agent's full-replacement register refuses to retire it. |
 | `SLOT-1014` | 404 | Instance not found (an acquire-with-snapshot whose pinned source instance is no longer registered). |
@@ -360,6 +389,10 @@ expired, reclamation pending) as retry-later too; everything else in the
 | `KAILASH-4003` | 503 | Service unavailable — e.g. the external user directory is unreachable. |
 | `KAILASH-4004` | 500 | Internal error. |
 | `KAILASH-4005` | 409 | Tenant id already registered (`POST /api/tenants` on an existing id). |
+| `KAILASH-4006` | 422 | Request is syntactically valid but semantically rejected; also the engine-side fallback for a remote 422 response. |
+| `KAILASH-4007` | 429 | Rate limited; also the engine-side fallback for a remote 429 response. |
+| `KAILASH-4008` | 502 | Upstream or upstream-agent failure; also the engine-side fallback for a remote 502 response. |
+| `KAILASH-4009` | 504 | Upstream or upstream-agent timeout; also the engine-side fallback for a remote 504 response. |
 
 **Data-plane agent (`AGENT-…`)** — returned to slot callers when the
 reverse JSON-RPC dispatch to the slot's owning agent fails (separate-agent
@@ -381,7 +414,7 @@ One source, covered in detail in
   included:
 
   ```bash
-  curl -sS http://<your-host>:18080/v3/api-docs -o kailash-api.json
+  curl -sS http://<your-host>:48080/v3/api-docs -o kailash-api.json
   ```
 
 If this page and your instance ever disagree, trust your instance's

@@ -12,7 +12,10 @@ The pool concepts — health reporting, placement, version routing — are in
 
 ## Stack-startup declaration: agent.yml + the init container
 
-Three components split the work, and none is optional:
+This section describes the **split form** — the `full` and `standard`
+reference stacks and the (internal) e2e test stack, where the data plane is a
+standalone `kailash-agent` container. Three components split the work, and
+none of them is optional in that form:
 
 - **`kailash-agent`** (data plane) reads its `agent.yml` — the declarative,
   full list of instances the agent owns (name, category, endpoint, capacity,
@@ -62,6 +65,30 @@ Operational semantics:
   together with the app and agent images (see
   [Compose Stack Reference](compose-stack.md)).
 
+## The embedded stack: in-process registration
+
+`deploy/embedded/` runs no standalone data-plane container. The agent kernel
+is wired into the engine's JVM (`KAILASH_AGENT_EMBEDDED=true` with
+`KAILASH_AGENT_EMBEDDED_CONFIG=/agent/agent.yml`) and registers its instances
+in-process right after application startup — the declarative `agent.yml`
+schema and the full-replacement upsert are the same, but there is no separate
+agent process, no standalone CDP relay, no reverse tunnel and no public agent
+account. Consequently:
+
+- both init containers run with `--no-relay` (`kailash-init-accounts` also
+  with `--accounts-only`): no relay AGENT account is seeded and the readiness
+  gate polls only the per-category instance counts
+  (`KAILASH_EXPECTED_INSTANCES: "postgresql=1"`) — no relay health check;
+- the embedded agent belongs to the system PROVIDER pool with the fixed
+  identity `agent-embedded`; its `configs/agent.yml` declares no `site`, and
+  tenants reach its instances through provider fallback;
+- there is no ops bootstrap in this stack (no instance declares ops
+  credentials).
+
+Everything else on this page — editing the inventory, the enable/disable hot
+switch, retirement semantics — behaves identically; only the host of the
+agent kernel differs.
+
 ## External instances: resources outside the stack
 
 Anything that is not a compose service — a database on another host, a managed
@@ -73,7 +100,7 @@ its `agent.yml` declaring that inventory, and point it at your control plane:
 ```yaml
 # agent.yml (excerpt) — see kailash-agent/src/main/resources/agent-example.yml
 agent:
-  control-plane-url: http://<your-host>:18080
+  control-plane-url: http://<your-host>:48080
   username: <agent-account>        # role=AGENT; agentId = username
   password: <agent-account-password>
   snapshot:
@@ -82,7 +109,7 @@ agent:
     - name: pg-remote-1
       category: postgresql
       version: "18"
-      endpoint: jdbc:postgresql://<your-host>:15432/kailash
+      endpoint: jdbc:postgresql://<your-host>:45432/kailash
       capacity: 50
       site: site-a                # TENANT-pool agents must declare one site
       admin-username: kailash
@@ -146,9 +173,9 @@ where no override exists:
 
 ```bash
 curl -sS -u root:<password> -X POST \
-  http://<your-host>:18080/api/categories/mysql/disable
+  http://<your-host>:48080/api/categories/mysql/disable
 curl -sS -u root:<password> -X POST \
-  http://<your-host>:18080/api/categories/mysql/enable
+  http://<your-host>:48080/api/categories/mysql/enable
 ```
 
 The switch is deliberately narrow — enabled gates **acquire only**:

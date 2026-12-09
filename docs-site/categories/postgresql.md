@@ -58,7 +58,8 @@ The acquire response carries:
 - `connection` — the structured connection: `scheme`/`host`/`port`,
   `database` (the instance database your schema lives in), `searchPath`
   (`kg_a1b2c3d4_demo,public`) and `parameters` (query parameters carried by
-  the instance URL itself, e.g. `sslmode`). Read fields from here when your
+  the instance URL itself, e.g. `sslmode`; `null` when there are none, as the
+  field is declared `nullable=none`). Read fields from here when your
   client cannot use a ready-made URL — never parse the URL strings.
 - `urls` — ready-made connection strings, computed fresh on every response.
   Plain keys carry no credentials: `jdbc`, `libpq`, `sqlalchemyPsycopg2`,
@@ -82,7 +83,7 @@ ignore `user`/`password` options passed beside a credential-less
 Acquire with an inline seed — one call lands you at `PROVISIONED`:
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"postgresql","schemaSuffix":"demo","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
@@ -101,16 +102,16 @@ Response `200` (values abbreviated):
   "resourceName": "kg_a1b2c3d4_demo",
   "connection": {
     "category": "postgresql", "scheme": "postgresql",
-    "host": "<your-host>", "port": 15432, "database": "kailash",
-    "searchPath": "kg_a1b2c3d4_demo,public", "parameters": {}
+    "host": "<your-host>", "port": 45432, "database": "kailash",
+    "searchPath": "kg_a1b2c3d4_demo,public", "parameters": null
   },
   "urls": {
-    "jdbc": "jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
-    "jdbcAuth": "jdbc:postgresql://<your-host>:15432/kailash?user=ku_a1b2c3d4&password=<password>&options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
-    "libpq": "postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
-    "libpqAuth": "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
-    "sqlalchemyPsycopg2": "postgresql+psycopg2://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
-    "sqlalchemyPsycopg": "postgresql+psycopg://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"
+    "jdbc": "jdbc:postgresql://<your-host>:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "jdbcAuth": "jdbc:postgresql://<your-host>:45432/kailash?user=ku_a1b2c3d4&password=<password>&options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "libpq": "postgresql://<your-host>:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "libpqAuth": "postgresql://ku_a1b2c3d4:<password>@<your-host>:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "sqlalchemyPsycopg2": "postgresql+psycopg2://<your-host>:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "sqlalchemyPsycopg": "postgresql+psycopg://<your-host>:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"
   },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
@@ -122,7 +123,7 @@ Use it — `urls.libpqAuth` is exactly the `psql` invocation below (or take a
 plain key and pass the credentials separately):
 
 ```bash
-psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
+psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
   -c 'SELECT * FROM kg_a1b2c3d4_demo.t;'
 ```
 
@@ -130,7 +131,7 @@ Release when done:
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Instance gauges

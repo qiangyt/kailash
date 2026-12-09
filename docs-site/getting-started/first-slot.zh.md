@@ -1,11 +1,11 @@
 # 第一个 slot
 
-本页以 PostgreSQL——能走全每个阶段的 category——为例，走完 slot 的完整生命周期：acquire、seed、使用、快照、带快照重新 acquire、release。适合想弄明白[快速开始](quickstart.zh.md)里那些调用背后到底发生了什么的读者。示例都假设你已按[部署自己的实例](deploy-your-own.zh.md)起好栈（`http://<your-host>:18080`），并用 HTTP Basic 认证（`-u <user>:<password>`）。
+本页以 PostgreSQL——能走全每个阶段的 category——为例，走完 slot 的完整生命周期：acquire、seed、使用、快照、带快照重新 acquire、release。适合想弄明白[快速开始](quickstart.zh.md)里那些调用背后到底发生了什么的读者。示例都假设你已按[部署自己的实例](deploy-your-own.zh.md)起好 full 栈（`http://<your-host>:48080`），并用 HTTP Basic 认证（`-u <user>:<password>`）。standard 与 embedded 的同一 API 分别在 `12080` 与 `14080`。
 
 ## 1. Acquire
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   -d '{"spec":{"category":"postgresql","schemaSuffix":"demo","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}'
 ```
@@ -30,12 +30,12 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
   "resourceName": "kg_a1b2c3d4_demo",
   "connection": {
     "category": "postgresql", "scheme": "postgresql",
-    "host": "<your-host>", "port": 15432, "database": "kailash",
-    "searchPath": "kg_a1b2c3d4_demo,public", "parameters": {}
+    "host": "<your-host>", "port": 45432, "database": "kailash",
+    "searchPath": "kg_a1b2c3d4_demo,public", "parameters": null
   },
   "urls": {
-    "jdbc": "jdbc:postgresql://<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
-    "libpqAuth": "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"
+    "jdbc": "jdbc:postgresql://<your-host>:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic",
+    "libpqAuth": "postgresql://ku_a1b2c3d4:<password>@<your-host>:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"
   },
   "credentials": { "username": "ku_a1b2c3d4", "password": "..." },
   "status": "ALLOCATED",
@@ -53,7 +53,7 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
 ## 2. 灌数（provision）
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/provision \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/provision \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"postgresql","seedSql":[
@@ -72,7 +72,7 @@ JSON
 `urls.libpqAuth` 就是下面这条 `psql` 命令——URL 已把 `search_path` 钉在你的 schema，裸 SQL 默认直接落进去；下面的例子还是把表名带上 schema（`resourceName`）限定，两种写法等效：
 
 ```bash
-psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
+psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
   -c 'SELECT * FROM kg_a1b2c3d4_demo.t;'
 ```
 
@@ -88,7 +88,7 @@ psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:15432/kailash?options=-c%2
 
 ```bash
 curl -sS -u <user>:<password> -X POST \
-  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot \
+  http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot \
   -H 'Content-Type: application/json' \
   -d '{"autoDeleteOnRelease": false}'
 ```
@@ -105,7 +105,7 @@ PostgreSQL 快照把 schema 里的建表定义和行数据抓到服务端存储�
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 schema `kg_a1b2c3d4_demo` 随 slot 一起被删掉；快照不受影响——因为它建的时候就带了 `autoDeleteOnRelease: false`。
@@ -115,7 +115,7 @@ schema `kg_a1b2c3d4_demo` 随 slot 一起被删掉；快照不受影响——因
 在普通 acquire 上加一个顶层 `snapshotId`：
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"postgresql","schemaSuffix":"replay","callerApp":"my-suite","callerRun":"run-002","timeoutSeconds":900},
@@ -126,7 +126,7 @@ JSON
 响应是一个**新** slot——新 `slotId`、新 schema `kg_<8hex>_replay`——状态直接就是 `PROVISIONED`，快照里的表和数据已经在里面：
 
 ```bash
-psql "postgresql://ku_e5f6a7b8:<password>@<your-host>:15432/kailash?options=-c%20search_path%3Dkg_e5f6a7b8_replay%2Cpublic" \
+psql "postgresql://ku_e5f6a7b8:<password>@<your-host>:45432/kailash?options=-c%20search_path%3Dkg_e5f6a7b8_replay%2Cpublic" \
   -c 'SELECT * FROM kg_e5f6a7b8_replay.t;'
 ```
 
@@ -134,15 +134,15 @@ psql "postgresql://ku_e5f6a7b8:<password>@<your-host>:15432/kailash?options=-c%2
 
 ## 7. 清理
 
-释放第二个 slot，然后删快照——显式删除是回收快照的唯一途径：
+释放第二个 slot——它上面若有默认基线快照，也会一起删除——然后删掉第 4 步建的模板快照。模板不会随源 slot 级联删除，必须显式清理：
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/<secondSlotId>'
+  'http://<your-host>:48080/api/slots/<secondSlotId>'
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB'
+  'http://<your-host>:48080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB'
 ```
 
 ## 接下来
 
-各阶段背后的机制：[slot 与生命周期](../concepts/slots-lifecycle.zh.md)（slot 八个状态与 sweeper）、[spec 与凭证](../concepts/specs-credentials.zh.md)（凭证组）、[快照](../concepts/snapshots.zh.md)（配额与可见性）。PostgreSQL 的完整 spec 字段表在它的[资源页](../categories/postgresql.zh.md)上，其余八个 category 各有一页。
+各阶段背后的机制：[slot 与生命周期](../concepts/slots-lifecycle.zh.md)（slot 八个状态与 sweeper）、[spec 与凭证](../concepts/specs-credentials.zh.md)（凭证组）、[快照](../concepts/snapshots.zh.md)（配额与可见性）。PostgreSQL 的完整 spec 字段表在它的[资源页](../categories/postgresql.zh.md)上，其余每个 category 也各有一页。

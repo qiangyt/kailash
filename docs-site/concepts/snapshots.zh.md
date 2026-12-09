@@ -97,7 +97,6 @@ HTTP 请求的超时（以 Elasticsearch 为例——轻请求 10 秒、bulk/翻
 PostgreSQL/MySQL/Redis 重灌在 admin 步；Elasticsearch/MinIO 的重灌与 RabbitMQ 的拓扑回放
 在 slot 步——所以实际总耗时接近单步预算。acquire-with-snapshot 是单条指令（agent 在
 指令内部连调两段恢复），因此只有一个 1800 秒预算，按时限档位按 restore 计。
->>>>>>> 58ff74f20faba084c964f768bc24c3e5793a1fa3
 
 ## 接下来
 

@@ -20,14 +20,28 @@ The client version tracks the kailash release version — use the release that
 matches your server. See the client README for where the current release is
 published.
 
+The generated `dist` files use extensionless ESM imports. Bundlers resolve
+them normally, but plain Node does not: when running the emitted JavaScript
+directly, register a resolve hook that appends `.js` (or resolves `/index.js`)
+before loading your script. The repository's
+`clients/kailash-client-javascript/test/extensionless-loader.mjs` is a minimal
+implementation. A `register-loader.mjs` that installs it contains:
+
+```js
+import { register } from "node:module";
+register("./extensionless-loader.mjs", import.meta.url);
+```
+
+Then run `node --import ./register-loader.mjs your-script.mjs`.
+
 ## Minimal example
 
-Acquire a `redis` slot, print its connection URL, release in `finally` (the form that also deprovisions the underlying resource):
+Acquire a `redis` slot, print its connection URL, release in `finally` (the form that also deprovisions the underlying resource). The example passes the full reference stack's local address explicitly (`48080`; the standard stack serves `12080`, the embedded stack `14080`):
 
 ```ts
 import { KailashClient } from "kailash-client-ts";
 
-const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
+const client = new KailashClient("http://localhost:48080", ["<user>", "<password>"]);
 
 const slot = await client.slots.acquire({
   acquireRequest: {
@@ -57,9 +71,8 @@ logical acquisition; semantics and recipes:
 The facade assembles the generated `Configuration` and exposes every
 generated api as a property: `client.slots`, `client.snapshots`,
 `client.categories`, `client.instances`, `client.users`, `client.auth`,
-`client.slotList`, `client.probe`, `client.audit`, `client.cdp`,
-`client.hatchetAdmin`. Omitting `baseUrl` defaults to
-`http://localhost:18080`.
+`client.slotList`, `client.probe`, `client.audit`, `client.cdp`.
+Omitting `baseUrl` defaults to `http://localhost:18080`.
 
 For advanced wiring — middleware chains, a custom `fetch` — build the
 generated `Configuration` yourself and pass it to the generated api classes

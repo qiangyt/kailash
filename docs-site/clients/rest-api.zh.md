@@ -8,22 +8,22 @@ kailash 的一切就是一个 REST API——六门语言的 client 都是它上�
 
 ## 认证 { #authentication }
 
-所有 `/api/*` 端点都要认证。两种走法，都以 `http://<your-host>:18080` 为例：
+所有 `/api/*` 端点都要认证。两种走法，都以 `http://<your-host>:48080` 为例：
 
 - **HTTP Basic**——每个请求带凭证：
 
   ```bash
-  curl -sS -u <user>:<password> http://<your-host>:18080/api/categories
+  curl -sS -u <user>:<password> http://<your-host>:48080/api/categories
   ```
 
 - **Bearer token**——凭证换一次 token（服务端 TTL 12h），之后带 token：
 
   ```bash
-  TOKEN=$(curl -sS -X POST http://<your-host>:18080/api/auth/login \
+  TOKEN=$(curl -sS -X POST http://<your-host>:48080/api/auth/login \
     -H 'Content-Type: application/json' \
     -d '{"username":"<user>","password":"<password>"}' | jq -r .token)
 
-  curl -sS -H "Authorization: Bearer $TOKEN" http://<your-host>:18080/api/categories
+  curl -sS -H "Authorization: Bearer $TOKEN" http://<your-host>:48080/api/categories
   ```
 
   吊销用 `POST /api/auth/logout`（带同一个 `Authorization` 头）。
@@ -35,7 +35,7 @@ kailash 的一切就是一个 REST API——六门语言的 client 都是它上�
 **acquire**——`POST /api/slots`。一个 `redis` slot，带上所有 category 都必填的基类字段（`callerApp`、`callerRun`、`timeoutSeconds`）：
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   -d '{"spec":{"category":"redis","callerApp":"my-app","callerRun":"run-1","timeoutSeconds":600}}'
 ```
@@ -49,11 +49,11 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
   "resourceName": "3",
   "connection": {
     "category": "redis", "scheme": "redis",
-    "host": "<your-host>", "port": 16379, "db": 3, "channelPrefix": "kg_a1b2c3d4"
+    "host": "<your-host>", "port": 46379, "db": 3, "channelPrefix": "kg_a1b2c3d4"
   },
   "urls": {
-    "redis": "redis://<your-host>:16379/3",
-    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3"
+    "redis": "redis://<your-host>:46379/3",
+    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:46379/3"
   },
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
   "status": "ALLOCATED",
@@ -69,7 +69,7 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 拿 OpenAPI spec { #getting-the-openapi-spec }
@@ -79,7 +79,7 @@ client 就是从服务端自己的 OpenAPI 文档生成的。从在跑实例拿�
 - `GET /v3/api-docs`——该端点不需要凭证；文档覆盖该实例上注册的全部 category——第一方第三方都在，disabled 的也在：
 
   ```bash
-  curl -sS http://<your-host>:18080/v3/api-docs -o kailash-api.json
+  curl -sS http://<your-host>:48080/v3/api-docs -o kailash-api.json
   ```
 
 ## 自己生成 client { #generating-your-own-client }
@@ -89,7 +89,7 @@ client 就是从服务端自己的 OpenAPI 文档生成的。从在跑实例拿�
 ```bash
 # python（pydantic v2）
 mvn org.openapitools:openapi-generator-maven-plugin:7.23.0:generate \
-  -Dopenapi.generator.maven.plugin.inputSpec=http://<your-host>:18080/v3/api-docs \
+  -Dopenapi.generator.maven.plugin.inputSpec=http://<your-host>:48080/v3/api-docs \
   -Dopenapi.generator.maven.plugin.generatorName=python \
   -Dopenapi.generator.maven.plugin.output=<output-dir> \
   -Dopenapi.generator.maven.plugin.packageName=kailash_client \

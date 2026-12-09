@@ -1,7 +1,8 @@
 # Quickstart
 
-This page is for first-time kailash users: it brings up the full stack with
-Docker Compose and walks you to your first slot — about five minutes.
+This page is for first-time kailash users: it brings up the full reference
+stack under `deploy/full/` with Docker Compose and walks you to your first slot
+— about five minutes.
 
 ## Prerequisites
 
@@ -9,81 +10,58 @@ Docker Compose and walks you to your first slot — about five minutes.
 - `curl`, and `redis-cli`
   (`apt install redis-tools` / `brew install redis`)
 
-## 1. Get the stack assets
+## 1. Get the stack
 
 ```bash
 git clone https://github.com/qiangyt/kailash.git
-cd kailash/e2e/stack
+cd kailash/deploy/full
 ```
 
-`e2e/stack/` ships the whole stack as one Compose project: the kailash
-control plane, a data-plane agent that owns the driver work for every resource
-category (PostgreSQL, Elasticsearch, Redis, MinIO, Hatchet, MySQL 8.4 + 9.x,
-RabbitMQ, headless Chrome), the standalone CDP (Chrome DevTools Protocol)
-relay, the reverse tunnel server for chrome slots, and a one-shot
-`kailash-init` container that creates the local accounts and gates readiness
-(the agent registers the instances).
+`deploy/full/` ships the complete stack as one Compose project: the kailash
+control plane, a public data-plane agent that owns the driver work for every
+resource category (PostgreSQL, Elasticsearch, Redis, Redis Pinned, Redis
+Namespace, MinIO, Hatchet, MySQL 8.4 + 9.x, RabbitMQ, headless Chrome, Demo),
+the standalone CDP (Chrome DevTools Protocol) relay, the reverse tunnel server
+for chrome slots, a one-shot `kailash-init-accounts` container that creates the
+local accounts, and a one-shot `kailash-init` container that handles ops
+bootstrap and gates readiness (the agent registers the instances).
 
 ## 2. Configure
 
 ```bash
 cp .env.example .env
+python3 init.py
+docker compose --env-file .env --env-file .env.local pull
 ```
 
-`.env` holds image tags, ports and non-secret defaults — adjust it if a port
-collides. The git-tracked `.env.local` holds team-shared weak passwords for the
-isolated test stack only. Do not reuse these credentials for a shared or real
-deployment; real deployments manage their own credentials independently and do
-not use `e2e/stack/` for secret management.
-
-`KAILASH_PUBLIC_AGENT_USERNAME` (default `kailash-public-agent`) identifies the
-stack agent's account — the `kailash-init-accounts` one-shot container seeds
-it and the agent logs in with it.
-
-In local mode, `kailash-init-accounts` also seeds the relay AGENT account and
-the relay logs in with the same credentials; you do not need to create a
-token yourself.
-
-Finally export the address consumers will dial — it has to be reachable both
-from your machine and from inside the stack's containers (it lands in the
-endpoints the agent registers):
-
-```bash
-export INFRA_HOST_ADDR=<an address both sides can reach, e.g. your LAN IP>
-```
+`init.py` writes `.env.local` with generated credentials, your machine address
+and the required `KAILASH_META_ENCRYPTION_KEY`. Existing secret keys are never
+overwritten; missing keys are prompted interactively. `KAILASH_TUNNEL_UID/GID` are the
+only existing keys auto-calibrated to the current host on every init. `.env` holds image
+references, ports and non-secret identifiers — adjust it if a port collides.
 
 ## 3. Start the stack
 
-The render step bakes your exported address into the agent's instance
-inventory (the template stays generic), then compose starts everything.
-`runtime/` is gitignored and absent from a fresh clone, so create it before
-redirecting into it:
-
 ```bash
-mkdir -p runtime
-sed "s/\${INFRA_HOST_ADDR}/$INFRA_HOST_ADDR/g" agent/agent.yml \
-  > runtime/agent-runtime.yml
-docker compose --env-file .env --env-file .env.local --profile mysql up -d
-docker wait kailash-init
+python3 check.py          # preflight: required keys, local images, free ports
+python3 up.py             # render agent inventory, fix ownership, compose up, wait for init
+python3 check.py --smoke-slot
 ```
 
-(Repository developers with the repo venv can run `venv/bin/python
-e2e/stack/up.py` from the repo root instead — it probes the address, renders,
-and starts in one step.)
-
-`kailash-init` is a one-shot container: it seeds the accounts (client user,
-relay AGENT, public agent AGENT) and verifies readiness — instance counts
-reaching what the agent declared, relay healthy — then exits. **Exit code 0
-means the stack is ready.** If `docker wait` prints anything else,
-`docker logs kailash-init` shows which step failed.
+`up.py` fails fast when `kailash-init` exits non-zero. `kailash-init-accounts`
+creates the local accounts (relay AGENT and public agent AGENT; the ROOT
+password comes from `.env.local`), and `kailash-init` runs the conditional ops
+bootstrap and verifies readiness — every category's instance count reaching what
+the agent declared, plus the standalone relay. `check.py --smoke-slot`
+additionally acquires, uses and releases a real slot.
 
 ## 4. Acquire your first slot (Redis)
 
 Every `/api/*` call is authenticated — anonymous requests get 401. The `root`
-password you set in `.env.local` works for everything:
+password from `.env.local` works for everything:
 
 ```bash
-curl -sS -u root:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u root:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   -d '{"spec":{"category":"redis","callerApp":"quickstart","callerRun":"first-try","timeoutSeconds":300}}'
 ```
@@ -97,11 +75,11 @@ Response `200` (values abbreviated):
   "resourceName": "3",
   "connection": {
     "category": "redis", "scheme": "redis",
-    "host": "<your-host>", "port": 16379, "db": 3
+    "host": "<your-host>", "port": 46379, "db": 3
   },
   "urls": {
-    "redis": "redis://<your-host>:16379/3",
-    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3"
+    "redis": "redis://<your-host>:46379/3",
+    "redisAuth": "redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:46379/3"
   },
   "credentials": { "username": "slot-slot-V1StGXR8-Z5jdHi6B-myT", "password": "..." },
   "status": "ALLOCATED",
@@ -123,7 +101,7 @@ Response `200` (values abbreviated):
 from the acquire response:
 
 ```bash
-redis-cli -u redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:16379/3 ping
+redis-cli -u redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:46379/3 ping
 # PONG
 ```
 
@@ -131,17 +109,17 @@ redis-cli -u redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:1637
 
 ```bash
 curl -sS -u root:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 Releasing destroys the underlying resource together with the slot. The TTL is
-only the safety net for crashed callers — releasing
-explicitly as soon as you are done is the expected hygiene.
+only the safety net for crashed callers — releasing explicitly as soon as you
+are done is the expected hygiene.
 
 ## What's next
 
-- [Deploy Your Own](deploy-your-own.md) — the full deployment reference: first
-  deploy steps, port map, day-to-day operations.
+- [Deploy Your Own](deploy-your-own.md) — the deployment reference for the
+  full, standard and embedded stacks: first deploy steps, port maps, operations.
 - [Your First Slot](first-slot.md) — the complete slot lifecycle with
   PostgreSQL: seed data, snapshots, and acquiring a new slot from a snapshot.
 - [Auth & Ownership](../concepts/auth-ownership.md) — how users, roles and

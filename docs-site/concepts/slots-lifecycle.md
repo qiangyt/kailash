@@ -45,7 +45,7 @@ expires":
 - Omit it → `400 wxcount.validation.failed` (bean validation rejects the
   request before it reaches the engine).
 - Pass 0, a negative number, or a value over the cap →
-  `400 kailash.invalid_argument`. The cap is the server-side
+  `400 SLOT-1025 kailash.slot.spec_field_invalid`. The cap is the server-side
   `kailash.slot.max-timeout` (default **1h**).
 
 The engine computes `expiresAt` (visible in every slot response) as

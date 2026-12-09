@@ -48,7 +48,7 @@ acquire 响应里有：
 - `urls`——`http`：实例基址——本类别唯一的键，没有带密变体（S3 客户端的 AK/SK 走参数，不进 URL）：
 
   ```text
-  http://<your-host>:19000
+  http://<your-host>:49000
   ```
 - `credentials`——`username` + `password` 即组的 access key / secret key（独立 slot 是 `ku-<8hex>`，组内 slot 是你的组 username）。绝不是实例 root 账号。
 - `status`、`expiresAt`——常规的 slot 账目字段。
@@ -56,7 +56,7 @@ acquire 响应里有：
 用任意 S3 client 配 AK/SK 连接，注意 **必须开 path-style 寻址**（`forcePathStyle: true`——否则桶名会被拼进主机名）——比如 `mc`：
 
 ```bash
-mc alias set slot http://<your-host>:19000 <accessKey> <secretKey>
+mc alias set slot http://<your-host>:49000 <accessKey> <secretKey>
 mc ls slot/kg-a1b2c3d4-main
 ```
 
@@ -65,7 +65,7 @@ mc ls slot/kg-a1b2c3d4-main
 acquire 时内联 seed——一次调用直接到 `PROVISIONED`：
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"minio","bucket":"main","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
@@ -83,9 +83,9 @@ JSON
   "resourceName": "kg-a1b2c3d4-main",
   "connection": {
     "category": "minio", "scheme": "http",
-    "host": "<your-host>", "port": 19000
+    "host": "<your-host>", "port": 49000
   },
-  "urls": { "http": "http://<your-host>:19000" },
+  "urls": { "http": "http://<your-host>:49000" },
   "credentials": { "username": "ku-a1b2c3d4", "password": "..." },
   "status": "PROVISIONED",
   "expiresAt": "2027-01-01T12:15:00Z"
@@ -96,7 +96,7 @@ JSON
 
 ```bash
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## 注意事项 { #notes }

@@ -14,14 +14,23 @@ npm install kailash-client-ts
 
 client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本。当前版本发布到哪里，见 client README。
 
+生成的 `dist` 文件使用不带扩展名的 ESM import。bundler 能正常解析，纯 Node 不行：直接运行编译后的 JavaScript 时，要在加载脚本前注册一个 resolve hook，补上 `.js` 或解析 `/index.js`。仓内 `clients/kailash-client-javascript/test/extensionless-loader.mjs` 是一份最小实现。安装它的 `register-loader.mjs` 内容为：
+
+```js
+import { register } from "node:module";
+register("./extensionless-loader.mjs", import.meta.url);
+```
+
+然后运行 `node --import ./register-loader.mjs your-script.mjs`。
+
 ## 最小例子 { #minimal-example }
 
-acquire 一个 `redis` slot、打印连接 URL、在 `finally` 里 release（这种形态会把底层资源一起清掉）：
+acquire 一个 `redis` slot、打印连接 URL、在 `finally` 里 release（这种形态会把底层资源一起清掉）。示例显式传 full 参考栈的本机地址（`48080`；standard 栈是 `12080`，embedded 栈是 `14080`）：
 
 ```ts
 import { KailashClient } from "kailash-client-ts";
 
-const client = new KailashClient("http://<your-host>:18080", ["<user>", "<password>"]);
+const client = new KailashClient("http://localhost:48080", ["<user>", "<password>"]);
 
 const slot = await client.slots.acquire({
   acquireRequest: {
@@ -42,7 +51,7 @@ try {
 
 ## `KailashClient` 门面 { #the-kailashclient-facade }
 
-门面组装生成层 `Configuration`，并把每个生成 api 挂成属性：`client.slots`、`client.snapshots`、`client.categories`、`client.instances`、`client.users`、`client.auth`、`client.slotList`、`client.probe`、`client.audit`、`client.cdp`、`client.hatchetAdmin`。不传 `baseUrl` 时缺省 `http://localhost:18080`。
+门面组装生成层 `Configuration`，并把每个生成 api 挂成属性：`client.slots`、`client.snapshots`、`client.categories`、`client.instances`、`client.users`、`client.auth`、`client.slotList`、`client.probe`、`client.audit`、`client.cdp`。不传 `baseUrl` 时缺省 `http://localhost:18080`。
 
 要复杂装配——middleware 链、自定义 `fetch`——自己组装生成层 `Configuration` 直接传给生成 api 类；门面的第三个构造参数也收自定义 `fetchApi`。
 

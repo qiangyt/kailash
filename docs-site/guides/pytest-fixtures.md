@@ -21,7 +21,7 @@ from kailash_client.generated.models import PgSeedSpec, PgSlotSpec
 
 @pytest.fixture(scope="session")
 def kailash_client() -> KailashClient:
-    return KailashClient("http://<your-host>:18080", auth=("<user>", "<password>"))
+    return KailashClient("http://<your-host>:48080", auth=("<user>", "<password>"))
 
 @pytest.fixture
 def pg_slot(kailash_client: KailashClient) -> Slot:

@@ -7,14 +7,11 @@
 from __future__ import annotations
 
 import argparse
-import filecmp
 import gzip
 import hashlib
 import re
 import shutil
-import subprocess
 import sys
-import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -22,8 +19,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MAVEN_CONFIG = ROOT / ".mvn" / "maven.config"
 CHISEL_VERSION = "1.12.0"
+
+CHISEL_AMD64_SHA256 = "f3f180f1d93aa72cce4e6386f98cc06569a0146fbd65eb4423cf83e6434bcfe6"
 CHISEL_ARM64_SHA256 = "2ec6152cd2c74fe0146d4d79e4e7aa174521368c56e433d55e023a92ea404ec3"
+
+CHROME_ZIP_SHA256 = "13113b963ac22fffdad898a677591028e4397c46c1daa9e61811258eed6e35b5"
 CHROME_ZIP_MIN_BYTES = 100 * 1024 * 1024
+
+STAGED_JAR_CLASSIFIERS: dict[str, str | None] = {
+    "kailash-app": "exec",
+    "kailash-cdp-relay-app": None,
+    "kailash-agent": None,
+    "kailash-camellia": None,
+}
 
 CAMELLIA_CORE_JAR_RE = re.compile(r"^BOOT-INF/lib/camellia-redis-proxy-core-.+-wx\.\d+[^/]*\.jar$")
 CAMELLIA_NETTY_VERSION = "4.2.19.Final"
@@ -33,10 +41,6 @@ CAMELLIA_NETTY_PINNED_RE = re.compile(
     rf"^BOOT-INF/lib/netty-.+?-{re.escape(CAMELLIA_NETTY_VERSION)}(?:-[^/]+)?\.jar$"
 )
 
-def _run(cmd: list[str], cwd: Path = ROOT) -> None:
-    print(f"[oss-release] + {' '.join(cmd)}", flush=True)
-    subprocess.run(cmd, cwd=str(cwd), check=True)
-
 def read_revision() -> str:
     text = MAVEN_CONFIG.read_text(encoding="utf-8")
     match = re.search(r"^-Drevision=(\S+)\s*$", text, re.MULTILINE)
@@ -45,10 +49,13 @@ def read_revision() -> str:
     return match.group(1)
 
 def _module_jar(module: str, version: str) -> Path:
-    jar = ROOT / module / "target" / f"{module}-{version}.jar"
+
+    classifier = STAGED_JAR_CLASSIFIERS.get(module)
+    classifier_suffix = f"-{classifier}" if classifier else ""
+    jar = ROOT / module / "target" / f"{module}-{version}{classifier_suffix}.jar"
     if not jar.is_file():
         raise SystemExit(
-            f"[oss-release] ERROR: {module} has no target/{module}-{version}.jar — "
+            f"[oss-release] ERROR: {module} has no target/{module}-{version}{classifier_suffix}.jar — "
             "run the Maven build step first"
         )
     return jar
@@ -103,87 +110,20 @@ def assert_camellia_jar_contents(camellia_jar: Path) -> None:
         flush=True,
     )
 
-def _app_provided_jars(app_jar: Path) -> set[str]:
-    provided: set[str] = set()
-    with zipfile.ZipFile(app_jar) as zf:
-        for entry in zf.namelist():
-            if entry.startswith("BOOT-INF/lib/") and entry.endswith(".jar"):
-                provided.add(Path(entry).name)
-    return provided
+def verify_staged_jars() -> None:
 
-def _copy_plugin_runtime_deps(driver_rel: str, output: Path) -> list[Path]:
-    _run(
-        [
-            "./mvnw",
-            "-q",
-            "dependency:copy-dependencies",
-            "-DincludeScope=runtime",
-            f"-DoutputDirectory={output}",
-            "-pl",
-            driver_rel,
-        ]
-    )
-    return sorted(output.glob("*.jar"))
-
-def collect_plugins(version: str) -> Path:
-    dist = ROOT / "kailash-app" / "target" / "plugins-builtin"
-    if dist.exists():
-        shutil.rmtree(dist)
-    dist.mkdir(parents=True)
-
-    app_jar = _module_jar("kailash-app", version)
-    app_provided = _app_provided_jars(app_jar)
-    written: dict[str, Path] = {}
-    tmpdirs: list[Path] = []
-
-    def put(jar: Path) -> bool:
-        prior = written.get(jar.name)
-        if prior is not None:
-            if filecmp.cmp(prior, jar, shallow=False):
-                return False
+    for module in STAGED_JAR_CLASSIFIERS:
+        jar = ROOT / module / "target" / "docker" / "app.jar"
+        if not jar.is_file():
+            raise SystemExit(f"[oss-release] ERROR: {jar} missing — run stage-jars first")
+        with zipfile.ZipFile(jar) as zf:
+            manifest = zf.read("META-INF/MANIFEST.MF").decode("utf-8", errors="replace")
+        if not any(line.startswith("Main-Class:") for line in manifest.splitlines()):
             raise SystemExit(
-                "[oss-release] ERROR: same-name jar content conflict:\n"
-                f"  first : {prior}\n  later : {jar}\n"
-                "check version/dependency alignment before building"
+                f"[oss-release] ERROR: {jar} manifest has no Main-Class — "
+                "thin jar staged instead of the executable fat jar?"
             )
-        shutil.copy2(jar, dist / jar.name)
-        written[jar.name] = jar
-        return True
-
-    for plugin_dir in sorted(ROOT.glob("plugins/kailash-plugin-*")):
-        submodules = [
-            d
-            for d in sorted(plugin_dir.iterdir())
-            if d.is_dir() and d.name.startswith(plugin_dir.name + "-")
-        ]
-        if not submodules:
-            raise SystemExit(f"[oss-release] ERROR: {plugin_dir.name} has no sdk/driver submodule")
-        driver_rel: str | None = None
-        for sub in submodules:
-            jar = sub / "target" / f"{sub.name}-{version}.jar"
-            if not jar.is_file():
-                raise SystemExit(
-                    f"[oss-release] ERROR: {sub.name} has no target/{sub.name}-{version}.jar — "
-                    "run the Maven build step first"
-                )
-            put(jar)
-            if sub.name.endswith("-driver"):
-                driver_rel = sub.relative_to(ROOT).as_posix()
-        if driver_rel is None:
-            raise SystemExit(f"[oss-release] ERROR: {plugin_dir.name} is missing its -driver submodule")
-
-        tmpdir = Path(tempfile.mkdtemp(prefix=f"oss-release-deps-{plugin_dir.name}-"))
-        tmpdirs.append(tmpdir)
-        for dep in _copy_plugin_runtime_deps(driver_rel, tmpdir):
-            if dep.name in app_provided:
-                continue
-            put(dep)
-
-    for tmpdir in tmpdirs:
-        shutil.rmtree(tmpdir, ignore_errors=True)
-
-    print(f"[oss-release] plugin jars collected: {len(written)}", flush=True)
-    return dist
+        print(f"[oss-release] staged jar Main-Class OK: {jar}", flush=True)
 
 def stage_jars(version: str) -> None:
     for module in ("kailash-app", "kailash-cdp-relay-app", "kailash-agent"):
@@ -214,6 +154,18 @@ def _download(url: str, dest: Path) -> None:
     if dest.stat().st_size == 0:
         raise SystemExit(f"[oss-release] ERROR: downloaded empty file from {url}")
 
+def _verify_sha256(path: Path, expected: str, label: str) -> None:
+
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        while chunk := source.read(1024 * 1024):
+            digest.update(chunk)
+    actual = digest.hexdigest()
+    if actual != expected:
+        raise SystemExit(
+            f"[oss-release] ERROR: {label} sha256 mismatch: {actual} != {expected} ({path})"
+        )
+
 def download_chrome() -> None:
     dockerfile = (ROOT / "kailash-chrome" / "Dockerfile").read_text(encoding="utf-8")
     match = re.search(r"COPY (chrome-linux64-[\d.]+\.zip)", dockerfile)
@@ -232,9 +184,11 @@ def download_chrome() -> None:
         raise SystemExit(
             f"[oss-release] ERROR: chrome zip too small ({dest.stat().st_size} bytes): {dest}"
         )
+    _verify_sha256(dest, CHROME_ZIP_SHA256, "chrome zip")
     print(f"[oss-release] chrome zip ready: {dest} ({dest.stat().st_size} bytes)", flush=True)
 
 def download_chisel() -> None:
+    pinned_sha256 = {"amd64": CHISEL_AMD64_SHA256, "arm64": CHISEL_ARM64_SHA256}
     for arch in ("amd64", "arm64"):
         url = (
             "https://github.com/jpillora/chisel/releases/download/"
@@ -244,12 +198,7 @@ def download_chisel() -> None:
         dest = ROOT / "kailash-chisel" / f"chisel-linux-{arch}"
         print(f"[oss-release] downloading {url}", flush=True)
         _download(url, gz)
-        if arch == "arm64":
-            actual = hashlib.sha256(gz.read_bytes()).hexdigest()
-            if actual != CHISEL_ARM64_SHA256:
-                raise SystemExit(
-                    f"[oss-release] ERROR: chisel arm64 sha256 mismatch: {actual} != {CHISEL_ARM64_SHA256}"
-                )
+        _verify_sha256(gz, pinned_sha256[arch], f"chisel {arch} .gz")
         dest.write_bytes(gzip.open(gz, "rb").read())
         dest.chmod(0o755)
         print(f"[oss-release] chisel {arch} ready: {dest}", flush=True)
@@ -288,7 +237,7 @@ def check_versions() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=[
-        "version", "check-versions", "stage-jars", "collect-plugins",
+        "version", "check-versions", "stage-jars", "verify-staged-jars",
         "check-camellia-jar", "download-chrome", "download-chisel",
     ])
     args = parser.parse_args()
@@ -302,11 +251,11 @@ def main() -> int:
     if args.command == "stage-jars":
         stage_jars(read_revision())
         return 0
+    if args.command == "verify-staged-jars":
+        verify_staged_jars()
+        return 0
     if args.command == "check-camellia-jar":
         assert_camellia_jar_contents(_module_jar("kailash-camellia", read_revision()))
-        return 0
-    if args.command == "collect-plugins":
-        collect_plugins(read_revision())
         return 0
     if args.command == "download-chrome":
         download_chrome()

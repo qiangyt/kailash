@@ -64,7 +64,7 @@ acquire 时引擎跑一条固定流水线。租户是第一道：USER 的候选 
 
 ## 多版本路由
 
-有版本概念的 driver 会声明它支持的模式——MySQL driver 声明 `8.*` 和 `9.*`——每个 agent 在注册实例时把自己本地 driver 的清单一并上报，引擎逐实例落存（`supported_versions` 列）并聚合成 category 的 `supportedVersions`。内置栈申报了两个 MySQL 实例 `mysql-8` 和 `mysql-9`，所以 spec 里写 `version: "8.4"` 只会路由到 `mysql-8`，`version: "9.1"` 只会路由到 `mysql-9`；不写 `version` 则由放置在该 category 全部健康实例里挑。不在申报清单里的版本串在 acquire 时直接拒掉：`400 SLOT-1011`。
+有版本概念的 driver 会声明它支持的模式——MySQL driver 声明 `8.*` 和 `9.*`——每个 agent 在注册实例时把自己本地 driver 的清单一并上报，引擎逐实例落存（`supported_versions` 列）并聚合成 category 的 `supportedVersions`。内置栈申报了两个 MySQL 实例 `mysql-8` 和 `mysql-9`，所以 spec 里写 `version: "8.4"` 只会路由到 `mysql-8`，`version: "9.1"` 只会路由到 `mysql-9`；不写 `version` 则由放置在该 category 全部健康实例里挑。不在申报清单里的版本串在 acquire 时直接拒掉：`400 SLOT-1025`。
 
 ## 接下来
 

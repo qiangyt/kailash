@@ -625,7 +625,7 @@ public class AgentOperationExecutor {
         operation.slotId(),
         category,
         textOrNull(payload.get("resourceName")),
-        null,
+        connectionOrNull(payload),
         null,
         slotCredentialsOf(payload),
         SlotStatus.valueOf(textOrThrow(payload, "status", operation)),
@@ -694,6 +694,14 @@ public class AgentOperationExecutor {
         out.connection(),
         instance,
         tenantId);
+  }
+
+  private ResourceConnection connectionOrNull(JsonNode payload) {
+    JsonNode node = payload.get("connection");
+    if (node == null || node.isNull()) {
+      return null;
+    }
+    return mapper.treeToValue(node, ResourceConnection.class);
   }
 
   private ResourceConnection connectionOf(AgentMessages.OperationView operation, JsonNode payload) {

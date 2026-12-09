@@ -190,7 +190,6 @@ class YourCatDriverContractIT {
         .statsFailure(DriverContractProfile.StatsFailureStyle.THROW)
         .instanceless(false)
         .credentialsNullable(false)
-        .channelPrefix(false)
         .build();
 
     DriverContractReport report = DriverContractHarness.builder()
@@ -323,6 +322,7 @@ the recording by slot id and compare it against the same
 `TwoPhaseSequence` constants the harness uses:
 
 ```java
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Import(RecordingDriverConfiguration.class)
 class YourCatSlotLifecycleIT extends AbstractKailashRestIT {
 

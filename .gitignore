@@ -58,8 +58,19 @@ clients/kailash-client-python/build/
 
 /logs/
 .m2check/
-/deploy/
+/deploy/*/.env
+/deploy/*/.env.local
+/deploy/*/data/
+/deploy/*/logs/
+/deploy/*/backups/
+/deploy/*/runtime/
+/deploy/*/plugins/
+/deploy/full/configs/users.json
+/deploy/standard/configs/users.json
 
 e2e/stack/runtime/
 
 mixed-topology/runtime/
+
+kailash-chisel/chisel-*.gz
+kailash-chisel/chisel-linux-*

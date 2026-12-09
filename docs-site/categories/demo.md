@@ -67,7 +67,7 @@ Acquire with a label and an inline seed — one call lands you at
 `PROVISIONED`:
 
 ```bash
-curl -sS -u <user>:<password> -X POST http://<your-host>:18080/api/slots \
+curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -H 'Content-Type: application/json' \
   --data @- <<'JSON'
 {"spec":{"category":"demo","label":"hello","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,
@@ -95,19 +95,20 @@ Exercise the lifecycle — snapshot, restore, delete, release:
 ```bash
 # capture the current entries
 curl -sS -u <user>:<password> -X POST \
-  http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot
+  http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot
 
 # roll the entries back to the snapshot
 curl -sS -u <user>:<password> -X POST \
-  http://<your-host>:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB/restore
+  http://<your-host>:48080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB/restore
 
-# delete the snapshot (snapshots outlive their source slot — explicit delete is the only way out)
+# delete the snapshot (default snapshots are deleted with their source slot;
+# set autoDeleteOnRelease:false to keep one across release)
 curl -sS -u <user>:<password> -X DELETE \
-  http://<your-host>:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB
+  http://<your-host>:48080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB
 
 # release the slot
 curl -sS -u <user>:<password> -X DELETE \
-  'http://<your-host>:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
+  'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
 ## Notes
@@ -116,7 +117,7 @@ curl -sS -u <user>:<password> -X DELETE \
   acquire places on a registered instance, demo included — acquiring demo
   with no declared instance answers `503 SLOT-1010`. Run the agent's demo
   driver with `kailash.plugin.demo.instance-mode=true` and declare one demo
-  instance in its `agent.yml` (the reference stack declares `demo-1`,
+  instance in its `agent.yml` (the full reference stack declares `demo-1`,
   `capacity: 1` — the endpoint only serves the instance-level TCP health
   probe; there is no container behind it). With the driver's `maxCapacity()=1`
   semantics, one declared instance means exclusive-mode capacity control

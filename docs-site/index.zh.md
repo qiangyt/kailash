@@ -29,10 +29,12 @@ MySQL 库、RabbitMQ vhost 或无头 Chrome——各自带专属凭证和死期�
 | [Chrome](categories/chrome.zh.md) | 共享无头 Chrome 上的一个浏览器上下文，走 CDP（Chrome DevTools Protocol，Chrome 的远程控制协议）驱动。 |
 | [Demo](categories/demo.zh.md) | 纯内存的玩具 slot——零容器——用来试 API、学生命周期。 |
 
-新的资源类型就是插件：一个 category = 一个实现 SDK 小 SPI 的 Maven 模块，核心零改动。
+新的资源类型就是插件：一个 category = 一个 Maven 聚合模块，下面带 sdk + driver 两个子模块，实现 SDK 的小 SPI，核心零改动。
 
 ## 接下来去哪
 
 - 刚接触 kailash？[快速开始](getting-started/quickstart.zh.md)五分钟从零拿到第一个能用的 slot。
 - 要在代码里用？[客户端章](clients/index.zh.md)覆盖六门语言加纯 REST；[API 参考](api-reference.zh.md)列出全部端点与错误码。
 - kailash 没有你要的资源类型？写个插件——[插件开发](plugin-development/anatomy.zh.md)从头走到尾。
+- 想自己部署？[部署自己的实例](getting-started/deploy-your-own.zh.md)覆盖 `deploy/` 下的
+  full、standard、embedded 三套参考栈。
