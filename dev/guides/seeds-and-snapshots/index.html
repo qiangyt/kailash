@@ -1869,10 +1869,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#quotas-and-the-only-way-out" class="md-nav__link">
+  <a href="#template-quotas-and-cleanup" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quotas and the only way out
+        Template quotas and cleanup
       
     </span>
   </a>
@@ -2066,6 +2066,34 @@
     
   
     Compose Stack Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E Test Stack
   
 
     
@@ -2564,10 +2592,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#quotas-and-the-only-way-out" class="md-nav__link">
+  <a href="#template-quotas-and-cleanup" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quotas and the only way out
+        Template quotas and cleanup
       
     </span>
   </a>
@@ -2636,7 +2664,7 @@ visibility rules, the DDL payload, why snapshots outlive their slots — are in
 <h2 id="the-main-line-seed-snapshot-stamp-out">The main line: seed → snapshot → stamp out<a class="headerlink" href="#the-main-line-seed-snapshot-stamp-out" title="Permanent link">&para;</a></h2>
 <p><strong>Step 1 — acquire with an inline seed.</strong> The seed rides in the spec, so the
 slot lands at <code>PROVISIONED</code> already loaded:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s">{"spec":{"category":"postgresql","schemaSuffix":"base","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,</span>
@@ -2652,7 +2680,7 @@ long-lived template. (Without the flag the default is <code>true</code>: the sna
 would be deleted together with the slot in step 3 — release-scoped baselines
 are the default, templates are opt-in.)</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"autoDeleteOnRelease": false}'</span>
 </code></pre></div>
@@ -2663,7 +2691,7 @@ are the default, templates are opt-in.)</p>
 cascade, the snapshot stays.</p>
 <p><strong>Step 4 — from now on, acquire from the snapshot.</strong> Add the top-level
 <code>snapshotId</code> to an ordinary acquire:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="s">{"spec":{"category":"postgresql","schemaSuffix":"run","callerApp":"my-suite","callerRun":"run-002","timeoutSeconds":900},</span>
@@ -2725,14 +2753,17 @@ seed DTO again.</p>
 <li>creation would exceed a configured quota → <code>400 SLOT-1019</code>, with the error
   message pointing at <code>DELETE</code>.</li>
 </ul>
-<h2 id="quotas-and-the-only-way-out">Quotas and the only way out<a class="headerlink" href="#quotas-and-the-only-way-out" title="Permanent link">&para;</a></h2>
-<p>Snapshots have <strong>no TTL</strong> and the sweeper never touches them — the only
-reclaim path is an explicit delete by the owner (or ROOT):</p>
+<h2 id="template-quotas-and-cleanup">Template quotas and cleanup<a class="headerlink" href="#template-quotas-and-cleanup" title="Permanent link">&para;</a></h2>
+<p>Template snapshots (<code>autoDeleteOnRelease: false</code>) have <strong>no TTL</strong> and the sweeper
+never touches them — the only reclaim path is an explicit delete by the owner
+(or ROOT). Default baseline snapshots (<code>autoDeleteOnRelease: true</code>) are instead
+deleted automatically when their source slot is released:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB
 </code></pre></div>
-<p>Because nothing auto-deletes them, creation is guarded by per-owner quotas
-instead of expiry: <code>kailash.snapshot.max-per-owner</code> (count, default <strong>20</strong>),
+<p>Because templates have no automatic reclaim path, their creation is guarded by
+per-owner quotas instead of expiry: <code>kailash.snapshot.max-per-owner</code> (count,
+default <strong>20</strong>),
 <code>kailash.snapshot.max-bytes-per-owner</code> (bytes, unlimited by default) and the
 global backstop <code>kailash.snapshot.max-total-bytes</code> (default <strong>20 GB</strong>). All
 three unset does not mean "no limit" — the count and global-bytes defaults

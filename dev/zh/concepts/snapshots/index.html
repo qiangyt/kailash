@@ -2097,6 +2097,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2712,21 +2740,6 @@ HTTP 请求的超时（以 Elasticsearch 为例——轻请求 10 秒、bulk/翻
 PostgreSQL/MySQL/Redis 重灌在 admin 步；Elasticsearch/MinIO 的重灌与 RabbitMQ 的拓扑回放
 在 slot 步——所以实际总耗时接近单步预算。acquire-with-snapshot 是单条指令（agent 在
 指令内部连调两段恢复），因此只有一个 1800 秒预算，按时限档位按 restore 计。</p>
-<blockquote>
-<blockquote>
-<blockquote>
-<blockquote>
-<blockquote>
-<blockquote>
-<blockquote>
-<p>58ff74f20faba084c964f768bc24c3e5793a1fa3</p>
-</blockquote>
-</blockquote>
-</blockquote>
-</blockquote>
-</blockquote>
-</blockquote>
-</blockquote>
 <h2 id="_4">接下来<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
 <p>这些端点谁能调、身份怎么确立，见<a href="../auth-ownership/">认证与归属</a>；快照操作会经过的 slot 状态见 <a href="../slots-lifecycle/">slot 与生命周期</a>。</p>
 

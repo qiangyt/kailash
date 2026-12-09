@@ -2141,6 +2141,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2792,7 +2820,7 @@
 <p>acquire spec 里的 <code>timeoutSeconds</code> 是<strong>必填</strong>——没有"永不过期"这回事：</p>
 <ul>
 <li>不传 → <code>400 wxcount.validation.failed</code>（请求在到引擎之前就被 bean validation 拦下）。</li>
-<li>传 0、负数、或超过上限的值 → <code>400 kailash.invalid_argument</code>。上限是服务端 <code>kailash.slot.max-timeout</code>（默认 <strong>1h</strong>）。</li>
+<li>传 0、负数、或超过上限的值 → <code>400 SLOT-1025 kailash.slot.spec_field_invalid</code>。上限是服务端 <code>kailash.slot.max-timeout</code>（默认 <strong>1h</strong>）。</li>
 </ul>
 <p>引擎把 <code>expiresAt</code>（每个 slot 响应里都可见）算成 acquire 受理时刻 + TTL。TTL 是兜底，不是使用计划——测试跑完就主动 release，每个 acquire 的 TTL 按该测试实际所需来取。</p>
 <h2 id="sweeper">sweeper<a class="headerlink" href="#sweeper" title="Permanent link">&para;</a></h2>

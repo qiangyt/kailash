@@ -2047,6 +2047,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E Test Stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2671,8 +2699,8 @@ consuming is your client's job.</p>
 <tr>
 <td><code>durable</code></td>
 <td>boolean</td>
-<td>no</td>
-<td><code>false</code></td>
+<td>yes — JSON required; the DTO currently uses primitive <code>boolean</code>, so omitting it returns <code>400</code></td>
+<td>—</td>
 <td>Survive a broker restart.</td>
 </tr>
 <tr>
@@ -2706,22 +2734,22 @@ consuming is your client's job.</p>
 <tr>
 <td><code>durable</code></td>
 <td>boolean</td>
-<td>no</td>
-<td><code>false</code></td>
+<td>yes — JSON required; the DTO currently uses primitive <code>boolean</code>, so omitting it returns <code>400</code></td>
+<td>—</td>
 <td>Survive a broker restart.</td>
 </tr>
 <tr>
 <td><code>exclusive</code></td>
 <td>boolean</td>
-<td>no</td>
-<td><code>false</code></td>
+<td>yes — JSON required; the DTO currently uses primitive <code>boolean</code>, so omitting it returns <code>400</code></td>
+<td>—</td>
 <td>Restrict to the declaring connection.</td>
 </tr>
 <tr>
 <td><code>autoDelete</code></td>
 <td>boolean</td>
-<td>no</td>
-<td><code>false</code></td>
+<td>yes — JSON required; the DTO currently uses primitive <code>boolean</code>, so omitting it returns <code>400</code></td>
+<td>—</td>
 <td>Delete when the last consumer unsubscribes.</td>
 </tr>
 <tr>
@@ -2792,13 +2820,13 @@ consuming is your client's job.</p>
 <li><code>resourceName</code> — the vhost actually created, e.g. <code>kg-a1b2c3d4-demo</code>.</li>
 <li><code>connection</code> — the structured connection: <code>scheme: amqp</code>, <code>host</code>/<code>port</code>,
   <code>vhost</code> (your vhost) and <code>managementUrl</code> (the instance's management API/UI
-  base URL, e.g. <code>http://&lt;your-host&gt;:19672</code>). Read fields from here when
+  base URL, e.g. <code>http://&lt;your-host&gt;:49672</code>). Read fields from here when
   your client cannot use a ready-made URL.</li>
 <li><code>urls</code> — ready-made AMQP connection strings, computed fresh on every
   response, your vhost already carried as the path segment: <code>amqp</code> (no
   credentials) and <code>amqpAuth</code> (credentials in the URL userinfo):</li>
 </ul>
-<p><div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>amqp://ku_a1b2c3d4:&lt;password&gt;@&lt;your-host&gt;:15672/kg-a1b2c3d4-demo
+<p><div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>amqp://ku_a1b2c3d4:&lt;password&gt;@&lt;your-host&gt;:45672/kg-a1b2c3d4-demo
 </code></pre></div>
 - <code>credentials</code> — <code>username</code> + <code>password</code> of the group AMQP user
   (<code>ku_&lt;8hex&gt;</code> for a standalone slot, or your group username). This is never
@@ -2809,13 +2837,13 @@ consuming is your client's job.</p>
 <h2 id="minimal-example">Minimal example<a class="headerlink" href="#minimal-example" title="Permanent link">&para;</a></h2>
 <p>Acquire with an inline seed — one call lands you at <code>PROVISIONED</code> with the
 topology in place:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="s">{"spec":{"category":"rabbitmq","vhostName":"demo","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,</span>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="s"> "seed":{</span>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="s">   "exchanges":[{"name":"orders","type":"topic","durable":true}],</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="s">   "queues":[{"name":"orders-q","durable":true}],</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="s">   "queues":[{"name":"orders-q","durable":true,"exclusive":false,"autoDelete":false}],</span>
 <a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="s">   "bindings":[{"source":"orders","destination":"orders-q","routingKey":"orders.#"}]}}}</span>
 <a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="s">JSON</span>
 </code></pre></div>
@@ -2826,12 +2854,12 @@ topology in place:</p>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">"resourceName"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kg-a1b2c3d4-demo"</span><span class="p">,</span>
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">"connection"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="nt">"category"</span><span class="p">:</span><span class="w"> </span><span class="s2">"rabbitmq"</span><span class="p">,</span><span class="w"> </span><span class="nt">"scheme"</span><span class="p">:</span><span class="w"> </span><span class="s2">"amqp"</span><span class="p">,</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="nt">"host"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;your-host&gt;"</span><span class="p">,</span><span class="w"> </span><span class="nt">"port"</span><span class="p">:</span><span class="w"> </span><span class="mi">15672</span><span class="p">,</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="nt">"vhost"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kg-a1b2c3d4-demo"</span><span class="p">,</span><span class="w"> </span><span class="nt">"managementUrl"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://&lt;your-host&gt;:19672"</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="nt">"host"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;your-host&gt;"</span><span class="p">,</span><span class="w"> </span><span class="nt">"port"</span><span class="p">:</span><span class="w"> </span><span class="mi">45672</span><span class="p">,</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="nt">"vhost"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kg-a1b2c3d4-demo"</span><span class="p">,</span><span class="w"> </span><span class="nt">"managementUrl"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://&lt;your-host&gt;:49672"</span>
 <a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="p">},</span>
 <a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">  </span><span class="nt">"urls"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="nt">"amqp"</span><span class="p">:</span><span class="w"> </span><span class="s2">"amqp://&lt;your-host&gt;:15672/kg-a1b2c3d4-demo"</span><span class="p">,</span>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="nt">"amqpAuth"</span><span class="p">:</span><span class="w"> </span><span class="s2">"amqp://ku_a1b2c3d4:&lt;password&gt;@&lt;your-host&gt;:15672/kg-a1b2c3d4-demo"</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="nt">"amqp"</span><span class="p">:</span><span class="w"> </span><span class="s2">"amqp://&lt;your-host&gt;:45672/kg-a1b2c3d4-demo"</span><span class="p">,</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="nt">"amqpAuth"</span><span class="p">:</span><span class="w"> </span><span class="s2">"amqp://ku_a1b2c3d4:&lt;password&gt;@&lt;your-host&gt;:45672/kg-a1b2c3d4-demo"</span>
 <a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">  </span><span class="p">},</span>
 <a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">  </span><span class="nt">"credentials"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"username"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ku_a1b2c3d4"</span><span class="p">,</span><span class="w"> </span><span class="nt">"password"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="w"> </span><span class="p">},</span>
 <a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"PROVISIONED"</span><span class="p">,</span>
@@ -2844,7 +2872,7 @@ to the <code>orders</code> exchange with a routing key under <code>orders.#</cod
 <p>Release when done — the vhost (with all its topology and messages) is
 deleted, and the last slot of a group also deletes the group user:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
 </code></pre></div>
 <h2 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h2>
 <ul>

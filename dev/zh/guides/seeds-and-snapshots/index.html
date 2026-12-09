@@ -1869,10 +1869,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#quotas-and-the-only-way-out" class="md-nav__link">
+  <a href="#template-quotas-and-cleanup" class="md-nav__link">
     <span class="md-ellipsis">
       
-        配额与唯一出口
+        模板配额与清理
       
     </span>
   </a>
@@ -2066,6 +2066,34 @@
     
   
     Compose 栈参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
   
 
     
@@ -2564,10 +2592,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#quotas-and-the-only-way-out" class="md-nav__link">
+  <a href="#template-quotas-and-cleanup" class="md-nav__link">
     <span class="md-ellipsis">
       
-        配额与唯一出口
+        模板配额与清理
       
     </span>
   </a>
@@ -2634,7 +2662,7 @@ slot 拍成快照、之后永远从快照复制出新 slot</strong>。背后的�
 <h2 id="the-main-line-seed-snapshot-stamp-out">主线：seed → snapshot → 批量生成<a class="headerlink" href="#the-main-line-seed-snapshot-stamp-out" title="Permanent link">&para;</a></h2>
 <p><strong>第 1 步——acquire 时内联 seed。</strong> seed 随 spec 一起走，slot 落地就是灌好数据的
 <code>PROVISIONED</code>：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s">{"spec":{"category":"postgresql","schemaSuffix":"base","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,</span>
@@ -2645,7 +2673,7 @@ slot 拍成快照、之后永远从快照复制出新 slot</strong>。背后的�
 </code></pre></div>
 <p><strong>第 2 步——拍成模板快照。</strong> <code>POST /api/slots/{slotId}/snapshot</code> 带 <code>autoDeleteOnRelease: false</code>，把 slot 的数据（PostgreSQL 是表定义加行数据）抓进服务端快照存储，成为长期模板。（不传旗标缺省是 <code>true</code>：快照会在第 3 步随 slot 一起被删——随 release 消亡的基线才是缺省，模板要显式 opt-in。）</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"autoDeleteOnRelease": false}'</span>
 </code></pre></div>
@@ -2653,7 +2681,7 @@ slot 拍成快照、之后永远从快照复制出新 slot</strong>。背后的�
 </code></pre></div>
 <p><strong>第 3 步——释放源 slot。</strong> 带 <code>autoDeleteOnRelease: false</code> 建的快照是独立对象：release 不会级联，快照留在原地。</p>
 <p><strong>第 4 步——从此从快照 acquire。</strong> 在普通 acquire 里加顶层 <code>snapshotId</code>：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="s">{"spec":{"category":"postgresql","schemaSuffix":"run","callerApp":"my-suite","callerRun":"run-002","timeoutSeconds":900},</span>
@@ -2704,12 +2732,12 @@ category，并返回可控的内部错误，而不是 <code>AbstractMethodError<
 <li>快照的 category 与你 spec 的 category 不符 → <code>400</code>；</li>
 <li>创建会超出已配置的配额 → <code>400 SLOT-1019</code>，报错信息会指你去 <code>DELETE</code>。</li>
 </ul>
-<h2 id="quotas-and-the-only-way-out">配额与唯一出口<a class="headerlink" href="#quotas-and-the-only-way-out" title="Permanent link">&para;</a></h2>
-<p>快照<strong>没有 TTL</strong>，sweeper 永远不动它——唯一的回收路径是属主（或 ROOT）显式删除：</p>
+<h2 id="template-quotas-and-cleanup">模板配额与清理<a class="headerlink" href="#template-quotas-and-cleanup" title="Permanent link">&para;</a></h2>
+<p>模板快照（<code>autoDeleteOnRelease: false</code>）<strong>没有 TTL</strong>，sweeper 永远不动它——只能由属主（或 ROOT）显式删除。默认基线快照（<code>autoDeleteOnRelease: true</code>）则在源 slot 释放时自动删除：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB
 </code></pre></div>
-<p>正因为没有任何东西自动删它们，创建改由按属主的配额把守：<code>kailash.snapshot.max-per-owner</code>
+<p>正因为模板没有自动回收路径，创建改由按属主的配额把守：<code>kailash.snapshot.max-per-owner</code>
 （个数，缺省 <strong>20</strong>）、<code>kailash.snapshot.max-bytes-per-owner</code>（字节数，缺省不限）和全局兜底
 <code>kailash.snapshot.max-total-bytes</code>（缺省 <strong>20 GB</strong>）。三个键都不设<strong>不等于</strong>不限——个数和全局字节的缺省值照样生效；要放开就显式配更大的值。配额只拒绝新快照，从不
 淘汰已有的。</p>

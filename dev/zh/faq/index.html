@@ -1940,6 +1940,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2722,16 +2750,17 @@
 
 <h1 id="faq">FAQ<a class="headerlink" href="#faq" title="Permanent link">&para;</a></h1>
 <p>kailash 日常使用中最常撞上的报错与意外，按「症状」组织：每条都是<strong>你看到什么 → 为什么 → 怎么处置</strong>，附可直接照抄的命令。答案背后的概念在<a href="../concepts/slots-lifecycle/">概念章</a>与<a href="../administration/compose-stack/">运维章</a>；端点全表在 <a href="../api-reference/">API 参考</a>。</p>
-<p>所有示例都假设 API 在 <code>http://&lt;your-host&gt;:18080</code>、走 Basic 认证——换成你实例的 host/端口和自己的凭证即可。</p>
+<p>所有示例都假设 API 在 <code>http://&lt;your-host&gt;:48080</code>、走 Basic 认证——换成你实例的 host/端口和自己的凭证即可。</p>
 <h2 id="acquire-fails-with-400-validation-failed">acquire 报 400：校验失败<a class="headerlink" href="#acquire-fails-with-400-validation-failed" title="Permanent link">&para;</a></h2>
 <p><strong>你看到：</strong> <code>POST /api/slots</code> 答 <code>400</code>，message key 是 <code>wxcount.validation.failed</code>；或 <code>400</code> + <code>KAILASH-4001</code>（<code>kailash.invalid_argument</code>）。</p>
 <p><strong>原因：</strong> spec 没过 bean 校验或边界检查。最容易踩的两条字段规则：</p>
 <ul>
-<li><code>timeoutSeconds</code> 在所有 category 上都<strong>必填</strong>。缺 → <code>400 wxcount.validation.failed</code>；<code>0</code>、负数、超过服务端上限（<code>kailash.slot.max-timeout</code>，缺省 <strong>1h</strong>）→ <code>400 kailash.invalid_argument</code>。没有「永不过期」这个取值。</li>
+<li><code>timeoutSeconds</code> 在所有 category 上都<strong>必填</strong>。缺 → <code>400 wxcount.validation.failed</code>；<code>0</code>、负数、超过服务端上限（<code>kailash.slot.max-timeout</code>，缺省 <strong>1h</strong>）→ <code>400 SLOT-1025</code>（<code>kailash.slot.spec_field_invalid</code>）。没有「永不过期」这个取值。</li>
+<li><code>version</code> 可选。传了就必须匹配 category 支持的版本；无版本概念的 category 则必须省略。给无版本概念的 category 传版本、或传支持清单之外的版本 → <code>400 SLOT-1025</code>（<code>kailash.slot.spec_field_invalid</code>）。不传表示不做版本过滤。</li>
 <li><code>callerApp</code> 与 <code>callerRun</code> 必填（各 ≤64 字符）——它们是审计追溯的维度。</li>
 </ul>
 <p><strong>处置：</strong> 对照该 category 的字段清单复查 spec（<a href="../categories/postgresql/">Categories 章</a>每个 category 一页，字段约束都在）。报错消息会指明被拒的字段。</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"spec":{"category":"redis","callerApp":"my-app","callerRun":"run-1","timeoutSeconds":600}}'</span>
 </code></pre></div>
@@ -2739,29 +2768,29 @@
 <p><strong>你看到：</strong> 对刚碰过的 slot 做操作，答 <code>409</code> + code <code>SLOT-1017</code>（<code>kailash.slot.transitional</code>）。</p>
 <p><strong>原因：</strong> 该 slot 处于过渡态（<code>ALLOCATING</code>、<code>PROVISIONING</code>、<code>RELEASING</code>、<code>SNAPSHOTTING</code> 或 <code>RESTORING</code>）——另一个操作的 driver IO（建资源、灌 seed、清资源）正在进行，API 拒绝穿插。刻意与之相似的 <code>409 SLOT-1002</code> 正相反：状态冲突，<strong>不会</strong>自愈。</p>
 <p><strong>处置：</strong> 稍等片刻原样重试——<code>SLOT-1017</code> 的语义就是<em>稍后重试</em>，在途操作结束后自愈。测试里撞上就退避重试，别直接判失败。若这个 409 来自带了 <code>idempotencyKey</code> 的 acquire，说明键绑定的 slot 上还有一次获取在飞——键不变、原样重发即可；等待上界就是那次在飞窗口（裸 acquire ≤ 60s，带 <code>snapshotId</code> ≤ 30min，引擎崩溃后 ≤ 12min）。细节：<a href="../concepts/slots-lifecycle/#why-you-sometimes-get-409-slot_transitional">slot 与生命周期</a>与<a href="../concepts/slots-lifecycle/#idempotent-acquire">幂等 acquire</a>。</p>
-<p><strong>release</strong> 在放弃前已内置短重试：release 先等过渡态窗口结束（最多 <code>kailash.slot.claim-retry-attempts</code> × <code>claim-retry-backoff</code>，缺省 3 × 5s）让对手操作提交，窗口结束后仍处过渡态才答 <code>409</code>——release 上见到 <code>409</code> 说明窗口真的卡住了，查 <code>GET /api/slots/{id}</code> 与服务端日志。</p>
+<p><strong>release</strong> 在放弃前已内置短重试：release 先等过渡态窗口结束（最多 <code>kailash.slot.claim-retry-attempts</code> × <code>claim-retry-backoff</code>，缺省 3 × 5s）让对手操作提交，窗口结束后仍处过渡态才答 <code>409</code>——release 上见到 <code>409</code> 说明窗口真的卡住了，用 <code>GET /api/slots</code> 列表按 <code>q</code>、<code>callerApp</code> 或 <code>callerRun</code> 找，或直接看服务端日志。没有按 id 查单个 slot 的 GET 端点。</p>
 <h2 id="my-acquire-timed-out-will-resending-it-create-a-second-slot">acquire 超时了，重发会多建一个 slot 吗？<a class="headerlink" href="#my-acquire-timed-out-will-resending-it-create-a-second-slot" title="Permanent link">&para;</a></h2>
 <p><strong>你看到：</strong> acquire 调用撞上客户端超时（服务端 driver 可能还在建资源），你想重试——但不想重试出一个重复 slot、一直泄漏到 TTL 到期。</p>
 <p><strong>原因：</strong> 没有保护时服务端分不清重试与新获取——第一次请求实际已成功、重发随后到达时，会建出第二个 slot，带自己的凭证与 TTL。</p>
 <p><strong>处置：</strong> 从一开始 acquire 就带上 <code>idempotencyKey</code>，超时后原样重发即可。键绑定的 slot 还活着时，重发返回既有 slot 而不是建第二个；你能撞上的每个分支都会告诉你下一步做什么（在飞 <code>409</code> → 退避重发；已过期 <code>410</code> → 等键释放；参数不一致 <code>400</code> → 逐字重发、换键、或先 release）：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"spec":{"category":"redis","callerApp":"my-app","callerRun":"run-1","timeoutSeconds":600},"idempotencyKey":"run-1:redis-main"}'</span>
 </code></pre></div>
 <p>一次获取一个键（<code>callerRun + ":" + 资源角色</code> 是个好拼法）；不同 category 的键天然独立、可共用。完整语义：<a href="../concepts/slots-lifecycle/#idempotent-acquire">幂等 acquire</a>。</p>
 <h2 id="acquire-fails-with-400-slot-1008-category_disabled">acquire 报 400 SLOT-1008 CATEGORY_DISABLED<a class="headerlink" href="#acquire-fails-with-400-slot-1008-category_disabled" title="Permanent link">&para;</a></h2>
 <p><strong>你看到：</strong> <code>400</code> + code <code>SLOT-1008</code>（<code>kailash.slot.category_disabled</code>），而 <code>GET /api/categories</code> 里明明列着这个 category。</p>
-<p><strong>原因：</strong> category 存在但被禁用。所有 category 缺省都是 disabled；部署时启用需要的那几个（仓库自带的参考栈起栈即全量启用）。disabled 的 category 仍然可见、实例照常注册——只有 acquire 被门控。</p>
+<p><strong>原因：</strong> category 存在但被禁用。所有 category 缺省都是 disabled；部署时启用需要的那几个（仓库自带的 full 参考栈起栈即全量启用）。disabled 的 category 仍然可见、实例照常注册——只有 acquire 被门控。</p>
 <p><strong>处置：</strong> 先 enable（要 ROOT）再 acquire：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/categories/mysql/enable
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/categories/mysql/enable
 </code></pre></div>
 <p>开关语义与栈的缺省状态：<a href="../administration/instances-and-enablement/#category-enablement-the-hot-switch">实例与开关</a>。</p>
 <h2 id="acquire-fails-with-503-instance-down-or-out-of-capacity">acquire 报 503：实例 DOWN 或满容<a class="headerlink" href="#acquire-fails-with-503-instance-down-or-out-of-capacity" title="Permanent link">&para;</a></h2>
 <p><strong>你看到：</strong> <code>503</code> + code <code>SLOT-1010</code>（<code>no_available_instance</code>）或 <code>SLOT-1015</code>（<code>no_capacity</code>）。</p>
 <p><strong>原因：</strong> 放置层找不到候选。<code>SLOT-1010</code> 是该 category（请求了 version 时还带上版本）没有健康的已注册实例——一个实例都没申报时也是它；<code>SLOT-1015</code> 是有健康实例但全满。常见根因是实例被标了 <strong>DOWN</strong>：健康值来自归属 agent——它按心跳节拍（缺省 <strong>10s</strong>）探测自己的实例并上报实测值——重启过或搬过家的资源在下一拍上报（约 10s）即翻 <code>healthy: false</code>，恢复进池是自动的（下一拍健康上报立即翻回）。若整个 agent 掉线（WebSocket 断开），其名下实例全部标 DOWN，直到它重连重新注册。</p>
 <p><strong>处置：</strong> 先看实例与健康状态：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>http://&lt;your-host&gt;:18080/api/categories/redis/instances
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>http://&lt;your-host&gt;:48080/api/categories/redis/instances
 </code></pre></div>
 <ul>
 <li>实例 <code>healthy: false</code> → 确认该资源在其申报 endpoint 上真的可达；agent 的探测再次成功会自动翻回健康。若地址或凭证已永久变更，改 agent 的 <code>agent.yml</code> 后重启 agent（注册是 upsert 语义）。</li>
@@ -2773,10 +2802,10 @@
 <p><strong>原因：</strong> 测试进程没来得及 release 就死了。slot 的元数据活得比进程久（这正是 TTL 兜底的意义），所以残留会带着凭证待在那里，直到 sweeper 回收。</p>
 <p><strong>处置：</strong> 按你这次运行的 callerApp/callerRun 标签列出，逐个 release。绝不碰仍在跑的那一轮的 slot——归属隔离对别人的 slot 回 403 就是为了这个。</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:18080/api/slots?callerApp=my-app&amp;callerRun=run-42&amp;size=100'</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:48080/api/slots?callerApp=my-app&amp;callerRun=run-42&amp;size=100'</span>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
 <a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
 </code></pre></div>
 <p>release 会连底层资源一起 deprovision，基础设施侧不留任何东西。想还原某个 slot 经历过什么，读它的审计轨迹：<code>GET /api/slots/{slotId}/history</code>。</p>
 <h2 id="keep-a-slots-data-past-release">想让 slot 的数据活过 release<a class="headerlink" href="#keep-a-slots-data-past-release" title="Permanent link">&para;</a></h2>
@@ -2784,7 +2813,7 @@
 <p><strong>原因：</strong> release 是完整清理——行、资源、凭证一起走，没有「只删行」这条退路。</p>
 <p><strong>处置：</strong> 给 slot 打快照时带 <code>autoDeleteOnRelease: false</code>——模板快照与 slot 的日常清理解耦，能活过 release，之后还能分发到新 slot 上：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshots<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span>--data<span class="w"> </span><span class="s1">'{"autoDeleteOnRelease": false}'</span>
 </code></pre></div>
@@ -2804,7 +2833,7 @@
 <ol>
 <li>先探匿名健康端点：</li>
 </ol>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>http://&lt;your-host&gt;:18080/actuator/health
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>http://&lt;your-host&gt;:48080/actuator/health
 </code></pre></div>
 <p>答 <code>{"status":"UP",...}</code> 说明 API 活着，是你 client 配置错了；同样 refused 说明栈没起。</p>
 <ol>
@@ -2821,7 +2850,7 @@
 <p><strong>原因：</strong> slot 有 TTL（acquire 时的 <code>timeoutSeconds</code>）。到期后 sweeper 回收该 slot 并删行——后续调用答 <code>404 SLOT-1001</code>。审计轨迹里还留着 sweeper 的 RELEASE 行时，404 message 会带上回收事实——<code>&lt;time&gt;</code> 是 ISO-8601 UTC，取自审计行。归因分两档：上面的 TTL 文案只在回收时 slot 已过 <code>expiresAt</code> 时出现；message 是 <code>a release was in flight and the sweeper completed the reclaim at &lt;time&gt;; acquire a new slot if still needed</code> 则是中性档——一次卡死的在途 release 被 sweeper 对账收尾，不是 TTL 到期。纯 <code>slot not found: &lt;id&gt;</code>（没有 reclaimed 段）说明该 slot 从未存在、被手动 release 过、审计行已过保留期（缺省 30 天）、或审计被 ROOT 手动 purge（purge 会删 slot 的 RELEASE 行——只有 purge/export 自身留痕行豁免）。回收刚完成的极短窗口内审计行可能尚未可见，message 会短暂保持普通文案。</p>
 <p><strong>处置：</strong> 重新 acquire 一个新 slot；如果 slot 总比测试先到期，下次 acquire 调大 <code>timeoutSeconds</code>。想还原该 slot 的完整生命周期，读它的审计轨迹——owner 能查的前提是审计里还留着该 slot 的 ACQUIRE 成功行（slot 行删除后归属判定靠它）；审计行清空（过保留期或被 purge）后只有 ROOT 能查——ROOT 拿到（多半为空的）列表，原 owner 会 403：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/history
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/history
 </code></pre></div>
 <p><code>timeoutSeconds</code> 怎么取值见<a href="#your-slot-vanished-mid-test-ttl-and-the-sweeper">slot 用到一半消失了</a>。</p>
 <h2 id="still-stuck">还是没解决？<a class="headerlink" href="#still-stuck" title="Permanent link">&para;</a></h2>

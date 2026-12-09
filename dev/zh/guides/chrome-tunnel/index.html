@@ -2058,6 +2058,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2607,10 +2635,10 @@ docker compose 服务或原生 daemon——两种形态都是配一次后常驻�
 <code>ERR_SOCKS_CONNECTION_FAILED</code>。</p>
 <h2 id="acquiring-through-the-tunnel">经隧道 acquire<a class="headerlink" href="#acquiring-through-the-tunnel" title="Permanent link">&para;</a></h2>
 <p>把你的 SOCKS 端口作为 <code>proxyPort</code> 传进 chrome spec：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s">{"spec":{"category":"chrome","proxyPort":11080,</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s">{"spec":{"category":"chrome","proxyPort":1080,</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="s">          "callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}</span>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="s">JSON</span>
 </code></pre></div>
@@ -2637,7 +2665,7 @@ docker compose 服务或原生 daemon——两种形态都是配一次后常驻�
 也不接控制面的服务名网络。因此：</p>
 <ul>
 <li>不传 <code>proxyPort</code> 或设为 <code>null</code> 表示<strong>不配置代理</strong>；外部 HTTP 请求会失败，不会回落成直连。</li>
-<li>配了 <code>proxyPort</code> 后，<code>http://127.0.0.1:18080</code> 这类宿主发布口仍可访问，因为隧道 client
+<li>配了 <code>proxyPort</code> 后，<code>http://127.0.0.1:48080</code> 这类宿主发布口仍可访问，因为隧道 client
   从宿主网络视角拨号。</li>
 <li>自定义部署要让浏览器直连外网，必须显式给 Chrome 另接一个可出外网的网络；只把
   <code>proxyPort</code> 设为 <code>null</code> 不会凭空产生路由。</li>

@@ -2058,6 +2058,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2608,7 +2636,7 @@ resourceName 过滤）。</p>
 <p><code>clientId</code> 与 <code>idempotencyKey</code> 回答的是两个不同的问题。<code>clientId</code> 是<strong>新 slot 的放置偏好</strong>：带上它，一次全新 acquire 会尽量落回该 client 上次 acquire 的实例。<code>idempotencyKey</code>（见<a href="../slots-lifecycle/#idempotent-acquire">slot 与生命周期</a>）关心的是<strong>同一个 slot</strong>：它对一次获取的重试做去重，不参与放置。两者互不影响、可同传——键未命中时 <code>clientId</code> 照常参与放置；键命中时放置流水线根本不执行，返回的 slot 就停在它首次放置的实例上。</p>
 <p>错误形态：没有健康候选 → <code>503 SLOT-1010</code>（<code>NO_AVAILABLE_INSTANCE</code>）；有候选但全满 → <code>503 SLOT-1015</code>（<code>NO_CAPACITY</code>）；放置流水线拒绝（兜底禁用、钉住的组不可用、PROVIDER 配额耗尽）→ <code>409 SLOT-1022</code>，其 <code>message</code> 是逐字诊断文案。acquire 请求里传 <code>whenFull: "WAIT"</code> 可以排队等容量空出来，而不是立即失败。注意每种状态的 slot——包括 <code>FAILED</code>——在 release 之前都占着容量。</p>
 <h2 id="_3">多版本路由<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
-<p>有版本概念的 driver 会声明它支持的模式——MySQL driver 声明 <code>8.*</code> 和 <code>9.*</code>——每个 agent 在注册实例时把自己本地 driver 的清单一并上报，引擎逐实例落存（<code>supported_versions</code> 列）并聚合成 category 的 <code>supportedVersions</code>。内置栈申报了两个 MySQL 实例 <code>mysql-8</code> 和 <code>mysql-9</code>，所以 spec 里写 <code>version: "8.4"</code> 只会路由到 <code>mysql-8</code>，<code>version: "9.1"</code> 只会路由到 <code>mysql-9</code>；不写 <code>version</code> 则由放置在该 category 全部健康实例里挑。不在申报清单里的版本串在 acquire 时直接拒掉：<code>400 SLOT-1011</code>。</p>
+<p>有版本概念的 driver 会声明它支持的模式——MySQL driver 声明 <code>8.*</code> 和 <code>9.*</code>——每个 agent 在注册实例时把自己本地 driver 的清单一并上报，引擎逐实例落存（<code>supported_versions</code> 列）并聚合成 category 的 <code>supportedVersions</code>。内置栈申报了两个 MySQL 实例 <code>mysql-8</code> 和 <code>mysql-9</code>，所以 spec 里写 <code>version: "8.4"</code> 只会路由到 <code>mysql-8</code>，<code>version: "9.1"</code> 只会路由到 <code>mysql-9</code>；不写 <code>version</code> 则由放置在该 category 全部健康实例里挑。不在申报清单里的版本串在 acquire 时直接拒掉：<code>400 SLOT-1025</code>。</p>
 <h2 id="_4">接下来<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
 <p>左右放置的 spec 字段（<code>requestedCredentials</code>、<code>version</code>、<code>precreateResource</code>）详见 <a href="../specs-credentials/">spec 与凭证</a>；放置之后 slot 的经历见 <a href="../slots-lifecycle/">slot 与生命周期</a>。</p>
 

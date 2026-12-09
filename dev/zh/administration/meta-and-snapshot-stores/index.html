@@ -1945,6 +1945,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../instances-and-enablement/" class="md-nav__link">
         
   
@@ -2583,14 +2611,15 @@
 validate 模式）。</p>
 <ul>
 <li><strong><code>sqlite</code>（默认）</strong>——容器内单个嵌入式文件 <code>/data/kailash.db</code>
-  （<code>KAILASH_META_DB_PATH</code> 可覆盖路径）。参考栈把 <code>./data</code> bind mount 到
-  <code>/data</code>，文件随数据树其余部分一起落在宿主机。零配置——开箱即用的选择。</li>
-<li><strong><code>mysql</code></strong>——编辑 compose 服务 environment 把 kailash 指向外部 MySQL 服务器：
-  <code>KAILASH_META_STORE: mysql</code> 加 <code>SPRING_DATASOURCE_URL</code> /
-  <code>SPRING_DATASOURCE_USERNAME</code> / <code>SPRING_DATASOURCE_PASSWORD</code> 三键（参考 compose 里以
-  注释行随附）。kailash 的状态库要跑在它自己的实例上——meta 流量永远不会和 slot
-  负载互相抢资源。多台机器并发 acquire 时就该切这个：
-  SQLite 的单写者调优只为一次一个写者设计。</li>
+  （<code>KAILASH_META_DB_PATH</code> 可覆盖路径）。embedded 演示栈（<code>deploy/embedded/</code>）把
+  <code>./data/kailash</code> bind mount 到 <code>/data</code>，文件落在宿主机 <code>./data/kailash/kailash.db</code>，
+  容器重建不丢。零配置——开箱即用的选择。</li>
+<li><strong><code>mysql</code></strong>——在 compose 服务 environment 设 <code>KAILASH_META_STORE: mysql</code> 加
+  <code>SPRING_DATASOURCE_URL</code> / <code>SPRING_DATASOURCE_USERNAME</code> /
+  <code>SPRING_DATASOURCE_PASSWORD</code> 三键，把 kailash 指向专用 MySQL 实例。full 与 standard
+  已经这样配好：它们的 <code>mysql-meta</code> 服务是 kailash 元数据库，不是 slot 资源。
+  kailash 的状态库要跑在它自己的实例上——meta 流量永远不会和 slot 负载互相抢资源。
+  多台机器并发 acquire 时就该切这个：SQLite 的单写者调优只为一次一个写者设计。</li>
 </ul>
 <h2 id="snapshot-payloads-the-file-store">快照 payload：文件存储<a class="headerlink" href="#snapshot-payloads-the-file-store" title="Permanent link">&para;</a></h2>
 <p>快照 payload <strong>不在</strong> meta 数据库里，也不再落控制面。它们是文件——每个快照一个
@@ -2598,37 +2627,63 @@ validate 模式）。</p>
 控制面只留元数据行，并按 ref 清单对账各 agent 的 payload 目录），单文件上限
 <code>agent.snapshot.max-bytes</code>（缺省 <strong>512 MB</strong>，在写文件的一侧——agent——强制）。数据面 category 的
 payload 都按此存，所以只要 agent 的目录持久，快照就活过重启——需要活过容器重建的部署就
-给它 bind mount（参考 compose 栈已经这么做了：<code>./data/agent-snapshots</code> 就是 <code>kailash-agent</code>
-服务对 agent 容器内 <code>/data/agent-snapshots</code> 的 bind mount）；两个例外：<code>demo</code> 的快照在
-driver 内存里、活不过重启，<code>chrome</code> 根本没有
-快照语义。</p>
-<p>快照是用户拥有的长期对象：无 TTL，超时回收永不触碰——唯一回收路径是显式
-<code>DELETE /api/snapshots/{id}</code>。生命周期、配额和 seed→快照工作流见
-<a href="../../guides/seeds-and-snapshots/">Seed 与快照</a>。</p>
+给它 bind mount。三套部署栈都把 <code>./data/agent-snapshots</code> 挂到容器内 <code>/data/agent-snapshots</code>：
+full/standard 挂在 <code>kailash-agent</code> 服务，embedded 挂在内嵌 agent 宿主（也就是 app 容器）；
+两个例外：<code>demo</code> 的快照在 driver 内存里、活不过重启，<code>chrome</code> 根本没有快照语义。</p>
+<p>模板快照（<code>autoDeleteOnRelease: false</code>）是没有 TTL 的长期对象，超时回收永不触碰，只能由属主（或 ROOT）显式 <code>DELETE /api/snapshots/{id}</code> 回收。默认基线快照（<code>autoDeleteOnRelease: true</code>）则随源 slot 释放级联删除——显式 release 与 TTL sweeper 回收都一样。生命周期、模板配额和 seed→快照工作流见<a href="../../guides/seeds-and-snapshots/">Seed 与快照</a>。</p>
 <h2 id="backup-and-restore-full-stop">备份与恢复：全停式<a class="headerlink" href="#backup-and-restore-full-stop" title="Permanent link">&para;</a></h2>
 <p>kailash 自身的状态与受管资源的数据落在栈的 <code>./data</code> 目录下（meta 数据库文件、每个
-infra 服务的数据树），快照 payload 则在 agent 的快照目录（你挂载在哪就在哪——参考
-compose 栈里就是 <code>./data/agent-snapshots</code>，本来就在 <code>./data</code> 里面，拷一份全带上）。所以
-完整备份就是：停栈、把 <code>./data</code>（快照目录若挂在别处则连同它）拷到安全处、起回。
-恢复是反过程——停栈、用备份替换、起栈。要为此计划停机；没有在线备份这条路。</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>down
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>cp<span class="w"> </span>-a<span class="w"> </span>data<span class="w"> </span>/path/to/backup-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d-%H%M%S<span class="k">)</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>up<span class="w"> </span>-d
+infra 服务的数据树），快照 payload 则在 agent 的快照目录（你挂载在哪就在哪）。三套栈都把
+快照放在 <code>./data/agent-snapshots</code>，本来就在 <code>./data</code> 里面，拷一份全带上。embedded 的 SQLite
+在 <code>./data/kailash</code>；full/standard 的元数据在 <code>./data/mysql-meta</code>。栈自带的全停式备份/恢复
+命令按各自 <code>stack.json</code> 的目录清单读取（不靠目录名猜栈型）：</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python3<span class="w"> </span>backup.py<span class="w"> </span>state<span class="w">    </span><span class="c1"># 配置、用户与 kailash 状态文件</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>python3<span class="w"> </span>backup.py<span class="w"> </span>infra<span class="w">    </span><span class="c1"># 资源数据、元数据库与 agent 快照</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>python3<span class="w"> </span>restore.py<span class="w"> </span>state<span class="w"> </span>backups/state/...tar.gz
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>python3<span class="w"> </span>restore.py<span class="w"> </span>infra<span class="w"> </span>backups/infra/...tar.gz
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>python3<span class="w"> </span>check.py<span class="w"> </span>--smoke-slot
 </code></pre></div>
-<p>恢复后验证：<code>curl -fsS http://&lt;your-host&gt;:18080/actuator/health</code>，然后真走一遍 slot 的
+<p>手工等价流程仍是：停栈、把数据拷到安全处、起回——但光拷 <code>./data</code> <strong>不是</strong>完整状态。一份
+完整的手工备份需要三样：</p>
+<ol>
+<li><code>./data</code>——meta 存储、各资源数据树与 <code>./data/agent-snapshots</code>；</li>
+<li><code>.env.local</code>——部署凭证，<strong>内含 <code>KAILASH_META_ENCRYPTION_KEY</code></strong>：meta 行用它加密，
+   换了 key 恢复出来的 meta 库解不开；</li>
+<li><code>configs/</code> 下 init 渲染出的隧道用户文件——首次部署时由 <code>init.py</code> 从 <code>.example</code> 模板
+   播种（栈自带 <code>backup.py</code> 的 state 归档也含它）。</li>
+</ol>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>down
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>cp<span class="w"> </span>-a<span class="w"> </span>data<span class="w"> </span>/path/to/backup-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d-%H%M%S<span class="k">)</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>cp<span class="w"> </span>-a<span class="w"> </span>.env.local<span class="w"> </span>/path/to/backup-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d-%H%M%S<span class="k">)</span>/
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>cp<span class="w"> </span>-a<span class="w"> </span>configs<span class="w"> </span>/path/to/backup-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d-%H%M%S<span class="k">)</span>/configs
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>up<span class="w"> </span>-d
+</code></pre></div>
+<p><code>backup.py state</code> 与 <code>backup.py infra</code> 产出两个独立归档。每条命令各自停栈拷贝，但两个归档
+取自不同时刻——它们<strong>不是</strong>彼此一致的同时点快照。要拿到一致的成对备份，在同一停机窗口里
+连着跑两条（或在停栈时按上面三样自己做单份拷贝）。要为此计划停机；没有在线备份这条路。</p>
+<p>恢复后验证：<code>curl -fsS http://&lt;your-host&gt;:48080/actuator/health</code>，然后真走一遍 slot 的
 acquire、使用、release。</p>
 <h2 id="upgrade-caution-never-hand-edit-the-meta-schema">升级注意：永远不要手改 meta schema<a class="headerlink" href="#upgrade-caution-never-hand-edit-the-meta-schema" title="Permanent link">&para;</a></h2>
-<p>Flyway 每次启动都校验 schema。如果你曾为熬过事故手 <code>ALTER</code> 过 meta 表（比如情急下放宽
-某列），<code>flyway_schema_history</code> 里记录的 checksum 就和下一个镜像的迁移对不上——kailash 会
-以 checksum mismatch <strong>拒绝启动</strong>。meta 数据可丢弃时（通常都可丢——slot 本就短命）干净的
-恢复路径：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>down
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>rm<span class="w"> </span>-f<span class="w"> </span>data/kailash.db<span class="w">          </span><span class="c1"># meta store；agent 的快照 payload 不受影响</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>up<span class="w"> </span>-d
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># Flyway 重建 schema；agent 重连后重新注册实例</span>
+<p>Flyway 守的是<strong>迁移历史</strong>：启动时按镜像内的迁移脚本重算 checksum，与
+<code>flyway_schema_history</code> 里记录的比对——不一致即拒启动。这个检查看不到的是表上的带外 DDL：
+手工 <code>ALTER</code>（比如情急下放宽某列）在迁移历史里不留痕，kailash 大概率照样启动——漂移会在
+之后才暴露：某个正式迁移假设了你改过的列的原始形态、或 schema 与实体校验的期望不再一致
+时炸给你看。手改 meta schema 是今天跛行、明天卡死。meta 数据可丢弃时（通常都可丢——slot
+本就短命）干净的恢复路径是把 meta 存储整个重建，按栈：</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>down
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="c1"># embedded（SQLite）：删 meta 文件</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>rm<span class="w"> </span>-f<span class="w"> </span>data/kailash/kailash.db
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="c1"># full / standard（MySQL）：删专用 meta 实例的数据目录</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>rm<span class="w"> </span>-rf<span class="w"> </span>data/mysql-meta
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>up<span class="w"> </span>-d
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="c1"># Flyway 从零重建 schema；agent 重连后重新注册实例</span>
 </code></pre></div>
-<p>引擎内部数据库不受影响——hatchet 的 meta PostgreSQL 有自己的数据目录和自己的生命周期。
-经验法则：meta schema 只能随版本向前修，绝不动手改；已经卡住了，就重建。</p>
+<p>两种重建都不影响 agent 的快照 payload。引擎内部数据库不受影响——hatchet 的 meta
+PostgreSQL 有自己的数据目录和自己的生命周期。经验法则：meta schema 只能随版本向前修，
+绝不动手改；已经卡住了，就重建。</p>
 <h2 id="whats-next">接下来<a class="headerlink" href="#whats-next" title="Permanent link">&para;</a></h2>
 <p>切换「谁能登录」本身——内建账号体系 vs 外部 IAM：<a href="../external-auth/">外部认证（IAM）</a>。</p>
 

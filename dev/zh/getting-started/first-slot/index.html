@@ -2080,6 +2080,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2605,9 +2633,9 @@
 
 
 <h1 id="slot">第一个 slot<a class="headerlink" href="#slot" title="Permanent link">&para;</a></h1>
-<p>本页以 PostgreSQL——能走全每个阶段的 category——为例，走完 slot 的完整生命周期：acquire、seed、使用、快照、带快照重新 acquire、release。适合想弄明白<a href="../quickstart/">快速开始</a>里那些调用背后到底发生了什么的读者。示例都假设你已按<a href="../deploy-your-own/">部署自己的实例</a>起好栈（<code>http://&lt;your-host&gt;:18080</code>），并用 HTTP Basic 认证（<code>-u &lt;user&gt;:&lt;password&gt;</code>）。</p>
+<p>本页以 PostgreSQL——能走全每个阶段的 category——为例，走完 slot 的完整生命周期：acquire、seed、使用、快照、带快照重新 acquire、release。适合想弄明白<a href="../quickstart/">快速开始</a>里那些调用背后到底发生了什么的读者。示例都假设你已按<a href="../deploy-your-own/">部署自己的实例</a>起好 full 栈（<code>http://&lt;your-host&gt;:48080</code>），并用 HTTP Basic 认证（<code>-u &lt;user&gt;:&lt;password&gt;</code>）。standard 与 embedded 的同一 API 分别在 <code>12080</code> 与 <code>14080</code>。</p>
 <h2 id="1-acquire">1. Acquire<a class="headerlink" href="#1-acquire" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"spec":{"category":"postgresql","schemaSuffix":"demo","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}'</span>
 </code></pre></div>
@@ -2653,12 +2681,12 @@
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">"resourceName"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kg_a1b2c3d4_demo"</span><span class="p">,</span>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="nt">"connection"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="nt">"category"</span><span class="p">:</span><span class="w"> </span><span class="s2">"postgresql"</span><span class="p">,</span><span class="w"> </span><span class="nt">"scheme"</span><span class="p">:</span><span class="w"> </span><span class="s2">"postgresql"</span><span class="p">,</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">"host"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;your-host&gt;"</span><span class="p">,</span><span class="w"> </span><span class="nt">"port"</span><span class="p">:</span><span class="w"> </span><span class="mi">15432</span><span class="p">,</span><span class="w"> </span><span class="nt">"database"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kailash"</span><span class="p">,</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">"searchPath"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kg_a1b2c3d4_demo,public"</span><span class="p">,</span><span class="w"> </span><span class="nt">"parameters"</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">"host"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;your-host&gt;"</span><span class="p">,</span><span class="w"> </span><span class="nt">"port"</span><span class="p">:</span><span class="w"> </span><span class="mi">45432</span><span class="p">,</span><span class="w"> </span><span class="nt">"database"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kailash"</span><span class="p">,</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">"searchPath"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kg_a1b2c3d4_demo,public"</span><span class="p">,</span><span class="w"> </span><span class="nt">"parameters"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
 <a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">  </span><span class="p">},</span>
 <a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">  </span><span class="nt">"urls"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="nt">"jdbc"</span><span class="p">:</span><span class="w"> </span><span class="s2">"jdbc:postgresql://&lt;your-host&gt;:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="p">,</span>
-<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="nt">"libpqAuth"</span><span class="p">:</span><span class="w"> </span><span class="s2">"postgresql://ku_a1b2c3d4:&lt;password&gt;@&lt;your-host&gt;:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="nt">"jdbc"</span><span class="p">:</span><span class="w"> </span><span class="s2">"jdbc:postgresql://&lt;your-host&gt;:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="p">,</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="nt">"libpqAuth"</span><span class="p">:</span><span class="w"> </span><span class="s2">"postgresql://ku_a1b2c3d4:&lt;password&gt;@&lt;your-host&gt;:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span>
 <a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">  </span><span class="p">},</span>
 <a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">  </span><span class="nt">"credentials"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"username"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ku_a1b2c3d4"</span><span class="p">,</span><span class="w"> </span><span class="nt">"password"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="w"> </span><span class="p">},</span>
 <a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ALLOCATED"</span><span class="p">,</span>
@@ -2674,7 +2702,7 @@
 <li><code>expiresAt</code>——死期（acquire 受理时刻 + <code>timeoutSeconds</code>）。</li>
 </ul>
 <h2 id="2-provision">2. 灌数（provision）<a class="headerlink" href="#2-provision" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/provision<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/provision<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="s">{"spec":{"category":"postgresql","seedSql":[</span>
@@ -2687,7 +2715,7 @@
 <p>捷径：acquire 时在 <code>spec</code> 里内联同一个 <code>seed</code> 对象，一步直达 <code>PROVISIONED</code>。两条路径，同一个终点。</p>
 <h2 id="3">3. 用一下<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
 <p><code>urls.libpqAuth</code> 就是下面这条 <code>psql</code> 命令——URL 已把 <code>search_path</code> 钉在你的 schema，裸 SQL 默认直接落进去；下面的例子还是把表名带上 schema（<code>resourceName</code>）限定，两种写法等效：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>psql<span class="w"> </span><span class="s2">"postgresql://ku_a1b2c3d4:&lt;password&gt;@&lt;your-host&gt;:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>psql<span class="w"> </span><span class="s2">"postgresql://ku_a1b2c3d4:&lt;password&gt;@&lt;your-host&gt;:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span>-c<span class="w"> </span><span class="s1">'SELECT * FROM kg_a1b2c3d4_demo.t;'</span>
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a> id | name
@@ -2698,7 +2726,7 @@
 </code></pre></div>
 <h2 id="4">4. 打快照<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"autoDeleteOnRelease": false}'</span>
 </code></pre></div>
@@ -2708,12 +2736,12 @@
 <p>PostgreSQL 快照把 schema 里的建表定义和行数据抓到服务端存储。<code>autoDeleteOnRelease: false</code> 让它成为独立的长期模板——源 slot 释放后它依然存在（本教程第 6 步就靠这一点）。（缺省是 <code>true</code>：不传旗标打的快照是随 release 消亡的基线，slot 释放时自动删除——适合做逐测重置基线，做不了模板。模板要显式 opt-in。）快照也严格私有——只有 owner（或 ROOT）能看到、能使用。</p>
 <h2 id="5-slot">5. 释放源 slot<a class="headerlink" href="#5-slot" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
 </code></pre></div>
 <p>schema <code>kg_a1b2c3d4_demo</code> 随 slot 一起被删掉；快照不受影响——因为它建的时候就带了 <code>autoDeleteOnRelease: false</code>。</p>
 <h2 id="6-acquire">6. 带快照重新 acquire<a class="headerlink" href="#6-acquire" title="Permanent link">&para;</a></h2>
 <p>在普通 acquire 上加一个顶层 <code>snapshotId</code>：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
 <a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="s">{"spec":{"category":"postgresql","schemaSuffix":"replay","callerApp":"my-suite","callerRun":"run-002","timeoutSeconds":900},</span>
@@ -2721,19 +2749,19 @@
 <a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="s">JSON</span>
 </code></pre></div>
 <p>响应是一个<strong>新</strong> slot——新 <code>slotId</code>、新 schema <code>kg_&lt;8hex&gt;_replay</code>——状态直接就是 <code>PROVISIONED</code>，快照里的表和数据已经在里面：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>psql<span class="w"> </span><span class="s2">"postgresql://ku_e5f6a7b8:&lt;password&gt;@&lt;your-host&gt;:15432/kailash?options=-c%20search_path%3Dkg_e5f6a7b8_replay%2Cpublic"</span><span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>psql<span class="w"> </span><span class="s2">"postgresql://ku_e5f6a7b8:&lt;password&gt;@&lt;your-host&gt;:45432/kailash?options=-c%20search_path%3Dkg_e5f6a7b8_replay%2Cpublic"</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span>-c<span class="w"> </span><span class="s1">'SELECT * FROM kg_e5f6a7b8_replay.t;'</span>
 </code></pre></div>
 <p>查出来的还是第 3 步那两行。这就是让每个测试 run 一次调用拿到同一份预灌数据库的标准做法。（也可以把快照原地滚回它自己的 slot：<code>POST /api/snapshots/{snapshotId}/restore</code>。）</p>
 <h2 id="7">7. 清理<a class="headerlink" href="#7" title="Permanent link">&para;</a></h2>
-<p>释放第二个 slot，然后删快照——显式删除是回收快照的唯一途径：</p>
+<p>释放第二个 slot——它上面若有默认基线快照，也会一起删除——然后删掉第 4 步建的模板快照。模板不会随源 slot 级联删除，必须显式清理：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:18080/api/slots/&lt;secondSlotId&gt;'</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:48080/api/slots/&lt;secondSlotId&gt;'</span>
 <a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB'</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:48080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB'</span>
 </code></pre></div>
 <h2 id="_1">接下来<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
-<p>各阶段背后的机制：<a href="../../concepts/slots-lifecycle/">slot 与生命周期</a>（slot 八个状态与 sweeper）、<a href="../../concepts/specs-credentials/">spec 与凭证</a>（凭证组）、<a href="../../concepts/snapshots/">快照</a>（配额与可见性）。PostgreSQL 的完整 spec 字段表在它的<a href="../../categories/postgresql/">资源页</a>上，其余八个 category 各有一页。</p>
+<p>各阶段背后的机制：<a href="../../concepts/slots-lifecycle/">slot 与生命周期</a>（slot 八个状态与 sweeper）、<a href="../../concepts/specs-credentials/">spec 与凭证</a>（凭证组）、<a href="../../concepts/snapshots/">快照</a>（配额与可见性）。PostgreSQL 的完整 spec 字段表在它的<a href="../../categories/postgresql/">资源页</a>上，其余每个 category 也各有一页。</p>
 
 
 

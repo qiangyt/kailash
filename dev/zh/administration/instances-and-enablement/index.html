@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://qiangyt.github.io/kailash/dev/zh/administration/instances-and-enablement/">
       
       
-        <link rel="prev" href="../compose-stack/">
+        <link rel="prev" href="../e2e-stack/">
       
       
         <link rel="next" href="../meta-and-snapshot-stores/">
@@ -1942,6 +1942,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -2009,6 +2037,17 @@
     <span class="md-ellipsis">
       
         栈启动申报：agent.yml + init 容器
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#embedded-stack-in-process-registration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        embedded 栈：进程内注册
       
     </span>
   </a>
@@ -2475,6 +2514,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#embedded-stack-in-process-registration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        embedded 栈：进程内注册
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#external-instances-resources-outside-the-stack" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2553,7 +2603,8 @@
 <p>本页是实例池的运维侧：栈启动时内置实例怎么申报进来，栈外的资源怎么加进池子，以及按
 category 的热开关行为。池子的概念——健康上报、放置、多版本路由——在<a href="../../concepts/instances-placement/">实例池与放置</a>。</p>
 <h2 id="stack-startup-registration-the-init-container">栈启动申报：agent.yml + init 容器<a class="headerlink" href="#stack-startup-registration-the-init-container" title="Permanent link">&para;</a></h2>
-<p>三个组件分摊这件事，缺一不可：</p>
+<p>本节描述<strong>分离式形态</strong>——<code>full</code>、<code>standard</code> 两套参考栈与（内部的）e2e 测试栈，数据面
+是独立的 <code>kailash-agent</code> 容器。这个形态下三个组件分摊这件事，缺一不可：</p>
 <ul>
 <li><strong><code>kailash-agent</code></strong>（数据面）读自己的 <code>agent.yml</code>——agent 名下实例的声明式完整清单
   （name、category、endpoint、capacity、site、admin 凭证）——用它的 AGENT 账号连控制面，
@@ -2589,13 +2640,29 @@ category 的热开关行为。池子的概念——健康上报、放置、多�
 <li>建号/就绪逻辑装在 init 镜像里——要和 app、agent 镜像一起升（见
   <a href="../compose-stack/">Compose 栈参考</a>）。</li>
 </ul>
+<h2 id="embedded-stack-in-process-registration">embedded 栈：进程内注册<a class="headerlink" href="#embedded-stack-in-process-registration" title="Permanent link">&para;</a></h2>
+<p><code>deploy/embedded/</code> 不跑独立数据面容器。agent 内核直接装配进引擎所在 JVM
+（<code>KAILASH_AGENT_EMBEDDED=true</code> + <code>KAILASH_AGENT_EMBEDDED_CONFIG=/agent/agent.yml</code>），
+应用启动完成后在进程内注册自己的实例——<code>agent.yml</code> 的声明式 schema 与全量替换 upsert
+语义不变，但没有独立 agent 进程、没有独立 CDP relay、没有反向隧道、也没有公共 agent
+账号。因此：</p>
+<ul>
+<li>两个 init 容器都带 <code>--no-relay</code>（<code>kailash-init-accounts</code> 另带 <code>--accounts-only</code>）：
+  不建 relay 的 AGENT 账号，就绪门只轮询各 category 实例计数
+  （<code>KAILASH_EXPECTED_INSTANCES: "postgresql=1"</code>）——没有 relay 健康检查；</li>
+<li>内嵌 agent 归系统 PROVIDER 池、固定身份 <code>agent-embedded</code>；它的 <code>configs/agent.yml</code>
+  不申报 <code>site</code>，租户经 PROVIDER 兜底使用它的实例；</li>
+<li>本栈没有 ops 建号段（没有任何实例声明 ops 凭证）。</li>
+</ul>
+<p>本页其余内容——改清单、enable/disable 热开关、摘除语义——行为完全一致，差别只在
+agent 内核的宿主是谁。</p>
 <h2 id="external-instances-resources-outside-the-stack">外部实例：栈外的资源<a class="headerlink" href="#external-instances-resources-outside-the-stack" title="Permanent link">&para;</a></h2>
 <p>凡是不是 compose 服务的资源——另一台机器上的数据库、托管的 Elasticsearch——走同一条
 声明式路入池：在资源旁边跑一个 <code>kailash-agent</code>（一个环境一个 agent 是自然单位；agent
 必须能到达实例的 endpoint），在它的 <code>agent.yml</code> 里申报这份清单，指向你的控制面：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># agent.yml（节选）——完整样例见 kailash-agent/src/main/resources/agent-example.yml</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">agent</span><span class="p">:</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">control-plane-url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http://&lt;your-host&gt;:18080</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">control-plane-url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http://&lt;your-host&gt;:48080</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">username</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;agent账号&gt;</span><span class="w">          </span><span class="c1"># role=AGENT；agentId = username</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">password</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;agent账号密码&gt;</span>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="nt">snapshot</span><span class="p">:</span>
@@ -2604,7 +2671,7 @@ category 的热开关行为。池子的概念——健康上报、放置、多�
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pg-remote-1</span>
 <a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">      </span><span class="nt">category</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">postgresql</span>
 <a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">      </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"18"</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">      </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">jdbc:postgresql://&lt;your-host&gt;:15432/kailash</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">      </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">jdbc:postgresql://&lt;your-host&gt;:45432/kailash</span>
 <a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">      </span><span class="nt">capacity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">50</span>
 <a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">site-a</span><span class="w">               </span><span class="c1"># TENANT 池 agent 必须申报 site</span>
 <a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">      </span><span class="nt">admin-username</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kailash</span>
@@ -2649,9 +2716,9 @@ AGENT 账号（平台基础设施）见全量；带租户的 AGENT 账号见本�
 <p>每个 category 有一个 enabled 标志。env 键（<code>KAILASH_PLUGIN_&lt;NAME&gt;_ENABLED</code>）只是<strong>基线</strong>
 ——运行期开关持久化在 meta 数据库里、重启保留；只有没有覆盖行时 env 值才生效：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>root:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/categories/mysql/disable
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/categories/mysql/disable
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>root:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/categories/mysql/enable
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/categories/mysql/enable
 </code></pre></div>
 <p>开关刻意很窄——enabled 只门控 <strong>acquire</strong>：</p>
 <ul>

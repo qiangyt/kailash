@@ -2047,6 +2047,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E Test Stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2552,12 +2580,12 @@
 <h1 id="chrome">Chrome<a class="headerlink" href="#chrome" title="Permanent link">&para;</a></h1>
 <p>A <code>chrome</code> slot is a browser context on a shared headless Chrome instance:
 acquire issues <code>Target.createBrowserContext</code> over CDP (Chrome DevTools
-Protocol — Chrome's remote-control API) and opens an
-<code>about:blank</code> page in it, so the context is ready the moment you connect. You
+Protocol — Chrome's remote-control API). The context starts without any
+pages, so create a page after connecting. You
 never talk to the chrome instance directly — your client connects to a
 kailash <strong>CDP relay</strong>, which authenticates you and rewrites the traffic so only
 your context is reachable. The bundled Compose stack serves that relay from
-the data-plane agent (its embedded relay, host port <code>18082</code>); a standalone
+the data-plane agent (its embedded relay, host port <code>48082</code>); a standalone
 <code>kailash-cdp-relay</code> service is also available for deployments that want
 bridges to survive control-plane restarts. This page is the reference for the
 category.</p>
@@ -2609,7 +2637,10 @@ is a contract violation and fails.)</p>
 <li><code>connection</code> — the structured connection: <code>scheme</code> (<code>http</code>/<code>https</code>),
   <code>host</code>/<code>port</code> (the <strong>CDP relay that serves the slot</strong>, not chrome's own
   port; the base is agent-side configuration — <code>KAILASH_AGENT_PUBLIC_BASE_URL</code>,
-  default <code>http://127.0.0.1:18082</code> in the reference stack — overridable per
+  which the reference stacks set to
+  <code>http://${KAILASH_PUBLIC_HOST}:${KAILASH_AGENT_RELAY_PORT}</code> — the published
+  host port is <code>48082</code> in the full stack, <code>12082</code> in standard, <code>18082</code> in the
+  e2e stack — overridable per
   instance via the chrome instance's <code>public_base_url</code> attribute; set it to the
   host-and-port your consumers actually dial) and <code>path</code>
   (<code>/api/slots/&lt;slotId&gt;/cdp</code>, carried in full by both url keys).</li>
@@ -2618,7 +2649,7 @@ is a contract violation and fails.)</p>
   discovery only — Playwright/Puppeteer/chromedp HTTP auto-discovery does not
   fit the relay path):</li>
 </ul>
-<p><div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>ws://&lt;your-host&gt;:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp
+<p><div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>ws://&lt;your-host&gt;:48082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp
 </code></pre></div>
 - <code>credentials</code> — <code>null</code>. CDP has no credential semantics; authentication
   happens at the relay with your kailash account instead (see below).
@@ -2642,16 +2673,16 @@ Chrome cannot reach external HTTP directly and does not share the control
 plane's service-name network. Use <code>proxyPort</code> and the
 <a href="../../guides/chrome-tunnel/">Chrome Tunnel guide</a> for page navigation in that
 stack; the tunnel client dials from the host's network view, including host
-published ports such as <code>http://127.0.0.1:18080</code>.</p>
+published ports such as <code>http://127.0.0.1:48080</code>.</p>
 <p>Omitting <code>proxyPort</code> or setting it to <code>null</code> means no proxy is configured. It
 is not a promise of direct connectivity: in the isolated stack, direct
 external requests fail. Direct access requires a custom deployment that
 explicitly attaches Chrome to a network with external egress.</p>
 <h2 id="minimal-example">Minimal example<a class="headerlink" href="#minimal-example" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="s">{"spec":{"category":"chrome","proxyPort":11080,"callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="s">{"spec":{"category":"chrome","proxyPort":1080,"callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}</span>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="s">JSON</span>
 </code></pre></div>
 <p>Response <code>200</code> (values abbreviated):</p>
@@ -2661,15 +2692,15 @@ explicitly attaches Chrome to a network with external egress.</p>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">"resourceName"</span><span class="p">:</span><span class="w"> </span><span class="s2">"A1B2C3D4E5F60718293A4B5C6D7E8F90"</span><span class="p">,</span>
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">"connection"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="nt">"category"</span><span class="p">:</span><span class="w"> </span><span class="s2">"chrome"</span><span class="p">,</span><span class="w"> </span><span class="nt">"scheme"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http"</span><span class="p">,</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="nt">"host"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;your-host&gt;"</span><span class="p">,</span><span class="w"> </span><span class="nt">"port"</span><span class="p">:</span><span class="w"> </span><span class="mi">18082</span><span class="p">,</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="nt">"host"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;your-host&gt;"</span><span class="p">,</span><span class="w"> </span><span class="nt">"port"</span><span class="p">:</span><span class="w"> </span><span class="mi">48082</span><span class="p">,</span>
 <a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="nt">"path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"</span>
 <a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="p">},</span>
 <a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">  </span><span class="nt">"urls"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="nt">"http"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://&lt;your-host&gt;:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"</span><span class="p">,</span>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="nt">"ws"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ws://&lt;your-host&gt;:18082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="nt">"http"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://&lt;your-host&gt;:48082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"</span><span class="p">,</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="nt">"ws"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ws://&lt;your-host&gt;:48082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp"</span>
 <a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">  </span><span class="p">},</span>
 <a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">  </span><span class="nt">"credentials"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
-<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"PROVISIONED"</span><span class="p">,</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ALLOCATED"</span><span class="p">,</span>
 <a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">  </span><span class="nt">"expiresAt"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2027-01-01T12:15:00Z"</span>
 <a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="p">}</span>
 </code></pre></div>
@@ -2685,13 +2716,13 @@ explicitly attaches Chrome to a network with external egress.</p>
 <a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>        <span class="n">ws_url</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"Authorization"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Basic </span><span class="si">{</span><span class="n">auth</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
 <a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="p">)</span>
 <a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>    <span class="n">context</span> <span class="o">=</span> <span class="n">browser</span><span class="o">.</span><span class="n">contexts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>  <span class="c1"># your slot's browser context</span>
-<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="n">page</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">pages</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>        <span class="c1"># its about:blank shell page</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="n">page</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">new_page</span><span class="p">()</span>      <span class="c1"># acquire created the context, not a page</span>
 <a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="n">page</span><span class="o">.</span><span class="n">goto</span><span class="p">(</span><span class="s2">"http://127.0.0.1:&lt;your-app-port&gt;"</span><span class="p">)</span>  <span class="c1"># dialed by the tunnel client</span>
 <a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">page</span><span class="o">.</span><span class="n">title</span><span class="p">())</span>
 </code></pre></div>
 <p>Release when done — the browser context and every page in it are disposed:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
 </code></pre></div>
 <h2 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2747,8 +2778,9 @@ explicitly attaches Chrome to a network with external egress.</p>
   <a href="../../concepts/auth-ownership/">Auth &amp; Ownership</a>); acquiring while
   disabled fails with <code>400 SLOT-1008</code> (<code>CATEGORY_DISABLED</code>).</li>
 <li><strong>Capacity</strong>: the per-instance concurrent-context ceiling defaults to 50
-  (driver guardrail <code>kailash.plugin.chrome.max-capacity</code>); the bundled stack
-  declares <code>chrome-1</code> with capacity 20. Chrome instances are declared
+  (driver guardrail <code>kailash.plugin.chrome.max-capacity</code>); the reference
+  stacks declare <code>chrome-1</code> with capacity <strong>40</strong> (full and standard) and the
+  e2e test stack with <strong>20</strong>. Chrome instances are declared
   without admin credentials — the CDP discovery endpoint is anonymous.</li>
 <li><strong>Per-slot relay connection limit</strong>: <code>kailash.cdp-relay.max-connections-per-slot</code>
   defaults to <strong>4</strong> and must be at least 1. It counts established bridges and

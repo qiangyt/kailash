@@ -2141,6 +2141,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E Test Stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2808,7 +2836,7 @@ expires":</p>
 <li>Omit it → <code>400 wxcount.validation.failed</code> (bean validation rejects the
   request before it reaches the engine).</li>
 <li>Pass 0, a negative number, or a value over the cap →
-  <code>400 kailash.invalid_argument</code>. The cap is the server-side
+  <code>400 SLOT-1025 kailash.slot.spec_field_invalid</code>. The cap is the server-side
   <code>kailash.slot.max-timeout</code> (default <strong>1h</strong>).</li>
 </ul>
 <p>The engine computes <code>expiresAt</code> (visible in every slot response) as

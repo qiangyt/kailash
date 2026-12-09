@@ -2047,6 +2047,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E Test Stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2576,7 +2604,7 @@ tag — and match the checkout to your kailash server version.</p>
 <a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>
 <a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="kd">func</span><span class="w"> </span><span class="nx">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="nx">ctx</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">context</span><span class="p">.</span><span class="nx">Background</span><span class="p">()</span>
-<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="nx">client</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">kailashclient</span><span class="p">.</span><span class="nx">NewKailashClient</span><span class="p">(</span><span class="s">"http://&lt;your-host&gt;:18080"</span><span class="p">,</span><span class="w"> </span><span class="s">"&lt;user&gt;"</span><span class="p">,</span><span class="w"> </span><span class="s">"&lt;password&gt;"</span><span class="p">)</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="nx">client</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">kailashclient</span><span class="p">.</span><span class="nx">NewKailashClient</span><span class="p">(</span><span class="s">"http://&lt;your-host&gt;:48080"</span><span class="p">,</span><span class="w"> </span><span class="s">"&lt;user&gt;"</span><span class="p">,</span><span class="w"> </span><span class="s">"&lt;password&gt;"</span><span class="p">)</span>
 <a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>
 <a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">    </span><span class="nx">request</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">kailashclient</span><span class="p">.</span><span class="nx">AcquireRequest</span><span class="p">{</span>
 <a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">        </span><span class="nx">Spec</span><span class="p">:</span><span class="w"> </span><span class="nx">kailashclient</span><span class="p">.</span><span class="nx">RedisSlotSpecAsSlotSpec</span><span class="p">(</span>
@@ -2594,7 +2622,7 @@ tag — and match the checkout to your kailash server version.</p>
 <a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="w">            </span><span class="nx">log</span><span class="p">.</span><span class="nx">Print</span><span class="p">(</span><span class="nx">err</span><span class="p">)</span>
 <a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a><span class="w">        </span><span class="p">}</span>
 <a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a><span class="w">    </span><span class="p">}()</span>
-<a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a><span class="w">    </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">(</span><span class="nx">slot</span><span class="p">.</span><span class="nx">GetSlotId</span><span class="p">(),</span><span class="w"> </span><span class="nx">slot</span><span class="p">.</span><span class="nx">GetEndpoint</span><span class="p">())</span>
+<a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a><span class="w">    </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">(</span><span class="nx">slot</span><span class="p">.</span><span class="nx">GetSlotId</span><span class="p">(),</span><span class="w"> </span><span class="nx">slot</span><span class="p">.</span><span class="nx">GetUrls</span><span class="p">()[</span><span class="s">"redis"</span><span class="p">])</span>
 <a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a><span class="p">}</span>
 </code></pre></div>
 <p><code>SlotSpec</code> is a oneOf wrapper — wrap a concrete spec with the <code>...AsSlotSpec</code>

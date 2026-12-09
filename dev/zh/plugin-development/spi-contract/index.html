@@ -1940,6 +1940,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2872,21 +2900,26 @@ SpecModule 等于不存在。</p>
 <a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="c1">//（拼装/编码走 sdk 共享的 ConnectionUrls 工具——不自写编码器）</span>
 <a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">  </span><span class="p">}</span>
 <a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>
-<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">Class</span><span class="o">&lt;?</span><span class="w"> </span><span class="kd">extends</span><span class="w"> </span><span class="n">SeedSpec</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">seedSpecType</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">YourSeedSpec</span><span class="p">.</span><span class="na">class</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>
-<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">ShellSpec</span><span class="w"> </span><span class="nf">toShellSpec</span><span class="p">(</span><span class="n">SlotSpec</span><span class="w"> </span><span class="n">spec</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">    </span><span class="c1">// 消费方 spec → 阶段一壳参数；非法标识符在这里拒绝</span>
-<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">    </span><span class="c1">//（翻译这步 fail-fast——到不了 driver）</span>
-<a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">YourSpecTranslator</span><span class="p">.</span><span class="na">toShellSpec</span><span class="p">((</span><span class="n">YourSlotSpec</span><span class="p">)</span><span class="w"> </span><span class="n">spec</span><span class="p">);</span>
-<a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a>
-<a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">SeedPayload</span><span class="w"> </span><span class="nf">toSeedPayload</span><span class="p">(</span><span class="n">SlotSpec</span><span class="w"> </span><span class="n">spec</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">YourSpecTranslator</span><span class="p">.</span><span class="na">toSeedPayload</span><span class="p">((</span><span class="n">YourSlotSpec</span><span class="p">)</span><span class="w"> </span><span class="n">spec</span><span class="p">);</span><span class="w">  </span><span class="c1">// null = 无内容</span>
-<a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a>
-<a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="nf">description</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* 一句话：这个资源是什么、什么时候用 */</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="nf">usage</span><span class="p">()</span><span class="w">      </span><span class="p">{</span><span class="w"> </span><span class="cm">/* 可照抄的 acquire JSON + 凭证怎么用 */</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a><span class="p">}</span>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">GaugeFieldDoc</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">gaugeFields</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">    </span><span class="c1">// 缺省为 List.of()；需要文档化 InstanceHealth.gauges 上报的键时覆写</span>
+<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">List</span><span class="p">.</span><span class="na">of</span><span class="p">();</span>
+<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a>
+<a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">Class</span><span class="o">&lt;?</span><span class="w"> </span><span class="kd">extends</span><span class="w"> </span><span class="n">SeedSpec</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">seedSpecType</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">YourSeedSpec</span><span class="p">.</span><span class="na">class</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a>
+<a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">ShellSpec</span><span class="w"> </span><span class="nf">toShellSpec</span><span class="p">(</span><span class="n">SlotSpec</span><span class="w"> </span><span class="n">spec</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">    </span><span class="c1">// 消费方 spec → 阶段一壳参数；非法标识符在这里拒绝</span>
+<a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="w">    </span><span class="c1">//（翻译这步 fail-fast——到不了 driver）</span>
+<a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">YourSpecTranslator</span><span class="p">.</span><span class="na">toShellSpec</span><span class="p">((</span><span class="n">YourSlotSpec</span><span class="p">)</span><span class="w"> </span><span class="n">spec</span><span class="p">);</span>
+<a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a>
+<a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">SeedPayload</span><span class="w"> </span><span class="nf">toSeedPayload</span><span class="p">(</span><span class="n">SlotSpec</span><span class="w"> </span><span class="n">spec</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">YourSpecTranslator</span><span class="p">.</span><span class="na">toSeedPayload</span><span class="p">((</span><span class="n">YourSlotSpec</span><span class="p">)</span><span class="w"> </span><span class="n">spec</span><span class="p">);</span><span class="w">  </span><span class="c1">// null = 无内容</span>
+<a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a>
+<a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="nf">description</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* 一句话：这个资源是什么、什么时候用 */</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a><span class="w">  </span><span class="nd">@Override</span><span class="w"> </span><span class="kd">public</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="nf">usage</span><span class="p">()</span><span class="w">      </span><span class="p">{</span><span class="w"> </span><span class="cm">/* 可照抄的 acquire JSON + 凭证怎么用 */</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-1-34" name="__codelineno-1-34" href="#__codelineno-1-34"></a><span class="p">}</span>
 </code></pre></div>
 <p>注册文件放 <strong>sdk</strong> jar 内——
 <code>src/main/resources/META-INF/services/com.wxcount.kailash.sdk.spi.SpecModule</code>，每行一个实现类全限定名：</p>
@@ -2903,6 +2936,9 @@ SpecModule 等于不存在。</p>
 <li><code>urlsOf(connection, credentials)</code> 在出口（acquire 响应与 slot 列表行）由持久化 connection + 本次凭证现算该
   category 的 <code>urls</code> 键集——永不落库、不自写编码器：拼装/编码/脱敏归 sdk 共享的
   <code>com.wxcount.kailash.sdk.dto.ConnectionUrls</code> 工具。无密键不含凭证；<code>Auth</code> 后缀键带凭证。没有 URL 的 category（demo）返回空 map。</li>
+<li><code>default List&lt;GaugeFieldDoc&gt; gaugeFields()</code> 缺省返回 <code>List.of()</code>。需要文档化 driver 在实例探测时写入
+  <code>InstanceHealth.gauges</code> 的键就覆写它。<code>GET /api/categories/{category}</code> 详情里的
+  <code>gaugeFields</code> 字段就来自这项报到内容。</li>
 <li><code>seedSpecType()</code> 缺省 <code>null</code>——无 seed 的 category（hatchet、chrome）保持缺省。</li>
 <li><code>payloadType()</code> 缺省 <code>null</code>——要在两个 JSON mapper 上注册的二阶段 payload 子类；没有
   payload 载体的 category 保持缺省。</li>
@@ -3159,7 +3195,7 @@ connection：engine 不解析实例地址、不知道任何 category 的连接�
    <code>Slot</code>，要自己解析真实句柄：<code>catalog.require(category, slot.instance().name())</code>。<code>InstanceCatalog</code> bean 由
    agent 提供（它的本地实例目录，数据源是 <code>agent.yml</code>）——在你的 auto-configuration 里注入。<strong>不静默兜底</strong>：实例未申报（申报被删）时 <code>require</code> 抛
    <code>IllegalStateException</code>，调用方把 slot 置 <code>FAILED</code> 供人工重试，不静默跳过。<code>find</code> 是 <code>Optional</code>
-   形态；<code>list(category)</code> 枚举某 category 全部申报（「按唯一实例解析管理面」类场景用，如 hatchet 管理端点）。</li>
+   形态；<code>list(category)</code> 枚举某 category 的全部申报（用于「按唯一实例解析管理面」类场景）。</li>
 <li><strong>凭证组是四维键空间。</strong> <code>CredentialGroupStore</code> 的键是 <code>(category, instanceName, tenantId, username)</code>
    四列——同组名在不同实例上、或不同租户里都是<strong>不同</strong>组。<code>tenantId</code> 是 slot 的租户口径，随每一次 registry
    操作透传（<code>null</code> = 平台/ROOT 口径）：本租户的查询永远看不到他租户的组行，跨租户入组与「密码不符」探测

@@ -2007,6 +2007,34 @@
   
   
     <li class="md-nav__item">
+      <a href="administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2532,12 +2560,14 @@ MySQL 库、RabbitMQ vhost 或无头 Chrome——各自带专属凭证和死期�
 </tr>
 </tbody>
 </table>
-<p>新的资源类型就是插件：一个 category = 一个实现 SDK 小 SPI 的 Maven 模块，核心零改动。</p>
+<p>新的资源类型就是插件：一个 category = 一个 Maven 聚合模块，下面带 sdk + driver 两个子模块，实现 SDK 的小 SPI，核心零改动。</p>
 <h2 id="_2">接下来去哪<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
 <ul>
 <li>刚接触 kailash？<a href="getting-started/quickstart/">快速开始</a>五分钟从零拿到第一个能用的 slot。</li>
 <li>要在代码里用？<a href="clients/">客户端章</a>覆盖六门语言加纯 REST；<a href="api-reference/">API 参考</a>列出全部端点与错误码。</li>
 <li>kailash 没有你要的资源类型？写个插件——<a href="plugin-development/anatomy/">插件开发</a>从头走到尾。</li>
+<li>想自己部署？<a href="getting-started/deploy-your-own/">部署自己的实例</a>覆盖 <code>deploy/</code> 下的
+  full、standard、embedded 三套参考栈。</li>
 </ul>
 
 

@@ -2058,6 +2058,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2642,7 +2670,7 @@
 <p>acquire 响应里有：</p>
 <ul>
 <li><code>resourceName</code>——实际建好的 schema 名，如 <code>kg_a1b2c3d4_demo</code>。</li>
-<li><code>connection</code>——结构化连接字段：<code>scheme</code>/<code>host</code>/<code>port</code>、<code>database</code>（schema 所在的实例库）、<code>searchPath</code>（<code>kg_a1b2c3d4_demo,public</code>）、<code>parameters</code>（实例 URL 自带的 query 参数，如 <code>sslmode</code>）。客户端用不了现成 URL 时从这里取字段，不要去解析 URL 字符串。</li>
+<li><code>connection</code>——结构化连接字段：<code>scheme</code>/<code>host</code>/<code>port</code>、<code>database</code>（schema 所在的实例库）、<code>searchPath</code>（<code>kg_a1b2c3d4_demo,public</code>）、<code>parameters</code>（实例 URL 自带的 query 参数，如 <code>sslmode</code>；没有参数时为 <code>null</code>，该字段声明为 <code>nullable=none</code>）。客户端用不了现成 URL 时从这里取字段，不要去解析 URL 字符串。</li>
 <li><code>urls</code>——拿来即用的连接串，每次响应现算。无密键不含凭证：<code>jdbc</code>、<code>libpq</code>、<code>sqlalchemyPsycopg2</code>、<code>sqlalchemyPsycopg</code>，凭证（<code>credentials.username</code>/<code>password</code>）单独传；带密键（<code>jdbcAuth</code>、<code>libpqAuth</code>）凭证已带上——<code>jdbcAuth</code> 把 <code>user</code>/<code>password</code> 放 query（pgjdbc 会忽略 URL userinfo），<code>libpqAuth</code> 走 userinfo。每条 URL 都把 <code>search_path</code> 钉在你的 schema，不带 schema 前缀的 SQL 默认就落在你的 schema。</li>
 <li><code>credentials</code>——slot 角色的 <code>username</code> + <code>password</code>（独立 slot 是 <code>ku_&lt;8hex&gt;</code>，组内 slot 是你的组 username）。绝不是实例管理员账号。</li>
 <li><code>status</code>、<code>expiresAt</code>——常规的 slot 账目字段。</li>
@@ -2650,7 +2678,7 @@
 <p>两个客户端坑：SQLAlchemy 两个键只适配 psycopg2/psycopg（3）方言——asyncpg 方言不接受 URL 里的 <code>options</code>，请改用 <code>libpqAuth</code>，或连上后用 <code>connection.searchPath</code> 自己设 <code>search_path</code>；node-postgres 在无密 <code>connectionString</code> 旁边传的 <code>user</code>/<code>password</code> 可能被忽略——请用 <code>libpqAuth</code>。</p>
 <h2 id="_2">最小例子<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
 <p>acquire 时内联 seed——一次调用直接到 <code>PROVISIONED</code>：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s">{"spec":{"category":"postgresql","schemaSuffix":"demo","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,</span>
@@ -2666,16 +2694,16 @@
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">"resourceName"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kg_a1b2c3d4_demo"</span><span class="p">,</span>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="nt">"connection"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="nt">"category"</span><span class="p">:</span><span class="w"> </span><span class="s2">"postgresql"</span><span class="p">,</span><span class="w"> </span><span class="nt">"scheme"</span><span class="p">:</span><span class="w"> </span><span class="s2">"postgresql"</span><span class="p">,</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">"host"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;your-host&gt;"</span><span class="p">,</span><span class="w"> </span><span class="nt">"port"</span><span class="p">:</span><span class="w"> </span><span class="mi">15432</span><span class="p">,</span><span class="w"> </span><span class="nt">"database"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kailash"</span><span class="p">,</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">"searchPath"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kg_a1b2c3d4_demo,public"</span><span class="p">,</span><span class="w"> </span><span class="nt">"parameters"</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">"host"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;your-host&gt;"</span><span class="p">,</span><span class="w"> </span><span class="nt">"port"</span><span class="p">:</span><span class="w"> </span><span class="mi">45432</span><span class="p">,</span><span class="w"> </span><span class="nt">"database"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kailash"</span><span class="p">,</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">"searchPath"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kg_a1b2c3d4_demo,public"</span><span class="p">,</span><span class="w"> </span><span class="nt">"parameters"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
 <a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">  </span><span class="p">},</span>
 <a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">  </span><span class="nt">"urls"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="nt">"jdbc"</span><span class="p">:</span><span class="w"> </span><span class="s2">"jdbc:postgresql://&lt;your-host&gt;:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="p">,</span>
-<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="nt">"jdbcAuth"</span><span class="p">:</span><span class="w"> </span><span class="s2">"jdbc:postgresql://&lt;your-host&gt;:15432/kailash?user=ku_a1b2c3d4&amp;password=&lt;password&gt;&amp;options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="p">,</span>
-<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="nt">"libpq"</span><span class="p">:</span><span class="w"> </span><span class="s2">"postgresql://&lt;your-host&gt;:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="p">,</span>
-<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="nt">"libpqAuth"</span><span class="p">:</span><span class="w"> </span><span class="s2">"postgresql://ku_a1b2c3d4:&lt;password&gt;@&lt;your-host&gt;:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="p">,</span>
-<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">    </span><span class="nt">"sqlalchemyPsycopg2"</span><span class="p">:</span><span class="w"> </span><span class="s2">"postgresql+psycopg2://&lt;your-host&gt;:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="p">,</span>
-<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">    </span><span class="nt">"sqlalchemyPsycopg"</span><span class="p">:</span><span class="w"> </span><span class="s2">"postgresql+psycopg://&lt;your-host&gt;:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="nt">"jdbc"</span><span class="p">:</span><span class="w"> </span><span class="s2">"jdbc:postgresql://&lt;your-host&gt;:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="p">,</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="nt">"jdbcAuth"</span><span class="p">:</span><span class="w"> </span><span class="s2">"jdbc:postgresql://&lt;your-host&gt;:45432/kailash?user=ku_a1b2c3d4&amp;password=&lt;password&gt;&amp;options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="p">,</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="nt">"libpq"</span><span class="p">:</span><span class="w"> </span><span class="s2">"postgresql://&lt;your-host&gt;:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="p">,</span>
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="nt">"libpqAuth"</span><span class="p">:</span><span class="w"> </span><span class="s2">"postgresql://ku_a1b2c3d4:&lt;password&gt;@&lt;your-host&gt;:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="p">,</span>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">    </span><span class="nt">"sqlalchemyPsycopg2"</span><span class="p">:</span><span class="w"> </span><span class="s2">"postgresql+psycopg2://&lt;your-host&gt;:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="p">,</span>
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">    </span><span class="nt">"sqlalchemyPsycopg"</span><span class="p">:</span><span class="w"> </span><span class="s2">"postgresql+psycopg://&lt;your-host&gt;:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span>
 <a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">  </span><span class="p">},</span>
 <a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">  </span><span class="nt">"credentials"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"username"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ku_a1b2c3d4"</span><span class="p">,</span><span class="w"> </span><span class="nt">"password"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="w"> </span><span class="p">},</span>
 <a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"PROVISIONED"</span><span class="p">,</span>
@@ -2683,12 +2711,12 @@
 <a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="p">}</span>
 </code></pre></div>
 <p>使用——<code>urls.libpqAuth</code> 就是下面这条 <code>psql</code> 命令（或取无密键、凭证单独传）：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>psql<span class="w"> </span><span class="s2">"postgresql://ku_a1b2c3d4:&lt;password&gt;@&lt;your-host&gt;:15432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>psql<span class="w"> </span><span class="s2">"postgresql://ku_a1b2c3d4:&lt;password&gt;@&lt;your-host&gt;:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic"</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>-c<span class="w"> </span><span class="s1">'SELECT * FROM kg_a1b2c3d4_demo.t;'</span>
 </code></pre></div>
 <p>用完释放：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
 </code></pre></div>
 <h2 id="instance-gauges">实例水位<a class="headerlink" href="#instance-gauges" title="Permanent link">&para;</a></h2>
 <p>agent 的心跳探测（默认每 10s 一拍）会在探测连接上——<code>SELECT 1</code> 通过之后——顺带采集两个水位读数，随健康结果一并上报。它们以只读形态出现在实例列表（<code>GET /api/categories/postgresql/instances</code> 的 <code>gauges</code> 字段），category 详情（<code>GET /api/categories/postgresql</code>）的 <code>gaugeFields</code> 用同一套键自描述：</p>

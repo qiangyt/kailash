@@ -1945,6 +1945,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E Test Stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../instances-and-enablement/" class="md-nav__link">
         
   
@@ -2587,17 +2615,18 @@ expired slots keep being reclaimed on schedule.</p>
 startup either way (JPA runs in validate-only mode).</p>
 <ul>
 <li><strong><code>sqlite</code> (default)</strong> — a single embedded file at <code>/data/kailash.db</code> inside
-  the container (<code>KAILASH_META_DB_PATH</code> overrides the path). The reference
-  stack bind-mounts <code>./data</code> to <code>/data</code>, so the file lands on the host
-  with the rest of the data tree. Zero configuration — the out-of-box choice.</li>
-<li><strong><code>mysql</code></strong> — point kailash at an external MySQL server by editing the
-  compose service environment: <code>KAILASH_META_STORE: mysql</code> plus the three
-  <code>SPRING_DATASOURCE_URL</code> / <code>SPRING_DATASOURCE_USERNAME</code> /
-  <code>SPRING_DATASOURCE_PASSWORD</code> keys (the reference compose ships them as
-  commented lines). Run kailash's state database on its own instance — meta
-  traffic never competes with slot workloads. Choose this
-  once several machines acquire concurrently: SQLite's single-writer tuning is
-  built for one writer at a time.</li>
+  the container (<code>KAILASH_META_DB_PATH</code> overrides the path). The embedded demo
+  stack (<code>deploy/embedded/</code>) bind-mounts <code>./data/kailash</code> to <code>/data</code>, so the file
+  lands at <code>./data/kailash/kailash.db</code> on the host and survives container
+  recreation. Zero configuration — the out-of-box choice.</li>
+<li><strong><code>mysql</code></strong> — point kailash at a dedicated MySQL instance by setting
+  <code>KAILASH_META_STORE: mysql</code> plus the three <code>SPRING_DATASOURCE_URL</code> /
+  <code>SPRING_DATASOURCE_USERNAME</code> / <code>SPRING_DATASOURCE_PASSWORD</code> keys in the compose
+  service environment. The full and standard stacks already do this: their
+  <code>mysql-meta</code> service is kailash's metadata database, not a slot resource.
+  Run kailash's state database on its own instance — meta traffic never competes
+  with slot workloads. Choose this once several machines acquire concurrently:
+  SQLite's single-writer tuning is built for one writer at a time.</li>
 </ul>
 <h2 id="snapshot-payloads-the-agents-file-store">Snapshot payloads: the agent's file store<a class="headerlink" href="#snapshot-payloads-the-agents-file-store" title="Permanent link">&para;</a></h2>
 <p>Snapshot payloads are <strong>not</strong> in the meta database, and no longer on the
@@ -2609,49 +2638,87 @@ each agent's payload directory against its ref list), with a per-file cap of
 written — on the agent). The data-plane
 categories store payloads this way, so snapshots survive restarts wherever
 the agent's directory persists — bind-mount it in your deployment if it must
-survive container recreation (the reference compose stack already does:
-<code>./data/agent-snapshots</code> is the <code>kailash-agent</code> service's bind mount of the
-agent's in-container <code>/data/agent-snapshots</code>); two category exceptions:
+survive container recreation. All three deployment stacks mount
+<code>./data/agent-snapshots</code> at the in-container <code>/data/agent-snapshots</code>:
+<code>kailash-agent</code> in full/standard, and the embedded agent host in embedded. Two
+category exceptions:
 <code>demo</code> snapshots live in driver memory and do not survive, and <code>chrome</code> has
 no snapshot semantics at all.</p>
-<p>Snapshots are long-lived objects owned by users: no TTL, and timeout
-reclamation never
-touches them — the only reclaim path is an explicit
-<code>DELETE /api/snapshots/{id}</code>. Lifecycle, quotas and the seed→snapshot workflow
-are in <a href="../../guides/seeds-and-snapshots/">Seeds &amp; Snapshots</a>.</p>
+<p>Template snapshots (<code>autoDeleteOnRelease: false</code>) are long-lived objects with no
+TTL; timeout reclamation never touches them, and the only reclaim path is an
+explicit <code>DELETE /api/snapshots/{id}</code> by the owner (or ROOT). Default baseline
+snapshots (<code>autoDeleteOnRelease: true</code>) instead cascade-delete when their source
+slot is released, whether release is explicit or performed by the TTL sweeper.
+Lifecycle, template quotas and the seed→snapshot workflow are in
+<a href="../../guides/seeds-and-snapshots/">Seeds &amp; Snapshots</a>.</p>
 <h2 id="backup-and-restore-full-stop">Backup and restore: full-stop<a class="headerlink" href="#backup-and-restore-full-stop" title="Permanent link">&para;</a></h2>
 <p>kailash's own state and the managed resources' data all live under the stack's
 <code>./data</code> directory (the meta database file and every infra service's data
-tree), plus the agent's snapshot directory wherever you mounted it. In the
-reference compose stack the snapshot directory is <code>./data/agent-snapshots</code> —
-inside <code>./data</code>, so one copy covers it. A complete
-backup is therefore: stop the stack, copy <code>./data</code> (and the agent's snapshot
-directory, if you mounted it elsewhere) somewhere safe, start it again.
-Restore is the reverse — stop,
-replace with the copy, start. Plan for the downtime; there is no online
-backup.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>down
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>cp<span class="w"> </span>-a<span class="w"> </span>data<span class="w"> </span>/path/to/backup-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d-%H%M%S<span class="k">)</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>up<span class="w"> </span>-d
+tree), plus the agent's snapshot directory wherever you mounted it. Every
+deployment stack places snapshots at <code>./data/agent-snapshots</code> — inside
+<code>./data</code>, so one copy covers it. The embedded stack's SQLite file is under
+<code>./data/kailash</code>; full/standard keep metadata in <code>./data/mysql-meta</code> instead.
+The stacks also provide full-stop backup/restore commands that read their own
+directory list from <code>stack.json</code> (not from the directory name):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python3<span class="w"> </span>backup.py<span class="w"> </span>state<span class="w">    </span><span class="c1"># configuration, users and kailash state files</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>python3<span class="w"> </span>backup.py<span class="w"> </span>infra<span class="w">    </span><span class="c1"># resource data, metadata database and agent snapshots</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>python3<span class="w"> </span>restore.py<span class="w"> </span>state<span class="w"> </span>backups/state/...tar.gz
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>python3<span class="w"> </span>restore.py<span class="w"> </span>infra<span class="w"> </span>backups/infra/...tar.gz
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>python3<span class="w"> </span>check.py<span class="w"> </span>--smoke-slot
 </code></pre></div>
-<p>Verify after a restore: <code>curl -fsS http://&lt;your-host&gt;:18080/actuator/health</code>,
+<p>The manual equivalent remains: stop the stack, copy the data somewhere safe,
+then start it — but <code>./data</code> alone is <strong>not</strong> the whole state. A complete
+manual backup needs three things:</p>
+<ol>
+<li><code>./data</code> — the meta store, resource data trees and <code>./data/agent-snapshots</code>;</li>
+<li><code>.env.local</code> — the deployment credentials, <strong>including
+   <code>KAILASH_META_ENCRYPTION_KEY</code></strong>: meta rows are encrypted with it, and a
+   restored meta database without the same key does not decrypt;</li>
+<li>the rendered tunnel-user file under <code>configs/</code> — <code>init.py</code> seeds it from
+   the <code>.example</code> template on first deploy (it is part of the <code>state</code> archive
+   the stack's own <code>backup.py</code> produces).</li>
+</ol>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>down
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>cp<span class="w"> </span>-a<span class="w"> </span>data<span class="w"> </span>/path/to/backup-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d-%H%M%S<span class="k">)</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>cp<span class="w"> </span>-a<span class="w"> </span>.env.local<span class="w"> </span>/path/to/backup-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d-%H%M%S<span class="k">)</span>/
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>cp<span class="w"> </span>-a<span class="w"> </span>configs<span class="w"> </span>/path/to/backup-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d-%H%M%S<span class="k">)</span>/configs
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>up<span class="w"> </span>-d
+</code></pre></div>
+<p><code>backup.py state</code> and <code>backup.py infra</code> produce two separate archives. Each
+command stops the stack for its own copy, but the two archives are taken at
+different moments — they are <strong>not</strong> a mutually consistent point-in-time
+snapshot. To get a consistent pair, run them back to back during the same
+stopped window (or make your own single copy of everything per the list above
+while the stack is down). Plan for downtime; there is no online backup.</p>
+<p>Verify after a restore: <code>curl -fsS http://&lt;your-host&gt;:48080/actuator/health</code>,
 then acquire, use and release a real slot end to end.</p>
 <h2 id="upgrade-caution-never-hand-edit-the-meta-schema">Upgrade caution: never hand-edit the meta schema<a class="headerlink" href="#upgrade-caution-never-hand-edit-the-meta-schema" title="Permanent link">&para;</a></h2>
-<p>Flyway validates the schema on every startup. If you ever hand-<code>ALTER</code> a meta
-table to limp through an incident (say, widening a column in a hurry), the
-checksum recorded in <code>flyway_schema_history</code> no longer matches the next
-image's migration — and kailash <strong>refuses to start</strong> with a checksum
-mismatch. The clean recovery when the meta data is disposable — it usually is,
-slots being ephemeral:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>down
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>rm<span class="w"> </span>-f<span class="w"> </span>data/kailash.db<span class="w">          </span><span class="c1"># the meta store; the agent's snapshot payloads survive</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>up<span class="w"> </span>-d
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># Flyway rebuilds the schema; the agent re-registers its instances on reconnect</span>
+<p>Flyway guards the <strong>migration history</strong>: on startup it re-computes each
+applied migration's checksum from the script inside the image and compares it
+with <code>flyway_schema_history</code> — a mismatch refuses the start. What that check
+cannot see is out-of-band DDL on the tables themselves: a hand-<code>ALTER</code> (say,
+widening a column in a hurry) leaves no trace in the migration history, so
+kailash may well still start — the drift surfaces later, when a shipped
+migration assumes the canonical shape of a column you changed, or when the
+schema no longer matches what the entities validate against. Hand-editing the
+meta schema buys a limp today and a wedge tomorrow. The clean recovery when
+the meta data is disposable — it usually is, slots being ephemeral — is to
+rebuild the meta store from scratch, per stack:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>down
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="c1"># embedded (SQLite): delete the meta file</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>rm<span class="w"> </span>-f<span class="w"> </span>data/kailash/kailash.db
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="c1"># full / standard (MySQL): delete the dedicated meta instance's data directory</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>rm<span class="w"> </span>-rf<span class="w"> </span>data/mysql-meta
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>--env-file<span class="w"> </span>.env.local<span class="w"> </span>up<span class="w"> </span>-d
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="c1"># Flyway recreates the schema from zero; the agent re-registers its instances on reconnect</span>
 </code></pre></div>
-<p>Engine-internal databases are untouched by this — hatchet's meta PostgreSQL
-has its own data directory and its own lifecycle. The rule of thumb: fix the
-meta schema forward through releases, never by hand; if it is already wedged,
-rebuild it.</p>
+<p>The agent's snapshot payloads survive both rebuilds. Engine-internal
+databases are untouched by this — hatchet's meta PostgreSQL has its own data
+directory and its own lifecycle. The rule of thumb: fix the meta schema
+forward through releases, never by hand; if it is already wedged, rebuild it.</p>
 <h2 id="whats-next">What's next<a class="headerlink" href="#whats-next" title="Permanent link">&para;</a></h2>
 <p>Switching who can log in at all — the built-in accounts versus an external
 IAM: <a href="../external-auth/">External Auth (IAM)</a>.</p>

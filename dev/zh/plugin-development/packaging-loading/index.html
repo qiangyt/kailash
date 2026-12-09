@@ -1940,6 +1940,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2562,7 +2590,7 @@
 
 
 <h1 id="packaging-loading">打包与挂载<a class="headerlink" href="#packaging-loading" title="Permanent link">&para;</a></h1>
-<p>你的 jar 怎么被治理和加载：sdk 版本 manifest、依赖与 shade 规范、<code>/plugins</code> 挂载、启动三阶段对账、重启才加载。jar
+<p>你的 jar 怎么被治理和加载：sdk 版本 manifest、依赖与 shade 规范、<code>/plugins</code> 挂载、启动对账、重启才加载。jar
 里装什么见 <a href="../anatomy/">插件解剖</a> 与 <a href="../spi-contract/">SPI 契约</a>。</p>
 <h2 id="the-manifest-kailash-sdk-version">manifest：<code>Kailash-Sdk-Version</code><a class="headerlink" href="#the-manifest-kailash-sdk-version" title="Permanent link">&para;</a></h2>
 <p>每个插件 jar 的 <code>META-INF/MANIFEST.MF</code> 必须标注<strong>编译期 kailash-sdk 版本</strong>。engine 启动期读取它，
@@ -2623,7 +2651,7 @@ sdk 版本属性、用属性注入：</p>
 <a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">        </span><span class="nt">&lt;transformers&gt;</span>
 <a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">          </span><span class="nt">&lt;transformer</span><span class="w"> </span><span class="na">implementation=</span><span class="s">"org.apache.maven.plugins.shade.resource.ManifestResourceTransformer"</span><span class="nt">&gt;</span>
 <a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">            </span><span class="nt">&lt;manifestEntries&gt;</span>
-<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">              </span><span class="nt">&lt;Kailash-Sdk-Version&gt;</span>${project.version}<span class="nt">&lt;/Kailash-Sdk-Version&gt;</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">              </span><span class="nt">&lt;Kailash-Sdk-Version&gt;</span>${kailash.sdk.version}<span class="nt">&lt;/Kailash-Sdk-Version&gt;</span>
 <a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">            </span><span class="nt">&lt;/manifestEntries&gt;</span>
 <a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">          </span><span class="nt">&lt;/transformer&gt;</span>
 <a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>
@@ -2634,34 +2662,68 @@ sdk 版本属性、用属性注入：</p>
 <a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a><span class="w">  </span><span class="nt">&lt;/executions&gt;</span>
 <a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a><span class="nt">&lt;/plugin&gt;</span>
 </code></pre></div>
-<p>启动期守门：扫描 classpath 上同 artifact
-多版本共存 → fail-fast（agent 的 <code>/plugins</code> 挂载目录盖住）。</p>
+<p>启动期守门：engine 侧扫描 classpath 上同 artifact
+多版本共存 → fail-fast（<code>KailashSpecRegistrar.conflictDetect</code> 扫的是 engine classpath，含 <code>/plugins</code> 挂载目录）。</p>
 <h2 id="deployment-mounting-plugins">部署：挂载 <code>/plugins</code><a class="headerlink" href="#deployment-mounting-plugins" title="Permanent link">&para;</a></h2>
+<p>一个插件的两半在<strong>两个不同的 JVM</strong> 里被发现，所以 jar 要送到两条 classpath：</p>
+<table>
+<thead>
+<tr>
+<th>宿主</th>
+<th>需要的 jar</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>engine（<code>kailash</code> 服务，kailash-app 镜像）</td>
+<td><strong>sdk jar</strong></td>
+<td>spec 发现在 engine JVM 里：<code>SpecModuleRegistry</code> 用 <code>ServiceLoader</code> 加载 <code>SpecModule</code>（<code>META-INF/services/com.wxcount.kailash.sdk.spi.SpecModule</code>），<code>KailashSpecRegistrar</code> 基于这份报到做撞号对账 + Jackson 子类型注册。engine classpath 上没有 sdk jar，控制面就不认识你的 category。</td>
+</tr>
+<tr>
+<td>agent（<code>kailash-agent</code> 服务）</td>
+<td><strong>driver jar</strong>（+ 它依赖的 sdk jar）</td>
+<td>driver 在 agent 里执行（<code>AgentDriverRegistry</code> 收集 driver bean；<code>AgentSpecModules</code> 在 agent 侧跑同款 ServiceLoader spec 发现供 acquire 路由用）。十一个第一方 driver 是 agent fat jar 的 compile 依赖（<code>AgentDriverConfiguration</code> 显式装配）。</td>
+</tr>
+<tr>
+<td>embedded（一体式组合镜像）</td>
+<td><strong>两者都要</strong></td>
+<td>组合镜像以 app 镜像为基底、内嵌 agent 与引擎同 JVM——两条发现路径共用同一 classpath 和同一个 <code>/plugins</code> 目录。</td>
+</tr>
+</tbody>
+</table>
 <ol>
 <li><strong>打 jar</strong>——<code>mvn package</code> 产出 sdk jar + driver jar（+ 插件专属 runtime 依赖 jar）。</li>
-<li><strong>丢进插件目录</strong>——全部放进 compose 文件旁的插件目录（目录需自建；自带栈里就是
-   <code>e2e/stack/plugins/</code>；十一个第一方插件已内置镜像
-   <code>kailash-agent</code> 镜像，不与此目录混放）。</li>
-<li><strong>解开挂载</strong>——栈的 <code>docker-compose.yml</code> 内 <strong>kailash-agent</strong> 服务的 <code>#- ./plugins:/plugins:ro</code>
-   注释行解开（部署文件即配置；compose 把该目录只读挂到 agent 容器的 <code>/plugins</code>；无 CLI 开关）。driver 在
-   agent 里执行——挂到引擎服务上没有效果。</li>
-<li><strong>重启 kailash</strong>——重启 compose 栈（down + up，见
-   <a href="../../administration/compose-stack/">Compose 栈参考</a>）。<code>PropertiesLauncher</code> 经
-   <code>LOADER_PATH=/plugins</code> 加载目录。
-   <strong>重启才加载——不支持热插拔、热卸载。</strong></li>
-<li><strong>启用你的 category</strong>——新 category 缺省即 <strong>disabled</strong>（<code>kailash.plugin.&lt;cat&gt;.enabled</code>
+<li><strong>建插件目录</strong>——compose 文件旁建一个目录（例如 <code>plugins/</code>），按上表放入你的拓扑所需的 jar。</li>
+<li><strong>挂载</strong>——在栈的 <code>docker-compose.yml</code> 里，把目录只读挂到所需服务的 <code>/plugins</code>（compose 文件用注释行
+   标出了 agent 侧的挂载位）：</li>
+</ol>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">services</span><span class="p">:</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">kailash</span><span class="p">:</span><span class="w">                    </span><span class="c1"># engine——spec 发现（sdk jar）</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">volumes</span><span class="p">:</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">      </span><span class="c1">#- ./plugins:/plugins:ro</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="nt">kailash-agent</span><span class="p">:</span><span class="w">              </span><span class="c1"># agent——driver 执行（driver jar）</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="nt">volumes</span><span class="p">:</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">      </span><span class="c1">#- ./plugins:/plugins:ro</span>
+</code></pre></div>
+<p>各镜像的加载机制：<strong>kailash-app 镜像</strong>自带 Spring Boot <code>PropertiesLauncher</code> 且 Dockerfile 已设
+   <code>LOADER_PATH=/plugins</code>——engine 挂载开箱即用。<strong>embedded 组合镜像</strong> <code>FROM</code> app 镜像构建，继承同款
+   <code>/plugins</code> 加载路径、一个挂载点同时装两份 jar。<strong>kailash-agent 镜像</strong>把第一方 driver 打进自己的 fat jar
+   （<code>BOOT-INF/lib</code>）；它的 compose 文件带同款 <code>./plugins</code> 注释行、即第三方 driver jar 的指定挂载位。
+   <strong>重启才加载——不支持热插拔、热卸载。</strong>
+4. <strong>重启 kailash</strong>——重启 compose 栈（down + up，见
+   <a href="../../administration/compose-stack/">Compose 栈参考</a>）。
+5. <strong>启用你的 category</strong>——新 category 缺省即 <strong>disabled</strong>（<code>kailash.plugin.&lt;cat&gt;.enabled</code>
    基线缺省 <code>false</code>）：在 compose 文件里设 env 基线，或运行期经 enable 端点打开
    （<a href="../../administration/instances-and-enablement/">实例与开关</a>）。disabled
-   期间 category 可见但 acquire 报 400。</li>
-<li><strong>验证插件加载</strong>——<code>GET /api/categories</code> 应列出你的 category（含 <code>supportedVersions</code>、<code>sdkVersion</code>、<code>enabled</code>
-   字段）；出现即启动对账通过（见下）。</li>
-<li><strong>申报实例</strong>——每个 category 都需至少一个健康申报实例才能服务 acquire（没有 instanceless 路径、也没有
+   期间 category 可见但 acquire 报 400。
+6. <strong>验证插件加载</strong>——<code>GET /api/categories</code> 应列出你的 category（含 <code>supportedVersions</code>、<code>sdkVersion</code>、<code>enabled</code>
+   字段）；出现即启动对账通过（见下）。
+7. <strong>申报实例</strong>——每个 category 都需至少一个健康申报实例才能服务 acquire（没有 instanceless 路径、也没有
    注册 REST）：把实例加进 agent 的 <code>agent.yml</code>
    （name/category/version/endpoint/admin 凭证/capacity——schema 见
    <a href="../../administration/instances-and-enablement/">实例与开关</a>），重启 agent，由它的 register 上报。
-   <code>GET /api/categories/&lt;cat&gt;/instances</code> 出现且 <code>healthy=true</code> 即就绪。</li>
-</ol>
-<p><code>/plugins</code> 挂载属于 <strong>agent</strong> 服务（driver 在那里执行）；引擎镜像不含 driver、没有插件目录。</p>
+   <code>GET /api/categories/&lt;cat&gt;/instances</code> 出现且 <code>healthy=true</code> 即就绪。</p>
 <h2 id="startup-reconciliation">启动对账<a class="headerlink" href="#startup-reconciliation" title="Permanent link">&para;</a></h2>
 <p>全部单例就绪后、对外服务前，各进程跑各自的对账；任一不过 → fail-fast 拒启动。引擎镜像去
 driver 后，检查按宿主拆分：</p>

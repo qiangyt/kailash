@@ -16,7 +16,7 @@
         <link rel="prev" href="../../guides/mcp-server/">
       
       
-        <link rel="next" href="../instances-and-enablement/">
+        <link rel="next" href="../e2e-stack/">
       
       
         
@@ -2021,10 +2021,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#image-upgrades-manual-compose-never-auto-pulls-for-you" class="md-nav__link">
+  <a href="#image-upgrades" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Image upgrades (manual — compose never auto-pulls for you)
+        Image upgrades
       
     </span>
   </a>
@@ -2057,6 +2057,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E Test Stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -2530,10 +2558,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#image-upgrades-manual-compose-never-auto-pulls-for-you" class="md-nav__link">
+  <a href="#image-upgrades" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Image upgrades (manual — compose never auto-pulls for you)
+        Image upgrades
       
     </span>
   </a>
@@ -2594,14 +2622,15 @@
 
 
 <h1 id="compose-stack-reference">Compose Stack Reference<a class="headerlink" href="#compose-stack-reference" title="Permanent link">&para;</a></h1>
-<p>This page is the operator's anatomy of the reference Compose stack: every
-service and why it exists, the full default port map, how configuration is
-layered across the two env files, and the manual image-upgrade procedure. The
-first-deploy sequence is in
-<a href="../../getting-started/deploy-your-own/">Deploy Your Own</a> — this page goes
-deeper instead of repeating it.</p>
+<p>This page is the operator's anatomy of the <code>deploy/full/</code> reference stack: every
+service and why it exists, the default port map, how configuration is layered
+across the two env files, and the image-upgrade procedure. The first-deploy
+sequence is in <a href="../../getting-started/deploy-your-own/">Deploy Your Own</a>. The
+<code>deploy/standard/</code> and <code>deploy/embedded/</code> stacks reuse the same operations layer
+with smaller service sets; the <code>e2e/stack/</code> project is a separate automated-test
+stack (see <a href="../e2e-stack/">E2E Test Stack</a>).</p>
 <h2 id="service-inventory">Service inventory<a class="headerlink" href="#service-inventory" title="Permanent link">&para;</a></h2>
-<p>One Compose project, five groups of services:</p>
+<p>One Compose project named <code>kailash-full</code>, five groups of services:</p>
 <table>
 <thead>
 <tr>
@@ -2619,22 +2648,22 @@ deeper instead of repeating it.</p>
 <tr>
 <td><code>kailash-agent</code></td>
 <td>data plane</td>
-<td>The stack's public data-plane agent — reads the rendered instance inventory (<code>agent-runtime.yml</code>), connects to the control plane over one reverse JSON-RPC WebSocket, registers the instances, executes every driver operation, and hosts an embedded CDP relay (host port 18082)</td>
+<td>The stack's public data-plane agent — reads the rendered instance inventory (<code>runtime/agent-runtime.yml</code>), connects to the control plane over one reverse JSON-RPC WebSocket, registers the instances, executes every driver operation, and hosts an embedded CDP relay (host port 48082)</td>
 </tr>
 <tr>
 <td><code>kailash-cdp-relay</code></td>
 <td>data plane</td>
-<td>Standalone CDP relay on port 18081; enabled by default and healthy-gated before the stack is declared ready — bridges survive control-plane restarts</td>
+<td>Standalone CDP relay on port 48081; enabled by default and healthy-gated before the stack is declared ready — bridges survive control-plane restarts</td>
 </tr>
 <tr>
 <td><code>kailash-init-accounts</code></td>
 <td>core</td>
-<td>One-shot container: seeds the accounts (client user, relay AGENT, public agent AGENT) and exits — lands before relay/agent first login</td>
+<td>One-shot container: seeds the accounts (relay AGENT, public agent AGENT) and exits — lands before relay/agent first login</td>
 </tr>
 <tr>
 <td><code>kailash-init</code></td>
 <td>core</td>
-<td>One-shot container: conditional ops account bootstrap, verifies readiness, exits</td>
+<td>One-shot container: conditional ops bootstrap, verifies readiness, exits</td>
 </tr>
 <tr>
 <td><code>pg-1</code></td>
@@ -2649,7 +2678,22 @@ deeper instead of repeating it.</p>
 <tr>
 <td><code>redis-1</code></td>
 <td>slot resource</td>
-<td>Redis</td>
+<td>Redis (category <code>redis</code>)</td>
+</tr>
+<tr>
+<td><code>redis-b</code></td>
+<td>slot resource</td>
+<td>Backend Redis for <code>redis-pinned</code>; no host port — consumers reach it through <code>proxy-a</code></td>
+</tr>
+<tr>
+<td><code>redis-c</code></td>
+<td>slot resource</td>
+<td>Backend Redis for <code>redis-ns</code>; no host port — consumers reach it through <code>proxy-b</code></td>
+</tr>
+<tr>
+<td><code>proxy-a</code> / <code>proxy-b</code></td>
+<td>slot resource</td>
+<td>Redis data-plane proxies on host ports 46400 / 46401; their management API on container port 18081 is stack-internal only</td>
 </tr>
 <tr>
 <td><code>minio-1</code></td>
@@ -2662,9 +2706,14 @@ deeper instead of repeating it.</p>
 <td>Hatchet workflow engine</td>
 </tr>
 <tr>
+<td><code>mysql-meta</code></td>
+<td>internal infra</td>
+<td>kailash's own meta database (MySQL) — not a slot resource, no host port</td>
+</tr>
+<tr>
 <td><code>mysql-8</code> / <code>mysql-9</code></td>
 <td>slot resource</td>
-<td>MySQL 8.4 / 9.x (multi-version routing; behind the <code>mysql</code> profile)</td>
+<td>MySQL 8.4 / 9.x (multi-version routing)</td>
 </tr>
 <tr>
 <td><code>rabbitmq-1</code></td>
@@ -2692,9 +2741,9 @@ deeper instead of repeating it.</p>
 <td>chisel server for chrome-slot egress (control port only)</td>
 </tr>
 <tr>
-<td><code>kailash-tunnel-client</code></td>
-<td>tunnel</td>
-<td>chisel client — exits cleanly and is skipped when its credentials are not configured</td>
+<td><code>hatchet-log-rotate</code></td>
+<td>ops</td>
+<td>copytruncate sidecar for the Hatchet engine log file</td>
 </tr>
 </tbody>
 </table>
@@ -2703,26 +2752,20 @@ deeper instead of repeating it.</p>
 <li><strong>Instance name = service name.</strong> The agent's <code>agent.yml</code> declares each
   slot resource under its compose service name, so <code>pg-1</code> the container is
   <code>pg-1</code> the instance.</li>
-<li><strong>The agent's inventory is a template plus a render step.</strong> <code>agent.yml</code>
+<li><strong>The agent's inventory is a template plus a render step.</strong> <code>configs/agent.yml</code>
   is a static template checked into the stack directory; endpoints contain a
-  <code>${INFRA_HOST_ADDR}</code> placeholder that the launcher (<code>up.py</code>) replaces with
-  the probed host address, writing <code>runtime/agent-runtime.yml</code> — that rendered
-  file is what the agent container mounts. The manual equivalent
-  (<code>runtime/</code> is gitignored — absent from a fresh clone, create it first):
-  <code>mkdir -p runtime &amp;&amp; sed "s/\${INFRA_HOST_ADDR}/$INFRA_HOST_ADDR/g"
-  agent/agent.yml &gt; runtime/agent-runtime.yml</code>. Chrome is the exception: it
-  keeps the in-stack service name (<code>http://chrome-1:9222</code>) and is not rendered.</li>
+  <code>${KAILASH_PUBLIC_HOST}</code> placeholder that <code>up.py</code> replaces with the deployment
+  host from <code>.env.local</code>, writing <code>runtime/agent-runtime.yml</code> — that rendered
+  file is what the agent container mounts. Chrome is the exception: it keeps the
+  in-stack service name (<code>http://chrome-1:9222</code>) and is not rendered.</li>
 <li><strong>State databases are separate from slot resources.</strong> <code>hatchet-meta-pg</code>
-  (hatchet's state) is a dedicated instance, so meta traffic never competes
-  with slot workloads. kailash's own meta database defaults to SQLite under
-  the stack's <code>./data</code> directory — see
-  <a href="../meta-and-snapshot-stores/">Meta &amp; Snapshot Stores</a> to switch it to an
-  external MySQL server. The agent's snapshot payloads live under
-  <code>./data/agent-snapshots</code> — a bind mount the <code>kailash-agent</code> service mounts
-  at the agent's in-container <code>agent.snapshot.dir</code> (<code>/data/agent-snapshots</code>),
-  created and ownership-aligned by the launcher before <code>up</code>; back it up
-  together with <code>./data</code> (losing it leaves snapshot metadata in the meta
-  database without payloads — unrecoverable).</li>
+  (Hatchet's state) and <code>mysql-meta</code> (kailash's own metadata) are dedicated
+  instances, so meta traffic never competes with slot workloads. The agent's
+  snapshot payloads live under <code>./data/agent-snapshots</code> — a bind mount the
+  <code>kailash-agent</code> service mounts at the agent's in-container
+  <code>agent.snapshot.dir</code> (<code>/data/agent-snapshots</code>), created and ownership-aligned
+  by the launcher before <code>up</code>; back it up together with <code>./data</code> (losing it
+  leaves snapshot metadata in the meta database without payloads — unrecoverable).</li>
 <li><strong>Health checks are real checks, not TCP connects.</strong> The kailash service
   health check is an HTTP <code>GET /actuator/health</code>; a docker-proxy listener
   answering TCP would report "healthy" long before the app is up.</li>
@@ -2731,8 +2774,8 @@ deeper instead of repeating it.</p>
   agent (its WebSocket identity and snapshot store are per-process).</li>
 <li><strong>The standalone relay is also single-replica and stateful.</strong> Existing
   WebSocket bridges live in its memory. Chrome slot endpoints point at the
-  <strong>agent's embedded relay</strong> by default (<code>KAILASH_AGENT_PUBLIC_BASE_URL</code>,
-  host port <code>18082</code> in this stack); the standalone relay on <code>18081</code> is the
+  <strong>agent's embedded relay</strong> by default (<code>KAILASH_AGENT_PUBLIC_BASE_URL</code>, host
+  port 48082 in this stack); the standalone relay on 48081 is the
   bridge-survives-restart deployment option. To point chrome slots at the
   standalone relay instead, set the chrome instance's <code>public_base_url</code>
   attribute (per-instance override) or the agent-level base URL.</li>
@@ -2749,71 +2792,73 @@ are host-published except where noted:</p>
 </thead>
 <tbody>
 <tr>
-<td>18080</td>
+<td>48080</td>
 <td>kailash REST API + embedded web UI</td>
 </tr>
 <tr>
-<td>18081</td>
+<td>48081</td>
 <td>standalone CDP relay (Chrome WebSocket traffic)</td>
 </tr>
 <tr>
-<td>18082</td>
+<td>48082</td>
 <td>the stack agent's embedded CDP relay (default endpoint base for chrome slots)</td>
 </tr>
 <tr>
-<td>19100</td>
-<td>reverse tunnel (chisel) control port — bound on loopback</td>
+<td>49100</td>
+<td>reverse tunnel (chisel) control port</td>
 </tr>
 <tr>
-<td>15432</td>
+<td>45432</td>
 <td>PostgreSQL</td>
 </tr>
 <tr>
-<td>15433</td>
+<td>45433</td>
 <td>Hatchet's own meta PostgreSQL</td>
 </tr>
 <tr>
-<td>16379</td>
+<td>46379</td>
 <td>Redis</td>
 </tr>
 <tr>
-<td>19200</td>
+<td>46400 / 46401</td>
+<td>redis-pinned / redis-ns data-plane proxies</td>
+</tr>
+<tr>
+<td>49200</td>
 <td>Elasticsearch</td>
 </tr>
 <tr>
-<td>19000 / 19001</td>
+<td>49000 / 49001</td>
 <td>MinIO API / console</td>
 </tr>
 <tr>
-<td>17077 / 18888</td>
+<td>47077 / 48888</td>
 <td>Hatchet gRPC / REST</td>
 </tr>
 <tr>
-<td>13306 / 13307</td>
+<td>43306 / 43307</td>
 <td>MySQL 8.4 / 9.x</td>
 </tr>
 <tr>
-<td>15672 / 19672</td>
+<td>45672 / 49672</td>
 <td>RabbitMQ AMQP / management UI</td>
 </tr>
 </tbody>
 </table>
-<p><code>chrome-1</code> publishes <strong>no</strong> host port — it is reachable only inside the stack
-network. The tunnel client publishes none either: it dials out to the server's
-loopback control port and reverse-registers its SOCKS port inside the stack
-network.</p>
+<p><code>chrome-1</code>, <code>redis-b</code>, <code>redis-c</code> and <code>mysql-meta</code> publish <strong>no</strong> host port — they
+are reachable only inside the stack network.</p>
 <h2 id="env-key-layering">Env key layering<a class="headerlink" href="#env-key-layering" title="Permanent link">&para;</a></h2>
 <p>Two files drive every compose invocation (<code>--env-file .env --env-file
-.env.local</code>). <code>.env</code> is created from <code>.env.example</code>; <code>.env.local</code> is the
-git-tracked team-shared weak-credential file for the isolated test stack only.
-Real deployments manage strong credentials independently and do not use
-<code>e2e/stack/</code> for secret management.</p>
+.env.local</code>):</p>
 <ul>
-<li><strong><code>.env</code></strong> — created from <code>.env.example</code>: all image tags, the port map
-  above, and non-secret values (database usernames, the hatchet admin email).
-  Changing a port or an image tag happens here.</li>
-<li><strong><code>.env.local</code></strong> — git-tracked shared weak credentials for the isolated test
-  stack. Compose fails fast with <code>missing &lt;KEY&gt;</code> at <code>up</code> when one is absent:</li>
+<li><strong><code>.env</code></strong> — created from <code>.env.example</code>: all image references, the port map
+  above, and non-secret values (database usernames, the Hatchet admin email).
+  Changing a port or an image happens here. It is safe to keep in git.</li>
+<li><strong><code>.env.local</code></strong> — machine-specific values and every secret, written by
+  <code>python3 init.py</code> (permission 600, never committed). Existing secret keys are
+  never overwritten; <code>KAILASH_TUNNEL_UID</code> / <code>KAILASH_TUNNEL_GID</code> are the only
+  existing keys auto-calibrated to the current host on every init. Compose fails
+  fast with <code>missing &lt;KEY&gt;</code> at <code>up</code> when one is absent:</li>
 </ul>
 <table>
 <thead>
@@ -2824,46 +2869,41 @@ Real deployments manage strong credentials independently and do not use
 </thead>
 <tbody>
 <tr>
+<td><code>KAILASH_PUBLIC_HOST</code></td>
+<td>The address consumers dial; rendered into the agent's instance endpoints. It must be reachable from your machine.</td>
+</tr>
+<tr>
 <td><code>KAILASH_ROOT_PASSWORD</code></td>
-<td>ROOT account seed password (kailash refuses to start when it is missing OR shorter than 12 characters — the root account is the single highest-privilege account, so the floor is stricter than the 8 required for user-created accounts)</td>
+<td>ROOT account seed password (kailash refuses to start when it is missing OR shorter than 12 characters)</td>
 </tr>
 <tr>
 <td><code>KAILASH_META_ENCRYPTION_KEY</code></td>
-<td>Required Base64-encoded 32-byte key for meta-database encryption. There is no default; the app and Flyway must receive the same value. The tracked e2e value is test-only</td>
+<td>Required Base64-encoded 32-byte key for meta-database encryption. No default; the app and Flyway must receive the same value</td>
 </tr>
 <tr>
 <td><code>KAILASH_CDP_RELAY_AGENT_PASSWORD</code></td>
-<td>Password of the relay AGENT account. In local mode, <code>kailash-init-accounts</code> seeds this account and the relay logs in with the same credentials, caching the token and logging in again after a 401; no manual token is needed. In external mode during this phase, additionally set <code>KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN</code> to the token of a dedicated IAM user that maps to AGENT (<code>sub</code> listed in <code>KAILASH_AUTH_EXTERNAL_AGENT_USERS</code>, or roles contain an <code>agent-roles</code> code) — not an admin token, not a machine token</td>
+<td>Password of the standalone relay's AGENT account (<code>kailash-init-accounts</code> seeds it and the relay logs in with the same credentials)</td>
 </tr>
 <tr>
 <td><code>KAILASH_PUBLIC_AGENT_USERNAME</code> / <code>KAILASH_PUBLIC_AGENT_PASSWORD</code></td>
 <td>The stack agent's AGENT account — <code>kailash-init-accounts</code> seeds it and the agent logs in with the same credentials (<code>agentId</code> = username)</td>
 </tr>
 <tr>
-<td><code>KAILASH_CLIENT_PASSWORD</code></td>
-<td>Password of the client user <code>kailash-init-accounts</code> seeds (<code>KAILASH_CLIENT_USER</code> overrides the default username) — use it for slot traffic and keep <code>root</code> for administration</td>
+<td>infra admin passwords (<code>PG_ADMIN_PASSWORD</code>, <code>ES_ADMIN_PASSWORD</code>, <code>REDIS_ADMIN_PASSWORD</code>, <code>MINIO_ROOT_PASSWORD</code>, <code>MYSQL_ROOT_PASSWORD</code>, <code>RABBITMQ_DEFAULT_PASSWORD</code>, <code>HATCHET_ADMIN_PASSWORD</code>)</td>
+<td>Same values the agent resolves into its runtime placeholders, so they must match the service configuration in <code>docker-compose.yml</code></td>
 </tr>
 <tr>
-<td><code>MINIO_ROOT_USER</code> / <code>RABBITMQ_DEFAULT_USER</code> / <code>MINIO_ROOT_PASSWORD</code> / <code>MYSQL_ROOT_PASSWORD</code> / <code>RABBITMQ_DEFAULT_PASSWORD</code> / <code>REDIS_ADMIN_PASSWORD</code> / <code>HATCHET_ADMIN_PASSWORD</code></td>
-<td>Infra admin usernames and credentials — the same values the agent resolves into its <code>agent-runtime.yml</code> placeholders, so they must match the service configuration in <code>docker-compose.yml</code></td>
+<td>ops account passwords (<code>PG_OPS_PASSWORD</code>, <code>ES_OPS_PASSWORD</code>, <code>REDIS_OPS_PASSWORD</code>, <code>MINIO_OPS_PASSWORD</code>, <code>MYSQL_OPS_PASSWORD</code>)</td>
+<td>Passwords of the small-privilege instance accounts the init container provisions</td>
 </tr>
 <tr>
-<td><code>HATCHET_META_PG_PASSWORD</code></td>
-<td>Password of hatchet's own meta database</td>
+<td><code>CAMELLIA_ADMIN_API_KEY</code> / <code>CAMELLIA_HELPER_PASSWORD</code></td>
+<td>Camellia proxy management key and pinned-backend helper password</td>
 </tr>
 </tbody>
 </table>
-<p><code>INFRA_HOST_ADDR</code> is the address consumers dial. The launcher probes it (or
-honors your export) and renders it into <code>runtime/agent-runtime.yml</code>, so it
-lands verbatim in the endpoints the agent registers — it must be reachable
-from both your machine and the stack's containers. Besides the render step it
-still feeds four compose interpolations directly: the <code>hatchet-1</code> service's
-<code>SERVER_URL</code> / <code>SERVER_AUTH_COOKIE_DOMAIN</code> / <code>SERVER_GRPC_BROADCAST_ADDRESS</code>
-and the <code>kailash-agent</code> service's <code>HATCHET_META_PG_JDBC_URL</code> — the variable
-must be exported (or passed through) for <code>up</code> to succeed.</p>
 <h2 id="meta-encryption-key-and-v027">Meta encryption key and V027<a class="headerlink" href="#meta-encryption-key-and-v027" title="Permanent link">&para;</a></h2>
-<p>Real deployments must generate and inject their own key; the value tracked in
-<code>e2e/stack/.env</code> is deliberately public and test-only:</p>
+<p>Real deployments must generate and inject their own key:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>openssl<span class="w"> </span>rand<span class="w"> </span>-base64<span class="w"> </span><span class="m">32</span>
 </code></pre></div>
 <p>The decoded value must be exactly 32 bytes. Store it in your deployment secret
@@ -2886,35 +2926,34 @@ corrupt ciphertext or unknown version prevents startup or fails the operation.</
 were encrypted with the old key and will no longer decrypt. Rotation requires a
 maintenance window, the old key to decrypt, the new key to re-encrypt, and a
 verified backup/restore path.</p>
-<h2 id="image-upgrades-manual-compose-never-auto-pulls-for-you">Image upgrades (manual — compose never auto-pulls for you)<a class="headerlink" href="#image-upgrades-manual-compose-never-auto-pulls-for-you" title="Permanent link">&para;</a></h2>
-<p>Image tags live in <code>.env</code>. Upgrading is a deliberate four-step procedure:</p>
+<h2 id="image-upgrades">Image upgrades<a class="headerlink" href="#image-upgrades" title="Permanent link">&para;</a></h2>
+<p><code>python3 update-deps.py</code> inspects every <code>*_IMAGE</code> pin in <code>.env</code>, resolves each
+image reference's registry independently, lists newer tags and verifies the
+pinned digest. <code>--apply NAME=TAG</code> validates all targets, keeps the kailash
+business images in lockstep, queries the target manifest and rewrites <code>.env</code>.
+It never commits, pushes or deploys. The manual equivalent:</p>
 <ol>
 <li><strong>Edit <code>.env</code></strong> — set the new tag on the relevant <code>*_IMAGE</code> key (pin a
    digest if you want reproducible pulls).</li>
 <li><strong>Pull</strong> — <code>docker pull &lt;new image&gt;</code>.</li>
-<li><strong>Recreate</strong> — <code>docker compose --env-file .env --env-file .env.local up -d</code>.</li>
-<li><strong>Verify</strong> — <code>curl -fsS http://&lt;your-host&gt;:18080/actuator/health</code>, then
-   acquire, use and release a real slot end to end.</li>
+<li><strong>Recreate</strong> — <code>python3 up.py</code> (or <code>docker compose --env-file .env
+   --env-file .env.local up -d</code>).</li>
+<li><strong>Verify</strong> — <code>python3 check.py --smoke-slot</code>.</li>
 </ol>
 <p>Upgrade <code>KAILASH_INIT_IMAGE</code> and <code>KAILASH_AGENT_IMAGE</code> together with
-<code>KAILASH_APP_IMAGE</code> — the account seeding and readiness logic ships in the
-init image, and the agent's register/instruction channel ships with the
-control plane. <code>KAILASH_CDP_RELAY_IMAGE</code> shares that release and must be
-upgraded with them so the control plane and relay pass the startup
-SDK-major compatibility check. The agent channel has no runtime version
-handshake: stop the agent before upgrading the control plane and start the
-new agent afterwards — matching releases is operations discipline. An
-upgrade that changes the meta database schema runs its Flyway migration at
-startup; read the Flyway caution in
-<a href="../meta-and-snapshot-stores/">Meta &amp; Snapshot Stores</a> before switching
-images.</p>
+<code>KAILASH_APP_IMAGE</code> — the account seeding and readiness logic ships in the init
+image, and the agent's register/instruction channel ships with the control
+plane. <code>KAILASH_CDP_RELAY_IMAGE</code> and <code>KAILASH_CAMELLIA_IMAGE</code> share that release
+and must be upgraded with them. An upgrade that changes the meta database
+schema runs its Flyway migration at startup; read the Flyway caution in
+<a href="../meta-and-snapshot-stores/">Meta &amp; Snapshot Stores</a> before switching images.</p>
 <h2 id="byoc-agent-profile-byoc">The kailash-agent service (public data-plane agent)<a class="headerlink" href="#byoc-agent-profile-byoc" title="Permanent link">&para;</a></h2>
 <p>The stack's <code>kailash-agent</code> service is the <strong>default</strong> data-plane executor:
 every slot operation the control plane accepts is executed by this process
 (or by an agent you run elsewhere). It</p>
 <ul>
 <li>holds the infrastructure admin credentials <strong>locally</strong> (resolved from env
-  into <code>agent-runtime.yml</code>; never sent to the control plane);</li>
+  into the rendered agent config; never sent to the control plane);</li>
 <li>keeps a single <strong>outbound</strong> reverse JSON-RPC WebSocket to the control plane
   (the engine dispatches driver operations over that connection and the agent
   returns results on it — no queue, no polling);</li>
@@ -2925,11 +2964,11 @@ every slot operation the control plane accepts is executed by this process
 <p>In this stack the agent runs beside the resources it manages — that is also
 exactly the shape of a LAN or BYOC deployment, except the agent process (and
 the credentials, and the snapshots) live on <strong>your</strong> side while pointing at
-the same public control plane. See
-<a href="../instances-and-enablement/">Instances &amp; Enablement</a> for writing an
-<code>agent.yml</code> for external resources, and
+the same public control plane. See <a href="../instances-and-enablement/">Instances &amp; Enablement</a>
+for writing an <code>agent.yml</code> for external resources, and
 <a href="../../api-reference/#data-plane-internal-endpoints">API Reference</a> for the
-channel's wire surface.</p>
+channel's wire surface. For the embedded single-JVM form, see
+<a href="../../getting-started/deploy-your-own/">Deploy Your Own</a>.</p>
 <h2 id="whats-next">What's next<a class="headerlink" href="#whats-next" title="Permanent link">&para;</a></h2>
 <p>How instances get declared (and how to add ones outside the stack), plus the
 category on/off switch: <a href="../instances-and-enablement/">Instances &amp; Enablement</a>.</p>

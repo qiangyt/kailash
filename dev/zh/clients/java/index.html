@@ -2047,6 +2047,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2582,7 +2610,7 @@
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="kn">import</span><span class="w"> </span><span class="nn">com.wxcount.kailash.sdk.dto.WhenFull</span><span class="p">;</span>
 <a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>
 <a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="n">ApiClient</span><span class="w"> </span><span class="n">apiClient</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">KailashApiClient</span><span class="p">.</span><span class="na">builder</span><span class="p">()</span>
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="p">.</span><span class="na">baseUrl</span><span class="p">(</span><span class="s">"http://&lt;your-host&gt;:18080"</span><span class="p">)</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="p">.</span><span class="na">baseUrl</span><span class="p">(</span><span class="s">"http://&lt;your-host&gt;:48080"</span><span class="p">)</span>
 <a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="p">.</span><span class="na">basicAuth</span><span class="p">(</span><span class="s">"&lt;user&gt;"</span><span class="p">,</span><span class="w"> </span><span class="s">"&lt;password&gt;"</span><span class="p">)</span>
 <a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="p">.</span><span class="na">build</span><span class="p">();</span>
 <a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="n">SlotControllerApi</span><span class="w"> </span><span class="n">slots</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">SlotControllerApi</span><span class="p">(</span><span class="n">apiClient</span><span class="p">);</span>
@@ -2612,7 +2640,7 @@
 </ul>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nd">@RegisterExtension</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kd">static</span><span class="w"> </span><span class="n">KailashSlotExtension</span><span class="w"> </span><span class="n">kailash</span><span class="w"> </span><span class="o">=</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">KailashSlotExtension</span><span class="p">.</span><span class="na">forSpec</span><span class="p">(</span><span class="s">"http://&lt;your-host&gt;:18080"</span><span class="p">,</span><span class="w"> </span><span class="n">spec</span><span class="p">,</span><span class="w"> </span><span class="s">"&lt;user&gt;"</span><span class="p">,</span><span class="w"> </span><span class="s">"&lt;password&gt;"</span><span class="p">);</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">KailashSlotExtension</span><span class="p">.</span><span class="na">forSpec</span><span class="p">(</span><span class="s">"http://&lt;your-host&gt;:48080"</span><span class="p">,</span><span class="w"> </span><span class="n">spec</span><span class="p">,</span><span class="w"> </span><span class="s">"&lt;user&gt;"</span><span class="p">,</span><span class="w"> </span><span class="s">"&lt;password&gt;"</span><span class="p">);</span>
 </code></pre></div>
 <p><code>beforeAll</code> acquire + 建快照，<code>beforeEach</code> restore，<code>afterAll</code> release。只需要端点、不需要快照/restore 的套件用 <code>forSpecWithoutSnapshot</code>。</p>
 <h2 id="authentication">认证<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h2>
@@ -2624,7 +2652,8 @@
 <p>完整模型——ROOT/USER/AGENT 三级角色、slot ownership、external 认证模式——见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
 <h2 id="errors-and-timeouts">错误与超时<a class="headerlink" href="#errors-and-timeouts" title="Permanent link">&para;</a></h2>
 <p>4xx/5xx 响应被映射成异常类型（<code>UnauthorizedException</code>、<code>ForbiddenException</code> 等），携带 <code>RemoteErrorCode</code>（code、messageKey、httpStatus）：catch <code>BaseException</code> 后读 <code>getErrorCode().messageKey()</code> 做分支或 i18n——与其他 client 归一出的 <code>status</code> / <code>message</code> / <code>messageKey</code> 三个字段相同。</p>
-<p>client 不托管超时与重试；在传输层上设：<code>KailashApiClient.builder().timeout(...)</code>。</p>
+<p>传输层默认超时 10 秒（wxcount-common 的 <code>ApiClient.DEFAULT_TIMEOUT</code>）；可用
+<code>KailashApiClient.builder().timeout(...)</code> 覆盖。client 不会自动重试。</p>
 
 
 

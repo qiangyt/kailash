@@ -1945,6 +1945,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../instances-and-enablement/" class="md-nav__link">
         
   
@@ -2638,7 +2666,7 @@
   JWT 是唯一入口。</li>
 </ul>
 <p>切模式 = <strong>改配置 + 重启</strong>——没有热切换。值拼错（如 <code>externl</code>）会在启动期被拒，不会静默
-乱行为。共享参考栈维持 <code>local</code>；<code>external</code> 面向与 IAM 同部署的独立/交付形态。</p>
+乱行为。共享 full 参考栈维持 <code>local</code>；<code>external</code> 面向与 IAM 同部署的独立/交付形态。</p>
 <h2 id="what-changes-in-external-mode">external 模式下什么变了<a class="headerlink" href="#what-changes-in-external-mode" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Bearer JWT 是唯一通道。</strong> token 经 IAM 的 JWKS 端点验签（键集缓存 15 分钟），<code>iss</code>
@@ -2758,7 +2786,7 @@ token（能过同一道门禁，但带着全部权限），也不要配机器流
 字符串写进 token，否则没有人能经 <code>root-roles</code> 映射成 ROOT，<code>agent-roles</code> 这条通道也不会命中——token 侧和列表里都一样。
 本仓 e2e 栈用的 IAM 签发的是 <code>IAM_USER_MANAGE</code> 这类码，两个占位值都没有。请把 <code>root-roles</code> 配成 kailash 管理员持有的码
 （e2e 栈配 <code>IAM_USER_MANAGE</code>）。AGENT 二选一：把 agent 账号列进 <code>agent-users</code>，或把 <code>agent-roles</code> 配成只授给它们的码。</p>
-<p>目录侧还要求 IAM 的用户目录接口返回 roles。<code>e2e/stack/iam-compose.yml</code> 钉的 IAM 镜像满足这一点；用更旧的版本时，
+<p>目录侧还要求 IAM 的用户目录接口返回 roles。E2E 测试栈的 <code>e2e/stack/iam-compose.yml</code> 钉的 IAM 镜像满足这一点；用更旧的版本时，
 列表里除经 <code>agent-users</code> 映射的人以外，没有人显示为 ROOT 或 AGENT。</p>
 <h2 id="switching-procedure">切换步骤<a class="headerlink" href="#switching-procedure" title="Permanent link">&para;</a></h2>
 <ol>

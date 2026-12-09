@@ -2058,6 +2058,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E Test Stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2615,10 +2643,10 @@ browser's loopback navigations then all dial the wrong host and fail with
 <code>ERR_SOCKS_CONNECTION_FAILED</code>.</p>
 <h2 id="acquiring-through-the-tunnel">Acquiring through the tunnel<a class="headerlink" href="#acquiring-through-the-tunnel" title="Permanent link">&para;</a></h2>
 <p>Pass your SOCKS port as <code>proxyPort</code> in the chrome spec:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s">{"spec":{"category":"chrome","proxyPort":11080,</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s">{"spec":{"category":"chrome","proxyPort":1080,</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="s">          "callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}</span>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="s">JSON</span>
 </code></pre></div>
@@ -2651,7 +2679,7 @@ control plane's service-name network. Consequently:</p>
 <ul>
 <li><code>proxyPort</code> omitted or <code>null</code> means <strong>no proxy is configured</strong>; external HTTP
   requests fail rather than falling back to a direct connection.</li>
-<li>Host-published services such as <code>http://127.0.0.1:18080</code> remain reachable when
+<li>Host-published services such as <code>http://127.0.0.1:48080</code> remain reachable when
   <code>proxyPort</code> is set, because the tunnel client dials them from the host's
   network view.</li>
 <li>A custom deployment that wants direct browser egress must explicitly attach

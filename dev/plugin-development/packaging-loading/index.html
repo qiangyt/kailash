@@ -1940,6 +1940,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E Test Stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2563,7 +2591,7 @@
 
 <h1 id="packaging-loading">Packaging &amp; Loading<a class="headerlink" href="#packaging-loading" title="Permanent link">&para;</a></h1>
 <p>How your jars are governed and loaded: the sdk-version manifest, dependency
-and shading rules, the <code>/plugins</code> mount, the three-phase startup
+and shading rules, the <code>/plugins</code> mount, the startup
 reconciliation, and the restart-only loading rule. What goes <em>in</em> the jars is
 <a href="../anatomy/">Anatomy</a> and the <a href="../spi-contract/">SPI Contract</a>.</p>
 <h2 id="the-manifest-kailash-sdk-version">The manifest: <code>Kailash-Sdk-Version</code><a class="headerlink" href="#the-manifest-kailash-sdk-version" title="Permanent link">&para;</a></h2>
@@ -2639,7 +2667,7 @@ namespace (a different package name = a different artifact):</p>
 <a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">        </span><span class="nt">&lt;transformers&gt;</span>
 <a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">          </span><span class="nt">&lt;transformer</span><span class="w"> </span><span class="na">implementation=</span><span class="s">"org.apache.maven.plugins.shade.resource.ManifestResourceTransformer"</span><span class="nt">&gt;</span>
 <a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">            </span><span class="nt">&lt;manifestEntries&gt;</span>
-<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">              </span><span class="nt">&lt;Kailash-Sdk-Version&gt;</span>${project.version}<span class="nt">&lt;/Kailash-Sdk-Version&gt;</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">              </span><span class="nt">&lt;Kailash-Sdk-Version&gt;</span>${kailash.sdk.version}<span class="nt">&lt;/Kailash-Sdk-Version&gt;</span>
 <a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">            </span><span class="nt">&lt;/manifestEntries&gt;</span>
 <a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">          </span><span class="nt">&lt;/transformer&gt;</span>
 <a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>
@@ -2650,47 +2678,84 @@ namespace (a different package name = a different artifact):</p>
 <a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a><span class="w">  </span><span class="nt">&lt;/executions&gt;</span>
 <a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a><span class="nt">&lt;/plugin&gt;</span>
 </code></pre></div>
-<p>A startup gate enforces the rule: a classpath
-scan looks for the same artifact at
-multiple versions → fail-fast (this covers the <code>/plugins</code> mount on the agent).</p>
+<p>A startup gate enforces the rule: an engine-side
+classpath scan looks for the same artifact at multiple versions → fail-fast
+(<code>KailashSpecRegistrar.conflictDetect</code> scans the engine classpath, which
+includes the <code>/plugins</code> mount).</p>
 <h2 id="deployment-mounting-plugins">Deployment: mounting <code>/plugins</code><a class="headerlink" href="#deployment-mounting-plugins" title="Permanent link">&para;</a></h2>
+<p>The two halves of a plugin are discovered in <strong>two different JVMs</strong>, so the
+jars must reach two classpaths:</p>
+<table>
+<thead>
+<tr>
+<th>Host</th>
+<th>Needs</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>engine (<code>kailash</code> service, kailash-app image)</td>
+<td>the <strong>sdk jar</strong></td>
+<td>spec discovery runs in the engine JVM: <code>SpecModuleRegistry</code> loads <code>SpecModule</code>s via <code>ServiceLoader</code> (<code>META-INF/services/com.wxcount.kailash.sdk.spi.SpecModule</code>) and <code>KailashSpecRegistrar</code> reconciles collisions + registers Jackson subtypes from that report. Without the sdk jar the control plane does not know your category.</td>
+</tr>
+<tr>
+<td>agent (<code>kailash-agent</code> service)</td>
+<td>the <strong>driver jar</strong> (+ the sdk jar it depends on)</td>
+<td>drivers execute in the agent (<code>AgentDriverRegistry</code> collects the driver beans; <code>AgentSpecModules</code> runs the same ServiceLoader spec discovery on the agent side for acquire routing). The eleven first-party drivers are compile-time dependencies inside the agent fat jar (<code>AgentDriverConfiguration</code> assembles them).</td>
+</tr>
+<tr>
+<td>embedded (single combined image)</td>
+<td><strong>both jars</strong></td>
+<td>the combined image is built from the app image and hosts the embedded agent in the same JVM — both discovery paths share one classpath and one <code>/plugins</code> directory.</td>
+</tr>
+</tbody>
+</table>
 <ol>
 <li><strong>Build the jars</strong> — <code>mvn package</code> produces the sdk jar + driver jar (+
    any plugin-specific runtime dependency jars).</li>
-<li><strong>Drop them into the plugin directory</strong> — put all of them into a plugin
-   directory next to the compose file (create it; in the bundled stack that is
-   <code>e2e/stack/plugins/</code>; the eleven
-   first-party plugins ship inside the <code>kailash-agent</code> image and do
-   not mix with it).</li>
-<li><strong>Uncomment the mount</strong> — in the stack's <code>docker-compose.yml</code>, uncomment
-   <code>#- ./plugins:/plugins:ro</code> on the <strong>kailash-agent</strong> service (the deployment
-   file is the configuration; compose mounts the directory read-only at the
-   agent container's <code>/plugins</code>; there is no CLI flag). Drivers execute in
-   the agent — mounting them on the engine has no effect.</li>
-<li><strong>Restart kailash</strong> — restart the compose stack (down + up, see the
+<li><strong>Create the plugin directory</strong> — a directory next to the compose file
+   (for example <code>plugins/</code>), holding the jar(s) your topology needs from the
+   table above.</li>
+<li><strong>Mount it</strong> — in the stack's <code>docker-compose.yml</code>, mount the directory
+   read-only at <code>/plugins</code> on the services your topology needs (the compose
+   files mark the agent-side spot with a commented line):</li>
+</ol>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">services</span><span class="p">:</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">kailash</span><span class="p">:</span><span class="w">                    </span><span class="c1"># engine — spec discovery (sdk jar)</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">volumes</span><span class="p">:</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">      </span><span class="c1">#- ./plugins:/plugins:ro</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="nt">kailash-agent</span><span class="p">:</span><span class="w">              </span><span class="c1"># agent — driver execution (driver jar)</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="nt">volumes</span><span class="p">:</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">      </span><span class="c1">#- ./plugins:/plugins:ro</span>
+</code></pre></div>
+<p>Loader mechanics per image: the <strong>kailash-app image</strong> ships the Spring Boot
+   <code>PropertiesLauncher</code> with <code>LOADER_PATH=/plugins</code> set in its Dockerfile — the
+   engine mount works as shipped. The <strong>combined embedded image</strong> is built
+   <code>FROM</code> the app image, so it inherits the same <code>/plugins</code> loader path and
+   loads both jars from one mount. The <strong>kailash-agent image</strong> bundles the
+   first-party drivers inside its fat jar (<code>BOOT-INF/lib</code>); its compose files
+   carry the same commented <code>./plugins</code> mount as the designated spot for
+   third-party driver jars. <strong>Plugins load on restart — no hot reload, no hot
+   unload.</strong>
+4. <strong>Restart kailash</strong> — restart the compose stack (down + up, see the
    <a href="../../administration/compose-stack/">Compose Stack Reference</a>).
-   <code>PropertiesLauncher</code> loads the directory via
-   <code>LOADER_PATH=/plugins</code>.
-   <strong>Plugins load on restart — no hot reload, no hot unload.</strong></li>
-<li><strong>Enable your category</strong> — new categories start <strong>disabled</strong> (the
+5. <strong>Enable your category</strong> — new categories start <strong>disabled</strong> (the
    <code>kailash.plugin.&lt;cat&gt;.enabled</code> baseline defaults to <code>false</code>): set the env
    baseline in your compose file or flip it at runtime via the enable endpoint
    (<a href="../../administration/instances-and-enablement/">Instances &amp; Enablement</a>).
-   While disabled the category is visible but acquire answers 400.</li>
-<li><strong>Verify the plugin loaded</strong> — <code>GET /api/categories</code> lists your category
+   While disabled the category is visible but acquire answers 400.
+6. <strong>Verify the plugin loaded</strong> — <code>GET /api/categories</code> lists your category
    with its <code>supportedVersions</code>, <code>sdkVersion</code>, and <code>enabled</code> fields; presence
-   means the startup reconciliation passed (below).</li>
-<li><strong>Declare instances</strong> — every category needs at least one healthy
+   means the startup reconciliation passed (below).
+7. <strong>Declare instances</strong> — every category needs at least one healthy
    declared instance before it can serve acquires (there is no instanceless
    path and no registration REST): add the instance to the agent's <code>agent.yml</code>
    (name/category/version/endpoint/admin credentials/capacity — the schema in
    <a href="../../administration/instances-and-enablement/">Instances &amp; Enablement</a>),
    restart the agent, and its register reports it. Ready when the
    instance shows up under <code>GET /api/categories/&lt;cat&gt;/instances</code> with
-   <code>healthy=true</code>.</li>
-</ol>
-<p>The <code>/plugins</code> mount belongs to the <strong>agent</strong> service (drivers execute there);
-the engine image is driver-free and has no plugin directory.</p>
+   <code>healthy=true</code>.</p>
 <h2 id="startup-reconciliation">Startup reconciliation<a class="headerlink" href="#startup-reconciliation" title="Permanent link">&para;</a></h2>
 <p>After all singletons are ready and before serving traffic, each process runs
 its own reconciliation; any failure → fail-fast, refusing to start. The

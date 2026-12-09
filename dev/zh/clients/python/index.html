@@ -2047,6 +2047,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2556,10 +2584,10 @@
 </code></pre></div>
 <p>client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本。当前版本发布到哪里，见 client README。</p>
 <h2 id="minimal-example">最小例子<a class="headerlink" href="#minimal-example" title="Permanent link">&para;</a></h2>
-<p>acquire 一个 <code>redis</code> slot、打印连接 URL、在 <code>finally</code> 里 release（这种形态会把底层资源一起清掉）：</p>
+<p>acquire 一个 <code>redis</code> slot、打印连接 URL、在 <code>finally</code> 里 release（这种形态会把底层资源一起清掉）。示例显式传 full 参考栈的本机地址（<code>48080</code>；standard 栈是 <code>12080</code>，embedded 栈是 <code>14080</code>）：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">kailash_client</span><span class="w"> </span><span class="kn">import</span> <span class="n">AcquireRequest</span><span class="p">,</span> <span class="n">KailashClient</span><span class="p">,</span> <span class="n">RedisSlotSpec</span><span class="p">,</span> <span class="n">Slot</span><span class="p">,</span> <span class="n">SlotSpec</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">client</span> <span class="o">=</span> <span class="n">KailashClient</span><span class="p">(</span><span class="s2">"http://&lt;your-host&gt;:18080"</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="p">(</span><span class="s2">"&lt;user&gt;"</span><span class="p">,</span> <span class="s2">"&lt;password&gt;"</span><span class="p">))</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">client</span> <span class="o">=</span> <span class="n">KailashClient</span><span class="p">(</span><span class="s2">"http://localhost:48080"</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="p">(</span><span class="s2">"&lt;user&gt;"</span><span class="p">,</span> <span class="s2">"&lt;password&gt;"</span><span class="p">))</span>
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">slot</span><span class="p">:</span> <span class="n">Slot</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">slots</span><span class="o">.</span><span class="n">acquire</span><span class="p">(</span>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>    <span class="n">AcquireRequest</span><span class="p">(</span>
@@ -2577,7 +2605,7 @@
 <p><code>SlotSpec(...)</code> 包一个具体 spec（多态 oneOf）；每个 category 有自己的 pydantic model——<code>PgSlotSpec</code>、<code>EsSlotSpec</code>、<code>RedisSlotSpec</code>、<code>RedisPinnedSlotSpec</code>、<code>RedisNsSlotSpec</code> 等——从包顶层或 <code>kailash_client.generated.models</code> 导入均可（较新 category 的 model 随与服务器版本配套的那次 client 发版落地）。各 category 的字段形态见 <a href="../../categories/redis/">Categories 章</a>。</p>
 <p><code>AcquireRequest</code> 还收可选的 <code>idempotency_key</code>（本语言蛇形命名——其余语言的 client 都拼作 <code>idempotencyKey</code>）：你的键绑定的 slot 还活着时，同键 + 原样 spec 重发返回既有 slot，不会建第二个。一次获取一个键；语义与用法见<a href="../../concepts/slots-lifecycle/#idempotent-acquire">幂等 acquire</a>。</p>
 <h2 id="the-kailashclient-facade"><code>KailashClient</code> 门面<a class="headerlink" href="#the-kailashclient-facade" title="Permanent link">&para;</a></h2>
-<p>门面组装生成层的 <code>Configuration</code> / <code>ApiClient</code>，并把每个生成 api 挂成属性：<code>client.slots</code>、<code>client.snapshots</code>、<code>client.categories</code>、<code>client.instances</code>、<code>client.users</code>、<code>client.auth</code>、<code>client.slot_list</code>、<code>client.probes</code>、<code>client.audit</code>、<code>client.cdp</code>、<code>client.hatchet_admin</code>。不传 <code>base_url</code> 时缺省 <code>http://localhost:18080</code>。</p>
+<p>门面组装生成层的 <code>Configuration</code> / <code>ApiClient</code>，并把每个生成 api 挂成属性：<code>client.slots</code>、<code>client.snapshots</code>、<code>client.categories</code>、<code>client.instances</code>、<code>client.users</code>、<code>client.auth</code>、<code>client.slot_list</code>、<code>client.probes</code>、<code>client.audit</code>、<code>client.cdp</code>。不传 <code>base_url</code> 时缺省 <code>http://localhost:18080</code>。</p>
 <h2 id="authentication">认证<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h2>
 <p>所有 <code>/api/*</code> 端点都要认证（Basic 或 Bearer）：</p>
 <ul>

@@ -1940,6 +1940,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E Test Stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2359,8 +2387,30 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#cdp-http-discovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CDP HTTP discovery
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MCP
+      
+    </span>
+  </a>
   
 </li>
       
@@ -2713,8 +2763,30 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#cdp-http-discovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CDP HTTP discovery
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MCP
+      
+    </span>
+  </a>
   
 </li>
       
@@ -2853,26 +2925,28 @@ table is the OpenAPI document served by your own instance
 (<a href="#the-openapi-spec">how to get it</a>).</p>
 <h2 id="conventions">Conventions<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Base URL</strong> — the examples on this site use <code>http://&lt;your-host&gt;:18080</code>;
+<li><strong>Base URL</strong> — the examples on this site use <code>http://&lt;your-host&gt;:48080</code>;
   substitute your instance's host and API port.</li>
 <li><strong>Authentication</strong> — everything under <code>/api/*</code> requires HTTP Basic or a
   Bearer token. <code>POST /api/auth/login</code>, <code>/v3/api-docs</code> and <code>/actuator/health</code>
   are anonymous. <code>/actuator/metrics</code> and <code>/actuator/prometheus</code> require ROOT;
   USER and AGENT tokens receive 403. See <a href="../concepts/auth-ownership/">Auth &amp; Ownership</a>.</li>
-<li><strong>Roles</strong> — <code>ROOT</code> is the administrator role; "any user" below means any
-  authenticated user (ROOT included). <code>AGENT</code> is a service account for data-plane
-  processes, not a human slot consumer; its allowed surface is listed under
-  <a href="#data-plane-internal-endpoints">Data-plane internal endpoints</a>. Slot and snapshot
-  endpoints are gated by <strong>ownership</strong>: a non-ROOT caller can only touch resources
-  it acquired.</li>
+<li><strong>Roles</strong> — <code>ROOT</code> is the administrator role; "any user" below means <code>ROOT</code> or
+  <code>USER</code>. <code>AGENT</code> is a service account for data-plane processes, not a human slot
+  consumer; its allowlist is <code>/api/internal/dataplane/**</code>, read-only
+  <code>GET /api/categories</code> and its subpaths, and <code>/api/auth/**</code>. Every other
+  <code>/api/*</code> path is denied with 403 — including <code>GET /api/slots</code> and
+  <code>GET /api/users/me</code>. Slot and snapshot endpoints are also gated by <strong>ownership</strong>:
+  a non-ROOT caller can only touch resources it acquired.</li>
 <li><strong>Errors</strong> — failures return a JSON body with <code>code</code>, <code>message</code>,
   <code>messageKey</code> and <code>args</code>. The <code>code</code> is stable and greppable, shaped
   <code>PREFIX-NNNN</code> (for example <code>SLOT-1017</code>); the full list is
   <a href="#error-codes">below</a>. Bean-validation failures (a missing required field in
   the request body) surface as <code>400</code> with message key
   <code>wxcount.validation.failed</code>.</li>
-<li><strong>Transitional states</strong> — an endpoint answered with <code>409 SLOT_TRANSITIONAL</code>
-  means another operation's driver I/O is in flight on the same slot; the
+<li><strong>Transitional states</strong> — an endpoint answered with <code>409 SLOT-1017</code>
+  (<code>SLOT_TRANSITIONAL</code>) means another operation's driver I/O is in flight on
+  the same slot; the
   semantics are <em>retry later</em> and it heals by itself. See
   <a href="../concepts/slots-lifecycle/#why-you-sometimes-get-409-slot_transitional">Slots &amp; Lifecycle</a>.</li>
 </ul>
@@ -3048,8 +3122,11 @@ their own rows; ROOT sees all and may filter precisely with <code>owner</code>.<
 </tbody>
 </table>
 <h2 id="snapshots">Snapshots<a class="headerlink" href="#snapshots" title="Permanent link">&para;</a></h2>
-<p>Snapshots are independent, long-lived resources: releasing a slot never deletes
-them, and explicit <code>DELETE</code> is the only way out
+<p>Snapshots have two lifecycles. Default baseline snapshots
+(<code>autoDeleteOnRelease: true</code>) cascade-delete when their source slot is released,
+whether release is explicit or performed by the TTL sweeper. Template snapshots
+(<code>autoDeleteOnRelease: false</code>) do not cascade; they have no TTL and require an
+explicit <code>DELETE /api/snapshots/{snapshotId}</code> by the owner or ROOT
 (<a href="../concepts/snapshots/">Snapshots</a>). A snapshot you do not own is
 indistinguishable from one that does not exist (both get the identical 404 — anti-enumeration).</p>
 <table>
@@ -3187,6 +3264,34 @@ failing to establish its upstream releases the capacity for a later handshake.</
 </tbody>
 </table>
 <p>These checks run before a connection slot is reserved.</p>
+<h3 id="cdp-http-discovery">CDP HTTP discovery<a class="headerlink" href="#cdp-http-discovery" title="Permanent link">&para;</a></h3>
+<p>Chrome's stock HTTP discovery paths, mirrored on the relay per slot
+(<code>CdpDiscoveryController</code>) — same authentication and slot-ownership checks as
+the WebSocket handshake, plus the <code>?token=</code> fallback noted above:</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>Who</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/slots/{slotId}/cdp/json/version</code></td>
+<td>owner or ROOT</td>
+<td>Forwards the upstream chrome <code>/json/version</code>; the <code>webSocketDebuggerUrl</code> value is rewritten to the relay's browser-level bridge address (derived from the request <code>Host</code> header — the internal chrome address is never leaked). Upstream failure → 502.</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/slots/{slotId}/cdp/json/list</code></td>
+<td>owner or ROOT</td>
+<td>Runs a transient <code>Target.getTargets</code>, filters to the slot's browser context and renders a chrome-compatible list; both <code>url</code> and <code>webSocketDebuggerUrl</code> point at the relay's proxied page-level addresses. Upstream failure → 502.</td>
+</tr>
+</tbody>
+</table>
 <table>
 <thead>
 <tr>
@@ -3208,6 +3313,36 @@ failing to establish its upstream releases the capacity for a later handshake.</
 <td><code>/api/auth/logout</code></td>
 <td>authenticated</td>
 <td>Revoke the Bearer token used for this request (idempotent). Calling it over Basic → 400.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="mcp">MCP<a class="headerlink" href="#mcp" title="Permanent link">&para;</a></h2>
+<p>kailash embeds an MCP (Model Context Protocol) server on the streamable-HTTP
+transport, registered as a plain servlet at <code>/api/mcp</code>
+(<code>McpServerConfiguration</code>). It exposes the same operations as the REST API as
+MCP tools, stateless and authenticated per request; the full client guide is
+<a href="../guides/mcp-server/">MCP Server</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>Who</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/mcp</code></td>
+<td>any user</td>
+<td>MCP JSON-RPC over streamable HTTP. Authenticates with the same Basic/Bearer credentials as the REST API (the auth filter covers the path; AGENT allowlist accounts are denied like every other non-dataplane <code>/api/*</code> path) and every tool runs as the calling user — ownership rules apply. Requires <code>Accept: application/json, text/event-stream</code>. Stateless: no <code>Mcp-Session-Id</code> is issued or validated.</td>
+</tr>
+<tr>
+<td><code>GET</code> / <code>DELETE</code></td>
+<td><code>/api/mcp</code></td>
+<td>any user</td>
+<td>Answer <code>405</code> — the server never pushes server-initiated messages and keeps no session to close.</td>
 </tr>
 </tbody>
 </table>
@@ -3505,7 +3640,7 @@ expired, reclamation pending) as retry-later too; everything else in the
 <tr>
 <td><code>SLOT-1011</code></td>
 <td>400</td>
-<td>Instance version is not supported by the category.</td>
+<td>An instance declaration's version is not supported by the category during agent registration. Acquire-side version validation uses <code>SLOT-1025</code>.</td>
 </tr>
 <tr>
 <td><code>SLOT-1012</code></td>
@@ -3682,6 +3817,26 @@ expired, reclamation pending) as retry-later too; everything else in the
 <td>409</td>
 <td>Tenant id already registered (<code>POST /api/tenants</code> on an existing id).</td>
 </tr>
+<tr>
+<td><code>KAILASH-4006</code></td>
+<td>422</td>
+<td>Request is syntactically valid but semantically rejected; also the engine-side fallback for a remote 422 response.</td>
+</tr>
+<tr>
+<td><code>KAILASH-4007</code></td>
+<td>429</td>
+<td>Rate limited; also the engine-side fallback for a remote 429 response.</td>
+</tr>
+<tr>
+<td><code>KAILASH-4008</code></td>
+<td>502</td>
+<td>Upstream or upstream-agent failure; also the engine-side fallback for a remote 502 response.</td>
+</tr>
+<tr>
+<td><code>KAILASH-4009</code></td>
+<td>504</td>
+<td>Upstream or upstream-agent timeout; also the engine-side fallback for a remote 504 response.</td>
+</tr>
 </tbody>
 </table>
 <p><strong>Data-plane agent (<code>AGENT-…</code>)</strong> — returned to slot callers when the
@@ -3721,7 +3876,7 @@ deployments):</p>
   It reflects exactly what your instance has registered, third-party plugins
   included:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>http://&lt;your-host&gt;:18080/v3/api-docs<span class="w"> </span>-o<span class="w"> </span>kailash-api.json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>http://&lt;your-host&gt;:48080/v3/api-docs<span class="w"> </span>-o<span class="w"> </span>kailash-api.json
 </code></pre></div>
 <p>If this page and your instance ever disagree, trust your instance's
 <code>/v3/api-docs</code> and file an issue.</p>

@@ -1940,6 +1940,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E Test Stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2727,7 +2755,7 @@ a command you can copy. The concepts behind the answers live in
 <a href="../concepts/slots-lifecycle/">Concepts</a> and
 <a href="../administration/compose-stack/">Administration</a>; the endpoint reference is
 <a href="../api-reference/">API Reference</a>.</p>
-<p>All examples assume the API at <code>http://&lt;your-host&gt;:18080</code> and Basic
+<p>All examples assume the API at <code>http://&lt;your-host&gt;:48080</code> and Basic
 authentication — swap in your instance's host/port and your credentials.</p>
 <h2 id="acquire-fails-with-400-validation-failed">Acquire fails with 400: validation failed<a class="headerlink" href="#acquire-fails-with-400-validation-failed" title="Permanent link">&para;</a></h2>
 <p><strong>You see:</strong> <code>POST /api/slots</code> answers <code>400</code> with message key
@@ -2736,13 +2764,14 @@ authentication — swap in your instance's host/port and your credentials.</p>
 <p><strong>Why:</strong> the spec failed bean validation or a bound check. The two field
 rules people trip over most:</p>
 <ul>
-<li><code>timeoutSeconds</code> is <strong>required</strong> on every category. Missing → <code>400 wxcount.validation.failed</code>. <code>0</code>, negative, or above the server cap (<code>kailash.slot.max-timeout</code>, default <strong>1h</strong>) → <code>400 kailash.invalid_argument</code>. There is no "never expires" value.</li>
+<li><code>timeoutSeconds</code> is <strong>required</strong> on every category. Missing → <code>400 wxcount.validation.failed</code>. <code>0</code>, negative, or above the server cap (<code>kailash.slot.max-timeout</code>, default <strong>1h</strong>) → <code>400 SLOT-1025</code> (<code>kailash.slot.spec_field_invalid</code>). There is no "never expires" value.</li>
+<li><code>version</code> is optional. When supplied, it must match a version supported by the category; categories with no version concept require it to be omitted. Supplying a version to a category with no version concept, or requesting one outside the supported list → <code>400 SLOT-1025</code> (<code>kailash.slot.spec_field_invalid</code>). Omitting it means no version filter.</li>
 <li><code>callerApp</code> and <code>callerRun</code> are required (max 64 chars each) — they are the audit attribution dimensions.</li>
 </ul>
 <p><strong>What to do:</strong> re-check the spec against the category's field list
 (<a href="../categories/postgresql/">Categories</a> has one page per category, and every
 field's constraints). The error message names the rejected field.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"spec":{"category":"redis","callerApp":"my-app","callerRun":"run-1","timeoutSeconds":600}}'</span>
 </code></pre></div>
@@ -2769,7 +2798,9 @@ release waits out a transitional window (up to
 <code>kailash.slot.claim-retry-attempts</code> × <code>claim-retry-backoff</code>, 3 × 5s by
 default) for the rival operation to commit, and only answers <code>409</code> when the
 slot is still transitional after that. If you see <code>409</code> on release, the
-window is genuinely stuck — check <code>GET /api/slots/{id}</code> and the server logs.</p>
+window is genuinely stuck — find the slot with <code>GET /api/slots</code> (filter by
+<code>q</code>, <code>callerApp</code> or <code>callerRun</code>) or inspect the server logs. There is no
+single-slot <code>GET</code> endpoint.</p>
 <h2 id="my-acquire-timed-out-will-resending-it-create-a-second-slot">My acquire timed out — will resending it create a second slot?<a class="headerlink" href="#my-acquire-timed-out-will-resending-it-create-a-second-slot" title="Permanent link">&para;</a></h2>
 <p><strong>You see:</strong> your acquire call hit its client-side timeout (the server-side
 driver may still be creating the resource) and you want to retry — without
@@ -2783,7 +2814,7 @@ resend returns the existing slot instead of creating a second one; every
 branch you can hit tells you what to do next (in-flight <code>409</code> → back off and
 resend; expired <code>410</code> → wait for the key to free up; mismatched <code>400</code> →
 resend verbatim, change the key, or release first):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"spec":{"category":"redis","callerApp":"my-app","callerRun":"run-1","timeoutSeconds":600},"idempotencyKey":"run-1:redis-main"}'</span>
 </code></pre></div>
@@ -2796,12 +2827,12 @@ acquire</a>.</p>
 possibly for a category that <code>GET /api/categories</code> clearly lists.</p>
 <p><strong>Why:</strong> the category exists but is disabled. Every category ships disabled
 by default; a deployment enables the ones it needs (the repository's
-reference stack enables all eleven at startup). Disabled
+full reference stack enables all eleven at startup). Disabled
 categories remain visible and their instances keep registering — only acquire
 is gated.</p>
 <p><strong>What to do:</strong> enable it (requires ROOT), then acquire again:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/categories/mysql/enable
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/categories/mysql/enable
 </code></pre></div>
 <p>Enablement semantics and the stack's default state:
 <a href="../administration/instances-and-enablement/#category-enablement-the-hot-switch">Instances &amp; Enablement</a>.</p>
@@ -2820,7 +2851,7 @@ pool is automatic (the next healthy report flips it back). If the whole agent
 is offline (its WebSocket is down), all its instances are marked DOWN until it
 reconnects and re-registers.</p>
 <p><strong>What to do:</strong> look at the instances and their health:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>http://&lt;your-host&gt;:18080/api/categories/redis/instances
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>http://&lt;your-host&gt;:48080/api/categories/redis/instances
 </code></pre></div>
 <ul>
 <li>Instance <code>healthy: false</code> → check that the resource is actually reachable at
@@ -2842,10 +2873,10 @@ their credentials until the sweeper reclaims them.</p>
 touch slots owned by a run that is still going — ownership isolation gives you
 403 on other users' slots for a reason.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:18080/api/slots?callerApp=my-app&amp;callerRun=run-42&amp;size=100'</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:48080/api/slots?callerApp=my-app&amp;callerRun=run-42&amp;size=100'</span>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
 <a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
 </code></pre></div>
 <p>Releasing deprovisions the underlying resource too, so nothing is left
 behind on the infrastructure side. To reconstruct what a slot went through,
@@ -2859,7 +2890,7 @@ all go. There is no row-only release to fall back on.</p>
 template snapshot is decoupled from the slot's housekeeping, survives the
 release, and can be distributed onto new slots afterwards:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshots<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span>--data<span class="w"> </span><span class="s1">'{"autoDeleteOnRelease": false}'</span>
 </code></pre></div>
@@ -2913,7 +2944,7 @@ host/port. This is a network-level refusal — the request never reached the API
 <ol>
 <li>Probe the anonymous health endpoint:</li>
 </ol>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>http://&lt;your-host&gt;:18080/actuator/health
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>http://&lt;your-host&gt;:48080/actuator/health
 </code></pre></div>
 <p>If this answers <code>{"status":"UP",...}</code>, the API is up and your client is
    configured wrong. If this also refuses, the stack is down.</p>
@@ -2951,7 +2982,7 @@ sweeper reclaims the slot and deletes its row — subsequent calls return
 the 404 message carries the reclaim fact — <code>&lt;time&gt;</code> is ISO-8601 UTC, taken
 from the audit row. Two attributions exist: the TTL wording above appears only
 when the slot was past its <code>expiresAt</code> at reclaim time, while
-<code>a release was in flight and the sweeper completed the reclaim at &lt;time&gt;</code> is
+<code>a release was in flight and the sweeper completed the reclaim at &lt;time&gt;; acquire a new slot if still needed</code> is
 the neutral variant — a stuck in-flight release that the sweeper's reconcile
 finished off, not a TTL expiry. A plain <code>slot not found: &lt;id&gt;</code> (no "reclaimed"
 segment) means the slot never existed, was released manually, its audit rows
@@ -2968,7 +2999,7 @@ is what ownership is decided from once the slot row is deleted); once the
 audit rows are gone (retention or purge), only ROOT can query — ROOT sees the
 (most likely empty) list, the former owner gets 403:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/history
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/history
 </code></pre></div>
 <p>For sizing <code>timeoutSeconds</code> properly, see
 <a href="#your-slot-vanished-mid-test-ttl-and-the-sweeper">Your slot vanished mid-test</a>.</p>

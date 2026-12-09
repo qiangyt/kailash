@@ -2047,6 +2047,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E 测试栈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2620,7 +2648,7 @@
 <p>没有东西可连——demo 的意义就是生命周期 API 本身：acquire、灌 seed、快照、restore、探测、release。</p>
 <h2 id="_2">最小例子<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
 <p>带 label 和内联 seed acquire——一次调用直接到 <code>PROVISIONED</code>：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:18080/api/slots<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s">{"spec":{"category":"demo","label":"hello","callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900,</span>
@@ -2642,23 +2670,23 @@
 <p>把生命周期走一遍——快照、restore、删除、释放：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># 抓当前 entries</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/snapshot
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="c1"># 把 entries 回滚到快照时刻</span>
 <a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB/restore
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB/restore
 <a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="c1"># 删除快照（快照比源 slot 活得久——显式删除是唯一回收路径）</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="c1"># 删除快照（默认快照随源 slot 删除；要跨 release 保留须设 autoDeleteOnRelease:false）</span>
 <a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/snapshots/snap-k7Fj3KcYx0mQ9pL2wN8aB
 <a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>
 <a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="c1"># 释放 slot</span>
 <a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:18080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">  </span><span class="s1">'http://&lt;your-host&gt;:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'</span>
 </code></pre></div>
 <h2 id="notes">注意事项<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>instance-mode 是实际生效形态</strong>（agent-only 拓扑）：一切 acquire 都落在已注册实例上，demo 也不例外——没有申报 demo 实例时 acquire 报 <code>503 SLOT-1010</code>。给 agent 侧 demo driver 开 <code>kailash.plugin.demo.instance-mode=true</code>，并在它的 <code>agent.yml</code> 里申报一个 demo 实例（参考栈申报 <code>demo-1</code>、<code>capacity: 1</code>——endpoint 只服务实例级 TCP 健康探测，背后没有容器）。配合 driver 的 <code>maxCapacity()=1</code> 语义，一台申报实例就是零容器的独占容量控制——这正是这个开关要验证的东西。</li>
+<li><strong>instance-mode 是实际生效形态</strong>（agent-only 拓扑）：一切 acquire 都落在已注册实例上，demo 也不例外——没有申报 demo 实例时 acquire 报 <code>503 SLOT-1010</code>。给 agent 侧 demo driver 开 <code>kailash.plugin.demo.instance-mode=true</code>，并在它的 <code>agent.yml</code> 里申报一个 demo 实例（full 参考栈申报 <code>demo-1</code>、<code>capacity: 1</code>——endpoint 只服务实例级 TCP 健康探测，背后没有容器）。配合 driver 的 <code>maxCapacity()=1</code> 语义，一台申报实例就是零容器的独占容量控制——这正是这个开关要验证的东西。</li>
 <li><strong>默认关闭</strong>：产品出厂时 demo 是 disabled（<code>kailash.plugin.demo.enabled</code> 缺省 <code>false</code>）；仓库自带的参考 Compose 栈在编排层显式开启了它。你自己的部署里，可用配置开启（<code>kailash.plugin.demo.enabled=true</code>），或运行期热切换 <code>POST /api/categories/demo/enable</code>（ROOT 权限——见<a href="../../concepts/auth-ownership/">认证与归属</a>）；disabled 时 acquire 报 <code>400 SLOT-1008</code>（<code>CATEGORY_DISABLED</code>）。</li>
 <li><strong>快照也在内存里</strong>：snapshot 把 slot 的 entries 深拷进 driver 侧的内存 map。与 payload 落盘的数据插件不同，demo 快照<strong>挺不过 agent 重启</strong>——restore 一个 driver 已不持有的引用会以 <code>400</code>（<code>snapshot does not exist</code>）失败。通用模型见<a href="../../concepts/snapshots/">快照</a>。</li>
 <li><strong>探测结果恒定</strong>：健康恒 <code>UP</code>（没有可坏的东西），日志返回空页，统计报当前条目数。</li>

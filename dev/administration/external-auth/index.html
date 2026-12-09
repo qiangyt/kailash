@@ -1945,6 +1945,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E Test Stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../instances-and-enablement/" class="md-nav__link">
         
   
@@ -2644,7 +2672,7 @@ model — roles, ownership, token hygiene — is in
 </ul>
 <p>Switching modes is a <strong>configuration change plus a restart</strong> — there is no hot
 switch. A misspelled value (<code>externl</code>) is rejected at startup rather than
-silently misbehaving. The shared reference stack stays on <code>local</code>; <code>external</code>
+silently misbehaving. The shared full reference stack stays on <code>local</code>; <code>external</code>
 targets standalone or delivered deployments that run next to an IAM.</p>
 <h2 id="what-changes-in-external-mode">What changes in external mode<a class="headerlink" href="#what-changes-in-external-mode" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2801,7 +2829,7 @@ your kailash administrators hold (the e2e stack uses <code>IAM_USER_MANAGE</code
 AGENT, either list the agent accounts in <code>agent-users</code>, or set <code>agent-roles</code>
 to a code granted only to them.</p>
 <p>The directory side also needs an IAM whose user directory returns roles. The
-IAM image pinned by <code>e2e/stack/iam-compose.yml</code> does; with an older one the
+IAM image pinned by the e2e test stack's <code>e2e/stack/iam-compose.yml</code> does; with an older one the
 listing shows nobody as ROOT or AGENT except through <code>agent-users</code>.</p>
 <h2 id="switching-procedure">Switching procedure<a class="headerlink" href="#switching-procedure" title="Permanent link">&para;</a></h2>
 <ol>

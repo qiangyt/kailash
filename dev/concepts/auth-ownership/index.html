@@ -2091,6 +2091,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E Test Stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2738,7 +2766,7 @@ kind of human slot user.</p>
 <tr>
 <td>Other read-only views: slot lists (own), <code>/api/users/me</code></td>
 <td>yes</td>
-<td>yes</td>
+<td>—</td>
 <td>yes</td>
 </tr>
 <tr>
@@ -2783,15 +2811,9 @@ kind of human slot user.</p>
 <td>—</td>
 <td>yes</td>
 </tr>
-<tr>
-<td>hatchet admin tenant delete, audit search/stats</td>
-<td>—</td>
-<td>—</td>
-<td>yes</td>
-</tr>
 </tbody>
 </table>
-<p>In <code>local</code> mode the reference stack's <code>kailash-init</code> creates the AGENT
+<p>In <code>local</code> mode the full reference stack's <code>kailash-init-accounts</code> creates the AGENT
 accounts with <code>POST /api/users</code> using <code>role=AGENT</code> — one for the standalone
 CDP relay, one for the stack's data-plane agent. Each uses its account's
 username/password at <code>POST /api/auth/login</code>, caches the Bearer token, and logs
@@ -2842,10 +2864,11 @@ unavailable.</p>
 <h2 id="ownership-isolation">Ownership isolation<a class="headerlink" href="#ownership-isolation" title="Permanent link">&para;</a></h2>
 <p>Every slot records its owner (the acquiring user's id), and every snapshot
 records the owner of the slot it was taken from. Operating on someone else's
-slot or snapshot — read or write — is <code>403 AUTH-1004</code>; ROOT is the universal
-override, and rows with no owner are ROOT-only. Existence is never leaked:
-the not-found <code>404</code> is returned before the ownership check, so "exists but
-not yours" is indistinguishable from "does not exist".</p>
+slot — read or write — is <code>403 AUTH-1004</code>; a nonexistent slot returns <code>404</code>
+before the ownership check. Snapshots use a different rule: another user's
+snapshot and a nonexistent snapshot both return the same <code>404</code>, so snapshot
+existence is never leaked. ROOT is the universal override, and rows with no
+owner are ROOT-only.</p>
 <p>The internal system paths play by the same rules: the timeout sweeper
 reclaims expired slots under the system identity, which acts as ROOT — see
 <a href="../slots-lifecycle/">Slots &amp; Lifecycle</a>.</p>
@@ -2853,8 +2876,9 @@ reclaims expired slots under the system identity, which acts as ROOT — see
 <p><code>slotId</code> and <code>snapshotId</code> are server-generated nanoIDs — a <code>slot-</code> / <code>snap-</code>
 prefix plus 21 URL-safe characters, about 126 bits of entropy, comparable to a
 UUID v4 but shorter. Clients never choose ids, and guessing another user's id
-is not a realistic attack — which is what makes the 404-before-403 convention
-above safe to rely on.</p>
+is not a realistic attack. Slot ownership checks return <code>403</code> for another
+user's existing slot, while snapshot reads hide both foreign and unknown ids
+behind the same <code>404</code>.</p>
 <h2 id="whats-next">What's next<a class="headerlink" href="#whats-next" title="Permanent link">&para;</a></h2>
 <p>The quota rules that apply per owner are in <a href="../snapshots/">Snapshots</a>; the
 credential groups that let your own slots share one login are in

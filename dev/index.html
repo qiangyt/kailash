@@ -2007,6 +2007,34 @@
   
   
     <li class="md-nav__item">
+      <a href="administration/e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E Test Stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -2541,8 +2569,9 @@ everything is reclaimed automatically.</p>
 </tr>
 </tbody>
 </table>
-<p>New resource types are plugins: a category is one Maven module implementing
-the SDK's small SPI, with zero core changes.</p>
+<p>New resource types are plugins: a category is one Maven aggregate module with
+two child modules (sdk + driver) implementing the SDK's small SPI, with zero core
+changes.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li>New to kailash? <a href="getting-started/quickstart/">Quickstart</a> takes you from
@@ -2550,6 +2579,8 @@ the SDK's small SPI, with zero core changes.</p>
 <li>Building on kailash? <a href="clients/">Clients</a> cover six languages plus
   plain REST, and the <a href="api-reference/">API Reference</a> lists every endpoint
   and error code.</li>
+<li>Running your own? <a href="getting-started/deploy-your-own/">Deploy Your Own</a>
+  covers the full, standard and embedded reference stacks under <code>deploy/</code>.</li>
 <li>Need a resource type kailash doesn't have? Write a plugin —
   <a href="plugin-development/anatomy/">Plugin Development</a> walks the whole path.</li>
 </ul>

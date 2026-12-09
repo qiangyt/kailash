@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://qiangyt.github.io/kailash/dev/administration/instances-and-enablement/">
       
       
-        <link rel="prev" href="../compose-stack/">
+        <link rel="prev" href="../e2e-stack/">
       
       
         <link rel="next" href="../meta-and-snapshot-stores/">
@@ -1942,6 +1942,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../e2e-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    E2E Test Stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -2009,6 +2037,17 @@
     <span class="md-ellipsis">
       
         Stack-startup declaration: agent.yml + the init container
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-embedded-stack-in-process-registration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The embedded stack: in-process registration
       
     </span>
   </a>
@@ -2475,6 +2514,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-embedded-stack-in-process-registration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The embedded stack: in-process registration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#external-instances-resources-outside-the-stack" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2556,7 +2606,10 @@ Compose stack, and how the per-category enable/disable hot switch behaves.
 The pool concepts — health reporting, placement, version routing — are in
 <a href="../../concepts/instances-placement/">Instances &amp; Placement</a>.</p>
 <h2 id="stack-startup-declaration-agentyml-the-init-container">Stack-startup declaration: agent.yml + the init container<a class="headerlink" href="#stack-startup-declaration-agentyml-the-init-container" title="Permanent link">&para;</a></h2>
-<p>Three components split the work, and none is optional:</p>
+<p>This section describes the <strong>split form</strong> — the <code>full</code> and <code>standard</code>
+reference stacks and the (internal) e2e test stack, where the data plane is a
+standalone <code>kailash-agent</code> container. Three components split the work, and
+none of them is optional in that form:</p>
 <ul>
 <li><strong><code>kailash-agent</code></strong> (data plane) reads its <code>agent.yml</code> — the declarative,
   full list of instances the agent owns (name, category, endpoint, capacity,
@@ -2609,6 +2662,28 @@ The pool concepts — health reporting, placement, version routing — are in
   together with the app and agent images (see
   <a href="../compose-stack/">Compose Stack Reference</a>).</li>
 </ul>
+<h2 id="the-embedded-stack-in-process-registration">The embedded stack: in-process registration<a class="headerlink" href="#the-embedded-stack-in-process-registration" title="Permanent link">&para;</a></h2>
+<p><code>deploy/embedded/</code> runs no standalone data-plane container. The agent kernel
+is wired into the engine's JVM (<code>KAILASH_AGENT_EMBEDDED=true</code> with
+<code>KAILASH_AGENT_EMBEDDED_CONFIG=/agent/agent.yml</code>) and registers its instances
+in-process right after application startup — the declarative <code>agent.yml</code>
+schema and the full-replacement upsert are the same, but there is no separate
+agent process, no standalone CDP relay, no reverse tunnel and no public agent
+account. Consequently:</p>
+<ul>
+<li>both init containers run with <code>--no-relay</code> (<code>kailash-init-accounts</code> also
+  with <code>--accounts-only</code>): no relay AGENT account is seeded and the readiness
+  gate polls only the per-category instance counts
+  (<code>KAILASH_EXPECTED_INSTANCES: "postgresql=1"</code>) — no relay health check;</li>
+<li>the embedded agent belongs to the system PROVIDER pool with the fixed
+  identity <code>agent-embedded</code>; its <code>configs/agent.yml</code> declares no <code>site</code>, and
+  tenants reach its instances through provider fallback;</li>
+<li>there is no ops bootstrap in this stack (no instance declares ops
+  credentials).</li>
+</ul>
+<p>Everything else on this page — editing the inventory, the enable/disable hot
+switch, retirement semantics — behaves identically; only the host of the
+agent kernel differs.</p>
 <h2 id="external-instances-resources-outside-the-stack">External instances: resources outside the stack<a class="headerlink" href="#external-instances-resources-outside-the-stack" title="Permanent link">&para;</a></h2>
 <p>Anything that is not a compose service — a database on another host, a managed
 Elasticsearch — joins the pool the same declarative way: run a
@@ -2617,7 +2692,7 @@ natural unit; the agent must be able to reach the instance's endpoint), write
 its <code>agent.yml</code> declaring that inventory, and point it at your control plane:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># agent.yml (excerpt) — see kailash-agent/src/main/resources/agent-example.yml</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">agent</span><span class="p">:</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">control-plane-url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http://&lt;your-host&gt;:18080</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">control-plane-url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http://&lt;your-host&gt;:48080</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">username</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;agent-account&gt;</span><span class="w">        </span><span class="c1"># role=AGENT; agentId = username</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">password</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;agent-account-password&gt;</span>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="nt">snapshot</span><span class="p">:</span>
@@ -2626,7 +2701,7 @@ its <code>agent.yml</code> declaring that inventory, and point it at your contro
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pg-remote-1</span>
 <a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">      </span><span class="nt">category</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">postgresql</span>
 <a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">      </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"18"</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">      </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">jdbc:postgresql://&lt;your-host&gt;:15432/kailash</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">      </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">jdbc:postgresql://&lt;your-host&gt;:45432/kailash</span>
 <a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">      </span><span class="nt">capacity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">50</span>
 <a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">site-a</span><span class="w">                </span><span class="c1"># TENANT-pool agents must declare one site</span>
 <a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">      </span><span class="nt">admin-username</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kailash</span>
@@ -2684,9 +2759,9 @@ still means editing <code>agent.yml</code> and cycling the agent, as above. See
 persist in the meta database and survive restarts; the env value applies only
 where no override exists:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>root:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/categories/mysql/disable
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/categories/mysql/disable
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>root:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span>http://&lt;your-host&gt;:18080/api/categories/mysql/enable
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span>http://&lt;your-host&gt;:48080/api/categories/mysql/enable
 </code></pre></div>
 <p>The switch is deliberately narrow — enabled gates <strong>acquire only</strong>:</p>
 <ul>
