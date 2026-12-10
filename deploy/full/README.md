@@ -1,48 +1,60 @@
-# kailash full 参考栈
+# kailash full reference stack
 
-完整 11 类资源 + kailash 控制面 + 公共数据面 agent。生产 4xxxx 端口段，Compose 项目名
-`kailash-full`（不复用 `kailash-prod`，避免本地验收接管生产栈）。
+The full stack includes all 11 resource categories, the kailash control plane,
+and a public data-plane agent. It publishes host ports in the `4xxxx` range and
+uses the Compose project name `kailash-full`. It does not reuse `kailash-prod`,
+so local validation cannot take over a production stack.
 
-## 服务清单
+## Services
 
-- 控制面：`kailash`、`kailash-cdp-relay`、`kailash-agent`、`kailash-init-accounts`、`kailash-init`
-- 资源：`pg-1`、`es-1`、`redis-1`（category=redis）、`redis-b`+`proxy-a`（redis-pinned）、
-  `redis-c`+`proxy-b`（redis-ns）、`minio-1`、`hatchet-meta-pg`、`hatchet-1`、
-  `mysql-meta`（控制面元库）、`mysql-8`、`mysql-9`、`rabbitmq-1`、`chrome-1`
-- 运维：`kailash-tunnel`（chisel server）、`hatchet-log-rotate`
+- Control plane: `kailash`, `kailash-cdp-relay`, `kailash-agent`,
+  `kailash-init-accounts`, `kailash-init`
+- Resources: `pg-1`, `es-1`, `redis-1` (category `redis`), `redis-b` + `proxy-a`
+  (redis-pinned), `redis-c` + `proxy-b` (redis-ns), `minio-1`,
+  `hatchet-meta-pg`, `hatchet-1`, `mysql-meta` (control-plane metadata database),
+  `mysql-8`, `mysql-9`, `rabbitmq-1`, `chrome-1`
+- Operations: `kailash-tunnel` (chisel server), `hatchet-log-rotate`
 
-不带团队伴生服务（litellm / gotenberg / otel-lgtm）与 Jenkins——它们不属于 kailash 产品。
+The stack does not include team companion services (litellm, gotenberg, or
+otel-lgtm) or Jenkins; they are not part of the kailash product.
 
-## agent 实例（configs/agent.yml，12 个）
+## Agent instances
 
-pg-1、es-1、redis-1、redis-b、redis-c、minio-1、hatchet-1、mysql-8、mysql-9、rabbitmq-1、
-demo-1（demo 实例模式，agent 容器内 driver 内存态）、chrome-1（栈内直连 `chrome-1:9222`）。
+[`configs/agent.yml`](configs/agent.yml) declares 12 instances:
 
-`redis-b`/`redis-c` 保留 `acl_persist: "true"`（driver 每次 ACL 写后 `ACL SAVE`），路由数据
-落 `./data/camellia-pinned` / `./data/camellia-ns`，down/up 后仍在；两个目录已纳入备份清单。
+`pg-1`, `es-1`, `redis-1`, `redis-b`, `redis-c`, `minio-1`, `hatchet-1`,
+`mysql-8`, `mysql-9`, `rabbitmq-1`, `demo-1` (demo instance mode; in-memory
+driver state inside the agent container), and `chrome-1` (connected directly to
+`chrome-1:9222` inside the stack).
 
-## 端口（宿主发布，4xxxx）
+`redis-b` and `redis-c` keep `acl_persist: "true"`, so the driver runs
+`ACL SAVE` after every ACL change. Route data is stored in
+`./data/camellia-pinned` and `./data/camellia-ns`; both directories survive
+`down`/`up` and are included in backups.
 
-| 键 | 端口 | 服务 |
+## Published host ports (4xxxx)
+
+| Key | Port | Service |
 | --- | --- | --- |
 | `KAILASH_API_PORT` | 48080 | kailash API |
-| `KAILASH_CDP_RELAY_PORT` | 48081 | 独立 cdp-relay |
-| `KAILASH_AGENT_RELAY_PORT` | 48082 | agent 内嵌 cdp-relay |
+| `KAILASH_CDP_RELAY_PORT` | 48081 | standalone cdp-relay |
+| `KAILASH_AGENT_RELAY_PORT` | 48082 | agent-embedded cdp-relay |
 | `PG_PORT` | 45432 | pg-1 |
 | `ES_PORT` | 49200 | es-1 |
 | `REDIS_1_PORT` | 46379 | redis-1 |
-| `REDIS_PINNED_PROXY_PORT` | 46400 | proxy-a（redis-pinned 数据面） |
-| `REDIS_NS_PROXY_PORT` | 46401 | proxy-b（redis-ns 数据面） |
+| `REDIS_PINNED_PROXY_PORT` | 46400 | proxy-a (redis-pinned data plane) |
+| `REDIS_NS_PROXY_PORT` | 46401 | proxy-b (redis-ns data plane) |
 | `MINIO_API_PORT` / `MINIO_CONSOLE_PORT` | 49000 / 49001 | minio-1 |
-| `HATCHET_META_PG_PORT` | 45433 | hatchet meta PG |
+| `HATCHET_META_PG_PORT` | 45433 | Hatchet metadata PostgreSQL |
 | `HATCHET_GRPC_PORT` / `HATCHET_REST_PORT` | 47077 / 48888 | hatchet-1 |
 | `MYSQL_8_PORT` / `MYSQL_9_PORT` | 43306 / 43307 | mysql-8 / mysql-9 |
 | `RABBITMQ_AMQP_PORT` / `RABBITMQ_MANAGEMENT_PORT` | 45672 / 49672 | rabbitmq-1 |
-| `KAILASH_TUNNEL_PORT` | 49100 | chisel server 控制口 |
+| `KAILASH_TUNNEL_PORT` | 49100 | chisel server control port |
 
-`redis-b`/`redis-c` 后端与 `mysql-meta` 不发布宿主端口（仅栈内访问）。
+The `redis-b`/`redis-c` backends and `mysql-meta` do not publish host ports;
+they are reachable only inside the stack.
 
-## 快速开始
+## Quick start
 
 ```bash
 cd deploy/full
@@ -54,27 +66,44 @@ python3 up.py
 python3 check.py --smoke-slot
 ```
 
-`init.py` 会生成 `.env.local`（随机凭证、`KAILASH_PUBLIC_HOST`、`KAILASH_META_ENCRYPTION_KEY`
-Base64 32B），预建 `data/`、`logs/` 和 `configs/users.json`；密钥等已有键不覆盖，
-`KAILASH_TUNNEL_UID` / `KAILASH_TUNNEL_GID` 每次按当前宿主自动校正。
-`KAILASH_META_ENCRYPTION_KEY` 一次生成永久不变（换/丢 = 已加密数据解不开）。
+`init.py` creates `.env.local` with random credentials, `KAILASH_PUBLIC_HOST`,
+and a Base64-encoded 32-byte `KAILASH_META_ENCRYPTION_KEY`. It also creates
+`data/`, `logs/`, and `configs/users.json`.
 
-## 运维
+Existing secret keys are not overwritten. `KAILASH_TUNNEL_UID` and
+`KAILASH_TUNNEL_GID` are calibrated to the current host on every run.
+
+`KAILASH_META_ENCRYPTION_KEY` must be generated once and kept permanently. If
+it is changed or lost, existing encrypted data cannot be decrypted.
+
+## Operations
 
 ```bash
-python3 user.py create alice '<password>'   # 同步 configs/users.json 并重启 kailash-tunnel
-python3 backup.py state                     # 配置/状态文件（全停式）
-python3 backup.py infra                     # 资源数据 + agent 快照（全停式）
-python3 restore.py infra <archive>          # 恢复后重跑 check.py 验证
-python3 update-deps.py                      # 巡检 .env 全部镜像钉点
-# kailash 业务镜像七钉点必须整组同 tag 升级（lockstep 校验拦单镜像升到新 tag；同 tag 项 = 只刷 digest）：
-python3 update-deps.py --apply app=0.10.1 init=0.10.1 agent=0.10.1 cdp-relay=0.10.1 chrome=0.10.1 chisel=0.10.1 camellia=0.10.1 --yes
-python3 down.py                             # 数据保留
+python3 user.py create alice '<password>'   # sync configs/users.json and restart kailash-tunnel
+python3 backup.py state                     # configuration/state files (stop-the-stack backup)
+python3 backup.py infra                     # resource data + agent snapshots (stop-the-stack backup)
+python3 restore.py infra <archive>          # run check.py afterward to verify the restored stack
+python3 update-deps.py                      # inspect all image pins in .env
+python3 down.py                             # stop services; keep data
 ```
 
-## 替换现有部署仓
+Upgrade the seven kailash business-image pins together with the same tag. The
+lockstep check rejects moving only one image to a new tag; selecting the
+current tag for a member only refreshes its digest.
 
-将来手动替换 `/data1/kailash`：把本目录内容（`docker-compose.yml`、入口、`configs/`、
-`stack.json`）拷到部署仓根，把 `deploy/ops/` 拷成部署仓根 `ops/`，再放部署机自己的
-`.env`/`.env.local`。入口优先使用同目录 `ops/`，无需改任何路径。替换前不要在本机用
-本项目名以外的身份起栈；本栈默认项目名就是 `kailash-full`，不会接管生产的 `kailash-prod`。
+```bash
+python3 update-deps.py --apply \
+  app=0.10.1 init=0.10.1 agent=0.10.1 cdp-relay=0.10.1 \
+  chrome=0.10.1 chisel=0.10.1 camellia=0.10.1 --yes
+```
+
+## Deploying to a server
+
+Copy this stack's contents (`docker-compose.yml`, entry points, `configs/`,
+`stack.json`, and the environment examples) into the deployment directory. Copy
+`deploy/ops/` to `ops/` in that directory, then provide the server's own `.env`
+and `.env.local` files.
+
+Entry points prefer the adjacent `ops/` directory, so no path changes are
+required. Keep the generated `.env.local` and `configs/users.json` out of
+version control.
