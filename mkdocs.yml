@@ -79,6 +79,7 @@ plugins:
             Redis (Namespace): Redis（前缀隔离）
             Clients: 客户端
             Overview: 概览
+            Maven Repository: Maven 仓库
             Guides: 指南
             JUnit Integration Tests: JUnit 集成测试
             pytest Fixtures: pytest 夹具
@@ -154,6 +155,7 @@ nav:
       - Demo: categories/demo.md
   - Clients:
       - Overview: clients/index.md
+      - Maven Repository: clients/maven-repository.md
       - Java: clients/java.md
       - Python: clients/python.md
       - TypeScript: clients/typescript.md

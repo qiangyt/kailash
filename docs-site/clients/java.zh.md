@@ -30,7 +30,9 @@ redis 一族每个 category 一个 sdk artifact——`kailash-plugin-redis-sdk`
 `kailash-plugin-redis-ns-sdk`（`RedisNsSlotSpec`，
 `com.wxcount.kailash.plugin.redisns`）——按你要 acquire 的 category 选配。
 
-client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本。当前版本发布到哪里，见 client README。
+client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本。artifact 发布在公共
+Maven 仓库：你的构建需要的仓库配置、以及 Pages 与 Maven Central 的版本差异，
+见 [Maven 仓库](maven-repository.md)。
 
 ## 最小例子 { #minimal-example }
 

@@ -60,6 +60,12 @@ classifier is the **driver contract harness** — `DriverContractHarness`,
 artifacts; a test jar's test-scope dependencies do not propagate, but JUnit
 and Testcontainers are already covered by the entries above.
 
+Both `kailash-test` and the `kailash-sdk` `tests` jar are published
+artifacts, not local-only builds: every kailash release publishes them to
+the public Maven repository. If your build cannot resolve them, configure
+the repository as described in
+[Maven Repository](../clients/maven-repository.md).
+
 ## Level 1: driver unit tests
 
 A driver is a plain class — instantiate it directly. For the two engine-provided
