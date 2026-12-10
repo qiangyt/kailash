@@ -28,11 +28,17 @@ import com.wxcount.kailash.sdk.dto.SlotCredentials;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import com.wxcount.kailash.sdk.error.KailashErrorCode;
 import com.wxcount.kailash.sdk.spi.InstanceCatalog;
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import javax.sql.DataSource;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.core5.http.ClassicHttpRequest;
+import org.apache.hc.core5.http.io.HttpClientResponseHandler;
+import org.apache.hc.core5.http.message.BasicClassicHttpResponse;
+import org.apache.hc.core5.http.message.BasicHeader;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,8 +48,10 @@ import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -364,6 +372,53 @@ class HatchetSlotDriverProbeTest {
           .contains("instance probe failed")
           .contains(INSTANCE_NAME);
       assertThat(warns.get(0).getThrowableProxy()).isNotNull();
+    }
+  }
+
+  @Test
+  void probeInstanceHealth_logoutFailure_staysUp() throws Exception {
+    CloseableHttpClient http = mock(CloseableHttpClient.class);
+
+    when(http.execute(any(ClassicHttpRequest.class), any(HttpClientResponseHandler.class)))
+        .thenAnswer(
+            inv -> {
+              ClassicHttpRequest req = inv.getArgument(0);
+              HttpClientResponseHandler<Object> handler = inv.getArgument(1);
+              if (req.getPath().equals("/api/v1/users/login")) {
+                BasicClassicHttpResponse login = new BasicClassicHttpResponse(200);
+                login.addHeader(
+                    new BasicHeader("Set-Cookie", "hatchet=probe.jwt; Path=/; HttpOnly"));
+                return handler.handleResponse(login);
+              }
+              assertThat(req.getPath()).isEqualTo("/api/v1/users/logout");
+              throw new IOException("connection reset by peer");
+            });
+    try (HatchetAdminClient probeClient =
+        new HatchetAdminClient(HANDLE.managementUrl(), HANDLE.adminCredentials(), http)) {
+      HatchetInstanceClients clients = new HatchetInstanceClients(h -> admin, h -> probeClient);
+      try (HatchetSnapshotSupport snapshotSupport =
+          new HatchetSnapshotSupport(new InMemorySnapshotStore(), clients)) {
+        HatchetSlotDriver isolated =
+            new HatchetSlotDriver(
+                mock(InstanceCatalog.class),
+                new HatchetPluginProperties(),
+                clients,
+                snapshotSupport,
+                new HatchetSchedulerPartitionAssigner(h -> mock(DataSource.class)));
+
+        InstanceHealth health = isolated.probeInstanceHealth(HANDLE);
+
+        assertThat(health.up()).isTrue();
+
+        verify(http, times(1))
+            .execute(
+                argThat(
+                    (ClassicHttpRequest r) ->
+                        "POST".equals(r.getMethod()) && r.getPath().equals("/api/v1/users/logout")),
+                any(HttpClientResponseHandler.class));
+
+        assertThat(logEvents.list).isEmpty();
+      }
     }
   }
 }

@@ -59,6 +59,11 @@ class RemoteUserDirectoryTest {
           + "{\"id\":\"u-agent\",\"username\":\"agent-role\",\"displayName\":\"Agent Role\","
           + "\"status\":\"active\",\"roles\":[\"KAILASH_AGENT\"],\"teams\":[]}]";
 
+  private static final String DIRECTORY_JSON_WITH_NEW_USER =
+      DIRECTORY_JSON.substring(0, DIRECTORY_JSON.length() - 1)
+          + ",{\"id\":\"u-new\",\"username\":\"new-user\",\"displayName\":\"New User\","
+          + "\"status\":\"active\",\"roles\":[\"KAILASH_ROOT\"],\"teams\":[]}]";
+
   private static final class MutableClock extends Clock {
     private Instant now = Instant.parse("2026-10-04T00:00:00Z");
 
@@ -102,6 +107,7 @@ class RemoteUserDirectoryTest {
     MALFORMED,
     MISSING_ID,
     NULL_DIRECTORY,
+    NEW_USER,
     HOLD
   }
 
@@ -147,6 +153,7 @@ class RemoteUserDirectoryTest {
                 case MALFORMED -> "not-json{";
                 case MISSING_ID -> MISSING_ID_JSON;
                 case NULL_DIRECTORY -> "null";
+                case NEW_USER -> DIRECTORY_JSON_WITH_NEW_USER;
                 default -> DIRECTORY_JSON;
               };
           byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
@@ -240,6 +247,43 @@ class RemoteUserDirectoryTest {
     assertTrue(directory.current().isPresent());
     assertEquals(
         hitsBefore + 2, HITS.get(), "after the 5min TTL the source should be fetched again");
+  }
+
+  @Test
+  @DisplayName("force refresh: currentFresh(stale) refetches even within the 5min TTL")
+  void currentFresh_withinTtl_refetches() {
+    MutableClock clock = new MutableClock();
+    RemoteUserDirectory directory = directory(propsFor(directoryBaseUrl()), clock);
+    DirectorySnapshot stale = directory.current().orElseThrow();
+    int hitsBefore = HITS.get();
+
+    assertTrue(directory.currentFresh(stale).isPresent());
+
+    assertEquals(
+        hitsBefore + 1,
+        HITS.get(),
+        "currentFresh must bypass the fresh cache and issue exactly one HTTP request");
+  }
+
+  @Test
+  @DisplayName(
+      "force refresh: the same stale snapshot reuses the cache refreshed by an earlier caller")
+  void currentFresh_sameStaleSnapshot_reusesRefreshedCache() {
+    RemoteUserDirectory directory = directory(propsFor(directoryBaseUrl()), new MutableClock());
+    DirectorySnapshot stale = directory.current().orElseThrow();
+    behavior = Behavior.NEW_USER;
+    try {
+      DirectorySnapshot refreshed = directory.currentFresh(stale).orElseThrow();
+      int hitsAfterRefresh = HITS.get();
+      DirectorySnapshot second = directory.currentFresh(stale).orElseThrow();
+
+      assertSame(
+          refreshed, second, "a later caller holding the same stale snapshot reuses the new cache");
+      assertEquals(
+          hitsAfterRefresh, HITS.get(), "no duplicate HTTP request for the same stale snapshot");
+    } finally {
+      behavior = Behavior.OK;
+    }
   }
 
   @Test

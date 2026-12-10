@@ -43,9 +43,10 @@ surface.
 **`external`** — kailash trusts an external IAM provider (any OIDC /
 JWKS-compatible identity provider) instead. Bearer
 JWTs verified against the provider's JWKS endpoint are the **only** channel: Basic
-and the login endpoint are off, and the local user-management endpoints answer
-`501 AUTH-1011` — user administration lives in the IAM, whose user directory
-backs `GET /api/users` instead. A token whose roles include any configured
+and the login endpoint are off, and the local user-management write endpoints
+answer `501 AUTH-1011` — user administration lives in the IAM, whose user
+directory backs `GET /api/users` and `GET /api/users/me` instead. A token whose
+roles include any configured
 root-role code (`kailash.auth.external.root-roles`) is treated as ROOT, and
 the same mapping decides the role shown for each user in that directory
 listing. Token roles are the IAM's permission codes, so `root-roles` has to

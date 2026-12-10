@@ -109,7 +109,8 @@ public interface UserApi {
   void changeOwnPassword(String oldPassword, String newPassword);
 
   /**
-   * Reads the caller's own profile (any authenticated user).
+   * Reads the caller's own profile (USER or ROOT; AGENT is rejected by the management-UI scope
+   * filter).
    *
    * @param userId the caller's own user id (the HTTP entry resolves it from AuthContext in the
    *     controller)

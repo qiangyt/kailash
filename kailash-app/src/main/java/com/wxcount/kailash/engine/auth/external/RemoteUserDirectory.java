@@ -122,6 +122,19 @@ public class RemoteUserDirectory {
     }
   }
 
+  @SuppressWarnings("PMD.AvoidSynchronizedStatement")
+  public Optional<DirectorySnapshot> currentFresh(DirectorySnapshot staleSnapshot) {
+    synchronized (this) {
+      CachedSnapshot cached = cache;
+      if (cached != null
+          && !cached.snapshot().equals(staleSnapshot)
+          && clock.instant().isBefore(cached.expiresAt())) {
+        return Optional.of(cached.snapshot());
+      }
+      return fetch();
+    }
+  }
+
   private Optional<DirectorySnapshot> fetch() {
     String url = directoryUrl();
     HttpRequest request =

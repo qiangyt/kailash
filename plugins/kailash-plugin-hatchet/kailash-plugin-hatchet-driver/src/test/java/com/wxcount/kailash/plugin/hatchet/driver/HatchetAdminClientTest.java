@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
@@ -24,9 +25,13 @@ import org.apache.hc.core5.http.message.BasicHeader;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -57,6 +62,7 @@ class HatchetAdminClientTest {
   private HatchetAdminClient client;
   private ListAppender<ILoggingEvent> logEvents;
   private Logger clientLogger;
+  private Logger sessionLogger;
 
   @BeforeEach
   void setUp() {
@@ -64,15 +70,19 @@ class HatchetAdminClientTest {
 
     client =
         new HatchetAdminClient(BASE, new SlotCredentials(ADMIN_EMAIL, ADMIN_PASSWORD, null), http);
+
     clientLogger = (Logger) LoggerFactory.getLogger(HatchetAdminClient.class);
+    sessionLogger = (Logger) LoggerFactory.getLogger(HatchetAdminSession.class);
     logEvents = new ListAppender<>();
     logEvents.start();
     clientLogger.addAppender(logEvents);
+    sessionLogger.addAppender(logEvents);
   }
 
   @AfterEach
   void tearDown() {
     clientLogger.detachAppender(logEvents);
+    sessionLogger.detachAppender(logEvents);
   }
 
   private static ClassicHttpResponse response(int status, String body) {
@@ -95,6 +105,10 @@ class HatchetAdminClientTest {
     return r;
   }
 
+  private static ClassicHttpResponse logoutOkResponse() {
+    return response(200, "{\"metadata\":{\"id\":\"user-1\"}}");
+  }
+
   @SafeVarargs
   private final void stubSequence(ResponseStub... stubs) throws IOException {
     List<ResponseStub> queue = new ArrayList<>(List.of(stubs));
@@ -107,12 +121,32 @@ class HatchetAdminClientTest {
                   .as("unexpected request: %s %s", req.getMethod(), req.getPath())
                   .isNotEmpty();
               ResponseStub stub = queue.remove(0);
-              assertThat(req.getPath()).endsWith(stub.pathSuffix);
-              return handler.handleResponse(stub.response);
+              assertThat(req.getPath()).endsWith(stub.pathSuffix());
+              if (stub.failure() != null) {
+                throw stub.failure();
+              }
+              return handler.handleResponse(stub.response());
             });
   }
 
-  private record ResponseStub(String pathSuffix, ClassicHttpResponse response) {}
+  private record ResponseStub(String pathSuffix, ClassicHttpResponse response, Exception failure) {
+
+    ResponseStub(String pathSuffix, ClassicHttpResponse response) {
+      this(pathSuffix, response, null);
+    }
+
+    static ResponseStub failure(String pathSuffix, Exception failure) {
+      return new ResponseStub(pathSuffix, null, failure);
+    }
+  }
+
+  private void openAndCloseSession() {
+    client.openSession().close();
+  }
+
+  private List<ILoggingEvent> logoutLogEvents() {
+    return logEvents.list.stream().filter(e -> e.getFormattedMessage().contains("logout")).toList();
+  }
 
   private static String cookieHeader(ClassicHttpRequest r) {
     try {
@@ -131,7 +165,8 @@ class HatchetAdminClientTest {
             "/api/v1/tenants",
             response(
                 200,
-                "{\"metadata\":{\"id\":\"uuid-1\"},\"slug\":\"kailash-slot-abc\",\"name\":\"n\"}")));
+                "{\"metadata\":{\"id\":\"uuid-1\"},\"slug\":\"kailash-slot-abc\",\"name\":\"n\"}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     String id;
     try (HatchetAdminSession session = client.openSession()) {
@@ -165,7 +200,8 @@ class HatchetAdminClientTest {
             "/api/v1/tenants",
             response(
                 200,
-                "{\"metadata\":{\"id\":\"uuid-2\"},\"slug\":\"kailash-slot-abc\",\"name\":\"n\"}")));
+                "{\"metadata\":{\"id\":\"uuid-2\"},\"slug\":\"kailash-slot-abc\",\"name\":\"n\"}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     String id;
     try (HatchetAdminSession session = client.openSession()) {
@@ -186,7 +222,8 @@ class HatchetAdminClientTest {
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
         new ResponseStub("/api/v1/tenants", response(401, "{}")),
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
-        new ResponseStub("/api/v1/tenants", response(401, "{}")));
+        new ResponseStub("/api/v1/tenants", response(401, "{}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession session = client.openSession()) {
       assertThatThrownBy(() -> session.createTenant("kailash-slot-abc", "n"))
@@ -222,7 +259,8 @@ class HatchetAdminClientTest {
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
         new ResponseStub(
             "/api/v1/tenants",
-            response(400, "{\"errors\":[\"Tenant with that slug already exists\"]}")));
+            response(400, "{\"errors\":[\"Tenant with that slug already exists\"]}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession session = client.openSession()) {
       assertThatThrownBy(() -> session.createTenant("kailash-slot-abc", "n"))
@@ -235,7 +273,8 @@ class HatchetAdminClientTest {
 
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
-        new ResponseStub("/api/v1/api-tokens/token-1", response(404, "{}")));
+        new ResponseStub("/api/v1/api-tokens/token-1", response(404, "{}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     client.revokeToken("token-1");
 
@@ -252,7 +291,8 @@ class HatchetAdminClientTest {
 
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
-        new ResponseStub("/api/v1/tenants/tenant-1", response(204, "")));
+        new ResponseStub("/api/v1/tenants/tenant-1", response(204, "")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     client.deleteTenant("tenant-1");
 
@@ -270,7 +310,8 @@ class HatchetAdminClientTest {
 
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
-        new ResponseStub("/api/v1/tenants/tenant-1", response(404, "{}")));
+        new ResponseStub("/api/v1/tenants/tenant-1", response(404, "{}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     client.deleteTenant("tenant-1");
 
@@ -288,7 +329,8 @@ class HatchetAdminClientTest {
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
         new ResponseStub(
-            "/api/v1/tenants/tenant-1", response(403, "{\"message\":\"only owners may delete\"}")));
+            "/api/v1/tenants/tenant-1", response(403, "{\"message\":\"only owners may delete\"}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     assertThatThrownBy(() -> client.deleteTenant("tenant-1"))
         .isInstanceOf(HatchetManagementException.class);
@@ -299,7 +341,8 @@ class HatchetAdminClientTest {
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
         new ResponseStub(
-            "/api/v1/tenants/no-such-id", response(404, "{\"errors\":[\"not found\"]}")));
+            "/api/v1/tenants/no-such-id", response(404, "{\"errors\":[\"not found\"]}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession session = client.openSession()) {
       assertThat(session.findTenant("no-such-id")).isEmpty();
@@ -320,7 +363,8 @@ class HatchetAdminClientTest {
                     + "\"tenant\":{\"metadata\":{\"id\":\"uuid-other\"},\"slug\":\"other-tenant\",\"name\":\"x\"}},"
                     + "{\"metadata\":{\"id\":\"m-2\"},\"user\":{},\"role\":\"OWNER\","
                     + "\"tenant\":{\"metadata\":{\"id\":\"uuid-hit\"},\"slug\":\"kailash-slot-abc\",\"name\":\"n\"}}"
-                    + "]}")));
+                    + "]}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession session = client.openSession()) {
       assertThat(session.findTenantBySlug("kailash-slot-abc"))
@@ -357,7 +401,8 @@ class HatchetAdminClientTest {
             "\"tenant\":{\"metadata\":{\"id\":\"uuid-hit\"},\"slug\":\"kailash-slot-abc\",\"name\":\"n\"}}");
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
-        new ResponseStub("/api/v1/users/memberships", response(200, "{\"rows\":[" + rows + "]}")));
+        new ResponseStub("/api/v1/users/memberships", response(200, "{\"rows\":[" + rows + "]}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession session = client.openSession()) {
       assertThat(session.findTenantBySlug("kailash-slot-abc"))
@@ -376,7 +421,8 @@ class HatchetAdminClientTest {
                 "{\"rows\":["
                     + "{\"metadata\":{\"id\":\"m-1\"},\"user\":{},\"role\":\"OWNER\","
                     + "\"tenant\":{\"metadata\":{\"id\":\"uuid-other\"},\"slug\":\"other-tenant\",\"name\":\"x\"}}"
-                    + "]}")));
+                    + "]}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession session = client.openSession()) {
       assertThat(session.findTenantBySlug("kailash-slot-abc")).isEmpty();
@@ -394,9 +440,11 @@ class HatchetAdminClientTest {
             response(
                 200,
                 "{\"metadata\":{\"id\":\"uuid-1\"},\"slug\":\"kailash-slot-abc\",\"name\":\"n\"}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()),
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
         new ResponseStub(
-            "/api/v1/tenants/uuid-1/api-tokens", response(200, "{\"token\":\"" + minted + "\"}")));
+            "/api/v1/tenants/uuid-1/api-tokens", response(200, "{\"token\":\"" + minted + "\"}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession session = client.openSession()) {
       session.createTenant("kailash-slot-abc", "n");
@@ -419,7 +467,8 @@ class HatchetAdminClientTest {
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
         new ResponseStub(
             "/api/v1/tenants/uuid-1/api-tokens",
-            response(200, "{\"token\":\"" + mintedJwt("tok-claim-1") + "\"}")));
+            response(200, "{\"token\":\"" + mintedJwt("tok-claim-1") + "\"}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     HatchetAdminClient.MintedToken out = client.mintToken("uuid-1", "kailash-slot-abc");
 
@@ -438,7 +487,8 @@ class HatchetAdminClientTest {
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
         new ResponseStub(
             "/api/v1/tenants/uuid-1/api-tokens",
-            response(200, "{\"token\":\"" + noClaimJwt + "\"}")));
+            response(200, "{\"token\":\"" + noClaimJwt + "\"}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     assertThatThrownBy(() -> client.mintToken("uuid-1", "kailash-slot-abc"))
         .isInstanceOf(HatchetManagementException.class)
@@ -450,7 +500,8 @@ class HatchetAdminClientTest {
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
         new ResponseStub(
-            "/api/v1/tenants/uuid-1/api-tokens", response(200, "{\"token\":\"not-a-jwt\"}")));
+            "/api/v1/tenants/uuid-1/api-tokens", response(200, "{\"token\":\"not-a-jwt\"}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     assertThatThrownBy(() -> client.mintToken("uuid-1", "kailash-slot-abc"))
         .isInstanceOf(HatchetManagementException.class)
@@ -472,7 +523,8 @@ class HatchetAdminClientTest {
           new ResponseStub("/api/v1/users/login", loginOkResponse()),
           new ResponseStub(
               "/api/v1/tenants/uuid-1/api-tokens",
-              response(200, "{\"token\":\"" + badToken + "\"}")));
+              response(200, "{\"token\":\"" + badToken + "\"}")),
+          new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
       assertThatThrownBy(() -> client.mintToken("uuid-1", "kailash-slot-abc"))
           .as("token=%s", badToken)
@@ -485,7 +537,8 @@ class HatchetAdminClientTest {
   void revokeToken_non404Error_rethrown() throws Exception {
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
-        new ResponseStub("/api/v1/api-tokens/token-1", response(500, "{\"x\":1}")));
+        new ResponseStub("/api/v1/api-tokens/token-1", response(500, "{\"x\":1}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     assertThatThrownBy(() -> client.revokeToken("token-1"))
         .isInstanceOf(HatchetManagementException.class);
@@ -503,12 +556,14 @@ class HatchetAdminClientTest {
             response(
                 200,
                 "{\"metadata\":{\"id\":\"uuid-1\"},\"slug\":\"kailash-slot-a\",\"name\":\"a\"}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()),
         new ResponseStub("/api/v1/users/login", loginOkResponse(secondJwt)),
         new ResponseStub(
             "/api/v1/tenants",
             response(
                 200,
-                "{\"metadata\":{\"id\":\"uuid-2\"},\"slug\":\"kailash-slot-b\",\"name\":\"b\"}")));
+                "{\"metadata\":{\"id\":\"uuid-2\"},\"slug\":\"kailash-slot-b\",\"name\":\"b\"}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession s1 = client.openSession()) {
       assertThat(s1.createTenant("kailash-slot-a", "a")).isEqualTo("uuid-1");
@@ -560,7 +615,9 @@ class HatchetAdminClientTest {
             "/api/v1/tenants",
             response(
                 200,
-                "{\"metadata\":{\"id\":\"uuid-b\"},\"slug\":\"kailash-slot-b\",\"name\":\"b\"}")));
+                "{\"metadata\":{\"id\":\"uuid-b\"},\"slug\":\"kailash-slot-b\",\"name\":\"b\"}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession sA = client.openSession();
         HatchetAdminSession sB = client.openSession()) {
@@ -603,7 +660,8 @@ class HatchetAdminClientTest {
   void deleteRateLimit_successPathIssuesDeleteWithSessionCookie() throws Exception {
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
-        new ResponseStub("/api/v1/tenants/uuid-1/rate-limits?key=k", response(200, "{}")));
+        new ResponseStub("/api/v1/tenants/uuid-1/rate-limits?key=k", response(200, "{}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession session = client.openSession()) {
       session.deleteRateLimit("uuid-1", "k");
@@ -631,7 +689,8 @@ class HatchetAdminClientTest {
   void findTenant_non404ManagementFailure_rethrows() throws Exception {
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
-        new ResponseStub("/api/v1/tenants/t-1", response(500, "{}")));
+        new ResponseStub("/api/v1/tenants/t-1", response(500, "{}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession session = client.openSession()) {
       assertThatThrownBy(() -> session.findTenant("t-1"))
@@ -707,7 +766,8 @@ class HatchetAdminClientTest {
     conflict.setEntity(unreadableEntity());
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
-        new ResponseStub("/api/v1/tenants", conflict));
+        new ResponseStub("/api/v1/tenants", conflict),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession session = client.openSession()) {
 
@@ -729,7 +789,8 @@ class HatchetAdminClientTest {
     unreadable.setEntity(unreadableEntity());
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
-        new ResponseStub("/api/v1/tenants", unreadable));
+        new ResponseStub("/api/v1/tenants", unreadable),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession session = client.openSession()) {
       assertThatThrownBy(() -> session.createTenant("kailash-slot-abc", "n"))
@@ -747,7 +808,8 @@ class HatchetAdminClientTest {
     BasicClassicHttpResponse noContent = new BasicClassicHttpResponse(204);
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
-        new ResponseStub("/api/v1/api-tokens/tok-1", noContent));
+        new ResponseStub("/api/v1/api-tokens/tok-1", noContent),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     client.revokeToken("tok-1");
 
@@ -768,7 +830,8 @@ class HatchetAdminClientTest {
             response(
                 200,
                 "{\"rows\":[{\"metadata\":{\"id\":\"tok-1\"},\"name\":\"kailash-slot-a\"},"
-                    + "{\"metadata\":{\"id\":\"tok-2\"},\"name\":\"kailash-slot-b\"}]}")));
+                    + "{\"metadata\":{\"id\":\"tok-2\"},\"name\":\"kailash-slot-b\"}]}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     List<HatchetAdminClient.TokenInfo> tokens = client.listTokens("t-1");
 
@@ -787,7 +850,8 @@ class HatchetAdminClientTest {
             response(200, "{\"metadata\":{\"id\":\"t-1\"},\"slug\":\"s\",\"name\":\"n\"}")),
         new ResponseStub(
             "/api/v1/tenants/t-1/step-run-queue-metrics", response(200, "{\"queues\":{}}")),
-        new ResponseStub("/api/v1/tenants/t-1/task-stats", response(200, "{\"totals\":{}}")));
+        new ResponseStub("/api/v1/tenants/t-1/task-stats", response(200, "{\"totals\":{}}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession session = client.openSession()) {
       HatchetAdminClient.TenantInfo tenant = session.getTenant("t-1");
@@ -801,7 +865,8 @@ class HatchetAdminClientTest {
   void cancelInFlightRuns_issuesPostWithFilter() throws Exception {
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
-        new ResponseStub("/api/v1/stable/tenants/t-1/tasks/cancel", response(200, "{}")));
+        new ResponseStub("/api/v1/stable/tenants/t-1/tasks/cancel", response(200, "{}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession session = client.openSession()) {
       session.cancelInFlightRuns("t-1");
@@ -817,6 +882,215 @@ class HatchetAdminClientTest {
   }
 
   @Test
+  void close_postsLogoutWithSessionCookie() throws Exception {
+    stubSequence(
+        new ResponseStub("/api/v1/users/login", loginOkResponse()),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
+
+    openAndCloseSession();
+
+    verify(http, times(1))
+        .execute(
+            argThat(
+                (ClassicHttpRequest r) ->
+                    "POST".equals(r.getMethod())
+                        && r.getPath().equals("/api/v1/users/logout")
+                        && cookieHeader(r) != null
+                        && cookieHeader(r).contains("hatchet=" + SESSION_JWT)),
+            any(HttpClientResponseHandler.class));
+
+    verify(http, times(1))
+        .execute(
+            argThat((ClassicHttpRequest r) -> r.getPath().endsWith("/api/v1/users/login")),
+            any(HttpClientResponseHandler.class));
+  }
+
+  @Test
+  void close_afterReLogin_logsOutWithReLoginCookie() throws Exception {
+    String reloginJwt = "session.relogin.jwt";
+    stubSequence(
+        new ResponseStub("/api/v1/users/login", loginOkResponse()),
+        new ResponseStub("/api/v1/tenants", response(401, "{\"errors\":[\"unauthorized\"]}")),
+        new ResponseStub("/api/v1/users/login", loginOkResponse(reloginJwt)),
+        new ResponseStub(
+            "/api/v1/tenants",
+            response(
+                200,
+                "{\"metadata\":{\"id\":\"uuid-1\"},\"slug\":\"kailash-slot-abc\",\"name\":\"n\"}")),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
+
+    try (HatchetAdminSession session = client.openSession()) {
+      session.createTenant("kailash-slot-abc", "n");
+    }
+
+    verify(http, times(1))
+        .execute(
+            argThat(
+                (ClassicHttpRequest r) ->
+                    "POST".equals(r.getMethod()) && r.getPath().equals("/api/v1/users/logout")),
+            any(HttpClientResponseHandler.class));
+
+    verify(http, times(1))
+        .execute(
+            argThat(
+                (ClassicHttpRequest r) ->
+                    r.getPath().equals("/api/v1/users/logout")
+                        && cookieHeader(r) != null
+                        && cookieHeader(r).contains("hatchet=" + reloginJwt)),
+            any(HttpClientResponseHandler.class));
+
+    verify(http, times(2))
+        .execute(
+            argThat((ClassicHttpRequest r) -> r.getPath().endsWith("/api/v1/users/login")),
+            any(HttpClientResponseHandler.class));
+  }
+
+  private static Stream<Exception> logoutFailures() {
+    return Stream.of(
+        new IOException("connection reset by peer"),
+        new IllegalStateException("Connection pool shut down"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("logoutFailures")
+  void close_logoutThrows_swallowedWithWarnLog(Exception failure) throws Exception {
+    stubSequence(
+        new ResponseStub("/api/v1/users/login", loginOkResponse()),
+        ResponseStub.failure("/api/v1/users/logout", failure));
+
+    assertThatCode(this::openAndCloseSession).doesNotThrowAnyException();
+
+    assertThat(logoutLogEvents())
+        .singleElement()
+        .satisfies(
+            event -> {
+              assertThat(event.getLevel()).isEqualTo(Level.WARN);
+
+              assertThat(event.getThrowableProxy()).isNotNull();
+              assertThat(event.getThrowableProxy().getMessage()).isEqualTo(failure.getMessage());
+            });
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {401, 403})
+  void close_logoutSessionAlreadyInvalid_loggedInfoWithoutReLogin(int status) throws Exception {
+    stubSequence(
+        new ResponseStub("/api/v1/users/login", loginOkResponse()),
+        new ResponseStub("/api/v1/users/logout", response(status, "{\"errors\":[\"forbidden\"]}")));
+
+    assertThatCode(this::openAndCloseSession).doesNotThrowAnyException();
+
+    verify(http, times(1))
+        .execute(
+            argThat(
+                (ClassicHttpRequest r) ->
+                    "POST".equals(r.getMethod())
+                        && r.getPath().equals("/api/v1/users/logout")
+                        && cookieHeader(r) != null),
+            any(HttpClientResponseHandler.class));
+
+    verify(http, times(1))
+        .execute(
+            argThat((ClassicHttpRequest r) -> r.getPath().endsWith("/api/v1/users/login")),
+            any(HttpClientResponseHandler.class));
+
+    assertThat(logoutLogEvents())
+        .singleElement()
+        .satisfies(
+            event -> {
+              assertThat(event.getLevel()).isEqualTo(Level.INFO);
+              assertThat(event.getFormattedMessage()).contains("status=" + status);
+            });
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {404, 500})
+  void close_logoutRejected_swallowedWithWarnLog(int status) throws Exception {
+    stubSequence(
+        new ResponseStub("/api/v1/users/login", loginOkResponse()),
+        new ResponseStub("/api/v1/users/logout", response(status, "{\"errors\":[\"boom\"]}")));
+
+    assertThatCode(this::openAndCloseSession).doesNotThrowAnyException();
+
+    assertThat(logoutLogEvents())
+        .singleElement()
+        .satisfies(
+            event -> {
+              assertThat(event.getLevel()).isEqualTo(Level.WARN);
+              assertThat(event.getFormattedMessage()).contains("status=" + status);
+            });
+  }
+
+  @Test
+  void logoutLogs_neverContainCookie() throws Exception {
+    String jwt = "session.logout.secret-cookie-value";
+    for (ResponseStub logoutStub :
+        new ResponseStub[] {
+          new ResponseStub("/api/v1/users/logout", logoutOkResponse()),
+          new ResponseStub("/api/v1/users/logout", response(403, "{}")),
+          new ResponseStub("/api/v1/users/logout", response(500, "{}")),
+          ResponseStub.failure("/api/v1/users/logout", new IOException("connection reset"))
+        }) {
+      logEvents.list.clear();
+      stubSequence(new ResponseStub("/api/v1/users/login", loginOkResponse(jwt)), logoutStub);
+
+      openAndCloseSession();
+
+      assertThat(logoutLogEvents()).as("logout stub=%s", logoutStub).isNotEmpty();
+      for (ILoggingEvent e : logEvents.list) {
+        String text =
+            e.getFormattedMessage()
+                + (e.getThrowableProxy() == null ? "" : e.getThrowableProxy().getMessage());
+        assertThat(text).doesNotContain(jwt);
+      }
+    }
+  }
+
+  @Test
+  void closeTwice_isSafe_logsOutOnce() throws Exception {
+    stubSequence(
+        new ResponseStub("/api/v1/users/login", loginOkResponse()),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
+
+    HatchetAdminSession session = client.openSession();
+    session.close();
+    assertThatCode(session::close).doesNotThrowAnyException();
+
+    verify(http, times(1))
+        .execute(
+            argThat(
+                (ClassicHttpRequest r) ->
+                    "POST".equals(r.getMethod()) && r.getPath().equals("/api/v1/users/logout")),
+            any(HttpClientResponseHandler.class));
+  }
+
+  @Test
+  void businessCallThrows_logoutFailureNotAddedAsSuppressed() throws Exception {
+    stubSequence(
+        new ResponseStub("/api/v1/users/login", loginOkResponse()),
+        new ResponseStub("/api/v1/tenants", response(500, "{}")),
+        ResponseStub.failure("/api/v1/users/logout", new IOException("connection reset")));
+
+    assertThatThrownBy(
+            () -> {
+              try (HatchetAdminSession session = client.openSession()) {
+                session.createTenant("kailash-slot-abc", "n");
+              }
+            })
+        .isInstanceOfSatisfying(
+            HatchetManagementException.class,
+            e -> {
+
+              assertThat(e.getMessage()).contains("status=500");
+              assertThat(e.getSuppressed()).isEmpty();
+            });
+
+    assertThat(logoutLogEvents())
+        .singleElement()
+        .satisfies(event -> assertThat(event.getLevel()).isEqualTo(Level.WARN));
+  }
+
+  @Test
   void close_closesUnderlyingHttpClient() throws Exception {
     client.close();
     verify(http).close();
@@ -827,7 +1101,9 @@ class HatchetAdminClientTest {
     HatchetAdminClient slashed =
         new HatchetAdminClient(
             "http://hatchet:8888/", new SlotCredentials(ADMIN_EMAIL, ADMIN_PASSWORD, null), http);
-    stubSequence(new ResponseStub("/api/v1/users/login", loginOkResponse()));
+    stubSequence(
+        new ResponseStub("/api/v1/users/login", loginOkResponse()),
+        new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession session = slashed.openSession()) {
       assertThat(session.currentCookie()).isEqualTo(SESSION_JWT);

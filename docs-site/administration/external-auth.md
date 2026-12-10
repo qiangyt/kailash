@@ -33,12 +33,13 @@ targets standalone or delivered deployments that run next to an IAM.
   configured audience. Basic auth and the `?token=`
   query fallback answer `401`; the login endpoint answers `501 AUTH-1011`
   (see the next bullet).
-- **User administration moves to the IAM.** The local user-management
+- **User administration moves to the IAM.** Local user-management write
   endpoints answer `501 AUTH-1011` (`MODE_EXTERNAL`) — including
-  `POST /api/auth/login`, since logging in *is* local user administration;
-  `GET /api/users` reads the IAM's user directory instead of the local
-  table, and derives each listed user's role from the directory roles with
-  the same mapping as tokens.
+  `POST /api/auth/login`, since logging in *is* local user administration.
+  `GET /api/users` and `GET /api/users/me` read the IAM's user directory
+  instead of the local table; `/me` returns the caller's server-calculated
+  role, and the listed roles use the same mapping as tokens. AGENT accounts
+  cannot use the management UI and receive `403` from `/me`.
 - **The web UI redirects.** The login form is replaced by a "Sign in with IAM"
   button that runs an OIDC redirect (see [Web UI](../guides/web-ui.md)).
 - **ROOT is mapped, not seeded into use.** A token whose `roles` claim

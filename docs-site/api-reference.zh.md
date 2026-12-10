@@ -161,7 +161,7 @@ HTTP 面已随反向 JSON-RPC 改造删除（`kailash-agent` 只消费该 WebSoc
 | `GET` | `/api/users` | ROOT | 列全部用户。external 认证模式下改列 IAM 目录。 |
 | `DELETE` | `/api/users/{id}` | ROOT | 删用户。名下仍有活跃 slot → 409（`AUTH-1007`）；名下仍有快照 → 409（`AUTH-1012`）。 |
 | `PATCH` | `/api/users/{id}/password` | ROOT | 重置任意用户密码；不验旧密。 |
-| `GET` | `/api/users/me` | any user | 调用者本人资料（id、username、nickName、role）。external 认证模式下改读 IAM 目录，返回服务端算好的角色。 |
+| `GET` | `/api/users/me` | USER / ROOT | 调用者本人资料（id、username、nickName、role）。external 认证模式下改读 IAM 目录，返回服务端算好的角色；AGENT 返回 403。 |
 | `PATCH` | `/api/users/me` | any user | 改本人 username 和/或 nickName（至少一个字段；角色不可自改）。 |
 | `PATCH` | `/api/users/me/password` | any user | 改本人密码；验旧密。 |
 

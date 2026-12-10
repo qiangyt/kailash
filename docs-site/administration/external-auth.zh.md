@@ -23,9 +23,10 @@ tags: [administration]
 - **Bearer JWT 是唯一通道。** token 经 IAM 的 JWKS 端点验签（键集缓存 15 分钟），`iss`
   claim 必须与配置的 issuer 严格相等，`aud` claim 必须包含配置的 audience。Basic 认证和 `?token=` query 回落回 `401`；login
   端点回 `501 AUTH-1011`（见下一条）。
-- **用户管理搬进 IAM。** 本地用户管理端点回 `501 AUTH-1011`（`MODE_EXTERNAL`）——包括
-  `POST /api/auth/login`，因为登录本身就属于本地用户体系；`GET /api/users` 改读 IAM
-  的用户目录而不是本地表，并按目录里的 roles 判定每个用户的角色——映射方式与 token 侧相同。
+- **用户管理搬进 IAM。** 本地用户管理写端点回 `501 AUTH-1011`（`MODE_EXTERNAL`）——包括
+  `POST /api/auth/login`，因为登录本身就属于本地用户体系；`GET /api/users` 与
+  `GET /api/users/me` 改读 IAM 的用户目录而不是本地表，`/me` 返回服务端算好的调用者角色，
+  列表角色也与 token 侧用同一套映射。AGENT 账号不能使用管理界面，调 `/me` 会收到 `403`。
 - **Web 界面改成跳转。** 登录表单换成「Sign in with IAM」按钮，走 OIDC 跳转（见
   [Web 界面](../guides/web-ui.zh.md)）。
 - **ROOT 是映射来的，不再 seed 出来用。** token 的 `roles` claim 含任一配置的 root 映射码

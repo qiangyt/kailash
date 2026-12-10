@@ -50,6 +50,7 @@ export default {
     retry: "Retry",
     oidcFailed: "Failed to start OIDC sign-in: {message}",
     oidcCallbackFailed: "OIDC sign-in rejected by the identity service: {message}",
+    agentUiForbidden: "AGENT accounts cannot sign in to the management UI",
   },
   slots: {
     searchPlaceholder: "Search ID / resource / caller app / run",
