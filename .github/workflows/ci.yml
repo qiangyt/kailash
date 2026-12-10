@@ -24,6 +24,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate tools pin
+        env:
+          MAVEN_TOOLS_SHA: ${{ vars.MAVEN_TOOLS_SHA }}
+        run: |
+          set -euo pipefail
+          [[ "$MAVEN_TOOLS_SHA" =~ ^[0-9a-f]{40}$ ]]
+      - name: Checkout pinned tools
+        uses: actions/checkout@v4
+        with:
+          repository: qiangyt/maven
+          ref: ${{ vars.MAVEN_TOOLS_SHA }}
+          path: tools-repo
+      - name: Write public-only Maven settings
+        run: |
+          set -euo pipefail
+          PYTHONPATH=tools-repo python3 -m tools.maven_publish write-public-settings \
+            --output "$RUNNER_TEMP/public-settings.xml"
       - uses: actions/setup-java@v4
         with:
           distribution: liberica
@@ -40,9 +57,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libldap2 libgssapi-krb5-2 libsasl2-2
       - name: Build (includes license header check; excludes the go/rust clients — dedicated jobs below)
-        run: mvn -B -pl '!clients/kailash-client-go,!clients/kailash-client-rust' install
+        run: mvn -B -s "$RUNNER_TEMP/public-settings.xml" -pl '!clients/kailash-client-go,!clients/kailash-client-rust' install
       - name: License header check (explicit)
-        run: mvn -B license:check
+        run: mvn -B -s "$RUNNER_TEMP/public-settings.xml" license:check
 
   client-python:
     name: Python client (fresh install + import)
