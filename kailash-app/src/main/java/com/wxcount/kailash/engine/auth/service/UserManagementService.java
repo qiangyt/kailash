@@ -191,11 +191,23 @@ public class UserManagementService {
     RemoteUserDirectory directory = requireRemoteDirectory("getCurrentUserFromDirectory");
     DirectorySnapshot snapshot =
         directory.current().orElseThrow(() -> directoryUnavailable("GET /api/users/me"));
-    return snapshot.list().stream()
-        .filter(user -> user.id().equals(userId))
-        .findFirst()
+    Optional<DirectoryUser> found = findDirectoryUser(snapshot, userId);
+    if (found.isEmpty()) {
+
+      snapshot =
+          directory
+              .currentFresh(snapshot)
+              .orElseThrow(() -> directoryUnavailable("GET /api/users/me"));
+      found = findDirectoryUser(snapshot, userId);
+    }
+    return found
         .map(user -> toDirectoryResponse(directory, user))
         .orElseThrow(() -> new NotFoundException(AuthErrorCode.USER_NOT_FOUND));
+  }
+
+  private static Optional<DirectoryUser> findDirectoryUser(
+      DirectorySnapshot snapshot, String userId) {
+    return snapshot.list().stream().filter(user -> user.id().equals(userId)).findFirst();
   }
 
   private RemoteUserDirectory requireRemoteDirectory(String operation) {

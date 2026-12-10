@@ -7,6 +7,7 @@ import { createRouter, createWebHashHistory } from "vue-router";
 import { Message } from "@arco-design/web-vue";
 import { i18n } from "../i18n";
 import { useAuthStore, hasOidcCallbackParams, consumeOidcErrorCallback } from "../stores/auth";
+import { AuthError } from "../api/auth";
 import LoginView from "../views/LoginView.vue";
 import SlotsView from "../views/SlotsView.vue";
 import SnapshotsView from "../views/SnapshotsView.vue";
@@ -47,6 +48,9 @@ router.beforeEach(async (to) => {
     try {
       await auth.completeOidcSignin();
     } catch (e) {
+      if (e instanceof AuthError && e.status === 403) {
+        Message.error(i18n.global.t("login.agentUiForbidden"));
+      }
 
       console.warn("[router] OIDC callback handling failed; callback params cleaned up", e);
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.hash);
@@ -66,6 +70,9 @@ router.beforeEach(async (to) => {
       try {
         await auth.hydrateOidcSession();
       } catch (e) {
+        if (e instanceof AuthError && e.status === 403) {
+          Message.error(i18n.global.t("login.agentUiForbidden"));
+        }
         console.warn(
           "[router] OIDC session restore failed (missing config or unreadable session storage); proceeding to login page",
           e,
@@ -79,7 +86,10 @@ router.beforeEach(async (to) => {
   if (auth.user === null) {
     try {
       await auth.fetchMe();
-    } catch {
+    } catch (e) {
+      if (e instanceof AuthError && e.status === 403) {
+        Message.error(i18n.global.t("login.agentUiForbidden"));
+      }
 
     }
     if (!auth.isLoggedIn) {

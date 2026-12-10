@@ -495,7 +495,7 @@ class UserManagementServiceTest {
   }
 
   @Test
-  void getCurrentUserFromDirectory_unknownUser_throws404() {
+  void getCurrentUserFromDirectory_cacheMiss_forcesRefreshAndReturnsNewUser() {
     RemoteUserDirectory directory = mock(RemoteUserDirectory.class);
     when(directory.current())
         .thenReturn(
@@ -504,6 +504,45 @@ class UserManagementServiceTest {
                     List.of(
                         new DirectoryUser(
                             "u-1", "zhangsan", "Zhang San", "active", List.of("KB_VIEWER"))))));
+    when(directory.currentFresh(any(DirectorySnapshot.class)))
+        .thenReturn(
+            Optional.of(
+                new DirectorySnapshot(
+                    List.of(
+                        new DirectoryUser(
+                            "u-new", "new-user", "New User", "active", List.of("KAILASH_ROOT"))))));
+    when(directory.kailashRoleOf(any(DirectoryUser.class))).thenReturn(UserRole.ROOT);
+    when(remoteUserDirectory.getIfAvailable()).thenReturn(directory);
+
+    UserResponse current = service.getCurrentUserFromDirectory("u-new");
+
+    assertEquals("u-new", current.id());
+    assertEquals("ROOT", current.role());
+    verify(directory).currentFresh(any(DirectorySnapshot.class));
+  }
+
+  @Test
+  void getCurrentUserFromDirectory_cacheMissRefreshUnavailable_throws503() {
+    RemoteUserDirectory directory = mock(RemoteUserDirectory.class);
+    when(directory.current()).thenReturn(Optional.of(new DirectorySnapshot(List.of())));
+    when(directory.currentFresh(any(DirectorySnapshot.class))).thenReturn(Optional.empty());
+    when(remoteUserDirectory.getIfAvailable()).thenReturn(directory);
+
+    ServiceUnavailableException ex =
+        assertThrows(
+            ServiceUnavailableException.class, () -> service.getCurrentUserFromDirectory("u-new"));
+    assertEquals("KAILASH-4003", ex.getErrorCode().code());
+  }
+
+  @Test
+  void getCurrentUserFromDirectory_unknownUser_throws404() {
+    RemoteUserDirectory directory = mock(RemoteUserDirectory.class);
+    DirectorySnapshot snapshot =
+        new DirectorySnapshot(
+            List.of(
+                new DirectoryUser("u-1", "zhangsan", "Zhang San", "active", List.of("KB_VIEWER"))));
+    when(directory.current()).thenReturn(Optional.of(snapshot));
+    when(directory.currentFresh(any(DirectorySnapshot.class))).thenReturn(Optional.of(snapshot));
     when(remoteUserDirectory.getIfAvailable()).thenReturn(directory);
 
     assertThrows(NotFoundException.class, () -> service.getCurrentUserFromDirectory("missing"));

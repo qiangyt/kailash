@@ -30,10 +30,13 @@ public final class HatchetAdminSession implements AutoCloseable {
 
   private static final String TENANTS_PATH = "/api/v1/tenants";
   private static final String MEMBERSHIPS_PATH = "/api/v1/users/memberships";
+  private static final String LOGOUT_PATH = "/api/v1/users/logout";
   private static final String COOKIE_NAME = "hatchet";
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
   private String cookie;
+
+  private boolean closed;
 
   private final CloseableHttpClient http;
   private final String baseUrl;
@@ -186,7 +189,40 @@ public final class HatchetAdminSession implements AutoCloseable {
 
   @Override
   public void close() {
+    if (closed) {
+      return;
+    }
+    closed = true;
+    HttpPost req = new HttpPost(baseUrl + LOGOUT_PATH);
+    req.addHeader("Cookie", COOKIE_NAME + "=" + cookie);
+    try {
+      int status = http.execute(req, ClassicHttpResponse::getCode);
+      logLogoutResult(status);
+    } catch (Exception e) {
+      log.warn(
+          "[hatchet-admin] logout failed, the session row stays until the engine's expiry"
+              + " cleanup: path="
+              + LOGOUT_PATH,
+          e);
+    }
+  }
 
+  private static void logLogoutResult(int status) {
+    if (status == 401 || status == 403) {
+      log.info(
+          "[hatchet-admin] logout skipped: the session is already invalid on the engine, no row"
+              + " to delete: status={} path={}",
+          status,
+          LOGOUT_PATH);
+    } else if (status >= 400) {
+      log.warn(
+          "[hatchet-admin] logout rejected, the session row stays until the engine's expiry"
+              + " cleanup: status={} path={}",
+          status,
+          LOGOUT_PATH);
+    } else if (log.isDebugEnabled()) {
+      log.debug("[hatchet-admin] {} ok: status={}", LOGOUT_PATH, status);
+    }
   }
 
   private static HatchetAdminClient.TenantInfo toTenantInfo(JsonNode body) {

@@ -15,7 +15,7 @@
 
 另有一条窄口回退：`?token=<bearer>` **只在 CDP（Chrome DevTools Protocol）面路径**受理——WebSocket 升级 `/api/slots/{slotId}/cdp` 与 `/cdp/json/version|list` 发现端点——因为 CDP 生态的 stock 客户端没法给 WebSocket 升级请求带头。其余 REST 端点一律要求 `Authorization` 头、缺头即 401——token 不必出现在普通 API 面的 URL 里。
 
-**`external`**——kailash 改为信任外部 IAM 提供方（任何兼容 OIDC / JWKS 的身份提供方）。经该提供方的 JWKS 端点验签的 Bearer JWT 是**唯一**通道：Basic 和登录端点关闭，本地用户管理端点一律答 `501 AUTH-1011`——用户管理归该 IAM，`GET /api/users` 也改为列它的用户目录。token 的 roles 里带任一配置的 root 映射码（`kailash.auth.external.root-roles`）即为 ROOT；目录列表里每个用户的角色也按同一份映射码判定。token 的 roles 是 IAM 的权限码，所以 `root-roles` 必须配成真实存在的码——缺省 `KAILASH_ROOT` 只是占位（见[外部认证（IAM）](../administration/external-auth.zh.md)）。external 模式要求 issuer/JWKS/目录等配置齐全；配了一半的 external 模式 kailash 拒绝启动，而不是收下无法验签的 token 带病运行。
+**`external`**——kailash 改为信任外部 IAM 提供方（任何兼容 OIDC / JWKS 的身份提供方）。经该提供方的 JWKS 端点验签的 Bearer JWT 是**唯一**通道：Basic 和登录端点关闭，本地用户管理**写端点**答 `501 AUTH-1011`——用户管理归该 IAM，`GET /api/users` 与 `GET /api/users/me` 改为读它的用户目录。token 的 roles 里带任一配置的 root 映射码（`kailash.auth.external.root-roles`）即为 ROOT；目录列表里每个用户的角色也按同一份映射码判定。token 的 roles 是 IAM 的权限码，所以 `root-roles` 必须配成真实存在的码——缺省 `KAILASH_ROOT` 只是占位（见[外部认证（IAM）](../administration/external-auth.zh.md)）。external 模式要求 issuer/JWKS/目录等配置齐全；配了一半的 external 模式 kailash 拒绝启动，而不是收下无法验签的 token 带病运行。
 
 ## 可观测性端点
 

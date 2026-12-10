@@ -50,6 +50,7 @@ export default {
     retry: "重试",
     oidcFailed: "OIDC 登录发起失败：{message}",
     oidcCallbackFailed: "OIDC 登录被身份服务拒绝：{message}",
+    agentUiForbidden: "AGENT 账号不能登录管理界面",
   },
   slots: {
     searchPlaceholder: "搜索 ID / 资源名 / 调用方 App / Run",
