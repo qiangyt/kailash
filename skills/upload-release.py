@@ -76,7 +76,8 @@ def missing_tag_message(tag: str) -> str:
     return (
         f"tag '{tag}' does not exist on https://github.com/{GITHUB_REPO}; this script never "
         "creates tags -- publish the commit and the tag first via the export-github.py flow "
-        "(export the repo, push it, create the tag there), then re-run this script"
+        "(it exports, syncs the tags, and pushes the branch and tags after the final push "
+        "confirmation), then re-run this script"
     )
 
 def api_token() -> str:
