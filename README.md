@@ -1,3 +1,6 @@
+> [!WARNING]
+> **Not ready for public release.** This repository is currently public only to facilitate ongoing engineering work (CI, publishing infrastructure). The project has not been officially released — everything here is subject to change and should not be treated as a published version.
+
 English | [简体中文](README.zh.md)
 
 # kailash
