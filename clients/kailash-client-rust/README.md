@@ -16,7 +16,7 @@ feature flips back to the platform TLS stack.
 
 ```toml
 [dependencies]
-kailash-client = "0.10.1"
+kailash-client = "0.10.2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
