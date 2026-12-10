@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://qiangyt.github.io/kailash/dev/zh/clients/java/">
       
       
-        <link rel="prev" href="../">
+        <link rel="prev" href="../maven-repository/">
       
       
         <link rel="next" href="../python/">
@@ -1408,6 +1408,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../maven-repository/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maven 仓库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -2598,7 +2626,9 @@
 （<code>RedisPinnedSlotSpec</code>，<code>com.wxcount.kailash.plugin.redispinned</code>）与
 <code>kailash-plugin-redis-ns-sdk</code>（<code>RedisNsSlotSpec</code>，
 <code>com.wxcount.kailash.plugin.redisns</code>）——按你要 acquire 的 category 选配。</p>
-<p>client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本。当前版本发布到哪里，见 client README。</p>
+<p>client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本。artifact 发布在公共
+Maven 仓库：你的构建需要的仓库配置、以及 Pages 与 Maven Central 的版本差异，
+见 <a href="../maven-repository/">Maven 仓库</a>。</p>
 <h2 id="minimal-example">最小例子<a class="headerlink" href="#minimal-example" title="Permanent link">&para;</a></h2>
 <p>acquire 一个 <code>redis</code> slot、打印连接 URL、在 <code>finally</code> 里 release（这种形态会把底层资源一起清掉）：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">com.wxcount.common.rest.ApiClient</span><span class="p">;</span>

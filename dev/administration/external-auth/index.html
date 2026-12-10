@@ -1406,6 +1406,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../clients/maven-repository/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maven Repository
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../clients/java/" class="md-nav__link">
         
   
@@ -2682,12 +2710,13 @@ targets standalone or delivered deployments that run next to an IAM.</p>
   configured audience. Basic auth and the <code>?token=</code>
   query fallback answer <code>401</code>; the login endpoint answers <code>501 AUTH-1011</code>
   (see the next bullet).</li>
-<li><strong>User administration moves to the IAM.</strong> The local user-management
+<li><strong>User administration moves to the IAM.</strong> Local user-management write
   endpoints answer <code>501 AUTH-1011</code> (<code>MODE_EXTERNAL</code>) — including
-  <code>POST /api/auth/login</code>, since logging in <em>is</em> local user administration;
-  <code>GET /api/users</code> reads the IAM's user directory instead of the local
-  table, and derives each listed user's role from the directory roles with
-  the same mapping as tokens.</li>
+  <code>POST /api/auth/login</code>, since logging in <em>is</em> local user administration.
+  <code>GET /api/users</code> and <code>GET /api/users/me</code> read the IAM's user directory
+  instead of the local table; <code>/me</code> returns the caller's server-calculated
+  role, and the listed roles use the same mapping as tokens. AGENT accounts
+  cannot use the management UI and receive <code>403</code> from <code>/me</code>.</li>
 <li><strong>The web UI redirects.</strong> The login form is replaced by a "Sign in with IAM"
   button that runs an OIDC redirect (see <a href="../../guides/web-ui/">Web UI</a>).</li>
 <li><strong>ROOT is mapped, not seeded into use.</strong> A token whose <code>roles</code> claim

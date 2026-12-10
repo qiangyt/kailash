@@ -1406,6 +1406,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../clients/maven-repository/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maven 仓库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../clients/java/" class="md-nav__link">
         
   
@@ -3325,8 +3353,8 @@ HTTP 面已随反向 JSON-RPC 改造删除（<code>kailash-agent</code> 只消�
 <tr>
 <td><code>GET</code></td>
 <td><code>/api/users/me</code></td>
-<td>any user</td>
-<td>调用者本人资料（id、username、nickName、role）。external 认证模式下改读 IAM 目录，返回服务端算好的角色。</td>
+<td>USER / ROOT</td>
+<td>调用者本人资料（id、username、nickName、role）。external 认证模式下改读 IAM 目录，返回服务端算好的角色；AGENT 返回 403。</td>
 </tr>
 <tr>
 <td><code>PATCH</code></td>

@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://qiangyt.github.io/kailash/dev/clients/java/">
       
       
-        <link rel="prev" href="../">
+        <link rel="prev" href="../maven-repository/">
       
       
         <link rel="next" href="../python/">
@@ -1408,6 +1408,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../maven-repository/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maven Repository
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -2606,8 +2634,9 @@ artifact.</p>
 (<code>RedisNsSlotSpec</code>, <code>com.wxcount.kailash.plugin.redisns</code>) — pick the one
 matching the category you acquire.</p>
 <p>The client version tracks the kailash release version — use the release that
-matches your server. See the client README for where the current release is
-published.</p>
+matches your server. Artifacts are published to the public Maven repository:
+for the repository configuration your build needs and how Pages differs from
+Maven Central, see <a href="../maven-repository/">Maven Repository</a>.</p>
 <h2 id="minimal-example">Minimal example<a class="headerlink" href="#minimal-example" title="Permanent link">&para;</a></h2>
 <p>Acquire a <code>redis</code> slot, print its connection URL, release in <code>finally</code> (the form that also deprovisions the underlying resource):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">com.wxcount.common.rest.ApiClient</span><span class="p">;</span>

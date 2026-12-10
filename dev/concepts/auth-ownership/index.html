@@ -1557,6 +1557,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../clients/maven-repository/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maven Repository
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../clients/java/" class="md-nav__link">
         
   
@@ -2693,9 +2721,10 @@ surface.</p>
 <p><strong><code>external</code></strong> — kailash trusts an external IAM provider (any OIDC /
 JWKS-compatible identity provider) instead. Bearer
 JWTs verified against the provider's JWKS endpoint are the <strong>only</strong> channel: Basic
-and the login endpoint are off, and the local user-management endpoints answer
-<code>501 AUTH-1011</code> — user administration lives in the IAM, whose user directory
-backs <code>GET /api/users</code> instead. A token whose roles include any configured
+and the login endpoint are off, and the local user-management write endpoints
+answer <code>501 AUTH-1011</code> — user administration lives in the IAM, whose user
+directory backs <code>GET /api/users</code> and <code>GET /api/users/me</code> instead. A token whose
+roles include any configured
 root-role code (<code>kailash.auth.external.root-roles</code>) is treated as ROOT, and
 the same mapping decides the role shown for each user in that directory
 listing. Token roles are the IAM's permission codes, so <code>root-roles</code> has to

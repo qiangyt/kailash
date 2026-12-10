@@ -1406,6 +1406,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../clients/maven-repository/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maven 仓库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../clients/java/" class="md-nav__link">
         
   
@@ -2672,9 +2700,10 @@
 <li><strong>Bearer JWT 是唯一通道。</strong> token 经 IAM 的 JWKS 端点验签（键集缓存 15 分钟），<code>iss</code>
   claim 必须与配置的 issuer 严格相等，<code>aud</code> claim 必须包含配置的 audience。Basic 认证和 <code>?token=</code> query 回落回 <code>401</code>；login
   端点回 <code>501 AUTH-1011</code>（见下一条）。</li>
-<li><strong>用户管理搬进 IAM。</strong> 本地用户管理端点回 <code>501 AUTH-1011</code>（<code>MODE_EXTERNAL</code>）——包括
-  <code>POST /api/auth/login</code>，因为登录本身就属于本地用户体系；<code>GET /api/users</code> 改读 IAM
-  的用户目录而不是本地表，并按目录里的 roles 判定每个用户的角色——映射方式与 token 侧相同。</li>
+<li><strong>用户管理搬进 IAM。</strong> 本地用户管理写端点回 <code>501 AUTH-1011</code>（<code>MODE_EXTERNAL</code>）——包括
+  <code>POST /api/auth/login</code>，因为登录本身就属于本地用户体系；<code>GET /api/users</code> 与
+  <code>GET /api/users/me</code> 改读 IAM 的用户目录而不是本地表，<code>/me</code> 返回服务端算好的调用者角色，
+  列表角色也与 token 侧用同一套映射。AGENT 账号不能使用管理界面，调 <code>/me</code> 会收到 <code>403</code>。</li>
 <li><strong>Web 界面改成跳转。</strong> 登录表单换成「Sign in with IAM」按钮，走 OIDC 跳转（见
   <a href="../../guides/web-ui/">Web 界面</a>）。</li>
 <li><strong>ROOT 是映射来的，不再 seed 出来用。</strong> token 的 <code>roles</code> claim 含任一配置的 root 映射码

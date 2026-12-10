@@ -1406,6 +1406,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../clients/maven-repository/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maven Repository
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../clients/java/" class="md-nav__link">
         
   
@@ -3442,8 +3470,8 @@ the caller's server-calculated role. Password hashes never leave the API.</p>
 <tr>
 <td><code>GET</code></td>
 <td><code>/api/users/me</code></td>
-<td>any user</td>
-<td>The caller's own profile (id, username, nickName, role). In external auth mode this reads the IAM directory and returns the server-calculated role.</td>
+<td>USER / ROOT</td>
+<td>The caller's own profile (id, username, nickName, role). In external auth mode this reads the IAM directory and returns the server-calculated role. AGENT is rejected with 403.</td>
 </tr>
 <tr>
 <td><code>PATCH</code></td>

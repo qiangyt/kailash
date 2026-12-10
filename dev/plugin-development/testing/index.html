@@ -1406,6 +1406,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../clients/maven-repository/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maven Repository
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../clients/java/" class="md-nav__link">
         
   
@@ -2850,6 +2878,11 @@ classifier is the <strong>driver contract harness</strong> — <code>DriverContr
 (Level 2 below). Pin it to the same kailash version as your other kailash
 artifacts; a test jar's test-scope dependencies do not propagate, but JUnit
 and Testcontainers are already covered by the entries above.</p>
+<p>Both <code>kailash-test</code> and the <code>kailash-sdk</code> <code>tests</code> jar are published
+artifacts, not local-only builds: every kailash release publishes them to
+the public Maven repository. If your build cannot resolve them, configure
+the repository as described in
+<a href="../../clients/maven-repository/">Maven Repository</a>.</p>
 <h2 id="level-1-driver-unit-tests">Level 1: driver unit tests<a class="headerlink" href="#level-1-driver-unit-tests" title="Permanent link">&para;</a></h2>
 <p>A driver is a plain class — instantiate it directly. For the two engine-provided
 collaborators, use the sdk's in-memory store and your own catalog:</p>

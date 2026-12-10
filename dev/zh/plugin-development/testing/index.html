@@ -1406,6 +1406,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../clients/maven-repository/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maven 仓库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../clients/java/" class="md-nav__link">
         
   
@@ -2844,6 +2872,9 @@ auto-configuration 在测试里的装配方式与生产完全一致（编译期�
 <code>com.wxcount.kailash.sdk.test.harness</code> 包（见下面层级 2）。版本钉到你其它 kailash
 artifact 所用的同一版本；test jar 自身的 test scope 依赖不传递，但 JUnit 与
 Testcontainers 已被上面两条依赖覆盖。</p>
+<p><code>kailash-test</code> 与 <code>kailash-sdk</code> 的 <code>tests</code> jar 都是发布出去的 artifact，不是只能本地
+构建：每个 kailash release 都会把它们发布到公共 Maven 仓库。你的构建解析不到它们时，
+按 <a href="../../clients/maven-repository/">Maven 仓库</a> 的说明配置仓库即可。</p>
 <h2 id="level-1-driver-unit-tests">层级 1：driver 单测<a class="headerlink" href="#level-1-driver-unit-tests" title="Permanent link">&para;</a></h2>
 <p>driver 是普通类——直接 new。两个 engine 协作者用 sdk 的内存实现和你自己的 catalog：</p>
 <ul>
