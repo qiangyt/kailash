@@ -23,10 +23,6 @@ on:
         description: "Pages release tag, for example v0.10.1 (required for surface=all/maven)"
         required: false
         type: string
-      release_sha:
-        description: "Full 40-character commit SHA the tag resolves to (required for surface=all/maven)"
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -36,22 +32,17 @@ jobs:
     name: Validate release inputs
     runs-on: ubuntu-latest
     steps:
-      - name: Validate release tag and SHA for Maven surfaces
+      - name: Validate release tag for Maven surfaces
 
         env:
           SURFACE: ${{ inputs.surface }}
           RELEASE_TAG: ${{ inputs.release_tag }}
-          RELEASE_SHA: ${{ inputs.release_sha }}
         run: |
           set -euo pipefail
           case "$SURFACE" in
             all|maven)
               [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
                 echo "release_tag must match vX.Y.Z (got: '$RELEASE_TAG')" >&2
-                exit 1
-              }
-              [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || {
-                echo "release_sha must be a full 40-character commit SHA (got: '$RELEASE_SHA')" >&2
                 exit 1
               }
               ;;
@@ -68,7 +59,7 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_sha }}
+          ref: ${{ inputs.release_tag }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -140,21 +131,27 @@ jobs:
           repository: qiangyt/maven
           ref: ${{ vars.MAVEN_TOOLS_SHA }}
           path: tools-repo
-      - name: Validate inputs
+      - name: Validate tag and derive SHA
 
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
-          RELEASE_SHA: ${{ inputs.release_sha }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          repo_url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          RELEASE_SHA="$(git ls-remote "$repo_url" "refs/tags/${RELEASE_TAG}^{}" | awk '{print $1; exit}')"
+          if [ -z "$RELEASE_SHA" ]; then
+            RELEASE_SHA="$(git ls-remote "$repo_url" "refs/tags/${RELEASE_TAG}" | awk '{print $1; exit}')"
+          fi
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          echo "RELEASE_SHA=$RELEASE_SHA" >> "$GITHUB_ENV"
       - name: Rebuild Central bundle from Pages
+
         env:
           CENTRAL_TOKEN_USER: ${{ secrets.CENTRAL_TOKEN_USER }}
           CENTRAL_TOKEN_VALUE: ${{ secrets.CENTRAL_TOKEN_VALUE }}
           RELEASE_TAG: ${{ inputs.release_tag }}
-          RELEASE_SHA: ${{ inputs.release_sha }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
@@ -180,7 +177,7 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_sha }}
+          ref: ${{ inputs.release_tag }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -216,7 +213,7 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_sha }}
+          ref: ${{ inputs.release_tag }}
 
       - name: Publish crate
         if: ${{ inputs.dry_run == false }}
