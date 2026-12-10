@@ -412,7 +412,7 @@ kailash 按 **Business Source License 1.1**（BSL，源码可得 / source-availa
 - **自用随便**：个人/企业下载、修改、部署（含生产环境）都允许，组织内部使用（含同一控制下的
   关联公司）永远允许；
 - **对外提供服务须协商**：把 kailash（原版或修改版）以托管、管理或嵌入方式提供给第三方，
-  须先获得作者商业授权（经 GitHub Issue 或 github.com/qiangyt 联系）；
+  须先获得作者商业授权（联系 qiangyt@wxcount.com）；
 - **四年转真开源**：每个版本自发布日起满四年，该版本自动转为 MPL-2.0（OSI 认证开源证）；
 - **六语言 client 保持 MIT**：`kailash-client-{java,python,typescript,javascript,rust,go}`
   不受上述限制，任意使用。

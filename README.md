@@ -588,7 +588,7 @@ kailash is released under the **Business Source License 1.1** (BSL, source-avail
   control) is allowed forever;
 - **Offering it as a service requires an agreement**: providing kailash (original or modified) to
   third parties as a hosted, managed or embedded offering requires a commercial license from the
-  author (reach out via a GitHub Issue or github.com/qiangyt);
+  author (contact qiangyt@wxcount.com);
 - **Converts to true open source after four years**: each version automatically becomes MPL-2.0
   (an OSI-approved open source license) four years after its release date;
 - **The six language clients stay MIT**: `kailash-client-{java,python,typescript,javascript,rust,go}`
