@@ -54,6 +54,10 @@ auto-configuration 在测试里的装配方式与生产完全一致（编译期�
 artifact 所用的同一版本；test jar 自身的 test scope 依赖不传递，但 JUnit 与
 Testcontainers 已被上面两条依赖覆盖。
 
+`kailash-test` 与 `kailash-sdk` 的 `tests` jar 都是发布出去的 artifact，不是只能本地
+构建：每个 kailash release 都会把它们发布到公共 Maven 仓库。你的构建解析不到它们时，
+按 [Maven 仓库](../clients/maven-repository.md) 的说明配置仓库即可。
+
 ## 层级 1：driver 单测 { #level-1-driver-unit-tests }
 
 driver 是普通类——直接 new。两个 engine 协作者用 sdk 的内存实现和你自己的 catalog：

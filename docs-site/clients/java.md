@@ -38,8 +38,9 @@ The redis family has one sdk artifact per category — `kailash-plugin-redis-sdk
 matching the category you acquire.
 
 The client version tracks the kailash release version — use the release that
-matches your server. See the client README for where the current release is
-published.
+matches your server. Artifacts are published to the public Maven repository:
+for the repository configuration your build needs and how Pages differs from
+Maven Central, see [Maven Repository](maven-repository.md).
 
 ## Minimal example
 
