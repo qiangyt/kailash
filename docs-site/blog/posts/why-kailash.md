@@ -1,6 +1,12 @@
-# Agents code in parallel. Why do tests still queue?
+---
+date: 2026-12-14
+slug: why-kailash
+tags: [design]
+---
 
-## In the AI era, testing becomes the bottleneck
+# In the AI era, testing becomes the bottleneck
+
+## Agents code in parallel. Why do tests still queue?
 
 In the AI era this is already our day-to-day: a group of coding agents working
 on the same project at once, without stepping on each other's code (each in its
@@ -457,4 +463,4 @@ no longer capped by the number of database instances.
 
 **AI raised the parallelism of writing code. Kailash takes care of the
 parallelism of running tests.** Next: the
-[Quickstart](getting-started/quickstart.md).
+[Quickstart](../../getting-started/quickstart.md).

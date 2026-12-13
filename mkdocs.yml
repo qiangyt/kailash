@@ -60,7 +60,6 @@ plugins:
           name: 简体中文
           nav_translations:
             Home: 首页
-            Why Kailash: AI 编程时代，测试环境成了瓶颈
             Blog: 博客
             Tags: 标签
             Getting Started: 快速上手
@@ -130,7 +129,6 @@ hooks:
 
 nav:
   - Home: index.md
-  - Why Kailash: why-kailash.md
   - Getting Started:
       - Quickstart: getting-started/quickstart.md
       - Deploy Your Own: getting-started/deploy-your-own.md

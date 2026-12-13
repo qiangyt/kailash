@@ -8,10 +8,14 @@ buckets, browser contexts, and other test resources on running services: test
 code and AI agents acquire and release them through the API and MCP—no stack
 per task, no manual provisioning; unreleased resources expire and are reclaimed.
 
-!!! tip "Code is parallel now. Tests aren't."
-    With multiple agents and tasks working at once, tests still interfere and
-    wait for a shared environment.
-    [Agents code in parallel. Why do tests still queue?](why-kailash.md)
+!!! abstract "Code is parallel now. Tests aren't."
+    With several agents and tasks running at once, tests still share one
+    database and one index: each suite passes alone, together they fail
+    intermittently; integration tests queue serially, and full verification
+    slips to the end of CI. Among the teams Currents worked with,
+    shared-database runs failed 15–30% of the time — test environments don't
+    go far enough, and the AI era has blown that up.
+    [Agents code in parallel. Why do tests still queue?](blog/posts/why-kailash.md) — the full analysis, and a different solution.
 
 ## Worth reading
 

@@ -1,6 +1,12 @@
-# 代码可以并行写，测试为什么还在排队？
+---
+date: 2026-12-14
+slug: why-kailash
+tags: [design]
+---
 
-## AI 编程时代，测试成了瓶颈
+# AI 编程时代，测试成了瓶颈
+
+## 代码可以并行写，测试为什么还在排队？
 
 AI 编程时代，我们的日常已经是这样：同一个项目上，一组编程 agent 同时开工，代码互不
 干扰（比如各领一个 git worktree，或各自一份 git checkout）。譬如：一个给
@@ -381,4 +387,4 @@ AI 时代，这不是难事。
 数据库实例数卡住。
 
 **AI 把写代码的并行度提了上来。测试环境的并行度，交给 Kailash。** 下一步：
-[快速开始](getting-started/quickstart.zh.md)。
+[快速开始](../../getting-started/quickstart.zh.md)。
