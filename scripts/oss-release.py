@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import argparse
-import gzip
 import hashlib
 import re
 import shutil
@@ -18,10 +17,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MAVEN_CONFIG = ROOT / ".mvn" / "maven.config"
-CHISEL_VERSION = "1.12.0"
+CHISEL_VERSION = "1.12.0-wx.2"
 
-CHISEL_AMD64_SHA256 = "f3f180f1d93aa72cce4e6386f98cc06569a0146fbd65eb4423cf83e6434bcfe6"
-CHISEL_ARM64_SHA256 = "2ec6152cd2c74fe0146d4d79e4e7aa174521368c56e433d55e023a92ea404ec3"
+CHISEL_AMD64_SHA256 = "58236b516869dec75daff60cc3e9cd850d50b40817d51d6631044f96a56cfe9b"
+CHISEL_ARM64_SHA256 = "0efb423774dd11c6e5d97969dee0549232ed3ebb5f9fd1b171ec8dd5f0e53960"
 
 CHROME_ZIP_SHA256 = "13113b963ac22fffdad898a677591028e4397c46c1daa9e61811258eed6e35b5"
 CHROME_ZIP_MIN_BYTES = 100 * 1024 * 1024
@@ -191,15 +190,13 @@ def download_chisel() -> None:
     pinned_sha256 = {"amd64": CHISEL_AMD64_SHA256, "arm64": CHISEL_ARM64_SHA256}
     for arch in ("amd64", "arm64"):
         url = (
-            "https://github.com/jpillora/chisel/releases/download/"
-            f"v{CHISEL_VERSION}/chisel_{CHISEL_VERSION}_linux_{arch}.gz"
+            "https://github.com/qiangyt/chisel/releases/download/"
+            f"v{CHISEL_VERSION}/chisel_linux_{arch}"
         )
-        gz = ROOT / "kailash-chisel" / f"chisel-{CHISEL_VERSION}-linux-{arch}.gz"
         dest = ROOT / "kailash-chisel" / f"chisel-linux-{arch}"
         print(f"[oss-release] downloading {url}", flush=True)
-        _download(url, gz)
-        _verify_sha256(gz, pinned_sha256[arch], f"chisel {arch} .gz")
-        dest.write_bytes(gzip.open(gz, "rb").read())
+        _download(url, dest)
+        _verify_sha256(dest, pinned_sha256[arch], f"chisel {arch}")
         dest.chmod(0o755)
         print(f"[oss-release] chisel {arch} ready: {dest}", flush=True)
 
