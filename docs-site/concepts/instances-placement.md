@@ -1,10 +1,10 @@
 # Instances & Placement
 
-This page explains the instance pool — how kailash knows which PostgreSQL,
-Elasticsearch, MySQL… servers exist, how their health is tracked, and how the
-engine picks one of them when you acquire a slot. It is for operators
-declaring capacity and for users debugging a `503` at acquire time. The
-stack-side setup is covered in [Deploy Your Own](../getting-started/deploy-your-own.md).
+With several PostgreSQL instances, which one gets your slot? Does a 503 mean
+a service is down or capacity is exhausted? Start with the instance list, then
+use the health and selection rules below. If you operate the deployment, agents
+are where you declare addresses and capacity; setup is in
+[Deploy Your Own](../getting-started/deploy-your-own.md).
 
 ## The instance pool
 
@@ -48,10 +48,10 @@ name, category, endpoint, capacity, site and admin credentials. On startup
 - a `registered_at` timestamp is refreshed per report, so "long unseen"
   instances are identifiable in operations.
 
-Changing the inventory is therefore: edit `agent.yml` → restart the agent →
-it reconnects and registers → the engine converges to the new list. There is
-no instance-registration REST API and no CLI — the former
-`PUT/DELETE /api/categories/{category}/instances/{name}` surface is retired.
+To add, remove, or change instances, edit the owning agent's `agent.yml` and
+restart it. The agent registers its full list again and the engine updates its
+records. There is no registration REST API or CLI; the former
+`PUT/DELETE /api/categories/{category}/instances/{name}` endpoints are retired.
 
 Two hosting forms share the same file format and the same keys (one schema,
 two hosts):
@@ -116,22 +116,20 @@ Health has two layers:
   them. The embedded agent has no connection to lose; its health loop reports
   measured values only.
 
-The heartbeat probe is also where **instance-level gauges** are collected.
-Each tick (default every 10s) the agent rides the category's own probe and
-collects resource-watermark readings for categories whose plugin declares
-them — currently only the PostgreSQL plugin collects gauges (it reports the
-live connection count and the `max_connections` limit; see the
-[category page](../categories/postgresql.md#instance-gauges) for per-key
-meanings), while other categories report `null`. The readings travel with
-the health report in the same heartbeat, are persisted per instance, and
-surface read-only on the instances list as the `gauges` map alongside
-`lastProbedAt`/`lastProbeDetail` — the key set is self-described by the
-category detail's `gaugeFields`. Gauges are a **last-tick snapshot, not live
-state**: an agent disconnect does not clear them (the heartbeat simply stops
-updating them), so read them together with `lastProbedAt` to judge
-freshness; offline BYOC instances keep their last tick's readings the same
-way. A tick whose collection fails reports the map as absent for that beat —
-it never affects the health verdict.
+Heartbeat probes also collect **instance-level numeric metrics (gauges)**.
+By default, the agent probes every 10s and collects metrics declared by the
+plugin. Currently only PostgreSQL reports gauges: the connection count and
+`max_connections` limit. Other categories report `null`. See the
+[PostgreSQL page](../categories/postgresql.md#instance-gauges) for each key's
+meaning. Gauges travel with the health report, are stored per instance, and
+appear as a read-only `gauges` field in the instance list; `gaugeFields` in the
+category detail describes the available keys. Gauges are the **most recently
+collected values, not live readings**. When an agent disconnects, updates stop
+but existing values remain, including for offline BYOC instances. A failed
+collection reports `null` for that heartbeat without affecting the health verdict.
+Read `healthy` and `lastProbeDetail` for the current status. `lastProbedAt` can
+also record a disconnect time, not the gauges' collection time; there is currently
+no separate gauges timestamp.
 
 A DOWN instance's slots keep working until their own operations touch the
 resource; new acquires avoid it (`503 SLOT-1010` when no healthy candidate
@@ -168,8 +166,8 @@ fallback below and its slots carry `provider: true`.
    site dimension, whole pool is one leg". Sites are declared per instance in
    the owning agent's `agent.yml`.
 2. **Hard filters within a leg** — healthy, enabled, version match, spare
-   capacity, a credential group pinned to its instance, snapshot routing
-   pinned to the owning agent — a candidate must pass all of them.
+   capacity, credential-group binding to its instance, and snapshot binding
+   to its source instance and owning agent — a candidate must pass all filters.
 3. **Client affinity** — with a `clientId` on the request (see
    [Auth & Ownership](auth-ownership.md#the-clientid-placement-hint)), the
    instance that client last acquired on wins immediately if it is in the
@@ -196,15 +194,12 @@ fallback below and its slots carry `provider: true`.
 Capacity is still re-checked under a row lock at the end, so two concurrent
 acquires cannot oversell an instance's `capacity`.
 
-`clientId` and `idempotencyKey` answer different questions. `clientId` is a
-**placement preference for a new slot**: with it, a fresh acquire tries to
-land on the instance that client last acquired on. `idempotencyKey` (see
-[Slots & Lifecycle](slots-lifecycle.md#idempotent-acquire)) is about **the
-same slot**: it deduplicates retries of one acquisition instead of steering
-placement. The two are independent and may be sent together — on a key miss
-the `clientId` participates in placement as usual; on a key hit the
-placement pipeline does not run at all, and the returned slot simply stays
-on the instance it was first placed on.
+`clientId` is not a retry key. It influences **where a new slot is placed**,
+preferably on the instance that client last used. `idempotencyKey` identifies
+**a retry of the same acquisition** and returns the existing slot. You can send
+both: a key miss uses `clientId` during placement, while a hit returns the
+original slot without running placement again. See
+[Idempotent acquire](slots-lifecycle.md#idempotent-acquire).
 
 Errors: no healthy candidate → `503 SLOT-1010`
 (`NO_AVAILABLE_INSTANCE`); candidates exist but all full → `503 SLOT-1015`

@@ -2,28 +2,26 @@
 tags: [plugin-dev]
 ---
 
-# 插件解剖 { #anatomy }
+# 插件结构 { #anatomy }
 
-kailash 插件**是什么**：一对同进程 jar（契约 jar + 运行时 jar），教会 engine 一种新的 infra
-category，kailash core 零改动。本页讲交付物与模块布局；要写的代码见
-[SPI 契约](spi-contract.zh.md)，jar 怎么进运行中的 server 见
-[打包与挂载](packaging-loading.zh.md)。
+想让 Kailash 管理一种新资源，不需要修改 core。写一个插件，提供契约 jar 和 driver jar：
+前者说明请求长什么样，后者执行资源操作。先按下面的目录拆好模块，再看
+[SPI 契约](spi-contract.zh.md)实现方法，最后按[打包与加载](packaging-loading.zh.md)装进服务。
 
-kailash 的插件是**同进程 jar 插件**——插件 jar 挂载到 agent 的 `/plugins` 目录（十一个第一方插件随
-`kailash-agent` 镜像分发），目录经 Spring Boot `PropertiesLauncher`
-（`LOADER_PATH=/plugins`）加载到 agent 的 classpath。新增一种 category =
-新增一对 jar——agent 只经两个标准注册文件发现插件，**kailash core（engine/app）零改动**。引擎镜像本身
-**不含 driver**（agent-only 拓扑，C2 Task 6a）：只保留 sdk 契约（spec 反序列化 + category 元信息），slot
-执行全部路由到 agent。
+插件是**JVM 内加载的 jar**，不会自行启动独立进程。分离部署时，控制面需要 sdk jar
+来解析 spec 和列出 category；agent 需要 sdk jar 与 driver jar 来执行资源操作。内嵌部署时，
+两者位于同一 JVM，共用 classpath。第三方 jar 按宿主挂载到 `/plugins`；具体加载配置见
+[打包与加载](packaging-loading.zh.md)。控制面镜像不包含 driver，slot 操作由 agent 执行。
 
-!!! note "权威参照"
+!!! note "从示例开始"
 
-    本节是契约级指南。第一方插件是最权威的参考实现——尤其是
-    [`kailash-plugin-demo`](https://github.com/qiangyt/kailash/tree/main/plugins/kailash-plugin-demo)（零容器最小模板），本组页面所有代码块都以它为蓝本。
+    不确定某个方法该怎么写时，先看
+    [`kailash-plugin-demo`](https://github.com/qiangyt/kailash/tree/master/plugins/kailash-plugin-demo)。
+    它不需要容器，是本组代码示例的基础；其他第一方插件提供对应资源的完整实现。
 
 ## 交付物：两个 jar { #the-deliverable-two-jars }
 
-一个插件 = 一个 Maven 聚合模块 + 两个嵌套子模块，产出两个 jar（与所有第一方插件同构）：
+一个聚合模块下放 sdk 和 driver 两个子模块，各自生成 jar。按第一方插件的结构创建即可：
 
 ```text
 your-plugin/                              # 聚合 pom（packaging=pom，不产 jar）
@@ -43,8 +41,9 @@ your-plugin/                              # 聚合 pom（packaging=pom，不产 
             └── org.springframework.boot.autoconfigure.AutoConfiguration.imports
 ```
 
-**sdk jar——契约。** `SlotSpec`/`SeedSpec` 子类（各自带 `@JsonTypeName` 鉴别名）、把 spec 类登记给
-engine 的 `SpecModule` 报到单、以及 engine 调用 driver 前执行的 spec 翻译器。只依赖
+**sdk jar——契约。** 包含 `SlotSpec`/`SeedSpec` 子类（带 `@JsonTypeName`）、
+声明这些类型与翻译入口的 `SpecModule` 对象，以及 spec 翻译器。ServiceLoader 注册文件
+列出 `SpecModule` 实现类名，供宿主发现该对象。sdk 只依赖
 `kailash-sdk`。server 之外的消费方——generated client、集成测试——引 sdk jar
 来写对 `spec.category`，见 [spec 与凭证](../concepts/specs-credentials.zh.md)。
 
@@ -53,31 +52,31 @@ auto-configuration。依赖 sdk jar、你的基础设施客户端库、engine—
 依赖编译期只是名字字符串守卫，实际以 `test` scope 引入（见
 [Spring 装配](spi-contract.zh.md#spring-wiring)）。
 
-两个 jar 丢进 `/plugins` 即被加载——插件 jar 里没有别的东西。driver
+分别把所需 jar 放入对应宿主的 `/plugins`。driver
 不自起、不管理容器：基础设施实例由部署侧在归属 agent 的 `agent.yml` 里申报，运行期按名解析
 （[实例池与放置](../concepts/instances-placement.zh.md)）。
 
 ## 零 core diff 为什么成立 { #why-zero-core-diff-works }
 
-发现机制只有两个通道，都是标准 Java / Spring 机制——没有任何核心代码按名字认识某个插件：
+core 不需要写你的插件名，是因为宿主通过两个标准机制找到它：
 
-1. **`SpecModule` 报到单**——经 `java.util.ServiceLoader` 从 sdk jar 的
+1. **`SpecModule` 元信息对象**——经 `java.util.ServiceLoader` 从 sdk jar 的
    `META-INF/services/...` 文件发现，**engine** 消费（spec 反序列化、category 存在性、字段内省）——引擎镜像不装
    driver，category 对控制面仍可见靠的就是它。
 2. **driver bean**——经 Spring Boot auto-configuration 从 driver jar 的
    `AutoConfiguration.imports` 文件装配。**agent 的**注册表注入 `List<SlotDriver>`
    收集自己 classpath 上全部 driver bean。
 
-其余一切——撞号检测、一致性校验——都是各宿主对自己发现结果跑的对账
-（[启动对账](packaging-loading.zh.md#startup-reconciliation)）。两个文件齐全且一致，插件加载；不齐，进程
-拒启动而非静默降级。
+各宿主还会执行重复 category 检查和其他一致性检查，见
+[启动对账](packaging-loading.zh.md#startup-reconciliation)。控制面发现 sdk 后能列出 category，
+但这不证明 agent 已加载对应 driver。还需检查实例健康，并实际执行 acquire/use/release。
 
-第一方插件的同款双 jar 在构建期打进 `kailash-agent` 镜像，自带栈无需运行期挂载。第三方走
-agent 的 `/plugins` 挂载——同在一条 classpath 上，agent 的 driver 注册表视角无差别。
+第一方 sdk 随控制面镜像分发，sdk 与 driver 随 agent 镜像分发。第三方部署按相同的
+宿主分工挂载 jar；内嵌部署则在同一个 `/plugins` 目录提供 sdk 和 driver。
 
 ## 包与命名约定 { #package-and-naming-conventions }
 
-照第一方布局来，读者能用同一套导航方式读任何插件：
+沿用这些命名，后面查示例、定位 sdk 和 driver 会更方便：
 
 - 聚合 artifact `kailash-plugin-<cat>`，子模块 `kailash-plugin-<cat>-sdk` 与
   `kailash-plugin-<cat>-driver`。

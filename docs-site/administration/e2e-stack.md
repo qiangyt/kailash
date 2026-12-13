@@ -1,41 +1,26 @@
 # E2E Test Stack
 
-This page runs the repository's `e2e/stack/` Compose project as an isolated **automated-test**
-stack. It is not a real-server deployment guide; for real deployments use
-[Deploy Your Own](../getting-started/deploy-your-own.md). The commands below deliberately
-load a local `.env.local`, copied from `.env.local.example`; the example contains
-team-shared weak credentials that you must replace before using the stack. Never
-run these commands against a shared or production environment.
+Use `e2e/stack/` to reproduce the repository's automated tests. For shared team
+services, use [Deploy Your Own](../getting-started/deploy-your-own.md) instead;
+the configurations serve different purposes.
 
-**`e2e/stack/` exists only in the internal development repository — it is not part of the
-public open-source export** (the export engine excludes the whole `e2e/` directory; see the
-guard comment in `export-github.py`). Everything on this page — the commands, the env files,
-the ports — is for developers working inside the source repository only. If you cloned the
-public repository, none of this applies to you; use
-[Deploy Your Own](../getting-started/deploy-your-own.md) instead.
+**`e2e/stack/` exists only in the internal development repository and is not part of the
+public open-source export.** If you cloned the public repository, use a reference
+stack under `deploy/`. The commands here are for isolated local or CI tests.
 
-For a real deployment, do not load `e2e/stack/.env.local` and do not reuse any
-credential from the test stack. Create a deployment-specific Compose and agent
-configuration outside `e2e/stack/`, and supply strong passwords and tokens through
-independently managed deployment configuration such as environment injection or a
-secret manager. At minimum, provide `KAILASH_ROOT_PASSWORD`,
-`KAILASH_CLIENT_PASSWORD`, the infrastructure administrator passwords,
-`KAILASH_CDP_RELAY_AGENT_PASSWORD`, `KAILASH_PUBLIC_AGENT_PASSWORD`, and any
-external-auth or tunnel credentials your deployment uses. This page does not
-provide that real-deployment procedure.
-
-The test stack lives in the `e2e/stack/` directory of the repository and runs as
-one Docker Compose project. Two env files drive the test commands: `.env` (created
-from `.env.example` — image tags, ports, non-secret defaults) and `.env.local`
-(created from `.env.local.example` only when absent — credentials for this
-isolated test stack, with weak example values that must be replaced).
+The test stack creates `.env` from `.env.example` for images, ports, and
+non-secret settings, and a missing `.env.local` from `.env.local.example` for
+credentials. Replace the shared weak example passwords and tokens before startup;
+they are not suitable for shared or production environments.
 
 ## Real deployments
 
-Use a separate deployment configuration outside `e2e/stack/`. Manage strong
-credentials independently, rotate them without changing the repository, and never
-point the test-stack commands at a real server. The test-stack sections below are
-only for local or CI isolation.
+Keep real-deployment Compose and agent configuration outside `e2e/stack/`,
+without loading its `.env.local`. Use your deployment environment or secret
+manager to supply and rotate `KAILASH_ROOT_PASSWORD`, `KAILASH_CLIENT_PASSWORD`,
+infrastructure admin passwords, `KAILASH_CDP_RELAY_AGENT_PASSWORD`,
+`KAILASH_PUBLIC_AGENT_PASSWORD`, and any IAM or tunnel credentials independently.
+Rebuilding a test environment then needn't affect shared-service credentials.
 
 ## Test-stack topology
 
@@ -143,8 +128,8 @@ Run from `e2e/stack/`:
 
 ## Test-stack ports { #ports }
 
-Defaults from `.env.example` — change them there if something collides. All are
-host-published except where noted:
+Defaults come from `.env.example`; edit the runtime `.env` if ports conflict.
+All are host-published except where noted:
 
 | Port | Serves |
 | --- | --- |
@@ -235,7 +220,8 @@ the rest of the operations surface in the Administration chapter.
 
 ## Test-stack image upgrades (manual — compose never auto-pulls for you)
 
-Image tags live in `.env`. Upgrading is a deliberate four-step procedure:
+Image tags are in `.env`. Changing a tag still requires a pull and recreate;
+use these four steps:
 
 1. **Edit `.env`** — set the new tag on the relevant `*_IMAGE` key (pin a
    digest if you want reproducible pulls).

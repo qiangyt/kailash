@@ -4,11 +4,15 @@ tags: [plugin-dev]
 
 # SPI Contract
 
-The contracts your two jars implement, method by method: the `SpecModule`
-report and translators in the sdk jar, the `SlotDriver` in the driver jar, and
-the conventions for consuming registered instances. Module layout lives in
-[Anatomy](anatomy.md); how the jars are governed and loaded lives in
-[Packaging & Loading](packaging-loading.md).
+When writing a plugin, you'll often need to check request fields, execution
+credentials, and who cleans up after failure. Two interfaces define that work:
+`SpecModule` in the sdk declares types and translators; `SlotDriver` executes
+operations. The sections below follow the implementation order.
+
+`SpecModule` is a metadata object, not its registration file. The sdk jar's
+ServiceLoader file names the implementation for host discovery. See
+[Anatomy](anatomy.md) for module layout and [Packaging & Loading](packaging-loading.md)
+for installation.
 
 Two SPI surfaces, two discovery channels — they are deliberately different:
 
@@ -19,30 +23,28 @@ Two SPI surfaces, two discovery channels — they are deliberately different:
 
 ## The two-phase request model
 
-The engine never hands your driver the raw consumer spec. It splits every
-operation into two request types so that **admin credentials and consumer
-content can never appear in the same method** — a wrong direction is a compile
-error, not a review finding:
+First separate resource management from execution of slot content. The two
+request types express that division, **but do not enforce permission isolation
+at compile time**. Your trusted driver still validates inputs and chooses the
+correct identity for each operation:
 
-- `ShellRequest` = **admin credentials** (it carries the resolved
-  `InstanceHandle`) — used by phase-one shell work: `acquire`,
-  `deprovision`, `snapshot`, `restoreSameNamespace(ShellRequest, ref)`,
-  `probeLogs`.
-  Its `ShellSpec spec` field carries shell parameters only
-  (`precreateResource`/`requestedCredentials`/`version`/category-specific
-  options) — there is no field that could carry SQL, JSON documents, or other
-  consumer content.
-- `SeedRequest` + `SeedPayload` = **slot credentials + consumer content** —
-  used by phase-two work: `provision(SeedRequest, SeedPayload)` and
-  `restoreSameNamespace(SeedRequest, ref)`. Content runs as the slot
-  credentials. The request also carries `instance` — the full instance handle
-  the engine backfills; it exists so drivers that install cluster-global
-  objects on the consumer's behalf (e.g. the Elasticsearch index templates)
-  can do so over the admin channel. Drivers with no such step must not touch
-  it.
+- `ShellRequest` supports management operations such as `acquire`, `deprovision`,
+  `snapshot`, `restoreSameNamespace(ShellRequest, ref)`, and `probeLogs`.
+  Its `ShellSpec spec` describes resource-creation parameters. A separate
+  `consumerSpec` field carries the full consumer spec for dispatch and transport;
+  its presence does not permit executing consumer SQL or documents as admin.
+- `SeedRequest` + `SeedPayload` supports `provision` and the slot restore step.
+  Consumer content executes with `slotCredentials`. `SeedRequest.instance` can
+  also contain a full instance handle for validated administrative work on the
+  consumer's behalf. For example, Elasticsearch validates index templates before
+  installing them over an admin connection, while index configuration and
+  documents use the slot connection.
 
-The naming rule: if a method takes `ShellRequest`, it runs as the instance
-admin; if it takes `SeedRequest`, it runs as the slot's own user.
+The agent fills the full `InstanceHandle` from its local instance catalog.
+Admin credentials remain on the agent: the control plane does not hold them,
+and consumer REST responses do not expose them. The request types document
+responsibilities; safety still relies on trusted drivers following validation
+and execution-identity rules.
 
 ## DTOs: `SlotSpec` / `SeedSpec`
 
@@ -68,9 +70,9 @@ public class YourSeedSpec extends SeedSpec {   // slot's name (defaultImpl)
 }
 ```
 
-The `SlotSpec` base class already carries the common fields every consumer can
-set — your driver decides per field whether to support it (**unsupported
-non-null values must fail fast with 400, never be silently ignored**):
+`SlotSpec` already provides the common fields, so don't redeclare them in each
+plugin. Decide which your driver supports. A non-null value for an unsupported
+field must return a clear 400 rather than being ignored:
 
 - `requestedCredentials` — join a credential group (optional; see
   [Credential Groups](../guides/credential-groups.md)).
@@ -84,7 +86,7 @@ non-null values must fail fast with 400, never be silently ignored**):
   consumer must fill in; you never read them in the driver.
 - `seed()` — the seed sub-spec; `null` means the category has no seed.
 
-## The `SpecModule` report
+## `SpecModule` metadata { #the-specmodule-report }
 
 `SpecModule` is pure metadata — "category → spec classes" plus the translation
 entry points — with zero container dependencies. The engine discovers it
@@ -275,12 +277,11 @@ silent success fallback. Each method is covered below.
   on the agent, default = the original hard-coded value); redis is fixed at
   16 (the database count) and demo at 1 — neither is configurable.
 
-### `acquire(ShellRequest)` — create the shell
+### `acquire(ShellRequest)` — create the resource { #acquire-shellrequest-create-the-shell }
 
-Phase one, running as the instance admin: drop any stale resource with the same
-name, create the empty resource shell (index/schema/database/bucket/vhost), and
-create the slot's credentials (role/user/policy). Consumer content is not in
-scope — that is `provision`'s job.
+Use the instance admin identity here to remove same-name leftovers, create an
+empty resource (index/schema/database/bucket/vhost), and create the slot's role,
+user, or policy. Leave consumer SQL and documents to `provision`.
 
 ```java
 @Override
@@ -311,11 +312,9 @@ its category (reading `req.instance().endpoint()` and
   not separate write-back fields; there is nothing to hand back
   separately.
 
-**Failure self-cleanup contract**: before throwing, tear down every
-half-built resource this call already created in the infrastructure. The
-engine's transaction rollback can only undo the meta DB row — the infra-side
-side effects are closed out by this contract. On a thrown exception the engine
-writes back nothing.
+A database rollback won't remove infrastructure resources already created by
+`acquire`. Before throwing, your driver must clean up the partial resources
+created by that call. The engine does not write back a failed result.
 
 ### `acquireWithSnapshot` — template distribution
 
@@ -325,19 +324,16 @@ When an acquire request carries a `snapshotId`, the engine calls
 AcquireResult acquireWithSnapshot(ShellRequest req, SeedPayload payload, String snapshotRef)
 ```
 
-instead of plain `acquire`. The standard implementation is a one-line
-delegation to the sdk helper
-`SlotDrivers.acquireWithSnapshotComposition(this, req, payload, snapshotRef)`,
-which composes your other methods — **acquire the shell →
-`restoreCrossNamespace(ShellRequest, ref)` (distribution admin step) →
-`restoreCrossNamespace(SeedRequest, ref)` (distribution slot step) →
-`provision(...)` if seed content is present** (fixed order: snapshot as the
-base, seed as the increment). Any failure tears the shell down via
-`deprovision` before rethrowing. Distribution targets a **freshly created
-empty resource** — the structure is rebuilt from the snapshot payload by the
-cross steps; the rollback (same-namespace) methods are not called on this
-path. A driver that can clone in one step (an LVM-style volume clone)
-implements the method directly instead of delegating.
+instead of plain `acquire`. Usually you can delegate to
+`SlotDrivers.acquireWithSnapshotComposition(this, req, payload, snapshotRef)`.
+It calls **acquire → `restoreCrossNamespace(ShellRequest, ref)` admin step →
+`restoreCrossNamespace(SeedRequest, ref)` slot step → `provision(...)` when a
+seed is present**. On failure it calls `deprovision` before propagating the error.
+
+The target is a new empty resource, with structure rebuilt by the cross-namespace
+restore steps, not the same-namespace rollback methods. If your resource supports
+a single clone operation, such as an LVM volume, implement it directly instead
+of using the composition helper.
 
 ### `provision(SeedRequest, SeedPayload)` — deliver content
 
@@ -403,26 +399,22 @@ in `RELEASING`.
 
 All three are read-only, invoked on demand through the probe endpoints.
 
-- `probeHealth(Slot)` — two failure tiers with different meanings: an
-  infrastructure-side failure (unreachable, command error) returns an
-  **unhealthy result and does not throw**; a slot whose instance cannot be
-  resolved **must propagate `IllegalStateException`** (the engine handles it as
-  a broken slot — swallowing it into "unhealthy" disguises operational damage
-  as a normal health state).
+- `probeHealth(Slot)` — unreachable infrastructure or command errors return an
+  unhealthy result. Instance-resolution failures must propagate their project
+  exception instead of appearing as ordinary unhealthy results. Probes are
+  read-only and do not automatically mark a slot `FAILED`.
 - `probeLogs(ShellRequest, page, size, query)` — paged, filterable logs. Most
   first-party implementations return empty or bounded pages; a category
   without logs (chrome) throws `UnsupportedOperationException`.
-- `probeStats(Slot)` — document count / size / extra stats. Two error styles
-  exist: the sentinel style returns `docCount = -1` etc. on failure; the throwing style
-  propagates. Exception-resolution failures (`IllegalStateException`) propagate
-  in both styles.
+- `probeStats(Slot)` — document count, size, and extra statistics. Some drivers
+  indicate failure with values such as `docCount = -1`; others throw. Both
+  must propagate instance-resolution exceptions.
 
 ### Capability declarations (all abstract) { #capability-declarations }
 
-The five methods below have no interface defaults; every driver implements all
-of them explicitly. The values
-a minimal implementation returns are listed so you know what to declare — return
-those values unless your category genuinely differs:
+Implement all five methods below; none has an interface default. Start with
+the minimal values shown and adjust them to the resource's actual capabilities
+rather than advertising behavior it doesn't provide:
 
 - **`supportedVersions()`** — the resource version
   patterns you support, e.g. `List.of("8.*", "9.*")`. Empty list = the category
@@ -559,24 +551,25 @@ Engine-side semantics you rely on (you don't implement them):
   `capacity ≥ 1` → endpoint SSRF guard. Credentials never leave the agent.
   See
   [Instances & Enablement](../administration/instances-and-enablement.md).
-- **Placement** (on acquire, before your `acquire` runs): snapshot-source
-  pinning first (an acquire carrying `snapshotId` places on the instance the
-  snapshot was taken on — unregistered → 404 `INSTANCE_NOT_FOUND`, unhealthy
-  → 400 `INSTANCE_UNREACHABLE`, never placed elsewhere) → credential-group
-  affinity → healthy filter → version filter → fewest active slots. No
-  healthy eligible instance → 503 `NO_AVAILABLE_INSTANCE`, no slot row left
-  behind. The result is bound to the slot and every subsequent operation routes
-  to that instance. Details:
-  [Instances & Placement](../concepts/instances-placement.md).
+- **Placement** (during acquire, before the driver's `acquire` runs): when a
+  snapshot records a source instance name, pin placement to that instance.
+  An unregistered source returns `404 INSTANCE_NOT_FOUND`; an unhealthy source
+  returns `400 INSTANCE_UNREACHABLE`, without switching instances. Then filter
+  by snapshot agent ownership; no remaining candidate returns
+  `409 SNAPSHOT_AGENT_UNAVAILABLE` (`SLOT-1021`). Credential-group affinity,
+  health and version filters, and the remaining instance-selection rules follow.
+  A normal acquire with no healthy candidate returns `503 NO_AVAILABLE_INSTANCE`
+  without creating a slot record. The chosen instance is bound to the slot, and
+  later operations route to it. See
+  [Instances & Placement](../concepts/instances-placement.md) for the full rules.
 
 Driver-side conventions:
 
-1. **Lifecycle methods already carry the resolved instance.** Every
-   `ShellRequest` arrives with `req.instance()` — the full `InstanceHandle`
-   (name/category/version/endpoint/managementUrl/**adminCredentials**/
-   attributes) the engine resolved from the slot's bound instance. Build your
-   client from `endpoint` + `adminCredentials`; the handle exists only inside
-   the server process and never enters outbound payloads.
+1. **The agent fills the full instance handle locally.** `req.instance()`
+   contains name/category/version/endpoint/managementUrl/**adminCredentials**/
+   attributes. The driver builds clients from the endpoint and appropriate
+   credentials; admin credentials are not sent to the control plane or exposed
+   through consumer REST APIs.
 2. **`slot.instance()` is the sanitized descriptor, not a connection target.**
    `InstanceDescriptor` has eleven fields (name/category/version/endpoint/
    managementUrl/healthy/activeSlots/capacity plus the read-only ownership
@@ -588,13 +581,13 @@ Driver-side conventions:
 3. **Slot-level probes resolve through `InstanceCatalog`.** `probeHealth(Slot)`
    and `probeStats(Slot)` receive the sanitized `Slot`, so they resolve the
    real handle themselves: `catalog.require(category, slot.instance().name())`.
-   The agent provides the `InstanceCatalog` bean (its local instance
-   catalog, fed by `agent.yml`) — inject it in your
-   auto-configuration. **No fallback**: an undeclared instance (declaration
-   removed) makes `require` throw `IllegalStateException`, the caller marks the
-   slot `FAILED` for manual retry, nothing is silently skipped. `find` is the
-   `Optional` variant; `list(category)` enumerates all declarations of a
-   category (for "resolve the single management-plane instance" scenarios).
+   The agent provides the `InstanceCatalog` bean from `agent.yml`; inject it in
+   auto-configuration. A missing local declaration makes `require` throw
+   `BadRequestException` (`INVALID_ARGUMENT`, 400). Internal state failures,
+   such as a missing control-plane binding or host assembly, may instead throw
+   `InternalErrorException` (`ILLEGAL_STATE`, 500). Do not swallow these errors
+   or convert them into normal probe results; probes do not change slot state.
+   `find` returns `Optional`; `list(category)` lists local declarations.
 4. **Credential groups are keyed in four dimensions.** `CredentialGroupStore`
    keys on `(category, instanceName, tenantId, username)` — the same group name
    on different instances, or in different tenants, is a *different* group.

@@ -4,21 +4,21 @@ tags: [guide]
 
 # Credential Groups
 
-This page shows when and how to put several slots into one **credential
-group** — slots that share a single account on the infrastructure — by passing
-`requestedCredentials` in the acquire spec. The underlying model (per-category,
-per-instance, per-tenant keyspace; join/confirm/leave counting) is explained in
-[Specs & Credentials](../concepts/specs-credentials.md); this page is the
-hands-on recipe.
+If your app accepts one username/password pair but tests need several
+resources, you needn't change the app's configuration scheme. Supply
+`requestedCredentials` to share an account among eligible slots. Groups are
+identified by category, instance name, tenant, and username. Start with the
+example below; grouping and counters are covered in
+[Specs & Credentials](../concepts/specs-credentials.md).
 
 ## When you need a group
 
-The default gives every slot its own fresh account — perfect isolation, but
-awkward when the application under test holds **one** login and uses it for
-several resources. The classic case: an integration test boots an app that
-talks to PostgreSQL and MinIO with a single configured username/password pair.
-Without a group you would have to teach the app two credential sets; with a
-group you acquire both slots into the same one and configure the app once.
+By default, each slot gets an independently generated account. If the
+application under test has **one** configured username/password pair for both
+PostgreSQL and MinIO, pass the same `requestedCredentials` in both acquire
+requests. Each category creates a separate credential group with the same
+username and password; the two slots do not share one group. The application
+can use that pair to connect to both resources.
 
 ## How to write it
 
@@ -43,18 +43,16 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
 JSON
 ```
 
-Both responses come back with `credentials.username == "it-suite"` and the
-group password — one login, two resources. Point the app at each slot's
-`urls` with that single pair — the PostgreSQL slot's URLs pin
-`search_path` to their schema, and the MinIO slot is scoped to its own bucket,
-so the shared login still keeps each connection in its own slot's data.
+Both responses return `credentials.username = "it-suite"` and your chosen
+password. Configure each resource's URL separately: PostgreSQL sets the schema's
+`search_path`, while MinIO requests use the corresponding bucket. Credentials
+can have the same values, but addresses and resource names still come from each slot.
 
 ## Rules that matter
 
-- **First writer sets the password.** The first acquire with a username
-  creates the group with the password you passed; any later acquire with the
-  same username must repeat the **same** password, or it is rejected with
-  `400`. A group never has two passwords.
+- **Group creation sets the password.** The first acquire for the group's
+  username creates the account with your supplied password. Later joins need
+  that same password; a mismatch returns `400` without replacing it.
 - **Groups are keyed per category, per instance, and per tenant.** `it-suite`
   on PostgreSQL and `it-suite` on MinIO are two groups that happen to share a
   username and password — which is exactly the "one login" effect you want.
@@ -71,11 +69,13 @@ so the shared login still keeps each connection in its own slot's data.
   name is taken on that instance — it never reveals or depends on the other
   group's password, and each tenant on its own instance can use the same
   username freely.
-- **Weak passwords and brute-force attempts are rejected.** Creating a new
-  group rejects passwords on the built-in top-100 weak-password blacklist with
-  `400`. Five password mismatches for the same `(tenant, category, instance,
-  username)` within five minutes lock further join attempts for five minutes
-  using the same `400` response.
+- **Weak passwords and brute-force attempts are rejected.** New groups reject
+  passwords on the built-in top-100 weak-password list with `400`. Five password
+  errors for the same `(tenant, category, instance, username)` in the last five
+  minutes lock join requests. A successful join before lockout clears the
+  counter. Once locked, even a correct password is rejected until fewer than
+  five errors remain in the sliding window. Lockout returns the same `400` as
+  a mismatch; it is not a fixed five minutes after the fifth error.
 - **Reserved names and internal prefixes are blocked.** `requestedCredentials.username`
   rejects reserved infrastructure account names (`root`, `admin`, `elastic`,
   `postgres`, `kailash`, `default`, etc., case-insensitive) and
@@ -88,17 +88,16 @@ so the shared login still keeps each connection in its own slot's data.
   `minio`, `mysql` and `rabbitmq` do; `redis`, `hatchet`, `chrome` and `demo`
   answer any non-null `requestedCredentials` with a fail-fast `400` — never a
   silent ignore.
-- **The group's lifetime is exactly the slots' lifetime.** The engine keeps a
-  per-group counter — join at acquire, confirmed only after the driver has
-  actually created the account, decremented at release — and when the last
-  slot leaves, the account/role is dropped. No orphaned accounts, no premature
-  deletion while a sibling slot still uses them.
+- **The last slot release removes the group account.** The engine joins a
+  group at acquire, confirms the count after infrastructure account creation,
+  and decrements it at release. At zero, the account or role is deleted; it is
+  retained while other group slots still use it.
 
 ## Cleaning up
 
-Release each slot as usual (`DELETE /api/slots/{slotId}`, or
-your client fixture's teardown) — group teardown is automatic once the count
-returns to zero. There is nothing group-specific to delete.
+Release each slot, or let the client fixture's teardown do it. The last
+release brings the count to zero and removes the account; no separate
+"delete group" operation is needed.
 
 ## What's next
 

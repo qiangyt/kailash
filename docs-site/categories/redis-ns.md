@@ -4,15 +4,15 @@ tags: [category]
 
 # Redis (Namespace)
 
-A `redis-ns` slot is a **key prefix** on a shared Redis keyspace — the
-namespace tier of the three redis categories. You connect through a proxy,
-and every key and channel you touch is physically stored with the prefix
-`1|<slotId>|` on the backend; the proxy strips it on the way out and adds it
-on the way in, so your code only ever sees logical keys. Unlike
-[Redis (Pinned)](redis-pinned.md) there is no db index and no 16-slot
-ceiling, and arbitrary Lua scripts are allowed — with the honest boundary
-documented below. This page is the reference for the category; the tier
-comparison lives in [Redis Isolation Tiers](../concepts/redis-isolation-tiers.md).
+Consider `redis-ns` when you need arbitrary Lua scripts or more than 16 slots
+per instance. Instead of assigning a db index, it gives each slot the prefix
+`1|<slotId>|` in a shared keyspace. Connect through the proxy and use logical
+key names in ordinary commands; the proxy adds prefixes and converts replies.
+
+Know this limitation before choosing it: Lua scripts can enumerate other slots'
+key names, though they cannot read their values. If names must also stay private,
+use [Redis (Pinned)](redis-pinned.md) and accept its script restrictions. See
+[Redis Isolation Tiers](../concepts/redis-isolation-tiers.md) for the comparison.
 
 ## Spec fields
 
@@ -22,10 +22,9 @@ comparison lives in [Redis Isolation Tiers](../concepts/redis-isolation-tiers.md
 | --- | --- | --- | --- | --- |
 | `seed` | object | no | `null` | Logical key/value entries loaded through the proxy at provision; see [Seed fields](#seed-fields). |
 
-The base spec fields apply as well: `callerApp`, `callerRun` and
-`timeoutSeconds` are required everywhere — see
-[Specs & Credentials](../concepts/specs-credentials.md). The three optional
-engine-wide fields are deliberately restricted here:
+Requests still need `callerApp`, `callerRun`, and `timeoutSeconds`; see
+[Specs & Credentials](../concepts/specs-credentials.md). When moving from
+another resource type, pay particular attention to these fields:
 
 - `requestedCredentials` — **not supported**: any non-null value is a
   fail-fast `400`. Every slot gets its own fresh ACL user; there is no
@@ -57,8 +56,8 @@ The acquire response carries:
 
 - `resourceName` — **the slotId itself**. The slot's namespace *is* the
   slotId: the physical prefix `1|<slotId>|` is derived from it, and the
-  prefix is not treated as a secret (see the honest boundary below — it
-  doesn't need to be).
+  prefix is not secret (scripts can enumerate it; see the access limitations
+  below).
 - `connection` — the structured connection: `scheme: redis`, `host`/`port`
   (the **proxy's** data-plane address). Connecting to a backend Redis
   directly is not part of the contract. There is no `db` field — the
@@ -80,11 +79,11 @@ Connection rules:
    proxy binds each connection's identity to the slot route and re-verifies
    it on re-authentication (`redisAuth` already carries the two-argument
    form).
-2. **There is no db.** A `redis://.../3` suffix or a client-side database
-   setting has no effect, and `SELECT` is answered locally with `+OK` — the
-   proxy acknowledges it but it never reaches the backend (an in-script
-   `SELECT` inside Lua is denied by the backend ACL); there is exactly one
-   keyspace either way.
+2. **Clients cannot select the backend db.** A `redis://.../3` suffix or a
+   client-side database setting does not switch the backend db. The proxy
+   returns `+OK` for `SELECT` locally without forwarding the command. The
+   backend ACL rejects `SELECT` inside Lua. All slots store keys in db0,
+   distinguished by their prefixes.
 3. **Client handshake:** `CLIENT SETNAME` and `CLIENT KILL/LIST/INFO` are
    rejected; `CLIENT GETNAME` and `CLIENT SETINFO` work, so
    Lettuce/Jedis handshakes behave normally.
@@ -122,7 +121,7 @@ the urls carry no `/db` segment:
 }
 ```
 
-Use it — logical keys, no prefix anywhere in your code:
+Read `greeting` as usual; you don't need to put the slot prefix in your code:
 
 ```bash
 redis-cli -u 'redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:<proxy-port>' GET greeting
@@ -144,7 +143,7 @@ curl -sS -u <user>:<password> -X DELETE \
 | `AUTH` (password-only) | rejected — authenticate with username + password |
 | `SELECT` | answered locally (`+OK`), never reaches the backend — this tier keeps everything in db0; an in-script `SELECT` is denied by the backend ACL (`-select`) |
 | `MULTI` / `EXEC` / `DISCARD` | work; queued commands are converted item by item, including nested replies |
-| `EVAL` / `EVALSHA` / `EVAL_RO` / `EVALSHA_RO` | allowed — explicit `KEYS` are prefixed by the converter; see the honest boundary below |
+| `EVAL` / `EVALSHA` / `EVAL_RO` / `EVALSHA_RO` | allowed — explicit `KEYS` are prefixed by the converter; see the access limitations below |
 | `SCRIPT LOAD` / `SCRIPT EXISTS` | allowed |
 | `SCRIPT FLUSH` / `SCRIPT KILL` / `SCRIPT DEBUG` | denied |
 | `FUNCTION` / `FCALL` | denied |
@@ -152,7 +151,7 @@ curl -sS -u <user>:<password> -X DELETE \
 | `PUBSUB CHANNELS` / `NUMSUB` / `SHARDCHANNELS` / `SHARDNUMSUB` / `NUMPAT` | **denied** — management queries, both directly and from inside Lua |
 | `PUBLISH` / `SUBSCRIBE` / `PSUBSCRIBE` / `SSUBSCRIBE` | work, with slot-isolated channels |
 | `FLUSHDB` / `FLUSHALL` | denied (cleanup goes through kailash, not the slot) |
-| `DBSIZE` | available through the proxy; counts the whole keyspace (every slot's keys in db0) — inside the honest boundary below; use the slot stats endpoint for a count scoped to your own prefix domain |
+| `DBSIZE` | available through the proxy; counts the whole keyspace (every slot's keys in db0) — as described in the access limitations below; use the slot stats endpoint for a count scoped to your own prefix domain |
 | `RANDOMKEY` | denied |
 | `MOVE` / `COPY` / `SWAPDB` / `MIGRATE` | denied |
 | `SORT` / `SORT_RO` | work — key patterns and `STORE` targets are rewritten, and special forms (`BY nosort`, `GET #`, `pattern->field`) keep their semantics |
@@ -164,11 +163,11 @@ Everything not listed behaves like the direct redis category: the converter
 rewrites keys and channels transparently for every command it does not
 special-case (`SORT`, `GEORADIUS` with `STORE`/`STOREDIST` included).
 
-## The honest boundary: what scripts can still see
+## What scripts can access { #the-honest-boundary-what-scripts-can-still-see }
 
-Full key/channel rewriting covers every key your commands name explicitly —
-but a Lua script runs *inside* Redis, and Redis ACLs do not filter the
-*results* a command returns. Be aware of exactly what that means:
+Ordinary commands and Lua scripts behave differently here. The proxy can
+rewrite explicitly supplied keys and channels, but scripts execute inside
+Redis, where ACLs do not filter command results. In practice:
 
 - **Direct commands are fully isolated.** `KEYS`, `SCAN`, and every
   read/write through the proxy only ever see your own namespace — the
@@ -176,10 +175,10 @@ but a Lua script runs *inside* Redis, and Redis ACLs do not filter the
 - **Inside a script, `KEYS` / `SCAN` / `RANDOMKEY` / `DBSIZE` can enumerate
   other slots' key *names* and the whole keyspace's counts.** They see the
   physical keyspace, and no ACL can rewrite a script's return values.
-- **Values, however, stay sealed.** Another slot's `GET`, `DUMP`,
-  `SORT`-indirect keys, streams, and channels are all rejected by the
-  backend ACL — a script can learn that a key *exists* and what the
-  keypace-wide counts are, never what anyone's data contains.
+- **Other slots' values remain access-controlled.** The backend ACL rejects
+  `GET`, `DUMP`, `SORT`-indirect keys, streams, and channels belonging to other
+  slots. A script can enumerate other slots' key names and keyspace-wide
+  counts, but cannot read those slots' data contents.
 - **PUBSUB management queries are disabled entirely** (`CHANNELS`, `NUMSUB`,
   `SHARDCHANNELS`, `SHARDNUMSUB`, `NUMPAT`) — denied both as direct
   commands and inside Lua. Normal `PUBLISH`/`SUBSCRIBE` are unaffected.
@@ -197,10 +196,9 @@ registered rules instead.
   slot's prefix is removed at acquire; release deletes the proxy route, the
   ACL user, and every key under the prefix (in that order). Nothing carries
   over.
-- **Release is always a full teardown**: the proxy route, the ACL user and
-  every key under the prefix are deleted with the slot, in that order. A
-  row-only delete is not a thing — it would leave an orphaned prefix domain no
-  future acquire is allowed to assume.
+- **Release deletes the proxy route, ACL user, and keys under the prefix in
+  that order.** There is no operation that deletes only the slot record and
+  retains resources; later acquires don't rely on data left without a slot owner.
 - **Capacity is not capped at 16.** This tier has no db indexes to run out
   of: the ceiling is what the operator declares per instance (the driver's
   guard rail defaults to 100 slots and is configurable — the real limit is

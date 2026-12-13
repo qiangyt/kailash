@@ -4,14 +4,11 @@ tags: [category]
 
 # Demo
 
-A `demo` slot is a few strings in the data-plane agent's own memory — no
-container, no network resource, no credentials. It exists for two reasons:
-it is the **zero-container regression driver** (the full slot lifecycle —
-acquire, provision, snapshot, restore, release — exercised against an
-in-memory state machine), and it is the **reference template for writing your
-own plugin**: every `SlotDriver` SPI method has its minimal correct
-implementation here. If you are learning plugin development, read this
-plugin's source first; the Plugin Development chapter walks through it.
+You don't need a database container just to try the slot lifecycle or start
+writing a plugin. `demo` stores strings in the driver process's memory, with
+no network resource or credentials. You can exercise acquire, provision,
+snapshot, restore, and release, then read its source for minimal implementations
+of the `SlotDriver` methods.
 
 ## Spec fields
 
@@ -22,10 +19,10 @@ Category-specific fields of `DemoSlotSpec`:
 | `label` | string | no | `null` | A free-form label carried in the spec. The driver does not act on it — it exists to demonstrate what a category-specific pass-through field looks like. |
 | `seed` | object | no | empty | String entries appended to the slot's in-memory list at provision; see [Seed fields](#seed-fields). |
 
-The base spec fields apply as well: `callerApp`, `callerRun` and
-`timeoutSeconds` are required everywhere — see
-[Specs & Credentials](../concepts/specs-credentials.md). The three optional
-engine-wide fields are deliberately restricted here:
+Demo still needs `callerApp`, `callerRun`, and `timeoutSeconds` to identify
+the test and its lifetime, just like other resources. See
+[Specs & Credentials](../concepts/specs-credentials.md). These options are not
+supported here:
 
 - `requestedCredentials` — **not supported**: any non-null value is a
   fail-fast `400`. An in-memory list has no credentials, so there is no
@@ -58,13 +55,13 @@ The acquire response carries:
 - `status`, `expiresAt` — the usual slot bookkeeping; TTL and timeout
   reclamation work exactly like any other category.
 
-There is nothing to connect to — the point of demo is the lifecycle API
-itself: acquire, seed, snapshot, restore, probe, release.
+There's no separate database or broker connection to open. Try the lifecycle
+API directly: acquire, load a seed, snapshot and restore, probe, then release.
 
 ## Minimal example
 
-Acquire with a label and an inline seed — one call lands you at
-`PROVISIONED`:
+Give the slot a label and two strings. A successful inline seed returns it
+at `PROVISIONED`:
 
 ```bash
 curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
@@ -129,14 +126,13 @@ curl -sS -u <user>:<password> -X DELETE \
   hot-switch it with `POST /api/categories/demo/enable` (ROOT — see
   [Auth & Ownership](../concepts/auth-ownership.md)); acquiring while
   disabled fails with `400 SLOT-1008` (`CATEGORY_DISABLED`).
-- **Snapshots are in-memory too**: snapshot deep-copies the slot's entries
-  into a driver-side in-memory map on the agent. Unlike the data
-  plugins, whose payloads are file-backed, demo snapshots **do not survive an
-  agent restart** — restoring a ref the driver no longer holds fails with
-  `400` (`snapshot does not exist`). See [Snapshots](../concepts/snapshots.md)
-  for the general model.
-- **Probes are constant**: health is always `UP` (there is nothing to
-  fail), logs return an empty page, and stats report the current entry count.
-- **Release clears the entries** — the in-memory shell is idempotent to
-  clean, so TTL sweeping and release behave exactly like on a real
-  category.
+- **Data and snapshots are in the driver process's memory**: snapshot
+  deep-copies entries into an in-memory map. A separate agent's restart loses
+  them; with an embedded agent, a Kailash process restart loses them.
+  Restarting only the separate control plane does not clear agent memory.
+  Restoring a ref no longer held by the driver returns `400`
+  (`snapshot does not exist`). See [Snapshots](../concepts/snapshots.md).
+- **Probe results**: the slot health probe always returns `UP`, logs return an
+  empty page, and stats report the current entry count.
+- **Release clears the entries.** Repeated cleanup succeeds, and TTL
+  reclamation uses the same cleanup operation.

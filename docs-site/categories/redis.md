@@ -4,12 +4,12 @@ tags: [category]
 
 # Redis
 
-A `redis` slot is one database index (0–15) on a shared Redis instance,
-hardened by a per-slot ACL user: acquire wipes that db and hands you a
-dedicated `slot-<slotId>` user whose password is generated server-side — the
-instance admin password is never given out. There is no resource entity to
-name and no credential groups; isolation is the db index, and the ACL narrows
-what the credentials can do. This page is the reference for the category.
+Use `redis` when trusted test code needs a temporary Redis db. Acquire assigns
+a db index (0–15) on a shared instance, clears it, and returns a dedicated
+`slot-<slotId>` ACL user with a server-generated password—not the instance
+admin password. Your client must select the assigned db: the ACL restricts
+commands but does not prevent `SELECT` to another db. If you need server-enforced
+db access restrictions, compare the [three categories](../concepts/redis-isolation-tiers.md).
 
 ## Spec fields
 
@@ -19,10 +19,9 @@ what the credentials can do. This page is the reference for the category.
 | --- | --- | --- | --- | --- |
 | `seed` | object | no | `null` | Key/value entries loaded into the db at provision; see [Seed fields](#seed-fields). |
 
-The base spec fields apply as well: `callerApp`, `callerRun` and
-`timeoutSeconds` are required everywhere — see
-[Specs & Credentials](../concepts/specs-credentials.md). The three optional
-engine-wide fields are deliberately restricted here:
+Include `callerApp`, `callerRun`, and `timeoutSeconds` in your request.
+[Specs & Credentials](../concepts/specs-credentials.md) covers the base fields;
+Redis applies these restrictions to three optional ones:
 
 - `requestedCredentials` — **not supported**: any non-null value is a
   fail-fast `400`. Every redis slot gets its own fresh ACL user; there is no
@@ -68,11 +67,11 @@ The acquire response carries:
 - `credentials` — `username` + `password` of the per-slot ACL user. The
   username is `slot-<slotId>` — with a slotId of
   `slot-V1StGXR8-Z5jdHi6B-myT` the username is
-  `slot-slot-V1StGXR8-Z5jdHi6B-myT` (yes, doubled prefix). The password comes
+  `slot-slot-V1StGXR8-Z5jdHi6B-myT` (the slotId already contains `slot-`). The password comes
   from Redis's own `ACL GENPASS`.
 - `status`, `expiresAt` — the usual slot bookkeeping.
 
-Two connection rules that bite if ignored:
+Two connection rules:
 
 1. **Always AUTH with both username and password.** The slot user is not the
    `default` user — a password-only AUTH (single-argument, or a
@@ -85,7 +84,8 @@ Two connection rules that bite if ignored:
 
 ## Minimal example
 
-Acquire with an inline seed — one call lands you at `PROVISIONED`:
+Try a key with a 300-second TTL. Include its seed in acquire to get a
+`PROVISIONED` slot in the response:
 
 ```bash
 curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
@@ -117,7 +117,7 @@ Response `200` (values abbreviated):
 }
 ```
 
-Use it — `urls.redisAuth` is the `redis-cli -u` argument below:
+Connect with the returned `urls.redisAuth` and read the key you just seeded:
 
 ```bash
 redis-cli -u 'redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:46379/3' GET greeting
@@ -144,13 +144,15 @@ curl -sS -u <user>:<password> -X DELETE \
   `DEBUG` / `MODULE` / `SHUTDOWN` / `SLAVEOF` / `REPLICAOF` / `FUNCTION`),
   `FLUSHDB` / `FLUSHALL` (cleanup goes through kailash, not the slot), and
   the dangerous `CLIENT` subcommands (`KILL` / `PAUSE` / `UNPAUSE` /
-  `NO-EVICT` / `NO-TOUCH`). Isolation between slots is the db index
-  discipline; the ACL guards the command surface, not the key space.
+  `NO-EVICT` / `NO-TOUCH`). Slots store their data in separate dbs, but
+  clients can issue `SELECT`. The ACL restricts commands, not key access to
+  the assigned db. This category is for trusted clients.
 - **Pub/sub channels** are restricted to the slot's own prefix: only channels
   matching `events:<channelPrefix>:*` or `t:*:events:<channelPrefix>:*` are
   permitted.
-- **Capacity is 16 slots per instance** (db indexes 0–15, a protocol hard
-  limit); a 17th concurrent acquire on a full instance fails with `503`.
+- **The current plugin allocates at most 16 slots per instance**, using db
+  indexes 0–15. This is a plugin limit, not a Redis protocol limit. Acquire
+  returns `503` when this instance is full and the pool has no other capacity.
 - **Snapshots** capture every key in the db (serialized value bytes plus its
   remaining TTL) and restore re-loads them with TTLs intact. Payload capped at
   `kailash.plugin.redis.snapshot-max-bytes` (default 512 MB) — over-limit

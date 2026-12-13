@@ -4,12 +4,10 @@ tags: [client]
 
 # Rust
 
-The Rust client is for Rust test harnesses that drive kailash from code: the
-crate contains a generated layer (openapi-generator `rust` generator:
-reqwest-backed free functions + serde models) plus a thin hand-written facade,
-`KailashClient`, which is the recommended entry point. TLS defaults to rustls
-(no system OpenSSL dependency); the `native-tls` feature flips back to the
-platform TLS stack.
+Start Rust tests with `KailashClient` rather than managing authentication
+headers on every call. Underneath, openapi-generator produces API functions
+using reqwest for HTTP and serde for models. TLS defaults to rustls, without
+system OpenSSL; enable `native-tls` if you need the platform TLS stack.
 
 ## Installation
 
@@ -25,9 +23,9 @@ published.
 
 ## Minimal example
 
-Acquire a `redis` slot, print its connection URL, then release (the form that also deprovisions the underlying resource). Rust has no
-`finally` — release explicitly on every exit path you take (here: the end of
-`main`):
+Acquire a Redis slot, print its URL, then release it. This example releases
+at the end of `main`. Rust has no `finally`, so handle other exit paths when
+adapting it to your tests as well.
 
 ```rust
 use kailash_client::apis::slot_controller_api;
@@ -60,11 +58,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 per-category field shapes are documented under
 [Categories](../categories/redis.md).
 
-`AcquireRequest` also carries the optional `idempotency_key` (snake_case
-here — every other client spells it `idempotencyKey`): while the slot bound
-to your key is alive, resending the same key with an unchanged spec returns
-the existing slot instead of creating a second one. One key per logical
-acquisition; semantics and recipes:
+`AcquireRequest` also carries the optional `idempotency_key`. Rust and Python
+both use this local field name; the JSON field is `idempotencyKey`. While the
+slot bound to your key is alive, resending the same key with an unchanged spec
+returns the existing slot instead of creating a second one. Use one key per
+logical acquisition; semantics and examples:
 [Idempotent acquire](../concepts/slots-lifecycle.md#idempotent-acquire).
 
 ## The `KailashClient` facade
@@ -77,7 +75,9 @@ the `Authorization` header on the underlying reqwest client.
 
 ## Authentication
 
-All `/api/*` endpoints require authentication (Basic or Bearer):
+Except for login, `/api/*` requests require authentication. The following methods
+apply to local mode. External mode uses IAM-issued Bearer JWTs; see
+[Auth & Ownership](../concepts/auth-ownership.md).
 
 - `KailashClient::new(base_url, Some((username, password)))` sends HTTP Basic
   on every request.
@@ -110,5 +110,5 @@ match slot_controller_api::acquire(&client.configuration, request).await {
 }
 ```
 
-The client imposes no timeouts or retries of its own — build a reqwest client
-with your own timeout and assign it to `configuration.client`.
+For timeouts, build a reqwest client with your settings and assign it to
+`configuration.client`. The Kailash client adds no timeout or automatic retry.

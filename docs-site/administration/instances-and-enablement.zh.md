@@ -4,8 +4,9 @@ tags: [administration]
 
 # 实例与开关
 
-本页是实例池的运维侧：栈启动时内置实例怎么申报进来，栈外的资源怎么加进池子，以及按
-category 的热开关行为。池子的概念——健康上报、放置、多版本路由——在[实例池与放置](../concepts/instances-placement.zh.md)。
+要把现有数据库接进 Kailash，或停发某一类资源，操作位置不一样：实例写在 agent 的
+配置里，category 开关通过 API 修改。下面分别说明，也解释参考栈启动时谁负责建账号、
+注册和检查就绪。实例怎么被选中，见[实例池与放置](../concepts/instances-placement.zh.md)。
 
 ## 栈启动申报：agent.yml + init 容器 { #stack-startup-registration-the-init-container }
 
@@ -19,12 +20,12 @@ category 的热开关行为。池子的概念——健康上报、放置、多�
 - **`kailash-init-accounts`**（一次性）只做账号建号，跑完即退：消费方用户（设了
   `KAILASH_CLIENT_PASSWORD` 才建；`KAILASH_CLIENT_USER` 覆盖默认用户名）、relay 的
   AGENT 账号、栈内 agent 的 AGENT 账号（`KAILASH_PUBLIC_AGENT_USERNAME` /
-  `KAILASH_PUBLIC_AGENT_PASSWORD`）——全部幂等。它只等控制面健康，账号秒级落地——
-  必须赶在 relay/agent 首次 login 之前（晚了会撞控制面登录限速器的锁定窗口）。
+  `KAILASH_PUBLIC_AGENT_PASSWORD`）——这些操作均幂等。它在控制面健康后创建账号，
+  并且必须先于 relay/agent 首次 login 完成（晚了会撞控制面登录限速器的锁定窗口）。
 - **`kailash-init`**（一次性）负责 ops 建号（条件触发）与就绪门。`up` 期间跑完即退出：
 
   1. **ops 建号**（条件触发）——对声明了 `<P>_OPS_USERNAME` 的实例，用 superuser 凭证
-     建该实例声明的小权限 ops 账号（幂等）；没有任何实例声明时整段跳过。
+     建该实例声明的最小权限 ops 账号（幂等）；没有任何实例声明时整段跳过。
   2. **就绪校验**——轮询 `GET /api/categories` 直到各 category 实例计数达到
      `KAILASH_EXPECTED_INSTANCES`（与 `agent.yml` 申报的清单同源维护；计数来自 agent 的
      register），并等独立 relay 健康。然后以退出码 0 退出。
@@ -63,9 +64,9 @@ agent 内核的宿主是谁。
 
 ## 外部实例：栈外的资源 { #external-instances-resources-outside-the-stack }
 
-凡是不是 compose 服务的资源——另一台机器上的数据库、托管的 Elasticsearch——走同一条
-声明式路入池：在资源旁边跑一个 `kailash-agent`（一个环境一个 agent 是自然单位；agent
-必须能到达实例的 endpoint），在它的 `agent.yml` 里申报这份清单，指向你的控制面：
+另一台机器上的数据库、托管 Elasticsearch，也可以使用同样的申报方式。
+在能访问这些 endpoint 的位置运行 `kailash-agent`，用 `agent.yml` 列出实例，并连接到
+你的控制面。一个环境使用一个 agent，下面是配置示例：
 
 ```yaml
 # agent.yml（节选）——完整样例见 kailash-agent/src/main/resources/agent-example.yml
@@ -109,24 +110,25 @@ agent:
   原因。其他 category 不受影响。引擎从不去拨实例——凭证不出 agent，
   也只有 agent 够得着。连不通的实例不报注册错误，而是以 `healthy=false` 出现在 agent
   的心跳上报里。
-- 申报的 `capacity` 是你自己对该实例的容量纪律（`capacity ≥ 1`）；原先约束它的插件
-  上限现在是 agent 侧配置（`KAILASH_PLUGIN_<PREFIX>_MAX_CAPACITY` 配在 agent 上）。
+- `capacity` 声明该实例可分配的 slot 容量，必须 `≥ 1`；插件的容量配置在 agent 侧
+  设置（`KAILASH_PLUGIN_<PREFIX>_MAX_CAPACITY`）。
 - 从 `agent.yml` 删掉实例后，下次注册会摘除它——该实例还挂着活跃 slot 时拒绝
   （`409 SLOT-1013`）。
 
 ## 看池子：web 界面的实例页 { #viewing-the-pool-the-web-uis-instances-page }
 
-web 界面有专门的**实例页（Instances）**（`/instances`），是这个注册表的只读窗口：按
-category 列每台已注册实例的实时 `healthy`、活跃 slot 计数与容量，外加最近
-一拍探测的时刻（`lastProbedAt`）、明细文本（`lastProbeDetail`）与资源水位。
-可见范围与列表端点的多租户口径一致：USER 账号只见本租户的实例；ROOT 与无租户的
-AGENT 账号（平台基础设施）见全量；带租户的 AGENT 账号见本租户。它只是看——改注册表仍然走上面的路：
-编辑 `agent.yml` 再重启 agent。见 [Web UI](../guides/web-ui.zh.md)。
+Web 界面的 **Instances** 页（`/instances`）供 USER 和 ROOT 查看实例注册表，显示
+`healthy`、活跃 slot 数、容量、`lastProbedAt`、`lastProbeDetail` 和数值指标 `gauges`。
+USER 只见本租户实例，ROOT 可见全部。AGENT 服务账号不能使用管理界面。
+
+只读实例 API 也允许 AGENT 调用：有租户的 AGENT 只见本租户，无租户的 AGENT 可见全部。
+指标是最近一次采集值；断连时保留旧值，`lastProbedAt` 可能是断连时间，不等于指标采集时间。
+修改实例清单仍需编辑 `agent.yml` 并重启 agent。见 [Web UI](../guides/web-ui.zh.md)。
 
 ## category 启用开关：热切换 { #category-enablement-the-hot-switch }
 
-每个 category 有一个 enabled 标志。env 键（`KAILASH_PLUGIN_<NAME>_ENABLED`）只是**基线**
-——运行期开关持久化在 meta 数据库里、重启保留；只有没有覆盖行时 env 值才生效：
+改过运行期开关，却发现重启后 env 不起作用？这是因为 API 修改的 enabled 值会保存到
+meta 数据库。`KAILASH_PLUGIN_<NAME>_ENABLED` 只是初始值，没有保存的覆盖值时才使用：
 
 ```bash
 curl -sS -u root:<password> -X POST \
@@ -135,7 +137,7 @@ curl -sS -u root:<password> -X POST \
   http://<your-host>:48080/api/categories/mysql/enable
 ```
 
-开关刻意很窄——enabled 只门控 **acquire**：
+禁用 category 只停止新的 **acquire**，不会把已创建的资源卸载：
 
 - 从已禁用的 category acquire → `400 SLOT-1008`（`CATEGORY_DISABLED`）；
 - 其余一切照常：`GET /api/categories` 里照样可见（spec 内省也在——引擎读 spec 报到单，

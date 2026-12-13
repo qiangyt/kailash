@@ -1,6 +1,7 @@
 # 部署自己的实例
 
-kailash 在 `deploy/` 下提供三套参考 Compose 栈，按需要的资源类别选择：
+给团队部署共享服务，先选你真正需要的资源类型。`deploy/` 里有三套现成的 Compose 栈，
+不必从头拼配置：
 
 | 栈 | 服务 | 宿主端口 | 适用场景 |
 | --- | --- | --- | --- |
@@ -33,7 +34,7 @@ python3 check.py --smoke-slot
   `kailash-init` 退出码 0。`down.py` 停栈，数据保留在 `./data`。
 
 `configs/agent.yml` 声明 12 个实例（11 个类别；MySQL 两个大版本，Redis 三种类别各一个实例）。
-小权限运维账号由一次性 init 容器在 agent 连接实例前建好。
+最小权限运维账号由一次性 init 容器在 agent 连接实例前创建。
 
 ## standard 精简栈
 
@@ -86,9 +87,9 @@ mount，均纳入备份。
 python3 user.py create alice '<password>'
 ```
 
-首次申请哪个类、打哪个端口，按栈不同。下表与各栈 `stack.json` 对齐
-（`default_smoke_category`、`.env.example` 的 `KAILASH_API_PORT`）——这正是各栈
-`check.py --smoke-slot` 实际跑的组合：
+先确认你用的是哪套栈，再把下面的端口和 category 填进请求。
+`check.py --smoke-slot` 也使用这些组合，分别来自 `stack.json` 的
+`default_smoke_category` 和 `.env.example` 的 `KAILASH_API_PORT`：
 
 | 栈 | API 基址 | 申请的类 |
 | --- | --- | --- |
@@ -102,8 +103,9 @@ curl -sS -u alice:<password> -X POST http://<your-host>:<API_PORT>/api/slots \
   -d '{"spec":{"category":"<category-from-table>","callerApp":"quickstart","callerRun":"first-try","timeoutSeconds":300}}'
 ```
 
-响应包含 slot id、连接字段、现成 URL 与 per-slot 凭证。释放会连带销毁底层资源；TTL 只是
-兜底。`first-slot.md` 用 PostgreSQL 演示 seed 与快照。资源端口见各栈 `.env.example`。
+拿到响应后，用其中的 URL 和 slot 凭证连接资源。测试结束就释放，不必等 TTL 到期；
+释放会清理底层资源。想接着试 seed 和快照，打开[第一个 slot](first-slot.zh.md)。
+各资源的默认端口可在所选栈的 `.env.example` 中找到。
 
 ## 端口 { #ports }
 
@@ -114,7 +116,7 @@ full 用 `4xxxx` 段（`48080` API、`48081` relay、`48082` agent relay、`4910
 
 ## 运维
 
-三套栈的薄入口一致：
+建用户、备份、恢复和停栈都用下面这些命令，换栈不用换一套操作方式：
 
 ```bash
 python3 user.py create|delete|passwd|list ...

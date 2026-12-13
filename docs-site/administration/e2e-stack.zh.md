@@ -1,16 +1,21 @@
 # E2E 测试栈
 
-本页只讲如何把仓里的 `e2e/stack/` Compose 项目作为隔离的**自动化测试栈**运行，不是真实服务器部署指南；真实部署见[部署自己的实例](../getting-started/deploy-your-own.zh.md)。下面命令会刻意加载本机 `.env.local`——它从 `.env.local.example` 复制而来；示例里是团队共享弱口令，起栈前必须替换。严禁把这些命令用于共享或生产环境。
+需要复现仓库的自动化测试时，使用 `e2e/stack/`；给团队部署共享服务则看
+[部署自己的实例](../getting-started/deploy-your-own.zh.md)。这是两套用途不同的配置。
 
-**`e2e/stack/` 只存在于内部开发仓——公开开源导出不包含该目录**（导出引擎整体排除 `e2e/` 目录；见 `export-github.py` 的守卫注释）。本页全部内容——命令、env 文件、端口——只面向在源码仓内工作的开发者。如果你 clone 的是公开仓，本页对你不适用；请改用[部署自己的实例](../getting-started/deploy-your-own.zh.md)。
+**`e2e/stack/` 只存在于内部开发仓，公开开源导出不包含该目录。** 如果你克隆的是公开仓，
+直接使用 `deploy/` 下的参考栈即可。下面的命令只针对本机或 CI 的隔离测试环境。
 
-真实部署不要加载 `e2e/stack/.env.local`，也不要复用测试栈里的任何凭证。请在 `e2e/stack/` 之外单独准备部署用 Compose 与 agent 配置，通过部署环境独立管理强口令和 token，例如环境注入或密钥管理服务。至少需要独立提供 `KAILASH_ROOT_PASSWORD`、`KAILASH_CLIENT_PASSWORD`、各基础设施管理员口令、`KAILASH_CDP_RELAY_AGENT_PASSWORD`、`KAILASH_PUBLIC_AGENT_PASSWORD`，以及实际使用的外部认证或隧道凭证。本页不提供真实部署流程。
-
-测试栈位于仓的 `e2e/stack/` 目录，以单个 Docker Compose 项目运行。两个 env 文件驱动测试命令：`.env`（你从 `.env.example` 拷出来——镜像 tag、端口、非敏感默认值）和 `.env.local`（不存在时才从 `.env.local.example` 拷出——隔离测试栈的凭证，示例弱值必须替换）。
+测试栈从 `.env.example` 创建 `.env`，保存镜像、端口和非敏感配置；从
+`.env.local.example` 创建缺失的 `.env.local`，保存凭证。示例中的共享弱口令和 token
+需要在启动前替换，不能用于共享或生产环境。
 
 ## 真实部署
 
-请在 `e2e/stack/` 之外使用独立部署配置，强凭证独立管理、独立轮换，不通过改仓内文件完成，也不要把下面的测试栈命令指向真实服务器。下面各节只供本机或 CI 隔离测试使用。
+正式部署在 `e2e/stack/` 之外维护 Compose 和 agent 配置，不加载测试栈的 `.env.local`。
+用部署环境或密钥管理服务独立提供和轮换 `KAILASH_ROOT_PASSWORD`、`KAILASH_CLIENT_PASSWORD`、
+基础设施管理员密码、`KAILASH_CDP_RELAY_AGENT_PASSWORD`、`KAILASH_PUBLIC_AGENT_PASSWORD`
+以及所用 IAM/隧道凭证。这样测试环境重建不会影响共享服务的凭证。
 
 ## 测试栈形态 { #topologies }
 
@@ -108,14 +113,14 @@ docker compose --env-file .env --env-file .env.local logs -f <service>
 
 kailash 自身的全部状态——slot 记录、用户、实例注册表——存于一个 meta 数据库（缺省 SQLite，落在栈的 `./data` 目录下）。快照 payload 是归属 agent 自己的文件：本栈 `kailash-agent` 服务的 payload 落在 `./data/agent-snapshots`（agent 容器内快照目录的 bind mount 挂载点）。所以 `./data` **只覆盖 kailash 的 meta 数据库与快照 payload**——它**不是**基础设施资源本身的备份：
 
-- 各 infra 容器（PostgreSQL、Elasticsearch、Redis、MySQL、MinIO、Hatchet 及其 meta PostgreSQL）在这个 compose 项目里都没有声明持久卷——数据在容器可写层，容器一重建（`compose down` / `up`）就没了，本来也无从备份；重建后重新灌测试数据即可。
+- 各 infra 容器（PostgreSQL、Elasticsearch、Redis、MySQL、MinIO、Hatchet 及其 meta PostgreSQL）在这个 compose 项目里都没有声明持久卷——数据在容器可写层，容器一重建（`compose down` / `up`）就没了，本来也无从备份；重建后重新加载测试数据。
 - 两个 Camellia proxy（redis-pinned / redis-ns）的路由存储持久在 compose named volumes `camellia-pinned-data` / `camellia-ns-data` 里——`./data` 不含它们；需要保 proxy 路由就要单独备份这两个卷。
 
 停栈后整体拷贝 `./data`（内含 `./data/agent-snapshots`）即 kailash meta 状态与快照 payload 的一次完整备份——漏掉快照子目录会留下「meta 数据库里有快照元数据、payload 已不在」的状态，恢复不出来。存储布局、切外部 MySQL meta 库的引擎开关与升级注意见 [Meta 与快照存储](meta-and-snapshot-stores.zh.md)，其余运维面在运维管理章。
 
 ## 测试栈镜像升级（手工——compose 不会替你自动拉）
 
-镜像 tag 在 `.env` 里。升级是刻意的四步：
+镜像 tag 在 `.env` 中。改完 tag 后还需要拉取并重建，按下面四步操作：
 
 1. **改 `.env`**——在对应的 `*_IMAGE` 键上设新 tag（要可复现的拉取就顺手钉 digest）。
 2. **拉镜像**——`docker pull <新镜像>`。

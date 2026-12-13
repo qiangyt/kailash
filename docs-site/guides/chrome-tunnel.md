@@ -4,18 +4,18 @@ tags: [guide]
 
 # Chrome Tunnel
 
-This page explains how a `chrome` slot reaches services running on **your**
-machine — the mechanism behind the spec's `proxyPort` field. The chrome
-category itself (acquire, the CDP (Chrome DevTools Protocol) relay, connecting) is documented in
-[Chrome](../categories/chrome.md); this page is the tunnel end-to-end.
+The browser runs on a shared server, but your app is on your laptop. What
+happens to the test's `127.0.0.1` URL? A Chrome tunnel sends browser requests
+through a client on your machine, so you can keep that local URL. Configure
+the tunnel behind `proxyPort` below; [Chrome](../categories/chrome.md) covers
+acquiring the slot and connecting to its CDP relay.
 
 ## The problem
 
-The shared headless chrome runs next to the kailash server, but the
-application under test usually runs on *your* machine — a dev server at
-`http://127.0.0.1:<port>`. From chrome's host, `127.0.0.1` is itself, not you.
-Asking everyone to rewrite test URLs to a public address would poison the
-suite, so kailash does the opposite: it brings chrome's egress to you.
+Shared Chrome and the application under test may run on different machines.
+When Chrome accesses `http://127.0.0.1:<port>`, that address refers to Chrome's
+machine, not the developer's. The tunnel makes browser requests connect from
+the developer's machine, so tests can keep their local URLs.
 
 ## How it works
 
@@ -33,10 +33,10 @@ Three pieces:
    `proxyPort` is set, the driver creates the context with
    `proxyServer=socks5://<tunnel-host>:<proxyPort>`.
 
-The key consequence: **the dial happens on the tunnel client — your machine.**
-Chrome navigating to `http://127.0.0.1:<port>` exits through the SOCKS proxy,
-and the client dials `127.0.0.1:<port>` from your host's network — your dev
-server answers. Test URLs stay `127.0.0.1`-shaped, unchanged.
+What matters is where the target connection opens: **the tunnel client connects
+from your machine**. When Chrome opens `http://127.0.0.1:<port>`, the SOCKS proxy
+passes the request to that client, which connects to your local dev server.
+The test's local URL can stay unchanged.
 
 ## Setup: your port, your client
 
@@ -85,15 +85,15 @@ Behavior worth knowing:
   Without it your `127.0.0.1` pages would silently go direct and fail.
 - **It fails closed.** If the tunnel is down, navigations error out — nothing
   silently falls back to a direct dial from the wrong host.
-- **The proxy can only enter through the spec.** The relay intercepts
-  client-side `Target.createBrowserContext` calls, so a per-context proxy set
-  from your CDP client is blocked — `proxyPort` is the only door.
+- **Configure the proxy through `spec.proxyPort`.** The relay intercepts
+  client-side `Target.createBrowserContext`, so a CDP client cannot set a
+  separate per-context proxy.
 
 ## Direct access requires an external network
 
-The reference Compose stack attaches Chrome only to an `internal: true`
-network. That network has no external route, and Chrome is not attached to the
-control plane's service-name network. Consequently:
+If you don't want a tunnel, give Chrome an external network in a custom
+deployment. The reference stack has only `internal: true` networking and no
+control-plane service-name network, so:
 
 - `proxyPort` omitted or `null` means **no proxy is configured**; external HTTP
   requests fail rather than falling back to a direct connection.
@@ -106,5 +106,5 @@ control plane's service-name network. Consequently:
 
 ## What's next
 
-The relay half of the story — authentication, per-context isolation, command
-rewriting — is on the [Chrome](../categories/chrome.md) category page.
+Relay authentication, per-context isolation, and command rewriting are covered
+on the [Chrome](../categories/chrome.md) page.

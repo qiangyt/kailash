@@ -4,12 +4,12 @@ tags: [category]
 
 # RabbitMQ
 
-A `rabbitmq` slot is a private virtual host (vhost) on a shared RabbitMQ
-instance, backed by a credential-group AMQP user: acquire creates a vhost
-named `kg-<8hex>[-<suffix>]` (the `<8hex>` part is 8 random hexadecimal characters, derived by kailash), creates (or reuses) the slot's group user, and
-grants that user full `.*` permissions on the vhost — and nothing anywhere
-else. This page is the reference for the category — spec fields, seed shape,
-what the acquire response carries, and the behaviors specific to this plugin.
+Give each messaging test its own virtual host (vhost), so tests don't need
+to coordinate queue names. A `rabbitmq` slot creates a vhost named
+`kg-<8hex>[-<suffix>]` with eight random hex characters, then creates or reuses
+the credential group's AMQP user. The request grants `.*` on this vhost;
+a shared group user retains access to its other authorized vhosts. Use a seed
+to prepare exchanges, queues, and bindings together.
 
 ## Spec fields
 
@@ -32,17 +32,16 @@ those three:
   group) and are pinned to one instance. The group user gets full `.*` on
   **every** vhost of the group — the permission boundary is the vhost, the
   credential boundary is the group.
-- `precreateResource` — `null` and `true` both create the vhost shell (the
-  vhost is what your application consumes directly; there is no "don't
-  create" form). Explicit `false` is rejected with `400`.
+- `precreateResource` — both `null` and `true` create an empty vhost.
+  `false` is unsupported and returns `400`.
 - `version` — the driver declares no version patterns (a single 4.x line, no
   version routing), so `version` must be `null`; any value is a `400`.
 
 ## Seed fields
 
-`RabbitmqSeedSpec` — the `seed` object — is a declarative topology manifest.
-It declares structure only: **no messages are published** — producing and
-consuming is your client's job.
+List the exchanges, queues, and bindings you need in `RabbitmqSeedSpec`.
+It prepares topology only, not messages. Your AMQP client still sends and
+receives the test messages.
 
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -85,11 +84,11 @@ Two behavior notes:
 - Declarations are **idempotent** — re-declaring with identical parameters is
   a RabbitMQ no-op (the broker only errors when the parameters differ), so
   the driver adds no de-duplication of its own.
-- Declarations run one at a time in the fixed `exchanges → queues → bindings`
-  order. If one fails, the half-built slot is torn down (the vhost goes away with all
-  its topology) before the slot is marked `FAILED` — cleanup is orchestrated by
-  the engine (the driver holds no admin credentials in provision scope), so
-  nothing half-made is left behind.
+- Declarations run in `exchanges → queues → bindings` order. After a separate
+  provision fails, the engine attempts deprovision to remove the vhost and its
+  topology and retains a `FAILED` record. Use release to remove the record and
+  retry any failed resource cleanup. Failure during acquire with an inline seed
+  runs resource cleanup and deletes the slot record.
 
 ## Credentials and connecting
 
@@ -116,8 +115,8 @@ The acquire response carries:
 
 ## Minimal example
 
-Acquire with an inline seed — one call lands you at `PROVISIONED` with the
-topology in place:
+This example acquires the vhost and prepares its topology in one call. Once
+it returns `PROVISIONED`, you can start publishing:
 
 ```bash
 curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \

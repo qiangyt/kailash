@@ -4,14 +4,15 @@ tags: [plugin-dev]
 
 # Testing Your Plugin
 
-Four levels, from fast to thorough: plain unit tests for the driver class
-(Level 1), contract ITs that drive the real `SlotDriver` through the sdk
-harness against real containers (Level 2 — the driver author's fast feedback
-loop), exactly one engine integration smoke per plugin through the full REST
-chain (Level 3), and an optional black-box e2e suite (Level 4). The running
-`demo` plugin is the reference suite to copy from — its IT sources live in
-`plugins/kailash-plugin-demo/kailash-plugin-demo-driver/src/it/java` (and the
-sdk spec/mapper tests beside them).
+When writing a plugin, get quick feedback on the driver before checking it
+through REST. You needn't start the whole stack for every edit. Use four levels:
+unit tests, direct driver contract integration tests (ITs), a full REST smoke
+test, and optional black-box e2e tests. Level 2 suits repeated implementation
+checks; Level 3 checks integration with the engine.
+
+The demo reference suite is in
+`plugins/kailash-plugin-demo/kailash-plugin-demo-driver/src/it/java`, with spec
+and mapper tests in its sibling sdk module.
 
 ## The test dependency set
 
@@ -68,8 +69,8 @@ the repository as described in
 
 ## Level 1: driver unit tests
 
-A driver is a plain class — instantiate it directly. For the two engine-provided
-collaborators, use the sdk's in-memory store and your own catalog:
+A driver is a plain Java class: instantiate it without starting Spring just
+to test a branch. Provide its collaborators like this:
 
 - `InstanceCatalog` — a Mockito mock, or a tiny fixed-handle implementation
   returning the `InstanceHandle` your test built.
@@ -81,12 +82,10 @@ plus spec/module tests) are the minimal-correct examples of each shape.
 
 ## Level 2: driver contract ITs with the sdk harness
 
-Level 1 proves the pure branches; it cannot prove that the SQL actually lands
-on a real server. Level 2 is the driver author's main feedback loop: a **plain
-JUnit 5 class with zero Spring annotations** that starts a real infrastructure
-container with Testcontainers and drives your driver through the exact
-two-phase method sequence the engine uses — **no engine, no Spring context,
-no meta DB, no REST**.
+Unit tests check branches, but not whether the SQL actually works on a server.
+Contract ITs start real services with Testcontainers and call the driver in the
+engine's two-phase order. They remain plain JUnit 5 tests, without Spring,
+a meta DB, or REST, so you can use them while developing the driver.
 
 ### The four layers
 
@@ -97,11 +96,10 @@ no meta DB, no REST**.
 | 3 engine smoke | one class per driver through the real full chain | full chain: Spring context + meta DB + REST + real containers | — | `src/it` (failsafe) |
 | 4 black-box e2e | a containerized whole stack over plain HTTP | the compose stack | — | optional, outside the Maven build |
 
-The Level 2 / Level 3 boundary in one sentence: **Level 2 asks "does this
-driver do the right thing with valid input"; Level 3 asks "is the whole chain
-right once the engine wires the driver in"**. The practical rule: if the
-assertion still holds with the engine replaced by request objects your test
-assembles itself, it belongs in Level 2.
+To decide where an assertion belongs, replace the engine with request objects
+your test builds. If you can still verify the behavior, put it in a contract IT.
+If it needs request handling, persistence, or REST, put it in the smoke test.
+Failures are then easier to trace to the driver or its integration.
 
 ### What `run()` executes
 
@@ -134,8 +132,8 @@ step:
    `onProvisioned` hook (the new resource really contains the snapshot);
 10. `deprovision` → the `onDeprovisioned` hook (resource really gone) → a
     second `deprovision` that must not throw (idempotence);
-11. the poison-seed round — see *Failure cleanup is the engine's abort leg*
-    below.
+11. execute the expected-to-fail `poisonSeed` — see *Cleanup after acquire
+    failure* below.
 
 A failed assertion does not abort the run: every failure is recorded with its
 step name and root cause, and the acceptance check is simply:
@@ -146,10 +144,10 @@ assertThat(report.failures()).as(report.toString()).isEmpty();
 
 ### Declaring capabilities: `DriverContractProfile`
 
-The profile tells the harness what your driver supports, so it can both trim
-the sequence and **assert the unsupported paths throw
-`UnsupportedOperationException`** — a legitimate contract form that the engine
-translates into a 501:
+The profile tells the harness which capabilities to check. Unsupported ones
+must throw `UnsupportedOperationException`, and dependent steps are omitted;
+the engine translates that explicit unsupported result to 501. Set the profile
+to match your implementation, not simply to run more steps:
 
 | Declaration | Default | Meaning |
 |---|---|---|
@@ -160,8 +158,8 @@ translates into a 501:
 | `instanceless(boolean)` | `false` | no instance concept (demo shape): pass a `null` handle; `requiresInstances()` must then be false |
 | `credentialsNullable(boolean)` | `false` | `acquire` may return null credentials (unauthenticated resource) |
 
-Defaults are deliberately conservative: anything left at "unsupported"
-triggers the corresponding UOE assertion, so declare capabilities truthfully.
+Capabilities left at the default "unsupported" setting trigger UOE assertions.
+Update the profile when you implement the capability.
 
 ### A full contract IT
 
@@ -237,16 +235,14 @@ Testcontainers own the lifecycle. First-party plugins reuse `Shared*Container`
 fixtures whose image tags come from a shared digest-pinning mechanism rather
 than hardcoded registry references — same principle for yours.
 
-### Failure cleanup is the engine's abort leg
+### Cleanup after acquire failure { #failure-cleanup-is-the-engines-abort-leg }
 
-When `provision` fails mid-acquire, the engine orchestrates the cleanup: its
-acquire-abort leg deprovisions the half-built shell and drops the meta row.
-The driver's provision step runs with slot credentials only and **cannot tear
-down admin-scope resources itself** — do not implement self-cleanup inside
-`provision`. Step 11 replays exactly that orchestration: acquire a shell →
-provision with your `poisonSeed` (guaranteed to fail) → the provision throws
-→ deprovision → the `onDeprovisioned` hook asserts **zero residue**. A driver
-that leaves half-built resources behind fails the contract here.
+When `provision` fails during acquire, the engine calls `deprovision` to clean
+up the created resources and deletes the slot metadata. Do not duplicate this
+acquire-failure cleanup flow inside the driver's `provision`. Step 11 checks
+it using a `poisonSeed` expected to fail: create the resource → execute the
+seed → verify provision throws → deprovision → assert in `onDeprovisioned`
+that the resource has been deleted. A remaining resource fails the test.
 
 Run it like any IT (always `test-compile` first — failsafe does not
 recompile):
@@ -258,29 +254,31 @@ recompile):
 
 ## Level 3: engine integration smoke tests
 
-Each driver keeps **exactly one** smoke class — the `<Cat>SlotLifecycleIT`
-shape — that boots the real full chain and pins only what Level 2 cannot see:
+Keep one `<Cat>SlotLifecycleIT` smoke class per driver to check the integrated
+flow. Leave driver details to the contract ITs rather than maintaining the same
+assertions twice. The smoke covers what Level 2 cannot see:
 
 - assembly and discovery: the auto-configuration fires, the category survives
   startup reconciliation;
-- the engine's handling of driver return values: resource-name write-back,
-  endpoint fallback, the slot state machine, REST status-code semantics;
-- failure orchestration: the acquire abort leg leaves zero meta rows and zero
-  infrastructure residue;
+- handling driver results: persist and return the resource name and full
+  `connection`, derive `urls` from `connection` and credentials, and check slot
+  states and REST status codes;
+- failure cleanup: assert that failed acquire removes its slot metadata and
+  resources created by that call;
 - cleanup timing: sweeper and timeout reclaim;
-- engine-side persistence (credential-group counters, snapshot files) and
-  log redaction.
+- persistence: control-plane credential-group counts and snapshot metadata,
+  agent snapshot files, and log redaction.
 
 Contract behavior — name shapes, permission boundaries, snapshot fidelity,
 deprovision idempotence — lives in
 [Level 2](#level-2-driver-contract-its-with-the-sdk-harness); a smoke class
 does not retest it.
 
-The mechanics are the `kailash-test` fixtures: extend
-`AbstractKailashRestIT` — it boots the **full engine on a random port with
-your plugin auto-discovered** (same classpath auto-configuration as
-production), injects a `TestRestTemplate`, and manages the SQLite meta DB for
-isolation. A smoke IT reads exactly like the demo's `DemoSlotLifecycleIT`:
+`AbstractKailashRestIT` starts the **control plane and an embedded agent** in
+one JVM, with REST on a random port, classpath plugin discovery, an injected
+`TestRestTemplate`, and a SQLite meta DB. The agent kernel still executes the
+driver, rather than control-plane business logic calling it directly. See
+`DemoSlotLifecycleIT` for a smoke-test example:
 
 ```java
 class YourCatSlotLifecycleIT extends AbstractKailashRestIT {
@@ -305,19 +303,18 @@ class YourCatSlotLifecycleIT extends AbstractKailashRestIT {
 
 What the base class does for you:
 
-- **`rest`** — a `TestRestTemplate` bound to the running server, authenticated
-  as a per-suite user; `rootRest()` for ROOT-only endpoints (instance
-  registration, enable/disable, user management).
+- **`rest`** — a `TestRestTemplate` authenticated as the test user.
+  Use `rootRest()` for category enable/disable and user management.
+  Register instances with `embeddedAgent().register(...)` below, not REST.
 - **`enableAllCategories()`** (`@BeforeEach`) — flips every category to enabled
   so lifecycle tests don't fight the disabled-by-default baseline.
-- **`resetMetaDb()`** (`@AfterEach`) — clears the meta tables between tests
-  (slots, snapshots, enablement overrides, credential groups, tokens,
-  non-root users, audit events; the root user and instance
-  registrations survive).
+- **`resetMetaDb()`** (`@AfterEach`) — clears test slots, snapshots, audit
+  events, and related records. It preserves the fixed `root` and `it-runner`
+  accounts and infrastructure registrations; it does not clear all metadata.
 - Meta DB is a real SQLite file with Flyway + JPA — the full persistence path
   runs, not an in-memory fake.
 
-### Pinning the engine's call order
+### Check the engine's call order { #pinning-the-engines-call-order }
 
 `@Import(RecordingDriverConfiguration.class)` wraps every `SlotDriver` bean
 in the test context with a recording proxy — a `BeanPostProcessor` wraps the

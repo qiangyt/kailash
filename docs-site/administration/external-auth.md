@@ -4,11 +4,11 @@ tags: [administration]
 
 # External Auth (IAM)
 
-This page describes switching kailash from its built-in account system
-(`local`, the default) to an external IAM (`external`): the configuration
-keys, what behavior changes, and the switching procedure. The concept-level
-model — roles, ownership, token hygiene — is in
-[Auth & Ownership](../concepts/auth-ownership.md).
+If your team already uses an IAM, you don't need another set of Kailash logins
+for everyone. Switch from the default `local` mode to `external`: the IAM issues
+tokens and Kailash validates them and maps roles. Check the behavior changes
+first, then configure and switch using the steps below. Shared ownership and
+token rules are in [Auth & Ownership](../concepts/auth-ownership.md).
 
 ## Two modes, one switch
 
@@ -54,10 +54,10 @@ targets standalone or delivered deployments that run next to an IAM.
 - **`KAILASH_ROOT_PASSWORD` is still required** at startup even though the
   local credential path is closed — the root row keeps being seeded.
 
-## Required keys: six, all or nothing
+## Six required settings { #required-keys-six-all-or-nothing }
 
-External mode refuses to start half-configured — if any of these six is
-missing or blank, startup fails fast instead of accepting unverifiable tokens:
+Configure all six values together. External mode won't start if any is missing
+or blank, because token validation and directory access need the complete setup:
 
 | Property | Env | Meaning |
 | --- | --- | --- |
@@ -109,22 +109,20 @@ repository makes it required.
 | `kailash.auth.external.agent-users` | `KAILASH_AUTH_EXTERNAL_AGENT_USERS` | Comma-separated exact token subjects (`sub`) allowed to map to AGENT; default empty. OR-ed with the agent permission codes |
 | `kailash.auth.external.web-authority` | `KAILASH_AUTH_EXTERNAL_WEB_AUTHORITY` | IAM base **from the user's browser point of view**, for web OIDC login; also added to the CSP `connect-src` allowlist. Must be a valid `http(s)` URL when set |
 
-The two IAM addresses are easy to confuse: `iam-base-url` is where the
-**kailash container** dials the directory API (e.g. an internal service name);
-`web-authority` is where the **browser** reaches the IAM for discovery and
-token fetches (e.g. a published port on the host). Both may point at the same
-deployment — they answer different reachability questions, which is why they
-are separate keys.
+When debugging an IAM address, check who connects to it. `iam-base-url` is for
+the Kailash container's directory requests and can use an internal service
+name. `web-authority` is for browser discovery and token requests, usually
+through a published address. Both may point to the same IAM, but each must be
+reachable from its own caller.
 
 ### Mapping codes must be real permission codes
 
-An IAM-issued token carries the user's role or permission codes in its
-`roles` claim, and `GET /api/users` reads the same codes from the IAM's user
-directory to decide each listed user's role. Token side and directory side
-therefore share one mapping, and one user gets the same role both ways —
-with one delay: the directory snapshot is cached for up to 5 minutes and an
-already-issued token keeps its roles until it expires, so a permission change
-reaches the token side first and the listing a few minutes later.
+IAM tokens carry role or permission codes in `roles`; `GET /api/users` reads
+those codes from the IAM directory. Both use the same role mapping, but may
+temporarily disagree after permissions change: directory data is cached for
+up to five minutes, and an issued token's `roles` do not update with the
+directory. Which reflects the change first depends on token reissuance and
+cache refresh timing; there is no fixed order.
 
 kailash does not know which codes your IAM issues. The two defaults,
 `KAILASH_ROOT` and `KAILASH_AGENT`, are placeholders: unless the IAM puts

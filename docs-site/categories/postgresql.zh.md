@@ -4,7 +4,10 @@ tags: [category]
 
 # PostgreSQL
 
-`postgresql` slot = 共享 PostgreSQL 实例上的一个私有 schema，配一个专属数据库角色：acquire 返回名为 `kg_<8hex>_<后缀>` 的 schema（其中 `<8hex>` 是 kailash 随机派生的 8 个十六进制字符），加上一个拥有它的 slot 专属角色。本页是该 category 的手册——spec 字段、seed 形态、acquire 响应里有什么、以及本插件特有的行为。完整的生命周期走一遍用的是这个 category，见[第一个 slot](../getting-started/first-slot.zh.md)。
+需要真实 PostgreSQL 跑集成测试，不一定要为每个测试起一个数据库实例。
+申请 `postgresql` slot，你会拿到共享实例上的独立 schema 和拥有它的数据库角色。
+schema 名为 `kg_<8hex>_<后缀>`，其中八个十六进制字符随机生成。
+下面可以查参数和连接方式；要直接试完整流程，跟着[第一个 slot](../getting-started/first-slot.zh.md)做。
 
 ## spec 字段
 
@@ -12,14 +15,14 @@ tags: [category]
 
 | 字段 | 类型 | 必填 | 默认 | 含义 |
 | --- | --- | --- | --- | --- |
-| `schemaSuffix` | string | 是 | — | schema 名后缀。driver 派生全名 `kg_<8hex>_<后缀>`，并发 slot 永不撞名。按 PostgreSQL 标识符规则校验（`^[a-zA-Z_][a-zA-Z0-9_]{0,62}$`）；派生后的全名不能超过标识符 63 字节上限，所以后缀别起太长——`kg_<8hex>_` 前缀已占 12 个字符。 |
-| `seed` | object | 否 | 空 | provision 时灌入的初始化数据，见下方 [seed 字段](#seed-fields)。 |
+| `schemaSuffix` | string | 是 | — | schema 名后缀。driver 生成带随机前缀的全名 `kg_<8hex>_<后缀>`。按 PostgreSQL 标识符规则校验（`^[a-zA-Z_][a-zA-Z0-9_]{0,62}$`）；派生后的全名不能超过标识符 63 字节上限，所以后缀别起太长——`kg_<8hex>_` 前缀已占 12 个字符。 |
+| `seed` | object | 否 | 空 | provision 时加载的初始化数据，见下方 [seed 字段](#seed-fields)。 |
 | `createSchemaPrivilege` | boolean | 否 | `null`（=不授） | 三态。`true` 给 slot 角色授库级 `CREATE`（`GRANT CREATE ON DATABASE`），让它能自建 schema——自己管理多套 schema 的测试套件需要这个。PostgreSQL 没有 schema 级通配授权，所以只能整库级授。默认不授（最小权限）。 |
 
 基类 spec 字段同样适用：`callerApp`、`callerRun`、`timeoutSeconds` 是所有 category 必填；可选的引擎级字段 `requestedCredentials`、`precreateResource`、`version` 的通用语义见 [spec 与凭证](../concepts/specs-credentials.zh.md)。这三个字段在 PostgreSQL 下的具体行为：
 
 - `requestedCredentials`——支持。同一凭证组的 slot 共享一个角色（你指定的组 username，或新组的 `ku_<8hex>`），且全部钉在一台实例上。
-- `precreateResource`——`null` 和 `true` 都建 schema 空壳（schema 就是给应用直接消费的，没有「先不建」的形态）；显式 `false` 被 `400` 拒掉。
+- `precreateResource`——`null` 和 `true` 都会创建空 schema，供应用直接使用；`false` 不支持，返回 `400`。
 - `version`——driver 声明的合法取值是 `["18"]`；`null` 表示不按版本过滤。
 
 ## seed 字段 { #seed-fields }
@@ -28,9 +31,11 @@ tags: [category]
 
 | 字段 | 类型 | 必填 | 默认 | 含义 |
 | --- | --- | --- | --- | --- |
-| `seedSql` | string[] | 否 | `[]` | 按顺序执行的 SQL 语句，在你的 schema 内、以你的 slot 角色执行。任意 SQL：建表、建扩展、灌数据。 |
+| `seedSql` | string[] | 否 | `[]` | 按顺序执行的 SQL 语句，在你的 schema 内、以你的 slot 角色执行。任意 SQL：建表、建扩展、写入数据。 |
 
-每条语句**独立提交**——PostgreSQL 里 DDL 隐含提交，且语句是任意 SQL，所以不会包成一个事务。某条失败时，前面已成功的留在原地，slot 标 `FAILED`；用 `release` 清理（`DROP ... CASCADE` 删 schema）。
+Kailash 使用新 JDBC 连接的默认自动提交设置，逐条执行 SQL，**不自动为整个列表创建统一事务**。用户仍可在 SQL 中显式使用 `BEGIN`/`COMMIT`。没有显式事务控制时，语句失败前的成功语句可能已经提交；不能将此归因于 PostgreSQL DDL 隐式提交。
+
+独立 provision 失败后，引擎会尝试删除已创建的资源，并保留 `FAILED` 的 slot 记录。调用 `release` 清理记录，并重试可能失败的资源清理。acquire 内联 seed 失败时也执行资源清理，但会删除 slot 记录。
 
 ## 凭证与连接
 
@@ -42,11 +47,17 @@ acquire 响应里有：
 - `credentials`——slot 角色的 `username` + `password`（独立 slot 是 `ku_<8hex>`，组内 slot 是你的组 username）。绝不是实例管理员账号。
 - `status`、`expiresAt`——常规的 slot 账目字段。
 
-两个客户端坑：SQLAlchemy 两个键只适配 psycopg2/psycopg（3）方言——asyncpg 方言不接受 URL 里的 `options`，请改用 `libpqAuth`，或连上后用 `connection.searchPath` 自己设 `search_path`；node-postgres 在无密 `connectionString` 旁边传的 `user`/`password` 可能被忽略——请用 `libpqAuth`。
+客户端适配说明：SQLAlchemy 的两个 URL 键适用于 psycopg2/psycopg（3）方言。SQLAlchemy
+的 asyncpg 方言不接受 URL 中的 `options`；`libpqAuth` 同样包含该参数，不能用它解决此问题。
+应从 `connection.host`/`port`/`database` 和 `credentials` 建立连接，通过
+`connect_args={"server_settings": {"search_path": connection.searchPath}}` 设置搜索路径。
+直接使用 asyncpg 时也可用结构字段连接，并通过 `server_settings` 设置 `search_path`。
+实例 `parameters` 需要按目标驱动逐项映射（如 `sslmode` 与 `ssl`），不要直接展开传入。
+node-postgres 可能忽略无凭证 `connectionString` 旁的 `user`/`password`，可使用 `libpqAuth`。
 
 ## 最小例子
 
-acquire 时内联 seed——一次调用直接到 `PROVISIONED`：
+把建表和测试数据一起放进 `seed`，一次 acquire 成功后就可以开始查询：
 
 ```bash
 curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
@@ -85,7 +96,7 @@ JSON
 }
 ```
 
-使用——`urls.libpqAuth` 就是下面这条 `psql` 命令（或取无密键、凭证单独传）：
+用响应里的 `urls.libpqAuth` 连接 `psql`，如下所示。也可以选不含凭证的 URL，再单独传账号密码：
 
 ```bash
 psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
@@ -99,16 +110,16 @@ curl -sS -u <user>:<password> -X DELETE \
   'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
-## 实例水位 { #instance-gauges }
+## 实例数值指标 { #instance-gauges }
 
-agent 的心跳探测（默认每 10s 一拍）会在探测连接上——`SELECT 1` 通过之后——顺带采集两个水位读数，随健康结果一并上报。它们以只读形态出现在实例列表（`GET /api/categories/postgresql/instances` 的 `gauges` 字段），category 详情（`GET /api/categories/postgresql`）的 `gaugeFields` 用同一套键自描述：
+agent 默认每 10s 探测一次，在同一连接上完成 `SELECT 1` 后采集两个数值指标，并与健康结果一起上报。实例列表（`GET /api/categories/postgresql/instances`）通过只读 `gauges` 字段提供这些值，category 详情（`GET /api/categories/postgresql`）的 `gaugeFields` 说明相同的指标键：
 
 | 键 | 含义 |
 | --- | --- |
-| `connections` | `pg_stat_activity` 连接计数，范围 = 实例 admin 凭证的可见范围——superuser 见全量会话；非 superuser 只见其可见行，读数偏低但仍是有效水位。探测连接自身计入。 |
+| `connections` | `pg_stat_activity` 连接计数，范围 = 实例 admin 凭证的可见范围——superuser 见全量会话；非 superuser 只见其可见行，读数反映该账号可见的连接数。探测连接自身计入。 |
 | `connections_limit` | 实例的 `SHOW max_connections` 值。 |
 
-读数是最后一拍的快照，不是实时值，且两层故障行为不同：agent 断连时读数保留在它报的最后一拍不动；实例资源本身离线时，agent 下一拍探测失败、读数被清为 null（`lastProbeDetail` 能看到 driver 的真实失败原因，如 `agent report: SELECT 1 failed: Connection refused ...`——实例为什么离线直接看这里，不用翻 agent 日志）。两种情形都要和条目的 `lastProbedAt` 时间戳一起读。某拍采集失败则该拍 gauges 上报为 null——不是采到零值的空 map（agent 侧记日志，不影响健康判定）——下一拍采集成功即恢复。拿 `connections` 对比 `connections_limit`，一眼可判满载还是有余量。
+这些是最近一次采集值，不是实时值。agent 断连时保留已有 gauges；实例探测或指标采集失败时，该次 gauges 上报为 `null`，不是值为零的 map，后续采集成功会更新。结合 `healthy` 和 `lastProbeDetail` 判断当前状态。`lastProbedAt` 也可能记录断连时间，并不一定是 gauges 的采集时间；当前没有单独的 gauges 采集时间戳。采集失败会在 agent 侧记日志，不改变健康探测本身的判定。
 
 ## 注意事项 { #notes }
 

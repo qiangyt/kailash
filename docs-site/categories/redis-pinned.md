@@ -4,15 +4,12 @@ tags: [category]
 
 # Redis (Pinned)
 
-A `redis-pinned` slot is one database index (0–15) on a shared Redis
-instance — like the direct [Redis](redis.md) category, but you never connect
-to the backend directly. The slot connects through a **proxy**, and the proxy
-pins every connection of the slot to the assigned db: the credentials
-physically cannot reach another db, even by sending `SELECT`. Isolation is
-enforced server-side (proxy routing + backend ACL) instead of db-index
-discipline, and key names cross the proxy unchanged. This page is the
-reference for the category; how it differs from the other two redis tiers is
-covered in [Redis Isolation Tiers](../concepts/redis-isolation-tiers.md).
+Choose `redis-pinned` when you want unchanged Redis key names without letting
+clients switch databases. Slots still use db indexes (0–15) on a shared
+instance, but clients connect through a proxy that routes every connection to
+the assigned db. It handles `SELECT` locally without changing that db or
+rewriting keys. Check your Lua usage before migrating: only registered scripts
+run here. Compare the alternatives in [Redis Isolation Tiers](../concepts/redis-isolation-tiers.md).
 
 ## Spec fields
 
@@ -22,10 +19,9 @@ covered in [Redis Isolation Tiers](../concepts/redis-isolation-tiers.md).
 | --- | --- | --- | --- | --- |
 | `seed` | object | no | `null` | Key/value entries loaded through the proxy at provision; see [Seed fields](#seed-fields). |
 
-The base spec fields apply as well: `callerApp`, `callerRun` and
-`timeoutSeconds` are required everywhere — see
-[Specs & Credentials](../concepts/specs-credentials.md). The three optional
-engine-wide fields are deliberately restricted here:
+Alongside any seed, include `callerApp`, `callerRun`, and `timeoutSeconds`.
+See [Specs & Credentials](../concepts/specs-credentials.md) for shared fields;
+these three follow the pinned category's rules:
 
 - `requestedCredentials` — **not supported**: any non-null value is a
   fail-fast `400`. Every slot gets its own fresh ACL user; there is no
@@ -117,7 +113,7 @@ Response `200` (values abbreviated):
 }
 ```
 
-Use it — note there is no `/3` db suffix and no channel prefix to apply:
+Use the returned URL as it is—no `/3` suffix or manually added channel prefix:
 
 ```bash
 redis-cli -u 'redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:<proxy-port>' GET greeting
@@ -134,7 +130,7 @@ curl -sS -u <user>:<password> -X DELETE \
 
 ## Command surface
 
-What the slot credentials can and cannot do, at a glance:
+If a command is rejected, check its behavior here first:
 
 | Command | Behavior |
 | --- | --- |
@@ -161,13 +157,14 @@ replication, instance operations, dangerous `CLIENT` subcommands).
 
 ## Eval is registered-scripts-only
 
-The proxy cannot know whether a `KEYS[n]` inside an arbitrary Lua script is
-a key or a channel, so instead of guessing it runs scripts through a
-**registered-rule engine**: each script is parsed to an AST (never
-regex-matched), matched structurally against versioned rules, and only the
-allowed `redis.call` sequences pass — with the channel argument rewritten to
-the slot's prefix. **A script that matches no rule is rejected** with
-`ERR lua script is not registered`.
+The proxy cannot determine whether `KEYS[n]` in an arbitrary Lua script
+refers to a key or a channel. It therefore runs only scripts that match a
+**registered rule**. The rule engine parses each script into an abstract syntax
+tree (AST) and matches its full structure against versioned rules, without
+regular-expression matching. Only allowed `redis.call` sequences run, and the
+channel arguments identified by the rule receive the slot prefix. **A script
+that matches no rule is rejected** with `ERR lua script is not registered`.
+This is fail-closed behavior: execution is denied when the requirements are not met.
 
 What this means in practice:
 
@@ -200,12 +197,12 @@ What this means in practice:
   anything is seeded; release deletes the proxy route, the ACL user and the
   db contents in that order. Nothing carries over to the next slot on that
   db index.
-- **Release is always a full teardown**: the proxy route, the ACL user and the
-  db contents are deleted with the slot, in that order. A row-only delete is
-  not a thing — dropping the row without teardown would leave data that no
-  slot owns, and no future acquire is allowed to assume it.
-- **Capacity is 16 slots per instance** (db indexes 0–15, a protocol hard
-  limit); a 17th concurrent acquire on a full instance fails with `503`.
+- **Release deletes the proxy route, ACL user, and db contents in that order.**
+  There is no operation that deletes only the slot record and retains resources;
+  later acquires do not rely on data left without a slot owner.
+- **The current plugin allocates at most 16 slots per instance**, using db
+  indexes 0–15. This is a plugin limit, not a Redis protocol limit. Acquire
+  returns `503` when this instance is full and the pool has no other capacity.
 - **Snapshots** capture every key in the pinned db (value bytes plus
   remaining TTL) and restore re-loads them with TTLs intact. Payload capped
   at `kailash.plugin.redis-pinned.snapshot-max-bytes` (default 512 MB) —

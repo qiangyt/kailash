@@ -4,16 +4,16 @@ tags: [guide]
 
 # Chrome 隧道
 
-本页讲 `chrome` slot 怎么访问跑在**你自己**机器上的服务——也就是 spec 里
-`proxyPort` 字段背后的机制。chrome category 本身（acquire、CDP（Chrome DevTools Protocol）relay、怎么连）在
-[Chrome](../categories/chrome.zh.md) 页；本页把隧道从头到尾讲通。
+浏览器在共享服务器，应用却跑在你的电脑上，测试里的 `127.0.0.1` 该怎么连？
+用 Chrome 隧道，让浏览器通过你机器上的 client 发请求，测试 URL 不必改成公网地址。
+下面配置 `proxyPort` 对应的隧道；申请 slot 和连接 CDP relay 的步骤见
+[Chrome](../categories/chrome.zh.md)。
 
 ## 问题 { #the-problem }
 
-共享的无头 chrome 跑在 kailash 服务器旁边，但被测应用通常跑在*你的*机器上——一个
-`http://127.0.0.1:<port>` 的 dev server。站在 chrome 所在主机上，`127.0.0.1` 是它自己，
-不是你。让大家把用例 URL 改成公网地址会把套件毁掉，所以 kailash 反着来：把 chrome 的
-出口带到你这边。
+共享 Chrome 与被测应用可能运行在不同机器上。Chrome 访问
+`http://127.0.0.1:<port>` 时，`127.0.0.1` 指 Chrome 所在机器，而不是开发者机器。
+隧道让浏览器请求通过开发者机器建立连接，因此测试可以保留本地 URL。
 
 ## 工作机制 { #how-it-works }
 
@@ -28,9 +28,9 @@ tags: [guide]
 3. **你的 chrome slot 的 `proxyPort`** 把浏览器 context 指过去。`proxyPort` 非空时，
    driver 建 context 带 `proxyServer=socks5://<tunnel-host>:<proxyPort>`。
 
-关键的推论：**拨号发生在隧道 client 侧——你的机器上。** chrome 导航到
-`http://127.0.0.1:<port>` 时流量从 SOCKS 代理出来，client 在你主机的网络命名空间里拨
-`127.0.0.1:<port>`——你的 dev server 应答。用例 URL 保持 `127.0.0.1` 形态，零改写。
+关键是请求最终从哪里连接目标：**隧道 client 在你的机器上建立连接**。
+Chrome 打开 `http://127.0.0.1:<port>` 时，经 SOCKS 代理把请求交给 client，
+由 client 连接本机的开发服务。因此用例里的本地 URL 可以保持原样。
 
 ## 配置：你的端口、你的 client { #setup-your-port-your-client }
 
@@ -72,15 +72,14 @@ JSON
 - **回环被强制走代理。** chrome 自 72 起默认对 `localhost`/`127.0.0.1` 绕过代理，
   所以 driver 在 context 上设 `proxyBypassList="<-loopback>"`——反向规则。没有它，
   你的 `127.0.0.1` 页面会静默走直连然后失败。
-- **失败是关死的。** 隧道断了导航就报错——不会静默回落成从错误主机直连。
-- **代理只能从 spec 进。** relay 会拦截 client 侧发来的
-  `Target.createBrowserContext`，从你的 CDP client 设 per-context 代理会被挡住——
-  `proxyPort` 是唯一的门。
+- **fail-closed：隧道不可用时请求失败。** 不会回退到直连。
+- **通过 `spec.proxyPort` 配置代理。** relay 拦截客户端的
+  `Target.createBrowserContext`，不能从 CDP 客户端另设 per-context 代理。
 
 ## 直连必须另有外部网络 { #direct-access }
 
-参考 Compose 栈只把 Chrome 接到 `internal: true` 网络。该网络没有外部路由，Chrome
-也不接控制面的服务名网络。因此：
+不打算走隧道时，需要在自定义部署中给 Chrome 配置可访问外网的网络。
+参考栈只有 `internal: true` 网络，也不接控制面的服务名网络，因此：
 
 - 不传 `proxyPort` 或设为 `null` 表示**不配置代理**；外部 HTTP 请求会失败，不会回落成直连。
 - 配了 `proxyPort` 后，`http://127.0.0.1:48080` 这类宿主发布口仍可访问，因为隧道 client
@@ -90,5 +89,5 @@ JSON
 
 ## 接下来 { #whats-next }
 
-故事的 relay 那一半——认证、逐 context 隔离、命令改写——在
+relay 的认证、逐 context 隔离和命令改写说明见
 [Chrome](../categories/chrome.zh.md) category 页。

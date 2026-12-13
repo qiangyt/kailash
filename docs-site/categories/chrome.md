@@ -4,17 +4,15 @@ tags: [category]
 
 # Chrome
 
-A `chrome` slot is a browser context on a shared headless Chrome instance:
-acquire issues `Target.createBrowserContext` over CDP (Chrome DevTools
-Protocol — Chrome's remote-control API). The context starts without any
-pages, so create a page after connecting. You
-never talk to the chrome instance directly — your client connects to a
-kailash **CDP relay**, which authenticates you and rewrites the traffic so only
-your context is reachable. The bundled Compose stack serves that relay from
-the data-plane agent (its embedded relay, host port `48082`); a standalone
-`kailash-cdp-relay` service is also available for deployments that want
-bridges to survive control-plane restarts. This page is the reference for the
-category.
+For browser tests, acquire a `chrome` slot and connect Playwright or another
+client to the returned CDP relay. Acquire calls `Target.createBrowserContext`
+over CDP (Chrome DevTools Protocol) to create a separate context. It starts
+without pages; create one after connecting. The relay authenticates and filters
+commands so your client cannot access other slots' contexts.
+
+The bundled Compose stack uses the agent's embedded relay on host port `48082`.
+A standalone `kailash-cdp-relay` is also available to keep established
+connections through control-plane restarts.
 
 ## Spec fields
 
@@ -24,10 +22,10 @@ category.
 | --- | --- | --- | --- | --- |
 | `proxyPort` | integer | no | `null` | SOCKS5 proxy port for this browser context — per-context egress through the kailash tunnel. When set, the driver passes `socks5://<tunnel-host>:<proxyPort>` to `Target.createBrowserContext`; the host part is deployment-side configuration (`kailash.plugin.chrome.tunnel-host`), not something you send. `null` means **no proxy is configured**; it does not guarantee direct access. In the bundled `internal: true` stack, external HTTP is unreachable without `proxyPort`. A custom deployment can allow direct access only by attaching Chrome to a network with external egress. Validated to 1–65535; out of range is a `400`. Admission is a per-tenant allowlist (fail-closed): the chrome instance must declare a `proxy-port-allowlist` attribute (JSON map of tenantId → allowed ports, with `"*"` as the key for tenantless/platform slots); a port not listed for your slot's tenant — or any `proxyPort` on an instance without the attribute — is rejected with `400 kailash.slot.spec_field_invalid`. |
 
-The base spec fields apply as well: `callerApp`, `callerRun` and
-`timeoutSeconds` are required everywhere — see
-[Specs & Credentials](../concepts/specs-credentials.md). The three optional
-engine-wide fields are deliberately restricted here:
+Add the required `callerApp`, `callerRun`, and `timeoutSeconds` fields to
+identify the request and its lifetime; see
+[Specs & Credentials](../concepts/specs-credentials.md). Chrome does not accept
+the following resource-type options:
 
 - `requestedCredentials` — **not supported**: any non-null value is a
   fail-fast `400`. A browser context has no credential semantics, so there is
@@ -77,8 +75,8 @@ Connecting is two steps:
    call the API with, as an `Authorization` header on the WebSocket
    handshake: `Basic base64(<user>:<password>)`, or `Bearer <token>` from
    `POST /api/auth/login`.
-2. **Speak CDP** — the relay rewrites and filters commands and events so your
-   client sees exactly one browser and one context: yours.
+2. **Operate the browser through CDP** — the relay rewrites and filters
+   commands and events to restrict the client to the slot's browser context.
 
 The relay also proxies chrome's HTTP discovery endpoints under the same path
 (e.g. `GET {urls.http}/json/list`), so tooling that probes those first keeps
@@ -86,13 +84,12 @@ working.
 
 ## Network access and `proxyPort`
 
-The browser's page traffic is separate from the CDP relay connection. The
-bundled Compose stack attaches Chrome only to an `internal: true` network, so
-Chrome cannot reach external HTTP directly and does not share the control
-plane's service-name network. Use `proxyPort` and the
-[Chrome Tunnel guide](../guides/chrome-tunnel.md) for page navigation in that
-stack; the tunnel client dials from the host's network view, including host
-published ports such as `http://127.0.0.1:48080`.
+A working CDP connection does not mean the browser can reach your application.
+Page requests use a different path. The bundled stack attaches Chrome only to
+an `internal: true` network, with no direct external HTTP or control-plane
+service-name access. Set `proxyPort` and follow the
+[tunnel guide](../guides/chrome-tunnel.md) to make requests from your host's
+network, including published ports such as `http://127.0.0.1:48080`.
 
 Omitting `proxyPort` or setting it to `null` means no proxy is configured. It
 is not a promise of direct connectivity: in the isolated stack, direct
@@ -159,8 +156,8 @@ curl -sS -u <user>:<password> -X DELETE \
 
 ## Notes
 
-- **Snapshots and logs are unsupported by design** — a browser context has
-  no snapshot or log semantics. The snapshot and restore endpoints fail for
+- **The current Chrome plugin does not support snapshots or logs.**
+  The snapshot and restore endpoints fail for
   chrome slots with `501 SLOT-1020` (the driver raises `UnsupportedOperationException`,
   which the engine translates; `kailash.snapshot.template_distribution_unsupported`
   on the acquire-with-snapshot path). The logs endpoint fails with

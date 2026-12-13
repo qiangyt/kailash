@@ -1,40 +1,34 @@
 # Kailash
 
-Kailash 为测试提供随用随弃的基础设施：一次 API 调用拿回一个可用的
-PostgreSQL schema、Elasticsearch 索引、Redis 库、Hatchet 租户、MinIO 桶、
-MySQL 库、RabbitMQ vhost 或无头 Chrome——各自带专属凭证和死期。用完即走，
-到期自动回收。
+**AI 已经在并行写代码了。测试，别再挤同一套中间件。**
 
-**30 秒了解：**
+开发的并行度被 AI 编程推上了新的量级，测试环境却没有跟上。Kailash 在已有中间件上
+分配独立的 schema、索引、存储桶、浏览器上下文等测试资源：测试代码和 AI agent
+通过 API、MCP 申请和释放——不必各起一套服务，也不必等人手工准备；未释放的资源
+到期回收。
 
-- **一次调用，一份资源。** acquire 的同一个响应里就带回资源的连接信息（结构化 `connection` + 拿来即用的 `urls`）和专属凭证；可选的 seed 数据可以在同一次调用内联灌入——请求返回的那一刻资源就能用。
-- **隔离且可复现。** 资源用随机命名、只归你所有；快照把 slot 的数据定格，下一次 acquire 可以直接从同一状态开始，不必重建。
-- **生来有死期。** 每个 slot 都带 TTL，到期自动回收；测试做完主动 release，资源彻底消失——事后没有任何要清理的东西。
+!!! tip "代码已经并行，测试还没有"
+    多个 agent、多个任务同时开发，测试还是会互相干扰、要排队等环境。
+    [代码可以并行写，测试为什么还在排队？](why-kailash.zh.md)
 
-## 你能拿到什么
+## 几篇值得读的讨论
 
-开箱自带十一类资源，每类在 [Categories 章](categories/postgresql.zh.md)下有专属页：
+- [50 多个 agent，让 Mac 成了瓶颈](https://thenewstack.io/ai-agents-remote-sandboxes/)：Vercel CTO Malte Ubl 谈并行构建、远端 sandbox，以及为什么不该先 push 才能验证改动。
+- [测试多了，共享数据库出了什么问题](https://currents.dev/posts/what-breaks-when-your-test-suite-grows-from-20-to-500-tests)：Currents 记录的团队中，共享数据库的测试运行失败率为 15–30%，隔离后低于 2%。
+- [AI 改得快，CI 跟得上吗？](https://thenewstack.io/ci-for-coding-agents/)：开发时的快速反馈与 CI 的完整验证为什么脱节。（Signadot 赞助文章）
 
-| Category | 一个 slot 是什么 |
-| --- | --- |
-| [PostgreSQL](categories/postgresql.zh.md) | 共享实例上的私有 schema，带专属数据库角色。 |
-| [Elasticsearch](categories/elasticsearch.zh.md) | 共享集群上的私有索引命名空间，带专属用户。 |
-| [Redis](categories/redis.zh.md) | 共享实例上的一个逻辑库，由 per-slot ACL 用户加固。 |
-| [Redis（钉库）](categories/redis-pinned.zh.md) | 共享实例上的一个钉死 db，连接经 proxy 钉死路由——`SELECT` 被拦截，凭证物理上到不了别的 db。 |
-| [Redis（前缀隔离）](categories/redis-ns.zh.md) | 共享 keyspace 上的一个 key 前缀域（`1|<slotId>|`），由 proxy 透明改写。 |
-| [Hatchet](categories/hatchet.zh.md) | 共享工作流引擎上的一个租户，带专属 API token。 |
-| [MinIO](categories/minio.zh.md) | 共享实例上恰好一个桶，由凭证组密钥守护。 |
-| [MySQL](categories/mysql.zh.md) | 共享实例上的私有数据库，带专属用户；8.4 与 9.x 双版本。 |
-| [RabbitMQ](categories/rabbitmq.zh.md) | 共享实例上的私有 vhost，带组 AMQP 账号。 |
-| [Chrome](categories/chrome.zh.md) | 共享无头 Chrome 上的一个浏览器上下文，走 CDP（Chrome DevTools Protocol，Chrome 的远程控制协议）驱动。 |
-| [Demo](categories/demo.zh.md) | 纯内存的玩具 slot——零容器——用来试 API、学生命周期。 |
+## 接进你的开发流程
 
-新的资源类型就是插件：一个 category = 一个 Maven 聚合模块，下面带 sdk + driver 两个子模块，实现 SDK 的小 SPI，核心零改动。
+- **写测试**：[API](api-reference.zh.md) 和[六种语言的客户端](clients/index.zh.md)负责资源生命周期，返回的连接信息直接交给被测程序。
+- **用 AI agent**：接上 [MCP](guides/mcp-server.zh.md)，配合[内置 skill](https://github.com/qiangyt/kailash/blob/master/skills/kailash/SKILL.zh.md)准备测试数据、排查失败，不用来回传凭证。
 
-## 接下来去哪
+## 支持的服务
 
-- 刚接触 kailash？[快速开始](getting-started/quickstart.zh.md)五分钟从零拿到第一个能用的 slot。
-- 要在代码里用？[客户端章](clients/index.zh.md)覆盖六门语言加纯 REST；[API 参考](api-reference.zh.md)列出全部端点与错误码。
-- kailash 没有你要的资源类型？写个插件——[插件开发](plugin-development/anatomy.zh.md)从头走到尾。
-- 想自己部署？[部署自己的实例](getting-started/deploy-your-own.zh.md)覆盖 `deploy/` 下的
-  full、standard、embedded 三套参考栈。
+[PostgreSQL](categories/postgresql.zh.md) · [Elasticsearch](categories/elasticsearch.zh.md) ·
+[Redis](concepts/redis-isolation-tiers.zh.md) · [MySQL](categories/mysql.zh.md) ·
+[MinIO](categories/minio.zh.md) · [RabbitMQ](categories/rabbitmq.zh.md) ·
+[Hatchet](categories/hatchet.zh.md) · [Chrome](categories/chrome.zh.md)
+
+还缺你需要的类型？可以[自己写插件](plugin-development/anatomy.zh.md)接入。
+
+[快速开始](getting-started/quickstart.zh.md) · [部署共享服务](getting-started/deploy-your-own.zh.md)

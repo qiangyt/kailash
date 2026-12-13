@@ -6,16 +6,17 @@ tags: [announcement]
 
 # Kailash docs site is live
 
-Kailash hands your tests throwaway infrastructure on demand — one API call
-returns a ready-to-use PostgreSQL schema, Elasticsearch index, Redis database,
-Hatchet tenant, MinIO bucket, MySQL database, RabbitMQ vhost or headless
-Chrome, each with its own credentials and a hard deadline. As of today it also
-has complete documentation: every feature, every resource type and every
-client SDK is covered on the new docs site, in English and in Chinese.
+Preparing test resources shouldn't take over your development time. Kailash
+allocates PostgreSQL schemas, Elasticsearch indices, Redis databases, Hatchet
+tenants, MinIO buckets, MySQL databases, RabbitMQ vhosts, and Chrome contexts,
+and manages expiry and release. The docs now cover these workflows in English
+and Chinese. Try an acquisition first, then look up the resource, client, or
+deployment instructions you need.
 
 ## A map of the site
 
-The docs are organized in seven sections, plus an API reference and an FAQ:
+You don't need to read it cover to cover. Pick from seven sections, with an
+API reference and FAQ for quick lookups:
 
 - **[Getting Started](../../getting-started/quickstart.md)** — three short
   pages take you from a running server to your first slot acquired, seeded,
@@ -28,25 +29,25 @@ The docs are organized in seven sections, plus an API reference and an FAQ:
   Chrome and Demo — with its spec fields and seed options.
 - **[Clients](../../clients/index.md)** — first-class SDKs for Java, Python,
   TypeScript, JavaScript, Go and Rust, plus the plain REST API.
-- **[Guides](../../guides/junit-it.md)** — task-oriented recipes: JUnit
+- **[Guides](../../guides/junit-it.md)** — instructions organized by task: JUnit
   integration tests, pytest fixtures, credential groups, seeds and snapshots,
   the web UI, and the Chrome tunnel.
 - **[Administration](../../administration/compose-stack.md)** — for
   operators: the compose stack reference, instances and enablement, meta and
   snapshot stores, and external auth.
-- **[Plugin Development](../../plugin-development/anatomy.md)** — for
-  extenders: how to teach Kailash a new resource type as a plugin, from the
-  two-jar anatomy to the driver SPI contract and testing.
+- **[Plugin Development](../../plugin-development/anatomy.md)** — how to add
+  a resource type through a plugin: the two-jar structure, the driver SPI
+  contract, and testing.
 
 ## Improving the docs
 
-The site is part of the [kailash repository](https://github.com/qiangyt/kailash)
-— every page is Markdown under
-[`docs-site/`](https://github.com/qiangyt/kailash/tree/main/docs-site). Three
-conventions to know before you change a page:
+Found a typo, a missing example, or an explanation that's hard to follow?
+Send a pull request. Pages are Markdown under
+[`docs-site/` in the kailash repository](https://github.com/qiangyt/kailash/tree/master/docs-site).
+Keep three things in mind before submitting:
 
-- **Bilingual twins.** Every English page `page.md` has a Chinese twin
-  `page.zh.md` carrying the same content; when you change one, update the
+- **Keep English and Chinese in sync.** Every English page `page.md` has a
+  corresponding Chinese page `page.zh.md`; when you change one, update the
   other in the same pull request.
 - **The gate.** `python3 docs.py check` builds the site in strict mode —
   broken links and warnings fail the build — and additionally verifies the

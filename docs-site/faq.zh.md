@@ -4,7 +4,9 @@ tags: [faq]
 
 # FAQ
 
-kailash 日常使用中最常撞上的报错与意外，按「症状」组织：每条都是**你看到什么 → 为什么 → 怎么处置**，附可直接照抄的命令。答案背后的概念在[概念章](concepts/slots-lifecycle.zh.md)与[运维章](administration/compose-stack.zh.md)；端点全表在 [API 参考](api-reference.zh.md)。
+请求失败或资源行为不符合预期时，先按你看到的现象找下面的条目。每项都给出原因和
+下一步操作，尽量不用翻实现代码。需要完整字段和错误码时查 [API 参考](api-reference.zh.md)，
+想理解状态和权限则看[概念](concepts/slots-lifecycle.zh.md)。
 
 所有示例都假设 API 在 `http://<your-host>:48080`、走 Basic 认证——换成你实例的 host/端口和自己的凭证即可。
 
@@ -12,7 +14,7 @@ kailash 日常使用中最常撞上的报错与意外，按「症状」组织：
 
 **你看到：** `POST /api/slots` 答 `400`，message key 是 `wxcount.validation.failed`；或 `400` + `KAILASH-4001`（`kailash.invalid_argument`）。
 
-**原因：** spec 没过 bean 校验或边界检查。最容易踩的两条字段规则：
+**原因：** spec 未通过字段校验或边界检查。常见字段规则如下：
 
 - `timeoutSeconds` 在所有 category 上都**必填**。缺 → `400 wxcount.validation.failed`；`0`、负数、超过服务端上限（`kailash.slot.max-timeout`，缺省 **1h**）→ `400 SLOT-1025`（`kailash.slot.spec_field_invalid`）。没有「永不过期」这个取值。
 - `version` 可选。传了就必须匹配 category 支持的版本；无版本概念的 category 则必须省略。给无版本概念的 category 传版本、或传支持清单之外的版本 → `400 SLOT-1025`（`kailash.slot.spec_field_invalid`）。不传表示不做版本过滤。
@@ -30,9 +32,11 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
 
 **你看到：** 对刚碰过的 slot 做操作，答 `409` + code `SLOT-1017`（`kailash.slot.transitional`）。
 
-**原因：** 该 slot 处于过渡态（`ALLOCATING`、`PROVISIONING`、`RELEASING`、`SNAPSHOTTING` 或 `RESTORING`）——另一个操作的 driver IO（建资源、灌 seed、清资源）正在进行，API 拒绝穿插。刻意与之相似的 `409 SLOT-1002` 正相反：状态冲突，**不会**自愈。
+**原因：** 同一 slot 的另一个操作还没结束，状态是 `ALLOCATING`、`PROVISIONING`、
+`RELEASING`、`SNAPSHOTTING` 或 `RESTORING`，因此不能同时执行新的写操作。
+要区分 `409 SLOT-1002`：后者表示当前状态不允许你的操作，等待本身不会解决。
 
-**处置：** 稍等片刻原样重试——`SLOT-1017` 的语义就是*稍后重试*，在途操作结束后自愈。测试里撞上就退避重试，别直接判失败。若这个 409 来自带了 `idempotencyKey` 的 acquire，说明键绑定的 slot 上还有一次获取在飞——键不变、原样重发即可；等待上界就是那次在飞窗口（裸 acquire ≤ 60s，带 `snapshotId` ≤ 30min，引擎崩溃后 ≤ 12min）。细节：[slot 与生命周期](concepts/slots-lifecycle.zh.md#why-you-sometimes-get-409-slot_transitional)与[幂等 acquire](concepts/slots-lifecycle.zh.md#idempotent-acquire)。
+**处置：** 稍等片刻原样重试——`SLOT-1017` 的语义就是*稍后重试*，在途操作结束后自愈。测试里撞上就退避重试，别直接判失败。若这个 409 来自带了 `idempotencyKey` 的 acquire，说明键绑定的 slot 上还有一次获取正在执行——键不变、原样重发即可；等待上界就是该操作的执行时限（裸 acquire ≤ 60s，带 `snapshotId` ≤ 30min，引擎崩溃后 ≤ 12min）。细节：[slot 与生命周期](concepts/slots-lifecycle.zh.md#why-you-sometimes-get-409-slot_transitional)与[幂等 acquire](concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
 **release** 在放弃前已内置短重试：release 先等过渡态窗口结束（最多 `kailash.slot.claim-retry-attempts` × `claim-retry-backoff`，缺省 3 × 5s）让对手操作提交，窗口结束后仍处过渡态才答 `409`——release 上见到 `409` 说明窗口真的卡住了，用 `GET /api/slots` 列表按 `q`、`callerApp` 或 `callerRun` 找，或直接看服务端日志。没有按 id 查单个 slot 的 GET 端点。
 
@@ -42,7 +46,9 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
 
 **原因：** 没有保护时服务端分不清重试与新获取——第一次请求实际已成功、重发随后到达时，会建出第二个 slot，带自己的凭证与 TTL。
 
-**处置：** 从一开始 acquire 就带上 `idempotencyKey`，超时后原样重发即可。键绑定的 slot 还活着时，重发返回既有 slot 而不是建第二个；你能撞上的每个分支都会告诉你下一步做什么（在飞 `409` → 退避重发；已过期 `410` → 等键释放；参数不一致 `400` → 逐字重发、换键、或先 release）：
+**处置：** 第一次 acquire 就带 `idempotencyKey`，超时后保留同一个键和完整请求重发。
+绑定 slot 仍有效时会返回它，不再创建第二个。根据响应决定下一步：操作执行中 `409`
+就退避重试；过期 `410` 等键释放；参数不一致 `400` 则恢复原请求、换新键，或先 release：
 
 ```bash
 curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
@@ -71,7 +77,7 @@ curl -sS -u <user>:<password> -X POST \
 
 **你看到：** `503` + code `SLOT-1010`（`no_available_instance`）或 `SLOT-1015`（`no_capacity`）。
 
-**原因：** 放置层找不到候选。`SLOT-1010` 是该 category（请求了 version 时还带上版本）没有健康的已注册实例——一个实例都没申报时也是它；`SLOT-1015` 是有健康实例但全满。常见根因是实例被标了 **DOWN**：健康值来自归属 agent——它按心跳节拍（缺省 **10s**）探测自己的实例并上报实测值——重启过或搬过家的资源在下一拍上报（约 10s）即翻 `healthy: false`，恢复进池是自动的（下一拍健康上报立即翻回）。若整个 agent 掉线（WebSocket 断开），其名下实例全部标 DOWN，直到它重连重新注册。
+**原因：** 找不到可分配的实例。`SLOT-1010` 表示该 category（指定 version 时还要匹配版本）没有健康的已注册实例；尚未申报任何实例时也返回此错误。`SLOT-1015` 表示有健康实例，但全部已满。实例的健康结果由所属 agent 探测并随心跳上报，默认心跳间隔为 **10s**。默认连续 **3 次**上报不健康才将实例标为 **DOWN**；一次健康上报即可恢复为 UP。实际耗时取决于探测和上报时间，不保证在固定秒数内完成。WebSocket 断开是另一种情况：所属实例会立即标为 DOWN，直到 agent 重连并重新注册。
 
 **处置：** 先看实例与健康状态：
 
@@ -88,9 +94,11 @@ curl -sS -u <user>:<password> http://<your-host>:48080/api/categories/redis/inst
 
 **你看到：** `GET /api/slots` 里挂着旧运行留下的 slot——没人会再 release 它们，在 TTL 到期前一直占着。
 
-**原因：** 测试进程没来得及 release 就死了。slot 的元数据活得比进程久（这正是 TTL 兜底的意义），所以残留会带着凭证待在那里，直到 sweeper 回收。
+**原因：** 测试进程在 release 前退出了，但 slot 记录保存在数据库里，不随进程消失。
+资源和凭证会继续占用，直到你释放它或 sweeper 在到期后回收。
 
-**处置：** 按你这次运行的 callerApp/callerRun 标签列出，逐个 release。绝不碰仍在跑的那一轮的 slot——归属隔离对别人的 slot 回 403 就是为了这个。
+**处置：** 按已结束运行的 `callerApp`/`callerRun` 列出 slot，再逐个 release。
+先确认不是仍在运行的测试；非 ROOT 用户操作别人的 slot 会收到 403。
 
 ```bash
 curl -sS -u <user>:<password> \
@@ -117,23 +125,25 @@ curl -sS -u <user>:<password> -X POST \
   --data '{"autoDeleteOnRelease": false}'
 ```
 
-然后再 release slot。缺省值（`autoDeleteOnRelease: true`）给的是随 slot 一起消亡的基线快照——适合做逐测重置，做不了模板。模板要显式 opt-in、永远不会被自动删除、由 per-owner 配额兜底而不是过期；回收它的唯一途径是显式 `DELETE /api/snapshots/{snapshotId}`。
+之后可以释放 slot，模板仍会保留。如果用默认的 `autoDeleteOnRelease: true`，快照会
+随 slot 删除，适合在同一 slot 上重置测试数据。模板没有过期回收，受 owner 配额限制；
+不再使用时调用 `DELETE /api/snapshots/{snapshotId}`。
 
 ## EVAL 报 `ERR lua script is not registered`（redis-pinned） { #eval-fails-with-err-lua-script-is-not-registered-redis-pinned }
 
 **你看到：** 在 `redis-pinned` slot 上，`EVAL`/`EVALSHA` 答 `ERR lua script is not registered`。
 
-**原因：** 钉库档不改写 key，所以 proxy 无从判断任意脚本里的 `KEYS[n]` 指的是 key 还是 channel。它不猜——只放行**已登记规则**结构匹配的脚本（AST 匹配，绝不做正则）。Redisson 的加锁/解锁脚本族已预置，Redisson 用户无感；其余脚本在没有登记匹配其确切结构的规则之前一律拒绝。
+**原因：** `redis-pinned` 不改写 key，proxy 无法判断任意脚本中的 `KEYS[n]` 指 key 还是 channel。因此只执行结构匹配已登记规则的脚本，匹配基于抽象语法树（AST），不使用正则。Redisson 的加锁、解锁脚本规则已预置；其他脚本需要运维先登记匹配其结构的规则。
 
-**处置：** 在用 Redisson 就查版本——预置的加锁/解锁规则族覆盖 **Redisson 3.1.0 至 3.52.0**（各脚本族的分段区间见[类别页](categories/redis-pinned.zh.md#eval-is-registered-scripts-only)），区间之外的版本脚本同样被拒。否则要么让运维登记规则，要么把负载挪到 `redis-ns`（脚本可跑，有 key 名可见边界）或直连 `redis` 类别（脚本零限制，但隔离不靠服务端强制）。细节见 [Redis（钉库）](categories/redis-pinned.zh.md#eval-is-registered-scripts-only)。
+**处置：** 在用 Redisson 就查版本——预置的加锁/解锁规则族覆盖 **Redisson 3.1.0 至 3.52.0**（各脚本族的分段区间见[类别页](categories/redis-pinned.zh.md#eval-is-registered-scripts-only)），区间之外的版本脚本同样被拒。否则要么让运维登记规则，要么把负载挪到 `redis-ns`（脚本可跑，有 key 名可见边界）或直连 `redis` 类别（脚本零限制，但隔离不靠服务端强制）。细节见 [Redis（Pinned）](categories/redis-pinned.zh.md#eval-is-registered-scripts-only)。
 
 ## redis-ns 上的 Lua 脚本能看到什么 { #what-a-lua-script-on-redis-ns-can-see }
 
-**你看到：** 什么也看不到——本条是你在 `redis-ns` slot 上跑脚本前该知道的诚实边界。
+**使用前须知：** 本节说明 `redis-ns` 中 Lua 脚本可见的信息，不是某个错误提示的解释。
 
 **原因：** 前缀隔离档会改写你命令点名的每个 key，但脚本跑在 Redis 内部，而 Redis ACL 不过滤命令的*返回结果*。所以脚本内的 `KEYS` / `SCAN` / `RANDOMKEY` / `DBSIZE` 看到的是物理 keyspace：他人 slot 的 key **名**和全库计数可枚举。其余全部封死——他人的 value（`GET`、`DUMP`）、`SORT` 间接 key、stream、channel 被后端 ACL 拒；`PUBSUB` 管理查询（`CHANNELS`、`NUMSUB`、`SHARDCHANNELS`、`SHARDNUMSUB`、`NUMPAT`）直接禁用，命令和 Lua 内一致。
 
-**处置：** 在这一档把 key *名*当作非秘密对待（value 依然隔离）。连名字可见都不能接受就用[钉库档](categories/redis-pinned.zh.md)——那档的脚本被限制为只跑已登记规则。完整边界见 [Redis（前缀隔离）](categories/redis-ns.zh.md#the-honest-boundary-what-scripts-can-still-see)。
+**处置：** 在这一档把 key *名*当作非秘密对待（value 依然隔离）。连名字可见都不能接受就用[Redis（Pinned）](categories/redis-pinned.zh.md)——那档的脚本被限制为只跑已登记规则。完整边界见 [Redis（前缀隔离）](categories/redis-ns.zh.md#the-honest-boundary-what-scripts-can-still-see)。
 
 ## Connection refused { #connection-refused }
 
@@ -149,7 +159,7 @@ curl -sS -u <user>:<password> -X POST \
    curl -sS http://<your-host>:48080/actuator/health
    ```
 
-   答 `{"status":"UP",...}` 说明 API 活着，是你 client 配置错了；同样 refused 说明栈没起。
+   返回 `{"status":"UP",...}` 表示该地址上的 API 健康检查成功，继续核对客户端使用的地址、端口和网络。仍被拒绝连接时，检查服务是否运行及其监听地址。
 
 2. 核对你的客户端配置——代码里连接用的 host 和端口——是否与实例运维方发布的值一致。缺省端口布局见[部署自己的实例](getting-started/deploy-your-own.zh.md#ports)。
 3. 栈没起 → 找运维方启动（compose up；见[部署自己的实例](getting-started/deploy-your-own.zh.md)）。服务端没起这件事，client 侧无解。
@@ -158,9 +168,9 @@ curl -sS -u <user>:<password> -X POST \
 
 **你看到：** 几分钟前还好好的 slot 没了：release 答 `404`，它的资源不存在了，或（Chrome relay 场景）握手答 `410 SLOT-1016`。
 
-**原因：** 每个 slot 都有死期——acquire 受理时刻加上它的 `timeoutSeconds`。后台 sweeper 每 `kailash.slot.scan-interval`（缺省 **60s**）扫一轮，对到期 slot 执行完整 release（吊销凭证、deprovision 资源、删行）。在服务端看来什么都没坏：是 slot 活过了它的 TTL。
+**原因：** 每个 slot 都有过期时间——acquire 受理时刻加上它的 `timeoutSeconds`。后台 sweeper 每 `kailash.slot.scan-interval`（缺省 **60s**）扫一轮，对到期 slot 执行完整 release（吊销凭证、deprovision 资源、删行）。在服务端看来什么都没坏：是 slot 活过了它的 TTL。
 
-**处置：** `timeoutSeconds` 按这次 acquire 的实际所需给——不要一刀切给个巨大值，也不要无脑顶到 1h 上限。TTL 是兜底不是计划：测试做完主动 release；长场景跑过了死期就重新 acquire 换新 slot。如果整套测试的 slot 总是提前死，查一下是不是有复制粘贴来的 TTL 和它的实际使用阶段对不上。
+**处置：** 按 slot 的预期使用时长和 fixture 作用域设置 `timeoutSeconds`，且不超过服务端上限（默认 1h）。测试结束后主动 release。若场景超过已申请的有效时长，到期后重新申请；下次申请应根据实际耗时调整 TTL。
 
 TTL 与 sweeper 的完整模型：[slot 与生命周期](concepts/slots-lifecycle.zh.md#ttl-every-slot-has-a-deadline)。
 

@@ -4,10 +4,10 @@ tags: [guide]
 
 # Web UI
 
-This page tours the management UI bundled into the kailash server — no
-separate deployment: the SPA is served at the server root
-(`http://<your-host>:48080/`, hash-based routing). It is the same REST API you
-call from code, with a login screen in front.
+To inspect a slot, check a connection, or acquire a resource manually, you
+don't need a script. Open `http://<your-host>:48080/` for the management UI
+bundled with Kailash—no separate deployment. It manages resources through
+REST and uses hash-based routing in a single-page application (SPA).
 
 ## Signing in
 
@@ -20,21 +20,20 @@ provider (OIDC). The top-right menu of every page carries the language
 switch, a dark-mode toggle, and your profile (own nickname/password) and
 sign-out.
 
-What you can open depends on your role: **Slots** and **Snapshots** are for
-everyone, and so is the **Instances** page (the backend scopes USER views to
-their own tenant); **Categories**, **Users** and **Audit** are ROOT-only — a
-USER typing the URL directly is redirected back to Slots (and the API would
-answer `403` anyway). The full auth model is in
-[Auth & Ownership](../concepts/auth-ownership.md).
+The management UI is for **USER and ROOT**, not AGENT service accounts. Both
+user roles can access **Slots**, **Snapshots**, and **Instances**; USER sees
+instances in its own tenant. **Categories**, **Users**, and **Audit** are
+ROOT-only pages; USER is redirected to Slots when opening them. AGENT access
+to some read-only APIs does not imply access to the management UI. See
+[Auth & Ownership](../concepts/auth-ownership.md) for the full rules.
 
 ## Slots: the landing page
 
 ![The slots list](../assets/images/ui-slots.png)
 
-The slots page is where you land after signing in. It lists your slots (ROOT:
-everyone's) with search (id / resource / connection URL), filters
-(category / status / owner / caller app / caller run), a live TTL countdown
-per row, and pagination. Per-row actions, left to right:
+After signing in, you'll see your slots; ROOT sees all. Search by id, resource
+name, or connection URL, or narrow the paged list by category, state, owner,
+caller app, and caller run. Each row has a TTL countdown and these actions:
 
 - **probe** — a drawer with the slot's health, logs and stats;
 - **provision** — apply a seed to an `ALLOCATED` slot (shown only in that
@@ -64,8 +63,8 @@ seconds), and the advanced fields — `precreateResource`, `version`,
 ## The other pages
 
 - **Instances** — the read-only instance pool view: pick a category, see each
-  registered instance's live health, active-slot/capacity counts and resource
-  gauges, expand a row for the probe detail.
+  registered instance's reported health, active-slot count, capacity, and numeric
+  gauges; expand a row for probe details.
 - **Snapshots** — your snapshots with their source slot and age; restore one
   onto its slot. Deletion is not in the UI — use `DELETE /api/snapshots/{id}`.
   Default baseline snapshots are deleted automatically when their source slot is
@@ -82,5 +81,6 @@ seconds), and the advanced fields — `precreateResource`, `version`,
 
 ## What's next
 
-The endpoints behind every screen are documented per client in
-[Clients](../clients/index.md) — everything the UI does, your code can do.
+Once an operation works manually, put it in your tests. The [Clients](../clients/index.md)
+chapter has examples for each language; the UI and your code use the same
+resource-management APIs.

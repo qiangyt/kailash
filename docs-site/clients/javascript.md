@@ -4,11 +4,11 @@ tags: [client]
 
 # JavaScript
 
-The JavaScript (ESM) client is for plain-Node scripts and bundler apps that do
-not need TypeScript types: the package contains a generated layer
-(openapi-generator `javascript` generator: superagent-based api classes +
-models) plus a thin hand-written facade, `KailashClient`, which is the
-recommended entry point.
+Choose this ESM client for JavaScript scripts or apps that don't need
+TypeScript types. It uses superagent for requests and openapi-generator for
+APIs and models, with `KailashClient` handling setup and authentication.
+Direct Node execution needs a little more setup than a bundler; check the
+loading instructions after installing.
 
 ## Installation
 
@@ -39,10 +39,9 @@ Then run `node --import ./register-loader.mjs your-script.mjs`.
 
 ## Minimal example
 
-Acquire a `redis` slot, print its connection URL, release in `finally` (the form that also deprovisions the underlying resource).
-The example passes the full reference stack's local address explicitly (`48080`; the standard stack serves `12080`, the embedded stack `14080`).
-The generated api methods are callback-style; wrap them in a Promise for
-`await`:
+The example acquires Redis, prints its URL, and releases in `finally`. It uses
+the local full stack's `48080` port; standard uses `12080`, embedded `14080`.
+The generated APIs use callbacks. For `await`, wrap calls in Promises as shown:
 
 ```js
 import { KailashClient } from "kailash-client-js/wrapper";
@@ -88,7 +87,9 @@ wrapped in Promises by the facade.
 
 ## Authentication
 
-All `/api/*` endpoints require authentication (Basic or Bearer):
+Except for login, `/api/*` requests require authentication. The following methods
+apply to local mode. External mode uses IAM-issued Bearer JWTs; see
+[Auth & Ownership](../concepts/auth-ownership.md).
 
 - `new KailashClient(baseUrl, [username, password])` sends HTTP Basic on
   every request.
@@ -115,6 +116,6 @@ try {
 }
 ```
 
-The client does not retry automatically. Its generated `ApiClient` defaults to
-a 60-second superagent timeout; set `apiClient.timeout` on the `ApiClient`
-you pass to the facade.
+Requests use superagent's 60-second timeout by default. Change
+`apiClient.timeout` on the `ApiClient` you pass to `KailashClient` if needed.
+Your code decides whether to retry; the client doesn't retry automatically.

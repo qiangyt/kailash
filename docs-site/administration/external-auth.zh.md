@@ -4,8 +4,10 @@ tags: [administration]
 
 # 外部认证（IAM）
 
-本页讲把 kailash 从内建账号体系（`local`，默认）切到外部 IAM（`external`）：配置键、行为
-变化、切换步骤。概念层模型——角色、归属、token 卫生——在[认证与归属](../concepts/auth-ownership.zh.md)。
+团队已有 IAM，就不必再给每个人维护一套 Kailash 登录信息。把认证模式从默认的
+`local` 切到 `external`，由 IAM 签发 token，Kailash 校验并映射角色。
+下面先说明哪些行为会变，再列配置和切换步骤；通用的角色、归属与 token 规则见
+[认证与归属](../concepts/auth-ownership.zh.md)。
 
 ## 两种模式，一个开关 { #two-modes-one-switch }
 
@@ -37,9 +39,10 @@ tags: [administration]
   AGENT；ROOT 优先。不要把 `IAM_TEAM_VIEW` 等共享权限配进 `agent-roles`。
 - **`KAILASH_ROOT_PASSWORD` 仍然必填**——本地凭证路径虽关了，root 行照常 seed。
 
-## 必填键：六个，缺一不开 { #required-keys-six-all-or-nothing }
+## 六个必填配置 { #required-keys-six-all-or-nothing }
 
-external 模式拒绝半配置启动——六个键缺任一或留空白，启动期直接 fail-fast，不放行无法验签的 token：
+下面六个值要一起配好。缺少或留空任何一个，external 模式就不会启动；否则服务无法
+完整校验 token 或读取用户目录：
 
 | 属性 | env | 含义 |
 | --- | --- | --- |
@@ -79,15 +82,16 @@ token（能过同一道门禁，但带着全部权限），也不要配机器流
 | `kailash.auth.external.agent-users` | `KAILASH_AUTH_EXTERNAL_AGENT_USERS` | 允许映射 AGENT 的 token 主体（`sub`）精确列表，逗号分隔，缺省空；与 agent 权限码是“或”的关系 |
 | `kailash.auth.external.web-authority` | `KAILASH_AUTH_EXTERNAL_WEB_AUTHORITY` | **用户浏览器视角**的 IAM 基址，供 Web OIDC 登录；同时加进 CSP `connect-src` 放行清单。设了就必须是合法 `http(s)` URL |
 
-两个 IAM 地址很容易混：`iam-base-url` 是 **kailash 容器**拨目录 API 的地址（比如栈内
-服务名）；`web-authority` 是**浏览器**够到 IAM 做 discovery 和 token fetch 的地址（比如
-宿主发布口）。两者可以指向同一个部署——但它们回答的是不同的可达性问题，所以是两个键。
+排查 IAM 连接时，先看是谁访问这个地址。`iam-base-url` 给 Kailash 容器读目录 API，
+可以用栈内服务名；`web-authority` 给用户浏览器做 discovery 和取 token，通常需要宿主
+发布地址。两者可以指向同一 IAM，但必须分别从容器和浏览器可达。
 
 ### 映射码必须是真实权限码 { #mapping-codes-must-be-real-permission-codes }
 
-IAM 签发的 token 里，`roles` 装的是该用户的角色码或权限码；`GET /api/users` 则从 IAM 的用户目录读出
-同样的码来判定列表里每个用户的角色。所以 token 侧和目录侧共用同一份映射，同一个人两边角色一致——只有一个时间差：
-目录快照最多缓存 5 分钟，已签发的 token 在过期前 roles 不变，所以权限变更先反映到 token 侧，列表里要晚几分钟才跟上。
+IAM 签发的 token 通过 `roles` claim 携带角色码或权限码；`GET /api/users` 从 IAM 用户目录
+读取这些码。两者使用相同的角色映射规则，但权限变更后可能暂时不一致：目录最多缓存
+5 分钟，已签发 token 的 `roles` 不会随目录变化而更新。哪一侧先显示新权限取决于
+token 重新签发和目录缓存更新时间，没有固定先后顺序。
 
 kailash 不知道你的 IAM 签发哪些码。`KAILASH_ROOT` 和 `KAILASH_AGENT` 这两个缺省值只是占位：除非 IAM 真的把这两个
 字符串写进 token，否则没有人能经 `root-roles` 映射成 ROOT，`agent-roles` 这条通道也不会命中——token 侧和列表里都一样。

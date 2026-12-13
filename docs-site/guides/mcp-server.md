@@ -4,20 +4,28 @@ tags: [guide]
 
 # MCP Server
 
-kailash embeds an [MCP](https://modelcontextprotocol.io) server (streamable HTTP) — the same
-16 tools as the REST API, callable from ZCode, Claude, Codex and any MCP client that speaks
-streamable HTTP.
+Connect your AI agent to Kailash's MCP endpoint to let it acquire resources,
+inspect them, and clean up. It provides 16 common resource-management tools over
+Streamable HTTP, usable by clients such as ZCode, Claude, and Codex that support
+that transport. It doesn't replace every REST endpoint.
+
+Give the agent the bundled [Kailash skill](https://github.com/qiangyt/kailash/blob/master/skills/kailash/SKILL.md)
+for tool descriptions and operating steps. The protocol is documented at
+[MCP (Model Context Protocol)](https://modelcontextprotocol.io).
 
 ## Connect
 
 - **URL**: `http://<kailash-host>:<port>/api/mcp` (e.g. `http://127.0.0.1:48080/api/mcp` for a
   local stack)
-- **Auth**: HTTP **Basic** — your own kailash account (tools run as *you*; ownership rules apply)
+- **Auth**: the example uses HTTP **Basic** in local mode. You can also use a Bearer token
+  supported by the configured auth mode; external mode requires an IAM-issued JWT.
+  Tools run as you, with the same ownership checks.
 - **Accept**: every request must carry `Accept: application/json, text/event-stream` (the MCP
   streamable-HTTP spec requires it; mainstream clients send it by default)
 
-Typical client config is just the URL plus the `Authorization: Basic <base64(user:password)>`
-header — see your client's MCP configuration docs for the carrier format.
+Set the URL and authentication header in your client's MCP configuration.
+For Basic auth in local mode, use `Authorization: Basic <base64(user:password)>`.
+The surrounding configuration format depends on your client.
 
 ## Stateless by design
 
@@ -26,18 +34,18 @@ The MCP endpoint keeps **no server-side session state**:
 | Aspect | Behavior |
 |---|---|
 | `Mcp-Session-Id` | never issued, never validated — a stale header (e.g. from before a restart) is simply ignored |
-| kailash restart | transparent to connected clients — no re-handshake, no "Session not found" |
+| kailash restart | no server-side MCP session needs restoration; clients must still handle connection interruptions |
 | `initialize` | idempotent — every call returns the full result |
 | `GET /api/mcp` (server-push stream) | `405` — kailash never pushes server-initiated messages |
 | `DELETE /api/mcp` (session close) | `405` — there is no session to close |
 | `logging/setLevel` | not supported (was a per-session capability kailash never exposed) |
 
-Every tool call is independent and authenticated per request; nothing depends on a prior
-handshake.
+Each tool call authenticates independently, without relying on a previous
+handshake. You don't need to save or restore a server-side MCP session.
 
 ## Tools
 
-The tool list mirrors the REST API one-to-one — discovery (`list_categories`,
+The tools correspond to these REST resource operations, not every endpoint: discovery (`list_categories`,
 `describe_category`), slot lifecycle (`acquire_slot`, `release_slot`, `provision_slot`,
 `snapshot_slot`, `restore_snapshot`, `delete_snapshot`), and read-only queries (`list_slots`, `get_slot_health`,
 `get_slot_logs`, `get_slot_stats`, `list_snapshots`, `get_slot_history`,
@@ -57,9 +65,11 @@ creating a second one, and the key frees up once the slot is released. See
 
 ## Troubleshooting
 
-- **401 on every call**: wrong/stale Basic credentials — regenerate the header.
-- **400 mentioning "Accept"**: your client sends a single Accept value — it must send both
-  `application/json` and `text/event-stream`.
-- **All tools unreachable**: the kailash stack is down — check `GET /actuator/health`.
-- **"Session not found"**: cannot happen — the endpoint is stateless; treat reachability issues
-  as "stack down" instead.
+- **401 on every call**: check credentials, the `Authorization` header, and the configured
+  authentication mode. Basic credentials have no token TTL; re-encoding the header does not
+  fix a wrong password. For Bearer tokens, check expiry and revocation.
+- **400 mentioning "Accept"**: send both `application/json` and `text/event-stream`.
+- **All tools unreachable**: check the URL, port, and network, then request
+  `GET /actuator/health` to check the service.
+- **"Session not found"**: this endpoint stores no MCP sessions. Check whether the error
+  comes from the client, a proxy, or another service rather than assuming Kailash is down.

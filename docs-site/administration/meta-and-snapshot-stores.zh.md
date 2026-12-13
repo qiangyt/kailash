@@ -2,16 +2,17 @@
 tags: [administration]
 ---
 
-# Meta 与快照存储
+# 元数据与快照存储
 
-本页讲 kailash 把自己的状态存在哪里——meta 数据库与快照 payload 存储——以及围绕它们的运维
-操作：切换 meta store 引擎、备份与恢复、以及跨越 schema 变更升级时的 Flyway 注意事项。
+升级或恢复服务前，先确认要保住哪些数据。Kailash 的记录在 meta 数据库，快照内容在
+agent 文件里，受管数据库的数据又是另一部分；只备份其中一个不够。
+下面按存储位置、备份恢复和升级故障来说明，方便你准备一致的备份。
 
 ## meta 数据库存什么 { #what-the-meta-database-holds }
 
-所有必须活过重启的东西都存在一个小数据库里：slot 与快照记录、用户、实例注册表、category
-启用覆盖、凭证组、审计轨迹。因为全部持久化，重启什么都不丢——重启前 acquire 的 slot 照常
-能 release，过期 slot 照常按计划被回收。
+重启后还能查到 slot、继续释放资源，是因为这些记录不在内存里。meta 数据库保存
+slot、快照记录、用户、实例注册表、category 开关覆盖值、凭证组和审计；后台任务也据此
+继续回收过期 slot。
 
 ## meta store：默认 SQLite，配置切 MySQL { #meta-store-sqlite-by-default-mysql-by-configuration }
 
@@ -26,7 +27,7 @@ validate 模式）。
   `SPRING_DATASOURCE_URL` / `SPRING_DATASOURCE_USERNAME` /
   `SPRING_DATASOURCE_PASSWORD` 三键，把 kailash 指向专用 MySQL 实例。full 与 standard
   已经这样配好：它们的 `mysql-meta` 服务是 kailash 元数据库，不是 slot 资源。
-  kailash 的状态库要跑在它自己的实例上——meta 流量永远不会和 slot 负载互相抢资源。
+  状态库使用独立实例，与保存 slot 测试数据的实例分开。
   多台机器并发 acquire 时就该切这个：SQLite 的单写者调优只为一次一个写者设计。
 
 ## 快照 payload：文件存储 { #snapshot-payloads-the-file-store }
@@ -38,7 +39,8 @@ validate 模式）。
 payload 都按此存，所以只要 agent 的目录持久，快照就活过重启——需要活过容器重建的部署就
 给它 bind mount。三套部署栈都把 `./data/agent-snapshots` 挂到容器内 `/data/agent-snapshots`：
 full/standard 挂在 `kailash-agent` 服务，embedded 挂在内嵌 agent 宿主（也就是 app 容器）；
-两个例外：`demo` 的快照在 driver 内存里、活不过重启，`chrome` 根本没有快照语义。
+两个例外：`demo` 数据和快照在 driver 进程内存中，承载它的 agent 进程重启即丢失
+（内嵌部署则是 Kailash 进程重启）；当前 `chrome` 插件不支持快照。
 
 模板快照（`autoDeleteOnRelease: false`）是没有 TTL 的长期对象，超时回收永不触碰，只能由属主（或 ROOT）显式 `DELETE /api/snapshots/{id}` 回收。默认基线快照（`autoDeleteOnRelease: true`）则随源 slot 释放级联删除——显式 release 与 TTL sweeper 回收都一样。生命周期、模板配额和 seed→快照工作流见[Seed 与快照](../guides/seeds-and-snapshots.zh.md)。
 
@@ -58,8 +60,8 @@ python3 restore.py infra backups/infra/...tar.gz
 python3 check.py --smoke-slot
 ```
 
-手工等价流程仍是：停栈、把数据拷到安全处、起回——但光拷 `./data` **不是**完整状态。一份
-完整的手工备份需要三样：
+手动备份也可以停栈后复制文件，但别只带走 `./data`。恢复还需要对应的加密 key 和配置。
+完整备份包含下面三部分：
 
 1. `./data`——meta 存储、各资源数据树与 `./data/agent-snapshots`；
 2. `.env.local`——部署凭证，**内含 `KAILASH_META_ENCRYPTION_KEY`**：meta 行用它加密，
@@ -82,31 +84,21 @@ docker compose --env-file .env --env-file .env.local up -d
 恢复后验证：`curl -fsS http://<your-host>:48080/actuator/health`，然后真走一遍 slot 的
 acquire、使用、release。
 
-## 升级注意：永远不要手改 meta schema { #upgrade-caution-never-hand-edit-the-meta-schema }
+## 升级失败时，先检查迁移 { #upgrade-caution-never-hand-edit-the-meta-schema }
 
-Flyway 守的是**迁移历史**：启动时按镜像内的迁移脚本重算 checksum，与
-`flyway_schema_history` 里记录的比对——不一致即拒启动。这个检查看不到的是表上的带外 DDL：
-手工 `ALTER`（比如情急下放宽某列）在迁移历史里不留痕，kailash 大概率照样启动——漂移会在
-之后才暴露：某个正式迁移假设了你改过的列的原始形态、或 schema 与实体校验的期望不再一致
-时炸给你看。手改 meta schema 是今天跛行、明天卡死。meta 数据可丢弃时（通常都可丢——slot
-本就短命）干净的恢复路径是把 meta 存储整个重建，按栈：
+Flyway 在启动时核对已执行迁移的 checksum 与 `flyway_schema_history`；不一致时拒绝启动。
+手工 `ALTER` 不会更新迁移历史，可能导致后续迁移失败或 JPA 实体与 schema 校验失败。
+应通过受支持的迁移修复，而不是手工修改 schema 或将删除 meta 库作为常规恢复方法。
 
-```bash
-docker compose --env-file .env --env-file .env.local down
+meta 数据库保存用户、token、租户、slot 归属、凭证组、快照索引和审计。agent 重新注册只能恢复实例清单，不能
+重建这些记录。**删除 meta 库也可能导致快照文件丢失**：agent 会按控制面提供的快照引用
+清单清理孤立文件；空库提供的空清单可能使原有 `.snap` 文件被删除，短暂的文件保护期
+不能保证保留它们。
 
-# embedded（SQLite）：删 meta 文件
-rm -f data/kailash/kailash.db
-
-# full / standard（MySQL）：删专用 meta 实例的数据目录
-rm -rf data/mysql-meta
-
-docker compose --env-file .env --env-file .env.local up -d
-# Flyway 从零重建 schema；agent 重连后重新注册实例
-```
-
-两种重建都不影响 agent 的快照 payload。引擎内部数据库不受影响——hatchet 的 meta
-PostgreSQL 有自己的数据目录和自己的生命周期。经验法则：meta schema 只能随版本向前修，
-绝不动手改；已经卡住了，就重建。
+发生迁移或 schema 问题时，先停止受影响的控制面和 agent 服务，保存 meta 数据库、
+`KAILASH_META_ENCRYPTION_KEY`、agent 快照目录和受管资源数据，再恢复同一时间点的
+一致备份，或使用受支持的迁移修复。确认这些数据和密钥对应后再启动服务，并验证资源
+访问、快照恢复和 release。
 
 ## 接下来 { #whats-next }
 

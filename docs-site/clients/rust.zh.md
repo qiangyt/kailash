@@ -4,7 +4,9 @@ tags: [client]
 
 # Rust
 
-Rust client 面向「用代码驱动 kailash 的 Rust 测试设施」：crate 里是生成层（openapi-generator 的 `rust` 生成器：reqwest 背书的自由函数 + serde model）加一个手写的薄门面 `KailashClient`（推荐入口）。TLS 缺省 rustls（不依赖系统 OpenSSL）；`native-tls` feature 可切回平台 TLS 栈。
+Rust 测试可以从 `KailashClient` 开始，不必自己处理每次请求的认证头。底层 API 函数由
+openapi-generator 生成，使用 reqwest 发送 HTTP 请求，数据模型使用 serde。
+默认 TLS 是 rustls，不依赖系统 OpenSSL；需要平台 TLS 栈时启用 `native-tls` feature。
 
 ## 安装 { #installation }
 
@@ -18,7 +20,8 @@ client 版本跟随 kailash 发版版本——用与你服务器一致的那个�
 
 ## 最小例子 { #minimal-example }
 
-acquire 一个 `redis` slot、打印连接 URL，然后release（这种形态会把底层资源一起清掉）。Rust 没有 `finally`——在你走的每条退出路径上显式 release（这里：`main` 末尾）：
+先申请 Redis slot，打印 URL，再释放。这里在 `main` 末尾调用 release；Rust 没有
+`finally`，接入自己的测试时也要处理其他退出路径，避免遗漏清理。
 
 ```rust
 use kailash_client::apis::slot_controller_api;
@@ -48,7 +51,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `SlotSpec` 是 tagged enum（`SlotSpec::Demo`、`SlotSpec::Postgresql`、`SlotSpec::Redis` 等）——每个 category 有自己的 spec 结构体。各 category 的字段形态见 [Categories 章](../categories/redis.zh.md)。
 
-`AcquireRequest` 还带可选的 `idempotency_key`（本语言蛇形命名——其余语言的 client 都拼作 `idempotencyKey`）：你的键绑定的 slot 还活着时，同键 + 原样 spec 重发返回既有 slot，不会建第二个。一次获取一个键；语义与用法见[幂等 acquire](../concepts/slots-lifecycle.zh.md#idempotent-acquire)。
+`AcquireRequest` 还带可选的 `idempotency_key`。Rust 和 Python 的本地字段均使用这个名称，JSON 字段名为 `idempotencyKey`。键绑定的 slot 仍有效时，用同一个键和未修改的 spec 重发会返回既有 slot，不会再创建一个。每次独立获取使用一个键；语义与用法见[幂等 acquire](../concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
 ## `KailashClient` 门面 { #the-kailashclient-facade }
 
@@ -56,7 +59,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## 认证 { #authentication }
 
-所有 `/api/*` 端点都要认证（Basic 或 Bearer）：
+除登录端点外，`/api/*` 请求需要认证。以下方法适用于 local 模式；external 模式使用外部 IAM 签发的 Bearer JWT，见[认证与归属](../concepts/auth-ownership.zh.md)。
 
 - `KailashClient::new(base_url, Some((username, password)))` 每请求带 HTTP Basic。
 - `client.login(username, password).await?` 用凭证换 Bearer token（服务端 TTL 12h）并用于后续请求；`client.logout().await?` 吊销并回落 Basic（构造时没给 Basic 凭证则清掉认证头）。
@@ -82,4 +85,5 @@ match slot_controller_api::acquire(&client.configuration, request).await {
 }
 ```
 
-client 不托管超时与重试——自建一个带超时的 reqwest client，赋给 `configuration.client`。
+需要超时时，用自己的设置创建 reqwest client，再赋给 `configuration.client`。
+Kailash client 不会额外设置超时或自动重试。

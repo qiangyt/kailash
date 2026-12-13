@@ -4,13 +4,12 @@ tags: [administration]
 
 # Compose Stack Reference
 
-This page is the operator's anatomy of the `deploy/full/` reference stack: every
-service and why it exists, the default port map, how configuration is layered
-across the two env files, and the image-upgrade procedure. The first-deploy
-sequence is in [Deploy Your Own](../getting-started/deploy-your-own.md). The
-`deploy/standard/` and `deploy/embedded/` stacks reuse the same operations layer
-with smaller service sets; the `e2e/stack/` project is a separate automated-test
-stack (see [E2E Test Stack](e2e-stack.md)).
+Once services are running, you'll usually need to check a port, upgrade an
+image, back up data, or find out what a container does. This page covers those
+operations for `deploy/full/`. For first startup, use
+[Deploy Your Own](../getting-started/deploy-your-own.md). Standard and embedded
+use the same operations scripts with fewer services; the automated
+`e2e/stack/` is documented separately in [E2E Test Stack](e2e-stack.md).
 
 ## Service inventory
 
@@ -51,17 +50,17 @@ Conventions worth knowing:
   host from `.env.local`, writing `runtime/agent-runtime.yml` — that rendered
   file is what the agent container mounts. Chrome is the exception: it keeps the
   in-stack service name (`http://chrome-1:9222`) and is not rendered.
-- **State databases are separate from slot resources.** `hatchet-meta-pg`
-  (Hatchet's state) and `mysql-meta` (kailash's own metadata) are dedicated
-  instances, so meta traffic never competes with slot workloads. The agent's
+- **State databases and slot resources use separate instances.**
+  `hatchet-meta-pg` stores Hatchet runtime state and `mysql-meta` stores Kailash
+  metadata, rather than slot test data. The agent's
   snapshot payloads live under `./data/agent-snapshots` — a bind mount the
   `kailash-agent` service mounts at the agent's in-container
   `agent.snapshot.dir` (`/data/agent-snapshots`), created and ownership-aligned
   by the launcher before `up`; back it up together with `./data` (losing it
   leaves snapshot metadata in the meta database without payloads — unrecoverable).
-- **Health checks are real checks, not TCP connects.** The kailash service
-  health check is an HTTP `GET /actuator/health`; a docker-proxy listener
-  answering TCP would report "healthy" long before the app is up.
+- **Use HTTP to check application readiness.** Kailash checks
+  `GET /actuator/health`. TCP connectivity alone does not prove readiness;
+  docker-proxy may listen before the application is ready.
 - **One kailash replica, by design.** kailash is built for a single-instance
   deployment; do not scale the `kailash` service out. The same holds for the
   agent (its WebSocket identity and snapshot store are per-process).
@@ -75,8 +74,8 @@ Conventions worth knowing:
 
 ## Default port map
 
-Defaults from `.env.example` — change them there if something collides. All
-are host-published except where noted:
+Defaults come from `.env.example`; edit the runtime `.env` if ports conflict.
+All are host-published except where noted:
 
 | Port | Serves |
 | --- | --- |
@@ -99,8 +98,9 @@ are reachable only inside the stack network.
 
 ## Env key layering
 
-Two files drive every compose invocation (`--env-file .env --env-file
-.env.local`):
+Look in the right env file before changing a setting. Every compose call reads
+`--env-file .env --env-file .env.local` in that order, so local secrets override
+the shared configuration.
 
 - **`.env`** — created from `.env.example`: all image references, the port map
   above, and non-secret values (database usernames, the Hatchet admin email).
@@ -119,7 +119,7 @@ Two files drive every compose invocation (`--env-file .env --env-file
 | `KAILASH_CDP_RELAY_AGENT_PASSWORD` | Password of the standalone relay's AGENT account (`kailash-init-accounts` seeds it and the relay logs in with the same credentials) |
 | `KAILASH_PUBLIC_AGENT_USERNAME` / `KAILASH_PUBLIC_AGENT_PASSWORD` | The stack agent's AGENT account — `kailash-init-accounts` seeds it and the agent logs in with the same credentials (`agentId` = username) |
 | infra admin passwords (`PG_ADMIN_PASSWORD`, `ES_ADMIN_PASSWORD`, `REDIS_ADMIN_PASSWORD`, `MINIO_ROOT_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `RABBITMQ_DEFAULT_PASSWORD`, `HATCHET_ADMIN_PASSWORD`) | Same values the agent resolves into its runtime placeholders, so they must match the service configuration in `docker-compose.yml` |
-| ops account passwords (`PG_OPS_PASSWORD`, `ES_OPS_PASSWORD`, `REDIS_OPS_PASSWORD`, `MINIO_OPS_PASSWORD`, `MYSQL_OPS_PASSWORD`) | Passwords of the small-privilege instance accounts the init container provisions |
+| ops account passwords (`PG_OPS_PASSWORD`, `ES_OPS_PASSWORD`, `REDIS_OPS_PASSWORD`, `MINIO_OPS_PASSWORD`, `MYSQL_OPS_PASSWORD`) | Passwords of the least-privilege instance accounts the init container provisions |
 | `CAMELLIA_ADMIN_API_KEY` / `CAMELLIA_HELPER_PASSWORD` | Camellia proxy management key and pinned-backend helper password |
 
 ## Meta encryption key and V027
@@ -147,10 +147,10 @@ For an existing deployment, upgrade in this order:
 4. Verify the app is healthy and exercise acquire/use/release before reopening
    writers.
 
-Do not rotate by changing only the environment variable: existing `v1` rows
-were encrypted with the old key and will no longer decrypt. Rotation requires a
-maintenance window, the old key to decrypt, the new key to re-encrypt, and a
-verified backup/restore path.
+Changing an environment variable doesn't rotate an existing key: `v1` rows
+still need the old key to decrypt. Schedule a maintenance window, keep a
+verified backup, decrypt with the old key, re-encrypt with the new one, and
+verify recovery.
 
 ## Image upgrades
 

@@ -4,7 +4,9 @@ tags: [client]
 
 # JavaScript
 
-JavaScript（ESM）client 面向「不需要 TypeScript 类型的纯 Node 脚本和 bundler 应用」：包里是生成层（openapi-generator 的 `javascript` 生成器：superagent 系 api 类 + model）加一个手写的薄门面 `KailashClient`（推荐入口）。
+只写 JavaScript，不需要 TypeScript 类型时，用这个 ESM client。它用 superagent
+发送请求，API 和 model 由 openapi-generator 生成；`KailashClient` 帮你配置认证和入口。
+Node 直跑与 bundler 的加载方式有一点差别，安装后先看下面的说明。
 
 ## 安装 { #installation }
 
@@ -25,7 +27,9 @@ register("./extensionless-loader.mjs", import.meta.url);
 
 ## 最小例子 { #minimal-example }
 
-acquire 一个 `redis` slot、打印连接 URL、在 `finally` 里 release（这种形态会把底层资源一起清掉）。示例显式传 full 参考栈的本机地址（`48080`；standard 栈是 `12080`，embedded 栈是 `14080`）。生成的 api 方法是回调风格——要 `await` 就自己包一层 Promise：
+下面申请 Redis slot、打印 URL，并在 `finally` 中释放。地址是本机 full 栈的 `48080`；
+standard 和 embedded 分别用 `12080`、`14080`。生成 API 使用回调，想写 `await` 时，
+像这里一样用 Promise 包装调用：
 
 ```js
 import { KailashClient } from "kailash-client-js/wrapper";
@@ -60,7 +64,7 @@ acquire 请求还收可选的 `idempotencyKey`：你的键绑定的 slot 还活�
 
 ## 认证 { #authentication }
 
-所有 `/api/*` 端点都要认证（Basic 或 Bearer）：
+除登录端点外，`/api/*` 请求需要认证。以下方法适用于 local 模式；external 模式使用外部 IAM 签发的 Bearer JWT，见[认证与归属](../concepts/auth-ownership.zh.md)。
 
 - `new KailashClient(baseUrl, [username, password])` 每请求带 HTTP Basic。
 - `await client.login(username, password)` 用凭证换 Bearer token（服务端 TTL 12h）并用于后续请求；`await client.logout()` 吊销并回落 Basic（构造时没给 Basic 凭证则清掉认证头）。
@@ -82,4 +86,5 @@ try {
 }
 ```
 
-client 不会自动重试；生成的 `ApiClient` 默认使用 superagent 的 60 秒超时，可在传给门面的 `ApiClient` 上设 `apiClient.timeout`。
+请求默认使用 superagent 的 60 秒超时。要调整它，在传给 `KailashClient` 的
+`ApiClient` 上设置 `apiClient.timeout`；失败后是否重试由你的代码决定，client 不自动重试。

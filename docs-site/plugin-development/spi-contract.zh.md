@@ -4,9 +4,12 @@ tags: [plugin-dev]
 
 # SPI 契约 { #spi-contract }
 
-你的两个 jar 要实现的契约，逐方法讲清：sdk jar 里的 `SpecModule`
-报到单（sdk jar 里声明 spec 类与翻译入口的注册文件，经 ServiceLoader 发现）与翻译器、driver jar 里的 `SlotDriver`、以及消费注册实例的约定。模块布局见
-[插件解剖](anatomy.zh.md)；jar 的治理与加载见 [打包与挂载](packaging-loading.zh.md)。
+实现插件时，最常需要查的是：请求里有哪些字段、操作用谁的凭证、失败后谁负责清理。
+这些约定集中在两个接口：sdk 的 `SpecModule` 声明类型和翻译入口，driver 的
+`SlotDriver` 执行操作。下面按实际编写顺序说明。
+
+`SpecModule` 是元信息对象，不是注册文件；sdk jar 的 ServiceLoader 文件列出实现类，
+宿主据此加载它。模块怎么拆见[插件结构](anatomy.zh.md)，怎么加载见[打包与加载](packaging-loading.zh.md)。
 
 两个 SPI 面、两条发现通道——刻意不同：
 
@@ -17,18 +20,21 @@ tags: [plugin-dev]
 
 ## 两段式请求模型 { #the-two-phase-request-model }
 
-engine 从不把消费方原始 spec 直接交给 driver。它把每个操作拆成两种请求类型，**admin
-凭证与消费方内容在任何方法的参数里都只能有其中一个**——搞错方向是编译错，不是 review 发现：
+先分清哪一步是管理资源，哪一步执行 slot 内容。两个请求类型帮你表达这个分工，
+**但不会在编译期强制权限隔离**；driver 仍要校验输入，并选择正确的执行身份：
 
-- `ShellRequest` = **admin 凭证**（携带 engine 解析好的 `InstanceHandle`）——阶段一壳工作用：`acquire`、
-  `deprovision`、`snapshot`、`restoreSameNamespace(ShellRequest, ref)`、`probeLogs`。它的 `ShellSpec spec`
-  字段只装壳参数（`precreateResource`/`requestedCredentials`/`version`/category 专属选项）——不存在能装
-  SQL、JSON 文档等消费方内容的字段。
-- `SeedRequest` + `SeedPayload` = **slot 凭证 + 消费方内容**——阶段二工作用：`provision(SeedRequest, SeedPayload)`
-  与 `restoreSameNamespace(SeedRequest, ref)`。内容以 slot 凭证执行。请求里另带 `instance`——engine 回填的完整实例句柄；它是给「代消费方装集群全局对象」的 driver 用的（如 Elasticsearch 的 index template，经 admin 通道代装）。没有这类步骤的 driver 不得触碰它。
+- `ShellRequest` 用于 `acquire`、`deprovision`、`snapshot`、
+  `restoreSameNamespace(ShellRequest, ref)` 和 `probeLogs` 等管理操作。其 `ShellSpec spec`
+  只描述资源创建参数；另一个 `consumerSpec` 字段携带完整消费方 spec，用于调度传输。
+  不得因为它可读就用 admin 身份直接执行其中的 SQL、文档等内容。
+- `SeedRequest` + `SeedPayload` 用于 `provision` 和恢复的 slot 步，消费方内容用
+  `slotCredentials` 执行。`SeedRequest.instance` 也可以包含完整实例句柄，供 driver
+  执行经过校验的管理代办操作，例如 Elasticsearch 先校验 index template，再用管理连接安装；
+  索引配置与文档仍通过 slot 连接执行。
 
-命名规则：方法收 `ShellRequest` 就是以实例 admin 身份执行；收 `SeedRequest` 就是以 slot
-自己的用户身份执行。
+完整的 `InstanceHandle` 由 agent 从本地实例目录补入。管理凭证留在 agent，
+不由控制面持有，也不通过消费者 REST 响应公开。两种请求类型明确职责，但权限安全仍依赖
+可信 driver 遵守校验和执行身份约定。
 
 ## DTO：`SlotSpec` / `SeedSpec` { #dtos-slotspec-seedspec }
 
@@ -53,8 +59,8 @@ public class YourSeedSpec extends SeedSpec {   //（defaultImpl 对齐）
 }
 ```
 
-`SlotSpec` 基类已带上消费方可设的全部公共字段——每个字段是否支持由你的 driver 决定（**不支持的非空值必须 fail-fast
-报 400，绝不静默忽略**）：
+公共字段已由 `SlotSpec` 提供，不需要在每个插件重复声明。逐项决定你的 driver 支持什么；
+不支持的字段传了非 null 值时，返回明确的 400，而不是忽略后继续：
 
 - `requestedCredentials`——加入凭证组（可选，见
   [凭证组](../guides/credential-groups.zh.md)）。
@@ -64,7 +70,7 @@ public class YourSeedSpec extends SeedSpec {   //（defaultImpl 对齐）
 - `timeoutSeconds`（必填）、`callerApp`、`callerRun`——消费方必填的审计元数据；driver 里永远不读它们。
 - `seed()`——seed 子规格；`null` 表示该 category 无 seed。
 
-## `SpecModule` 报到单 { #the-specmodule-report }
+## `SpecModule` 元信息声明 { #the-specmodule-report }
 
 `SpecModule` 是纯元数据——「category → spec 类」加翻译入口——零容器依赖。engine 经
 **ServiceLoader** 发现它，这是**唯一**通道：旧的 `@Bean SpecModule` 装配已删除；不在 services 文件里的
@@ -131,8 +137,8 @@ com.example.yourplugin.YourSpecModule
 - `seedSpecType()` 缺省 `null`——无 seed 的 category（hatchet、chrome）保持缺省。
 - `payloadType()` 缺省 `null`——要在两个 JSON mapper 上注册的二阶段 payload 子类；没有
   payload 载体的 category 保持缺省。
-- `resourceSlotCount()` 缺省 `0`——本 category 的位化资源域大小。`0` 表示资源名随机派生；
-  正数声明资源位为 `[0, n)`，引擎据此挑最小空闲位。
+- `resourceSlotCount()` 缺省 `0`，表示资源名随机生成。正数 `n` 表示资源按
+  `0` 到 `n-1` 编号，引擎从中选择最小的空闲编号。
 - `requiresBareHttpEndpoint()` 缺省 `false`。本 category 只接受裸
   `http(s)://host:port` endpoint 时覆写为 `true`（scheme 小写、端口显式且在
   1-65535、无 userinfo、无 path/query/fragment，单个尾斜杠容忍）。引擎在 `agent.register` 校验形态。
@@ -222,11 +228,10 @@ no-op。default 同样必须给出明确答复：`supportsAgent()` 缺省 `true`
   那一方）；放置仍按各实例自行申报值计数（pg-1 报 50、pg-2 可报 20）。第一方 driver
   把它做成插件属性（agent 上的 env `KAILASH_PLUGIN_<CAT>_MAX_CAPACITY`，缺省 = 原硬编码值）；redis 恒为 16（数据库数）、demo 恒为 1——两者都不可配。
 
-### `acquire(ShellRequest)`——建壳 { #acquire-shellrequest-create-the-shell }
+### `acquire(ShellRequest)`——创建资源 { #acquire-shellrequest-create-the-shell }
 
-阶段一，以实例 admin 身份执行：清掉同名残留资源、建空资源壳
-（index/schema/database/bucket/vhost）、建 slot 自己的凭证（role/user/policy）。消费方内容不在本方法作用域——那是
-`provision` 的活。
+这一步用实例 admin 身份清理同名残留、创建空资源（index/schema/database/bucket/vhost），
+以及 slot 的 role、user 或 policy。SQL、文档等消费方内容留给 `provision` 执行。
 
 ```java
 @Override
@@ -250,8 +255,8 @@ connection：engine 不解析实例地址、不知道任何 category 的连接�
 - category 专属事实是 `ResourceConnection` 子类上的字段——redis 的 channel 前缀、hatchet 的 managementUrl、chrome 的 relay 路径
   都在 connection 子类上；没有需要单独回传的东西。
 
-**失败自清理契约**：抛异常前，把本次已打到 infra 的半成品资源拆干净。engine 侧事务回滚只能撤销 meta DB
-的行——infra 侧的副作用靠本契约闭合。抛异常时 engine 不落任何写回。
+`acquire` 失败时，数据库回滚不会替你删除已经创建的基础设施资源。抛异常之前，
+driver 需要清理本次创建的部分资源；engine 不会把失败的返回值写回 slot。
 
 ### `acquireWithSnapshot`——模板分发 { #acquirewithsnapshot-template-distribution }
 
@@ -261,21 +266,23 @@ acquire 请求带 `snapshotId` 时，engine 调
 AcquireResult acquireWithSnapshot(ShellRequest req, SeedPayload payload, String snapshotRef)
 ```
 
-替代普通 `acquire`。标准实现是一行委托 sdk 助手
-`SlotDrivers.acquireWithSnapshotComposition(this, req, payload, snapshotRef)`，由它组合你的其余方法——**acquire
-建壳 → `restoreCrossNamespace(ShellRequest, ref)`（分发 admin 步）→
-`restoreCrossNamespace(SeedRequest, ref)`（分发 slot 步）→ seed 内容非空续调 `provision(...)`**（顺序固定：快照打底、seed
-增量）。任一步失败先经 `deprovision` 拆壳再上抛。分发的目标是**新建的空资源**——结构由快照 payload 经 cross
-两步重建；回滚（same）方法不走这条路径。能一步克隆的 driver（LVM 类卷克隆）直接真实现本方法、不走组合。
+通常直接委托 sdk helper
+`SlotDrivers.acquireWithSnapshotComposition(this, req, payload, snapshotRef)` 即可。
+它依次调用：**acquire 创建资源 → `restoreCrossNamespace(ShellRequest, ref)` 管理步骤 →
+`restoreCrossNamespace(SeedRequest, ref)` slot 步骤 → 有 seed 时执行 `provision(...)`**。
+失败时先用 `deprovision` 清理资源，再传播异常。
 
-### `provision(SeedRequest, SeedPayload)`——灌内容 { #provision-seedrequest-seedpayload-deliver-content }
+目标是新建空资源，结构由快照的 cross 恢复步骤重建，不调用 same-namespace 回滚方法。
+如果资源本身支持一次完成克隆，例如 LVM 卷，可以直接实现而不使用这个组合 helper。
+
+### `provision(SeedRequest, SeedPayload)`——加载内容 { #provision-seedrequest-seedpayload-deliver-content }
 
 阶段二，以 **slot 自己的凭证**（`req.slotCredentials()`；凭证所属的连接事实在 `req.connection()` 上）执行：payload
-带结构则幂等建结构，然后灌 seed。`payload == null` 是 no-op（翻译器已判定无事可做）。
+带结构则幂等创建结构，再加载 seed。`payload == null` 是 no-op（翻译器已判定无事可做）。
 
 调用次数契约（engine 保证）：**每个 slot 至多一次**，只有三条互斥路径能到达——
 
-1. `acquire` 内联：acquire 请求带非空 seed 时，建壳成功后紧接着调；
+1. `acquire` 内联：acquire 请求带非空 seed 时，创建资源成功后紧接着调；
 2. provision 端点：消费方在 slot 处 `ALLOCATED` 态时单独调（之后 slot 翻
    `PROVISIONED`；重复调在 engine 侧被 409 `SLOT_STATE_CONFLICT` 拦下，到不了 driver）；
 3. `acquireWithSnapshot` 内联：快照恢复完成后紧接着调。
@@ -297,29 +304,29 @@ release、超时回收、sweeper 对账、provision 失败清理都会调用。�
 - 回滚与模板分发是**两对独立方法**，各自含 admin 步 + slot 步：
   - `restoreSameNamespace(ShellRequest, snapshotRef)`——回滚 **admin 步**：把 slot 自己资源的数据面用写死的命令复位
     （`TRUNCATE`/`FLUSHDB`/...）。本 category 无 admin 步 → 带注释的显式空方法体。
-  - `restoreSameNamespace(SeedRequest, snapshotRef)`——回滚 **slot 步**：以 slot 凭证重建结构、重灌数据。结构定义来自快照
+  - `restoreSameNamespace(SeedRequest, snapshotRef)`——回滚 **slot 步**：以 slot 凭证重建结构、重新写入数据。结构定义来自快照
     payload 自身（自包含）。无 slot 步 → 带注释的显式空方法体。engine 恒先调 admin 步、再调 slot 步。
   - `restoreCrossNamespace(ShellRequest, snapshotRef)` /
     `restoreCrossNamespace(SeedRequest, snapshotRef)`——**分发**两步，只在 `acquireWithSnapshot`
-    里被调（见上）：往新建的空资源里灌，结构由快照 payload 重建。设计性不支持模板分发的 category（chrome/hatchet——或支持尚未落地）抛
+    里被调用（见上）：向新建的空资源恢复数据，并从快照 payload 重建结构。尚不支持模板分发的 category（如 chrome/hatchet）抛
     `UnsupportedOperationException`；engine 把它转译为明确的 501 `SLOT-1020` 响应，「不支持」绝不会被伪装成内部错误。
 
 ### 三个探测 { #the-three-probes }
 
 都是只读，经 probe 端点按需调用。
 
-- `probeHealth(Slot)`——两档失败，语义不同：infra 侧失败（不可达、命令错）返回 **unhealthy
-  结果、不抛异常**；实例无法解析的 slot **必须传播 `IllegalStateException`**（engine 按坏 slot
-  处置——吞成「不健康」会把运维破坏伪装成普通健康状态）。
+- `probeHealth(Slot)`——基础设施不可达或命令失败时返回 unhealthy 结果。实例解析失败
+  则必须传播对应项目异常，不得伪装成普通不健康结果。探测是只读操作，不会自动将 slot
+  标为 `FAILED`。
 - `probeLogs(ShellRequest, page, size, query)`——分页、可过滤的日志。多数第一方实现返回空页或有限页；无日志的
   category（chrome）抛 `UnsupportedOperationException`。
-- `probeStats(Slot)`——文档数/大小/额外统计。两种失败形态：哨兵派失败时返回
-  `docCount = -1` 等哨兵值；上抛派直接抛。实例解析失败（`IllegalStateException`）两派都传播。
+- `probeStats(Slot)`——文档数、大小及额外统计。失败时，有些 driver 返回 `docCount = -1`
+  等特殊值，有些直接抛异常；实例解析异常两种实现都应传播。
 
 ### 能力声明（全抽象） { #capability-declarations }
 
-下列五个方法没有接口 default；每个 driver
-都要显式实现全部方法。最小实现该返回的值列在下面——除非你的 category 真的不同，照这些值声明：
+下面五个方法都需要实现。先按最小值声明，再按资源实际能力调整，避免把不存在的
+能力报告给引擎：
 
 - **`supportedVersions()`**——你支持的资源版本模式，如 `List.of("8.*", "9.*")`。空清单 =
   该 category 无版本概念（实例申报 version 必须为 null、spec 不得设）。匹配语义：精确匹配或 `N.*`
@@ -356,7 +363,7 @@ release、超时回收、sweeper 对账、provision 失败清理都会调用。�
 - **`supportsAgent()`**（default `true`）——本 category 是否接受经 BYOC 数据面 agent 注册的实例。「没覆写」等于「接受」，存量 driver 零改动；只有 slot 交付确实无法在 agent 注册的裸实例上完成的 category 才覆写 `false`。覆写只是声明——注册门已不读它（agent-only 拓扑后注册唯一通道 = `agent.register`、引擎镜像零 driver，注册面答 `400` 会把栈内 agent 的合法申报一起堵死）：注册会成功，误申报的裸实例在 acquire 期由 driver 缺管理面属性键（`CamelliaInstanceAttributes`）fail-fast——裸 agent 宿主机拿不出这些键。经 proxy 的两个 redis category 覆写为 `false`：它们的交付依赖 proxy 及其管理面，而那两样住在 kailash 栈里、不在 agent 宿主机上。
 - **`performsInlineSeedProvision()`**（default `false`）——进程内契约是裸 acquire 后续调一次
   显式 `provision`。远端 agent dispatcher 覆写为 `true`，因为 agent 执行器在 `ACQUIRE`
-  指令内联灌 seed；引擎据此跳过续调，避免 seed 被灌两遍。
+  指令中执行 seed；引擎据此跳过后续 provision，避免重复执行。
 - **`validateInstanceDeclaration(InstanceHandle)`**（default 只校验 instance 非 null，无 category 额外规则）——按 category 校验实例
   申报。agent 启动时、首次 register 前在本地调用它；坏申报必须抛 `BadRequestException` 并
   fail-fast，不进入重连循环。MinIO 覆写它，要求 endpoint 是裸 `http(s)://host:port`：scheme 必须小写、
@@ -389,18 +396,19 @@ CDP relay 改写策略不再经 `SlotDriver` 声明——`SlotDriver#cdpRelayHoo
   存在 → version 匹配 agent 上报的 `supportedVersions` 清单 → `capacity ≥ 1` → endpoint
   SSRF 防护。凭证不出 agent。见
   [实例与开关](../administration/instances-and-enablement.zh.md)。
-- **放置**（acquire 时、你的 `acquire` 执行前）：快照来源实例钉住前置（acquire 带 `snapshotId`
-  时恒落在拍快照的那台实例——未注册 404 `INSTANCE_NOT_FOUND`、不健康 400 `INSTANCE_UNREACHABLE`，绝不换台）→
-  组亲和 → healthy 过滤 → version 过滤 → 活跃 slot
-  最少者。无健康可用实例 → 503 `NO_AVAILABLE_INSTANCE`，不落 slot 残骸。放置结果绑定到 slot，此后所有操作都路由到该实例。细节见
+- **放置**（acquire 时、driver 的 `acquire` 执行前）：快照记录了来源实例名时，固定使用
+  该实例；未注册返回 `404 INSTANCE_NOT_FOUND`，不健康返回 `400 INSTANCE_UNREACHABLE`，
+  不切换实例。随后按快照所属 agent 过滤；没有候选时返回
+  `409 SNAPSHOT_AGENT_UNAVAILABLE`（`SLOT-1021`）。之后再检查凭证组亲和、健康、版本，
+  并执行后续实例选择。普通 acquire 没有健康候选时返回 `503 NO_AVAILABLE_INSTANCE`，
+  不创建 slot 记录。选定实例与 slot 绑定，此后该 slot 的操作都发往该实例。完整规则见
   [实例池与放置](../concepts/instances-placement.zh.md)。
 
 driver 侧约定：
 
-1. **生命周期方法的请求里已带解析好的实例。** 每个 `ShellRequest` 都携带着 `req.instance()`——engine
-   从 slot 绑定实例解析出的全量 `InstanceHandle`
-   （name/category/version/endpoint/managementUrl/**adminCredentials**/attributes）。用 `endpoint` +
-   `adminCredentials` 建客户端；句柄只存在于 server 进程内、永不进对外报文。
+1. **生命周期请求中的完整实例句柄由 agent 本地补入。** `req.instance()` 包含
+   name/category/version/endpoint/managementUrl/**adminCredentials**/attributes。
+   driver 用 endpoint 和相应凭证创建客户端；管理凭证不发送给控制面或消费者 REST API。
 2. **`slot.instance()` 是脱敏描述，不是连接目标。** `InstanceDescriptor` 十一个字段
    （name/category/version/endpoint/managementUrl/healthy/activeSlots/capacity，加只读归属三字段
    agentId/tenantId/site），
@@ -408,9 +416,11 @@ driver 侧约定：
    固定 `0`、归属三字段为 `null`；实时值归 instances 列表端点。
 3. **slot 级探测经 `InstanceCatalog` 解析。** `probeHealth(Slot)` 与 `probeStats(Slot)` 收到的是脱敏
    `Slot`，要自己解析真实句柄：`catalog.require(category, slot.instance().name())`。`InstanceCatalog` bean 由
-   agent 提供（它的本地实例目录，数据源是 `agent.yml`）——在你的 auto-configuration 里注入。**不静默兜底**：实例未申报（申报被删）时 `require` 抛
-   `IllegalStateException`，调用方把 slot 置 `FAILED` 供人工重试，不静默跳过。`find` 是 `Optional`
-   形态；`list(category)` 枚举某 category 的全部申报（用于「按唯一实例解析管理面」类场景）。
+   agent 提供（数据源是 `agent.yml`）——在 auto-configuration 中注入。实例未在本地目录
+   声明时，`require` 抛 `BadRequestException`（`INVALID_ARGUMENT`，400）。控制面绑定缺失或
+   宿主未装配等内部状态错误则可能是 `InternalErrorException`（`ILLEGAL_STATE`，500）。
+   不要吞掉这些异常或将其当作正常探测结果；探测不修改 slot 状态。`find` 返回 `Optional`，
+   `list(category)` 列出该 category 的本地实例声明。
 4. **凭证组是四维键空间。** `CredentialGroupStore` 的键是 `(category, instanceName, tenantId, username)`
    四列——同组名在不同实例上、或不同租户里都是**不同**组。`tenantId` 是 slot 的租户口径，随每一次 registry
    操作透传（`null` = 平台/ROOT 口径）：本租户的查询永远看不到他租户的组行，跨租户入组与「密码不符」探测

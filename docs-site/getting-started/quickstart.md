@@ -1,8 +1,8 @@
 # Quickstart
 
-This page is for first-time kailash users: it brings up the full reference
-stack under `deploy/full/` with Docker Compose and walks you to your first slot
-— about five minutes.
+Start with one Redis slot: acquire it, connect, then release it. The steps
+below use Docker Compose to start the full reference stack in `deploy/full/`.
+You'll also need `curl` and `redis-cli` to try the resource yourself.
 
 ## Prerequisites
 
@@ -34,11 +34,11 @@ python3 init.py
 docker compose --env-file .env --env-file .env.local pull
 ```
 
-`init.py` writes `.env.local` with generated credentials, your machine address
-and the required `KAILASH_META_ENCRYPTION_KEY`. Existing secret keys are never
-overwritten; missing keys are prompted interactively. `KAILASH_TUNNEL_UID/GID` are the
-only existing keys auto-calibrated to the current host on every init. `.env` holds image
-references, ports and non-secret identifiers — adjust it if a port collides.
+Follow the prompts in `init.py` to fill missing settings. It writes generated
+credentials, your machine address, and the required `KAILASH_META_ENCRYPTION_KEY`
+to `.env.local` without replacing existing secrets. Only `KAILASH_TUNNEL_UID/GID`
+are updated to match the current host each time. If a port is already in use,
+change `.env`; that file also holds image references and non-secret identifiers.
 
 ## 3. Start the stack
 
@@ -57,8 +57,8 @@ additionally acquires, uses and releases a real slot.
 
 ## 4. Acquire your first slot (Redis)
 
-Every `/api/*` call is authenticated — anonymous requests get 401. The `root`
-password from `.env.local` works for everything:
+Every `/api/*` call is authenticated — anonymous requests get 401. The examples
+below authenticate as `root` with the password from `.env.local`:
 
 ```bash
 curl -sS -u root:<password> -X POST http://<your-host>:48080/api/slots \
@@ -112,9 +112,10 @@ curl -sS -u root:<password> -X DELETE \
   'http://<your-host>:48080/api/slots/slot-V1StGXR8-Z5jdHi6B-myT'
 ```
 
-Releasing destroys the underlying resource together with the slot. The TTL is
-only the safety net for crashed callers — releasing explicitly as soon as you
-are done is the expected hygiene.
+Release cleans up the underlying resource and frees the slot. Put it in your
+test's cleanup step so the resource needn't wait for expiry. If the process
+crashes before cleanup, a background task reclaims it after it expires. TTL is
+a duration, not the expiry timestamp.
 
 ## What's next
 

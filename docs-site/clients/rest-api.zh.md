@@ -4,11 +4,13 @@ tags: [client]
 
 # REST API
 
-kailash 的一切就是一个 REST API——六门语言的 client 都是它上面的薄包装，它们能做的事你没有一件不能直接做。本页面向：没有 client 的语言、临时脚本、排障场景——curl 怎么认证、每个工作流都绕不开的两个调用、以及 client 生成所依据的 OpenAPI spec 去哪拿。
+临时脚本、排障，或者你的语言还没有 client，直接用 HTTP 就行。六种语言的 client
+调用的也是这些资源管理接口。下面先用 curl 登录、申请和释放一个 slot，再介绍怎么
+从运行实例拿 OpenAPI spec，生成你自己的 client。
 
 ## 认证 { #authentication }
 
-所有 `/api/*` 端点都要认证。两种走法，都以 `http://<your-host>:48080` 为例：
+除登录端点外，`/api/*` 请求需要认证。以下两种方式适用于 local 模式，以 `http://<your-host>:48080` 为例；external 模式使用外部 IAM 签发的 Bearer JWT，见[认证与归属](../concepts/auth-ownership.zh.md)。
 
 - **HTTP Basic**——每个请求带凭证：
 
@@ -30,7 +32,7 @@ kailash 的一切就是一个 REST API——六门语言的 client 都是它上�
 
 完整模型——ROOT/USER/AGENT 三级角色、slot ownership、Basic 与 login 都关闭的 external 认证模式——见[认证与归属](../concepts/auth-ownership.zh.md)。
 
-## 每个工作流都绕不开的两个调用 { #the-two-calls-every-workflow-needs }
+## 先试申请和释放 { #the-two-calls-every-workflow-needs }
 
 **acquire**——`POST /api/slots`。一个 `redis` slot，带上所有 category 都必填的基类字段（`callerApp`、`callerRun`、`timeoutSeconds`）：
 
@@ -74,7 +76,7 @@ curl -sS -u <user>:<password> -X DELETE \
 
 ## 拿 OpenAPI spec { #getting-the-openapi-spec }
 
-client 就是从服务端自己的 OpenAPI 文档生成的。从在跑实例拿：
+生成 client 时，直接取你正在连接的服务实例的 OpenAPI，才能包含那台实例上注册的插件：
 
 - `GET /v3/api-docs`——该端点不需要凭证；文档覆盖该实例上注册的全部 category——第一方第三方都在，disabled 的也在：
 

@@ -4,11 +4,10 @@ tags: [guide]
 
 # Seeds & Snapshots
 
-This page is the practical workflow for giving every test run the same
-prepared dataset in one call: **seed once, snapshot the seeded slot, then
-acquire from that snapshot forever after**. The concepts behind it —
-visibility rules, the DDL payload, why snapshots outlive their slots — are in
-[Snapshots](../concepts/snapshots.md); this page is the recipe.
+Repeatedly setting up the same test data adds work and makes steps easy to
+miss. Load the seed once, keep a template snapshot, and acquire new slots from
+it on later runs. The PostgreSQL example below shows the calls; snapshot
+contents, visibility, and lifetimes are covered in [Snapshots](../concepts/snapshots.md).
 
 ## The main line: seed → snapshot → stamp out
 
@@ -60,16 +59,15 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
 JSON
 ```
 
-The response is a brand-new slot — new `slotId`, new random schema, new
-credentials — already at `PROVISIONED` with the snapshot's contents inside.
-One call replaces acquire → provision → seed, which is why this is the fast
-path for "every run starts from the same dataset".
+The response contains a new `slotId`, schema, and credentials, at
+`PROVISIONED` with the snapshot's data. Use the template request on the next
+run instead of repeating table creation and row inserts.
 
 ## Snapshot + seed in one acquire
 
-You can pass both `snapshotId` and an inline `seed` together. The order is
-fixed: **snapshot first, seed after** — the snapshot lays the base, your seed
-applies increments on top. Still one call, still `PROVISIONED`.
+You can pass both `snapshotId` and an inline `seed`. The order is fixed:
+**restore the snapshot, then execute the seed**. The seed is not limited to
+appending data. The slot is returned as `PROVISIONED` after both steps succeed.
 
 ## Seed request limits { #seed-request-limits }
 
@@ -115,9 +113,9 @@ class and category that require migration and returns a controlled internal
 error instead of `AbstractMethodError`. Upgrade the plugin before using its
 seed DTO again.
 
-## Guardrails you will meet
+## Check these conditions if the request is rejected { #guardrails-you-will-meet }
 
-All checked before anything is created:
+These checks run before resource creation:
 
 - unknown snapshot id, or one owned by someone else → the identical `404
   SLOT-1018` (existence itself is private — anti-enumeration);
@@ -147,19 +145,18 @@ three unset does not mean "no limit" — the count and global-bytes defaults
 still apply; configure a larger value explicitly to raise one. Quotas only
 ever refuse new snapshots; they never evict existing ones.
 
-So the housekeeping discipline is yours: treat snapshots like container image
-tags — keep the few you stamp out from, delete the rest.
+Keep template snapshots that are still in use and explicitly delete those you
+no longer need.
 
 ## Category notes
 
-Every category except `chrome` supports snapshots (a browser context has no
-snapshot semantics — by design). One qualifier: `hatchet` supports snapshot
-and in-place rollback, but **not** stamping new slots from a snapshot —
-`acquire` with a hatchet `snapshotId` answers `501 SLOT-1020` by design. And
-`demo` snapshots live in driver memory, so
-they do not survive a kailash restart; the data-plane categories store their
-payloads server-side and do. Per-category details are on the
-[Categories](../categories/postgresql.md) pages.
+Every category except `chrome` supports snapshots; the current Chrome plugin
+does not implement them. `hatchet` supports snapshots and source-slot restore,
+but creating a new slot from its snapshot returns `501 SLOT-1020`.
+`demo` data and snapshots live in the driver process's memory: a separate agent
+restart loses them, or a Kailash process restart when the agent is embedded.
+Restarting only the separate control plane does not clear them. Other data
+plugins use agent snapshot files; see [storage requirements](../administration/meta-and-snapshot-stores.md).
 
 ## What's next
 

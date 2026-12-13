@@ -4,23 +4,20 @@ tags: [client]
 
 # Clients
 
-Kailash is one REST API; you never have to talk to it raw. Six language
-clients are generated from the server's OpenAPI spec and checked into the
-repository, each carrying a thin hand-written facade that is the recommended
-entry point. This page shows the same acquire-use-release round trip in all
-six languages side by side, then points you at the per-language page. If your
-language is not listed, the [REST API](rest-api.md) page shows how to drive
-the API directly and how to generate your own client from the spec.
+Put acquisition and cleanup in your tests instead of preparing resources by
+hand. Pick your language below: all six examples acquire a Redis slot, read its
+connection details, and release it. The clients are generated from OpenAPI,
+with hand-written entry points for connection and auth configuration. If your
+language isn't listed, call the [REST API](rest-api.md) or generate a client
+from the spec.
 
-All examples acquire a `redis` slot, print its connection URL, and release it in a
-`finally` (or the language's equivalent) — the form that
-also deprovisions the underlying resource. Replace `http://<your-host>:48080`
-with your server's address and `<user>` / `<password>` with your account.
-Every snippet also carries an `idempotencyKey` (`idempotency_key` in Python
-and Rust): while the slot bound to your key is alive, resending the same key
-with an unchanged spec returns the existing slot instead of creating a
-second one — see
-[Idempotent acquire](../concepts/slots-lifecycle.md#idempotent-acquire).
+Replace `http://<your-host>:48080` and the account placeholders with your
+configuration. Each example prints the Redis URL and releases the slot and
+resource afterwards. It also sends `idempotencyKey` (`idempotency_key` in Python
+and Rust): after a timeout, the same key and unchanged spec can retrieve the
+still-valid slot rather than create another. See
+[Idempotent acquire](../concepts/slots-lifecycle.md#idempotent-acquire) for the
+full retry rules.
 
 ## The same call in six languages
 
@@ -210,13 +207,13 @@ READMEs for where the current release is published.
   generated pieces and manages the `Authorization` header. (Java excepted: its
   api classes are generated, but the DTOs are reused from `kailash-sdk`
   instead of generated — see the Java page.)
-- **The same auth model**: pass username/password at construction for HTTP
-  Basic on every request, or call `login()` to exchange them for a Bearer
-  token (12h TTL on the server) and `logout()` to revoke it. Details in
+- **The same auth model**: local mode supports username/password HTTP Basic
+  or `login()` for a Bearer token (default server lifetime 12h), revoked by
+  `logout()`. External mode uses IAM-issued Bearer JWTs. See
   [Auth & Ownership](../concepts/auth-ownership.md).
 - **The same error shape**: server errors normalize to a
   `status` / `message` / `messageKey` triple, so you can branch on
-  `messageKey` or feed it to i18n.
+  `messageKey` for error handling or localized messages.
 - **No automatic retries; timeout defaults differ**: Java defaults to 10 seconds
   (`ApiClient.DEFAULT_TIMEOUT`), overridable with
   `KailashApiClient.builder().timeout(...)`. The other client pages document

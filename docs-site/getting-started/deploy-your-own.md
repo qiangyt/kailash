@@ -1,7 +1,8 @@
 # Deploy Your Own
 
-kailash ships three reference Compose stacks under `deploy/`. Pick the one that
-matches the resource categories you need:
+To set up shared services for your team, start with the resource types you need.
+There are three ready-made Compose stacks under `deploy/`, so you don't have to
+assemble the configuration yourself:
 
 | Stack | Services | Host ports | Use it when |
 | --- | --- | --- | --- |
@@ -100,10 +101,9 @@ Every `/api/*` call is authenticated. Use the ROOT password you set in
 python3 user.py create alice '<password>'
 ```
 
-The category and port to acquire your first slot differ per stack. The table
-below mirrors each stack's `stack.json` (`default_smoke_category`,
-`KAILASH_API_PORT` in `.env.example`) — these are the values `check.py
---smoke-slot` exercises on each stack:
+Choose the row for your stack, then put its port and category in the request.
+These are also the combinations used by `check.py --smoke-slot`, from
+`default_smoke_category` in `stack.json` and `KAILASH_API_PORT` in `.env.example`:
 
 | Stack | API base | Category to ask for |
 | --- | --- | --- |
@@ -117,10 +117,10 @@ curl -sS -u alice:<password> -X POST http://<your-host>:<API_PORT>/api/slots \
   -d '{"spec":{"category":"<category-from-table>","callerApp":"quickstart","callerRun":"first-try","timeoutSeconds":300}}'
 ```
 
-The response carries the slot id, connection fields, ready-made URLs and the
-per-slot credentials. Release destroys the underlying resource; the TTL is only
-a safety net. `first-slot.md` walks through seeds and snapshots with PostgreSQL.
-The resource ports are in each stack's `.env.example`.
+Use the returned URL and slot credentials to connect. Release when the test
+finishes rather than waiting for TTL expiry; release cleans up the resource.
+Try [Your First Slot](first-slot.md) next for seeds and snapshots. Each stack's
+`.env.example` lists its default resource ports.
 
 ## Ports
 
@@ -133,7 +133,8 @@ full port map.
 
 ## Operations
 
-Each stack has the same thin entry points:
+Use the same commands on any of the three stacks to manage users, back up,
+restore, or stop services:
 
 ```bash
 python3 user.py create|delete|passwd|list ...

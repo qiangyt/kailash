@@ -1,13 +1,10 @@
 # Specs & Credentials
 
-This page explains the acquire spec — the polymorphic `SlotSpec` you send at
-acquire, its three optional engine-wide fields, and the credential-group
-model behind `requestedCredentials`. It is for users writing acquire calls and
-for anyone reading a plugin's spec DTO. Concrete per-category fields (like
-PostgreSQL's `schemaSuffix`) live in the Categories chapter; the base fields
-`callerApp`, `callerRun` and `timeoutSeconds` are introduced in
-[Your First Slot](../getting-started/first-slot.md) and
-[Slots & Lifecycle](slots-lifecycle.md).
+For most acquires, choose a category, identify your test run, and set a
+lifetime. The three optional fields below become useful when you need fixed
+credentials, control over resource creation, or a particular MySQL version.
+They belong in the acquire `spec`; resource-specific options such as schema
+suffixes are listed on each category's page.
 
 ## One spec, many categories
 
@@ -21,12 +18,10 @@ and three **optional** engine-wide fields described below.
 
 ## `requestedCredentials` — join a credential group
 
-By default every slot gets its own fresh account. Passing
-`requestedCredentials` with a `username` + `password` instead puts the slot
-into a **credential group** identified by that username: all slots in the
-group share one account on the infrastructure (one database role, one
-namespace) — which is exactly what you want when a test suite needs several
-resources reachable with the same login.
+If your application accepts only one set of credentials, pass `username` and
+`password` in `requestedCredentials`. Slots using that username within the
+same category, instance, and tenant join one credential group and share its
+infrastructure account. Omit the field to get a newly generated account per slot.
 
 Rules that matter:
 
@@ -45,10 +40,12 @@ Rules that matter:
   never silently shared. Because the group's account physically exists on one
   instance, all group slots are pinned there (see
   [Instances & Placement](instances-placement.md)).
-- Creating a new group rejects passwords on the built-in top-100 weak-password
-  blacklist with `400`. Five password mismatches for the same
-  `(tenant, category, instance, username)` within five minutes lock further
-  join attempts for five minutes, answered with the same `400` as a mismatch.
+- New groups reject passwords on the built-in top-100 weak-password list with
+  `400`. Five password errors for the same `(tenant, category, instance, username)`
+  in the last five minutes lock join requests. A successful join before lockout
+  clears the counter. Once locked, correct passwords are also rejected until
+  fewer than five errors remain in the sliding window. Lockout and mismatches
+  return the same `400`.
 - Reserved infrastructure account names (`root`, `admin`, `elastic`,
   `postgres`, `kailash`, `default`, …) and internal derived prefixes (`ku_`,
   `kr_`, `kg-`, `ku-`, `kp-`, `kg_`) are rejected as
@@ -58,7 +55,7 @@ Rules that matter:
   a non-null `requestedCredentials` there is a fail-fast `400`, never silently
   ignored.
 
-## `precreateResource` — when the resource is materialized
+## `precreateResource` — when the resource is created
 
 A tri-state Boolean controlling whether the driver creates the primary
 resource (schema, bucket, index…) at acquire time:
@@ -75,18 +72,15 @@ resource (schema, bucket, index…) at acquire time:
 
 ## `version` — pick a resource version
 
-An optional version string (e.g. `"8.4"` for MySQL). The engine validates it
-against the category's registered version list (each agent reports its local
-driver's `supportedVersions()` with every instance it declares) and uses it as
-a placement filter — your slot lands only on a healthy instance running a
-matching version. The routing story is in
-[Instances & Placement](instances-placement.md); `null` means "the plugin's
-default version", i.e. no filter.
+Set `version` when you need a particular release, such as MySQL `"8.4"`.
+The engine validates it against agents' reported `supportedVersions()` and
+selects only healthy matching instances. `null` skips version filtering.
+See [Instances & Placement](instances-placement.md) for the full selection rules.
 
-## How a credential group lives and dies
+## Credential group lifecycle
 
-Group bookkeeping is a counter, maintained by the engine together with the
-driver:
+Acquire and release slots as usual; you don't need to maintain the group
+counter yourself. The engine and driver manage the account in this order:
 
 1. **join** — at acquire, the engine looks up the username on the target
    instance: found → verify password, reuse; absent → create the group row
@@ -98,16 +92,16 @@ driver:
    zero the group row is removed and the driver drops the account/role.
 
 So group credentials exist exactly as long as some live slot needs them — no
-orphaned accounts, no premature deletion while a sibling slot is still using
+orphaned accounts, no premature deletion while another group slot is still using
 them.
 
-## The "random name + per-slot credential" paradigm
+## Random resource names and dedicated credentials { #the-random-name-per-slot-credential-paradigm }
 
 Across the data-plane plugins the same isolation pattern repeats:
 
-- the driver derives a **random resource name** — `kg_<8hex>` plus your
-  optional suffix for PostgreSQL schemas, for example — so parallel slots
-  never collide even within one instance;
+- the driver generates a **random resource name** — for example, PostgreSQL
+  schemas use `kg_<8hex>` plus an optional suffix, where `<8hex>` is eight
+  random hexadecimal characters;
 - the slot gets **its own credentials** (a dedicated database role, an ACL
   user, a token), never the instance admin account;
 - extra privileges are **not granted by default** — drivers expose explicit

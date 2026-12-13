@@ -1,55 +1,36 @@
 # Kailash
 
-Kailash gives your tests throwaway infrastructure on demand: one API call
-returns a ready-to-use PostgreSQL schema, Elasticsearch index, Redis database,
-Hatchet tenant, MinIO bucket, MySQL database, RabbitMQ vhost or headless
-Chrome — with its own credentials and a hard deadline. When you are done,
-everything is reclaimed automatically.
+**AI agents are already coding in parallel. Tests shouldn't still fight over one middleware stack.**
 
-**In 30 seconds:**
+AI coding has pushed development parallelism to a new order of magnitude; test
+environments haven't kept up. Kailash allocates separate schemas, indexes,
+buckets, browser contexts, and other test resources on running services: test
+code and AI agents acquire and release them through the API and MCP—no stack
+per task, no manual provisioning; unreleased resources expire and are reclaimed.
 
-- **One call, one resource.** Acquire returns the resource's connection facts
-  and ready-made connection URLs plus a per-slot credential in the same
-  response; optional seed data can ride along
-  in the same call, so the resource is usable the moment the request returns.
-- **Isolated and reproducible.** Resources get random names under your
-  ownership only; snapshots capture a slot's data so the next acquire can
-  start from the same state instead of rebuilding it.
-- **Finite by design.** Every slot carries a TTL and is reclaimed
-  automatically when it passes; release the moment your test is done and the
-  resource disappears completely — nothing to clean up afterwards.
+!!! tip "Code is parallel now. Tests aren't."
+    With multiple agents and tasks working at once, tests still interfere and
+    wait for a shared environment.
+    [Agents code in parallel. Why do tests still queue?](why-kailash.md)
 
-## What you can get
+## Worth reading
 
-Eleven resource types out of the box, each with its own page under
-[Categories](categories/postgresql.md):
+- [50-plus agents made a Mac the bottleneck](https://thenewstack.io/ai-agents-remote-sandboxes/): Vercel CTO Malte Ubl on concurrent builds, remote sandboxes, and testing changes without pushing first.
+- [What breaks when tests share a database](https://currents.dev/posts/what-breaks-when-your-test-suite-grows-from-20-to-500-tests): among teams Currents worked with, shared-database runs failed 15–30% of the time, versus under 2% with isolation.
+- [Can CI keep up with coding agents?](https://thenewstack.io/ci-for-coding-agents/): the gap between quick feedback during development and full verification in CI. (Signadot-sponsored article)
 
-| Category | What one slot is |
-| --- | --- |
-| [PostgreSQL](categories/postgresql.md) | A private schema on a shared instance, with its own database role. |
-| [Elasticsearch](categories/elasticsearch.md) | A private index namespace on a shared cluster, with its own user. |
-| [Redis](categories/redis.md) | One logical database on a shared instance, hardened by a per-slot ACL user. |
-| [Redis (Pinned)](categories/redis-pinned.md) | A pinned db behind a proxy — `SELECT` is intercepted, so credentials physically cannot reach another db. |
-| [Redis (Namespace)](categories/redis-ns.md) | A key-prefix domain (`1|<slotId>|`) on a shared keyspace, transparently rewritten by a proxy. |
-| [Hatchet](categories/hatchet.md) | A tenant on a shared workflow engine, with its own scoped API token. |
-| [MinIO](categories/minio.md) | Exactly one bucket on a shared instance, guarded by credential-group keys. |
-| [MySQL](categories/mysql.md) | A private database on a shared instance, with its own user; versions 8.4 and 9.x. |
-| [RabbitMQ](categories/rabbitmq.md) | A private vhost on a shared instance, with a group AMQP account. |
-| [Chrome](categories/chrome.md) | A browser context on a shared headless Chrome, driven over CDP (Chrome DevTools Protocol). |
-| [Demo](categories/demo.md) | An in-memory toy slot — zero containers — for trying the API and learning the lifecycle. |
+## Put it to work
 
-New resource types are plugins: a category is one Maven aggregate module with
-two child modules (sdk + driver) implementing the SDK's small SPI, with zero core
-changes.
+- **Writing tests**: use the [API](api-reference.md) or a [client for your language](clients/index.md). Six language clients cover the resource lifecycle; pass the connection details to the application under test.
+- **Working with an AI agent**: connect [MCP](guides/mcp-server.md) and the [bundled skill](https://github.com/qiangyt/kailash/blob/master/skills/kailash/SKILL.md) for test-data setup and troubleshooting, without passing credentials back and forth.
 
-## Where to go next
+## Supported services
 
-- New to kailash? [Quickstart](getting-started/quickstart.md) takes you from
-  zero to a working slot in five minutes.
-- Building on kailash? [Clients](clients/index.md) cover six languages plus
-  plain REST, and the [API Reference](api-reference.md) lists every endpoint
-  and error code.
-- Running your own? [Deploy Your Own](getting-started/deploy-your-own.md)
-  covers the full, standard and embedded reference stacks under `deploy/`.
-- Need a resource type kailash doesn't have? Write a plugin —
-  [Plugin Development](plugin-development/anatomy.md) walks the whole path.
+[PostgreSQL](categories/postgresql.md) · [Elasticsearch](categories/elasticsearch.md) ·
+[Redis](concepts/redis-isolation-tiers.md) · [MySQL](categories/mysql.md) ·
+[MinIO](categories/minio.md) · [RabbitMQ](categories/rabbitmq.md) ·
+[Hatchet](categories/hatchet.md) · [Chrome](categories/chrome.md)
+
+Need another resource type? [Write a plugin](plugin-development/anatomy.md) to add it.
+
+[Quickstart](getting-started/quickstart.md) · [Deploy shared services](getting-started/deploy-your-own.md)

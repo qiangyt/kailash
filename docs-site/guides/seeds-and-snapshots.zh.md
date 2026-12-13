@@ -4,14 +4,14 @@ tags: [guide]
 
 # Seed 与快照
 
-本页是「让每次测试运行一次调用就拿到同一份预置数据」的实操流程：**灌一次种子、把灌好的
-slot 拍成快照、之后永远从快照复制出新 slot**。背后的概念——可见性规则、DDL 载荷、快照为什么
-比源 slot 活得久——在[快照](../concepts/snapshots.zh.md)里；本页只讲怎么做。
+同一份测试数据反复初始化，既重复又容易漏步骤。你可以先加载一次 seed，保留模板快照，
+之后从它申请新 slot。下面用 PostgreSQL 实际做一遍；快照内容、可见性和生命周期细节
+在[概念说明](../concepts/snapshots.zh.md)里。
 
 ## 主线：seed → snapshot → 批量生成 { #the-main-line-seed-snapshot-stamp-out }
 
-**第 1 步——acquire 时内联 seed。** seed 随 spec 一起走，slot 落地就是灌好数据的
-`PROVISIONED`：
+**第 1 步——acquire 时传入 seed。** 将 seed 放在 spec 中；初始化成功后，返回的 slot
+状态为 `PROVISIONED`：
 
 ```bash
 curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
@@ -50,14 +50,13 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
 JSON
 ```
 
-响应是一个全新 slot——新 `slotId`、新随机 schema、新凭证——已经处于 `PROVISIONED` 且
-带着快照里的内容。一次调用顶掉 acquire → provision → seed 三步，这就是「每次运行从同
-一份数据起步」的快路径。
+响应里是新 `slotId`、新 schema 和新凭证，状态为 `PROVISIONED`，数据来自快照。
+下一次运行再发同样的模板请求即可，不必重复写建表和插入数据的步骤。
 
 ## 一次 acquire 同时给快照和 seed { #snapshot-seed-in-one-acquire }
 
-`snapshotId` 和内联 `seed` 可以同时给。顺序固定：**快照先打底，seed 后增量**。仍是
-一次调用，仍落在 `PROVISIONED`。
+`snapshotId` 和内联 `seed` 可以同时提供。执行顺序固定：**先恢复快照，再执行 seed**。
+seed 不限于追加数据；两步全部成功后，返回的 slot 状态为 `PROVISIONED`。
 
 ## seed 请求限额 { #seed-request-limits }
 
@@ -69,19 +68,19 @@ driver 调用之前检查。seed 序列化后的 JSON 缺省最多 **64 MiB**，
 
 - `kailash.seed.max-bytes`：序列化 JSON 字节数，缺省 `67108864`（64 MiB）。
 - `kailash.seed.max-entries`：seed 条目总数，缺省 `10000`。
-- `kailash.seed.max-spec-envelope-bytes`：非 seed 规格外壳字节数，缺省
+- `kailash.seed.max-spec-envelope-bytes`：非 seed 规格部分字节数，缺省
   `1048576`（1 MiB），硬上限 `4194304`（4 MiB）。引擎按「整个 spec 序列化字节数
   减去 seed 序列化字节数」计算。
 
-这三个配置不能超过全局硬上限：seed JSON 64 MiB、条目数 10,000、规格外壳 4 MiB。
-外壳缺省仍为 1 MiB，但可以配置到 4 MiB。配置值超过任一硬上限会在启动时直接被拒。
+这三个配置不能超过全局硬上限：seed JSON 64 MiB、条目数 10,000、规格非 seed 部分 4 MiB。
+非 seed 部分缺省仍为 1 MiB，但可以配置到 4 MiB。配置值超过任一硬上限会在启动时直接被拒。
 超过有效上限返回 `400`，消息含实际值和上限，不含 seed 内容。没有 seed 的 spec 也要检查
-外壳限额。
+非 seed 部分限额。
 
-kailash 的请求体上限为 **69 MiB**，公式是 **seed 64 MiB + 规格外壳硬上限 4 MiB +
+kailash 的请求体上限为 **69 MiB**，公式是 **seed 64 MiB + 规格非 seed 部分硬上限 4 MiB +
 JSON 请求余量 1 MiB**。这 1 MiB 用于 acquire/provision 最外层的 JSON 字段，保证合法
-seed 与外壳不会被 body Filter 提前拦截。seed 超过 64 MiB、但请求体不超过 69 MiB 时
-返回 seed 限额的 `400`；外壳超过有效上限返回 `400`；请求体超过 69 MiB 时在 seed
+seed 与非 seed 部分不会被 body Filter 提前拦截。seed 超过 64 MiB、但请求体不超过 69 MiB 时
+返回 seed 限额的 `400`；非 seed 部分超过有效上限返回 `400`；请求体超过 69 MiB 时在 seed
 校验之前返回 `413`。wxcount 公共默认仍为 64 MiB。
 
 ### 插件迁移 { #seed-plugin-migration }
@@ -95,9 +94,9 @@ seed 与外壳不会被 body Filter 提前拦截。seed 超过 64 MiB、但请�
 category，并返回可控的内部错误，而不是 `AbstractMethodError`。升级插件后才能继续
 使用它的 seed DTO。
 
-## 会碰到的护栏 { #guardrails-you-will-meet }
+## 请求被拒时先检查这些条件 { #guardrails-you-will-meet }
 
-全部在任何东西被创建之前检查：
+以下检查在创建资源之前完成：
 
 - 快照 id 不存在、或是别人的 → 一模一样的 `404 SLOT-1018`（存在性本身也是
   私有的——防枚举）；
@@ -119,15 +118,17 @@ curl -sS -u <user>:<password> -X DELETE \
 `kailash.snapshot.max-total-bytes`（缺省 **20 GB**）。三个键都不设**不等于**不限——个数和全局字节的缺省值照样生效；要放开就显式配更大的值。配额只拒绝新快照，从不
 淘汰已有的。
 
-所以保洁纪律归你：把快照当容器镜像 tag 对待——留几个做模板用的，其余删掉。
+保留仍在使用的模板快照，不再使用的快照需要显式删除。
 
 ## 逐 category 说明 { #category-notes }
 
-除 `chrome` 外所有 category 都支持快照（浏览器 context 没有快照语义——设计如此）。一个例外限定：`hatchet` 支持快照与原地滚回，但**不支持**从快照批量开新 slot——acquire 带 hatchet 的 `snapshotId` 会按设计返回 `501 SLOT-1020`。
-`demo` 的快照存在 driver 内存里，kailash 重启即丢；数据面各家把载荷存在服务端，重启
-不丢。逐 category 细节见[资源类型](../categories/postgresql.zh.md)各页。
+除 `chrome` 外，各 category 都支持快照；当前 Chrome 插件未实现快照。`hatchet` 支持
+快照与原 slot 恢复，但不支持从快照创建新 slot，后者返回 `501 SLOT-1020`。
+`demo` 的数据与快照保存在承载 driver 的进程内存中：分离式 agent 重启会丢失，内嵌 agent
+则随 Kailash 进程重启丢失；单独重启分离式控制面不会清空它们。其他数据插件使用 agent
+快照文件，持久化条件见[存储说明](../administration/meta-and-snapshot-stores.zh.md)。
 
 ## 接下来 { #whats-next }
 
 在测试之间把 slot 回滚到它自己的快照（pytest / JUnit 的重置套路）见
-[pytest 夹具](pytest-fixtures.zh.md)和 [JUnit 集成测试](junit-it.zh.md)。
+[pytest fixture](pytest-fixtures.zh.md)和 [JUnit 集成测试](junit-it.zh.md)。

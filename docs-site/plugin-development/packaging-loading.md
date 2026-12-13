@@ -4,18 +4,17 @@ tags: [plugin-dev]
 
 # Packaging & Loading
 
-How your jars are governed and loaded: the sdk-version manifest, dependency
-and shading rules, the `/plugins` mount, the startup
-reconciliation, and the restart-only loading rule. What goes *in* the jars is
-[Anatomy](anatomy.md) and the [SPI Contract](spi-contract.md).
+Building the jars is only part of installation: the correct processes need
+to load them. Check the SDK-version manifest and dependencies, mount sdk and
+driver jars on their respective hosts, restart, and try an acquisition.
+See [Anatomy](anatomy.md) for the two-module layout and
+[SPI Contract](spi-contract.md) for implementation details.
 
 ## The manifest: `Kailash-Sdk-Version`
 
-Every plugin jar's `META-INF/MANIFEST.MF` must declare **the kailash-sdk
-version the plugin was compiled against**. The engine reads it at startup and
-refuses to start on a different **major** version
-— preventing the ambiguity of "a plugin compiled against sdk 1.x running on a
-2.x engine".
+Put the **kailash-sdk version used to compile your plugin** in
+`META-INF/MANIFEST.MF`. The engine reads it at startup and rejects a different
+major version rather than running, for example, a plugin built against 1.x on 2.x.
 
 The first-party repository injects it once, in the root pom's
 `pluginManagement`:
@@ -34,11 +33,10 @@ The first-party repository injects it once, in the root pom's
 </plugin>
 ```
 
-Version semantics: in the first-party reactor the sdk and driver submodules
-share one version, so the driver's `${project.version}` *is* "the kailash-sdk
-version compiled against". **A third-party reactor has its own project
-version** — do not copy `${project.version}` verbatim; declare the sdk
-version you depend on and use that property instead:
+In the first-party reactor, project and SDK versions match, so it uses
+`${project.version}`. Your plugin likely has its own version; that doesn't tell
+the host which SDK you compiled against. Declare that dependency version
+separately and use it in the manifest:
 
 ```xml
 <properties>
@@ -69,12 +67,11 @@ file name — **do not package them again**.
 
 ### Version conflicts: shade relocation
 
-If a private dependency shares an artifact with a library inside the image at a
-**different version**, the two conflict on the same classpath — and the startup
-conflict detector will refuse to boot
-([phase 3](#startup-reconciliation)). The legitimate escape hatch is
-`maven-shade-plugin` **relocation**: hide the private dependency inside your own
-namespace (a different package name = a different artifact):
+A private dependency using the same artifact at a different version can
+conflict with a library already on the classpath. Use `maven-shade-plugin`
+**relocation** to move its Java packages into your plugin's namespace and
+avoid class-name conflicts. Relocating Java packages does not change Maven
+artifact coordinates:
 
 ```xml
 <plugin>
@@ -114,8 +111,8 @@ includes the `/plugins` mount).
 
 ## Deployment: mounting `/plugins`
 
-The two halves of a plugin are discovered in **two different JVMs**, so the
-jars must reach two classpaths:
+Choose mount locations for your deployment. A split deployment has two JVMs
+and classpaths; an embedded deployment shares one:
 
 | Host | Needs | Why |
 | --- | --- | --- |
@@ -158,9 +155,9 @@ jars must reach two classpaths:
    baseline in your compose file or flip it at runtime via the enable endpoint
    ([Instances & Enablement](../administration/instances-and-enablement.md)).
    While disabled the category is visible but acquire answers 400.
-6. **Verify the plugin loaded** — `GET /api/categories` lists your category
-   with its `supportedVersions`, `sdkVersion`, and `enabled` fields; presence
-   means the startup reconciliation passed (below).
+6. **Verify control-plane sdk discovery** — `GET /api/categories` should list
+   the category with `supportedVersions`, `sdkVersion`, and `enabled`.
+   This does not prove that the agent's driver is usable.
 7. **Declare instances** — every category needs at least one healthy
    declared instance before it can serve acquires (there is no instanceless
    path and no registration REST): add the instance to the agent's `agent.yml`
@@ -172,24 +169,25 @@ jars must reach two classpaths:
 
 ## Startup reconciliation
 
-After all singletons are ready and before serving traffic, each process runs
-its own reconciliation; any failure → fail-fast, refusing to start. The
-checks are split by host since the engine image went driver-free:
+Startup checks run separately on each host. Duplicate categories and version
+conflicts prevent startup. A missing driver has different outcomes depending
+on instance declarations and later operations; it is not one uniform startup
+check. The rules are:
 
 | Host | Rule | Outcome |
 |---|---|---|
 | engine — spec report collision | two spec reports (sdk jars) declaring the same category id | refuses to start |
 | engine — classpath version conflict | the same artifact at multiple versions on the engine classpath | refuses to start |
 | agent — driver collision | two driver beans registering the same `categoryId()` | refuses to start |
-| agent — spec/driver consistency | a category with a spec report but no local driver bean (e.g. only the sdk jar was mounted) | the agent registers the instances without a version list; operations on that category fail with a clear error |
+| agent — missing driver | sdk metadata exists but there is no local driver bean | not uniformly a startup failure: the reported version list is `null`, so a declared non-null version may cause registration rejection. With a null version and other checks satisfied, registration can succeed, but heartbeats report unhealthy and category operations fail. |
 
 Engine↔agent sdk consistency is a release discipline, not a runtime check:
 both images are built from the same repository revision, so matching releases
 is an operations rule (stop the agent before upgrading the control plane,
 start the new agent afterwards).
 
-Design philosophy — **early discovery, no fallback**: broken contracts, version
-skews, and duplicate ids are all rejected explicitly at startup rather than
-surfacing at runtime. Treat "green at startup" as your delivery gate: your
-category listed by `GET /api/categories` means every reconciliation passed; a
-refusal to boot names the exact rule that caught the problem.
+Do not verify a plugin solely by process startup or the category list. Confirm
+that the correct hosts load the sdk and driver, that the instance registers and
+is healthy, and then exercise acquire/use/release. For startup failures, inspect
+the reported duplicate-category or version-conflict rule. For runtime failures,
+check the driver and instance configuration.

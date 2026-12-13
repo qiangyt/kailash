@@ -4,12 +4,11 @@ tags: [category]
 
 # Elasticsearch
 
-An `elasticsearch` slot is a private index namespace on a shared
-Elasticsearch cluster, with its own user: acquire hands you credentials whose
-role grants access to `kg-<grouphex>-*` — any index under that prefix, whether
-kailash created it or you did. This page is the reference for the category —
-spec fields, the naming-vs-materialization contract, seed shape, and the
-behaviors specific to this plugin.
+For search tests, let Kailash create the index or acquire credentials and let
+your application create it. An `elasticsearch` slot's user can access indices
+matching `kg-<grouphex>-*`, whoever created them. Decide which setup you need
+before filling `indexSuffix`, `indexConfig`, and the seed. The
+[contract matrix](#the-contract-matrix) shows how the combinations behave.
 
 ## Spec fields
 
@@ -17,8 +16,8 @@ Category-specific fields of `EsSlotSpec`:
 
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `indexSuffix` | string | no | `null` | Suffix for the index name; the full name is `kg-<8hex>-<suffix>` (hyphen variant; `<8hex>` = 8 random hexadecimal characters, derived by kailash). **`null` means a namespace-only slot**: credentials are created but no index at all, and `resourceName` returns the bare prefix `kg-<8hex>-`. Naming and materialization are orthogonal — a suffix is a naming anchor, `precreateResource` decides creation. Non-blank values are whitelist-validated: lowercase letters/digits/hyphens/underscores, 1–243 chars, not starting with `-`/`_`. |
-| `indexConfig` | object | no | `null` | Inline create-index body (any JSON: `settings` / `mappings` / `aliases`; `{}` means server defaults). Requires `indexSuffix` — `400` otherwise. The default materialization rule is "create the index iff this field is present". `null` + explicit `precreateResource: true` creates a **bare index** (dynamic mapping — usually a pitfall, see [Notes](#notes)). |
+| `indexSuffix` | string | no | `null` | Suffix for the index name; the full name is `kg-<8hex>-<suffix>` (hyphen variant; `<8hex>` = 8 random hexadecimal characters, derived by kailash). **`null` means a namespace-only slot**: credentials are created but no index at all, and `resourceName` returns the bare prefix `kg-<8hex>-`. `indexSuffix` determines the name; creation also depends on `precreateResource`, `indexConfig`, and `seed`, as shown below. Non-blank values are whitelist-validated: lowercase letters/digits/hyphens/underscores, 1–243 chars, not starting with `-`/`_`. |
+| `indexConfig` | object | no | `null` | Inline create-index body (any JSON: `settings` / `mappings` / `aliases`; `{}` means server defaults). Requires `indexSuffix` — `400` otherwise. By default, providing this field creates the index. `null` with explicit `precreateResource: true` creates an index without explicit mappings, using dynamic mapping; see [Notes](#notes). |
 | `seed` | object | no | empty | Documents indexed at provision; see [Seed fields](#seed-fields). |
 | `templates` | object[] | no | `null` (= none) | Declarative index templates, installed **by kailash on your behalf** — each item is `{name, body}`: `name` is a suffix (same whitelist as `indexSuffix`) and the final template name is `kg-<8hex>-<name>` (kailash prepends the group prefix); `body` is the index-template JSON string and must contain a non-empty `index_patterns` array whose every entry starts with `kg-<8hex>-`. Validation is fail-fast — invalid name, non-JSON body or a cross-group pattern is a `400`. The group hex is random at acquire time, so `body` may contain the literal placeholder `{GROUP_PREFIX}` anywhere — kailash replaces it with the real group prefix before validation and installs the replaced body (a body without the placeholder must start its entries literally with `kg-<8hex>-`). The slot user gets **no cluster privileges at all** (a direct template `PUT` with slot credentials is `403`); templates installed under the group prefix are swept automatically when the group empties. See [Notes](#notes). |
 
@@ -37,9 +36,10 @@ notes on those three:
 
 ## The contract matrix
 
-Naming (`indexSuffix`) and materialization (`precreateResource`) are two
-orthogonal axes. Acquire decides per this matrix — every `400` is a fail-fast
-rejection, never silently ignored:
+`indexSuffix` determines the index name. Whether the index is created also
+depends on `precreateResource`, `indexConfig`, and `seed`. Acquire handles the
+combinations below and returns `400` for unsupported combinations rather than
+ignoring fields:
 
 | # | `precreateResource` | `indexSuffix` | `indexConfig` | `seed` | Acquire behavior | `resourceName` returned |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -54,11 +54,11 @@ rejection, never silently ignored:
 | 9 | any | absent | given | — | **400** (a structure belongs to a named index) | — |
 | 10 | any | absent | — | non-empty | **400** (a seed belongs to a named index) | — |
 
-Credentials (user + role) are created in **every** legal row — credentials
-are the slot's real deliverable; the role grants permissions on the wildcard
-`kg-<grouphex>-*`, independent of whether any concrete index exists.
+Every supported combination creates the user and role. The role grants access
+to `kg-<grouphex>-*`, whether or not a concrete index has been created.
 
-Life after acquire for unmaterialized slots (rows 2, 3, 7, 8):
+Even when acquire leaves the index uncreated (rows 2, 3, 7, 8), you can
+continue using the slot:
 
 - **provision** — a non-empty seed materializes the index first (skipped if
   it already exists; built from `indexConfig`, else bare), then indexes the
@@ -107,8 +107,8 @@ Talk to the cluster over plain HTTP with basic auth.
 
 ## Minimal example
 
-Acquire with an index structure and an inline seed — one call lands you at
-`PROVISIONED`:
+Start with an index that has explicit field mappings and one seed document.
+Once both steps succeed, acquire returns `PROVISIONED`:
 
 ```bash
 curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
@@ -153,8 +153,8 @@ A namespace-only slot (create your own indices under the prefix later):
 
 ## Notes
 
-- **Bare-index pitfall** (matrix row 5, and the provision-time
-  materialization of a seed without `indexConfig`): the index is created with
+- **Behavior without explicit mappings** (matrix row 5 and provision creating
+  an index for a seed without `indexConfig`): the index is created with
   dynamic mapping, so field types are guessed from the first document — a
   `status` field becomes `text`, and a `term status=PUBLISHED` filter then
   never matches the analyzed lowercase tokens: **searches silently return

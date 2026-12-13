@@ -4,7 +4,11 @@ tags: [client]
 
 # Java
 
-Java client 面向「在代码里 acquire slot 的 JVM 测试套件」：包里是生成的 api 类（每个端点组一个，委托给一个小传输层）外加 JUnit 5 设施——在集成测试里管好 acquire / restore / release 生命周期。与其他 client 不同，model 不是生成的——api 类直接复用 `kailash-sdk` 的 DTO，具体 slot spec 来自各 category 的插件 sdk artifact。
+Java 测试可以直接调用生成的 API，也可以让 JUnit 5 fixture 管理申请、恢复和释放。
+如果测试类每次都要准备资源，后者能省掉重复的生命周期代码。
+
+请求和响应 DTO 直接复用 `kailash-sdk`，不是重新生成的一份 model；具体资源的 spec
+来自对应插件 sdk。下面先装 Redis 的依赖，再试一次申请。
 
 ## 安装 { #installation }
 
@@ -71,13 +75,16 @@ try {
 
 `AcquireRequest` 是 record，第 5 个组件是可选的 `idempotencyKey`（更短的 1/2/3/4 参构造器把它置 null）：你的键绑定的 slot 还活着时，同键 + 原样 spec 重发返回既有 slot，不会建第二个。一次获取一个键；语义与用法见[幂等 acquire](../concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
-`KailashApiClient.builder()` 是默认入口：它预挂了注册 `Slot.connection` 多态子类的 serializer（各 category 的 connection 类住在对应插件 sdk 里）。裸 `ApiClient.builder()`——wxcount-common 的通用传输层——不知道这些子类，遇到携带 `connection` 的 payload 就抛 `InvalidTypeIdException`，所以别那样构造 client。classpath 上一个插件 sdk 都没有时，挂上的 serializer 平滑退化：`connection` 读回来是 `null`（connection 重塑前的旧形态），不抛。
+用 `KailashApiClient.builder()` 创建 client。它会注册各插件 sdk 的 `Slot.connection`
+子类型，省去手动配置序列化的工作。通用的 `ApiClient.builder()` 不认识这些类型，
+读取含 `connection` 的响应会抛 `InvalidTypeIdException`。如果 classpath 没有任何插件 sdk，
+专用 builder 的 serializer 会把 `connection` 读为 `null`，而不是抛异常。
 
 ## 生成的 api 与测试设施 { #generated-apis-and-the-test-fixtures }
 
 生成层是每个端点组一个 api 类——`SlotControllerApi`、`SnapshotControllerApi`、`CategoryControllerApi`、`InstanceControllerApi`、`AuthControllerApi`、`UserControllerApi` 等——都构造在共享的 `ApiClient` 传输层之上。
 
-在此之上，两个手写的 JUnit 5 fixture 替集成测试管 slot 生命周期：
+不想在每个测试类里重复写 acquire/restore/release，就选下面两个 JUnit 5 fixture 之一：
 
 - `KailashSlot`（手动，`AutoCloseable`）——一次调用完成 acquire + 建快照；`restore()` 把 slot 回滚到该快照（每个 test 前）；`close()` 释放。
 - `KailashSlotExtension`（声明式）——同一套生命周期挂进 JUnit 回调，测试类只需声明：
@@ -92,7 +99,7 @@ static KailashSlotExtension kailash =
 
 ## 认证 { #authentication }
 
-所有 `/api/*` 端点都要认证（Basic 或 Bearer）：
+除登录端点外，`/api/*` 请求需要认证。以下方法适用于 local 模式；external 模式使用外部 IAM 签发的 Bearer JWT，见[认证与归属](../concepts/auth-ownership.zh.md)。
 
 - `KailashApiClient.builder().basicAuth(username, password)` 每请求带 HTTP Basic。
 - `new AuthControllerApi(apiClient).login(new LoginRequest(username, password))` 换 Bearer token（服务端 TTL 12h）——用 `KailashApiClient.builder().bearerToken(token)` 应用；`logout()` 吊销。

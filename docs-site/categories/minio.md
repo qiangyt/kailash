@@ -4,12 +4,12 @@ tags: [category]
 
 # MinIO
 
-A `minio` slot is exactly one bucket on a shared MinIO instance, guarded by
-credential-group isolation: acquire hands you the group's access/secret key
-pair, whose canned policy explicitly enumerates the ARNs of every bucket in
-the group — no wildcards, so the permission boundary is the group boundary.
-This plugin is the reference implementation of the `requestedCredentials` /
-`precreateResource` contract. This page is the reference for the category.
+For upload, download, or object-metadata tests, a `minio` slot gives you one
+bucket on a shared instance. Acquire returns an access key / secret key pair
+(AK/SK). Permissions belong to the credential group, not just one slot: its
+canned policy lists each bucket's resource identifier (ARN), without bucket-name
+wildcards. To use several buckets with one login, acquire several slots in the
+same credential group.
 
 ## Spec fields
 
@@ -58,10 +58,12 @@ Entry shape:
 | `content` | string (base64) | yes | — | The object bytes. In JSON this is a **base64 string** (the DTO field is a byte array); e.g. `aGVsbG8=` for `hello`. Null is rejected with `400`. |
 | `contentType` | string | no | `null` | Object content type; `null` lets the client library default apply (`application/octet-stream`). |
 
-Seeding runs **as the slot's group credentials** — the policy already allows
-`s3:*` on the group's buckets, and admin credentials never touch your
-objects. A failing entry aborts the provision and marks the slot `FAILED`;
-clean up with `release`.
+Seeding uses **the slot's group credentials**: the policy allows `s3:*` on the
+group's buckets, and object writes do not use admin credentials. A separate
+provision failure triggers resource-cleanup attempts and retains a `FAILED`
+record. Call release to remove the record and retry failed resource cleanup.
+Failure during acquire with an inline seed runs resource cleanup and deletes
+the slot record.
 
 ## Credentials and connecting
 
@@ -82,9 +84,9 @@ The acquire response carries:
   This is never the instance root account.
 - `status`, `expiresAt` — the usual slot bookkeeping.
 
-Talk to the instance with any S3 client, using the AK/SK pair. **Use path-style
-addressing** (`forcePathStyle: true` — otherwise the bucket name is folded into
-the hostname) — e.g. `mc`:
+Configure your S3 client with the AK/SK pair and **path-style addressing**
+(such as `forcePathStyle: true`). Otherwise it puts the bucket name in the
+hostname. Here's how to check the connection and bucket contents with `mc`:
 
 ```bash
 mc alias set slot http://<your-host>:49000 <accessKey> <secretKey>
@@ -93,7 +95,8 @@ mc ls slot/kg-a1b2c3d4-main
 
 ## Minimal example
 
-Acquire with an inline seed — one call lands you at `PROVISIONED`:
+Try creating a bucket with one text object. On success, acquire returns the
+slot at `PROVISIONED`:
 
 ```bash
 curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
@@ -132,25 +135,21 @@ curl -sS -u <user>:<password> -X DELETE \
 
 ## Notes
 
-- **Strictly one bucket per slot.** Need five buckets with one login? Acquire
-  five slots with the same `requestedCredentials` — the shared policy's ARN
-  list grows with each acquire and shrinks on each release.
+- **One slot corresponds to one bucket.** If your app needs five buckets with
+  one login, acquire five slots using the same `requestedCredentials`. Each
+  acquire or release updates the shared policy's ARN list.
 - **Bucket never created? Snapshots still work**: with the default
   `precreateResource`, a slot whose bucket was never created snapshots as an
   **empty snapshot** (a valid reference, zero objects, no error).
-- **Snapshots** capture every object's current version — bytes, content type,
-  user metadata (`x-amz-meta-*`) and object tags — and restore re-creates a
-  missing bucket, empties it, and re-puts the objects with metadata and tags
-  intact. The snapshot surface is the objects only: non-current versions of a
-  versioned bucket are not captured, and bucket configuration (versioning,
-  lifecycle, quota) is not part of a snapshot — it belongs to the acquire/spec
-  side. A snapshot also works as a **template**: acquiring with `snapshotId`
-  stamps out a new bucket with the objects restored as they were (rollback and
-  cross-bucket distribution share one implementation; the target bucket is
-  fresh, so the clear-out step is a no-op there). The payload is capped at
-  `kailash.plugin.minio.snapshot-max-bytes` (default 512 MB; metadata and tags
-  count toward the cap) — exceeding it fails the snapshot outright rather than
-  truncating. See [Snapshots](../concepts/snapshots.md).
+- **Snapshots save current object versions**: bytes, content type, user
+  metadata (`x-amz-meta-*`), and tags. Restore creates a missing bucket, empties
+  it, then restores objects and metadata. Older object versions and bucket
+  configuration (versioning/lifecycle/quota) aren't captured; bucket settings
+  remain part of acquire/spec. To copy into a new bucket, pass `snapshotId`
+  to acquire; clearing a new empty bucket needs no action. Both restore modes
+  use the same implementation. `kailash.plugin.minio.snapshot-max-bytes`
+  defaults to 512 MB including metadata and tags; exceeding it fails instead
+  of truncating the payload. See [Snapshots](../concepts/snapshots.md).
 - **Release** empties and deletes the bucket, then rewrites the group policy
   without it; the last slot of a group also deletes the group user and
   policy — nothing is left behind on the instance.

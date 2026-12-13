@@ -4,11 +4,11 @@ tags: [administration]
 
 # Instances & Enablement
 
-This page is the operator side of the instance pool: how the bundled instances
-get declared at stack startup, how to add resources that live outside the
-Compose stack, and how the per-category enable/disable hot switch behaves.
-The pool concepts — health reporting, placement, version routing — are in
-[Instances & Placement](../concepts/instances-placement.md).
+Adding an existing database and stopping new allocations are different tasks:
+instances belong in the agent configuration; category switches use the API.
+The sections below cover both, plus who creates accounts, registers instances,
+and checks readiness at startup. See
+[Instances & Placement](../concepts/instances-placement.md) for instance selection.
 
 ## Stack-startup declaration: agent.yml + the init container
 
@@ -28,9 +28,9 @@ none of them is optional in that form:
   the client user (when `KAILASH_CLIENT_PASSWORD` is set; `KAILASH_CLIENT_USER`
   overrides the default username), the relay AGENT account, and the stack
   agent's AGENT account (`KAILASH_PUBLIC_AGENT_USERNAME` /
-  `KAILASH_PUBLIC_AGENT_PASSWORD`) — all idempotent. It only waits for the
-  control plane to be healthy, so the accounts land within seconds — before
-  the relay/agent first login (a late login would hit the control plane's
+  `KAILASH_PUBLIC_AGENT_PASSWORD`) — all idempotent. It creates the accounts
+  after the control plane becomes healthy and must finish before the
+  relay/agent first login (a late login would hit the control plane's
   login rate limiter lockout window).
 - **`kailash-init`** (one-shot) runs the conditional ops bootstrap and the
   readiness gate. It runs to completion during `up` and exits:
@@ -91,11 +91,10 @@ agent kernel differs.
 
 ## External instances: resources outside the stack
 
-Anything that is not a compose service — a database on another host, a managed
-Elasticsearch — joins the pool the same declarative way: run a
-`kailash-agent` next to the resource (one agent per environment is the
-natural unit; the agent must be able to reach the instance's endpoint), write
-its `agent.yml` declaring that inventory, and point it at your control plane:
+A database on another machine or a managed Elasticsearch service uses the
+same registration mechanism. Run `kailash-agent` where it can reach those
+endpoints, list them in `agent.yml`, and connect it to your control plane.
+Use one agent per environment; here's an example:
 
 ```yaml
 # agent.yml (excerpt) — see kailash-agent/src/main/resources/agent-example.yml
@@ -145,31 +144,32 @@ Facts to know:
   the agent, and only the agent can reach them. An unreachable instance
   shows up as `healthy=false` in the agent's heartbeat reports instead of
   failing registration.
-- The declared `capacity` is your own capacity discipline for that instance
-  (`capacity ≥ 1`); the plugin ceilings that used to cap it are now agent-side
-  configuration (`KAILASH_PLUGIN_<PREFIX>_MAX_CAPACITY` on the agent).
+- `capacity` declares the instance's slot capacity and must be `≥ 1`.
+  Plugin capacity settings are configured on the agent
+  (`KAILASH_PLUGIN_<PREFIX>_MAX_CAPACITY`).
 - Removing an instance from `agent.yml` retires it at the next registration —
   refused (`409 SLOT-1013`) while it still holds active slots.
 
 ## Viewing the pool: the web UI's Instances page
 
-The web UI has a dedicated **Instances** page (`/instances`) as a read-only
-window over this registry: every registered instance of a category with its
-live `healthy` flag, active-slot count and capacity, plus the
-latest probe's timestamp (`lastProbedAt`), detail text (`lastProbeDetail`)
-and resource gauges. Visibility follows the list endpoint's multi-tenant
-scope: USER accounts see their own tenant's instances; ROOT and tenant-less
-AGENT accounts (platform infrastructure) see all; AGENT accounts with a
-tenant see their own tenant's. It is view-only — changing the inventory
-still means editing `agent.yml` and cycling the agent, as above. See
+The web UI's **Instances** page (`/instances`) lets USER and ROOT inspect the
+registry: `healthy`, active-slot count, capacity, `lastProbedAt`,
+`lastProbeDetail`, and numeric `gauges`. USER sees its own tenant's instances;
+ROOT sees all. AGENT service accounts cannot use the management UI.
+
+The read-only instance API also permits AGENT access: tenant-scoped AGENT
+accounts see their own tenant and tenant-less AGENT accounts see all instances.
+Gauges are the most recently collected values and remain unchanged on disconnect.
+`lastProbedAt` may be the disconnect time, not the gauges' collection time.
+To change the inventory, edit `agent.yml` and restart the agent. See
 [Web UI](../guides/web-ui.md).
 
 ## Category enablement: the hot switch
 
-Every category has an enabled flag. The env keys
-(`KAILASH_PLUGIN_<NAME>_ENABLED`) are only the **baseline** — runtime toggles
-persist in the meta database and survive restarts; the env value applies only
-where no override exists:
+Changed a runtime switch and wondered why an env setting doesn't override it
+after restart? API changes to enabled are saved in the meta database.
+`KAILASH_PLUGIN_<NAME>_ENABLED` supplies the initial value only when no saved
+override exists:
 
 ```bash
 curl -sS -u root:<password> -X POST \
@@ -178,7 +178,7 @@ curl -sS -u root:<password> -X POST \
   http://<your-host>:48080/api/categories/mysql/enable
 ```
 
-The switch is deliberately narrow — enabled gates **acquire only**:
+Disabling a category stops new **acquires**; it does not uninstall existing resources:
 
 - acquiring from a disabled category → `400 SLOT-1008` (`CATEGORY_DISABLED`);
 - everything else stays on: the category stays visible in

@@ -4,12 +4,12 @@ tags: [plugin-dev]
 
 # 测试你的插件 { #testing-your-plugin }
 
-四个层级，从快到全：driver 类的普通单测（层级 1）、经 sdk harness 对真容器直调真
-`SlotDriver` 的契约 IT（integration test，下文简称 IT——层级 2，driver 作者的快速反馈环）、
-每插件恰一个走完整 REST 全链的引擎集成 smoke（层级 3）、可选的黑盒 e2e 套件（层级 4）。
-运行中的 `demo` 插件是要照抄的参照套件——它的 IT 源码在
-`plugins/kailash-plugin-demo/kailash-plugin-demo-driver/src/it/java`（sdk 的 spec/mapper
-测试在其旁）。
+写插件时，先尽快验证 driver，再检查它通过 REST 工作是否正确，不必每次都启动整套服务。
+这里把测试分为四层：普通单测、直接调用 driver 的契约集成测试、完整 REST smoke、可选
+黑盒 e2e。第二层适合反复调实现，第三层检查与引擎集成。
+
+可以参考 demo 的 `plugins/kailash-plugin-demo/kailash-plugin-demo-driver/src/it/java`；
+sdk 的 spec 和 mapper 测试在相邻模块。
 
 ## 测试依赖集 { #the-test-dependency-set }
 
@@ -60,7 +60,7 @@ Testcontainers 已被上面两条依赖覆盖。
 
 ## 层级 1：driver 单测 { #level-1-driver-unit-tests }
 
-driver 是普通类——直接 new。两个 engine 协作者用 sdk 的内存实现和你自己的 catalog：
+driver 是普通 Java 类，可以直接 new，不必为了测一个分支启动 Spring。协作者这样准备：
 
 - `InstanceCatalog`——Mockito mock，或一个返回你测试构造的 `InstanceHandle` 的固定句柄小实现。
 - `CredentialGroupStore`——`new InMemoryCredentialGroupStore()`。
@@ -70,10 +70,9 @@ demo 插件的 `DemoSlotDriverTest`（driver）与 sdk 模块测试
 
 ## 层级 2：sdk harness 的 driver 契约 IT { #level-2-driver-contract-its-with-the-sdk-harness }
 
-层级 1 证明纯分支正确；它证明不了 SQL 真的落到了真实服务器上。层级 2 是 driver
-作者的主反馈环：一个**纯 JUnit 5、零 Spring 注解**的类，用 Testcontainers 起真基础设施
-容器，按引擎真实使用的两阶段方法序列驱动你的 driver——**无引擎、无 Spring context、无
-meta DB、无 REST**。
+单测能检查分支，却不能告诉你 SQL 到服务器后是否真能执行。契约 IT 用
+Testcontainers 启动真实服务，再按引擎的两阶段顺序调用 driver。测试仍是普通 JUnit 5，
+没有 Spring context、meta DB 或 REST，适合边写 driver 边验证。
 
 ### 四层定位 { #the-four-layers }
 
@@ -84,9 +83,9 @@ meta DB、无 REST**。
 | 3 引擎 smoke | 每 driver 一个类走真全链 | 全链：Spring context + meta DB + REST + 真容器 | —— | `src/it`（failsafe） |
 | 4 黑盒 e2e | 容器化整栈经纯 HTTP | compose 栈 | —— | 可选，不进 Maven 构建 |
 
-层级 2 与层级 3 的分界一句话：**层级 2 回答「这个 driver 拿到合法输入做的是不是对的事」；
-层级 3 回答「引擎把 driver 接进来之后整条链路是不是对的事」**。实用判定：把引擎换成测试代码
-自己装配的请求对象后断言仍然成立的，就属于层级 2。
+判断一个断言该放哪层，可以把引擎换成测试自己构造的请求对象：仍能验证的行为放
+契约 IT；必须经过请求处理、持久化或 REST 才能看到的行为放 smoke。这样失败时也更
+容易判断是 driver 本身，还是集成方式出了问题。
 
 ### `run()` 执行什么 { #what-run-executes }
 
@@ -105,14 +104,14 @@ javadoc 里逐步标注）跑一段 11 步序列，每步之后断言通用契�
 7. `snapshot`——非空 ref；profile 声明不支持时断言抛
    `UnsupportedOperationException`；
 8. 快照后的数据变更（你的 `mutationSeed`）→ `restoreSameNamespace` 管理员/slot 两步——
-   调用序对照 `TwoPhaseSequence.RESTORE_SAME_PAIR` 钉死，随后 `onRestored` 钩子（数据
+   调用顺序必须与 `TwoPhaseSequence.RESTORE_SAME_PAIR` 一致，随后执行 `onRestored` 钩子（数据
    真复位）；
 9. `acquireWithSnapshot` 分发——四步序对照
-   `TwoPhaseSequence.ACQUIRE_WITH_SNAPSHOT_COMPOSITION` 钉死，随后 `onProvisioned`
+   `TwoPhaseSequence.ACQUIRE_WITH_SNAPSHOT_COMPOSITION` 校验，随后执行 `onProvisioned`
    钩子（新资源真含快照内容）；
 10. `deprovision` → `onDeprovisioned` 钩子（资源真消失）→ 第二次 `deprovision`
     必须不抛（幂等契约）；
-11. 毒 seed 轮——见下面「失败清理是引擎的 abort 腿」。
+11. 执行预期失败的 `poisonSeed`——见下文「acquire 失败后的清理流程」。
 
 断言失败不会中断执行：每个失败连同步骤名与根因记进报告，验收断言就是一句：
 
@@ -122,8 +121,9 @@ assertThat(report.failures()).as(report.toString()).isEmpty();
 
 ### 能力声明：`DriverContractProfile` { #declaring-capabilities-drivercontractprofile }
 
-profile 告诉 harness 你的 driver 支持什么，harness 据此裁剪序列并**对声明不支持的路径
-断言抛 `UnsupportedOperationException`**——这是合法的契约形态，引擎会把它转译成 501：
+profile 决定 harness 检查哪些能力。未支持的项目会断言抛出
+`UnsupportedOperationException`，并省去依赖该能力的步骤；引擎会把这种明确的不支持
+转换为 501。按你的实现填写，而不是为了让测试执行更多步骤都设成 true：
 
 | 声明项 | 缺省 | 含义 |
 |---|---|---|
@@ -134,7 +134,7 @@ profile 告诉 harness 你的 driver 支持什么，harness 据此裁剪序列�
 | `instanceless(boolean)` | `false` | 无实例概念（demo 形态）：传 `null` 句柄；此时 `requiresInstances()` 必须为 false |
 | `credentialsNullable(boolean)` | `false` | `acquire` 可返回 null 凭证（无认证资源） |
 
-缺省值刻意偏保守：留在「不支持」上的声明项会触发对应的 UOE 断言，所以请如实声明能力。
+默认声明为“不支持”的项目会执行对应的 UOE 断言；实现能力后记得同时更新 profile。
 
 ### 一个完整的契约 IT { #a-full-contract-it }
 
@@ -205,13 +205,12 @@ Testcontainers 自己起，把 endpoint 与管理员凭证交给 harness，容�
 Testcontainers。第一方插件复用 `Shared*Container` 夹具，其镜像 tag 来自共享的 digest
 钉版本机制而非硬编码 registry 引用——你自己的夹具遵循同一原则。
 
-### 失败清理是引擎的 abort 腿 { #failure-cleanup-is-the-engines-abort-leg }
+### acquire 失败后的清理流程 { #failure-cleanup-is-the-engines-abort-leg }
 
-`provision` 在 acquire 中途失败时，清理由引擎编排：引擎的 acquire-abort 腿把半成品壳
-deprovision 掉、把 meta 行删掉。driver 的 provision 步只有 slot 凭证，**自己拆不掉
-admin 作用域的资源**——不要在 `provision` 里实现自清理。步骤 11 复刻的正是这套编排：
-建壳 → 用你的 `poisonSeed` 灌数（必败）→ provision 抛出 → deprovision →
-`onDeprovisioned` 钩子断言**零残骸**。留下半成品资源的 driver 在这里红。
+acquire 内的 `provision` 失败时，由引擎编排调用 `deprovision` 清理已创建的资源并删除
+slot 元数据记录。不要把这套 acquire 失败清理流程重复写进 driver 的 `provision`。
+步骤 11 使用预期失败的 `poisonSeed` 检查该流程：创建资源 → 执行 seed → 确认 provision
+抛出异常 → deprovision → `onDeprovisioned` 断言资源已删除。资源仍存在时测试失败。
 
 跑法与任何 IT 相同（必须先 `test-compile`——failsafe 不重编译）：
 
@@ -222,23 +221,22 @@ admin 作用域的资源**——不要在 `provision` 里实现自清理。步�
 
 ## 层级 3：引擎集成 smoke { #level-3-engine-integration-smoke-tests }
 
-每个 driver **恰保留一个** smoke 类——`<Cat>SlotLifecycleIT` 形态——走真全链，只钉
-层级 2 看不到的东西：
+一个 `<Cat>SlotLifecycleIT` smoke 类就负责检查 driver 接进引擎后的流程。每个 driver
+保留一个这样的类，把这里看不到的细节留给契约 IT，避免两套测试重复维护：
 
 - 装配与发现：auto-configuration 真的装配了、类目通过了启动对账；
-- 引擎对 driver 返回值的处理：资源名写回、endpoint 兜底、slot 状态机、REST 状态码
-  语义；
-- 失败编排：acquire abort 腿留下零 meta 行、零基础设施残骸；
+- 引擎对 driver 返回值的处理：资源名和完整 `connection` 持久化并返回，
+  `urls` 由 `connection` 与凭证生成；同时检查 slot 状态机和 REST 状态码；
+- 失败清理：acquire 失败后，断言 slot 元数据和本次创建的资源已删除；
 - 清扫时序：sweeper 与超时回收；
-- 引擎侧持久化（凭证组计数、快照落盘）与日志脱敏。
+- 持久化：控制面的凭证组计数与快照元数据、agent 的快照文件，以及日志脱敏。
 
 契约行为——命名形状、权限边界、快照保真、deprovision 幂等——归
 [层级 2](#level-2-driver-contract-its-with-the-sdk-harness)；smoke 类不再重测。
 
-机制就是 `kailash-test` 设施：继承 `AbstractKailashRestIT`——它把**完整 engine 起在
-随机端口上并自动发现你的插件**（与生产同一套 classpath auto-configuration），注入
-`TestRestTemplate`，并用 SQLite meta DB 做隔离。smoke IT 写出来就是 demo 的
-`DemoSlotLifecycleIT` 那个样子：
+`AbstractKailashRestIT` 在同一 JVM 启动**控制面和内嵌 agent**，REST 服务使用随机端口，
+通过 classpath 发现插件，注入 `TestRestTemplate`，并使用 SQLite meta DB。driver 仍由
+agent 内核执行，不是控制面业务直接调用。smoke IT 可参考 `DemoSlotLifecycleIT`：
 
 ```java
 class YourCatSlotLifecycleIT extends AbstractKailashRestIT {
@@ -263,19 +261,19 @@ class YourCatSlotLifecycleIT extends AbstractKailashRestIT {
 
 基类替你做的事：
 
-- **`rest`**——绑到运行中 server 的 `TestRestTemplate`，带每套件用户的认证；ROOT
-  专属端点（实例注册、enable/disable、用户管理）用 `rootRest()`。
+- **`rest`**——带测试用户认证的 `TestRestTemplate`；category 启停、用户管理等 ROOT
+  专属操作使用 `rootRest()`。实例不通过 REST 注册，使用下文的 `embeddedAgent().register(...)`。
 - **`enableAllCategories()`**（`@BeforeEach`）——把全部 category 翻成
   enabled，生命周期测试不用跟 disabled 缺省基线较劲。
-- **`resetMetaDb()`**（`@AfterEach`）——用例间清 meta 表（slot、快照、启用覆盖行、凭证组、
-  token、非 root 用户、审计事件；root 用户与实例注册保留）。
+- **`resetMetaDb()`**（`@AfterEach`）——清理本轮测试的 slot、快照、审计及其他相关记录，
+  保留 `root`、`it-runner` 固定测试账号和基础设施注册；不是清空全部元数据。
 - meta DB 是真 SQLite 文件 + Flyway + JPA——跑的是完整持久化路径，不是内存假件。
 
-### 钉住引擎的调用序 { #pinning-the-engines-call-order }
+### 检查引擎的调用顺序 { #pinning-the-engines-call-order }
 
 `@Import(RecordingDriverConfiguration.class)` 把测试 context 里的每个 `SlotDriver`
 bean 包成记录代理——`BeanPostProcessor` **原位**包装（引擎按 List 注入收集 driver，多加
-一个 bean 或 @Primary 都会让启动炸掉）。driver 必须**按接口类型**注入——代理只实现
+一个 bean 或 @Primary 都可能导致启动失败）。driver 必须**按接口类型**注入——代理只实现
 `SlotDriver` 接口——然后 REST 生命周期结束后按 slot id 过滤记录，与 harness 用的同一组
 `TwoPhaseSequence` 常量比对：
 

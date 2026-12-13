@@ -1,23 +1,22 @@
 # Slots & Lifecycle
 
-This page explains the slot state machine — the eight states every slot moves
-through, the TTL rules, and the sweeper that reclaims expired or stuck slots.
-It is for anyone who wants to predict what a slot will do, or understand why
-an API call returned 409. The walk-through version of this material is
-[Your First Slot](../getting-started/first-slot.md).
+Why did acquire return `ALLOCATED`? When can you load data, and should you
+retry a 409? The slot's state answers those questions. Start with the eight
+states below, then check expiry and retry behavior. To try each step yourself,
+follow [Your First Slot](../getting-started/first-slot.md).
 
 ## The eight states
 
-A slot is a row in the engine's meta database with a `status` column. Three
-states are **steady** (the slot is sitting still, waiting for you) and five
-are **transitional** (a driver operation is in flight on it):
+A slot has a row in the engine's meta database, with its state stored in the
+`status` column. Three states are **steady** (no lifecycle operation is running)
+and five are **transitional** (a lifecycle operation is running):
 
 | State | Kind | Meaning |
 | --- | --- | --- |
-| `ALLOCATED` | steady | The shell exists (e.g. the schema is created) but nothing has been seeded yet. |
+| `ALLOCATED` | steady | The resource has been created (e.g. a schema), but no seed data has been loaded. |
 | `PROVISIONED` | steady | Seeding finished; the slot is ready to use. |
 | `FAILED` | steady | Seeding failed; terminal — clean up with `release`. |
-| `ALLOCATING` | transitional | Acquire accepted; the driver is creating the resource shell. |
+| `ALLOCATING` | transitional | Acquire accepted; the driver is creating the resource. |
 | `PROVISIONING` | transitional | Provision accepted; the driver is applying your seed. |
 | `RELEASING` | transitional | Release accepted; the driver is tearing down the underlying resource. |
 | `SNAPSHOTTING` | transitional | A snapshot is being captured; the slot's data plane is untouched. |
@@ -48,10 +47,9 @@ expires":
   `400 SLOT-1025 kailash.slot.spec_field_invalid`. The cap is the server-side
   `kailash.slot.max-timeout` (default **1h**).
 
-The engine computes `expiresAt` (visible in every slot response) as
-acquire-acceptance time plus the TTL. TTL is a backstop, not a plan — release
-slots proactively when your test is done, and size each acquire's TTL to what
-that test actually needs.
+Every response includes `expiresAt`: the acquire-acceptance time plus the TTL.
+Set `timeoutSeconds` for the test's expected duration and release when it
+finishes. Expiry reclamation handles resources the caller didn't release.
 
 ## The sweeper
 
@@ -87,11 +85,10 @@ against double-creation with an `idempotencyKey` — see
 
 ## Idempotent acquire: safe retries with `idempotencyKey` { #idempotent-acquire }
 
-An acquire that times out leaves you with a question you cannot answer from
-your side: did the server create the slot, or did the response get lost?
-Resending blindly risks a second slot — the leak case, where the first slot
-sits there with its credentials until its TTL expires. The optional
-`idempotencyKey` on the acquire request makes retries safe:
+An acquire timeout doesn't tell you whether creation failed or only the
+response was lost. A fresh request can leave you with a second slot that
+nobody releases. Send an `idempotencyKey` on the first request and keep it when
+retrying, so the server can recognize the same acquisition:
 
 - The key is a string of **1–128 printable ASCII characters** (an empty
   value, a longer one, or one containing control/non-ASCII characters →
@@ -124,7 +121,7 @@ answer, checked in this order:
 | Bound slot state | Answer | What to do |
 | --- | --- | --- |
 | Past its `expiresAt` (any state, including mid-release) | `410 SLOT-1016` — expired, reclamation pending | Wait for the sweeper to free the key (usually 1–2 minutes; longer when the reclaim queue is backed up), then retry — the retry acquires a fresh slot. |
-| Transitional (`ALLOCATING`/`PROVISIONING`/`RELEASING`/`SNAPSHOTTING`/`RESTORING`) | `409 SLOT-1017` — a rival acquisition of the same key is in flight | Back off and resend **unchanged, same key** — do not switch keys. |
+| Transitional (`ALLOCATING`/`PROVISIONING`/`RELEASING`/`SNAPSHOTTING`/`RESTORING`) | `409 SLOT-1017` — an operation on the slot bound to the same key is running | Back off and resend **unchanged, same key** — do not switch keys. |
 | Steady and the `spec` matches and the `snapshotId` matches the key's snapshot binding | The existing slot is returned | Use it — the hit does not keep the slot alive: if a concurrent release removes it right after your hit, just re-acquire with the same key (you get a fresh slot). |
 | Steady but the `spec` differs, or the `snapshotId` differs from the key's snapshot binding (including a bare acquire retried with a snapshot and vice versa) | `400 SLOT-1025` — the key is bound to a different acquire request | Resend the original request unchanged, use a new key, or release the bound slot first. |
 | `FAILED` | Returned as-is, with `status: FAILED` | The only way out is `release(slotId)`; then retry with the same key. |
@@ -154,20 +151,18 @@ binds.
 
 ### Upgrade order matters { #upgrade-order-matters }
 
-An older kailash server silently **drops the unknown `idempotencyKey`
-field**. Upgrade a generated client (which starts sending keys) before the
-server and retries keep creating second slots — while the client believes it
-is protected. **Always upgrade the kailash server first and the consuming
-code second.**
+Upgrade the server before the calling code. An older server ignores an
+unknown `idempotencyKey`; a new client sending the field cannot prevent that
+server from creating a second slot on a retry.
 
-## Why a slow driver does not block the API
+## Driver I/O and metadata transactions { #why-a-slow-driver-does-not-block-the-api }
 
-Each write runs in three steps: the slot is flipped into its transitional
-state, the driver's IO runs (creating schemas, applying seeds, dropping
-resources), then the final state is settled. The driver's IO holds no
-database locks, so an acquire whose driver takes 20 seconds never blocks API
-calls on other slots. The transitional states above are exactly the visible
-trace of a step being in flight.
+Each write records a transitional state in a short transaction, executes driver
+I/O after that transaction ends, and records the result in another short
+transaction. Running driver I/O outside the metadata transaction avoids holding
+transaction row locks while waiting for resource operations. This does not imply
+that no other locks or waits exist, or guarantee that other slots' API calls
+cannot block.
 
 ## Connecting: `connection` and `urls`
 
@@ -191,16 +186,16 @@ to reach the resource with two fields:
 Which keys exist and which client each key fits is category-owned: the full
 per-key table is on each [category page](../categories/postgresql.md), and
 `describe_category` returns the same usage notes at runtime. A few keys have
-client-specific caveats (asyncpg rejects PostgreSQL URL `options`; the Go
+client-specific caveats (SQLAlchemy's asyncpg dialect rejects PostgreSQL URL `options`; the Go
 MySQL driver rejects `mysql://` URLs; MinIO needs path-style addressing;
 CDP clients want the chrome `ws` key) — each category page names them.
 
 ## One command channel: the agent
 
-Driver IO never runs in the engine process. Every slot operation — acquire,
-provision, release, snapshot, restore, the slot-level probes — is dispatched
-through a single resolver to the agent that owns the slot's instance, in one
-of two hosting forms:
+Driver operations run in the agent kernel. Every slot operation — acquire,
+provision, release, snapshot, restore, and slot-level probes — is dispatched
+through a single resolver to the agent that owns the slot's instance. The
+agent runs in one of two forms:
 
 - **Separate agent** (split deployment): the engine serializes the typed
   parameters and sends the instruction over the agent's reverse JSON-RPC

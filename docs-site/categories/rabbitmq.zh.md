@@ -4,7 +4,10 @@ tags: [category]
 
 # RabbitMQ
 
-`rabbitmq` slot = 共享 RabbitMQ 实例上的一个私有 vhost（virtual host），配一个凭证组共享的 AMQP 用户：acquire 建一个名为 `kg-<8hex>[-<后缀>]` 的 vhost（其中 `<8hex>` 是 kailash 随机派生的 8 个十六进制字符），建（或复用）本 slot 所属组的用户，并给该用户在这个 vhost 上授满 `.*` 权限——除此之外没有任何权限。本页是该 category 的手册——spec 字段、seed 形态、acquire 响应里有什么、以及本插件特有的行为。
+测试消息生产和消费时，让每个测试使用自己的 vhost，队列名就不用人为错开。
+`rabbitmq` slot 会创建 `kg-<8hex>[-<后缀>]` vhost，八位 hex 随机生成，并创建或复用
+凭证组的 AMQP 用户。本次申请给这个 vhost 授予 `.*` 权限；同组用户仍能访问组内
+其他已授权 vhost。下面的 seed 可以一次准备好 exchange、queue 和 binding。
 
 ## spec 字段
 
@@ -18,12 +21,13 @@ tags: [category]
 基类 spec 字段同样适用：`callerApp`、`callerRun`、`timeoutSeconds` 是所有 category 必填；可选的引擎级字段 `requestedCredentials`、`precreateResource`、`version` 的通用语义见 [spec 与凭证](../concepts/specs-credentials.zh.md)。这三个字段在 RabbitMQ 下的具体行为：
 
 - `requestedCredentials`——支持。同一凭证组的 slot 共享一个 AMQP 用户（你指定的组 username，或新组的 `ku_<8hex>`），且全部钉在一台实例上。组用户对组内**每个** vhost 授满 `.*`——权限边界 = vhost 边界，凭证边界 = 组边界。
-- `precreateResource`——`null` 和 `true` 都建 vhost 空壳（vhost 就是给应用直接消费的，没有「先不建」的形态）；显式 `false` 被 `400` 拒掉。
+- `precreateResource`——`null` 和 `true` 都会创建空 vhost；`false` 不支持，返回 `400`。
 - `version`——driver 没有声明任何版本模式（单实例 4.x 一条线，无版本路由），所以 `version` 必须是 `null`；传任何值都是 `400`。
 
 ## seed 字段 { #seed-fields }
 
-`RabbitmqSeedSpec`——`seed` 对象——是一份声明式拓扑清单。它只建结构：**不预置消息**——发消息、收消息是你客户端自己的事。
+把要创建的 exchange、queue 和 binding 放进 `RabbitmqSeedSpec`。它只准备拓扑，
+不会预先发送消息；测试中的发送和接收仍由你的 AMQP client 完成。
 
 | 字段 | 类型 | 必填 | 默认 | 含义 |
 | --- | --- | --- | --- | --- |
@@ -64,7 +68,9 @@ tags: [category]
 两条行为须知：
 
 - 声明是**幂等**的——同参重复声明在 RabbitMQ 里本就是 no-op（参数不一致 broker 才报错），所以 driver 不自造判重逻辑。
-- 声明按 `exchanges → queues → bindings` 固定序逐条执行。某条失败时，半成品 slot 会被拆干净（删 vhost，连带全部拓扑）再标成 `FAILED`——清理由引擎编排收口（provision 阶段 driver 手里没有 admin 凭证），不留半成品。
+- 声明按 `exchanges → queues → bindings` 顺序执行。独立 provision 失败时，引擎尝试
+  调用 deprovision 删除 vhost 及其中拓扑，并保留 `FAILED` 记录；用 release 清理记录并
+  重试可能失败的资源清理。acquire 内联 seed 失败时执行资源清理并删除 slot 记录。
 
 ## 凭证与连接
 
@@ -82,7 +88,7 @@ acquire 响应里有：
 
 ## 最小例子
 
-acquire 时内联 seed——一次调用直接到 `PROVISIONED`，拓扑已就位：
+这个例子同时申请 vhost 和准备消息拓扑，成功后可直接开始发送消息：
 
 ```bash
 curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \

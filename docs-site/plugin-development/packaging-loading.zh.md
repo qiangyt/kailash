@@ -2,16 +2,16 @@
 tags: [plugin-dev]
 ---
 
-# 打包与挂载 { #packaging-loading }
+# 打包与加载 { #packaging-loading }
 
-你的 jar 怎么被治理和加载：sdk 版本 manifest、依赖与 shade 规范、`/plugins` 挂载、启动对账、重启才加载。jar
-里装什么见 [插件解剖](anatomy.zh.md) 与 [SPI 契约](spi-contract.zh.md)。
+jar 编译好了，还要让正确的进程加载它。先检查 manifest 的 SDK 版本和依赖，再把
+sdk、driver 放到各自宿主的 `/plugins`，重启后验证一次实际申请。
+如果还没拆好两个模块，先看[插件结构](anatomy.zh.md)；方法实现见 [SPI 契约](spi-contract.zh.md)。
 
 ## manifest：`Kailash-Sdk-Version` { #the-manifest-kailash-sdk-version }
 
-每个插件 jar 的 `META-INF/MANIFEST.MF` 必须标注**编译期 kailash-sdk 版本**。engine 启动期读取它，
-**major** 版本不一致 → 拒启动——防「插件编译针对 sdk 1.x、跑在 2.x engine
-上」的二义性。
+manifest 要写你**编译时依赖的 kailash-sdk 版本**。engine 启动时会读取
+`META-INF/MANIFEST.MF`；major 不同就拒绝启动，避免把针对 1.x 编译的插件运行在 2.x 上。
 
 第一方仓在根 pom 的 `pluginManagement` 统一注入一次：
 
@@ -29,9 +29,8 @@ tags: [plugin-dev]
 </plugin>
 ```
 
-版本语义：第一方 reactor 内 sdk 与 driver 子模块同版本，所以 driver 的 `${project.version}` 就是「编译期
-kailash-sdk 版本」。**第三方 reactor 有自己的项目版本**——不要照抄 `${project.version}`；声明你依赖的
-sdk 版本属性、用属性注入：
+第一方 reactor 里项目版本与 SDK 版本一致，所以示例用 `${project.version}`。
+你的插件通常有自己的版本号，不能据此推断依赖的 SDK 版本；单独声明属性再写进 manifest：
 
 ```xml
 <properties>
@@ -56,9 +55,9 @@ categories 端点把这个 manifest 值作为 `sdkVersion` 字段展示。
 
 ### 版本冲突：shade relocation { #version-conflicts-shade-relocation }
 
-私有依赖若与镜像内某库**同 artifact 不同版本**，会在同一 classpath 上冲突——启动期冲突检测器会拒启动
-（[阶段 3](#startup-reconciliation)）。正道出口是 `maven-shade-plugin` **relocation**：把私有依赖藏进你自己的命名空间（不同包名 =
-不同 artifact）：
+私有依赖与镜像中的库使用相同 artifact、不同版本时，会造成同一 classpath 上的冲突。
+可用 `maven-shade-plugin` 的 **relocation** 将私有依赖的 Java 包重定位到插件自己的
+命名空间，避免类名冲突。包重定位不等于修改 Maven artifact 坐标：
 
 ```xml
 <plugin>
@@ -96,7 +95,7 @@ categories 端点把这个 manifest 值作为 `sdkVersion` 字段展示。
 
 ## 部署：挂载 `/plugins` { #deployment-mounting-plugins }
 
-一个插件的两半在**两个不同的 JVM** 里被发现，所以 jar 要送到两条 classpath：
+先按部署方式选挂载位置。分离部署有两个 JVM，需要两份 classpath；内嵌部署共用一个：
 
 | 宿主 | 需要的 jar | 原因 |
 | --- | --- | --- |
@@ -130,8 +129,8 @@ categories 端点把这个 manifest 值作为 `sdkVersion` 字段展示。
    基线缺省 `false`）：在 compose 文件里设 env 基线，或运行期经 enable 端点打开
    （[实例与开关](../administration/instances-and-enablement.zh.md)）。disabled
    期间 category 可见但 acquire 报 400。
-6. **验证插件加载**——`GET /api/categories` 应列出你的 category（含 `supportedVersions`、`sdkVersion`、`enabled`
-   字段）；出现即启动对账通过（见下）。
+6. **验证控制面发现 sdk**——`GET /api/categories` 应列出你的 category，含 `supportedVersions`、
+   `sdkVersion` 和 `enabled`。这一步不证明 agent driver 已可用。
 7. **申报实例**——每个 category 都需至少一个健康申报实例才能服务 acquire（没有 instanceless 路径、也没有
    注册 REST）：把实例加进 agent 的 `agent.yml`
    （name/category/version/endpoint/admin 凭证/capacity——schema 见
@@ -140,18 +139,19 @@ categories 端点把这个 manifest 值作为 `sdkVersion` 字段展示。
 
 ## 启动对账 { #startup-reconciliation }
 
-全部单例就绪后、对外服务前，各进程跑各自的对账；任一不过 → fail-fast 拒启动。引擎镜像去
-driver 后，检查按宿主拆分：
+启动检查由各宿主分别执行。重复 category 和版本冲突会阻止启动；缺少 driver 的结果
+取决于实例声明和后续操作，不能统一视为启动校验。具体如下：
 
 | 宿主 | 规则 | 后果 |
 |---|---|---|
 | engine——spec 报到撞号 | 两个 spec 报到（sdk jar）声明同 category id | 拒启动 |
 | engine——classpath 版本分歧 | engine classpath 上同 artifact 多版本共存 | 拒启动 |
 | agent——driver 撞号 | 两个 driver bean 注册同一 `categoryId()` | 拒启动 |
-| agent——spec/driver 一致性 | 有 spec 报到但本地无 driver bean（如只挂了 sdk jar） | agent 不带版本清单申报实例；该 category 的操作报明确错误 |
+| agent——缺少 driver | 有 sdk 元信息但无本地 driver bean | 不统一表现为启动失败。上报版本清单为 `null`；实例声明非空版本时注册可能被拒。版本为空且其他校验通过时可登记，但心跳报告不健康，执行该 category 操作会报错。 |
 
 engine↔agent 的 sdk 一致性是发版纪律而非运行期检查：两镜像同仓同版本构建，配对升级是运维规则
 （升级控制面前先停 agent、升完再起新 agent）。
 
-设计哲学——**早发现、不静默兜底**：契约残缺、版本分歧、撞号都在启动期显性拒绝，而非运行期才暴露。把「启动即绿」当作交付门槛：`GET /api/categories`
-列出你的 category = 全部对账通过；拒启动时会点名命中的具体规则。
+验证插件不能只看进程启动或 category 列表。确认 sdk 和 driver 分别被正确宿主加载，
+实例注册且健康，然后实际执行一次 acquire/use/release。启动失败时按错误信息检查
+重复 category、版本冲突等具体规则；运行时错误则继续检查 driver 与实例配置。

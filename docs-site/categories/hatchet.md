@@ -4,20 +4,18 @@ tags: [category]
 
 # Hatchet
 
-A `hatchet` slot is a tenant on a shared Hatchet workflow-engine instance,
-with its own API token: acquire creates a tenant, mints a tenant-scoped
-token, and hands you the gRPC address, the REST management URL, and the
-token. Workflow definitions are not kailash's business — your workers
-register them with the token, exactly as they would against any Hatchet
-instance. This page is the reference for the category.
+Give each Hatchet worker test its own tenant instead of mixing workflows and
+runs from different tests. Acquiring a `hatchet` slot creates the tenant and
+returns its scoped API token, gRPC address, and REST management URL. Your worker
+then registers workflow definitions as usual; your code owns those definitions,
+not Kailash.
 
 ## Spec fields
 
-`HatchetSlotSpec` has **no category-specific fields** — the whole spec is
-`{"category": "hatchet"}` plus the base fields. There is no `seed` either:
-structure (workflow definitions) is registered by client workers, not loaded
-by kailash, and the tenant slug (`kailash-slot-<slotId>`) is derived
-server-side, not client-specified.
+No category-specific spec fields are needed: use `{"category": "hatchet"}`
+with the required base fields. There is no `seed`, because workers register
+the workflow definitions. The server generates the tenant slug
+`kailash-slot-<slotId>`; clients cannot choose it.
 
 The base spec fields apply: `callerApp`, `callerRun` and `timeoutSeconds` are
 required everywhere — see
@@ -40,9 +38,9 @@ The acquire response carries:
 - `resourceName` — the tenant UUID (not the slug).
 - `connection` — the structured connection: `host`/`port` with `scheme` left
   `null` — a bare gRPC address has no URL scheme — plus `managementUrl` (the
-  REST address, e.g. `http://<your-host>:48888`; `null` when the instance
-  registers none). The REST port is independent of the gRPC port — don't try
-  to derive one from the other.
+  REST address, e.g. `http://<your-host>:48888`; `null` when no management URL
+  is configured for the instance). Read the REST and gRPC addresses separately;
+  do not derive one from the other.
 - `urls` — `grpc`: the bare `host:port` — the category's only key, and there
   is no `Auth` variant (the token is a credential option, not URL material):
 
@@ -110,21 +108,18 @@ curl -sS -u <user>:<password> -X DELETE \
 
 ## Snapshots and restore
 
-A hatchet snapshot is a **rollback reset**, not a data copy. `POST
-/api/slots/{slotId}/snapshot` records the identifiers of the tenant's named
-entities (crons, scheduled runs, rate limits); a restore cancels in-flight
-runs and deletes the entities created after the snapshot, keeping the
-baseline ones. Run history is append-only and never touched. The general
-mechanics are covered in [Snapshots](../concepts/snapshots.md).
+Take a snapshot when you need to reset the same tenant, but don't treat it as
+a copy of tenant data. It records identifiers for named entities such as crons,
+scheduled runs, and rate limits. Restore cancels unfinished runs and removes
+entities created after the snapshot, leaving baseline entities in place. Run
+history remains append-only. See [Snapshots](../concepts/snapshots.md) for the
+shared API.
 
-Because the baseline holds identifiers rather than content, a hatchet
-snapshot cannot seed a new tenant — there is nothing to pour into it.
-Template distribution is therefore **unsupported by design**: acquiring a
-slot with a hatchet `snapshotId` fails with `501 SLOT-1020`
-(`kailash.snapshot.template_distribution_unsupported`) instead of quietly
-producing an empty tenant. A true tenant copy — capturing full entity
-definitions and rebuilding them in a new tenant — is a possible future
-direction, not a current capability.
+Hatchet snapshots store entity identifiers, not the full definitions needed
+to recreate a tenant. **Template distribution is not supported**: acquire with
+a Hatchet `snapshotId` returns `501 SLOT-1020`
+(`kailash.snapshot.template_distribution_unsupported`) rather than creating
+a new tenant without the snapshot's contents.
 
 ## Notes
 
@@ -134,8 +129,7 @@ direction, not a current capability.
   immediately. A reap job deletes the physical data after a grace period.
   Already-issued JWTs may still be accepted by individual read endpoints, so
   release must not be treated as immediate token invalidation.
-- **First-task latency is pre-paid**: scheduling is already set up for the
-  tenant at acquire time, so the first workflow
-  typically starts in seconds, not tens of seconds.
+- **Scheduling is initialized during acquire**: after the tenant is created,
+  acquire completes its scheduling setup.
 - **Capacity**: the per-instance tenant ceiling defaults to 20 (driver
   guardrail `kailash.plugin.hatchet.max-capacity`).

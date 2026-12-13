@@ -1,10 +1,12 @@
 # 认证与归属
 
-本页讲调用方怎么向 kailash 认证、三级角色各能做什么、以及 slot/快照归属怎么把用户彼此隔开。适合要把测试套件接上共享 kailash 的人，也适合在内置账号体系和外部 IAM 之间做选择的运维。
+接入共享 Kailash，先拿到自己的账号，再确认它能访问哪些资源。普通测试用户、管理
+员和数据面 agent 的权限不同；同一团队也不意味着可以操作彼此的 slot。
+下面说明本地账号与外部 IAM 两种登录方式，以及资源归属怎么检查。
 
 ## 两种认证模式
 
-`kailash.auth.mode` 选模式；切换 = 改配置 + 重启。
+用 `kailash.auth.mode` 选择认证方式。切换后需要重启，不能只改配置就继续使用原进程。
 
 **`local`（默认）**——kailash 自管账号。有一个内建的 `root` 用户（密码来自环境变量 `KAILASH_ROOT_PASSWORD`；缺了它 kailash 拒绝启动），ROOT 再经 API 给人建 USER 账号、给数据面进程建 AGENT 账号。每个 `/api/*` 请求都要认证；登录端点本身、`/actuator/health` 与 `/v3/api-docs` 匿名访问；`/actuator/metrics` 与 `/actuator/prometheus` 仅 ROOT 可调。认证走两条通道：
 
@@ -13,7 +15,7 @@
 
 两条通道都防枚举：密码错和用户不存在返回同一个 `401 AUTH-1002`，耗时也拉平；token 过期、被吊销、查无此 token 一律返回同一个 `401 AUTH-1003`。
 
-另有一条窄口回退：`?token=<bearer>` **只在 CDP（Chrome DevTools Protocol）面路径**受理——WebSocket 升级 `/api/slots/{slotId}/cdp` 与 `/cdp/json/version|list` 发现端点——因为 CDP 生态的 stock 客户端没法给 WebSocket 升级请求带头。其余 REST 端点一律要求 `Authorization` 头、缺头即 401——token 不必出现在普通 API 面的 URL 里。
+local 模式还允许无法设置 WebSocket 请求头的 CDP（Chrome DevTools Protocol）客户端使用 `?token=<bearer>` 查询参数，但**仅限 CDP 路径**：WebSocket 升级 `/api/slots/{slotId}/cdp` 与 `/cdp/json/version|list` 发现端点。其他需要认证的 REST 端点必须使用 `Authorization` 请求头，缺失时返回 401；不要将 token 放入这些端点的 URL。
 
 **`external`**——kailash 改为信任外部 IAM 提供方（任何兼容 OIDC / JWKS 的身份提供方）。经该提供方的 JWKS 端点验签的 Bearer JWT 是**唯一**通道：Basic 和登录端点关闭，本地用户管理**写端点**答 `501 AUTH-1011`——用户管理归该 IAM，`GET /api/users` 与 `GET /api/users/me` 改为读它的用户目录。token 的 roles 里带任一配置的 root 映射码（`kailash.auth.external.root-roles`）即为 ROOT；目录列表里每个用户的角色也按同一份映射码判定。token 的 roles 是 IAM 的权限码，所以 `root-roles` 必须配成真实存在的码——缺省 `KAILASH_ROOT` 只是占位（见[外部认证（IAM）](../administration/external-auth.zh.md)）。external 模式要求 issuer/JWKS/目录等配置齐全；配了一半的 external 模式 kailash 拒绝启动，而不是收下无法验签的 token 带病运行。
 
@@ -44,7 +46,10 @@ URL 值，依赖审计发现已知漏洞也会失败；Maven test 阶段和日�
 
 ## ROOT、USER 与 AGENT { #root-user-and-agent }
 
-角色共三级。AGENT 是给数据面进程用的机器账号——独立 CDP relay 或 `kailash-agent`（一 agent 进程一账号、不共享：实例归属、指令领取隔离、心跳归属都以 username 为共同键）。agent 跑在资源所在之处——与引擎同机（一体式内嵌）、局域网、或 BYOC（bring-your-own-compute——数据面跑在你自己的机器上）皆可；它不是第三类给人用的 slot 用户。
+给独立 CDP relay 或 `kailash-agent` 配账号时，选择 AGENT，而不是普通 USER。
+每个 agent 进程单独一个账号：实例归属、指令领取和心跳都按 username 区分，共用账号
+会混淆进程身份。agent 可以运行在引擎同机、局域网或你自己的机器上（BYOC，
+bring-your-own-compute）；内嵌 agent 则直接在引擎 JVM 中运行。
 
 | API 面 | USER | AGENT | ROOT |
 | --- | --- | --- | --- |
@@ -77,9 +82,9 @@ acquire 请求里可选的 `clientId`（≤128 个可打印 ASCII 字符）是**
 
 ## 归属隔离
 
-每个 slot 记录 owner（acquire 用户的 id），每个快照记录取材时 slot 的 owner。动别人的 slot——读和写都一样——返回 `403 AUTH-1004`；slot 不存在时先返回 `404`，还没走到归属检查。快照的规则不同：别人的快照和不存在的快照都返回同一个 `404`，因此不会泄露快照是否存在。ROOT 是万能放行；没有 owner 的行只有 ROOT 能碰。
+每个 slot 记录 owner（acquire 用户的 id），每个快照记录取材时 slot 的 owner。动别人的 slot——读和写都一样——返回 `403 AUTH-1004`；slot 不存在时先返回 `404`，还没走到归属检查。快照的规则不同：别人的快照和不存在的快照都返回同一个 `404`，因此不会泄露快照是否存在。ROOT 可访问所有用户的资源；没有 owner 的记录仅 ROOT 可访问。
 
-系统内部路径也按同一套规则玩：超时 sweeper 以系统身份回收过期 slot，该身份按 ROOT 算——见 [slot 与生命周期](slots-lifecycle.zh.md)。
+系统内部操作使用相同的权限规则：超时 sweeper 以系统身份回收过期 slot，该身份按 ROOT 处理——见 [slot 与生命周期](slots-lifecycle.zh.md)。
 
 ## ID 不可猜测
 

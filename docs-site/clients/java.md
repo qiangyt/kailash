@@ -4,13 +4,13 @@ tags: [client]
 
 # Java
 
-The Java client is for JVM test suites that acquire slots from code: it
-contains generated api classes (one per kailash endpoint group, delegating to
-a small transport) plus JUnit 5 facilities that manage the
-acquire / restore / release lifecycle in integration tests. Unlike the other
-clients, models are not generated — the api classes reuse the DTOs from
-`kailash-sdk`, and concrete slot specs come from each category's plugin sdk
-artifact.
+Java tests can call the generated APIs directly or let JUnit 5 fixtures handle
+acquisition, restore, and release. The fixtures save repeated lifecycle code
+when each test class needs prepared resources.
+
+Requests and responses reuse `kailash-sdk` DTOs rather than generating another
+model set. Resource-specific specs come from the corresponding plugin sdk.
+Start by adding the Redis dependencies and trying one acquisition.
 
 ## Installation
 
@@ -87,15 +87,12 @@ unchanged spec returns the existing slot instead of creating a second one.
 One key per logical acquisition; semantics and recipes:
 [Idempotent acquire](../concepts/slots-lifecycle.md#idempotent-acquire).
 
-`KailashApiClient.builder()` is the default entry point: it pre-mounts the
-serializer that registers the `Slot.connection` polymorphic subclasses (each
-category's connection class lives in its plugin sdk). A bare
-`ApiClient.builder()` — the generic wxcount-common transport — knows nothing
-about those subclasses and throws `InvalidTypeIdException` on any payload
-carrying `connection`, so do not construct the client that way. With no
-plugin sdk on the classpath the mounted serializer degrades gracefully:
-`connection` reads back as `null` (the pre-connection-redesign shape) instead
-of throwing.
+Create the client with `KailashApiClient.builder()`. It registers the
+`Slot.connection` subtypes from plugin sdks so you don't have to configure
+serialization yourself. The generic `ApiClient.builder()` doesn't know those
+types and throws `InvalidTypeIdException` for responses carrying `connection`.
+If no plugin sdk is on the classpath, the dedicated builder's serializer reads
+`connection` as `null` instead of throwing.
 
 ## Generated apis and the test fixtures
 
@@ -104,8 +101,8 @@ The generated layer is one api class per endpoint group —
 `InstanceControllerApi`, `AuthControllerApi`, `UserControllerApi`, and more —
 each constructed over the shared `ApiClient` transport.
 
-On top of that, two hand-written JUnit 5 fixtures manage the slot lifecycle
-for integration tests:
+To avoid repeating acquire/restore/release in every test class, choose one
+of these JUnit 5 fixtures:
 
 - `KailashSlot` (manual, `AutoCloseable`) — one call acquires and snapshots;
   `restore()` rolls the slot back to that snapshot before each test;
@@ -125,7 +122,9 @@ is `forSpecWithoutSnapshot`.
 
 ## Authentication
 
-All `/api/*` endpoints require authentication (Basic or Bearer):
+Except for login, `/api/*` requests require authentication. The following methods
+apply to local mode. External mode uses IAM-issued Bearer JWTs; see
+[Auth & Ownership](../concepts/auth-ownership.md).
 
 - `KailashApiClient.builder().basicAuth(username, password)` sends HTTP Basic on
   every request.

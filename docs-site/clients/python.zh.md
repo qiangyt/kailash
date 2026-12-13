@@ -4,7 +4,9 @@ tags: [client]
 
 # Python
 
-Python client 面向「用代码驱动 kailash 的 pytest 套件和脚本」：包里有一层全量生成层（`kailash_client.generated`——pydantic v2 model + 每个端点组一个类型化 api 类）和一个手写的薄门面 `KailashClient`（推荐入口）。要求 Python 3.10+。
+在 pytest 或 Python 脚本里管理 slot，从 `KailashClient` 开始即可。它帮你配置生成的
+API 类，调用时仍使用 pydantic v2 model。需要更底层的设置时，可以直接用
+`kailash_client.generated` 中的 API 和 model。要求 Python 3.10+。
 
 ## 安装 { #installation }
 
@@ -16,7 +18,8 @@ client 版本跟随 kailash 发版版本——用与你服务器一致的那个�
 
 ## 最小例子 { #minimal-example }
 
-acquire 一个 `redis` slot、打印连接 URL、在 `finally` 里 release（这种形态会把底层资源一起清掉）。示例显式传 full 参考栈的本机地址（`48080`；standard 栈是 `12080`，embedded 栈是 `14080`）：
+先申请一个 Redis slot，打印 URL，再在 `finally` 中释放。示例连接本机 full 栈的
+`48080` 端口；用 standard 或 embedded 时分别改为 `12080`、`14080`。
 
 ```python
 from kailash_client import AcquireRequest, KailashClient, RedisSlotSpec, Slot, SlotSpec
@@ -37,9 +40,9 @@ finally:
     client.slots.release(slot.slot_id)
 ```
 
-`SlotSpec(...)` 包一个具体 spec（多态 oneOf）；每个 category 有自己的 pydantic model——`PgSlotSpec`、`EsSlotSpec`、`RedisSlotSpec`、`RedisPinnedSlotSpec`、`RedisNsSlotSpec` 等——从包顶层或 `kailash_client.generated.models` 导入均可（较新 category 的 model 随与服务器版本配套的那次 client 发版落地）。各 category 的字段形态见 [Categories 章](../categories/redis.zh.md)。
+`SlotSpec(...)` 包一个具体 spec（多态 oneOf）；每个 category 有自己的 pydantic model——`PgSlotSpec`、`EsSlotSpec`、`RedisSlotSpec`、`RedisPinnedSlotSpec`、`RedisNsSlotSpec` 等——从包顶层或 `kailash_client.generated.models` 导入均可（新 category 的 model 会随对应服务器版本的 client 一起发布）。各 category 的字段形态见 [Categories 章](../categories/redis.zh.md)。
 
-`AcquireRequest` 还收可选的 `idempotency_key`（本语言蛇形命名——其余语言的 client 都拼作 `idempotencyKey`）：你的键绑定的 slot 还活着时，同键 + 原样 spec 重发返回既有 slot，不会建第二个。一次获取一个键；语义与用法见[幂等 acquire](../concepts/slots-lifecycle.zh.md#idempotent-acquire)。
+`AcquireRequest` 还接受可选的 `idempotency_key`。Python 和 Rust 的本地字段均使用这个名称，JSON 字段名为 `idempotencyKey`。键绑定的 slot 仍有效时，用同一个键和未修改的 spec 重发会返回既有 slot，不会再创建一个。每次独立获取使用一个键；语义与用法见[幂等 acquire](../concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
 ## `KailashClient` 门面 { #the-kailashclient-facade }
 
@@ -47,7 +50,7 @@ finally:
 
 ## 认证 { #authentication }
 
-所有 `/api/*` 端点都要认证（Basic 或 Bearer）：
+除登录端点外，`/api/*` 请求需要认证。以下方法适用于 local 模式；external 模式使用外部 IAM 签发的 Bearer JWT，见[认证与归属](../concepts/auth-ownership.zh.md)。
 
 - `KailashClient(base_url, auth=(username, password))` 每请求带 HTTP Basic。
 - `client.login(username, password)` 用凭证换 Bearer token（服务端 TTL 12h）并用于后续请求；`client.logout()` 吊销并回落 Basic（构造时没给 Basic 凭证则清掉认证头）。
@@ -69,4 +72,5 @@ except ApiException as e:
     print(err.status, err.message, err.message_key)
 ```
 
-client 不托管超时与重试——逐调用传 `_request_timeout=...`，或在生成层 `Configuration` 上配 urllib3 连接池。
+如果要限制请求耗时，每次调用传 `_request_timeout=...`，或调整生成层 `Configuration`
+中的 urllib3 连接池。client 本身不设置超时，也不会替你重试。

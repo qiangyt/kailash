@@ -4,7 +4,13 @@ tags: [category]
 
 # Chrome
 
-`chrome` slot = 共享无头 Chrome 实例上的一个浏览器 context：acquire 经 CDP（Chrome DevTools Protocol——Chrome 的远程控制协议）发出 `Target.createBrowserContext`。context 刚建好时没有任何页面，连上后需要自己新建页面。你永远不直连 chrome 实例——客户端连的是 kailash 的 **CDP relay**，由它认证你、改写流量，让你只能触达自己的 context。自带 Compose 栈的 relay 由数据面 agent 承载（agent 内嵌 relay，宿主口 `48082`）；另有独立 `kailash-cdp-relay` 服务可用——给需要「桥不随控制面重启断」的部署。本页是该 category 的手册。
+要跑浏览器测试，先申请 `chrome` slot，再让 Playwright 等客户端连接返回的 CDP relay。
+acquire 通过 CDP（Chrome DevTools Protocol）调用 `Target.createBrowserContext`，
+创建独立 context；里面还没有页面，连接后由你新建。relay 负责认证和过滤命令，
+客户端不能直接访问其他 slot 的 context。
+
+自带 Compose 栈默认使用 agent 内嵌 relay（宿主口 `48082`）。也可部署独立的
+`kailash-cdp-relay`，让已建立的连接不随控制面重启断开。
 
 ## spec 字段
 
@@ -14,7 +20,8 @@ tags: [category]
 | --- | --- | --- | --- | --- |
 | `proxyPort` | integer | 否 | `null` | 这个浏览器 context 的 SOCKS5 代理端口——经 kailash 隧道的 per-context 出口。非空时 driver 把 `socks5://<tunnel-host>:<proxyPort>` 传给 `Target.createBrowserContext`；host 部分是部署侧配置（`kailash.plugin.chrome.tunnel-host`），不由你携带。`null` 表示**不配置代理**，不保证能直连。自带 `internal: true` 隔离栈里，不传 `proxyPort` 不能访问外部 HTTP；自定义部署只有显式给 Chrome 接入可出外网的网络，才可直连。校验范围 1–65535，越界 `400`。放行走按租户白名单（fail-closed）：chrome 实例必须申报 `proxy-port-allowlist` attribute（JSON map：租户 ID → 允许的端口数组，`"*"` 是无租户/平台级 slot 的键）；你的 slot 租户没在列、或端口不在该租户的数组里——乃至实例压根没申报这个 attribute——一律 `400 kailash.slot.spec_field_invalid`。 |
 
-基类 spec 字段同样适用：`callerApp`、`callerRun`、`timeoutSeconds` 是所有 category 必填——见 [spec 与凭证](../concepts/specs-credentials.zh.md)。三个可选引擎级字段在这里刻意受限：
+再填上公共必填字段 `callerApp`、`callerRun`、`timeoutSeconds`，请求就具备基本信息了。
+它们的说明在 [spec 与凭证](../concepts/specs-credentials.zh.md)。Chrome 不接受下面这些资源类型选项：
 
 - `requestedCredentials`——**不支持**：任何非 null 值直接 `400`。浏览器 context 没有凭证语义，不存在共享模型。
 - `precreateResource`——**不支持**：浏览器 context 就是 slot 本体（acquire 就是 `Target.createBrowserContext`——没有 context 就没有这个 slot），不存在「先不建」的形态；任何非 null 值（`true` 或 `false`）都是 `400`。只有缺省（`null`）被接受。
@@ -39,16 +46,16 @@ acquire 响应里有：
 连接分两步：
 
 1. **用你的 kailash 账号认证**——就是你调 API 用的那套用户名/密码，放在 WebSocket 握手的 `Authorization` 头里：`Basic base64(<user>:<password>)`，或用 `POST /api/auth/login` 换来的 `Bearer <token>`。
-2. **讲 CDP**——relay 会改写和过滤命令与事件，让你的客户端只看到一个浏览器、一个 context：你的那个。
+2. **通过 CDP 操作浏览器**——relay 改写并过滤命令与事件，将客户端访问限制在该 slot 的浏览器 context 内。
 
 relay 还在同一路径下代理 chrome 的 HTTP 发现端点（如 `GET {urls.http}/json/list`），所以先探测这些端点的工具链照常工作。
 
 ## 网络访问与 `proxyPort`
 
-浏览器页面流量和 CDP relay 连接是两条独立路径。自带 Compose 栈只把 Chrome 接到
-`internal: true` 网络，因此 Chrome 不能直连外部 HTTP，也不与控制面共用服务名网络。
-在该栈里导航页面必须配 `proxyPort`，走 [Chrome 隧道指南](../guides/chrome-tunnel.zh.md)；
-隧道 client 从宿主网络视角拨号，可访问宿主发布口（如 `http://127.0.0.1:48080`）。
+能连上 CDP，不代表浏览器能打开你的应用。页面请求和 relay 连接走不同路径。
+自带 Compose 栈的 Chrome 只接 `internal: true` 网络，不能直接访问外部 HTTP，也不能
+通过控制面的服务名网络访问应用。给 slot 配 `proxyPort`，按[隧道指南](../guides/chrome-tunnel.zh.md)
+让请求从你的宿主机发出；这样也能访问 `http://127.0.0.1:48080` 等宿主发布端口。
 
 不传 `proxyPort` 或设为 `null` 表示不配置代理，不代表一定能直连：隔离栈里直接访问外部
 HTTP 会失败。要直连，自定义部署必须显式给 Chrome 接入可出外网的网络。
@@ -113,7 +120,7 @@ curl -sS -u <user>:<password> -X DELETE \
 
 ## 注意事项 { #notes }
 
-- **快照和日志是设计性不支持**——浏览器 context 没有快照和日志语义。对 chrome slot 调快照、restore 端点会失败，返回 `501 SLOT-1020`（driver 抛 `UnsupportedOperationException`，由 engine 转译；acquire-with-snapshot 路径为 `kailash.snapshot.template_distribution_unsupported`）。日志端点返回 `501 SLOT-1023`（`kailash.slot.probe_logs_unsupported`）——同款转译，独立错误码。
+- **当前 Chrome 插件不支持快照和日志**。对 chrome slot 调快照、restore 端点会失败，返回 `501 SLOT-1020`（driver 抛 `UnsupportedOperationException`，由 engine 转译；acquire-with-snapshot 路径为 `kailash.snapshot.template_distribution_unsupported`）。日志端点返回 `501 SLOT-1023`（`kailash.slot.probe_logs_unsupported`）——同款转译，独立错误码。
 - **chrome 重启会清空所有 context。** 浏览器 context 存在 chrome 内存里，实例重启后 slot 账目还在，但探测为 `DOWN`（context 已没了）。release 照常可用——deprovision 遇到「context 不存在」族错误视为目标态已达成。
 - **`proxyPort` 是隧道钩子**：设了它，这个 context 的流量就经 kailash 隧道的 SOCKS5 出口出去——共享无头 chrome 正是靠这个访问你自己机器上的服务，loopback 也不例外（driver 强制 loopback 走代理）。不设它就是不配置代理；自带隔离栈没有直连外网的路由。端到端搭建见 Guides 章的 chrome 隧道指南。放行按租户白名单：实例申报的 `proxy-port-allowlist` attribute 决定哪个租户能用哪些端口（fail-closed——实例没申报就一个 `proxyPort` 都不收），你的租户和端口都在列才可用。
 - **客户端侧注入代理被拦住**：relay 会拦截来自你客户端的 `Target.createBrowserContext`，所以 per-context 代理只能经 spec 字段进——不能绕过 relay 直接让 chrome 建。

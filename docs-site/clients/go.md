@@ -4,10 +4,10 @@ tags: [client]
 
 # Go
 
-The Go client is for Go test suites and tooling that drive kailash from code:
-the module contains a generated layer (openapi-generator `go` generator:
-typed api services + models) plus a thin hand-written facade,
-`NewKailashClient` / `KailashFacade`, which is the recommended entry point.
+Create a client with `NewKailashClient` when calling Kailash from Go tests or
+tools, then use the API service you need. The returned `KailashFacade` includes
+the typed APIs and models produced by openapi-generator, which remain directly
+accessible.
 
 ## Installation
 
@@ -60,10 +60,9 @@ func main() {
 }
 ```
 
-`SlotSpec` is a oneOf wrapper — wrap a concrete spec with the `...AsSlotSpec`
-helpers (`DemoSlotSpecAsSlotSpec`, `PgSlotSpecAsSlotSpec`,
-`RedisSlotSpecAsSlotSpec`, …). The per-category field shapes are documented
-under [Categories](../categories/redis.md).
+`SlotSpec` is a oneOf wrapper. Choose a concrete type such as `PgSlotSpec` or
+`RedisSlotSpec`, then wrap it with the matching `...AsSlotSpec` helper. When
+switching resource types, check the fields on its [category page](../categories/redis.md).
 
 `AcquireRequest` also carries the optional `IdempotencyKey` (a `*string` —
 use the `PtrString` helper): while the slot bound to your key is alive,
@@ -82,7 +81,9 @@ reachable directly: `client.SlotControllerAPI`,
 
 ## Authentication
 
-All `/api/*` endpoints require authentication (Basic or Bearer):
+Except for login, `/api/*` requests require authentication. The following methods
+apply to local mode. External mode uses IAM-issued Bearer JWTs; see
+[Auth & Ownership](../concepts/auth-ownership.md).
 
 - `NewKailashClient(baseURL, auth...)` sends HTTP Basic on every
   request.
@@ -109,6 +110,6 @@ if err != nil {
 }
 ```
 
-The client imposes no timeouts or retries of its own — pass a
-`context.Context` with a deadline, or configure
-`kailashclient.NewConfiguration().HTTPClient`.
+Bound call duration with a `context.Context` deadline or configure
+`kailashclient.NewConfiguration().HTTPClient`. The client itself sets no timeout
+and does not retry automatically.

@@ -4,12 +4,11 @@ tags: [faq]
 
 # FAQ
 
-Symptom-first answers to the errors and surprises that come up in day-to-day
-kailash use. Each entry is **what you see → why it happens → what to do**, with
-a command you can copy. The concepts behind the answers live in
-[Concepts](concepts/slots-lifecycle.md) and
-[Administration](administration/compose-stack.md); the endpoint reference is
-[API Reference](api-reference.md).
+When a request fails or a resource behaves unexpectedly, find the symptom
+below. Each entry explains the cause and the next step without requiring you
+to read implementation code. Use [API Reference](api-reference.md) for all
+fields and error codes, or [Concepts](concepts/slots-lifecycle.md) for states
+and permissions.
 
 All examples assume the API at `http://<your-host>:48080` and Basic
 authentication — swap in your instance's host/port and your credentials.
@@ -20,8 +19,7 @@ authentication — swap in your instance's host/port and your credentials.
 `wxcount.validation.failed`, or `400` with `KAILASH-4001`
 (`kailash.invalid_argument`).
 
-**Why:** the spec failed bean validation or a bound check. The two field
-rules people trip over most:
+**Why:** the spec failed field validation or a bound check. Common field rules:
 
 - `timeoutSeconds` is **required** on every category. Missing → `400 wxcount.validation.failed`. `0`, negative, or above the server cap (`kailash.slot.max-timeout`, default **1h**) → `400 SLOT-1025` (`kailash.slot.spec_field_invalid`). There is no "never expires" value.
 - `version` is optional. When supplied, it must match a version supported by the category; categories with no version concept require it to be omitted. Supplying a version to a category with no version concept, or requesting one outside the supported list → `400 SLOT-1025` (`kailash.slot.spec_field_invalid`). Omitting it means no version filter.
@@ -42,11 +40,10 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
 **You see:** `409` with code `SLOT-1017` (`kailash.slot.transitional`) on an
 operation against a slot you just touched.
 
-**Why:** the slot is in a transitional state (`ALLOCATING`, `PROVISIONING`,
-`RELEASING`, `SNAPSHOTTING` or `RESTORING`) — another operation's driver I/O
-(resource creation, seed loading, teardown) is in flight. The API refuses to
-interleave. The deliberately similar `409 SLOT-1002` is the opposite case: a
-state conflict that will **not** go away on its own.
+**Why:** another operation on this slot hasn't finished. Its state is
+`ALLOCATING`, `PROVISIONING`, `RELEASING`, `SNAPSHOTTING`, or `RESTORING`, so a
+new write cannot run alongside it. Distinguish this from `409 SLOT-1002`, which
+means the current state doesn't allow your operation; waiting alone won't fix it.
 
 **What to do:** retry the same request after a short wait — the semantics of
 `SLOT-1017` are *retry later* and it heals by itself when the in-flight
@@ -78,12 +75,11 @@ creating a duplicate slot that leaks until its TTL expires.
 acquire — a resend that arrives after the first request actually succeeded
 creates a second slot with its own credentials and TTL.
 
-**What to do:** acquire with an `idempotencyKey` from the start, then simply
-resend the request unchanged. While the slot bound to your key is alive, the
-resend returns the existing slot instead of creating a second one; every
-branch you can hit tells you what to do next (in-flight `409` → back off and
-resend; expired `410` → wait for the key to free up; mismatched `400` →
-resend verbatim, change the key, or release first):
+**What to do:** send `idempotencyKey` on the first acquire, then keep the key
+and full request unchanged after a timeout. A still-valid bound slot is returned
+instead of creating another. Follow the response: back off on an in-progress
+`409`, wait for the key to free on expired `410`, or correct a mismatched `400`
+by restoring the original request, using a new key, or releasing first:
 
 ```bash
 curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
@@ -125,14 +121,13 @@ Enablement semantics and the stack's default state:
 **Why:** placement found no candidate. `SLOT-1010` means no healthy registered
 instance for the category (and version, when you requested one) — including
 the case of no declared instance at all; `SLOT-1015`
-means healthy instances exist but all are full. A common cause is an instance
-marked **DOWN**: health comes from the owning agent, which probes its own
-instances on every heartbeat interval (default **10s**) and reports the
-measured value — so a restarted or moved resource flips to `healthy: false` on
-the next report (≈ 10s), and recovery back into the
-pool is automatic (the next healthy report flips it back). If the whole agent
-is offline (its WebSocket is down), all its instances are marked DOWN until it
-reconnects and re-registers.
+means healthy instances exist but all are full. The owning agent probes its
+instances and reports the results with its heartbeats, whose default interval
+is **10s**. By default, **3 consecutive** unhealthy reports mark an instance
+**DOWN**; one healthy report restores it to UP. The elapsed time depends on
+probe and report timing, not a fixed number of seconds. A WebSocket disconnect
+is a separate case: all instances owned by that agent are marked DOWN
+immediately, until it reconnects and re-registers.
 
 **What to do:** look at the instances and their health:
 
@@ -155,13 +150,13 @@ Placement and health probing in depth:
 **You see:** `GET /api/slots` shows slots from an old run that will never be
 released by anyone — leaked until their TTL expires.
 
-**Why:** the test process died before it could release. Slots survive process
-death (that is the point of the TTL backstop), so the leftovers sit there with
-their credentials until the sweeper reclaims them.
+**Why:** the test process exited before release, but the slot record is in the
+database rather than that process's memory. The resource and credentials remain
+allocated until you release them or the sweeper reclaims them after expiry.
 
-**What to do:** list by your run's attribution tags, then release each. Never
-touch slots owned by a run that is still going — ownership isolation gives you
-403 on other users' slots for a reason.
+**What to do:** list slots by the finished run's `callerApp`/`callerRun` and
+release them individually. First check that the run is no longer active.
+A non-ROOT user receives 403 for another user's slot.
 
 ```bash
 curl -sS -u <user>:<password> \
@@ -194,12 +189,11 @@ curl -sS -u <user>:<password> -X POST \
   --data '{"autoDeleteOnRelease": false}'
 ```
 
-Release the slot afterwards. The default (`autoDeleteOnRelease: true`) instead
-gives you a release-scoped baseline that is deleted together with the slot —
-handy for per-test reset, useless as a template. Templates are opt-in, never
-auto-delete, and are guarded by per-owner quotas instead of expiry; the only
-way to reclaim one is an explicit
-`DELETE /api/snapshots/{snapshotId}`.
+You can then release the slot and keep the template. With the default
+`autoDeleteOnRelease: true`, the snapshot is deleted with the slot—useful for
+resetting data within that slot. Templates have no expiry reclamation and are
+limited by owner quotas; delete them with `DELETE /api/snapshots/{snapshotId}`
+when no longer needed.
 
 ## EVAL fails with `ERR lua script is not registered` (redis-pinned)
 
@@ -225,8 +219,8 @@ category (no script restrictions, no server-enforced isolation). Details:
 
 ## What a Lua script on redis-ns can see
 
-**You see:** nothing — this entry is the honest boundary you should know
-before running scripts on a `redis-ns` slot.
+**Before use:** this entry explains what Lua scripts can see on `redis-ns`;
+it is not an explanation of an error message.
 
 **Why:** the namespace tier rewrites every key your commands name, but a
 script runs inside Redis and Redis ACLs do not filter command *results*. So
@@ -260,8 +254,9 @@ host/port. This is a network-level refusal — the request never reached the API
    curl -sS http://<your-host>:48080/actuator/health
    ```
 
-   If this answers `{"status":"UP",...}`, the API is up and your client is
-   configured wrong. If this also refuses, the stack is down.
+   `{"status":"UP",...}` confirms a successful health check at that address;
+   then compare the client's address, port, and network. If the connection is
+   still refused, check whether the service is running and where it listens.
 
 2. Check your client configuration — the host and port your code connects
    with — against the values the operator of
@@ -283,12 +278,10 @@ its resource no longer exists, or (on the Chrome relay) the handshake answers
 a full release (credentials revoked, resource deprovisioned, row removed).
 From the server's point of view nothing went wrong: the slot outlived its TTL.
 
-**What to do:** size `timeoutSeconds` to what the acquire actually needs —
-not a uniform huge value, and not the 1h cap by default. Treat TTL as the
-backstop it is: release proactively when your test is done, and re-acquire
-with a fresh slot if a long-running scenario outgrows its deadline. If slots
-keep dying early in your suite, look for acquires with copy-pasted TTLs that
-do not match the phase they are used in.
+**What to do:** set `timeoutSeconds` for the expected slot lifetime and fixture
+scope, without exceeding the server cap (default 1h). Release the slot when
+tests finish. If a scenario outlasts the allocated lifetime, acquire a new slot
+after expiry and adjust the TTL for the next acquisition based on actual runtime.
 
 The full TTL and sweeper model: [Slots & Lifecycle](concepts/slots-lifecycle.md#ttl-every-slot-has-a-deadline).
 

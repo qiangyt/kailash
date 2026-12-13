@@ -4,7 +4,10 @@ tags: [category]
 
 # Redis
 
-`redis` slot = 共享 Redis 实例上的一个 db index（0–15），用 per-slot ACL 用户加固：acquire 把那个 db 清干净，然后发你一个专属的 `slot-<slotId>` 用户，密码由服务端生成——实例管理员密码绝不下发。这里没有可命名的资源实体，也没有凭证组；隔离靠 db index，ACL 收窄的是凭证能干什么。本页是该 category 的手册。
+如果测试代码可信，只需要一个临时 Redis db，可以直接用 `redis`。
+acquire 分配共享实例上的 db index（0–15），清空后返回独立的 `slot-<slotId>` ACL 用户；
+密码由服务端生成，不会下发实例管理员密码。客户端需要选择分配的 db，ACL 只限制命令
+权限，不阻止 `SELECT` 到其他 db。需要服务端限制数据库访问时，先看[三种类型的区别](../concepts/redis-isolation-tiers.zh.md)。
 
 ## spec 字段
 
@@ -12,9 +15,10 @@ tags: [category]
 
 | 字段 | 类型 | 必填 | 默认 | 含义 |
 | --- | --- | --- | --- | --- |
-| `seed` | object | 否 | `null` | provision 时灌入本 db 的 key/value 条目，见下方 [seed 字段](#seed-fields)。 |
+| `seed` | object | 否 | `null` | provision 时写入本 db 的初始化 key/value 数据，见下方 [seed 字段](#seed-fields)。 |
 
-基类 spec 字段同样适用：`callerApp`、`callerRun`、`timeoutSeconds` 是所有 category 必填——见 [spec 与凭证](../concepts/specs-credentials.zh.md)。三个可选的引擎级字段在本插件被刻意收紧：
+申请时仍要填写 `callerApp`、`callerRun` 和 `timeoutSeconds`。其他公共字段见
+[spec 与凭证](../concepts/specs-credentials.zh.md)；在 Redis 中，下面三个字段有这些限制：
 
 - `requestedCredentials`——**不支持**：传任何非空值都是 fail-fast 的 `400`。每个 redis slot 都拿一套全新的 ACL 用户，没有共享模型。
 - `precreateResource`——**不支持**：隔离单位就是 db index 本身，没有资源实体可「预建」，所以**任何**非空值（`true` 或 `false`）都是 `400`。缺省（`null`）无动作。
@@ -26,7 +30,7 @@ tags: [category]
 
 | 字段 | 类型 | 必填 | 默认 | 含义 |
 | --- | --- | --- | --- | --- |
-| `entries` | object[] | 否 | `[]` | provision 时按顺序灌入本 db 的 key/value 条目。单条形态如下： |
+| `entries` | object[] | 否 | `[]` | provision 时按顺序写入本 db 的 key/value 条目。单条形态如下： |
 
 单条 entry（`SeedEntry`）：
 
@@ -47,17 +51,17 @@ acquire 响应里有：
   ```text
   redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:46379/3
   ```
-- `credentials`——per-slot ACL 用户的 `username` + `password`。用户名是 `slot-<slotId>`——slotId 为 `slot-V1StGXR8-Z5jdHi6B-myT` 时，用户名就是 `slot-slot-V1StGXR8-Z5jdHi6B-myT`（没看错，双前缀）。密码来自 Redis 自己的 `ACL GENPASS`。
+- `credentials`——per-slot ACL 用户的 `username` + `password`。用户名是 `slot-<slotId>`——slotId 为 `slot-V1StGXR8-Z5jdHi6B-myT` 时，用户名就是 `slot-slot-V1StGXR8-Z5jdHi6B-myT`（`slotId` 已带 `slot-` 前缀，因此用户名有两个 `slot-`）。密码来自 Redis 自己的 `ACL GENPASS`。
 - `status`、`expiresAt`——常规的 slot 账目字段。
 
-两条不注意就会踩的连接规则：
+连接时注意两条规则：
 
-1. **永远用 username + password 双值 AUTH。** slot 用户不是 `default` 用户——只带密码的单参 AUTH（或 `redis://:<password>@...` 这种 URL）会打到 `default` 上，必吃 `WRONGPASS`（`redisAuth` 已是双参形态）。
+1. **AUTH 必须同时提供 username 和 password。** slot 用户不是 `default` 用户；只传密码的 AUTH（或 `redis://:<password>@...` URL）会认证 `default` 用户，使用 slot 密码会返回 `WRONGPASS`。`redisAuth` 已包含用户名和密码。
 2. **选好你的 db。** `redis`/`redisAuth` 两条 URL 已带 `/db` 段；你的客户端若不理会 URL 里的 db（如 Lettuce），连上后按 `connection.db` `SELECT`——`SELECT` 是刻意放行的。
 
 ## 最小例子
 
-acquire 时内联 seed——一次调用直接到 `PROVISIONED`：
+先写入一个有 300 秒 TTL 的 key。把 seed 放进 acquire，返回时 slot 已是 `PROVISIONED`：
 
 ```bash
 curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
@@ -89,7 +93,7 @@ JSON
 }
 ```
 
-使用——`urls.redisAuth` 就是下面 `redis-cli -u` 的参数：
+用返回的 `urls.redisAuth` 连接，读取刚才写入的 key：
 
 ```bash
 redis-cli -u 'redis://slot-slot-V1StGXR8-Z5jdHi6B-myT:<password>@<your-host>:46379/3' GET greeting
@@ -105,8 +109,8 @@ curl -sS -u <user>:<password> -X DELETE \
 
 ## 注意事项 { #notes }
 
-- **acquire 会清库。** 分到的 db index 在 acquire 时先 `FLUSHDB` 清干净再灌 seed——你永远从空 db 开始。release 时再清一次并删掉 ACL 用户，不会给下一个拿到这个 db 号的 slot 留任何东西。
-- **ACL 收窄了什么。** slot 用户从全命令（`+@all`、key 面 `~*`）起步，减去禁用清单：跨 db 搬数（`SWAPDB` / `MOVE` / `MIGRATE` / `COPY`）、嗅探/外传/提权（`MONITOR` / `SYNC` / `PSYNC` / `ACL`）、实例运维（`CONFIG` / `DEBUG` / `MODULE` / `SHUTDOWN` / `SLAVEOF` / `REPLICAOF` / `FUNCTION`）、`FLUSHDB` / `FLUSHALL`（清库走 kailash，不走 slot）、以及危险的 `CLIENT` 子命令（`KILL` / `PAUSE` / `UNPAUSE` / `NO-EVICT` / `NO-TOUCH`）。slot 间的隔离靠 db index 纪律；ACL 守的是命令面，不是 key 面。
+- **acquire 会清库。** 分到的 db index 在 acquire 时先 `FLUSHDB` 清空，再加载 seed——你永远从空 db 开始。release 时再清一次并删掉 ACL 用户，不会给下一个拿到这个 db 号的 slot 留任何东西。
+- **ACL 收窄了什么。** slot 用户从全命令（`+@all`、key 面 `~*`）起步，减去禁用清单：跨 db 搬数（`SWAPDB` / `MOVE` / `MIGRATE` / `COPY`）、嗅探/外传/提权（`MONITOR` / `SYNC` / `PSYNC` / `ACL`）、实例运维（`CONFIG` / `DEBUG` / `MODULE` / `SHUTDOWN` / `SLAVEOF` / `REPLICAOF` / `FUNCTION`）、`FLUSHDB` / `FLUSHALL`（清库走 kailash，不走 slot）、以及危险的 `CLIENT` 子命令（`KILL` / `PAUSE` / `UNPAUSE` / `NO-EVICT` / `NO-TOUCH`）。slot 间的数据分开存放在不同 db，但客户端可以执行 `SELECT`；ACL 限制命令权限，不会将 key 访问限定在分配的 db。此类型适用于可信客户端。
 - **pub/sub channel** 被限制在本 slot 前缀内：只有匹配 `events:<channelPrefix>:*` 或 `t:*:events:<channelPrefix>:*` 的频道放行。
-- **容量 = 每台实例 16 个 slot**（db index 0–15，协议硬限制）；实例占满后第 17 个并发 acquire 报 `503`。
-- **快照**抓走 db 里的全部 key（序列化后的 value 字节 + 各自剩余 TTL），restore 重灌时 TTL 原样保留。payload 上限 `kailash.plugin.redis.snapshot-max-bytes`（缺省 512 MB）——超限快照直接报错拒绝，不做静默截断——见[快照](../concepts/snapshots.zh.md)。
+- **当前插件每台实例最多分配 16 个 slot**，使用 db index 0–15。这是插件限制，不是 Redis 协议的硬上限。该实例已满且池中也没有其他可用容量时，acquire 返回 `503`。
+- **快照**抓走 db 里的全部 key（序列化后的 value 字节 + 各自剩余 TTL），restore 重新写入时 TTL 原样保留。payload 上限 `kailash.plugin.redis.snapshot-max-bytes`（缺省 512 MB）——超限快照直接报错拒绝，不做静默截断——见[快照](../concepts/snapshots.zh.md)。

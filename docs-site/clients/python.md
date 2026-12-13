@@ -4,11 +4,10 @@ tags: [client]
 
 # Python
 
-The Python client is for pytest suites and scripts that drive kailash from
-code: it ships a fully generated layer (`kailash_client.generated` — pydantic
-v2 models plus one typed api class per endpoint group) and a thin hand-written
-facade, `KailashClient`, which is the recommended entry point. Requires
-Python 3.10+.
+Start with `KailashClient` to manage slots from pytest or a Python script.
+It configures the generated API classes for you; requests still use pydantic
+v2 models. For lower-level configuration, use the APIs and models in
+`kailash_client.generated` directly. Python 3.10+ is required.
 
 ## Installation
 
@@ -22,7 +21,9 @@ published.
 
 ## Minimal example
 
-Acquire a `redis` slot, print its connection URL, release in `finally` (the form that also deprovisions the underlying resource). The example passes the full reference stack's local address explicitly (`48080`; the standard stack serves `12080`, the embedded stack `14080`):
+Try acquiring a Redis slot, printing its URL, and releasing it in `finally`.
+The example connects to the local full stack on `48080`; use `12080` for
+standard or `14080` for embedded.
 
 ```python
 from kailash_client import AcquireRequest, KailashClient, RedisSlotSpec, Slot, SlotSpec
@@ -51,11 +52,11 @@ with the client release that matches the server). The
 per-category field shapes are documented under
 [Categories](../categories/redis.md).
 
-`AcquireRequest` also takes the optional `idempotency_key` (snake_case here —
-every other client spells it `idempotencyKey`): while the slot bound to your
-key is alive, resending the same key with an unchanged spec returns the
-existing slot instead of creating a second one. One key per logical
-acquisition; semantics and recipes:
+`AcquireRequest` also takes the optional `idempotency_key`. Python and Rust
+both use this local field name; the JSON field is `idempotencyKey`. While the
+slot bound to your key is alive, resending the same key with an unchanged spec
+returns the existing slot instead of creating a second one. Use one key per
+logical acquisition; semantics and examples:
 [Idempotent acquire](../concepts/slots-lifecycle.md#idempotent-acquire).
 
 ## The `KailashClient` facade
@@ -68,7 +69,9 @@ Pass no `base_url` and it defaults to `http://localhost:18080`.
 
 ## Authentication
 
-All `/api/*` endpoints require authentication (Basic or Bearer):
+Except for login, `/api/*` requests require authentication. The following methods
+apply to local mode. External mode uses IAM-issued Bearer JWTs; see
+[Auth & Ownership](../concepts/auth-ownership.md).
 
 - `KailashClient(base_url, auth=(username, password))` sends HTTP Basic on
   every request.
@@ -95,6 +98,6 @@ except ApiException as e:
     print(err.status, err.message, err.message_key)
 ```
 
-The client imposes no timeouts or retries of its own — pass
-`_request_timeout=...` per call, or configure the urllib3 pool on the
-generated `Configuration`.
+To bound a call's duration, pass `_request_timeout=...` or configure the
+urllib3 pool on the generated `Configuration`. The client sets no timeout
+and does not retry for you.

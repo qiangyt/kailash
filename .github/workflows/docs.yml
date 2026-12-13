@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  pages: write
 
 concurrency:
   group: docs-deploy
@@ -33,7 +34,12 @@ jobs:
       - run: git config user.email "github-actions[bot]@users.noreply.github.com"
       - run: pip install -r docs-site/requirements.txt
       - name: Deploy dev
-        run: mike deploy --push dev
+        run: |
+          mike deploy --push dev
+          # Initialize the site root without replacing an existing release default.
+          if ! git cat-file -e gh-pages:index.html 2>/dev/null; then
+            mike set-default --push dev
+          fi
       - name: Publish release line
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_version != '' }}
         env:
@@ -42,3 +48,8 @@ jobs:
           [[ "$VER" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "release_version must look like X.Y (e.g. 0.2)"; exit 1; }
           mike deploy --push --update-aliases "$VER" latest
           mike set-default --push latest
+      - name: Request Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds"

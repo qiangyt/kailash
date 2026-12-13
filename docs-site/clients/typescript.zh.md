@@ -4,7 +4,9 @@ tags: [client]
 
 # TypeScript
 
-TypeScript client 面向「要全类型 kailash client 的 Node 与浏览器测试工具」：包里是生成层（typescript-fetch：api + model + runtime）加一个手写的薄门面 `KailashClient`（推荐入口）。kailash 自己的 Web UI 就是消费这个 client 的。
+Node 或浏览器测试工具需要类型检查时，用 TypeScript client。`KailashClient` 帮你配置
+由 typescript-fetch 生成的 API、model 和 runtime；Kailash 自己的 Web UI 也在用它。
+下面先试一次申请，再看认证、错误处理和自定义 `fetch`。
 
 ## 安装 { #installation }
 
@@ -14,7 +16,10 @@ npm install kailash-client-ts
 
 client 版本跟随 kailash 发版版本——用与你服务器一致的那个版本。当前版本发布到哪里，见 client README。
 
-生成的 `dist` 文件使用不带扩展名的 ESM import。bundler 能正常解析，纯 Node 不行：直接运行编译后的 JavaScript 时，要在加载脚本前注册一个 resolve hook，补上 `.js` 或解析 `/index.js`。仓内 `clients/kailash-client-javascript/test/extensionless-loader.mjs` 是一份最小实现。安装它的 `register-loader.mjs` 内容为：
+用 bundler 时，生成的 `dist` 可以正常解析。直接用 Node 运行则要多一步：它不识别
+这些不带扩展名的 ESM import，需要先注册 resolve hook，补 `.js` 或解析 `/index.js`。
+仓内 `clients/kailash-client-javascript/test/extensionless-loader.mjs` 有最小实现，
+用下面的 `register-loader.mjs` 注册：
 
 ```js
 import { register } from "node:module";
@@ -53,11 +58,12 @@ try {
 
 门面组装生成层 `Configuration`，并把每个生成 api 挂成属性：`client.slots`、`client.snapshots`、`client.categories`、`client.instances`、`client.users`、`client.auth`、`client.slotList`、`client.probe`、`client.audit`、`client.cdp`。不传 `baseUrl` 时缺省 `http://localhost:18080`。
 
-要复杂装配——middleware 链、自定义 `fetch`——自己组装生成层 `Configuration` 直接传给生成 api 类；门面的第三个构造参数也收自定义 `fetchApi`。
+需要 middleware 或自定义 `fetch` 时，可以自己创建生成层 `Configuration`，传给 API
+类。如果只是替换 `fetch`，直接用 `KailashClient` 的第三个参数 `fetchApi` 更直接。
 
 ## 认证 { #authentication }
 
-所有 `/api/*` 端点都要认证（Basic 或 Bearer）：
+除登录端点外，`/api/*` 请求需要认证。以下方法适用于 local 模式；external 模式使用外部 IAM 签发的 Bearer JWT，见[认证与归属](../concepts/auth-ownership.zh.md)。
 
 - `new KailashClient(baseUrl, [username, password])` 每请求带 HTTP Basic。
 - `await client.login(username, password)` 用凭证换 Bearer token（服务端 TTL 12h）并用于后续请求；`await client.logout()` 吊销并回落 Basic（构造时没给 Basic 凭证则清掉认证头）。
@@ -79,4 +85,5 @@ try {
 }
 ```
 
-client 不托管超时与重试——经第三个构造参数注入自定义 `fetchApi`（如配 `AbortSignal.timeout(...)`）。
+需要超时时，在自定义 `fetchApi` 中设置，例如使用 `AbortSignal.timeout(...)`，
+再通过第三个构造参数传入。client 自身不设置超时，也不会自动重试。

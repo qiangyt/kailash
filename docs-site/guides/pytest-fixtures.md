@@ -4,15 +4,15 @@ tags: [guide]
 
 # pytest Fixtures
 
-This page shows how to wrap `KailashClient` in pytest fixtures — the Python
-client ships no pytest plugin, so the fixture is yours: a few lines around
-acquire / release, scoped the way your suite needs. Client installation and
-the facade itself are covered in [Python](../clients/python.md).
+Put acquire and release in a pytest fixture so test functions receive a
+prepared slot. The Python client has no pytest plugin; the two examples below
+use `KailashClient` for a slot per test, or a session-wide slot restored before
+each test. Install the client with the [Python guide](../clients/python.md).
 
 ## A function-scoped slot fixture
 
-The complete, copyable pattern: one fresh slot per test, released in teardown
-even when the test fails (releasing also drops the underlying resource):
+This fixture acquires one slot per test and releases its resource in teardown.
+A failed assertion still runs the cleanup attempt in `finally`:
 
 ```python
 import pytest
@@ -64,14 +64,15 @@ for psycopg/psql — and every URL has `search_path` injected, so unqualified
 SQL lands in the slot's schema. Only if you build the connection from
 `pg_slot.connection` fields (host/port/db) do you set `search_path` yourself.
 
-Three things are already right in this pattern:
+Keep these three details when adapting the fixture:
 
 - the seed rides along in the acquire spec, so the fixture lands at
   `PROVISIONED` in one call — no separate provision step;
 - `timeout_seconds` is required (server cap `kailash.slot.max-timeout`,
-  default 1h) — 900 covers any single test with headroom;
-- release lives in the `finally` after `yield`, so a failed assertion never
-  leaks a slot.
+  default 1h). The example uses 900 seconds; choose it for the expected test
+  or shared-fixture lifetime;
+- release is in the `finally` after `yield`, so a failed assertion still
+  triggers a release attempt.
 
 ## A session-scoped shared slot
 
@@ -112,16 +113,17 @@ def pg(kailash_client: KailashClient, shared_pg: dict) -> Slot:
     return shared_pg["slot"]
 ```
 
-The points that bite if you skip them:
+A shared slot avoids repeated acquisition, but needs these test-level rules:
 
-- **The TTL must cover the whole session**, not one test — the sweeper will
-  reclaim an expired slot mid-run and every later test fails. 3600 (the
-  default server cap) is the usual choice for a shared slot.
-- **Parallel workers cannot share one slot.** Under `pytest -n` (xdist), give
-  each worker its own slot (random resource names never collide), or keep
-  shared-slot suites serial.
-- **The teardown runs even when the session aborts** — that is the fixture
-  guarantee. The sweeper is only the backstop for a hard-killed process.
+- **Set TTL for the whole session.** Once the sweeper reclaims an expired
+  slot, later tests cannot keep using it. The example uses 3600 seconds, the
+  default server cap; choose it for your session's expected duration.
+- **Parallel workers cannot share one slot.** Under `pytest -n` (xdist),
+  acquire a separate slot for each worker; the driver generates random resource
+  names. Keep shared-slot suites serial.
+- **A failed assertion still triggers a release attempt in the fixture's
+  `finally`.** A forcibly terminated process may not run teardown; the sweeper
+  reclaims unreleased slots after expiry.
 - The snapshot here is a rollback target, not an archive — if you want every
   *run* to skip seeding entirely, acquire from a pre-made snapshot instead;
   see [Seeds & Snapshots](seeds-and-snapshots.md).

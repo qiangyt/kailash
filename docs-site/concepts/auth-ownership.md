@@ -1,14 +1,14 @@
 # Auth & Ownership
 
-This page explains how callers authenticate to kailash, what the three roles
-can do, and how slot/snapshot ownership isolates one user from another. It is
-for anyone connecting a test suite to a shared kailash, and for operators
-choosing between the built-in account system and an external IAM.
+To use a shared Kailash deployment, get your own account and check what it
+can access. Test users, administrators, and data-plane agents have different
+permissions; being on the same team doesn't grant access to each other's slots.
+Here's how local accounts, external IAM, and resource ownership work.
 
 ## Two authentication modes
 
-`kailash.auth.mode` selects the mode; switching modes is a config change plus
-a restart.
+Choose authentication with `kailash.auth.mode`. Restart after changing it;
+the running process does not switch modes dynamically.
 
 **`local` (default)** — kailash manages its own accounts. There is one seeded
 `root` user (its password comes from the `KAILASH_ROOT_PASSWORD` environment
@@ -32,13 +32,12 @@ return the identical `401 AUTH-1002` and take the same time; an expired,
 revoked, or unknown Bearer token all return the identical
 `401 AUTH-1003`.
 
-There is also a narrow query fallback: `?token=<bearer>` is accepted **only on
-the CDP (Chrome DevTools Protocol) paths** — the WebSocket upgrade `/api/slots/{slotId}/cdp` and the
-`/cdp/json/version|list` discovery endpoints — because stock CDP clients
-cannot attach headers to a WebSocket upgrade.
-Every other REST endpoint requires the `Authorization` header and answers 401
-without it, so the token never has to appear in a URL on the ordinary API
-surface.
+In local mode, CDP (Chrome DevTools Protocol) clients that cannot set
+WebSocket request headers may use `?token=<bearer>`, but **only on CDP paths**:
+the WebSocket upgrade `/api/slots/{slotId}/cdp` and the
+`/cdp/json/version|list` discovery endpoints. Other authenticated REST endpoints
+require the `Authorization` header and return 401 without it. Do not put tokens
+in those endpoints' URLs.
 
 **`external`** — kailash trusts an external IAM provider (any OIDC /
 JWKS-compatible identity provider) instead. Bearer
@@ -94,13 +93,11 @@ behavior is preserved.
 
 ## ROOT, USER and AGENT
 
-There are three roles. AGENT is a machine account for a data-plane process —
-the standalone CDP relay or a `kailash-agent` (one account per agent
-process, never shared: the instance ownership, operation claim isolation and
-heartbeat attribution all key on the username). Agents run wherever the
-resources live — the same host as the engine (embedded), the LAN, or your own
-machines in a BYOC (bring-your-own-compute) deployment; AGENT is not a third
-kind of human slot user.
+Use an AGENT account, not USER, for a standalone CDP relay or `kailash-agent`.
+Give each agent process its own account: instance ownership, operation claims,
+and heartbeats use the username to identify it. Agents can run beside the
+engine, on your LAN, or on your own machines (BYOC, bring-your-own-compute).
+The embedded agent instead runs inside the engine JVM.
 
 | API area | USER | AGENT | ROOT |
 | --- | --- | --- | --- |
@@ -175,10 +172,10 @@ records the owner of the slot it was taken from. Operating on someone else's
 slot — read or write — is `403 AUTH-1004`; a nonexistent slot returns `404`
 before the ownership check. Snapshots use a different rule: another user's
 snapshot and a nonexistent snapshot both return the same `404`, so snapshot
-existence is never leaked. ROOT is the universal override, and rows with no
-owner are ROOT-only.
+existence is not disclosed. ROOT can access every user's resources, and rows
+without an owner are ROOT-only.
 
-The internal system paths play by the same rules: the timeout sweeper
+Internal system operations use the same permission rules: the timeout sweeper
 reclaims expired slots under the system identity, which acts as ROOT — see
 [Slots & Lifecycle](slots-lifecycle.md).
 

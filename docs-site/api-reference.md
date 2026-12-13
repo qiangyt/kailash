@@ -1,21 +1,21 @@
 # API Reference
 
-Every endpoint the kailash server exposes, on one page: method, path, who can
-call it, and a one-line description. This is a lookup table, not a tutorial —
-each section links to the page that explains the workflow behind the endpoints,
-and the curl-level basics (authentication, the acquire/release pair) live in
-[REST API](clients/rest-api.md). The authoritative, always-current form of this
-table is the OpenAPI document served by your own instance
-([how to get it](#the-openapi-spec)).
+Know what you want to do and just need the endpoint, fields, or permissions?
+Use the tables below. For your first calls, try the [REST API examples](clients/rest-api.md).
+The running instance's [OpenAPI](#the-openapi-spec) defines its current public
+contract. Internal service endpoints are listed here too for deployment and
+debugging, though they aren't part of public OpenAPI.
 
 ## Conventions
 
 - **Base URL** — the examples on this site use `http://<your-host>:48080`;
   substitute your instance's host and API port.
-- **Authentication** — everything under `/api/*` requires HTTP Basic or a
-  Bearer token. `POST /api/auth/login`, `/v3/api-docs` and `/actuator/health`
-  are anonymous. `/actuator/metrics` and `/actuator/prometheus` require ROOT;
-  USER and AGENT tokens receive 403. See [Auth & Ownership](concepts/auth-ownership.md).
+- **Authentication** — except for login, `/api/*` requests require authentication.
+  Local mode supports HTTP Basic or Bearer tokens; external mode uses IAM-issued
+  Bearer JWTs. `POST /api/auth/login` (local mode), `/v3/api-docs`, and
+  `/actuator/health` permit anonymous access. `/actuator/metrics` and
+  `/actuator/prometheus` require ROOT; USER and AGENT receive 403. See
+  [Auth & Ownership](concepts/auth-ownership.md).
 - **Roles** — `ROOT` is the administrator role; "any user" below means `ROOT` or
   `USER`. `AGENT` is a service account for data-plane processes, not a human slot
   consumer; its allowlist is `/api/internal/dataplane/**`, read-only
@@ -37,28 +37,23 @@ table is the OpenAPI document served by your own instance
 
 ## Slots
 
-Slot lifecycle writes and the list. The acquire body is an `AcquireRequest`:
-`spec` (required, polymorphic — keyed by the `category` field inside the spec),
-`snapshotId` (optional — acquire straight into a snapshot's state), `whenFull`
-(`FAIL_FAST` by default, or `WAIT` to queue while the pool is full), and
-`clientId` (optional — a self-declared logical client id, ≤ 128 printable
-ASCII characters; longer ids, control characters, or non-ASCII characters
-(e.g. accented letters) are a `400`). It
-steers **placement affinity** only: with a tenant-backed request, repeated
-acquires with the same `clientId` and category try to land on the same
-instance. It is **not a security boundary** — forging another client's id can
-at most take over its affinity preference within the same tenant and never
-changes any permission check; when several runners share one account, give
-each a different `clientId`. `idempotencyKey` (optional — 1–128 printable
-ASCII characters; an empty value, a longer one, or one containing
-control/non-ASCII characters is a `400`) makes **retries safe**: while a slot
-acquired with your key is alive, resending the same key with an identical
-`spec` returns that existing slot instead of creating a second one — the key
-frees up when the slot is released or reclaimed, and resending with a
-*different* `spec` **or a different `snapshotId`** (the key binds both; the
-first acquire-with-snapshot stamps its snapshot id on the slot) under the
-same key is a `400`. See
-[Idempotent acquire](concepts/slots-lifecycle.md#idempotent-acquire).
+Acquire takes an `AcquireRequest`. Fill the required polymorphic `spec`, whose
+`category` selects the resource type, then add optional top-level fields as needed:
+
+- `snapshotId`: prepare a new slot from a snapshot.
+- `whenFull`: defaults to `FAIL_FAST`; use `WAIT` to wait for capacity.
+- `clientId`: up to 128 printable ASCII characters; longer values, control
+  characters, or non-ASCII characters return 400. New acquires in the same tenant
+  and category try to reuse that client's previous instance. Give runners sharing
+  an account different ids to keep their preferences separate. This field does
+  not grant permissions; copying another client's id only affects same-tenant
+  placement preference.
+- `idempotencyKey`: identifies retries of one acquisition, using 1–128 printable
+  ASCII characters. Empty, overlong, or invalid values return `400`. While the
+  bound slot is valid, the same key and unchanged `spec` return that slot. Release
+  or reclamation frees the key. It also binds the original `snapshotId`, so changing
+  either the spec or snapshot and reusing the key returns `400`. See
+  [Idempotent acquire](concepts/slots-lifecycle.md#idempotent-acquire).
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
@@ -113,13 +108,12 @@ Read-only probes, implemented by the driver against the live resource.
 
 ## Slot usage data
 
-A background sampler records per-slot data-volume samples (5-minute cadence by
-default, 30-day retention) and rolls them up into hourly aggregate rows; the
-summary endpoint folds audit events, snapshot stock and the newest rollup row
-into one row per user. Sampling/rollup rows and summary rows are attributed to
-the slot's owner (`owner` = the userId who held the slot), so history stays
-queryable after the slot is released. USER accounts are always narrowed to
-their own rows; ROOT sees all and may filter precisely with `owner`.
+Use samples or hourly data to inspect resource volume, and summary to inspect
+a user's acquisitions and holding time. Background sampling runs every five
+minutes by default, retains 30 days, and builds hourly aggregates. Records
+belong to the slot holder (`owner` is a userId), so history remains queryable
+after release. USER sees only its own records; ROOT can query all or filter
+by `owner`.
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
@@ -127,20 +121,33 @@ their own rows; ROOT sees all and may filter precisely with `owner`.
 | `GET` | `/api/slot-stats/hourly` | any user | Paged hourly rollup rows (aggregated by hour × owner × tenant × agent × category — no `slotId` dimension), scoped to your own slots (ROOT sees all). Filters: `category` (comma-separated), `from`/`to` (ISO-8601 on `hourBucket`, inclusive; `from > to` is a 400), `page`/`size` as above, `sort` (default `hourBucket,desc`), `owner` (ROOT only). `docCountLastSum`/`docCountMax` are `null` when the group has no valid sample (all probes failed) — that is unknown, not zero. |
 | `GET` | `/api/usage/summary` | any user | Per-user usage summary (six slot metrics + snapshot count/bytes + the newest hourly data volume). USER gets exactly one row (self); ROOT gets a paged row per user with an `owner` (userId) filter. `from`/`to` only window the six metrics (audit-based); snapshot count/bytes are the current stock and `latestHour` is the newest rollup row — neither is window-limited. `page` (0-based), `size` (default 20, max 100). |
 
+The six audit-based metrics in `/api/usage/summary` are not live slot-probe results:
+
+| Field | Meaning |
+| --- | --- |
+| `acquireCount` | Successful acquisitions. |
+| `acquireFailureCount` | Failed acquisitions. |
+| `releaseCount` | RELEASE events, including failures and sweeper reclamation. |
+| `avgLifetimeMs` | Average holding time in milliseconds. |
+| `maxLifetimeMs` | Longest holding time in milliseconds. |
+| `totalLifetimeMs` | Total holding time in milliseconds. |
+
+The three lifetime metrics include only `RELEASE` / `SUCCESS` events with a
+non-null `slotLifetimeMs`; they are 0 when there are no samples. These six metrics
+use the `from`/`to` window; current snapshot totals and `latestHour` do not.
+
 ## Snapshots
 
-Snapshots have two lifecycles. Default baseline snapshots
-(`autoDeleteOnRelease: true`) cascade-delete when their source slot is released,
-whether release is explicit or performed by the TTL sweeper. Template snapshots
-(`autoDeleteOnRelease: false`) do not cascade; they have no TTL and require an
-explicit `DELETE /api/snapshots/{snapshotId}` by the owner or ROOT
-([Snapshots](concepts/snapshots.md)). A snapshot you do not own is
-indistinguishable from one that does not exist (both get the identical 404 — anti-enumeration).
+For per-test resets, keep the default `autoDeleteOnRelease: true`: release or
+expiry reclamation deletes the snapshot with its source slot. To reuse it in a
+later run, set `false`. That template has no TTL and needs explicit deletion by
+its owner or ROOT. See [Snapshots](concepts/snapshots.md). Foreign and unknown
+snapshots return the same 404, without revealing whether the snapshot exists.
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
 | `GET` | `/api/snapshots` | any user | Paged snapshot list, scoped to your own snapshots. Filters: `slotId` (exact), `q`, `page`/`size`/`sort` as above. |
-| `POST` | `/api/snapshots/{snapshotId}/restore` | owner or ROOT | Roll the snapshot's **source slot** back to the snapshot's data (slot-level checkpoint). Data-level rollback: post-snapshot tables/objects are kept; an ALTERed snapshotted table fails on column mismatch. The slot must still exist. To stamp a **new** slot from a snapshot, do not use this — acquire with `snapshotId` instead (see [Snapshots](concepts/snapshots.md)). Dispatched as two ordered instructions (admin step, then slot step), each with its own 1800s default budget — the nominal wait budgets of the two instructions total 3600s, in practice close to one step (see [Snapshots](concepts/snapshots.md#restore-timeout-budget)). |
+| `POST` | `/api/snapshots/{snapshotId}/restore` | owner or ROOT | Restore snapshot contents into the **source slot's** resource namespace. Whether structures are kept or rebuilt depends on the category; PostgreSQL's data-level restore rules do not apply to all categories. The slot must still exist. To stamp a **new** slot from a snapshot, do not use this — acquire with `snapshotId` instead (see [Snapshots](concepts/snapshots.md)). Dispatched as two ordered instructions (admin step, then slot step), each with its own 1800s default budget — the nominal wait budgets of the two instructions total 3600s, in practice close to one step (see [Snapshots](concepts/snapshots.md#restore-timeout-budget)). |
 | `DELETE` | `/api/snapshots/{snapshotId}` | owner or ROOT | Delete the snapshot (payload included). |
 
 ## Categories
@@ -153,7 +160,7 @@ Disabled categories remain visible and their instances keep registering —
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
 | `GET` | `/api/categories` | any user | List all categories with `enabled`, `supportedVersions` (aggregated from the registered instances' reported version lists), `sdkVersion` and instance health counts. **Multi-tenant scope**: `instanceCount`/`healthyCount`/`totalCapacity` count the instances *you can see* (USER: own tenant; ROOT and tenant-less AGENT accounts: all). `totalUsed` stays a global slot count across tenants. |
-| `GET` | `/api/categories/{category}` | any user | One category's detail: runtime state plus spec/seed field introspection. The detail also carries `gaugeFields` — a self-describing list (`name` + `description`) of the instance-level watermark keys this category's probes report (PG, for example, reports `connections`/`connections_limit`); categories without gauge collection return an empty list. Unknown category → 404. |
+| `GET` | `/api/categories/{category}` | any user | One category's detail: runtime state plus spec/seed field introspection. The detail also carries `gaugeFields` — a self-describing list (`name` + `description`) of the instance-level numeric metric keys this category's probes report (PG, for example, reports `connections`/`connections_limit`); categories without gauge collection return an empty list. Unknown category → 404. |
 | `POST` | `/api/categories/{category}/enable` | ROOT | Flip `enabled` to true. Idempotent; unknown category → 404 (`SLOT-1009`). |
 | `POST` | `/api/categories/{category}/disable` | ROOT | Flip `enabled` to false. Idempotent; unknown → 404; active slots → 409 (`SLOT-1002`). |
 
@@ -165,7 +172,7 @@ report ([Instances & Enablement](administration/instances-and-enablement.md))
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
-| `GET` | `/api/categories/{category}/instances` | any user | List the category's registered instances with live `healthy` and active-slot counts. **Multi-tenant scope**: a USER sees only own-tenant instances; ROOT and tenant-less AGENT accounts (platform infrastructure) see all; AGENT accounts with a tenant see their own tenant's. Each entry carries `agentId` (owning agent account), plus the read-only `tenantId`/`site` ownership fields. Each entry also carries three read-only probe fields: `lastProbedAt` (time of the most recent probe, stamped by the agent's heartbeat; when the agent disconnects, this timestamp is rewritten to the disconnect time — judge freshness by the agent-down marker in `lastProbeDetail` instead), `lastProbeDetail` (probe detail text, three shapes: probe success = the driver's probe context, e.g. `SELECT 1 ok`; instance probe failure = the driver's real failure reason, e.g. `SELECT 1 failed: Connection refused ...`; agent disconnect = the `agent down` marker carrying the close reason — so an offline instance's real cause is visible right here, no need to dig through agent logs), and `gauges` (instance-level resource-watermark readings taken at the latest probe, e.g. PG's `connections`/`connections_limit`; `null` = the category collects no gauges, or the latest probe's collection failed (both store `null`)). These three are filled only on this list endpoint — slot responses never carry probe-time data. Instance registration/deregistration REST endpoints are retired — instances are declared in the owning agent's `agent.yml` and reach the control plane through the agent's register channel (full-replacement semantics). |
+| `GET` | `/api/categories/{category}/instances` | any user | List the category's registered instances with live `healthy` and active-slot counts. **Multi-tenant scope**: a USER sees only own-tenant instances; ROOT and tenant-less AGENT accounts (platform infrastructure) see all; AGENT accounts with a tenant see their own tenant's. Each entry carries `agentId` (owning agent account), plus the read-only `tenantId`/`site` ownership fields. Each entry also carries three read-only probe fields: `lastProbedAt` (the latest probe or health-state update time; a disconnect updates it to the disconnect time when the instance changes from healthy to unhealthy, while an already-unhealthy instance may keep its previous time. It is not an independent gauges collection timestamp; read it with `healthy` and `lastProbeDetail`), `lastProbeDetail` (probe detail text, three shapes: probe success = the driver's probe context, e.g. `SELECT 1 ok`; instance probe failure = the driver's real failure reason, e.g. `SELECT 1 failed: Connection refused ...`; agent disconnect = the `agent down` marker carrying the close reason — so an offline instance's real cause is visible right here, no need to dig through agent logs), and `gauges` (the most recently collected numeric metrics, e.g. PG's `connections`/`connections_limit`; `null` when no metrics are collected or the latest collection failed. An agent disconnect preserves old values, and there is no separate gauges collection timestamp). These three are filled only on this list endpoint — slot responses never carry probe-time data. Instance registration/deregistration REST endpoints are retired — instances are declared in the owning agent's `agent.yml` and reach the control plane through the agent's register channel (full-replacement semantics). |
 
 ## Auth
 
@@ -173,10 +180,11 @@ Token exchange for the Bearer channel. The full authentication model — Basic v
 Bearer, the `?token=` fallback, the external IAM mode — is in
 [Auth & Ownership](concepts/auth-ownership.md).
 
-A `?token=<bearer>` query parameter is accepted **only on the CDP paths** (the
-WebSocket upgrade `/api/slots/{slotId}/cdp` and `/api/slots/{slotId}/cdp/json/version|list`)
-for stock CDP clients that cannot set headers; every other REST endpoint
-requires the `Authorization` header and answers 401 without it.
+In local mode, CDP clients unable to set headers may use `?token=<bearer>` on
+the `/api/slots/{slotId}/cdp` WebSocket upgrade and
+`/api/slots/{slotId}/cdp/json/version|list` discovery endpoints. Other
+authenticated REST endpoints require `Authorization`. External mode does not
+accept authentication through this query parameter.
 
 ### CDP WebSocket handshake
 
@@ -216,8 +224,9 @@ the WebSocket handshake, plus the `?token=` fallback noted above:
 
 kailash embeds an MCP (Model Context Protocol) server on the streamable-HTTP
 transport, registered as a plain servlet at `/api/mcp`
-(`McpServerConfiguration`). It exposes the same operations as the REST API as
-MCP tools, stateless and authenticated per request; the full client guide is
+(`McpServerConfiguration`). It exposes common REST resource operations as MCP
+tools, not every REST endpoint. Calls are stateless and authenticated per request;
+the full client guide is
 [MCP Server](guides/mcp-server.md).
 
 | Method | Path | Who | What |
@@ -326,17 +335,17 @@ the spec instead ([REST API](clients/rest-api.md#generating-your-own-client)).
 
 ## Error codes
 
-Codes are stable `PREFIX-NNNN` identifiers; the HTTP status is fixed per code.
-Treat `409 SLOT-1017` (transitional) as retry-later — and, on an acquire
-carrying an `idempotencyKey`, treat `410 SLOT-1016` (the key's bound slot has
-expired, reclamation pending) as retry-later too; everything else in the
-4xx range is "fix the request or the precondition".
+Handle errors by their stable `PREFIX-NNNN` code; each has a fixed HTTP status.
+`409 SLOT-1017` means an operation hasn't finished, so retry later. On acquire
+with an idempotency key, `410 SLOT-1016` means waiting for the expired slot to be
+reclaimed and the key freed. For other 4xx responses, check the request and
+preconditions before resending it unchanged.
 
 **Slot (`SLOT-…`)**
 
 | Code | HTTP | Meaning |
 | --- | --- | --- |
-| `SLOT-1001` | 404 | Slot does not exist (or is not yours — anti-enumeration); when the audit trail still holds the sweeper's RELEASE event, the message carries the reclaim — with the TTL-expiry attribution only when the slot was past its expiresAt at reclaim time (audit-anchored). |
+| `SLOT-1001` | 404 | Slot does not exist; access to another user's existing slot returns `403 AUTH-1004`. When the audit trail still holds the sweeper's RELEASE event, the message carries the reclaim — with the TTL-expiry attribution only when the slot was past its expiresAt at reclaim time (audit-anchored). |
 | `SLOT-1002` | 409 | Slot state does not satisfy the operation's precondition. Will **not** heal by itself (e.g. provisioning an already-`PROVISIONED` slot, disabling a category with active slots). |
 | `SLOT-1003` | 400 | Unknown category — the spec's `category` has no spec report on the classpath (typo, or the plugin's sdk jar is not mounted). |
 | `SLOT-1004` | 500 | Provision failed while the driver was setting up the resource. |
@@ -352,13 +361,13 @@ expired, reclamation pending) as retry-later too; everything else in the
 | `SLOT-1014` | 404 | Instance not found (an acquire-with-snapshot whose pinned source instance is no longer registered). |
 | `SLOT-1015` | 503 | Healthy instances exist but every candidate is at capacity. |
 | `SLOT-1016` | 410 | Slot TTL has expired. Two surfaces: the Chrome CDP relay handshake path, and an acquire carrying an `idempotencyKey` whose key is bound to an expired slot (reclamation pending — retry after the sweeper frees the key and the retry acquires a fresh slot). The sweeper reclaims it shortly. On the idempotent surface the response `message` is the verbatim diagnostic sentence (slot id and key), not an i18n summary — consume it as `messageKey` + `message` together. |
-| `SLOT-1017` | 409 | Slot is in a transitional state (`ALLOCATING`/`PROVISIONING`/`RELEASING`/`SNAPSHOTTING`/`RESTORING`) — another operation's I/O is in flight. Retry later; heals by itself. Also answered to an acquire carrying an `idempotencyKey` whose key is bound to a slot in a transitional state (a rival acquisition of the same key is in flight) — same retry-later semantics: keep the key and resend unchanged. On the idempotent surface the response `message` is the verbatim diagnostic sentence (slot id, key and current status), not an i18n summary — consume it as `messageKey` + `message` together. |
+| `SLOT-1017` | 409 | Slot is in a transitional state (`ALLOCATING`/`PROVISIONING`/`RELEASING`/`SNAPSHOTTING`/`RESTORING`) — another operation's I/O is in flight. Retry later; heals by itself. Also answered to an acquire carrying an `idempotencyKey` whose key is bound to a slot in a transitional state (an operation on the slot bound to the same key is running) — same retry-later semantics: keep the key and resend unchanged. On the idempotent surface the response `message` is the verbatim diagnostic sentence (slot id, key and current status), not an i18n summary — consume it as `messageKey` + `message` together. |
 | `SLOT-1018` | 404 | Snapshot not found (or not yours). |
 | `SLOT-1019` | 400 | Snapshot quota exceeded (per-owner count/bytes or global bytes). Delete old snapshots; nothing is evicted automatically. |
 | `SLOT-1020` | 501 | This category does not support snapshot template distribution (`acquire` with `snapshotId`) — Chrome and Hatchet declare it unsupported by design; all other categories support it. |
-| `SLOT-1021` | 409 | Snapshot placement has no candidate on the owning side — acquire-with-snapshot refuses rather than re-homing across owners. |
+| `SLOT-1021` | 409 | No candidate remains after filtering by the snapshot's owning agent. A snapshot with a source instance name must also use that original instance, not another instance on the same agent. |
 | `SLOT-1022` | 409 | Placement conflict — the placement pipeline refuses (tenant sites exhausted with provider fallback disabled / credential-group pinned instance unavailable / provider-pool quota exhausted / provider snapshot with fallback disabled). The response `message` is the verbatim diagnostic sentence (instance name, tenant, quota numbers), not an i18n summary: consume it as `messageKey` + `message` together — the `messageKey` is stable for localization, the `message` names the concrete cause. |
-| `SLOT-1023` | 501 | The category does not support the logs probe (e.g. chrome — browser contexts carry no log semantics; the driver's design-unsupported answer, translated like SLOT-1020). |
+| `SLOT-1023` | 501 | The category does not support the logs probe (e.g. the current Chrome plugin; its unsupported-operation result is translated like SLOT-1020). |
 | `SLOT-1025` | 400 | Spec field validation failed — an identifier, timeout/version range, credential shape or snapshot/template match did not pass validation, or an invalid `idempotencyKey` (checked on MCP and direct-call entries; the REST entry pre-intercepts it via bean validation); also answered to an acquire whose `idempotencyKey` is already bound to a slot acquired with a different `spec` or a different `snapshotId` than the one the key is bound to (resend the original request unchanged, use a new key, or release the bound slot first). The `message` is the verbatim diagnostic sentence, not an i18n summary — consume it as `messageKey` + `message` together. |
 | `SLOT-1026` | 409 | Instance name ownership conflict — the `(category, name)` is already registered by another agent, and a register declaring the same name from a different agent refuses to take it over (re-registering your own instances is a normal upsert and never answers this code). The whole register batch is rejected and rolled back; the requesting agent's WS connection (the connection that sent the clashing register) is dropped by the notify router as with any rejected register — the owning agent's connection is unaffected. The `message` is the verbatim diagnostic sentence naming the instance and both agentIds — consume it as `messageKey` + `message` together. Taking over an instance legitimately = remove it from the owning agent's declaration (its next register retires the row once it has no active slots) or clear the row via an operator DB intervention, then re-register. Each rejected attempt also lands one `INSTANCE_REGISTER` audit row with outcome `FAILURE` (detail: `category`/`name`/`existingAgentId`/`requestedAgentId`). |
 

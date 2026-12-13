@@ -4,12 +4,12 @@ tags: [category]
 
 # MySQL
 
-A `mysql` slot is a private database on a shared MySQL instance, with its own
-user: acquire drops and recreates a database named `kg-<8hex>[-<suffix>]` (the `<8hex>` part is 8 random hexadecimal characters, derived by kailash),
-creates (or reuses) the slot's user, and grants it `ALL` on that database and
-nothing else. The headline feature is **dual-version routing**: declare an
-8.4 and a 9.x instance side by side, and the `version` field decides which
-line your slot lands on. This page is the reference for the category.
+Need to test both MySQL 8.4 and 9.x? Register an instance of each and choose
+with `version` when acquiring. Each `mysql` slot gets a database on a shared
+instance, named `kg-<8hex>[-<suffix>]` with eight random hex characters.
+Acquire drops and recreates that database, creates or reuses the user, and
+grants `ALL` on the target database. Credential groups and
+`createSchemaPrivilege` affect access to other databases, as explained below.
 
 ## Spec fields
 
@@ -32,9 +32,8 @@ those three:
   `GRANT ALL ON <database>.*` is incremental, so reusing a group accumulates
   each member's database into the shared user's grants. A group username that
   already exists on the instance as a foreign account is rejected with `400`.
-- `precreateResource` — the database shell is always created at acquire
-  (`null` and `true` are equivalent — the database is what your application
-  consumes directly); explicit `false` is rejected with `400`.
+- `precreateResource` — both `null` and `true` create an empty database during
+  acquire. `false` is unsupported and returns `400`.
 - `version` — the driver declares `["8.*", "9.*"]`. `"8.4"` routes the slot
   to a healthy instance of the 8.4 line, `"9.x"` to the 9 line; `null` means
   no version filter. Matching is exact-or-`N.*`-prefix — note that a bare
@@ -52,13 +51,15 @@ Three things to know:
 
 - The seed connection does `USE <your database>` first — unqualified table
   names always land in your slot's database, never in someone else's.
-- Statements run **as the slot user** (least privilege: `ALL` on its own
-  database, nothing anywhere else). Admin-level statements (`CREATE USER`,
-  `GRANT`, cross-database writes) fail with a permission error.
-- Each statement commits **independently** — DDL implies commits in MySQL and
-  the statements are arbitrary SQL, so they are not wrapped in one
-  transaction. A failing statement leaves the earlier ones in place and marks
-  the slot `FAILED`; clean up with `release`.
+- Statements run **as the slot user**, with `ALL` on the requested database
+  by default. Credential groups and `createSchemaPrivilege` can extend the
+  database scope. Admin operations such as `CREATE USER` and `GRANT`, and
+  cross-database writes outside granted permissions, fail with a permission error.
+- The driver does not automatically wrap the SQL list in one transaction;
+  MySQL DDL can also commit implicitly. After a separate provision fails, the
+  engine attempts resource cleanup and retains a `FAILED` record. Call release
+  to remove the record and retry failed cleanup. Failure during acquire with
+  an inline seed runs resource cleanup and deletes the slot record.
 
 ## Credentials and connecting
 
@@ -79,13 +80,13 @@ The acquire response carries:
   the instance admin account.
 - `status`, `expiresAt` — the usual slot bookkeeping.
 
-One client caveat: Go's `database/sql` MySQL driver rejects `mysql://` URLs —
-build the DSN from `connection.host`/`port`/`database` instead.
+Using Go's `database/sql` MySQL driver? Build its DSN from `connection.host`,
+`port`, and `database`; it does not accept the `mysql://` URL.
 
 ## Minimal example
 
-Acquire with an inline seed, pinned to the 8.4 line — one call lands you at
-`PROVISIONED`:
+This example selects 8.4 and creates a table with initial rows. A successful
+response returns the slot at `PROVISIONED`:
 
 ```bash
 curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \

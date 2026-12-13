@@ -4,35 +4,31 @@ tags: [plugin-dev]
 
 # Anatomy
 
-What a kailash plugin **is**: an in-process jar pair (a contract jar + a runtime
-jar) that teaches the engine one new infrastructure category, with zero changes
-to the kailash core. This page covers the deliverables and module layout; the
-[SPI Contract](spi-contract.md) covers the code you write, and
-[Packaging & Loading](packaging-loading.md) covers how the jars reach a running
-server.
+To let Kailash manage a new resource type, write a plugin rather than changing
+core. Provide a contract jar describing requests and a driver jar executing
+resource operations. Start with the module layout below, implement the
+[SPI Contract](spi-contract.md), then use [Packaging & Loading](packaging-loading.md)
+to install it.
 
-A kailash plugin is an **in-process jar plugin** — plugin jars are mounted into
-the agent's `/plugins` directory (the eleven first-party plugins ship inside the
-`kailash-agent` image), and the directory is loaded onto the agent's classpath
-by the Spring Boot `PropertiesLauncher` (`LOADER_PATH=/plugins`). Adding a
-category means adding one pair of jars — the agent discovers everything through
-two standard registration files, so **the kailash core (engine/app) never
-changes**. The engine image itself is **driver-free** (agent-only topology,
-C2 Task 6a): it keeps only the sdk contracts (spec deserialization + category
-metadata) and routes every slot operation to an agent.
+Plugins are **jars loaded inside a JVM**, not separate processes. In a split
+deployment, the control plane needs the sdk jar for spec parsing and category
+discovery; the agent needs both sdk and driver jars to execute resource
+operations. Embedded deployments share one JVM and classpath. Mount third-party
+jars at `/plugins` on the appropriate hosts; see
+[Packaging & Loading](packaging-loading.md) for loader configuration. The control
+plane image contains no drivers; agents execute slot operations.
 
-!!! note "Authoritative references"
+!!! note "Start from an example"
 
-    This is a contract-level guide. The first-party plugins are the authoritative
-    reference implementations — especially
-    [`kailash-plugin-demo`](https://github.com/qiangyt/kailash/tree/main/plugins/kailash-plugin-demo),
-    the minimal zero-container template that every code block on these pages is
-    modeled after.
+    If you're unsure how a method should work, start with
+    [`kailash-plugin-demo`](https://github.com/qiangyt/kailash/tree/master/plugins/kailash-plugin-demo).
+    It needs no containers and forms the basis of these code examples. Other
+    first-party plugins provide full resource-specific implementations.
 
 ## The deliverable: two jars
 
-One plugin = one Maven aggregator with two nested modules, producing two jars
-(same shape as every first-party plugin):
+Put sdk and driver submodules under one Maven aggregator, producing a jar
+from each. You can follow the same layout as the first-party plugins:
 
 ```text
 your-plugin/                              # aggregator pom (packaging=pom, no jar)
@@ -52,10 +48,11 @@ your-plugin/                              # aggregator pom (packaging=pom, no ja
             └── org.springframework.boot.autoconfigure.AutoConfiguration.imports
 ```
 
-**sdk jar — the contract.** `SlotSpec`/`SeedSpec` subclasses (each carrying the
-`@JsonTypeName` discriminator), the `SpecModule` report that registers them with
-the engine, and the spec-to-request translators the engine calls before invoking
-your driver. It depends only on `kailash-sdk`. Consumers outside the server —
+**sdk jar — the contract.** It contains `SlotSpec`/`SeedSpec` subclasses with
+`@JsonTypeName`, a `SpecModule` object declaring types and translation entry
+points, and the spec translators. The ServiceLoader registration file lists
+the `SpecModule` implementation class for host discovery. It depends only on
+`kailash-sdk`. Consumers outside the server —
 generated clients, integration tests — depend on the sdk jar to write a correct
 `spec.category`; see [Specs & Credentials](../concepts/specs-credentials.md).
 
@@ -65,18 +62,17 @@ infrastructure client library, and the engine — the engine dependency is a
 name-string guard at compile time and `test` scope in practice (see
 [Spring wiring](spi-contract.md#spring-wiring)).
 
-Drop both jars into `/plugins` and they are loaded — nothing else ships in a
-plugin jar. Drivers never start or manage containers: infrastructure instances
+Place each host's required jars in its `/plugins` directory. Drivers never start or manage containers: infrastructure instances
 are declared by the deployment side (the owning agent's `agent.yml`) and
 resolved by name at runtime
 ([Instances & Placement](../concepts/instances-placement.md)).
 
 ## Why zero core diff works
 
-Discovery runs through exactly two channels, both standard Java /
-Spring mechanisms — no core code knows any plugin by name:
+Core doesn't need to name your plugin because hosts discover it through two
+standard mechanisms:
 
-1. **`SpecModule` report** — discovered via `java.util.ServiceLoader` from the
+1. **`SpecModule` metadata object** — discovered via `java.util.ServiceLoader` from the
    `META-INF/services/...` file in the sdk jar. The **engine** reads it (spec
    deserialization, category existence, field introspection) — that is how a
    category stays visible to the control plane even though the engine image
@@ -85,20 +81,19 @@ Spring mechanisms — no core code knows any plugin by name:
    `AutoConfiguration.imports` file in the driver jar. The **agent's** registry
    injects `List<SlotDriver>` and gathers every driver bean on its classpath.
 
-Everything else — duplicate detection, consistency checks — is
-reconciliation each host runs against whatever it discovered
-([startup reconciliation](packaging-loading.md#startup-reconciliation)). If both
-files are present and consistent, the plugin loads; if not, the process refuses
-to start instead of degrading silently.
+Each host also checks duplicate category ids and other consistency rules;
+see [Startup reconciliation](packaging-loading.md#startup-reconciliation).
+A category appearing in the control plane confirms sdk discovery, not that the
+agent loaded its driver. Check instance health and exercise acquire/use/release.
 
-For first-party plugins the same pair of jars ships inside the `kailash-agent`
-image at build time, so the bundled stack needs no runtime mount. Third parties
-use the `/plugins` mount on the agent — everything sits on one classpath and is
-indistinguishable to the agent's driver registry.
+First-party sdk jars ship with the control-plane image; sdk and driver jars
+ship with the agent image. Third-party deployments mount jars according to the
+same host roles. Embedded deployments provide both jars in one `/plugins`
+directory.
 
 ## Package and naming conventions
 
-Follow the first-party layout so readers can navigate any plugin the same way:
+Keeping these names makes examples and sdk/driver code easier to navigate:
 
 - Aggregator artifact `kailash-plugin-<cat>`, submodules
   `kailash-plugin-<cat>-sdk` and `kailash-plugin-<cat>-driver`.

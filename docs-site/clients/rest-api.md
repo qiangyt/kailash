@@ -4,16 +4,17 @@ tags: [client]
 
 # REST API
 
-Everything kailash does is one REST API — the six language clients are thin
-wrappers over it, and nothing they do is unavailable to you directly. This
-page is for languages without a client, for quick scripts, and for debugging:
-how to authenticate with curl, the two calls every workflow needs, and where
-to get the OpenAPI spec the clients are generated from.
+For a quick script, debugging, or a language without a client, use HTTP
+directly. The six language clients call these same resource-management APIs.
+Start with curl authentication, acquisition, and release, then get the running
+instance's OpenAPI spec if you want to generate your own client.
 
 ## Authentication
 
-All `/api/*` endpoints require authentication. Two options, both shown
-against `http://<your-host>:48080`:
+Except for login, `/api/*` requests require authentication. The two methods
+below apply to local mode, using `http://<your-host>:48080`. External mode
+requires a Bearer JWT issued by the external IAM; see
+[Auth & Ownership](../concepts/auth-ownership.md).
 
 - **HTTP Basic** — send credentials on every request:
 
@@ -38,7 +39,7 @@ The full model — ROOT/USER/AGENT roles, slot ownership, the external auth mode
 where Basic and login are disabled — is in
 [Auth & Ownership](../concepts/auth-ownership.md).
 
-## The two calls every workflow needs
+## Start with acquire and release { #the-two-calls-every-workflow-needs }
 
 **Acquire** — `POST /api/slots`. A `redis` slot with the required base fields
 (`callerApp`, `callerRun`, `timeoutSeconds` — required on every category):
@@ -95,8 +96,8 @@ curl -sS -u <user>:<password> -X DELETE \
 
 ## Getting the OpenAPI spec
 
-The clients are generated from the server's own OpenAPI document. Get it from
-a running instance:
+Generate against the OpenAPI document from the instance you'll use, so the
+client includes that instance's registered plugins:
 
 - `GET /v3/api-docs` — this endpoint requires no credentials, and the
   document covers every category registered on that

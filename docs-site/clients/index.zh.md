@@ -4,9 +4,15 @@ tags: [client]
 
 # 客户端
 
-kailash 就是一个 REST API，但你不必直接手写 HTTP 调用。六门语言的 client 全部从服务端的 OpenAPI spec 生成、随仓入库，各自带一个手写的薄门面（推荐的入口）。本页把同一个「acquire → 用 → release」回合用六门语言并排摆出来，再指你去各语言专页。你的语言不在列？看 [REST API](rest-api.zh.md) 页——怎么直接驱动 API、怎么从 spec 自己生成 client 都在那里。
+把资源申请和清理放进测试代码，就不用每次手动准备环境。先选你使用的语言：下面六个
+例子做同一件事——申请 Redis slot、读取连接信息，再释放。client 从 OpenAPI 生成，
+另有手写入口帮你配置连接和认证。没有合适的语言？可以直接调 [REST API](rest-api.zh.md)，
+也可以用 OpenAPI spec 生成自己的 client。
 
-下面的例子都是：acquire 一个 `redis` slot、打印连接 URL、在 `finally`（或该语言的等价物）里 release——这种形态会把底层资源一起清掉。把 `http://<your-host>:48080` 换成你的服务器地址，`<user>` / `<password>` 换成你的账号。每段示例还带了一个 `idempotencyKey`（Python 与 Rust 里是 `idempotency_key`）：你的键绑定的 slot 还活着时，同键 + 原样 spec 重发返回既有 slot，不会建第二个——见[幂等 acquire](../concepts/slots-lifecycle.zh.md#idempotent-acquire)。
+先把示例里的 `http://<your-host>:48080` 和账号替换成你的配置。示例打印 Redis URL，
+最后释放 slot 和底层资源。请求也带了 `idempotencyKey`（Python、Rust 用
+`idempotency_key`）：调用超时后，同键、同 spec 重发可取回仍有效的 slot，避免重复创建。
+完整重试规则见[幂等 acquire](../concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
 ## 同一个调用，六门语言 { #the-same-call-in-six-languages }
 
@@ -188,8 +194,8 @@ client 版本跟随 kailash 发版版本——用与你服务器一致的那个�
 ## 每个 client 都一样的地方 { #what-every-client-shares }
 
 - **全量生成 + 门面**：api、model、runtime 全部从 OpenAPI spec 生成入库；手写门面只负责把生成件组装起来、管好 `Authorization` 头。（Java 例外：api 类为生成物，DTO 直接复用 `kailash-sdk`，见 Java 页。）
-- **同一认证模型**：构造时传用户名/密码即每请求 HTTP Basic；或调 `login()` 换 Bearer token（服务端 TTL 12h）、`logout()` 吊销。细节见[认证与归属](../concepts/auth-ownership.zh.md)。
-- **同一错误形态**：服务端错误统一归一成 `status` / `message` / `messageKey` 三个字段——按 `messageKey` 分支或喂给 i18n。
+- **同一认证模型**：local 模式可用用户名、密码发送 HTTP Basic，或通过 `login()` 换取 Bearer token（服务端默认有效时长 12h），通过 `logout()` 吊销。external 模式使用 IAM 签发的 Bearer JWT。见[认证与归属](../concepts/auth-ownership.zh.md)。
+- **同一错误形态**：服务端错误统一归一成 `status` / `message` / `messageKey` 三个字段——按 `messageKey` 选择错误处理方式或生成本地化提示。
 - **不自动重试；超时缺省各有不同**：Java 默认 10 秒（`ApiClient.DEFAULT_TIMEOUT`），可用
   `KailashApiClient.builder().timeout(...)` 覆盖。其它 client 的超时配置见各语言专页。所有 client 都不会自动重试。
 - **同一多态 spec**：acquire 的 `spec` 以 `category` 为鉴别字段——各 category 的字段形态见 [Categories 章](../categories/redis.zh.md)。

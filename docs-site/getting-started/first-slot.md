@@ -1,12 +1,14 @@
 # Your First Slot
 
-This page walks through the complete slot lifecycle — acquire, seed, use,
-snapshot, re-acquire from the snapshot, release — using PostgreSQL, the
-category that exercises every stage. It is for readers who want to understand
-what is actually happening behind the [Quickstart](quickstart.md) calls. All
-examples assume the full stack from [Deploy Your Own](deploy-your-own.md) at
-`http://<your-host>:48080` and HTTP Basic auth (`-u <user>:<password>`). The
-standard and embedded stacks expose the same API on `12080` and `14080`.
+Your test needs tables and initial rows, not just an empty database. It would
+also be useful to reuse that setup on the next run. Here you'll acquire a
+PostgreSQL schema, load a seed, query it, take a snapshot, and acquire a new slot
+from that snapshot—with the response and cleanup steps along the way.
+
+Start the full stack using [Deploy Your Own](deploy-your-own.md). These examples
+use `http://<your-host>:48080` and HTTP Basic auth (`-u <user>:<password>`);
+standard and embedded use ports `12080` and `14080`. For just an acquire and
+release, start with the [Quickstart](quickstart.md).
 
 ## 1. Acquire
 
@@ -24,7 +26,7 @@ The `spec` fields, line by line:
 | `callerApp` | Required audit attribution: which suite is using the slot (max 64 chars). |
 | `callerRun` | Required audit attribution: which run of that suite (max 64 chars). |
 | `timeoutSeconds` | Required TTL in seconds. On expiry the slot is reclaimed automatically. Omitting it is a 400; the cap is the server-side `kailash.slot.max-timeout` (default 1h). |
-| `schemaSuffix` | PostgreSQL-specific: a suffix for the schema name. The driver derives the real name — `kg_<8hex>_<suffix>` — so parallel slots never collide. |
+| `schemaSuffix` | PostgreSQL-specific: a suffix for the schema name. The driver generates a schema name with a random prefix: `kg_<8hex>_<suffix>`. |
 | `seed` | Optional (omitted above): initial data, applied at provision. |
 
 Response `200` (values abbreviated):
@@ -59,7 +61,7 @@ Response `200` (values abbreviated):
   credentials — pass them separately). The full key set is on the
   [category page](../categories/postgresql.md).
 - `credentials` — a per-slot database role, not the instance admin.
-- `status: ALLOCATED` — the shell exists but nothing has been seeded.
+- `status: ALLOCATED` — the resource has been created, but no seed has been loaded.
 - `expiresAt` — the hard deadline (acquire time + `timeoutSeconds`).
 
 ## 2. Seed (provision)
@@ -75,20 +77,25 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots/slot-V1
 JSON
 ```
 
-The statements run in order, inside your schema, as your slot role — each
-statement commits independently (arbitrary SQL cannot be wrapped in one
-transaction), so a failing statement leaves the earlier ones in place and the
-slot marked `FAILED`; clean up with `release`. The slot is now `PROVISIONED`.
+The statements run in order, inside your schema, as your slot role. Kailash
+uses JDBC's default auto-commit behavior and does not create one transaction
+for the entire SQL list. When all statements succeed, the slot becomes
+`PROVISIONED`.
 
-Shortcut: passing the same `seed` object inline in the acquire `spec` lands you
-at `PROVISIONED` in one step. Two paths, same destination.
+This is a separate provision call: when a statement fails, earlier statements
+may already have committed, but the engine then attempts to delete the created
+resources and retains a `FAILED` slot record. Call `release` to remove that
+record and retry any resource cleanup that failed. Failure during acquire with
+an inline seed also runs resource cleanup, but deletes the slot record.
+
+You can also pass the same `seed` object in the acquire `spec`. After the seed
+loads successfully, the returned slot is already `PROVISIONED`.
 
 ## 3. Use it
 
-`urls.libpqAuth` is exactly the `psql` invocation below — the URL pins
-`search_path` to your schema, so unqualified SQL lands there by default; the
-example still qualifies the table with your schema (`resourceName`), which
-works the same:
+Pass `urls.libpqAuth` directly to `psql`; it already sets `search_path`.
+Unqualified table names resolve in your schema too. The example includes
+`resourceName` explicitly so you can see which table is queried:
 
 ```bash
 psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
@@ -118,14 +125,12 @@ Response `200`:
 { "snapshotId": "snap-k7Fj3KcYx0mQ9pL2wN8aB", "slotId": "slot-V1StGXR8-Z5jdHi6B-myT", "createdAt": "2027-01-01T12:10:00Z", "autoDeleteOnRelease": false }
 ```
 
-A PostgreSQL snapshot captures the schema's table definitions and row data
-into a server-side store. The `autoDeleteOnRelease: false` flag makes it an
-independent, long-lived template that survives the release of its source slot
-— this walkthrough depends on that in step 6. (The default is `true`: a
-snapshot created without the flag is a release-scoped baseline, deleted
-automatically when the slot is released — handy for per-test reset baselines,
-useless as a template. Templates are opt-in.) Snapshots are also private —
-only the owner (or ROOT) can see or use them.
+The snapshot saves the schema's table definitions and rows. We explicitly set
+`autoDeleteOnRelease: false` because step 5 releases the source slot and step 6
+still needs the snapshot to create a new one.
+
+For resetting tests within the same slot, the default `true` is enough: release
+also deletes the snapshot. Either kind is private to its owner and ROOT.
 
 ## 5. Release the source slot
 
@@ -158,9 +163,10 @@ psql "postgresql://ku_e5f6a7b8:<password>@<your-host>:45432/kailash?options=-c%2
   -c 'SELECT * FROM kg_e5f6a7b8_replay.t;'
 ```
 
-Same two rows as step 3. This is the standard way to give every test run an
-identical, pre-seeded database in one call. (You can also roll a slot back to
-its own snapshot in place via `POST /api/snapshots/{snapshotId}/restore`.)
+You'll see the same two rows as step 3, but in a new schema. The next test run
+can use this `snapshotId` again instead of repeating the initialization SQL.
+To reset the original slot rather than create another, call
+`POST /api/snapshots/{snapshotId}/restore`.
 
 ## 7. Clean up
 

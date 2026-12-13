@@ -4,18 +4,17 @@ tags: [administration]
 
 # Meta & Snapshot Stores
 
-This page covers where kailash keeps its own state — the meta database and the
-snapshot payload store — and the operational procedures around them: switching
-the meta store engine, backing up and restoring, and the Flyway caution when
-upgrading across schema changes.
+Before upgrading or restoring services, check what needs to survive. Kailash
+records live in the meta database, snapshot contents in agent files, and managed
+resource data in their own stores. Backing up just one is not enough. The sections
+below cover locations, consistent backups, recovery, and migration failures.
 
 ## What the meta database holds
 
-Everything that must survive a restart lives in one small database: slot and
-snapshot records, users, the instance registry, category enablement overrides,
-credential groups, and the audit trail. Because it is all persisted, a restart
-loses nothing — releasing a slot acquired before the restart still works, and
-expired slots keep being reclaimed on schedule.
+You can still find and release slots after a restart because their records
+aren't held only in memory. The meta database stores slots, snapshot records,
+users, instance registrations, category overrides, credential groups, and audit
+history. Background jobs use those records to continue expiry reclamation.
 
 ## Meta store: SQLite by default, MySQL by configuration
 
@@ -32,8 +31,8 @@ startup either way (JPA runs in validate-only mode).
   `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD` keys in the compose
   service environment. The full and standard stacks already do this: their
   `mysql-meta` service is kailash's metadata database, not a slot resource.
-  Run kailash's state database on its own instance — meta traffic never competes
-  with slot workloads. Choose this once several machines acquire concurrently:
+  The state database uses a separate instance from slot test data.
+  Choose this once several machines acquire concurrently:
   SQLite's single-writer tuning is built for one writer at a time.
 
 ## Snapshot payloads: the agent's file store
@@ -51,8 +50,9 @@ survive container recreation. All three deployment stacks mount
 `./data/agent-snapshots` at the in-container `/data/agent-snapshots`:
 `kailash-agent` in full/standard, and the embedded agent host in embedded. Two
 category exceptions:
-`demo` snapshots live in driver memory and do not survive, and `chrome` has
-no snapshot semantics at all.
+`demo` data and snapshots live in the driver process's memory and are lost when
+that agent process restarts (the Kailash process in embedded deployments).
+The current `chrome` plugin does not support snapshots.
 
 Template snapshots (`autoDeleteOnRelease: false`) are long-lived objects with no
 TTL; timeout reclamation never touches them, and the only reclaim path is an
@@ -81,9 +81,9 @@ python3 restore.py infra backups/infra/...tar.gz
 python3 check.py --smoke-slot
 ```
 
-The manual equivalent remains: stop the stack, copy the data somewhere safe,
-then start it — but `./data` alone is **not** the whole state. A complete
-manual backup needs three things:
+For a manual backup, stop the stack and copy the files, but don't take only
+`./data`. Recovery also needs the matching encryption key and configuration.
+Include these three parts:
 
 1. `./data` — the meta store, resource data trees and `./data/agent-snapshots`;
 2. `.env.local` — the deployment credentials, **including
@@ -111,37 +111,27 @@ while the stack is down). Plan for downtime; there is no online backup.
 Verify after a restore: `curl -fsS http://<your-host>:48080/actuator/health`,
 then acquire, use and release a real slot end to end.
 
-## Upgrade caution: never hand-edit the meta schema
+## If an upgrade fails, check the migration first { #upgrade-caution-never-hand-edit-the-meta-schema }
 
-Flyway guards the **migration history**: on startup it re-computes each
-applied migration's checksum from the script inside the image and compares it
-with `flyway_schema_history` — a mismatch refuses the start. What that check
-cannot see is out-of-band DDL on the tables themselves: a hand-`ALTER` (say,
-widening a column in a hurry) leaves no trace in the migration history, so
-kailash may well still start — the drift surfaces later, when a shipped
-migration assumes the canonical shape of a column you changed, or when the
-schema no longer matches what the entities validate against. Hand-editing the
-meta schema buys a limp today and a wedge tomorrow. The clean recovery when
-the meta data is disposable — it usually is, slots being ephemeral — is to
-rebuild the meta store from scratch, per stack:
+At startup, Flyway compares applied migration checksums with
+`flyway_schema_history` and refuses startup on a mismatch. A manual `ALTER`
+does not update migration history and can cause a later migration or JPA
+schema validation to fail. Use supported migrations to repair the schema;
+do not treat manual schema edits or deleting the meta database as routine recovery.
 
-```bash
-docker compose --env-file .env --env-file .env.local down
+The meta database holds users, tokens, tenants, slot ownership, credential
+groups, snapshot indexes, and audit records. Agent registration can restore the instance list, not those records.
+**Deleting the meta database can also cause snapshot files to be lost**: agents
+clean orphan files against the control plane's snapshot-reference list. An
+empty database can send an empty list and cause old `.snap` files to be deleted;
+the short file-protection period does not guarantee their retention.
 
-# embedded (SQLite): delete the meta file
-rm -f data/kailash/kailash.db
-
-# full / standard (MySQL): delete the dedicated meta instance's data directory
-rm -rf data/mysql-meta
-
-docker compose --env-file .env --env-file .env.local up -d
-# Flyway recreates the schema from zero; the agent re-registers its instances on reconnect
-```
-
-The agent's snapshot payloads survive both rebuilds. Engine-internal
-databases are untouched by this — hatchet's meta PostgreSQL has its own data
-directory and its own lifecycle. The rule of thumb: fix the meta schema
-forward through releases, never by hand; if it is already wedged, rebuild it.
+For migration or schema failures, stop the affected control-plane and agent
+services first. Preserve the meta database, `KAILASH_META_ENCRYPTION_KEY`,
+agent snapshot directories, and managed resource data. Restore a consistent
+point-in-time backup or apply a supported migration repair. Confirm the data
+and key match before starting services, then verify resource access, snapshot
+restore, and release.
 
 ## What's next
 

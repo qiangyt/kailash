@@ -1,12 +1,12 @@
 # Snapshots
 
-This page explains snapshots — capturing a slot's data into a long-lived
-template, stamping out new slots from it in one call, and the ownership and
-quota rules around both. It is for users who want every test run to start
-from the same prepared dataset. The hands-on walk-through is steps 4–6 of
-[Your First Slot](../getting-started/first-slot.md).
+Repeating initialization can take more work than the test itself. A snapshot
+saves prepared data so you can reset the original slot or acquire another one.
+Choose its lifetime first: by default it is deleted with the source slot; set
+`autoDeleteOnRelease: false` to keep it for later runs. Try steps 4–6 of
+[Your First Slot](../getting-started/first-slot.md) for the calls.
 
-## A snapshot is a template
+## Baseline and template snapshots
 
 `POST /api/slots/{slotId}/snapshot` captures the slot's data — for PostgreSQL,
 the table definitions and row data of the slot's schema — into a payload file
@@ -15,16 +15,13 @@ under the agent's `agent.snapshot.dir`; the engine keeps only the metadata
 row). Snapshot ownership follows the instance: every snapshot records its
 owning `agentId`, and the payload never leaves that agent's host.
 
-One flag decides what kind of snapshot you get, and it is part of the request
-body: **`autoDeleteOnRelease` (default `true`)**. With the default, the
-snapshot is a *release-scoped baseline* — it is deleted automatically when the
-slot is released, whether by an explicit `DELETE /api/slots/{slotId}` or by
-the slot-TTL sweeper reaping an expired slot. That is the right choice for
-per-test reset baselines (the common case): nothing leaks even if the test
-runner is killed mid-run. Pass **`"autoDeleteOnRelease": false`** and the
-snapshot becomes a *template*: the payload survives restarts and,
-crucially, the **release of its source slot** — an independent object, not a
-sidecar of the slot it came from.
+The request's **`autoDeleteOnRelease` (default `true`)** determines snapshot
+lifetime. Default snapshots are deleted when the source slot is released,
+whether explicitly or by the expiry sweeper. Background reclamation still
+cleans these baselines after a test process stops. With
+**`autoDeleteOnRelease: false`**, a snapshot can serve as a template and is not
+deleted by source-slot release. Restart persistence requirements are described
+in [storage](../administration/meta-and-snapshot-stores.md).
 
 To use one as a template, add `snapshotId` to a normal acquire:
 
@@ -34,51 +31,47 @@ To use one as a template, add `snapshotId` to a normal acquire:
  "snapshotId": "snap-k7Fj3KcYx0mQ9pL2wN8aB"}
 ```
 
-The response is a brand-new slot — new `slotId`, new random resource name,
-new per-slot credentials — already at `PROVISIONED`, with the snapshot's
-contents inside. One call replaces the acquire → provision sequence. (Drivers
-get this as a standard composition — create the shell, then restore into it; if
-the restore fails the shell is torn down again, so nothing half-made leaks.)
+On success you get a new slotId, resource name, and credentials, already at
+`PROVISIONED`. The driver creates an empty resource and restores the snapshot
+into it; a failed restore cleans up the resource created by this call.
 
-The guard rails, all checked before anything is created: the snapshot must
-exist and be yours (or be ROOT-visible) — anything else gets the same
-`404 SLOT-1018` — be finished — a still-creating snapshot is `409 SLOT_TRANSITIONAL`, retry later
-— and its category must match your spec's category (`400`). One more
-per-category rule: categories without template-distribution support (chrome,
-hatchet) reject the request with `501 SLOT-1020`.
+Before acquiring from a snapshot, check that you own it (or are ROOT), it has
+finished, and its category matches your request. Unknown or foreign snapshots
+return `404 SLOT-1018`; unfinished ones return `409 SLOT_TRANSITIONAL` to retry
+later; a category mismatch returns `400`. All checks precede resource creation.
+Chrome and Hatchet do not support template distribution and return `501 SLOT-1020`.
 
 ## Snapshot + seed: fixed order
 
-You can pass both a `snapshotId` and an inline `seed` in the same acquire. The
-order is fixed: **snapshot first, seed after** — the snapshot lays the base,
-your seed applies increments on top. The result is still a single slot at
-`PROVISIONED`.
+You can pass both `snapshotId` and an inline `seed` in the same acquire.
+The order is fixed: **restore the snapshot, then execute the seed**. The seed
+can perform the initialization operations supported by its category; it is
+not limited to appending data. The slot is returned as `PROVISIONED` only
+after both steps succeed.
 
 ## Lifecycle: release-scoped by default, explicit opt-in for templates
 
 The two kinds of snapshot have opposite lifecycles:
 
-- **Baseline (`autoDeleteOnRelease: true`, the default)** — deleted together
-  with its source slot, on every slot-teardown path: an explicit `release`
-  and the sweeper's TTL reap of an expired slot. Leak-proof by construction:
-  even a killed test runner leaves nothing behind beyond the slot's own TTL
-  (capped, default 1h). To keep a snapshot's data after the slot is gone, take
-  it as a template instead.
+- **Baseline (`autoDeleteOnRelease: true`, the default)** — deleted with its
+  source slot on explicit release or expiry reclamation. Background reclamation
+  still handles it after a test process is killed; TTL expiry does not mean
+  cleanup has already completed. Create a template explicitly to retain the
+  snapshot after source-slot release.
 - **Template (`autoDeleteOnRelease: false`)** — deliberately decoupled from
   slot housekeeping: `release` does **not** cascade, the snapshot itself has
   **no TTL**, and the only reclaim path is an explicit
   `DELETE /api/snapshots/{snapshotId}` by the owner (or ROOT).
 
-Because templates never auto-delete, their creation is guarded by **per-owner
-quotas** instead of expiry: `kailash.snapshot.max-per-owner` (count, default
-**20**), `kailash.snapshot.max-bytes-per-owner` (bytes, unlimited by default),
-and the global backstop `kailash.snapshot.max-total-bytes` (default **20 GB**).
-Leaving all three keys unconfigured does not mean "no limit": the count and
-global-bytes defaults still apply, so an authenticated user cannot fill the
-disk by taking snapshots over and over. Raise a limit by configuring a larger
-value explicitly. When a limit is hit, creation is rejected with `400 SLOT-1019`
-and the error message points you at `DELETE` — quotas only ever refuse new
-snapshots, they never evict existing ones.
+Templates don't expire automatically, so watch their quotas. Defaults are
+**20** per owner (`kailash.snapshot.max-per-owner`), no per-owner byte limit
+(`kailash.snapshot.max-bytes-per-owner`), and **20 GB** globally
+(`kailash.snapshot.max-total-bytes`). These defaults still apply if you leave
+the settings unconfigured.
+
+Exceeding a quota returns `400 SLOT-1019` for the new snapshot without evicting
+existing ones. Delete unused templates first; raise the relevant limit explicitly
+if you need more capacity.
 
 ## Visibility: strictly private
 
@@ -135,22 +128,24 @@ exactly as before.
 
 ## restore vs acquire-with-snapshot: which one do I want?
 
-`POST /api/snapshots/{id}/restore` always rolls **the snapshot's own source
-slot** back to the snapshot's data — it is a slot-level checkpoint (undo this
-slot's changes since the snapshot). It cannot target a different slot, by
-design: cross-slot stamping is the job of **acquire-with-snapshot** (pass
-`snapshotId` on acquire), which creates a brand-new slot from the template and
-goes through the full acquire path (capacity, placement, ownership).
+To reset **the original slot**, use `POST /api/snapshots/{id}/restore`. It
+restores the snapshot's own source slot and accepts no other target. To get
+**a new slot**, pass `snapshotId` to acquire instead. That creates the resource
+with the usual capacity, placement, and ownership checks.
 
-Because the payload lives on the owning agent's disk, ownership also steers
-placement: an acquire carrying a `snapshotId` only considers instances of the
-snapshot's owning agent (the agent reads the file locally when restoring); if
-that agent has no healthy, compatible instance the acquire fails with `409
-SLOT-1021` rather than re-homing the snapshot to another agent. Restore
-likewise requires the slot and the snapshot to share the same owning agent
-(`400` otherwise). The engine keeps the agent's payload directory reconciled —
-it pushes the authoritative snapshot-ref list to each agent, and files no
-longer in it are treated as orphans and cleaned up.
+Snapshots record the source instance name and owning agent. When a source
+instance name is present, acquire with `snapshotId` must use that original
+instance and satisfy the agent-ownership constraint; another compatible
+instance on the same agent is not a substitute. An unregistered source returns
+`404 SLOT-1014` (`INSTANCE_NOT_FOUND`); an unhealthy source returns
+`400 SLOT-1012` (`INSTANCE_UNREACHABLE`). If agent-ownership filtering leaves
+no candidate, acquire returns `409 SLOT-1021`. Restore likewise requires the
+slot and snapshot to share an agent, otherwise it returns `400`.
+
+The owning agent reads the payload locally. The engine sends the valid snapshot
+ref list to agents for reconciliation; files absent from the list are cleaned
+as orphans. Backups and restores must therefore preserve both the metadata
+snapshot index and the agent files.
 
 A common mistake: calling restore expecting it to fill a *new* slot. If your
 slot is not the snapshot's source slot, restore is not your tool — acquire
@@ -159,11 +154,16 @@ APIs: `SlotDriver.restore` targets whatever slot the engine passes it — the
 source slot on the restore endpoint, the fresh slot on
 acquire-with-snapshot.)
 
-### Restore is data-level, not a clean reset
+### PostgreSQL: restoring the source slot resets data { #restore-is-data-level-not-a-clean-reset }
 
-Restore reloads **data**, not structure. For each table that existed at snapshot
-time the engine truncates it (structure kept) and reloads the snapshot's rows,
-then resets sequences — it never executes CREATE/DROP TABLE DDL. (One narrow
+Whether a source-slot restore preserves or rebuilds structures depends on the
+category: Elasticsearch deletes and recreates its index, while Redis flushes
+the db and restores keys. The following describes only PostgreSQL's same-schema
+restore.
+
+The PostgreSQL driver truncates each snapshotted table, preserves its structure,
+reloads rows through COPY, and resets sequences. It does not replay CREATE/DROP
+TABLE DDL. (One narrow
 exception: a foreign-key cycle batch containing non-deferrable constraints has
 those constraints dropped and re-added around the row load.) Two consequences
 follow:
@@ -171,16 +171,16 @@ follow:
 - **Objects created after the snapshot stay.** A table, view or anything else
   you added to the schema after taking the snapshot is not in the snapshot's
   payload, so restore neither drops it nor touches it.
-- **Structural drift fails loudly.** If you `ALTER`ed a snapshotted table after
-  the snapshot (added, dropped or retyped columns), the reload's column list no
-  longer matches the table and the restore fails (`500 SLOT-1007`) instead of
-  guessing. Need a truly clean slate? Release and acquire again (optionally
-  from a snapshot template).
+- **Table-structure changes can make restore fail.** Changes to column names,
+  counts, or types can leave the snapshot's column list incompatible with the
+  current table. Restore returns `500 SLOT-1007` rather than inferring a
+  structure conversion. To recreate the resource, release and acquire again,
+  optionally from a template snapshot.
 
 ## Restore timeout budget
 
 Restore is dispatched as **two ordered instructions to the agent, split by
-credential channel**: an admin step (shell parameters, instance admin
+credential channel**: an admin step (resource parameters, instance admin
 credentials) followed by a slot step (the slot's own credentials). Each
 instruction gets its own wait budget — the per-operation default is **1800
 seconds** (`kailash.agent.operation-timeouts.restore` overrides it) — the

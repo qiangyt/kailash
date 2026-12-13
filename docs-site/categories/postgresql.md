@@ -4,12 +4,12 @@ tags: [category]
 
 # PostgreSQL
 
-A `postgresql` slot is a private schema on a shared PostgreSQL instance, with
-its own database role: acquire returns a schema named `kg_<8hex>_<suffix>` (the `<8hex>` part is 8 random hexadecimal characters, derived by kailash),
-plus a per-slot role that owns it. This page is the reference for the
-category — spec fields, seed shape, what the acquire response carries, and
-the behaviors specific to this plugin. The full lifecycle walk-through uses
-this category: see [Your First Slot](../getting-started/first-slot.md).
+You can run integration tests against real PostgreSQL without starting an
+instance for each test. Acquire a `postgresql` slot to get a private schema
+on a shared instance and a database role that owns it. The schema is named
+`kg_<8hex>_<suffix>`, with eight randomly generated hexadecimal characters.
+Use this page for parameters and connections, or follow
+[Your First Slot](../getting-started/first-slot.md) to try the complete flow.
 
 ## Spec fields
 
@@ -18,7 +18,7 @@ acquire `spec` object):
 
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `schemaSuffix` | string | yes | — | Suffix for the schema name. The driver derives the full name `kg_<8hex>_<suffix>`, so parallel slots never collide. Validated as a PostgreSQL identifier (`^[a-zA-Z_][a-zA-Z0-9_]{0,62}$`); the derived full name must stay within the 63-byte identifier limit, so keep suffixes short — the `kg_<8hex>_` prefix already takes 12 characters. |
+| `schemaSuffix` | string | yes | — | Suffix for the schema name. The driver generates the full name `kg_<8hex>_<suffix>` with a random prefix. Validated as a PostgreSQL identifier (`^[a-zA-Z_][a-zA-Z0-9_]{0,62}$`); the derived full name must stay within the 63-byte identifier limit, so keep suffixes short — the `kg_<8hex>_` prefix already takes 12 characters. |
 | `seed` | object | no | empty | Initial data applied at provision; see [Seed fields](#seed-fields). |
 | `createSchemaPrivilege` | boolean | no | `null` (= not granted) | Tri-state. `true` grants the slot role database-level `CREATE` (`GRANT CREATE ON DATABASE`), so it can create its own schemas — needed by test suites that manage their own schema sets. PostgreSQL has no schema-level wildcard grant, so the grant is database-wide. Default not granted (least privilege). |
 
@@ -31,9 +31,8 @@ on those three:
 - `requestedCredentials` — supported. Slots in one credential group share a
   single role (the group username you pass, or `ku_<8hex>` for a fresh group)
   and are pinned to one instance.
-- `precreateResource` — `null` and `true` both create the schema shell (the
-  schema is what your application consumes directly; there is no "don't
-  create" form). Explicit `false` is rejected with `400`.
+- `precreateResource` — both `null` and `true` create an empty schema for the
+  application. `false` is unsupported and returns `400`.
 - `version` — the driver declares `["18"]`; `null` means no version filter.
 
 ## Seed fields
@@ -44,11 +43,16 @@ on those three:
 | --- | --- | --- | --- | --- |
 | `seedSql` | string[] | no | `[]` | SQL statements executed in order, inside your schema, as your slot role. Arbitrary SQL: create tables, create extensions, load rows. |
 
-Each statement commits **independently** — DDL implies commits in PostgreSQL
-and the statements are arbitrary SQL, so they are not wrapped in one
-transaction. A failing statement leaves the earlier ones in place and marks
-the slot `FAILED`; clean up with `release`, which drops the
-schema with `CASCADE`.
+Kailash executes SQL on a new JDBC connection with default auto-commit settings;
+it **does not automatically create one transaction for the entire list**. Users
+can still include explicit `BEGIN`/`COMMIT`. Without explicit transaction control,
+statements before a failure may already have committed; this is not a PostgreSQL
+DDL implicit-commit rule.
+
+After a separate provision fails, the engine attempts to delete the created
+resources and retains a `FAILED` slot record. Call `release` to remove the
+record and retry any resource cleanup that failed. Acquire with an inline seed
+also runs resource cleanup on failure, but deletes the slot record.
 
 ## Credentials and connecting
 
@@ -72,15 +76,21 @@ The acquire response carries:
   the instance admin account.
 - `status`, `expiresAt` — the usual slot bookkeeping.
 
-Two client caveats: the SQLAlchemy keys are for the psycopg2/psycopg (3)
-dialects — the asyncpg dialect rejects URL `options`, so use `libpqAuth` or
-set `search_path` from `connection.searchPath` yourself; node-postgres may
-ignore `user`/`password` options passed beside a credential-less
-`connectionString` — use `libpqAuth`.
+Client compatibility: the SQLAlchemy URL keys support psycopg2/psycopg (3).
+SQLAlchemy's asyncpg dialect does not accept the URL's `options` parameter;
+`libpqAuth` contains it too and does not solve the problem. Build the connection
+from `connection.host`/`port`/`database` and `credentials`, then set
+`connect_args={"server_settings": {"search_path": connection.searchPath}}`.
+When using asyncpg directly, you can likewise connect with the structured fields
+and set `search_path` through `server_settings`. Map instance `parameters` to the
+target driver's options individually (for example `sslmode` versus `ssl`), rather
+than expanding the map as arguments. node-postgres may ignore `user`/`password`
+beside a credential-less `connectionString`; use `libpqAuth` in that case.
 
 ## Minimal example
 
-Acquire with an inline seed — one call lands you at `PROVISIONED`:
+Put table creation and test rows in `seed` so a successful acquire returns a
+`PROVISIONED` slot you can query straight away:
 
 ```bash
 curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
@@ -119,8 +129,8 @@ Response `200` (values abbreviated):
 }
 ```
 
-Use it — `urls.libpqAuth` is exactly the `psql` invocation below (or take a
-plain key and pass the credentials separately):
+Pass `urls.libpqAuth` from your response to `psql`, as below. Or use a URL
+without credentials and supply the username and password separately:
 
 ```bash
 psql "postgresql://ku_a1b2c3d4:<password>@<your-host>:45432/kailash?options=-c%20search_path%3Dkg_a1b2c3d4_demo%2Cpublic" \
@@ -136,8 +146,8 @@ curl -sS -u <user>:<password> -X DELETE \
 
 ## Instance gauges
 
-The agent's heartbeat probe (default every 10s) collects two watermark
-readings on the probe connection — right after its `SELECT 1` — and reports
+The agent's heartbeat probe (default every 10s) collects two numeric
+metrics on the probe connection after `SELECT 1` and reports
 them with the health result. They surface read-only in the instances list
 (`GET /api/categories/postgresql/instances`, the `gauges` map), and this
 category's `gaugeFields` (on the `GET /api/categories/postgresql` detail)
@@ -145,21 +155,17 @@ declares the same keys self-describingly:
 
 | Key | Meaning |
 | --- | --- |
-| `connections` | `pg_stat_activity` connection count within the instance admin credential's visibility scope — a superuser sees all sessions; a non-superuser only sees its visible rows, so the reading skews low but is still a valid watermark. The probe connection itself counts. |
+| `connections` | `pg_stat_activity` connection count within the instance admin credential's visibility scope — a superuser sees all sessions; a non-superuser only sees its visible rows, so the reading reflects the connections visible to that account. The probe connection itself counts. |
 | `connections_limit` | The instance's `SHOW max_connections` value. |
 
-Readings are a last-tick snapshot, not live state, and the two failure layers
-behave differently: when the agent disconnects, the readings stay frozen at
-its last heartbeat; when the instance resource itself goes offline, the
-agent's next probe tick fails and the readings are cleared to null (the
-entry's `lastProbeDetail` then carries the driver's real failure reason, e.g.
-`agent report: SELECT 1 failed: Connection refused ...` — no need to dig
-through agent logs for why the instance went down). In either case, pair
-the readings with the entry's `lastProbedAt` timestamp. A tick whose
-collection fails
-reports the map as absent for that beat (logged on the agent, health verdict
-unaffected) — the next successful tick refills it. Compare `connections`
-against `connections_limit` to tell saturation from headroom at a glance.
+These are the most recently collected values, not live readings. An agent
+disconnect preserves existing gauges. A failed instance probe or metric
+collection reports `null`, not a map of zero values; later successful
+collection updates the values. Read `healthy` and `lastProbeDetail` for the
+current status. `lastProbedAt` can also record a disconnect time, so it is not
+necessarily the gauges' collection time; there is currently no separate gauges
+timestamp. Collection failures are logged on the agent and do not change the
+health probe's verdict.
 
 ## Notes
 

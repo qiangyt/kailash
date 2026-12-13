@@ -4,16 +4,16 @@ tags: [client]
 
 # Maven 仓库
 
-kailash 的 Java artifact——parent POM、`kailash-sdk`、`kailash-client-java`、
-`kailash-test`、**demo 插件之外**各 category 插件的 sdk/driver 对，以及
-`kailash-cdp-relay` / `kailash-redis-common` 两个共享库——发布在一个公开的
-GitHub Pages Maven 仓库：
+Maven 找不到 Kailash 构件时，先检查仓库配置和版本。公开的 Pages 仓库地址如下，
+不需要账号或 token。这里提供 parent POM、`kailash-sdk`、`kailash-client-java`、
+`kailash-test`、除 demo 外各插件的 sdk/driver，以及 `kailash-cdp-relay` 和
+`kailash-redis-common`：
 
 ```text
 https://qiangyt.github.io/maven/
 ```
 
-完全匿名：不需要账号、不需要 token——就是一个经普通 HTTPS 伺服的普通 Maven 目录树。
+仓库通过 HTTPS 匿名提供 Maven 构件，不需要账号或 token。
 
 ## Pages 与 Maven Central 的版本差异
 
@@ -31,9 +31,8 @@ Maven Central。Central 上传不从源码重新构建任何东西——它按 P
 
 ## 仓库配置
 
-消费方要显式配置仓库；依赖的 POM 里没有 `<repositories>` 声明，不会替你注入。
-
-项目级——写在你自己的 `pom.xml` 里：
+需要在你的构建中显式加仓库；依赖 POM 不带 `<repositories>`，不会自动加进来。
+只给当前项目使用时，把下面配置放进 `pom.xml`：
 
 ```xml
 <repositories>
@@ -84,10 +83,9 @@ repositories {
 
 ## 验证签名
 
-每个发布出去的构件文件（POM/JAR，含随附的 sources/javadoc/tests jar）旁边都带一个
-分离的 ASCII armor 签名（`<file>.asc`）。各 artifact 的 `maven-metadata.xml`（及其
-checksum）由仓库工具在每次 release 重新生成，**不带**签名。Maven 和 Gradle 都不会
-自动验签——如果你的供应链要求验证，要显式做。
+每个发布构件（POM/JAR，包括 sources、javadoc、tests jar）都有配套的 `<file>.asc`
+分离签名。Maven 和 Gradle 不会自动验签；如果你的构建要求验证，按下面步骤处理。
+`maven-metadata.xml` 及其 checksum 每次发布都会重建，但不附签名。
 
 签名公钥随仓库工具一起发布：
 
@@ -116,8 +114,8 @@ bug，不是有意省略。
 
 `https://qiangyt.github.io/maven/` 是当前阶段的消费地址。如果仓库将来迁离
 GitHub Pages——预案是容量/带宽吃紧时迁 Cloudflare R2——且前面没有挂自定义域名，
-base URL 会变，构建侧需要同步改仓库配置。已发布的版本本身永不移动、永不改动、
-永不消失；会变的只有 base 地址。已经解析进本地缓存的版本不受任何影响。
+base URL 可能改变，构建侧需要相应更新仓库配置。迁移应保留已发布版本及其内容；
+已缓存到本地的构件通常不需要重新下载。
 
 ## 发布内容
 

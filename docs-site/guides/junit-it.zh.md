@@ -4,14 +4,15 @@ tags: [guide]
 
 # JUnit 集成测试
 
-本页讲怎么用 `kailash-client-java` 自带的两个 fixture 在 JUnit 5 集成测试里驱动 kailash：
-`KailashSlotExtension`（声明式，大多数套件用这个）和 `KailashSlot`（手动，
-`AutoCloseable`）。默认你已经装好 client——见 [Java](../clients/java.zh.md)。
+JUnit 测试类总要申请资源、准备数据、结束后清理？这些重复代码可以交给
+`kailash-client-java` 的 fixture。通常选 `KailashSlotExtension` 接入 JUnit 回调；
+需要自己控制时机时，用实现了 `AutoCloseable` 的 `KailashSlot`。
+还没安装 client 的话，先看 [Java](../clients/java.zh.md)。
 
 ## 声明式：`KailashSlotExtension` { #the-declarative-way-kailashslotextension }
 
-一个 `@RegisterExtension` 字段就是全部 setup——extension 把 slot 生命周期挂进 JUnit
-回调：
+声明一个 `@RegisterExtension` 字段，把 spec 和连接配置交给 extension。它会在
+JUnit 的相应回调中申请、恢复和释放资源：
 
 ```java
 import com.wxcount.kailash.client.test.KailashSlotExtension;
@@ -46,10 +47,10 @@ class OrdersRepositoryIT {
 
 各回调依次做的事：
 
-- `beforeAll`——acquire slot（含 provision：seed 在这一步灌入），随后立即 snapshot。
+- `beforeAll`——acquire slot（含 provision：seed 在这一步加载），随后立即 snapshot。
   这个快照就是每个测试方法起步的基线。
-- `beforeEach`——把 slot 恢复回基线快照，无论前面的测试做了什么，每个方法看到的都是
-  灌完种子的状态。
+- `beforeEach`——将快照覆盖的数据恢复到基线。结构变更等限制因 category 而异，
+  见[快照说明](../concepts/snapshots.zh.md)。
 - `afterAll`——释放（底层 schema/index 等一并删掉）并关闭 HTTP
   client。
 
@@ -58,7 +59,7 @@ class OrdersRepositoryIT {
 `credentials()`（username+password，hatchet 是 token）。其中 `urls()`、`connection()`、
 `credentials()` 在 acquire 还没发生（一般是 `beforeAll`）之前返回 `null`。
 
-两个刻意的变体：
+不需要每个测试都恢复快照时，有两个现成选项：
 
 - `forSpec(baseUrl, spec, false, user, password)`——acquire 时仍 snapshot，但跳过
   逐测试的 restore。给那些自己在 `@BeforeAll` 里制备整类共享 fixture 的套件。
@@ -79,7 +80,7 @@ class OrdersRepositoryIT {
 
 ## 手动式：`KailashSlot` { #the-manual-way-kailashslot }
 
-同样三步，手写——给不走 JUnit 回调、或把 fixture 放静态 holder 的套件：
+不走 JUnit 回调，或希望把 fixture 放在自己的静态 holder 中，就直接管理 `KailashSlot`：
 
 ```java
 import com.wxcount.kailash.client.test.KailashSlot;
@@ -99,12 +100,12 @@ try {
 
 ## TTL 怎么取 { #picking-the-ttl }
 
-`timeoutSeconds` 必填，上限在服务端（`kailash.slot.max-timeout`，默认 1h）。按整个测试
-类取，不要按单个方法取：Maven IT 类取 **900 秒**是稳妥缺省——远高于一个类的运行时长，
-离上限又远。TTL 只是崩溃时的兜底；正常路径下真正把 slot 还回去的是 extension 的
-`afterAll`（或你的 `finally`）。
+`timeoutSeconds` 必填，不能超过服务端 `kailash.slot.max-timeout`（默认 1h）。示例使用
+**900 秒**，实际应按整个测试类的预期运行时长设置，而不是按单个方法设置。
+正常结束时由 extension 的 `afterAll`（或你的 `finally`）释放 slot；进程崩溃而未释放时，
+后台任务会在到期后回收。
 
 ## 接下来 { #whats-next }
 
-同样的生命周期在 pytest 里的写法见 [pytest 夹具](pytest-fixtures.zh.md)；快照抓了
+同样的生命周期在 pytest 里的写法见 [pytest fixture](pytest-fixtures.zh.md)；快照抓了
 什么、配额怎么算，见 [Seed 与快照](seeds-and-snapshots.zh.md)。

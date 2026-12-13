@@ -2,16 +2,16 @@
 tags: [guide]
 ---
 
-# pytest 夹具
+# pytest fixture
 
-本页讲怎么把 `KailashClient` 包成 pytest 夹具——Python client 不带 pytest 插件，所以
-夹具由你自己写：在 acquire / release 外面包几行，按你套件的需要定作用域。client 的
-安装与门面本身见 [Python](../clients/python.zh.md)。
+把申请和释放写进 pytest fixture，测试函数就只需要接收准备好的 slot。
+Python client 不附带 pytest 插件，下面用 `KailashClient` 写两个例子：每个测试一个
+slot，以及整个会话共享 slot、每个测试前恢复快照。client 安装见 [Python](../clients/python.zh.md)。
 
-## 函数级 slot 夹具 { #a-function-scoped-slot-fixture }
+## 函数级 slot fixture { #a-function-scoped-slot-fixture }
 
-完整可抄的写法：每个测试一个新 slot，teardown 里释放——测试失败也照放
-（释放连底层资源一起删）：
+下面每个测试申请一个 slot，并在 teardown 中释放底层资源。断言失败时，`finally`
+也会尝试清理：
 
 ```python
 import pytest
@@ -58,19 +58,19 @@ def test_lists_seeded_rows(pg_slot: Slot) -> None:
 
 连接不用多做任何事：按你的驱动选 `urls` 里的键，连同 `pg_slot.credentials` 原样交过去——SQLAlchemy 用 `pg_slot.urls["sqlalchemyPsycopg2"]`，psycopg/psql 用 `pg_slot.urls["libpqAuth"]`——每条 URL 都已注入 `search_path`，不带前缀的 SQL 直接落在 slot 的 schema 里。只有用 `pg_slot.connection` 的字段（host/port/db）自己拼连接时，才需要自己设 `search_path`。
 
-这个写法里已经有三件事是对的：
+接到自己的套件里时，留意这三点：
 
-- seed 随 acquire 的 spec 一起走，夹具一次调用直接落在 `PROVISIONED`——没有
+- seed 随 acquire 的 spec 一起走，fixture一次调用直接落在 `PROVISIONED`——没有
   单独的 provision 步骤；
-- `timeout_seconds` 必填（服务端上限 `kailash.slot.max-timeout`，默认 1h）——
-  900 秒对单个测试绰绰有余；
-- release 在 `yield` 后的 `finally` 里，断言失败也不会漏掉 slot。
+- `timeout_seconds` 必填（服务端上限 `kailash.slot.max-timeout`，默认 1h）。示例使用
+  900 秒，实际应按测试或共享 fixture 的预期使用时长设置；
+- release 放在 `yield` 后的 `finally` 中，断言失败时仍会尝试释放 slot。
 
 ## 会话级共享 slot { #a-session-scoped-shared-slot }
 
 每个测试一个 slot 是最干净的默认值，但逐测试 acquire 每次要花几秒。跨整个会话共享
-一个 slot 也行，前提是在测试之间把它重置——这正是快照的用途：acquire + 灌种子一次，
-把灌好的状态 snapshot 下来，每个测试前 restore。
+一个 slot 也可以，但需要在测试之间恢复基线：acquire 时加载一次 seed，
+随后创建快照，每个测试开始前 restore。
 
 ```python
 import pytest
@@ -104,15 +104,15 @@ def pg(kailash_client: KailashClient, shared_pg: dict) -> Slot:
     return shared_pg["slot"]
 ```
 
-漏掉就会咬人的几点：
+共享 slot 能减少重复申请，但测试之间就需要配合：
 
-- **TTL 必须盖住整个会话**，不是单个测试——sweeper 会在跑到一半时回收过期 slot，
-  后面的测试全红。共享 slot 一般取 3600（服务端默认上限）。
+- **按整个会话设置 TTL。** slot 过期后会被 sweeper 回收，后面的测试就无法继续使用它。
+  示例取 3600 秒，也就是服务端默认上限；实际按会话的预期时长配置。
 - **并行 worker 不能共享一个 slot。** 用 `pytest -n`（xdist）时，给每个 worker
-  各 acquire 一个 slot（随机资源名天然不撞），或者让共享 slot 的套件保持串行。
-- **会话中途炸了 teardown 也会跑**——这是夹具的保证。sweeper 只是进程被硬杀时
-  的兜底。
-- 这里的快照是回滚点，不是存档——如果你想让每次*运行*都整个跳过灌种子，改成从
+  分别 acquire 一个 slot，driver 会生成随机资源名；共享 slot 的套件则应串行执行。
+- **断言失败时，fixture 的 `finally` 仍会尝试 release。** 如果进程被强制终止，
+  teardown 可能无法执行；未释放的 slot 会在到期后由 sweeper 回收。
+- 这里的快照是回滚点，不是存档——如果你想让每次*运行*都整个跳过 seed 初始化，改成从
   预置快照 acquire，见 [Seed 与快照](seeds-and-snapshots.zh.md)。
 
 ## 接下来 { #whats-next }

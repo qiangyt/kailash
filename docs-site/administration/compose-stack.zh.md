@@ -4,10 +4,10 @@ tags: [administration]
 
 # Compose 栈参考
 
-本页是运维视角的 `deploy/full/` 参考栈解剖：每个服务是什么、为什么存在，完整默认端口表，
-两个 env 文件如何分层承载配置，以及镜像升级流程。首次部署流程见[部署自己的实例](../getting-started/deploy-your-own.zh.md)。
-`deploy/standard/` 与 `deploy/embedded/` 复用同一套运维实现，只是服务集合更小；
-`e2e/stack/` 是独立的自动化测试栈（见 [E2E 测试栈](e2e-stack.zh.md)）。
+服务启动后，接下来通常是查端口、换镜像、备份，或确认某个容器为什么要运行。
+下面按这些操作说明 `deploy/full/` 的服务和配置。首次启动请看
+[部署自己的实例](../getting-started/deploy-your-own.zh.md)；standard 和 embedded 用同一套
+运维脚本，只是服务更少。自动化测试用的 `e2e/stack/` 则单独说明在 [E2E 测试栈](e2e-stack.zh.md)。
 
 ## 服务清单 { #service-inventory }
 
@@ -45,14 +45,14 @@ tags: [administration]
   endpoint 里有 `${KAILASH_PUBLIC_HOST}` 占位符，由 `up.py` 用 `.env.local` 里的部署机地址
   替换后写 `runtime/agent-runtime.yml`——agent 容器挂载的是渲染件。chrome 是例外：保持栈内
   服务名（`http://chrome-1:9222`），不参与渲染。
-- **状态库与 slot 资源不共实例。** `hatchet-meta-pg`（Hatchet 的状态）与 `mysql-meta`
-  （kailash 自己的元数据）都是专用实例，meta 流量永远不会和 slot 负载互相抢资源。agent 的
+- **状态库与 slot 资源使用不同实例。** `hatchet-meta-pg` 保存 Hatchet 运行状态，
+  `mysql-meta` 保存 Kailash 元数据，不用于存放 slot 测试数据。agent 的
   快照 payload 落在 `./data/agent-snapshots`——`kailash-agent` 服务把它 bind mount 到 agent
   容器内的 `agent.snapshot.dir`（`/data/agent-snapshots`），目录由启动脚本在 `up` 前预创建
   并对齐属主；备份时要和 `./data` 一并带走（丢了它，meta 数据库里只剩快照元数据、没有
   payload，不可恢复）。
-- **健康检查是真检查，不是 TCP 连通。** kailash 服务的健康检查是 HTTP `GET /actuator/health`；
-  docker-proxy 的 TCP 监听会在应用就绪前很久就报告「健康」。
+- **使用 HTTP 检查应用就绪。** Kailash 的健康检查访问 `GET /actuator/health`；
+  TCP 端口可连接不足以证明应用已就绪，docker-proxy 可能先于应用开始监听。
 - **kailash 只支持单副本，这是设计。** 不要给 `kailash` 服务扩副本。agent 同理（它的
   WebSocket 身份与快照存储都是进程私有）。
 - **CDP relay 同样是有状态单副本。** 已建立的 WebSocket 桥保存在它的内存里。chrome slot 的
@@ -62,7 +62,7 @@ tags: [administration]
 
 ## 默认端口表 { #default-port-map }
 
-缺省值来自 `.env.example`——撞车就在那里改。除注明外均为宿主发布端口：
+默认值来自 `.env.example`；端口冲突时修改运行时使用的 `.env`。除注明外均为宿主发布端口：
 
 | 端口 | 服务 |
 | --- | --- |
@@ -84,7 +84,8 @@ tags: [administration]
 
 ## env 键分层 { #env-key-layering }
 
-两个文件驱动每次 compose 调用（`--env-file .env --env-file .env.local`）：
+找配置时先区分两个文件。每次 compose 都按这个顺序读取，让本机敏感值覆盖团队配置：
+`--env-file .env --env-file .env.local`。
 
 - **`.env`**——从 `.env.example` 创建：全部镜像引用、上面的端口表、非密值（数据库用户名、
   Hatchet 管理员邮箱）。改端口或镜像就在这里。可以入 git。
@@ -100,7 +101,7 @@ tags: [administration]
 | `KAILASH_CDP_RELAY_AGENT_PASSWORD` | 独立 relay 的 AGENT 账号密码（`kailash-init-accounts` 建号，relay 用同一凭证 login） |
 | `KAILASH_PUBLIC_AGENT_USERNAME` / `KAILASH_PUBLIC_AGENT_PASSWORD` | 栈内 agent 的 AGENT 账号——`kailash-init-accounts` 建号，agent 用同一凭证 login（`agentId` = 用户名） |
 | 基础设施管理员密码（`PG_ADMIN_PASSWORD`、`ES_ADMIN_PASSWORD`、`REDIS_ADMIN_PASSWORD`、`MINIO_ROOT_PASSWORD`、`MYSQL_ROOT_PASSWORD`、`RABBITMQ_DEFAULT_PASSWORD`、`HATCHET_ADMIN_PASSWORD`） | 与 agent 运行时占位符解析的值同键同源，必须与 compose 服务配置一致 |
-| ops 账号密码（`PG_OPS_PASSWORD`、`ES_OPS_PASSWORD`、`REDIS_OPS_PASSWORD`、`MINIO_OPS_PASSWORD`、`MYSQL_OPS_PASSWORD`） | 小权限实例账号的密码，由 init 容器建号 |
+| ops 账号密码（`PG_OPS_PASSWORD`、`ES_OPS_PASSWORD`、`REDIS_OPS_PASSWORD`、`MINIO_OPS_PASSWORD`、`MYSQL_OPS_PASSWORD`） | 最小权限实例账号的密码，由 init 容器建号 |
 | `CAMELLIA_ADMIN_API_KEY` / `CAMELLIA_HELPER_PASSWORD` | Camellia proxy 管理 key 与 pinned 后端辅助用户密码 |
 
 ## 元数据加密 key 与 V027 { #meta-encryption-key-and-v027 }
@@ -124,13 +125,13 @@ AES-256-GCM；用户名保持可读。没有默认值、没有明文读回退：
    密文校验失败或仍有明文时失败。
 4. 确认 app 健康，走一遍 acquire/use/release 后再放写方回来。
 
-不要只改环境变量做轮换：已有 `v1` 行是用旧 key 加密的，换 key 后解不开。轮换需要维护窗口、
-旧 key 解密、新 key 重加密，以及验证过的备份/恢复路径。
+已有加密数据时，换一个环境变量值并不能完成密钥轮换：`v1` 数据仍需要旧 key 才能解密。
+安排维护窗口，保留可验证的备份，用旧 key 解密后再用新 key 加密，并验证恢复过程。
 
 ## 镜像升级 { #image-upgrades }
 
 `python3 update-deps.py` 巡检 `.env` 里每个 `*_IMAGE` 钉点，按每个镜像引用独立解析 registry，
-列出更新的 tag 并核对钉死的 digest。`--apply NAME=TAG` 先校验全部目标、保持 kailash 业务镜像
+列出更新的 tag 并核对已固定的 digest。`--apply NAME=TAG` 先校验全部目标、保持 kailash 业务镜像
 lockstep，再实查目标 manifest 并改写 `.env`；不 commit、不 push、不部署。手工等价流程：
 
 1. **改 `.env`**——给相关 `*_IMAGE` 键设新 tag（要可复现拉取就钉 digest）。
