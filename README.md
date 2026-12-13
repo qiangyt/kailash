@@ -14,7 +14,7 @@ them at expiry.
 [![CI](https://github.com/qiangyt/kailash/actions/workflows/ci.yml/badge.svg)](https://github.com/qiangyt/kailash/actions/workflows/ci.yml)
 [![Docs](https://github.com/qiangyt/kailash/actions/workflows/docs.yml/badge.svg)](https://qiangyt.github.io/kailash/)
 
-> **[In the AI era, testing becomes the bottleneck](https://qiangyt.github.io/kailash/blog/2026/12/14/why-kailash/)** — the full analysis behind Kailash.
+> **[In the AI era, testing becomes the bottleneck](https://qiangyt.github.io/kailash/dev/blog/2026/12/14/why-kailash/)** — the full analysis behind Kailash.
 
 ## Why Kailash?
 
