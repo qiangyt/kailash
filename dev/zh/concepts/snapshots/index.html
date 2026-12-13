@@ -111,7 +111,9 @@
     
       
 
-<header class="md-header" data-md-component="header">
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="页眉">
     <a href="../../" title="Kailash Docs" class="md-header__button md-logo" aria-label="Kailash Docs" data-md-component="logo">
       
@@ -258,271 +260,6 @@
       
         
           
-            
-<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
-  <div class="md-grid">
-    <ul class="md-tabs__list">
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../../" class="md-tabs__link">
-        
-  
-  
-    
-  
-  首页
-
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../getting-started/quickstart/" class="md-tabs__link">
-          
-  
-  
-  快速上手
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-    
-  
-  
-    
-    
-      <li class="md-tabs__item md-tabs__item--active">
-        <a href="../slots-lifecycle/" class="md-tabs__link">
-          
-  
-  
-  概念
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../categories/postgresql/" class="md-tabs__link">
-          
-  
-  
-  资源类型
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../clients/" class="md-tabs__link">
-          
-  
-  
-  客户端
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../guides/junit-it/" class="md-tabs__link">
-          
-  
-  
-  指南
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../administration/compose-stack/" class="md-tabs__link">
-          
-  
-  
-  运维管理
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../plugin-development/anatomy/" class="md-tabs__link">
-          
-  
-  
-  插件开发
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../../api-reference/" class="md-tabs__link">
-        
-  
-  
-    
-  
-  API 参考
-
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../../faq/" class="md-tabs__link">
-        
-  
-  
-    
-  
-  常见问题
-
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../../license/" class="md-tabs__link">
-        
-  
-  
-    
-  
-  License
-
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../../blog/" class="md-tabs__link">
-        
-  
-  
-    
-  
-  博客
-
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../../tags/" class="md-tabs__link">
-        
-  
-  
-    
-  
-  标签
-
-      </a>
-    </li>
-  
-
-      
-    </ul>
-  </div>
-</nav>
-          
         
       
       <main class="md-main" data-md-component="main">
@@ -536,10 +273,8 @@
                     
 
 
-  
 
-
-<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
     <a href="../../" title="Kailash Docs" class="md-nav__button md-logo" aria-label="Kailash Docs" data-md-component="logo">
       
@@ -599,9 +334,6 @@
     
     
     
-    
-      
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
@@ -743,21 +475,15 @@
     
     
     
-      
-        
-        
-      
-      
     
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
         
           
-          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
             
   
   
@@ -940,7 +666,7 @@
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        快照即模板
+        基线快照与模板快照
       
     </span>
   </a>
@@ -1004,10 +730,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#restore" class="md-nav__link">
+  <a href="#restore-是数据级回滚不是干净重置" class="md-nav__link">
     <span class="md-ellipsis">
       
-        restore 是数据级回滚，不是干净重置
+        PostgreSQL：原 slot 恢复只重置数据
       
     </span>
   </a>
@@ -1020,7 +746,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#restore_1" class="md-nav__link">
+  <a href="#restore" class="md-nav__link">
     <span class="md-ellipsis">
       
         restore 的超时预算
@@ -1122,9 +848,6 @@
     
     
     
-    
-      
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
@@ -1261,7 +984,7 @@
   <span class="md-ellipsis">
     
   
-    Redis（钉库）
+    Redis（Pinned）
   
 
     
@@ -1487,9 +1210,6 @@
     
     
     
-    
-      
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
@@ -1797,9 +1517,6 @@
     
     
     
-      
-      
-    
     
     <li class="md-nav__item md-nav__item--nested">
       
@@ -1879,7 +1596,7 @@
   <span class="md-ellipsis">
     
   
-    pytest 夹具
+    pytest fixture
   
 
     
@@ -2050,9 +1767,6 @@
     
     
     
-      
-      
-    
     
     <li class="md-nav__item md-nav__item--nested">
       
@@ -2188,7 +1902,7 @@
   <span class="md-ellipsis">
     
   
-    Meta 与快照存储
+    元数据与快照存储
   
 
     
@@ -2247,9 +1961,6 @@
     
     
     
-      
-      
-    
     
     <li class="md-nav__item md-nav__item--nested">
       
@@ -2301,7 +2012,7 @@
   <span class="md-ellipsis">
     
   
-    插件解剖
+    插件结构
   
 
     
@@ -2357,7 +2068,7 @@
   <span class="md-ellipsis">
     
   
-    打包与挂载
+    打包与加载
   
 
     
@@ -2573,7 +2284,7 @@
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        快照即模板
+        基线快照与模板快照
       
     </span>
   </a>
@@ -2637,10 +2348,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#restore" class="md-nav__link">
+  <a href="#restore-是数据级回滚不是干净重置" class="md-nav__link">
     <span class="md-ellipsis">
       
-        restore 是数据级回滚，不是干净重置
+        PostgreSQL：原 slot 恢复只重置数据
       
     </span>
   </a>
@@ -2653,7 +2364,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#restore_1" class="md-nav__link">
+  <a href="#restore" class="md-nav__link">
     <span class="md-ellipsis">
       
         restore 的超时预算
@@ -2695,26 +2406,41 @@
 
 
 <h1 id="_1">快照<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
-<p>本页讲快照——把 slot 的数据抓成一份长期存在的模板、一次调用从模板盖出新 slot、以及围绕这两件事的归属与配额规则。适合想让每次测试运行都从同一份预灌数据集起跑的用户。动手走查见<a href="../../getting-started/first-slot/">第一个 slot</a>的第 4–6 步。</p>
-<h2 id="_2">快照即模板<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<p>每次测试都重跑一遍初始化，有时比测试本身还费事。快照让你保存已准备好的数据：
+可以重置原 slot，也可以从它申请新 slot。两种用法先分清生命周期——默认快照随源 slot
+释放而删除；需要留给后续运行时，设置 <code>autoDeleteOnRelease: false</code>。
+具体调用可以跟着<a href="../../getting-started/first-slot/">第一个 slot</a>第 4–6 步试。</p>
+<h2 id="_2">基线快照与模板快照<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
 <p><code>POST /api/slots/{slotId}/snapshot</code> 把 slot 的数据——对 PostgreSQL 来说，就是该 slot schema 的建表定义和行数据——抓成一份 payload 文件，存在<strong>slot 绑定实例的归属 agent</strong> 那里（每个快照一个文件，目录是该 agent 的 <code>agent.snapshot.dir</code>；引擎只留元数据行）。快照归属跟实例走：每个快照都记下归属 <code>agentId</code>，payload 永远不出该 agent 所在主机。</p>
-<p>请求体里的一个旗标决定你拿到哪种快照：<strong><code>autoDeleteOnRelease</code>（缺省 <code>true</code>）</strong>。缺省下快照是<strong>随 release 消亡的基线</strong>——slot 被释放时它自动删除，显式 <code>DELETE /api/slots/{slotId}</code> 和 slot TTL sweeper 回收到期 slot 都生效。这正是逐测重置基线（最常见用法）想要的行为：测试进程就算被半路杀掉也不留泄漏（泄漏上限就是 slot 自己的 TTL，有帽、缺省 1 小时）。传 <strong><code>"autoDeleteOnRelease": false</code></strong> 快照才是<strong>模板</strong>：payload 挺过重启，更关键的是挺过<strong>源 slot 的 release</strong>——独立对象，不是它来源 slot 的附属品。</p>
+<p>请求体的 <strong><code>autoDeleteOnRelease</code>（默认 <code>true</code>）</strong> 决定快照生命周期。默认快照随源 slot
+释放而删除，无论是显式 release，还是到期后由 sweeper 回收。测试进程中止后，后台回收
+仍会清理这些基线快照。设置 <strong><code>autoDeleteOnRelease: false</code></strong> 时，快照可作为模板，
+不会随源 slot release 删除；其重启保存条件见<a href="../../administration/meta-and-snapshot-stores/">存储说明</a>。</p>
 <p>拿它当模板用，就是在普通 acquire 上加一个 <code>snapshotId</code>：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span><span class="nt">"spec"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"category"</span><span class="p">:</span><span class="w"> </span><span class="s2">"postgresql"</span><span class="p">,</span><span class="w"> </span><span class="nt">"schemaSuffix"</span><span class="p">:</span><span class="w"> </span><span class="s2">"replay"</span><span class="p">,</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">          </span><span class="nt">"callerApp"</span><span class="p">:</span><span class="w"> </span><span class="s2">"my-suite"</span><span class="p">,</span><span class="w"> </span><span class="nt">"callerRun"</span><span class="p">:</span><span class="w"> </span><span class="s2">"run-002"</span><span class="p">,</span><span class="w"> </span><span class="nt">"timeoutSeconds"</span><span class="p">:</span><span class="w"> </span><span class="mi">900</span><span class="p">},</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w"> </span><span class="nt">"snapshotId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"snap-k7Fj3KcYx0mQ9pL2wN8aB"</span><span class="p">}</span>
 </code></pre></div>
-<p>响应是一个全新的 slot——新 <code>slotId</code>、新随机资源名、新 slot 专属凭证——状态直接是 <code>PROVISIONED</code>，快照内容已经在里面。一次调用顶替了 acquire → provision 两步。（driver 侧走的是标准组合实现——先建壳再往里 restore；restore 失败会把壳拆掉，不留半成品。）</p>
-<p>护栏全部在创建任何东西之前检查：快照必须存在且属于你（或你是 ROOT）——其余一律同样的 <code>404 SLOT-1018</code>——必须已完工——还在创建中的快照是 <code>409 SLOT_TRANSITIONAL</code>，稍后重试——且它的 category 必须与 spec 的 category 一致（<code>400</code>）。另有一条按 category 的规则：不支持模板分发的 category（chrome、hatchet）会以 <code>501 SLOT-1020</code> 拒绝请求。</p>
+<p>成功后你会拿到新 slotId、资源名和凭证，状态已经是 <code>PROVISIONED</code>。driver 先创建
+空资源，再把快照恢复进去；恢复失败时会清理本次创建的资源。</p>
+<p>要从快照申请新 slot，先确认三件事：快照属于你（或你是 ROOT）、已创建完成、category
+与请求相同。不存在或不属于你的快照返回 <code>404 SLOT-1018</code>；仍在创建时返回
+<code>409 SLOT_TRANSITIONAL</code>，稍后重试；category 不符返回 <code>400</code>。这些检查都在创建资源之前。
+Chrome 和 Hatchet 不支持模板分发，这种请求返回 <code>501 SLOT-1020</code>。</p>
 <h2 id="seed">快照 + seed：固定顺序<a class="headerlink" href="#seed" title="Permanent link">&para;</a></h2>
-<p>同一次 acquire 里可以既给 <code>snapshotId</code> 又给内联 <code>seed</code>。顺序是固定的：<strong>先快照打底，后 seed 增量</strong>——快照铺好基底，你的 seed 在上面追加。结果仍然是一个一步到位的 <code>PROVISIONED</code> slot。</p>
+<p>同一次 acquire 可以同时传 <code>snapshotId</code> 和内联 <code>seed</code>。执行顺序固定：<strong>先恢复快照，再执行 seed</strong>。seed 可以执行其 category 支持的初始化操作，不限于追加数据。两步全部成功后，返回的 slot 状态为 <code>PROVISIONED</code>。</p>
 <h2 id="release-opt-in">生命周期：缺省随 release 消亡，模板显式 opt-in<a class="headerlink" href="#release-opt-in" title="Permanent link">&para;</a></h2>
 <p>两种快照的生命周期相反：</p>
 <ul>
-<li><strong>基线（<code>autoDeleteOnRelease: true</code>，缺省）</strong>——随源 slot 一起删除，覆盖全部 slot 消亡路径：显式 <code>release</code> 和 sweeper 对到期 slot 的 TTL 回收。构造上零泄漏：测试进程被杀死也一样，残留不超过 slot 自己的 TTL（有帽、缺省 1 小时）。想让数据在 slot 释放后留下来，就打成模板。</li>
+<li><strong>基线（<code>autoDeleteOnRelease: true</code>，默认）</strong>——随源 slot 的显式 release 或到期回收一起删除。测试进程被终止后，仍由后台回收处理；TTL 到期不代表清理已经完成。要在源 slot 释放后保留快照，请显式创建模板。</li>
 <li><strong>模板（<code>autoDeleteOnRelease: false</code>）</strong>——刻意与 slot 的日常清理解耦：<code>release</code> <strong>不会</strong>级联删，快照自身<strong>没有 TTL</strong>，唯一的回收途径是 owner（或 ROOT）显式调 <code>DELETE /api/snapshots/{snapshotId}</code>。</li>
 </ul>
-<p>既然模板永远不会被自动删除，它的创建就由 <strong>per-owner 配额</strong>兜底代替过期：<code>kailash.snapshot.max-per-owner</code>（个数，缺省 <strong>20</strong>）、<code>kailash.snapshot.max-bytes-per-owner</code>（字节数，缺省不限）、全局兜底 <code>kailash.snapshot.max-total-bytes</code>（缺省 <strong>20 GB</strong>）。三个键一个都不配<strong>不等于</strong>不限：个数和全局字节的缺省值照样生效——认证用户反复打快照不能把盘打满。要放开就显式配更大的值。撞上限时创建被拒（<code>400 SLOT-1019</code>），错误消息会指引你去 <code>DELETE</code>——配额只拒绝新快照，绝不淘汰已有快照。</p>
+<p>模板不会按时间自动删除，所以要留意配额：每个 owner 默认最多 <strong>20</strong> 个
+（<code>kailash.snapshot.max-per-owner</code>），每个 owner 的字节数默认不限
+（<code>kailash.snapshot.max-bytes-per-owner</code>），全局默认 <strong>20 GB</strong>
+（<code>kailash.snapshot.max-total-bytes</code>）。不配置仍会使用这些默认值。</p>
+<p>创建时超过配额会返回 <code>400 SLOT-1019</code>，已有快照不会被淘汰。先删除不用的模板；
+确实需要更多容量时，再显式调大对应限制。</p>
 <h2 id="_3">可见性：严格私有<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
 <p>每个快照记录 owner（创建时刻 slot 的 owner）。只有 owner——或 ROOT——能看见它、restore 它、用它 acquire、删它；owner 行已不在的快照只有 ROOT 能碰。存在性本身也是私有的：id 不存在和是别人的，拿到的都是一模一样的 <code>404 SLOT-1018</code>——「存在但不是你的」和「不存在」无从区分（防枚举）。</p>
 <h2 id="payload">payload 携带完整结构<a class="headerlink" href="#payload" title="Permanent link">&para;</a></h2>
@@ -2728,35 +2454,37 @@
 <li><strong>Elasticsearch</strong> 抓文档加索引结构（alias 归消费方管，不从快照重建）。</li>
 </ul>
 <p>模板分发（acquire 带 snapshotId）除 Chrome 与 Hatchet（返回 <code>501 SLOT-1020</code>）外各家均支持。旧版本打的快照（payload 无结构 DDL）仍能恢复到表已存在的 slot，但不能当模板用。</p>
-<p>PostgreSQL 快照支持含<strong>双向外键环</strong>的 schema——A 表引用 B、B 表又反过来引用 A。这是合法且常见的形态（Django、Rails 这类 ORM 框架生成的 schema 里很典型），不是数据问题。导出时，环上的表合成一批一起抓（批内先后无所谓），批与批之间仍按「父表先、子表后」的外键依赖顺序排；恢复时，环批里的外键若全部可延迟检查（DEFERRABLE），就整批灌完再统一查约束；含不可延迟外键的环批则先删掉环内约束、灌完数据后按快照里存的原定义重建。无环 schema 的行为一概照旧。</p>
+<p>PostgreSQL 快照支持含<strong>双向外键环</strong>的 schema——A 表引用 B、B 表又反过来引用 A。这是合法且常见的形态（Django、Rails 这类 ORM 框架生成的 schema 里很典型），不是数据问题。导出时，环上的表合成一批一起抓（批内先后无所谓），批与批之间仍按「父表先、子表后」的外键依赖顺序排；恢复时，环批里的外键若全部可延迟检查（DEFERRABLE），就整批数据写入后统一检查约束；含不可延迟外键的环批则先删掉环内约束、写入数据后按快照中保存的定义重建。无环 schema 的行为一概照旧。</p>
 <h2 id="restore-acquire-with-snapshot">restore 与 acquire-with-snapshot：我该用哪个？<a class="headerlink" href="#restore-acquire-with-snapshot" title="Permanent link">&para;</a></h2>
-<p><code>POST /api/snapshots/{id}/restore</code> 永远是把<strong>快照自己的源 slot</strong> 回滚到快照时的数据——
-它是 slot 级检查点（撤销这个 slot 自快照以来的变更）。它<strong>不能</strong>指定别的 slot 作为目标，
-这是刻意设计：跨 slot 生成是 <strong>acquire-with-snapshot</strong> 的职责（acquire 时带 <code>snapshotId</code>），
-那条路径会从模板创建全新 slot，并走完整的 acquire 防线（容量、放置、归属校验）。</p>
-<p>payload 在归属 agent 的磁盘上，因此归属也左右放置：带 <code>snapshotId</code> 的 acquire 只考虑快照归属
-agent 名下的实例（恢复时由该 agent 在本地读文件）；该 agent 没有健康且兼容的实例时 acquire 以
-<code>409 SLOT-1021</code> 失败，而不是把快照改放到别的 agent。restore 同样要求 slot 与快照归属同一
-agent（否则 <code>400</code>）。引擎会把权威的快照 ref 清单推给各 agent 对账——不在清单里的文件视为孤儿，
-由 agent 清理。</p>
-<p>一个常见误解：调 restore 时以为它能把数据灌进一个<strong>新</strong> slot。如果你的 slot 不是快照的
+<p>需要重置<strong>原来的 slot</strong>，用 <code>POST /api/snapshots/{id}/restore</code>。它恢复快照自己的源 slot，
+不能指定另一个目标。需要一个<strong>新的 slot</strong>，则在 acquire 时传 <code>snapshotId</code>；
+服务端会创建资源，并照常检查容量、实例选择和归属。</p>
+<p>快照记录了来源实例名与所属 agent。带 <code>snapshotId</code> 的 acquire 在有来源实例名时必须使用
+原实例，并同时满足 agent 归属约束；不能仅因同一 agent 下另有兼容实例就更换目标。
+来源实例已不在注册表时返回 <code>404 SLOT-1014</code>（<code>INSTANCE_NOT_FOUND</code>），不健康时返回
+<code>400 SLOT-1012</code>（<code>INSTANCE_UNREACHABLE</code>）；按 agent 归属过滤后无候选时返回 <code>409 SLOT-1021</code>。
+restore 同样要求 slot 与快照所属 agent 一致，否则返回 <code>400</code>。</p>
+<p>payload 由所属 agent 在本地读取。引擎把有效快照 ref 清单发给 agent 对账，不在清单中的
+文件会作为孤立文件清理。因此，备份与恢复必须同时保留 meta 快照索引和 agent 文件。</p>
+<p>一个常见误解：调 restore 时以为它能把数据恢复到一个<strong>新</strong> slot。如果你的 slot 不是快照的
 源 slot，restore 帮不了你——请改用 acquire 并带上 <code>snapshotId</code>。（在自己 API 里需要区分
 这两种语义的 driver 实现者注意：<code>SlotDriver.restore</code> 的目标 = engine 传入的 slot——
 restore 端点传源 slot，acquire-with-snapshot 传新建的 slot。）</p>
-<h3 id="restore">restore 是数据级回滚，不是干净重置<a class="headerlink" href="#restore" title="Permanent link">&para;</a></h3>
-<p>restore 重灌的是<strong>数据</strong>，不是结构。对快照时已存在的每张表，引擎清空数据（TRUNCATE，
-结构保留）后按快照重灌行数据，再把序列复位——全程不执行建表/删表 DDL（CREATE/DROP
-TABLE）。（唯一例外：外键环批里含不可延迟约束时，会把这些约束临时 DROP 再 ADD。）
+<h3 id="restore-是数据级回滚不是干净重置">PostgreSQL：原 slot 恢复只重置数据<a class="headerlink" href="#restore-是数据级回滚不是干净重置" title="Permanent link">&para;</a></h3>
+<p>恢复源 slot 时是否保留或重建结构取决于 category：例如 Elasticsearch 会删除再创建索引，
+Redis 会清空 db 后恢复 key。下面只说明 PostgreSQL 的同 schema 恢复。</p>
+<p>PostgreSQL driver 对快照中每张表执行 <code>TRUNCATE</code>，保留结构，再用 COPY 恢复行数据并
+重置序列；不会重放建表或删表 DDL（CREATE/DROP TABLE）。（唯一例外：外键环批里含不可延迟约束时，会把这些约束临时 DROP 再 ADD。）
 两个直接推论：</p>
 <ul>
 <li><strong>快照之后新建的对象保留。</strong> 拍快照之后你在 schema 里新加的表、视图等不在快照
   payload 里，restore 既不删它也不碰它。</li>
-<li><strong>结构漂移会响亮报错。</strong> 如果你拍完快照后 ALTER 过快照内的表（加列、删列、改列
-  类型），重灌的列清单与表对不上，restore 会失败（<code>500 SLOT-1007</code>）而不是瞎猜。要
-  真正干净的起点？release 后重新 acquire（可选带快照模板）。</li>
+<li><strong>表结构变化可能导致恢复失败。</strong> 快照后修改了表的列名、列数或类型时，恢复的列清单
+  可能与当前表不匹配，restore 返回 <code>500 SLOT-1007</code>，不会自动推断如何转换结构。
+  需要重新创建资源时，release 后再 acquire，可选择从模板快照创建。</li>
 </ul>
-<h2 id="restore_1">restore 的超时预算<a class="headerlink" href="#restore_1" title="Permanent link">&para;</a></h2>
-<p>restore 被派发为<strong>发给 agent 的两条按序指令，按凭证通道分步</strong>：先 admin 步（壳参数 +
+<h2 id="restore">restore 的超时预算<a class="headerlink" href="#restore" title="Permanent link">&para;</a></h2>
+<p>restore 被派发为<strong>发给 agent 的两条按序指令，按凭证通道分步</strong>：先 admin 步（资源参数 +
 实例 admin 凭证），后 slot 步（slot 自己的凭证）。每条指令各有一个等待预算——per-op
 缺省 <strong>1800 秒</strong>（<code>kailash.agent.operation-timeouts.restore</code> 可覆盖）——两条指令的
 标称等待预算合计 3600 秒（这不是严格的墙钟上界：每步等待在预算外另有 1 秒取结果余量
@@ -2764,8 +2492,8 @@ TABLE）。（唯一例外：外键环批里含不可延迟约束时，会把这
 HTTP 请求的超时（以 Elasticsearch 为例——轻请求 10 秒、bulk/翻页等重请求 120 秒，
 由 driver 代码固定）与 driver 等待整步完成的超时（300 秒）。两者都远小于指令预算，
 所以大批量恢复不会等满 1800 秒才失败——请求级或步级先触顶，走正常失败路径。实际上
-每个 driver 都把真正的重灌集中在其中一步、另一步只做清场或空操作——
-PostgreSQL/MySQL/Redis 重灌在 admin 步；Elasticsearch/MinIO 的重灌与 RabbitMQ 的拓扑回放
+每个 driver 都把实际的数据恢复集中在其中一步、另一步只做清场或空操作——
+PostgreSQL/MySQL/Redis 在 admin 步恢复数据；Elasticsearch/MinIO 的数据恢复与 RabbitMQ 的拓扑恢复
 在 slot 步——所以实际总耗时接近单步预算。acquire-with-snapshot 是单条指令（agent 在
 指令内部连调两段恢复），因此只有一个 1800 秒预算，按时限档位按 restore 计。</p>
 <h2 id="_4">接下来<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
@@ -2832,7 +2560,7 @@ PostgreSQL/MySQL/Redis 重灌在 admin 步；Elasticsearch/MinIO 的重灌与 Ra
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.top", "content.tabs.link", "content.code.copy", "content.code.annotate", "search.highlight"], "search": "../../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.top", "content.tabs.link", "content.code.copy", "content.code.annotate", "search.highlight"], "search": "../../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../../assets/javascripts/bundle.d7400e89.min.js"></script>
