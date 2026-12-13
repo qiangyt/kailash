@@ -13,7 +13,7 @@ Redis 库、MinIO 桶、MySQL 库、RabbitMQ vhost、Chrome 浏览器上下文�
 [![CI](https://github.com/qiangyt/kailash/actions/workflows/ci.yml/badge.svg)](https://github.com/qiangyt/kailash/actions/workflows/ci.yml)
 [![Docs](https://github.com/qiangyt/kailash/actions/workflows/docs.yml/badge.svg)](https://qiangyt.github.io/kailash/)
 
-> **[《AI 编程时代，测试成了瓶颈》](https://qiangyt.github.io/kailash/zh/dev/blog/2026/12/14/why-kailash/)**——Kailash 背后的完整分析。
+> **[《AI 编程时代，测试成了瓶颈》](https://qiangyt.github.io/kailash/dev/zh/blog/2026/12/14/why-kailash/)**——Kailash 背后的完整分析。
 
 ## 为什么是 Kailash？
 
