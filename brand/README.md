@@ -10,6 +10,7 @@ This directory is the **single source** of the logo — every scenario (website 
 | `kailash-logo.svg` | **UI variant** — for inlining in the kailash-web frontend only (login-page brand area, top-bar wordmark) | Three CSS variables: `--kailash-line` (mountain body / ridge / outlines), `--kailash-snow` (snow-cap fill, always `#ffffff`), `--kailash-cloud` (cloud fill). The file embeds a `<style>` with self-contained light defaults plus a `body[arco-theme="dark"]` override |
 | `kailash-logo-color.svg` | **Standalone full-color variant** — every external context outside a UI theme: website / banner / README / slide decks / dark backgrounds | No CSS variables; dark-context solid colors hardcoded: line `#3aa3ff` + snow cap `#ffffff` + clouds `#e3eefb` |
 | `favicon.svg` | Browser tab icon | Derived from the full-color variant (same color values) — tabs have no UI theme context, so solid colors are always used |
+| tunnel-client icons (generated, not stored) | The tunnel client's app icons and tray icons are **generated** from the full-color variant at build time (`tunnel-client/packaging/icons/gen-icons.py`); the rendered PNG / `.ico` / `.icns` artifacts are kept out of the repository | Full-color variant rendered as-is (app icons); tray composite scales it down uniformly on a new canvas and adds a status dot whose three colors are new values used only there |
 | `README.md` | This document | — |
 
 ## Color values (v8, final — do not change)
@@ -22,7 +23,7 @@ This directory is the **single source** of the logo — every scenario (website 
 
 ## Usage constraints
 
-1. **No recoloring, no distortion**: never adjust color values / stroke widths / viewBox / path data; no stretching, cropping, rotation, or drop shadows.
+1. **No recoloring, no distortion**: never adjust color values / stroke widths / viewBox / path data; no stretching, cropping, rotation, or drop shadows. Uniform scaling is not in the prohibited list (the same way `favicon.svg`'s 24×24 canvas is displayed at 16×16 by the browser).
 2. **Always use the full-color variant** (`kailash-logo-color.svg`) for external scenarios — the UI variant depends on the in-page `body[arco-theme]` context; outside a UI it does not follow any theme, and its light colors lack contrast on external dark backgrounds.
 3. **How the UI variant is inlined** (kailash-web resolves the vite alias `@brand` → this directory):
 

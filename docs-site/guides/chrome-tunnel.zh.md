@@ -45,6 +45,53 @@ docker compose 服务或原生 daemon——两种形态都是配一次后常驻�
 `127.0.0.1` 是*容器自己*——浏览器的回环导航全拨错主机，报
 `ERR_SOCKS_CONNECTION_FAILED`。
 
+## 安装 client { #installing-the-client }
+
+从 kailash 仓的
+[GitHub Releases](https://github.com/qiangyt/kailash/releases) 页面下载
+你平台对应的安装包。每次发布都带各平台的包和一份 `SHA256SUMS.txt`（下载后
+先对一下校验值）；`<version>` 是不带 `v` 前缀的发布版本号，`<arch>` 是
+`amd64` 或 `arm64`。
+
+- **Linux 用户级（推荐）。** 解开压缩包，在解出来的目录里跑安装器——它把
+  程序拷进 `~/.local/`，注册登录时自动启动的后台服务，桌面会话里还会打开
+  托盘的配置窗口：
+
+  ```bash
+  tar xzf kailash-tunnel-client-<version>-linux-<arch>.tar.gz
+  cd kailash-tunnel-client
+  ./kailash-tunnel-client install --user
+  ```
+
+- **Linux 服务器系统级（开机即有隧道）。**
+
+  ```bash
+  sudo dpkg -i kailash-tunnel-client_<version>_<arch>.deb
+  ```
+
+  然后把配置写进 `/etc/credstore/kailash-tunnel-client.env`（root 所有、
+  `0600`），执行 `sudo systemctl restart kailash-tunnel-client`。可选的
+  `kailash-tunnel-client-ui_<version>_<arch>.deb` 加装托盘程序（依赖
+  `libgtk-4-1 (>= 4.14)`）。
+
+- **macOS。** 打开与你芯片对应的 DMG（`amd64` = Intel，`arm64` = Apple
+  Silicon），把 **Kailash Tunnel Client.app** 拖进 `~/Applications`。应用
+  只有 ad hoc 签名，Gatekeeper 会拦第一次启动：右键应用点**打开**，或到
+  **系统设置 → 隐私与安全性** 点**仍要打开**。然后注册后台服务：
+
+  ```bash
+  "$HOME/Applications/Kailash Tunnel Client.app/Contents/MacOS/kailash-tunnel-client" install --user
+  ```
+
+- **Windows。** 双击你架构对应的 MSI（Windows 10 及更新）。按用户安装、
+  不弹管理员确认，程序目录自动加进用户 `PATH`，后台计划任务和托盘自启
+  一步注册好。
+
+然后把 client 指向你的隧道 server：往 `client.env` 写五个 `KAILASH_*`
+键（服务器地址、用户名、密码、你的 SOCKS 端口——文件格式和各平台的路径
+见仓里 tunnel-client 的 `README.md`）。托盘配置窗口或
+`kailash-tunnel-client configure --stdin` 都能替你写好。
+
 ## 经隧道 acquire { #acquiring-through-the-tunnel }
 
 把你的 SOCKS 端口作为 `proxyPort` 传进 chrome spec：

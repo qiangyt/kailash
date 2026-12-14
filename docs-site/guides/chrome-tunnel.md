@@ -53,6 +53,58 @@ the client side, so in a bridge container `127.0.0.1` is the *container* — the
 browser's loopback navigations then all dial the wrong host and fail with
 `ERR_SOCKS_CONNECTION_FAILED`.
 
+## Installing the client
+
+Download a package for your platform from the
+[GitHub Releases](https://github.com/qiangyt/kailash/releases) page of the
+kailash repository. Every release ships per-platform packages plus a
+`SHA256SUMS.txt` (verify what you downloaded against it); `<version>` is the
+release tag without the leading `v`, and `<arch>` is `amd64` or `arm64`.
+
+- **Linux, per user (recommended).** Unpack the archive and run the
+  installer from inside the extracted directory — it copies the programs
+  into `~/.local/`, registers the background service to start at login,
+  and (in a desktop session) opens the tray's configuration window:
+
+  ```bash
+  tar xzf kailash-tunnel-client-<version>-linux-<arch>.tar.gz
+  cd kailash-tunnel-client
+  ./kailash-tunnel-client install --user
+  ```
+
+- **Linux server, system-wide (tunnel from boot).**
+
+  ```bash
+  sudo dpkg -i kailash-tunnel-client_<version>_<arch>.deb
+  ```
+
+  Then write the configuration to `/etc/credstore/kailash-tunnel-client.env`
+  (root-owned, `0600`) and run `sudo systemctl restart kailash-tunnel-client`.
+  An optional `kailash-tunnel-client-ui_<version>_<arch>.deb` adds the tray
+  app (needs `libgtk-4-1 (>= 4.14)`).
+
+- **macOS.** Open the DMG for your Mac (`amd64` = Intel, `arm64` = Apple
+  Silicon) and drag **Kailash Tunnel Client.app** into `~/Applications`.
+  The app has an ad-hoc signature only, so Gatekeeper blocks the first
+  launch: either right-click the app and choose **Open**, or open
+  **System Settings → Privacy & Security** and click **Open Anyway**.
+  Then register the background service:
+
+  ```bash
+  "$HOME/Applications/Kailash Tunnel Client.app/Contents/MacOS/kailash-tunnel-client" install --user
+  ```
+
+- **Windows.** Double-click the MSI for your architecture (Windows 10 and
+  newer). It installs per user — no administrator prompt — puts the
+  programs on your user `PATH`, and registers the background task and the
+  tray autostart.
+
+Then point the client at your tunnel server: fill `client.env` with the
+five `KAILASH_*` keys (server address, user, password, your SOCKS port —
+the format and per-platform paths are described in the tunnel-client
+`README.md` in the repository). The tray app's configuration window or
+`kailash-tunnel-client configure --stdin` both write it for you.
+
 ## Acquiring through the tunnel
 
 Pass your SOCKS port as `proxyPort` in the chrome spec:
