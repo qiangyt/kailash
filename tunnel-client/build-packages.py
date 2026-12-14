@@ -10,6 +10,7 @@ import base64
 import hashlib
 import os
 import platform
+import plistlib
 import re
 import shutil
 import struct
@@ -20,7 +21,7 @@ import tempfile
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Callable, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 REQUIRED_PIN_KEYS: frozenset[str] = frozenset(
     {
@@ -100,6 +101,8 @@ TARGETS: tuple[BuildTarget, ...] = (
     BuildTarget(goos="windows", goarch="amd64"),
     BuildTarget(goos="windows", goarch="arm64"),
 )
+
+PLATFORMS: tuple[str, ...] = ("linux", "macos", "windows")
 
 CommandRunner = Callable[[Sequence[str], Path, Mapping[str, str]], None]
 
@@ -449,7 +452,14 @@ def compile_target(
         for path in placed_syso:
             path.unlink(missing_ok=True)
 
-def compile_all(
+def target_platform(target: BuildTarget) -> str:
+
+    if target.goos == "darwin":
+        return "macos"
+    return target.goos
+
+def compile_platforms(
+    platforms: Sequence[str],
     pins: Mapping[str, str],
     version: str,
     *,
@@ -462,7 +472,10 @@ def compile_all(
 
     generate_icons(runner)
     go_bin: Path = ensure_go_toolchain(pins, stage_dir, download=download)
+    wanted: frozenset[str] = frozenset(platforms)
     for target in TARGETS:
+        if target_platform(target) not in wanted:
+            continue
         compile_target(
             target,
             pins,
@@ -474,6 +487,28 @@ def compile_all(
             runner=runner,
             download=download,
         )
+
+def compile_all(
+    pins: Mapping[str, str],
+    version: str,
+    *,
+    stage_dir: Path = STAGE_DIR,
+    dist_dir: Path = BUILD_DIST_DIR,
+    go_src_dir: Path = GO_SRC_DIR,
+    runner: CommandRunner = run_command,
+    download: DownloadFunc = download_url,
+) -> None:
+
+    compile_platforms(
+        PLATFORMS,
+        pins,
+        version,
+        stage_dir=stage_dir,
+        dist_dir=dist_dir,
+        go_src_dir=go_src_dir,
+        runner=runner,
+        download=download,
+    )
 
 MACOS_APP_DIR_NAME: str = "Kailash Tunnel Client.app"
 
@@ -977,8 +1012,6 @@ MSI_CONFIG_TEMPLATE: Path = MSI_CONFIG_DIR / "base.yaml"
 MSI_UPGRADE_CODE_PLACEHOLDER: str = "${MSI_UPGRADE_CODE}"
 MSI_RENDER_DIR: Path = TUNNEL_ROOT / "dist" / "msi"
 
-MSI_OUTPUT_DIR: Path = TUNNEL_ROOT / "dist" / "packages"
-
 MSI_PACKAGE_EXES: tuple[str, ...] = (
     "kailash-tunnel-client.exe",
     "kailash-tunnel-clientw.exe",
@@ -1012,6 +1045,10 @@ def msi_render_config(
     destination.write_text(rendered, encoding="utf-8")
     return destination
 
+def msi_output_name(version: str, arch: str) -> str:
+
+    return f"kailash-tunnel-client-{version}-win-{arch}.msi"
+
 def msi_package(
     target: BuildTarget,
     pins: Mapping[str, str],
@@ -1019,7 +1056,7 @@ def msi_package(
     *,
     stage_dir: Path = STAGE_DIR,
     dist_dir: Path = BUILD_DIST_DIR,
-    output_dir: Path = MSI_OUTPUT_DIR,
+    output_dir: Path = DIST_DIR,
     render_dir: Path = MSI_RENDER_DIR,
     runner: CommandRunner = run_command,
     download: DownloadFunc = download_url,
@@ -1041,7 +1078,7 @@ def msi_package(
     env["VERSION"] = version
     env["ARCH"] = target.goarch
     output_dir.mkdir(parents=True, exist_ok=True)
-    out_path: Path = output_dir / f"kailash-tunnel-client-{version}-win-{target.goarch}.msi"
+    out_path: Path = output_dir / msi_output_name(version, target.goarch)
     runner(
         [str(nfpm_bin), "package", "-p", "msi", "-f", str(rendered), "-t", str(out_path)],
         MSI_CONFIG_DIR,
@@ -1259,25 +1296,370 @@ def msi_verify_package(
                 f"{action} 的序号/条件实际 {actual}，应为 ({sequence!r}, {condition!r})（第 8 项）"
             )
 
-def main(argv: Sequence[str] | None = None) -> None:
+REPO_ROOT: Path = TUNNEL_ROOT.parent
+MAVEN_CONFIG_PATH: Path = REPO_ROOT / ".mvn" / "maven.config"
+BRAND_LOGO_PATH: Path = REPO_ROOT / "brand" / "kailash-logo-color.svg"
+LICENSE_PATH: Path = REPO_ROOT / "LICENSE"
+
+REVISION_LINE_RE: re.Pattern[str] = re.compile(r"-Drevision=(\S+)")
+VERSION_VALUE_RE: re.Pattern[str] = re.compile(r"\d+\.\d+\.\d+")
+
+FINGERPRINT_FILE_TEMPLATE: str = ".inputs-{platform}.sha"
+CHECKSUMS_FILE_NAME: str = "SHA256SUMS.txt"
+
+MSIINFO_ENV_KEY: str = "TUNNEL_MSIINFO"
+DEFAULT_MSIINFO_PATH: Path = Path("/usr/bin/msiinfo")
+
+def read_maven_version(path: Path) -> str:
+
+    if not path.is_file():
+        raise ValueError(
+            f"版本单一源不存在：{path}（缺少 -Drevision 行就无法推导版本号；"
+            "可用 --version 显式指定）"
+        )
+    revisions: list[str] = []
+    for line_number, raw_line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line: str = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        match: re.Match[str] | None = REVISION_LINE_RE.fullmatch(line)
+        if match is not None:
+            revisions.append(match.group(1))
+    if not revisions:
+        raise ValueError(
+            f"{path} 里没有 -Drevision=X.Y.Z 行，无法推导版本号（可用 --version 显式指定）"
+        )
+    if len(revisions) > 1:
+        raise ValueError(
+            f"{path} 里 -Drevision 出现 {len(revisions)} 次（{revisions}），版本号必须唯一"
+        )
+    version: str = revisions[0]
+    if VERSION_VALUE_RE.fullmatch(version) is None:
+        raise ValueError(
+            f"{path} 的 revision 值 {version!r} 不是 X.Y.Z 三段数字形态（如 0.10.4）；"
+            "它要直接进产物文件名和 deb/MSI/plist 的版本字段"
+        )
+    return version
+
+def _directory_input_files(root: Path) -> list[Path]:
+
+    if not root.is_dir():
+        raise RuntimeError(f"指纹输入目录不存在：{root}")
+    files: list[Path] = [
+        path
+        for path in root.rglob("*")
+        if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"
+    ]
+    if not files:
+        raise RuntimeError(f"指纹输入目录是空的：{root}")
+    return files
+
+def _go_source_input_files(root: Path) -> list[Path]:
+
+    if not root.is_dir():
+        raise RuntimeError(f"指纹输入目录不存在：{root}")
+    files: list[Path] = [
+        path for path in root.rglob("*.go") if not path.name.endswith("_test.go")
+    ]
+    files.extend(root.rglob("go.mod"))
+    files.extend(root.rglob("go.sum"))
+    return files
+
+def platform_input_files(
+    platform: str,
+    *,
+    tunnel_root: Path = TUNNEL_ROOT,
+    repo_root: Path = REPO_ROOT,
+) -> list[Path]:
+
+    inputs: list[Path] = [
+        tunnel_root / "build-packages.py",
+        tunnel_root / "pins.env",
+        repo_root / "brand" / "kailash-logo-color.svg",
+    ]
+    inputs.extend(_directory_input_files(tunnel_root / "packaging" / "icons"))
+    inputs.extend(_go_source_input_files(tunnel_root / "go-src"))
+    if platform in ("linux", "windows"):
+        inputs.append(repo_root / "LICENSE")
+    inputs.extend(_directory_input_files(tunnel_root / "packaging" / platform))
+    return sorted(inputs)
+
+def _fingerprint_display_path(path: Path, repo_root: Path) -> str:
+
+    try:
+        return path.relative_to(repo_root).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+def compute_platform_fingerprint(
+    platform: str,
+    version: str,
+    *,
+    tunnel_root: Path = TUNNEL_ROOT,
+    repo_root: Path = REPO_ROOT,
+) -> str:
+
+    lines: list[str] = []
+    for path in platform_input_files(platform, tunnel_root=tunnel_root, repo_root=repo_root):
+        if not path.is_file():
+            raise RuntimeError(f"指纹输入缺失：{path}")
+        digest: str = _file_sha256(path)
+        display: str = _fingerprint_display_path(path, repo_root)
+        lines.append(f"{digest}  {display}")
+    version_digest: str = hashlib.sha256(version.encode("utf-8")).hexdigest()
+    lines.append(f"{version_digest}  version={version}")
+    lines.sort()
+    total: str = hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+    return "\n".join(lines) + f"\nTOTAL  {total}\n"
+
+def fingerprint_file_path(platform: str, dist_dir: Path) -> Path:
+
+    return dist_dir / FINGERPRINT_FILE_TEMPLATE.format(platform=platform)
+
+def _fingerprint_unchanged(path: Path, current_text: str) -> bool:
+
+    return path.is_file() and path.read_text(encoding="utf-8") == current_text
+
+def platform_artifact_names(platform: str, version: str) -> list[str]:
+
+    if platform == "linux":
+        names: list[str] = [targz_output_name(version, arch) for arch in ("amd64", "arm64")]
+        for arch in ("amd64", "arm64"):
+            for _config, package_name in DEB_PACKAGES:
+                names.append(deb_output_name(package_name, version, arch))
+        return names
+    if platform == "windows":
+        return [msi_output_name(version, arch) for arch in ("amd64", "arm64")]
+    if platform == "macos":
+        return [
+            DMG_FILE_NAME_TEMPLATE.format(version=version, goarch=arch)
+            for arch in ("amd64", "arm64")
+        ]
+    raise RuntimeError(f"未知平台：{platform}（已知：{', '.join(PLATFORMS)}）")
+
+def all_artifact_names(version: str) -> list[str]:
+
+    names: list[str] = []
+    for platform in PLATFORMS:
+        names.extend(platform_artifact_names(platform, version))
+    return names
+
+def platform_artifacts_present(platform: str, version: str, dist_dir: Path) -> bool:
+
+    return all((dist_dir / name).is_file() for name in platform_artifact_names(platform, version))
+
+def resolve_msiinfo() -> Path:
+
+    override: str | None = os.environ.get(MSIINFO_ENV_KEY)
+    if override:
+        path: Path = Path(override)
+        if not path.is_file():
+            raise RuntimeError(
+                f"环境变量 {MSIINFO_ENV_KEY} 指向的 msiinfo 不存在：{path}"
+            )
+        return path
+    if DEFAULT_MSIINFO_PATH.is_file():
+        return DEFAULT_MSIINFO_PATH
+    raise RuntimeError(
+        f"找不到 msiinfo（MSI 核对必需，msitools 的一部分）：默认路径 {DEFAULT_MSIINFO_PATH} "
+        f"不存在，环境变量 {MSIINFO_ENV_KEY} 也没设。"
+        "请安装 msitools（如 apt-get install msitools），"
+        f"或设置 {MSIINFO_ENV_KEY} 指向 msiinfo 可执行文件。"
+    )
+
+def assert_built_cli_version(version: str, *, capture: DebOutputFunc = deb_command_output) -> None:
+
+    cli: Path = BUILD_DIST_DIR / f"linux-{host_arch()}" / "kailash-tunnel-client"
+    if not cli.is_file():
+        raise RuntimeError(f"找不到编译产物 {cli}，无法核对 version 输出（编译步骤没跑？）")
+    output: str = capture([str(cli), "version"], cli.parent, dict(os.environ)).strip()
+    if output != version:
+        raise RuntimeError(f"{cli} 的 version 输出是 {output!r}，期望注入的 {version!r}")
+
+def assert_app_plist_versions(version: str) -> None:
+
+    for goarch in ("amd64", "arm64"):
+        plist_path: Path = (
+            BUILD_DIST_DIR
+            / f"app-darwin-{goarch}"
+            / MACOS_APP_DIR_NAME
+            / MACOS_CONTENTS_DIR_NAME
+            / "Info.plist"
+        )
+        if not plist_path.is_file():
+            raise RuntimeError(f"找不到 {plist_path}，无法核对 Info.plist 版本（组装步骤没跑？）")
+        with plist_path.open("rb") as handle:
+            plist: dict[str, Any] = plistlib.load(handle)
+        actual: str = plist.get("CFBundleShortVersionString", "")
+        if actual != version:
+            raise RuntimeError(
+                f"{plist_path} 的 CFBundleShortVersionString 是 {actual!r}，期望注入的 {version!r}"
+            )
+
+def package_platform(
+    platform: str,
+    pins: Mapping[str, str],
+    version: str,
+    *,
+    runner: CommandRunner = run_command,
+    download: DownloadFunc = download_url,
+    capture: DebOutputFunc = deb_command_output,
+    output_dir: Path = DIST_DIR,
+) -> None:
+
+    if platform == "linux":
+        package_all_targzs(version, output_dir=output_dir)
+        package_all_debs(
+            pins, version, dist_dir=output_dir, runner=runner, capture=capture, download=download
+        )
+        assert_built_cli_version(version, capture=capture)
+    elif platform == "windows":
+        msiinfo: Path = resolve_msiinfo()
+        for target in TARGETS:
+            if target.goos != "windows":
+                continue
+            msi: Path = msi_package(
+                target, pins, version, output_dir=output_dir, runner=runner, download=download
+            )
+            msi_verify_package(
+                msi,
+                version=version,
+                arch=target.goarch,
+                msiinfo=msiinfo,
+                license_path=LICENSE_PATH,
+            )
+    elif platform == "macos":
+        build_macos_dmgs(pins, version, output_dir=output_dir, runner=runner, download=download)
+        assert_app_plist_versions(version)
+    else:
+        raise RuntimeError(f"未知平台：{platform}（已知：{', '.join(PLATFORMS)}）")
+
+def build_selected_platforms(
+    selected: Sequence[str],
+    pins: Mapping[str, str],
+    version: str,
+    *,
+    runner: CommandRunner = run_command,
+    download: DownloadFunc = download_url,
+    capture: DebOutputFunc = deb_command_output,
+    dist_dir: Path = DIST_DIR,
+) -> list[str]:
+
+    to_build: list[tuple[str, str]] = []
+    for platform in selected:
+        fingerprint_text: str = compute_platform_fingerprint(platform, version)
+        fingerprint_path: Path = fingerprint_file_path(platform, dist_dir)
+        if _fingerprint_unchanged(fingerprint_path, fingerprint_text) and platform_artifacts_present(
+            platform, version, dist_dir
+        ):
+            print(f"[{platform}] 输入指纹未变化且产物齐全，跳过")
+            continue
+        to_build.append((platform, fingerprint_text))
+    if not to_build:
+        print("全部选中平台均为最新，无需构建")
+        return []
+    compile_platforms(
+        [name for name, _text in to_build], pins, version, runner=runner, download=download
+    )
+    built: list[str] = []
+    for platform, fingerprint_text in to_build:
+        package_platform(
+            platform, pins, version, runner=runner, download=download, capture=capture,
+            output_dir=dist_dir,
+        )
+        fingerprint_file_path(platform, dist_dir).write_text(fingerprint_text, encoding="utf-8")
+        built.append(platform)
+        print(f"[{platform}] 构建完成，输入指纹已记录")
+    return built
+
+def write_checksums(artifact_names: Sequence[str], output_dir: Path) -> Path:
+
+    lines: list[str] = [
+        f"{_file_sha256(output_dir / name)}  {name}" for name in artifact_names
+    ]
+    path: Path = output_dir / CHECKSUMS_FILE_NAME
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+def assert_release_files_complete(
+    selected: Sequence[str], version: str, output_dir: Path, *, include_checksums: bool
+) -> None:
+
+    expected: list[str] = []
+    for platform in selected:
+        expected.extend(platform_artifact_names(platform, version))
+    if include_checksums:
+        expected.append(CHECKSUMS_FILE_NAME)
+    missing: list[str] = [
+        name for name in expected if not (output_dir / name).is_file()
+    ]
+    if missing:
+        raise RuntimeError(
+            f"产物缺失（设计 §9.2 清单）：{', '.join(missing)}（期望目录 {output_dir}）"
+        )
+
+def finalize_outputs(
+    selected: Sequence[str], version: str, *, output_dir: Path = DIST_DIR
+) -> None:
+
+    complete: bool = sorted(selected) == sorted(PLATFORMS)
+    if complete:
+        write_checksums(all_artifact_names(version), output_dir)
+        print(f"{CHECKSUMS_FILE_NAME} 已写入（覆盖 10 个产物）")
+    assert_release_files_complete(selected, version, output_dir, include_checksums=complete)
+
+def make_arg_parser() -> argparse.ArgumentParser:
 
     parser: argparse.ArgumentParser = argparse.ArgumentParser(
         prog="build-packages.py", description="构建 tunnel-client 的全部原生安装包。"
     )
     parser.add_argument(
+        "--linux", action="store_true", help="构建 Linux 产物（2 个 tar.gz + 4 个 deb）"
+    )
+    parser.add_argument("--macos", action="store_true", help="构建 macOS 产物（2 个 DMG）")
+    parser.add_argument(
+        "--windows",
+        action="store_true",
+        help="构建 Windows 产物（2 个 MSI；内容核对需要 msitools 的 msiinfo）",
+    )
+    parser.add_argument(
+        "--version",
+        help="版本号（X.Y.Z）；不给则从仓根 .mvn/maven.config 的 -Drevision 读",
+    )
+    parser.add_argument(
         "--compile-only",
         action="store_true",
-        help="只交叉编译不打包（调试用）",
+        help="只交叉编译选中平台的目标，不打包（调试用）",
     )
-    parser.add_argument("--version", help="版本号，注入 Go 程序的 version 输出")
-    args: argparse.Namespace = parser.parse_args(argv)
-    if not args.compile_only:
-        parser.error("目前只支持 --compile-only；完整主流程在计划 D Task 10 接线")
-    if not args.version:
-        parser.error("--compile-only 需要 --version <版本号>")
+    return parser
+
+def selected_platforms(args: argparse.Namespace) -> list[str]:
+
+    flags: Mapping[str, bool] = {
+        "linux": args.linux,
+        "macos": args.macos,
+        "windows": args.windows,
+    }
+    chosen: list[str] = [name for name in PLATFORMS if flags[name]]
+    return chosen or list(PLATFORMS)
+
+def main(argv: Sequence[str] | None = None) -> None:
+
+    args: argparse.Namespace = make_arg_parser().parse_args(argv)
+    version: str = args.version if args.version else read_maven_version(MAVEN_CONFIG_PATH)
     pins: dict[str, str] = read_pins(PINS_PATH)
-    compile_all(pins, args.version)
-    print(f"六个目标编译完成（版本 {args.version}），产物在 {BUILD_DIST_DIR}/")
+    platforms: list[str] = selected_platforms(args)
+
+    if args.compile_only:
+        compile_platforms(platforms, pins, version)
+        print(
+            f"{'+'.join(platforms)} 平台的编译完成（版本 {version}），产物在 {BUILD_DIST_DIR}/"
+        )
+        return
+
+    build_selected_platforms(platforms, pins, version)
+    finalize_outputs(platforms, version)
+    print(f"构建完成（版本 {version}），产物在 {DIST_DIR}/")
 
 if __name__ == "__main__":
     main()

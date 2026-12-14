@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import importlib.util
 import io
@@ -247,6 +248,108 @@ class BuildPackages(Protocol):
         runner: CommandRunner = ...,
         download: Downloader = ...,
     ) -> Path: ...
+
+    PLATFORMS: Sequence[str]
+    MAVEN_CONFIG_PATH: Path
+    DEFAULT_MSIINFO_PATH: Path
+    CHECKSUMS_FILE_NAME: str
+
+    def read_maven_version(self, path: Path) -> str: ...
+
+    def compile_platforms(
+        self,
+        platforms: Sequence[str],
+        pins: Mapping[str, str],
+        version: str,
+        *,
+        stage_dir: Path = ...,
+        dist_dir: Path = ...,
+        go_src_dir: Path = ...,
+        runner: CommandRunner = ...,
+        download: Downloader = ...,
+    ) -> None: ...
+
+    def platform_input_files(
+        self,
+        platform: str,
+        *,
+        tunnel_root: Path = ...,
+        repo_root: Path = ...,
+    ) -> list[Path]: ...
+
+    def compute_platform_fingerprint(
+        self,
+        platform: str,
+        version: str,
+        *,
+        tunnel_root: Path = ...,
+        repo_root: Path = ...,
+    ) -> str: ...
+
+    def fingerprint_file_path(self, platform: str, dist_dir: Path) -> Path: ...
+
+    def platform_artifact_names(self, platform: str, version: str) -> list[str]: ...
+
+    def msi_output_name(self, version: str, arch: str) -> str: ...
+
+    def all_artifact_names(self, version: str) -> list[str]: ...
+
+    def platform_artifacts_present(
+        self, platform: str, version: str, dist_dir: Path
+    ) -> bool: ...
+
+    def resolve_msiinfo(self) -> Path: ...
+
+    def assert_built_cli_version(
+        self, version: str, *, capture: OutputCapture = ...
+    ) -> None: ...
+
+    def assert_app_plist_versions(self, version: str) -> None: ...
+
+    def package_platform(
+        self,
+        platform: str,
+        pins: Mapping[str, str],
+        version: str,
+        *,
+        runner: CommandRunner = ...,
+        download: Downloader = ...,
+        capture: OutputCapture = ...,
+        output_dir: Path = ...,
+    ) -> None: ...
+
+    def build_selected_platforms(
+        self,
+        selected: Sequence[str],
+        pins: Mapping[str, str],
+        version: str,
+        *,
+        runner: CommandRunner = ...,
+        download: Downloader = ...,
+        capture: OutputCapture = ...,
+        dist_dir: Path = ...,
+    ) -> list[str]: ...
+
+    def write_checksums(
+        self, artifact_names: Sequence[str], output_dir: Path
+    ) -> Path: ...
+
+    def assert_release_files_complete(
+        self,
+        selected: Sequence[str],
+        version: str,
+        output_dir: Path,
+        *,
+        include_checksums: bool,
+    ) -> None: ...
+
+    def finalize_outputs(
+        self, selected: Sequence[str], version: str, *, output_dir: Path = ...
+    ) -> None: ...
+
+    def make_arg_parser(self) -> argparse.ArgumentParser: ...
+
+    def selected_platforms(self, args: argparse.Namespace) -> list[str]: ...
 
 def load_module() -> ModuleType:
 
@@ -1997,3 +2100,573 @@ def test_build_macos_dmgs_covers_both_darwin_architectures(tmp_path: Path) -> No
     assert runner.calls[1][runner.calls[1].index("--app") + 1] == str(
         dist_dir / "app-darwin-arm64" / "Kailash Tunnel Client.app"
     )
+
+MAIN_VERSION_UNDER_TEST: str = "0.10.4"
+
+def test_read_maven_version_reads_revision(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    path: Path = tmp_path / "maven.config"
+
+    path.write_text("-Drevision=0.10.3\n", encoding="utf-8")
+    assert build.read_maven_version(path) == "0.10.3"
+
+    path.write_text(
+        "# 强制 jar 插件每次重建\n-Drevision=0.10.3\n-Dmaven.jar.forceCreation=true\n",
+        encoding="utf-8",
+    )
+    assert build.read_maven_version(path) == "0.10.3"
+
+def test_read_maven_version_missing_file_reports_source(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+
+    with pytest.raises(ValueError, match="--version"):
+        build.read_maven_version(tmp_path / "missing" / "maven.config")
+
+def test_read_maven_version_missing_revision_line(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    path: Path = tmp_path / "maven.config"
+    path.write_text("-Dmaven.jar.forceCreation=true\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="-Drevision"):
+        build.read_maven_version(path)
+
+def test_read_maven_version_rejects_duplicate_revision(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    path: Path = tmp_path / "maven.config"
+    path.write_text("-Drevision=0.10.3\n-Drevision=0.10.4\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="唯一"):
+        build.read_maven_version(path)
+
+@pytest.mark.parametrize("bad_revision", ["abc", "1.2", "v0.10.3", "0.10.3-beta"])
+def test_read_maven_version_rejects_bad_format(tmp_path: Path, bad_revision: str) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    path: Path = tmp_path / "maven.config"
+    path.write_text(f"-Drevision={bad_revision}\n", encoding="utf-8")
+
+    with pytest.raises(ValueError) as error:
+        build.read_maven_version(path)
+    assert bad_revision in str(error.value)
+
+def make_fingerprint_tree(tmp_path: Path) -> tuple[Path, Path]:
+
+    tunnel: Path = tmp_path / "tunnel"
+    repo: Path = tmp_path / "repo"
+    for directory in (
+        tunnel / "packaging" / "icons",
+        tunnel / "packaging" / "linux",
+        tunnel / "packaging" / "windows",
+        tunnel / "packaging" / "macos",
+        tunnel / "go-src" / "cmd",
+        repo / "brand",
+    ):
+        directory.mkdir(parents=True)
+    (tunnel / "build-packages.py").write_text("# build script\n", encoding="utf-8")
+    (tunnel / "pins.env").write_text("GO_VERSION=1.27.3\n", encoding="utf-8")
+    (tunnel / "packaging" / "icons" / "gen-icons.py").write_text("# icons\n", encoding="utf-8")
+    (tunnel / "packaging" / "icons" / "tray-template.svg").write_text("<svg/>", encoding="utf-8")
+    (tunnel / "packaging" / "linux" / "base.yaml").write_text("linux: base\n", encoding="utf-8")
+    (tunnel / "packaging" / "windows" / "base.yaml").write_text("win: base\n", encoding="utf-8")
+    (tunnel / "packaging" / "macos" / "Info.plist").write_text("<plist/>", encoding="utf-8")
+    (tunnel / "go-src" / "go.mod").write_text("module x\n", encoding="utf-8")
+    (tunnel / "go-src" / "go.sum").write_text("sum\n", encoding="utf-8")
+    (tunnel / "go-src" / "cmd" / "main.go").write_text("package main\n", encoding="utf-8")
+    (tunnel / "go-src" / "cmd" / "main_test.go").write_text("package main\n", encoding="utf-8")
+    (repo / "brand" / "kailash-logo-color.svg").write_text("<svg logo/>", encoding="utf-8")
+    (repo / "LICENSE").write_text("license text\n", encoding="utf-8")
+    return tunnel, repo
+
+def test_platform_fingerprint_is_deterministic(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    tunnel, repo = make_fingerprint_tree(tmp_path)
+
+    first: str = build.compute_platform_fingerprint(
+        "linux", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+    second: str = build.compute_platform_fingerprint(
+        "linux", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+    assert first == second
+    assert f"version={MAIN_VERSION_UNDER_TEST}" in first
+    assert first.splitlines()[-1].startswith("TOTAL  ")
+
+def test_platform_fingerprint_changes_when_pins_value_changes(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    tunnel, repo = make_fingerprint_tree(tmp_path)
+    before: str = build.compute_platform_fingerprint(
+        "linux", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+
+    pins_path: Path = tunnel / "pins.env"
+    pins_path.write_text("GO_VERSION=1.28.0\n", encoding="utf-8")
+    after: str = build.compute_platform_fingerprint(
+        "linux", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+
+    assert before != after
+
+def test_platform_fingerprint_changes_when_version_changes(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    tunnel, repo = make_fingerprint_tree(tmp_path)
+
+    old: str = build.compute_platform_fingerprint(
+        "linux", "0.10.3", tunnel_root=tunnel, repo_root=repo
+    )
+    new: str = build.compute_platform_fingerprint(
+        "linux", "0.10.4", tunnel_root=tunnel, repo_root=repo
+    )
+    assert old != new
+
+def test_platform_fingerprint_license_scoped_to_linux_and_windows(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    tunnel, repo = make_fingerprint_tree(tmp_path)
+    linux_before: str = build.compute_platform_fingerprint(
+        "linux", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+    macos_before: str = build.compute_platform_fingerprint(
+        "macos", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+    windows_before: str = build.compute_platform_fingerprint(
+        "windows", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+
+    license_path: Path = repo / "LICENSE"
+    license_path.write_text("license text v2\n", encoding="utf-8")
+
+    linux_after: str = build.compute_platform_fingerprint(
+        "linux", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+    macos_after: str = build.compute_platform_fingerprint(
+        "macos", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+    windows_after: str = build.compute_platform_fingerprint(
+        "windows", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+    assert linux_before != linux_after
+    assert windows_before != windows_after
+    assert macos_before == macos_after
+
+def test_platform_fingerprint_scoped_to_platform_packaging(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    tunnel, repo = make_fingerprint_tree(tmp_path)
+    linux_before: str = build.compute_platform_fingerprint(
+        "linux", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+    macos_before: str = build.compute_platform_fingerprint(
+        "macos", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+
+    (tunnel / "packaging" / "linux" / "base.yaml").write_text(
+        "linux: base v2\n", encoding="utf-8"
+    )
+    linux_after: str = build.compute_platform_fingerprint(
+        "linux", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+    macos_after: str = build.compute_platform_fingerprint(
+        "macos", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+    assert linux_before != linux_after
+    assert macos_before == macos_after
+
+def test_platform_fingerprint_excludes_tests_and_caches(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    tunnel, repo = make_fingerprint_tree(tmp_path)
+    before: str = build.compute_platform_fingerprint(
+        "linux", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+
+    (tunnel / "go-src" / "cmd" / "main_test.go").write_text(
+        "package main\n// changed\n", encoding="utf-8"
+    )
+    pycache: Path = tunnel / "packaging" / "icons" / "__pycache__"
+    pycache.mkdir()
+    (pycache / "gen-icons.cpython-311.pyc").write_bytes(b"cache")
+
+    after: str = build.compute_platform_fingerprint(
+        "linux", MAIN_VERSION_UNDER_TEST, tunnel_root=tunnel, repo_root=repo
+    )
+    assert before == after
+
+def test_platform_artifact_names_match_design() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    version: str = MAIN_VERSION_UNDER_TEST
+
+    assert build.platform_artifact_names("linux", version) == [
+        f"kailash-tunnel-client-{version}-linux-amd64.tar.gz",
+        f"kailash-tunnel-client-{version}-linux-arm64.tar.gz",
+        f"kailash-tunnel-client_{version}_amd64.deb",
+        f"kailash-tunnel-client-ui_{version}_amd64.deb",
+        f"kailash-tunnel-client_{version}_arm64.deb",
+        f"kailash-tunnel-client-ui_{version}_arm64.deb",
+    ]
+    assert build.platform_artifact_names("windows", version) == [
+        f"kailash-tunnel-client-{version}-win-amd64.msi",
+        f"kailash-tunnel-client-{version}-win-arm64.msi",
+    ]
+    assert build.platform_artifact_names("macos", version) == [
+        f"kailash-tunnel-client-{version}-macos-amd64.dmg",
+        f"kailash-tunnel-client-{version}-macos-arm64.dmg",
+    ]
+    assert len(build.all_artifact_names(version)) == 10
+    with pytest.raises(RuntimeError, match="未知平台"):
+        build.platform_artifact_names("freebsd", version)
+
+def make_artifacts(build: BuildPackages, platforms: Sequence[str], version: str, dist: Path) -> None:
+
+    dist.mkdir(parents=True, exist_ok=True)
+    for platform in platforms:
+        for name in build.platform_artifact_names(platform, version):
+            (dist / name).write_bytes(b"fake-artifact")
+
+def test_skip_when_fingerprint_matches_and_all_artifacts_present(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = tmp_path / "dist"
+    make_artifacts(build, ["linux"], MAIN_VERSION_UNDER_TEST, dist)
+    fingerprint: str = build.compute_platform_fingerprint("linux", MAIN_VERSION_UNDER_TEST)
+    build.fingerprint_file_path("linux", dist).write_text(fingerprint, encoding="utf-8")
+    calls: list[str] = []
+    monkeypatch.setattr(build, "compile_platforms", lambda *a, **k: calls.append("compile"))
+    monkeypatch.setattr(build, "package_platform", lambda *a, **k: calls.append("package"))
+
+    built: list[str] = build.build_selected_platforms(
+        ["linux"], {}, MAIN_VERSION_UNDER_TEST, dist_dir=dist
+    )
+
+    assert built == []
+    assert calls == []
+
+def test_rebuilds_when_one_artifact_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = tmp_path / "dist"
+    make_artifacts(build, ["linux"], MAIN_VERSION_UNDER_TEST, dist)
+    fingerprint: str = build.compute_platform_fingerprint("linux", MAIN_VERSION_UNDER_TEST)
+    build.fingerprint_file_path("linux", dist).write_text(fingerprint, encoding="utf-8")
+
+    (dist / f"kailash-tunnel-client-ui_{MAIN_VERSION_UNDER_TEST}_arm64.deb").unlink()
+    calls: list[str] = []
+    monkeypatch.setattr(build, "compile_platforms", lambda *a, **k: calls.append("compile"))
+    monkeypatch.setattr(build, "package_platform", lambda *a, **k: calls.append("package"))
+
+    built: list[str] = build.build_selected_platforms(
+        ["linux"], {}, MAIN_VERSION_UNDER_TEST, dist_dir=dist
+    )
+
+    assert built == ["linux"]
+    assert calls == ["compile", "package"]
+
+    assert build.fingerprint_file_path("linux", dist).is_file()
+
+def test_rebuilds_when_fingerprint_file_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = tmp_path / "dist"
+    make_artifacts(build, ["macos"], MAIN_VERSION_UNDER_TEST, dist)
+    calls: list[str] = []
+    monkeypatch.setattr(build, "compile_platforms", lambda *a, **k: calls.append("compile"))
+    monkeypatch.setattr(build, "package_platform", lambda *a, **k: calls.append("package"))
+
+    built: list[str] = build.build_selected_platforms(
+        ["macos"], {}, MAIN_VERSION_UNDER_TEST, dist_dir=dist
+    )
+
+    assert built == ["macos"]
+    assert calls == ["compile", "package"]
+
+def test_finalize_outputs_partial_platform_writes_no_checksums(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = tmp_path / "dist"
+    make_artifacts(build, ["linux"], MAIN_VERSION_UNDER_TEST, dist)
+
+    build.finalize_outputs(["linux"], MAIN_VERSION_UNDER_TEST, output_dir=dist)
+
+    assert not (dist / build.CHECKSUMS_FILE_NAME).exists()
+
+def test_finalize_outputs_complete_writes_ten_line_checksums(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = tmp_path / "dist"
+    make_artifacts(build, list(build.PLATFORMS), MAIN_VERSION_UNDER_TEST, dist)
+
+    build.finalize_outputs(list(build.PLATFORMS), MAIN_VERSION_UNDER_TEST, output_dir=dist)
+
+    checksums: Path = dist / build.CHECKSUMS_FILE_NAME
+    lines: list[str] = checksums.read_text(encoding="utf-8").splitlines()
+    names: list[str] = build.all_artifact_names(MAIN_VERSION_UNDER_TEST)
+    assert len(lines) == 10
+    for line, name in zip(lines, names):
+        digest: str
+        filename: str
+        digest, separator, filename = line.partition("  ")
+        assert separator == "  " and filename == name
+        assert re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+        assert (
+            hashlib.sha256((dist / name).read_bytes()).hexdigest() == digest
+        ), f"{name} 的 hash 与文件内容不符"
+
+def test_finalize_outputs_missing_artifact_raises(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = tmp_path / "dist"
+    make_artifacts(build, ["windows"], MAIN_VERSION_UNDER_TEST, dist)
+    (dist / f"kailash-tunnel-client-{MAIN_VERSION_UNDER_TEST}-win-arm64.msi").unlink()
+
+    with pytest.raises(RuntimeError, match="win-arm64.msi"):
+        build.finalize_outputs(["windows"], MAIN_VERSION_UNDER_TEST, output_dir=dist)
+
+def test_write_checksums_file_hashes_match_content(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = tmp_path / "dist"
+    dist.mkdir()
+    payloads: dict[str, bytes] = {"a.tar.gz": b"alpha", "b.deb": b"beta"}
+    for name, payload in payloads.items():
+        (dist / name).write_bytes(payload)
+
+    checksums: Path = build.write_checksums(list(payloads), dist)
+
+    assert checksums == dist / build.CHECKSUMS_FILE_NAME
+    for line in checksums.read_text(encoding="utf-8").splitlines():
+        digest, _, name = line.partition("  ")
+        assert digest == hashlib.sha256(payloads[name]).hexdigest()
+
+def test_selected_platforms_defaults_to_all() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    parser: argparse.ArgumentParser = build.make_arg_parser()
+
+    assert build.selected_platforms(parser.parse_args([])) == ["linux", "macos", "windows"]
+    assert build.selected_platforms(parser.parse_args(["--linux"])) == ["linux"]
+    assert build.selected_platforms(parser.parse_args(["--macos"])) == ["macos"]
+    assert build.selected_platforms(parser.parse_args(["--windows"])) == ["windows"]
+    assert build.selected_platforms(parser.parse_args(["--windows", "--macos"])) == [
+        "macos",
+        "windows",
+    ]
+    assert build.selected_platforms(parser.parse_args(["--linux", "--macos", "--windows"])) == [
+        "linux",
+        "macos",
+        "windows",
+    ]
+
+def test_compile_platforms_builds_only_selected_platform(tmp_path: Path) -> None:
+
+    build, stage, dist, go_src, downloader, runner = full_compile_setup(tmp_path)
+
+    build.compile_platforms(
+        ["linux"],
+        build_fake_pins(
+            sha256(CHISEL_FAKE_BYTES), sha256(GO_TARBALL_FAKE_BYTES), sha256(RSRC_FAKE_BYTES)
+        ),
+        VERSION_UNDER_TEST,
+        stage_dir=stage,
+        dist_dir=dist,
+        go_src_dir=go_src,
+        runner=runner,
+        download=downloader,
+    )
+
+    gooses: set[str] = {env["GOOS"] for _argv, _cwd, env in runner.go_builds()}
+    assert gooses == {"linux"}
+    assert len(runner.go_builds()) == 4
+    icon_calls: list[int] = [
+        index for index, (argv, _cwd, _env) in enumerate(runner.calls) if argv[1].endswith("gen-icons.py")
+    ]
+    assert icon_calls == [0]
+
+def test_resolve_msiinfo_prefers_env_override(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    override: Path = tmp_path / "msiinfo"
+    override.write_bytes(b"msiinfo")
+    default: Path = tmp_path / "system-msiinfo"
+    default.write_bytes(b"msiinfo")
+    monkeypatch.setattr(build, "DEFAULT_MSIINFO_PATH", default)
+    monkeypatch.setenv("TUNNEL_MSIINFO", str(override))
+
+    assert build.resolve_msiinfo() == override
+
+def test_resolve_msiinfo_falls_back_to_system_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    default: Path = tmp_path / "system-msiinfo"
+    default.write_bytes(b"msiinfo")
+    monkeypatch.setattr(build, "DEFAULT_MSIINFO_PATH", default)
+    monkeypatch.delenv("TUNNEL_MSIINFO", raising=False)
+
+    assert build.resolve_msiinfo() == default
+
+def test_resolve_msiinfo_missing_everywhere_gives_guidance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    monkeypatch.setattr(build, "DEFAULT_MSIINFO_PATH", tmp_path / "no-such-msiinfo")
+    monkeypatch.delenv("TUNNEL_MSIINFO", raising=False)
+
+    with pytest.raises(RuntimeError) as error:
+        build.resolve_msiinfo()
+    message: str = str(error.value)
+    assert "apt-get install msitools" in message
+    assert "TUNNEL_MSIINFO" in message
+
+def test_resolve_msiinfo_env_override_missing_file_raises(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    monkeypatch.setenv("TUNNEL_MSIINFO", str(tmp_path / "ghost-msiinfo"))
+
+    with pytest.raises(RuntimeError, match="TUNNEL_MSIINFO"):
+        build.resolve_msiinfo()
+
+def test_assert_built_cli_version_compares_version_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    cli_dir: Path = tmp_path / "linux-amd64"
+    cli_dir.mkdir()
+    (cli_dir / "kailash-tunnel-client").write_bytes(b"fake-elf")
+    monkeypatch.setattr(build, "BUILD_DIST_DIR", tmp_path)
+    monkeypatch.setattr(build, "host_arch", lambda: "amd64")
+
+    seen_commands: list[list[str]] = []
+
+    def good_capture(argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> str:
+        seen_commands.append([str(item) for item in argv])
+        return "0.10.4\n"
+
+    build.assert_built_cli_version(MAIN_VERSION_UNDER_TEST, capture=good_capture)
+    assert seen_commands == [[str(cli_dir / "kailash-tunnel-client"), "version"]]
+
+    def stale_capture(argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> str:
+        return "0.0.0-dev\n"
+
+    with pytest.raises(RuntimeError, match="0.10.4"):
+        build.assert_built_cli_version(MAIN_VERSION_UNDER_TEST, capture=stale_capture)
+
+    (cli_dir / "kailash-tunnel-client").unlink()
+    with pytest.raises(RuntimeError, match="编译产物"):
+        build.assert_built_cli_version(MAIN_VERSION_UNDER_TEST, capture=good_capture)
+
+def test_assert_app_plist_versions_reads_bundles_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    for goarch in ("amd64", "arm64"):
+        contents: Path = (
+            tmp_path / f"app-darwin-{goarch}" / "Kailash Tunnel Client.app" / "Contents"
+        )
+        contents.mkdir(parents=True)
+        (contents / "Info.plist").write_bytes(
+            plistlib.dumps({"CFBundleShortVersionString": MAIN_VERSION_UNDER_TEST})
+        )
+    monkeypatch.setattr(build, "BUILD_DIST_DIR", tmp_path)
+
+    build.assert_app_plist_versions(MAIN_VERSION_UNDER_TEST)
+
+    stale: Path = (
+        tmp_path / "app-darwin-arm64" / "Kailash Tunnel Client.app" / "Contents" / "Info.plist"
+    )
+    stale.write_bytes(plistlib.dumps({"CFBundleShortVersionString": "0.0.9"}))
+    with pytest.raises(RuntimeError, match="CFBundleShortVersionString"):
+        build.assert_app_plist_versions(MAIN_VERSION_UNDER_TEST)
+
+    stale.unlink()
+    with pytest.raises(RuntimeError, match="找不到"):
+        build.assert_app_plist_versions(MAIN_VERSION_UNDER_TEST)
+
+def test_package_platform_linux_asserts_cli_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = tmp_path / "dist"
+    tracked: list[str] = []
+
+    def fake_targzs(version: str, *_args: Any, **_kwargs: Any) -> list[Path]:
+        tracked.append("targz")
+        return []
+
+    def fake_debs(*args: Any, **kwargs: Any) -> list[Path]:
+        tracked.append("debs")
+        return []
+
+    def failing_cli_assertion(version: str, *args: Any, **kwargs: Any) -> None:
+        tracked.append("cli-assert")
+        raise RuntimeError(f"version 输出不符：{version}")
+
+    monkeypatch.setattr(build, "package_all_targzs", fake_targzs)
+    monkeypatch.setattr(build, "package_all_debs", fake_debs)
+    monkeypatch.setattr(build, "assert_built_cli_version", failing_cli_assertion)
+
+    with pytest.raises(RuntimeError, match="version"):
+        build.package_platform("linux", {}, MAIN_VERSION_UNDER_TEST, output_dir=dist)
+
+    assert tracked == ["targz", "debs", "cli-assert"]
+
+def test_package_platform_windows_verifies_with_resolved_msiinfo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = tmp_path / "dist"
+    msiinfo: Path = tmp_path / "msiinfo"
+    msiinfo.write_bytes(b"x")
+    monkeypatch.setattr(build, "resolve_msiinfo", lambda: msiinfo)
+    packaged: list[str] = []
+    verified: list[str] = []
+
+    def fake_msi_package(
+        target: Any,
+        pins: Mapping[str, str],
+        version: str,
+        *,
+        output_dir: Path,
+        **kwargs: Any,
+    ) -> Path:
+        packaged.append(target.goarch)
+        out: Path = output_dir / build.msi_output_name(version, target.goarch)
+        return out
+
+    def fake_verify(msi_path: Path, **kwargs: Any) -> None:
+        verified.append(f"{msi_path.name}:{kwargs['msiinfo']}")
+
+    monkeypatch.setattr(build, "msi_package", fake_msi_package)
+    monkeypatch.setattr(build, "msi_verify_package", fake_verify)
+
+    build.package_platform("windows", {}, MAIN_VERSION_UNDER_TEST, output_dir=dist)
+
+    assert packaged == ["amd64", "arm64"]
+    assert len(verified) == 2
+    assert all(item.endswith(str(msiinfo)) for item in verified)
+
+def test_package_platform_unknown_platform_raises() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    with pytest.raises(RuntimeError, match="未知平台"):
+        build.package_platform("freebsd", {}, MAIN_VERSION_UNDER_TEST)
