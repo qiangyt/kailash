@@ -24,7 +24,7 @@ const (
 
 var (
 	languageOnce   sync.Once
-	activeLanguage Language
+	activeLanguage = En
 
 	zhTable   = map[string]string{}
 	tableLock sync.RWMutex

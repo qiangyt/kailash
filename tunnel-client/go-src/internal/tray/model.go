@@ -2,12 +2,17 @@ package tray
 
 import (
 	"encoding/json"
-	"errors"
 
 	"github.com/qiangyt/kailash/tunnel-client/internal/i18n"
 )
 
-var ErrCLITooNew = errors.New(i18n.Tr("the CLI protocol version is newer than this tray; the tray needs an update"))
+type cliTooNewError struct{}
+
+func (cliTooNewError) Error() string {
+	return i18n.Tr("the CLI protocol version is newer than this tray; the tray needs an update")
+}
+
+var ErrCLITooNew error = cliTooNewError{}
 
 type Status struct {
 	SchemaVersion   int

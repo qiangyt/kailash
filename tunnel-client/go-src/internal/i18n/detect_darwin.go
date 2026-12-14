@@ -6,15 +6,24 @@
 package i18n
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"strings"
 	"sync"
+	"time"
 )
 
 var (
 	darwinLocaleOnce sync.Once
 	darwinLocale     string
+
+	darwinDefaults = func(key string) (string, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		out, err := exec.CommandContext(ctx, "defaults", "read", "-g", key).Output()
+		return string(out), err
+	}
 )
 
 func platformLanguage() Language {
@@ -24,9 +33,22 @@ func platformLanguage() Language {
 		}
 	}
 	darwinLocaleOnce.Do(func() {
-		out, err := exec.Command("defaults", "read", "-g", "AppleLocale").Output()
-		if err == nil {
-			darwinLocale = strings.TrimSpace(string(out))
+		if out, err := darwinDefaults("AppleLanguages"); err == nil {
+
+			fields := strings.FieldsFunc(out, func(r rune) bool {
+				return r == '\n' || r == '\r' || r == ',' || r == '(' || r == ')' || r == '"' || r == ' '
+			})
+			for _, field := range fields {
+				if field != "" {
+					darwinLocale = field
+					break
+				}
+			}
+		}
+		if darwinLocale == "" {
+			if out, err := darwinDefaults("AppleLocale"); err == nil {
+				darwinLocale = strings.TrimSpace(out)
+			}
 		}
 	})
 	if darwinLocale == "" {

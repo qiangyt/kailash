@@ -356,8 +356,8 @@ present and valid), `serviceState` (is the background program running),
 on every change, and `kailash-tunnel-client logs` to print the recent log
 lines.
 
-**`lastError` says `服务器拒绝了配置` ("the server rejected the
-configuration").** The tunnel server refused this client's registration
+**`lastError` says `server rejected the client configuration` (Chinese:
+`服务器拒绝了配置`).** The tunnel server refused this client's registration
 and deliberately does not tell the client why. The most common cause: the
 SOCKS port is already registered by another tunnel client — every
 concurrently connected client needs its own port. Pick a different port in

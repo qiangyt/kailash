@@ -1606,8 +1606,9 @@ def test_msi_upgrade_codes_are_fixed_per_arch(tmp_path: Path) -> None:
 
     template: Path = Path(__file__).resolve().parents[1] / "packaging" / "windows" / "base.yaml"
     text: str = template.read_text(encoding="utf-8")
-    for goarch, value in codes.items():
-        assert f"{goarch} -> {value}" in text, f"base.yaml 注释里没有 {goarch} 的升级码 {value}"
+    assert 'upgrade_code: "${MSI_UPGRADE_CODE}"' in text
+    for value in codes.values():
+        assert value not in text
 
 def test_msi_template_pins_file_versions_and_no_registry(tmp_path: Path) -> None:
 
