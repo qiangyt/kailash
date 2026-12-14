@@ -5,7 +5,7 @@ version: ${VERSION}
 section: net
 priority: optional
 maintainer: Yiting Qiang <qiangyt@wxcount.com>
-description: Kailash 测试资源隧道客户端托盘（GTK 4 图形界面）
+description: Kailash test-resource tunnel client tray (GTK 4 graphical interface)
 
 depends:
   - kailash-tunnel-client (= ${VERSION})

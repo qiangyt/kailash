@@ -5,7 +5,7 @@ version: ${VERSION}
 section: net
 priority: optional
 maintainer: Yiting Qiang <qiangyt@wxcount.com>
-description: Kailash 测试资源隧道客户端（命令行与系统服务，无图形依赖）
+description: Kailash test-resource tunnel client (CLI and system service, no graphical dependencies)
 
 contents:
 
