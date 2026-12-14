@@ -2,11 +2,12 @@ package parentmon
 
 import (
 	"errors"
-	"fmt"
 	"syscall"
 	"time"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/qiangyt/kailash/tunnel-client/internal/i18n"
 )
 
 type Monitor struct {
@@ -17,7 +18,7 @@ type Monitor struct {
 func newMonitor() (*Monitor, error) {
 	created, err := processCreationTime(windows.CurrentProcess())
 	if err != nil {
-		return nil, fmt.Errorf("取本进程创建时间: %w", err)
+		return nil, i18n.Errorf("get creation time of this process: %w", err)
 	}
 	return &Monitor{ppid0: syscall.Getppid(), childCreated: created}, nil
 }

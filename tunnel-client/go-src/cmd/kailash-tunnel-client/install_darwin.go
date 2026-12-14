@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/qiangyt/kailash/tunnel-client/internal/config"
+	"github.com/qiangyt/kailash/tunnel-client/internal/i18n"
 	"github.com/qiangyt/kailash/tunnel-client/internal/install"
 )
 
@@ -13,7 +14,7 @@ func preInstallCheck(config.Layout) error { return nil }
 
 func installUser(l config.Layout, opt install.Options) error {
 	if opt.Linger {
-		return errors.New("--linger 只能与 Linux 用户级安装一起用（macOS 没有 linger 机制）")
+		return errors.New(i18n.Tr("--linger can only be used with a Linux user-level installation (macOS has no linger mechanism)"))
 	}
 	return install.InstallMacOSUser(l, opt)
 }
@@ -23,5 +24,5 @@ func uninstallUser(l config.Layout, opt install.Options) error {
 }
 
 func prepareUpgradeUser(config.Layout) error {
-	return errors.New("prepare-upgrade 只给 Windows 的 MSI 升级脚本用（设计 §4），macOS 没有 MSI 安装包，升级把新的 Kailash Tunnel Client.app 拖进 ~/Applications 后运行 install --user")
+	return errors.New(i18n.Tr("prepare-upgrade is only for the Windows MSI upgrade script (design §4); macOS has no MSI package — drag the new Kailash Tunnel Client.app into ~/Applications and run install --user to upgrade"))
 }

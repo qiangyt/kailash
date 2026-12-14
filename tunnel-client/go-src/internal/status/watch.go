@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/qiangyt/kailash/tunnel-client/internal/config"
+	"github.com/qiangyt/kailash/tunnel-client/internal/i18n"
 	"github.com/qiangyt/kailash/tunnel-client/internal/svc"
 )
 
@@ -32,14 +33,14 @@ type WatchOptions struct {
 
 func Watch(ctx context.Context, l config.Layout, alive func(pid int) svc.ProcessState, opt WatchOptions) error {
 	if opt.Out == nil || opt.Err == nil {
-		return errors.New("status: WatchOptions 的 Out 和 Err 都不能为空")
+		return errors.New(i18n.Tr("status: WatchOptions Out and Err must not be nil"))
 	}
 	if opt.Interval <= 0 || opt.Heartbeat <= 0 {
-		return fmt.Errorf("status: Interval 和 Heartbeat 必须为正，实际 %s / %s", opt.Interval, opt.Heartbeat)
+		return i18n.Errorf("status: Interval and Heartbeat must be positive, got %s / %s", opt.Interval, opt.Heartbeat)
 	}
 
 	diag := log.New(opt.Err, "[status-watch] ", log.LstdFlags)
-	diag.Printf("watch 已启动: interval=%s heartbeat=%s layout=%s", opt.Interval, opt.Heartbeat, l.Name)
+	diag.Printf("%s", fmt.Sprintf(i18n.Tr("watch started: interval=%s heartbeat=%s layout=%s"), opt.Interval, opt.Heartbeat, l.Name))
 
 	var tailer *logTailer
 	var tailerRunID string
@@ -77,10 +78,10 @@ func Watch(ctx context.Context, l config.Layout, alive func(pid int) svc.Process
 	snap, err := build()
 	if err != nil {
 		failCount, lastFailReason = 1, err.Error()
-		diag.Printf("计算状态失败，等下一轮重试: %v", err)
+		diag.Printf("%s", fmt.Sprintf(i18n.Tr("failed to compute status, will retry next round: %v"), err))
 	} else {
 		if err := emit(snap); err != nil {
-			return fmt.Errorf("输出状态: %w", err)
+			return i18n.Errorf("emit status: %w", err)
 		}
 		cur, have, lastOutput = snap, true, time.Now()
 	}
@@ -95,8 +96,8 @@ func Watch(ctx context.Context, l config.Layout, alive func(pid int) svc.Process
 		case <-ticker.C:
 
 			if opt.ParentAlive != nil && !opt.ParentAlive() {
-				diag.Printf("父进程（拉起方）已退出，watch 结束")
-				return errors.New("父进程（拉起方）已退出，status --watch 结束")
+				diag.Printf("%s", i18n.Tr("parent process (the launcher) has exited, watch ending"))
+				return errors.New(i18n.Tr("parent process (the launcher) has exited, status --watch ends"))
 			}
 			snap, err := build()
 			switch {
@@ -104,11 +105,11 @@ func Watch(ctx context.Context, l config.Layout, alive func(pid int) svc.Process
 				failCount++
 				if reason := err.Error(); reason != lastFailReason {
 
-					diag.Printf("计算状态失败（连续第 %d 次），保住上一次的输出继续跑: %v", failCount, err)
+					diag.Printf("%s", fmt.Sprintf(i18n.Tr("failed to compute status (%d consecutive failures), keeping the last output and continuing: %v"), failCount, err))
 					lastFailReason = reason
 				}
 				if failCount >= maxConsecutiveFailures {
-					return fmt.Errorf("连续 %d 次计算状态失败: %w", failCount, err)
+					return i18n.Errorf("%d consecutive failures computing status: %w", failCount, err)
 				}
 
 			default:
@@ -117,7 +118,7 @@ func Watch(ctx context.Context, l config.Layout, alive func(pid int) svc.Process
 
 					snap.StateChangedAt = time.Now().UTC().Truncate(time.Second)
 					if err := emit(snap); err != nil {
-						return fmt.Errorf("输出状态: %w", err)
+						return i18n.Errorf("emit status: %w", err)
 					}
 					cur, have, lastOutput = snap, true, time.Now()
 				}
@@ -125,7 +126,7 @@ func Watch(ctx context.Context, l config.Layout, alive func(pid int) svc.Process
 
 			if have && time.Since(lastOutput) >= opt.Heartbeat {
 				if err := emit(cur); err != nil {
-					return fmt.Errorf("心跳输出: %w", err)
+					return i18n.Errorf("emit heartbeat: %w", err)
 				}
 				lastOutput = time.Now()
 			}

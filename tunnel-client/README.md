@@ -329,6 +329,23 @@ Notes:
   for you; if it detects one it prints a warning and the migration steps.
 - Give each tunnel client its own SOCKS port.
 
+## Language
+
+The CLI, background diagnostics, and tray UI automatically follow the
+system language (Chinese or English). Set `KAILASH_LANG=zh` or
+`KAILASH_LANG=en` to override it, for example:
+
+```bash
+KAILASH_LANG=zh kailash-tunnel-client status
+KAILASH_LANG=en kailash-tunnel-client status
+```
+
+The override applies to that process. Windows uses the user's preferred UI
+language; macOS uses `AppleLocale` when launched without a locale (for
+example from launchd); Linux uses `LC_ALL`, `LC_MESSAGES`, then `LANG`.
+Installer buttons and the license text remain English — the MSI has a
+single built-in UI language, and `.deb`/DMG installation has no wizard.
+
 ## Troubleshooting
 
 **Check the current state.** `kailash-tunnel-client status` prints one
@@ -384,7 +401,8 @@ Prerequisites:
 - The `chrome` category enabled on the kailash server.
 - A SOCKS port that is **not** already registered by a tunnel client
   running on this machine (one port per client; a collision surfaces as
-  `服务器拒绝了配置`, see [Troubleshooting](#troubleshooting)).
+  `server rejected the client configuration` (Chinese: `服务器拒绝了配置`),
+  see [Troubleshooting](#troubleshooting)).
 - **No installed tunnel client on this machine.** The probe drives its own
   temporary instance and refuses to run when a `kailash-tunnel-client`
   installation is detected.

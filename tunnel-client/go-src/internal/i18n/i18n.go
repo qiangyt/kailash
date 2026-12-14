@@ -13,6 +13,8 @@ import (
 
 var fmtErrorf = fmt.Errorf
 
+var fmtSprintf = fmt.Sprintf
+
 type Language string
 
 const (
@@ -69,6 +71,13 @@ func Tr(msg string) string {
 
 func Errorf(format string, args ...any) error {
 	return fmtErrorf(Tr(format), args...)
+}
+
+func Trf(format string, args ...any) string {
+	if len(args) == 0 {
+		return Tr(format)
+	}
+	return fmtSprintf(Tr(format), args...)
 }
 
 func normalize(locale string) Language {

@@ -4,7 +4,6 @@ import (
 
 	_ "embed"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -17,6 +16,7 @@ import (
 	"golang.org/x/sys/windows/registry"
 
 	"github.com/qiangyt/kailash/tunnel-client/internal/config"
+	"github.com/qiangyt/kailash/tunnel-client/internal/i18n"
 	"github.com/qiangyt/kailash/tunnel-client/internal/runstate"
 	"github.com/qiangyt/kailash/tunnel-client/internal/svc"
 )
@@ -52,7 +52,7 @@ func (windowsRegStore) getString(keyPath, valueName string) (string, bool, bool,
 		if errors.Is(err, registry.ErrNotExist) {
 			return "", false, false, nil
 		}
-		return "", false, false, fmt.Errorf("打开注册表键 HKCU\\%s: %w", keyPath, err)
+		return "", false, false, i18n.Errorf("failed to open registry key HKCU\\%s: %w", keyPath, err)
 	}
 
 	defer k.Close()
@@ -62,7 +62,7 @@ func (windowsRegStore) getString(keyPath, valueName string) (string, bool, bool,
 			return "", false, false, nil
 		}
 
-		return "", false, false, fmt.Errorf("读注册表值 HKCU\\%s\\%s: %w", keyPath, valueName, err)
+		return "", false, false, i18n.Errorf("failed to read registry value HKCU\\%s\\%s: %w", keyPath, valueName, err)
 	}
 	return data, typ == registry.EXPAND_SZ, true, nil
 }
@@ -71,7 +71,7 @@ func (windowsRegStore) setString(keyPath, valueName, data string, expand bool) e
 
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, keyPath, registry.SET_VALUE)
 	if err != nil {
-		return fmt.Errorf("打开/创建注册表键 HKCU\\%s: %w", keyPath, err)
+		return i18n.Errorf("failed to open/create registry key HKCU\\%s: %w", keyPath, err)
 	}
 	defer k.Close()
 	if expand {
@@ -80,7 +80,7 @@ func (windowsRegStore) setString(keyPath, valueName, data string, expand bool) e
 		err = k.SetStringValue(valueName, data)
 	}
 	if err != nil {
-		return fmt.Errorf("写注册表值 HKCU\\%s\\%s: %w", keyPath, valueName, err)
+		return i18n.Errorf("failed to write registry value HKCU\\%s\\%s: %w", keyPath, valueName, err)
 	}
 	return nil
 }
@@ -91,11 +91,11 @@ func (windowsRegStore) deleteValue(keyPath, valueName string) error {
 		if errors.Is(err, registry.ErrNotExist) {
 			return nil
 		}
-		return fmt.Errorf("打开注册表键 HKCU\\%s: %w", keyPath, err)
+		return i18n.Errorf("failed to open registry key HKCU\\%s: %w", keyPath, err)
 	}
 	defer k.Close()
 	if err := k.DeleteValue(valueName); err != nil && !errors.Is(err, registry.ErrNotExist) {
-		return fmt.Errorf("删注册表值 HKCU\\%s\\%s: %w", keyPath, valueName, err)
+		return i18n.Errorf("failed to delete registry value HKCU\\%s\\%s: %w", keyPath, valueName, err)
 	}
 	return nil
 }
@@ -108,7 +108,7 @@ var processState = svc.ProcessAliveState
 
 var launchTray = func(l config.Layout) error {
 	if err := exec.Command(uiBinPath(l)).Start(); err != nil {
-		return fmt.Errorf("启动托盘失败：%w", err)
+		return i18n.Errorf("failed to launch tray: %w", err)
 	}
 	return nil
 }
@@ -116,7 +116,7 @@ var launchTray = func(l config.Layout) error {
 func InstallWindowsUser(l config.Layout, opt Options) error {
 
 	if opt.Linger {
-		return errors.New("--linger 是 Linux 用户级安装的选项，Windows 没有 linger 机制")
+		return errors.New(i18n.Tr("--linger is a Linux user-level install option; Windows has no linger mechanism"))
 	}
 
 	sid, err := svc.CurrentUserSID()
@@ -138,7 +138,7 @@ func InstallWindowsUser(l config.Layout, opt Options) error {
 	}
 	if exists {
 		if err := schtasksOK("/change", "/tn", taskName, "/disable"); err != nil {
-			return fmt.Errorf("升级：禁用旧任务失败：%w", err)
+			return i18n.Errorf("upgrade: failed to disable the old task: %w", err)
 		}
 	}
 
@@ -148,7 +148,7 @@ func InstallWindowsUser(l config.Layout, opt Options) error {
 
 	if exists && !wasEnabled {
 		if err := schtasksOK("/change", "/tn", taskName, "/disable"); err != nil {
-			return fmt.Errorf("升级：恢复用户停用状态失败：%w", err)
+			return i18n.Errorf("upgrade: failed to restore the user's disabled state: %w", err)
 		}
 	}
 
@@ -166,12 +166,12 @@ func InstallWindowsUser(l config.Layout, opt Options) error {
 
 	if wasEnabled {
 		if err := schtasksOK("/change", "/tn", taskName, "/enable"); err != nil {
-			return fmt.Errorf("升级：恢复启用失败：%w", err)
+			return i18n.Errorf("upgrade: failed to restore the enabled state: %w", err)
 		}
 	}
 	if wasRunning {
 		if err := schtasksOK("/run", "/tn", taskName); err != nil {
-			return fmt.Errorf("升级：重新启动后台程序失败：%w", err)
+			return i18n.Errorf("upgrade: failed to restart the background program: %w", err)
 		}
 	}
 
@@ -212,7 +212,7 @@ func UninstallWindowsUser(l config.Layout, opt Options) error {
 	}
 
 	if err := runstate.Remove(l.StateDir); err != nil {
-		return fmt.Errorf("删状态文件: %w", err)
+		return i18n.Errorf("failed to remove state files: %w", err)
 	}
 
 	if opt.Purge {
@@ -243,18 +243,18 @@ func PrepareUpgradeWindowsUser(l config.Layout) error {
 	}
 
 	if err := schtasksOK("/change", "/tn", taskName, "/disable"); err != nil {
-		return fmt.Errorf("prepare-upgrade：禁用计划任务失败：%w", err)
+		return i18n.Errorf("prepare-upgrade: failed to disable the scheduled task: %w", err)
 	}
 
 	if pid, pidErr := runstate.ReadPID(l.StateDir); pidErr == nil && processAlive(pid, l.CLIPath(), l.BackgroundPath()) {
 		if err := svc.KillTree(runner, pid, []string{l.CLIPath(), l.BackgroundPath()}, processState); err != nil {
-			return fmt.Errorf("prepare-upgrade：结束后台进程失败：%w", err)
+			return i18n.Errorf("prepare-upgrade: failed to terminate the background process: %w", err)
 		}
 	}
 
 	if wasEnabled {
 		if err := schtasksOK("/change", "/tn", taskName, "/enable"); err != nil {
-			return fmt.Errorf("prepare-upgrade：恢复计划任务启用状态失败：%w", err)
+			return i18n.Errorf("prepare-upgrade: failed to restore the scheduled task enabled state: %w", err)
 		}
 	}
 	return nil
@@ -284,12 +284,12 @@ func purgeStateDirKeepLock(stateDir string) error {
 		return os.Remove(path)
 	})
 	if err != nil {
-		return fmt.Errorf("清空状态目录 %s（control.lock 与目录本身由命令行层释放锁后清理）: %w", stateDir, err)
+		return i18n.Errorf("failed to empty state directory %s (control.lock and the directory itself are cleaned up by the CLI after it releases the lock): %w", stateDir, err)
 	}
 	sort.Slice(dirs, func(i, j int) bool { return len(dirs[i]) > len(dirs[j]) })
 	for _, dir := range dirs {
 		if err := os.Remove(dir); err != nil {
-			return fmt.Errorf("删状态目录下的子目录 %s: %w", dir, err)
+			return i18n.Errorf("failed to remove subdirectory %s under the state directory: %w", dir, err)
 		}
 	}
 	return nil
@@ -318,7 +318,7 @@ func taskEnabledFromXML(xmlText string) bool {
 
 func importTaskXML(l config.Layout, taskName, sid string) error {
 	if err := os.MkdirAll(l.StateDir, 0o700); err != nil {
-		return fmt.Errorf("创建状态目录: %w", err)
+		return i18n.Errorf("failed to create state directory: %w", err)
 	}
 	content := replacePlaceholders(taskAsset, map[string]string{
 		"@SID@":      sid,
@@ -342,12 +342,12 @@ func importTaskXML(l config.Layout, taskName, sid string) error {
 	if err := schtasksOK("/create", "/tn", taskName, "/xml", xmlPath, "/f"); err != nil {
 
 		if rmErr := os.Remove(xmlPath); rmErr != nil {
-			return fmt.Errorf("导入计划任务失败（%v）；临时 task.xml %s 删除也失败（%v），请手工删除", err, xmlPath, rmErr)
+			return i18n.Errorf("failed to import the scheduled task (%v); deleting the temporary task.xml %s failed as well (%v), remove it manually", err, xmlPath, rmErr)
 		}
-		return fmt.Errorf("导入计划任务失败: %w", err)
+		return i18n.Errorf("failed to import the scheduled task: %w", err)
 	}
 	if err := os.Remove(xmlPath); err != nil {
-		return fmt.Errorf("删除临时 task.xml %s 失败（含 SID 与本机路径的文件不能留盘）: %w", xmlPath, err)
+		return i18n.Errorf("failed to delete the temporary task.xml %s (a file containing the SID and local paths must not stay on disk): %w", xmlPath, err)
 	}
 	return nil
 }
@@ -364,7 +364,7 @@ func killTray() error {
 	if code == 0 || code == taskkillNotFoundExitCode {
 		return nil
 	}
-	return fmt.Errorf("结束托盘失败（退出码 %d）：%s", code, strings.TrimSpace(out))
+	return i18n.Errorf("failed to terminate the tray (exit code %d): %s", code, strings.TrimSpace(out))
 }
 
 func restrictStateDirACL(stateDir, sid string) error {
@@ -374,7 +374,7 @@ func restrictStateDirACL(stateDir, sid string) error {
 		return err
 	}
 	if code != 0 {
-		return fmt.Errorf("设置状态目录 ACL 失败（退出码 %d）：%s", code, strings.TrimSpace(out))
+		return i18n.Errorf("failed to set the state directory ACL (exit code %d): %s", code, strings.TrimSpace(out))
 	}
 	return nil
 }
@@ -469,7 +469,7 @@ func schtasksOK(sub string, args ...string) error {
 		return err
 	}
 	if code != 0 {
-		return fmt.Errorf("schtasks %s 退出码 %d：%s", sub, code, strings.TrimSpace(out))
+		return i18n.Errorf("schtasks %s exit code %d: %s", sub, code, strings.TrimSpace(out))
 	}
 	return nil
 }
@@ -484,11 +484,11 @@ func schtasksIgnoringMissing(sub, taskName string, args ...string) error {
 	}
 	exists, _, probeErr := svc.ScheduledTaskXML(runner, taskName)
 	if probeErr != nil {
-		return fmt.Errorf("schtasks %s 退出码 %d：%s；核实任务是否存在也失败：%v",
+		return i18n.Errorf("schtasks %s exit code %d: %s; probing whether the task exists failed as well: %v",
 			sub, code, strings.TrimSpace(out), probeErr)
 	}
 	if !exists {
 		return nil
 	}
-	return fmt.Errorf("schtasks %s 退出码 %d：%s", sub, code, strings.TrimSpace(out))
+	return i18n.Errorf("schtasks %s exit code %d: %s", sub, code, strings.TrimSpace(out))
 }

@@ -16,6 +16,7 @@ import (
 
 	checkpkg "github.com/qiangyt/kailash/tunnel-client/internal/check"
 	"github.com/qiangyt/kailash/tunnel-client/internal/config"
+	"github.com/qiangyt/kailash/tunnel-client/internal/i18n"
 	"github.com/qiangyt/kailash/tunnel-client/internal/install"
 	"github.com/qiangyt/kailash/tunnel-client/internal/logio"
 	"github.com/qiangyt/kailash/tunnel-client/internal/parentmon"
@@ -45,7 +46,7 @@ func run(args []string) (string, error) {
 	case "version":
 		if len(rest) > 0 {
 
-			return "", fmt.Errorf("version 不接受参数（得到了 %q）", rest[0])
+			return "", i18n.Errorf("version does not accept arguments (got %q)", rest[0])
 		}
 		return version + "\n", nil
 	case "status":
@@ -80,7 +81,7 @@ func run(args []string) (string, error) {
 func runStatus(args []string) (string, error) {
 	configDir, stateDir, chiselPath, watch, err := parseDirFlags(args,
 		map[string]bool{"--json": true, "--watch": true},
-		"available flags are [--json] [--watch] [--config-dir <目录>] [--state-dir <目录>] [--chisel-path <路径>]")
+		i18n.Tr("available flags are [--json] [--watch] [--config-dir <dir>] [--state-dir <dir>] [--chisel-path <path>]"))
 	if err != nil {
 		return "", err
 	}
@@ -127,7 +128,8 @@ func watchParentMonitor(diag io.Writer) func() bool {
 	}
 	monitor, err := parentmon.New()
 	if err != nil {
-		fmt.Fprintf(diag, "[status-watch] 父死监控启用失败，按无监控继续: %v\n", err)
+
+		fmt.Fprintf(diag, "[status-watch] %s: %v\n", i18n.Tr("parent monitor could not start; continuing without it"), err)
 		return nil
 	}
 	return monitor.Alive
@@ -135,7 +137,7 @@ func watchParentMonitor(diag io.Writer) func() bool {
 
 func runRun(args []string) (string, error) {
 	configDir, stateDir, chiselPath, _, err := parseDirFlags(args, nil,
-		"available flags are [--config-dir <目录>] [--state-dir <目录>] [--chisel-path <路径>]")
+		i18n.Tr("available flags are [--config-dir <dir>] [--state-dir <dir>] [--chisel-path <path>]"))
 	if err != nil {
 		return "", err
 	}
@@ -168,12 +170,12 @@ func runRun(args []string) (string, error) {
 
 func runCheck(args []string) (string, error) {
 	if len(args) != 1 || args[0] != "--stdin" {
-		return "", fmt.Errorf("check 只接受唯一参数 --stdin（用法：check --stdin）")
+		return "", i18n.Errorf("check accepts exactly one argument --stdin (usage: check --stdin)")
 	}
 
 	input, err := io.ReadAll(os.Stdin)
 	if err != nil {
-		return "", fmt.Errorf("读标准输入: %w", err)
+		return "", i18n.Errorf("read standard input: %w", err)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), checkSignals()...)
@@ -201,7 +203,7 @@ var (
 	configureFn = func(l config.Layout, newConfig []byte) svc.ConfigureResult {
 		m, err := svc.New(l)
 		if err != nil {
-			return svc.ConfigureResult{FailStep: "control", Err: fmt.Errorf("获取服务管理器: %w", err)}
+			return svc.ConfigureResult{FailStep: "control", Err: i18n.Errorf("get service manager: %w", err)}
 		}
 		return svc.Configure(l, m, newConfig)
 	}
@@ -221,14 +223,14 @@ var (
 func controlWithManager(l config.Layout, op func(config.Layout, svc.Manager) error) error {
 	m, err := svc.New(l)
 	if err != nil {
-		return fmt.Errorf("获取服务管理器: %w", err)
+		return i18n.Errorf("get service manager: %w", err)
 	}
 	return op(l, m)
 }
 
 func runConfigure(args []string) (string, error) {
 	if len(args) != 1 || args[0] != "--stdin" {
-		return "", fmt.Errorf("configure 只接受唯一参数 --stdin（用法：configure --stdin）")
+		return "", i18n.Errorf("configure accepts exactly one argument --stdin (usage: configure --stdin)")
 	}
 	layout, err := detectFn()
 	if err != nil {
@@ -236,7 +238,7 @@ func runConfigure(args []string) (string, error) {
 	}
 	input, err := io.ReadAll(os.Stdin)
 	if err != nil {
-		return "", fmt.Errorf("读标准输入: %w", err)
+		return "", i18n.Errorf("read standard input: %w", err)
 	}
 	out, exitCode, err := configureRun(layout, input)
 	if err != nil {
@@ -253,7 +255,7 @@ func runConfigure(args []string) (string, error) {
 func configureRun(l config.Layout, input []byte) (string, int, error) {
 	draft, ok := checkpkg.StdinJSON(input)
 	if !ok {
-		res := svc.ConfigureResult{FailStep: "validate", Err: errors.New("输入 JSON 不合法")}
+		res := svc.ConfigureResult{FailStep: "validate", Err: errors.New(i18n.Tr("invalid input JSON"))}
 		return configureResultJSON(res)
 	}
 	if err := checkpkg.ValidateDraft(draft); err != nil {
@@ -285,7 +287,7 @@ func configureResultJSON(res svc.ConfigureResult) (string, int, error) {
 
 func runControl(name string, args []string, op func(config.Layout) error) (string, error) {
 	if len(args) > 0 {
-		return "", fmt.Errorf("%s 不接受参数（得到了 %q）", name, args[0])
+		return "", i18n.Errorf("%s does not accept arguments (got %q)", name, args[0])
 	}
 	layout, err := detectFn()
 	if err != nil {
@@ -296,7 +298,7 @@ func runControl(name string, args []string, op func(config.Layout) error) (strin
 
 func runLogs(args []string) (string, error) {
 	if len(args) > 0 {
-		return "", fmt.Errorf("logs 不接受参数（得到了 %q）", args[0])
+		return "", i18n.Errorf("logs does not accept arguments (got %q)", args[0])
 	}
 	layout, err := detectFn()
 	if err != nil {
@@ -305,9 +307,9 @@ func runLogs(args []string) (string, error) {
 	data, err := logio.ReadFile(layout.LogFile)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return "", fmt.Errorf("还没有日志：%s 不存在——后台程序还没跑过（先 configure 保存配置，装好后由服务管理器拉起）", layout.LogFile)
+			return "", i18n.Errorf("no logs yet: %s does not exist — the background program has not run yet (run configure first to save the config; the service manager starts it after install)", layout.LogFile)
 		}
-		return "", fmt.Errorf("读日志文件 %s: %w", layout.LogFile, err)
+		return "", i18n.Errorf("read log file %s: %w", layout.LogFile, err)
 	}
 	return tailLines(string(data), logTailLines), nil
 }
@@ -379,7 +381,7 @@ func runUninstall(args []string) (string, error) {
 
 func runPrepareUpgrade(args []string) (string, error) {
 	if len(args) > 0 {
-		return "", fmt.Errorf("prepare-upgrade 不接受参数（得到了 %q）", args[0])
+		return "", i18n.Errorf("prepare-upgrade does not accept arguments (got %q)", args[0])
 	}
 	layout, err := detectFn()
 	if err != nil {
@@ -394,7 +396,7 @@ func runPrepareUpgrade(args []string) (string, error) {
 }
 
 func parseInstallFlags(args []string) (install.Options, error) {
-	usage := "available flags are [--user] [--linger]"
+	usage := i18n.Tr("available flags are [--user] [--linger]")
 	var opt install.Options
 	for _, arg := range args {
 		switch arg {
@@ -403,23 +405,23 @@ func parseInstallFlags(args []string) (install.Options, error) {
 		case "--linger":
 			opt.Linger = true
 		case "--system":
-			return install.Options{}, errors.New("--system 不受支持：系统级安装由 .deb 安装包承担，命令行的 install 只提供用户级安装")
+			return install.Options{}, errors.New(i18n.Tr("--system is not supported: system-level installation is handled by the .deb package; the install command only provides user-level installation"))
 		default:
-			return install.Options{}, fmt.Errorf("unknown flag %q: %s", arg, usage)
+			return install.Options{}, i18n.Errorf("unknown flag %q: %s", arg, usage)
 		}
 	}
 	return opt, nil
 }
 
 func parseUninstallFlags(args []string) (install.Options, error) {
-	usage := "available flags are [--purge]"
+	usage := i18n.Tr("available flags are [--purge]")
 	var opt install.Options
 	for _, arg := range args {
 		switch arg {
 		case "--purge":
 			opt.Purge = true
 		default:
-			return install.Options{}, fmt.Errorf("unknown flag %q: %s", arg, usage)
+			return install.Options{}, i18n.Errorf("unknown flag %q: %s", arg, usage)
 		}
 	}
 	return opt, nil
@@ -433,25 +435,25 @@ func parseDirFlags(args []string, boolFlags map[string]bool, usage string) (conf
 		switch arg {
 		case "--config-dir":
 			if i+1 >= len(args) {
-				return "", "", "", false, fmt.Errorf("--config-dir 需要跟一个目录参数")
+				return "", "", "", false, i18n.Errorf("--config-dir requires a directory argument")
 			}
 			i++
 			configDir = args[i]
 		case "--state-dir":
 			if i+1 >= len(args) {
-				return "", "", "", false, fmt.Errorf("--state-dir 需要跟一个目录参数")
+				return "", "", "", false, i18n.Errorf("--state-dir requires a directory argument")
 			}
 			i++
 			stateDir = args[i]
 		case "--chisel-path":
 			if i+1 >= len(args) {
-				return "", "", "", false, fmt.Errorf("--chisel-path 需要跟一个路径参数")
+				return "", "", "", false, i18n.Errorf("--chisel-path requires a path argument")
 			}
 			i++
 			chiselPath = args[i]
 		default:
 			if !boolFlags[arg] {
-				return "", "", "", false, fmt.Errorf("unknown flag %q: %s", arg, usage)
+				return "", "", "", false, i18n.Errorf("unknown flag %q: %s", arg, usage)
 			}
 			if arg == "--watch" {
 				watch = true
@@ -496,10 +498,10 @@ func chiselVersion(path string) string {
 
 func unknownCommandError(command string) error {
 	if command == "" {
-		return fmt.Errorf("unknown command: expected one of [%s], got no command",
+		return i18n.Errorf("unknown command: expected one of [%s], got no command",
 			strings.Join(availableCommands, ", "))
 	}
-	return fmt.Errorf("unknown command %q: available commands are [%s]",
+	return i18n.Errorf("unknown command %q: available commands are [%s]",
 		command, strings.Join(availableCommands, ", "))
 }
 

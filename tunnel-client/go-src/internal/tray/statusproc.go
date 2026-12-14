@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -13,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/qiangyt/kailash/tunnel-client/internal/i18n"
 	"github.com/qiangyt/kailash/tunnel-client/internal/parentmon"
 )
 
@@ -132,7 +132,7 @@ type watcherResult struct {
 
 func (s *StatusSource) startWatcher(ctx context.Context) (watcherResult, bool) {
 	if s.watcher == nil {
-		return watcherResult{err: errors.New("没有配置状态 Watcher")}, true
+		return watcherResult{err: i18n.Errorf("no status Watcher configured")}, true
 	}
 
 	results := make(chan watcherResult)
@@ -180,7 +180,7 @@ func (s *StatusSource) runOnce(ctx context.Context, state *statusSourceState) bo
 	}
 	if out == nil || wait == nil || stop == nil {
 		cleanupWatcherResult(result)
-		err = errors.New("状态 Watcher 返回了不完整的 reader、wait 或 stop")
+		err = i18n.Errorf("the status Watcher returned an incomplete reader, wait or stop")
 		return s.notifyAvailability(ctx, state, false, err)
 	}
 
@@ -221,7 +221,7 @@ func (s *StatusSource) runOnce(ctx context.Context, state *statusSourceState) bo
 		return false
 	}
 	if readErr != nil && !errors.Is(readErr, io.EOF) {
-		waitErr = errors.Join(waitErr, fmt.Errorf("读取状态子进程输出: %w", readErr))
+		waitErr = errors.Join(waitErr, i18n.Errorf("read status child output: %w", readErr))
 	}
 	return s.notifyAvailability(ctx, state, false, waitErr)
 }
@@ -229,7 +229,7 @@ func (s *StatusSource) runOnce(ctx context.Context, state *statusSourceState) bo
 func (s *StatusSource) consumeLine(ctx context.Context, line []byte, tooLong bool, state *statusSourceState) (bool, error) {
 	if tooLong {
 		state.legalStreak = 0
-		return false, errors.New("状态输出行超过 64KB，已丢弃")
+		return false, i18n.Errorf("status output line exceeded 64KB and was discarded")
 	}
 	line = bytes.TrimSpace(line)
 	if len(line) == 0 {
@@ -354,13 +354,13 @@ func (w *ProcessWatcher) Start() (io.Reader, func() error, func(), error) {
 	cmd.Env = append(cmd.Env, parentmon.EnvSwitch+"=1")
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("接状态子进程标准输出: %w", err)
+		return nil, nil, nil, i18n.Errorf("pipe status child stdout: %w", err)
 	}
 	tail := &stderrTail{}
 	cmd.Stderr = tail
 	if err := cmd.Start(); err != nil {
 		_ = stdout.Close()
-		return nil, nil, nil, fmt.Errorf("启动 status --watch: %w", err)
+		return nil, nil, nil, i18n.Errorf("start status --watch: %w", err)
 	}
 
 	var waitOnce sync.Once
@@ -372,9 +372,9 @@ func (w *ProcessWatcher) Start() (io.Reader, func() error, func(), error) {
 				return
 			}
 			if detail := tail.String(); detail != "" {
-				waitErr = fmt.Errorf("状态子进程退出: %w；标准错误尾部:\n%s", waitErr, detail)
+				waitErr = i18n.Errorf("status child exited: %w; stderr tail:\n%s", waitErr, detail)
 			} else {
-				waitErr = fmt.Errorf("状态子进程退出: %w", waitErr)
+				waitErr = i18n.Errorf("status child exited: %w", waitErr)
 			}
 		})
 		return waitErr
