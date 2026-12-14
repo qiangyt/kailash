@@ -1,94 +1,436 @@
-# kailash-tunnel-client（消费方机器常驻隧道 client）
+# Kailash Tunnel Client
 
-> **原生 CLI（Go）开发中（2026-12-13）**：命令行核心已实装，源码在 `go-src/`（模块
-> `github.com/qiangyt/kailash/tunnel-client`），构建 `cd go-src && GOTOOLCHAIN=go1.27.3 go build ./cmd/kailash-tunnel-client`；
-> 仓级门禁 = `venv/bin/python check.py`（第 3 步：gofmt / go vet / go test / 六目标交叉编译），
-> 本地测试 `GOTOOLCHAIN=go1.27.3 go test -race ./...`。**各平台安装包目前生成不出来：
-> 安装包编排（计划 D Task 3、4a、5–12）尚未实施。PACKAGING.md 已于 2026-12-14 按当前实施
-> 状态重写；build-packages.sh 仍是旧脚本，勿用。** 下文「形态 B」描述的是现行设计的
-> 安装形态，其中依赖安装包的步骤要等相应任务落地后才能执行。
+The Kailash tunnel client is a small set of user-level programs that gives
+kailash chrome slots a route back to your machine: a command-line program
+(`kailash-tunnel-client`), an optional desktop tray app, and a bundled
+`chisel` binary (a fork with a dial allow-list).
 
-连团队共享 kailash 的 chisel server，反向注册本机 SOCKS 口——chrome slot 的流量经隧道
-回本机、由本机拨目标（用例 URL 恒 127.0.0.1:*）。**两种消费形态**：
+How it relates to kailash: when a test acquires a chrome slot on a kailash
+server, the slot's remote Chrome has to open URLs such as
+`http://127.0.0.1:<port>` that only exist on the tester's machine. The
+tunnel client connects out to the kailash tunnel (chisel) server and
+reverse-registers a SOCKS port on the kailash side. The remote Chrome is
+configured with `socks5://<kailash-host>:<your-port>`, so every request
+travels through the tunnel and is dialed from your machine.
 
-## 形态 A：docker compose（开发机推荐，本仓自带）
+Two ways to run it:
 
-前提：docker + 仓根两层 env 配好三键（见下）。启停脚本（cwd 任意，自定位仓根两层 env）：
+1. **Native install (recommended)** — download a per-platform package from
+   GitHub Releases; installs per user, runs in the background after login,
+   with an optional tray icon. Works on Linux, macOS and Windows.
+2. **Docker Compose** — Linux only; see
+   [Running in Docker](#running-in-docker).
 
-```bash
-kailash/tunnel-client/up.py     # compose up -d
-kailash/tunnel-client/down.py   # compose down
-```
+By default the client only dials loopback targets (`127.0.0.0/8` and `::1`,
+any port) — that covers kailash use-case URLs, which are always
+`127.0.0.1:*`. Extra targets can be allow-listed explicitly (see
+[Configuration](#configuration)).
 
-判活：`docker logs kailash-tunnel-client`（日志 Connected (Latency…=通）。
+## What you need
 
-等价手工命令（cwd 必须在 kailash 仓根——compose 只自动读 cwd 的 .env，直接在
-本目录 `docker compose up` 会因读不到仓根两层 env 而插值 fail-fast）：
+- A kailash deployment whose tunnel (chisel) server is enabled, and a
+  kailash account. The same account works for the kailash API and the
+  tunnel.
+- A SOCKS port assigned to you. Every concurrently connected tunnel client
+  needs its own port; two clients using one port collide (see
+  [Troubleshooting](#troubleshooting)).
 
-```bash
-docker compose -f tunnel-client/docker-compose.yml --env-file .env --env-file .env.local up -d
-docker compose -f tunnel-client/docker-compose.yml down
-```
+## Installing (native, recommended)
 
-镜像 tag+digest 钉死（compose 内；升级 = kailash `build-image.py --push` 全部成功后**自动刷新**该行——`update_tunnel_client_pin`，跨 registry 发布跳过；消费方 git pull 后即拿到新 pin）。`up.py` 起前还会先查 pin 指向的 digest 在 registry 存活，死了报「git pull 刷新」并退出，不让 compose 报一句看不懂的 manifest unknown。
-`network_mode: host` 是硬约束（bridge 里 127.0.0.1 是容器自己，回环目标全拨错——
-2026-09-18 dev 栈实证 70 个前端用例全红）。
+Releases are published on the GitHub Releases page of this repository
+(`https://github.com/qiangyt/kailash/releases`). A full release contains:
 
-## 形态 B：原生 CLI（无 docker 机器 / Windows/macOS 开发机）
-
-原生形态是一个 Go 命令行程序 `kailash-tunnel-client`（源码在 `go-src/`，命令行核心、
-安装与服务管理已实装）加一个可选的托盘程序（MyGo，已实装）。**纯用户级安装，全程
-不需要 root / 管理员。** 各平台安装包由构建编排生成——**该编排尚未实施（计划 D），
-安装包目前下载不到**；下表的安装动作要等包可获取后再执行。
-
-| 平台 | 包（生成待计划 D 任务） | 安装动作（包就绪后） | 后台常驻 |
-|---|---|---|---|
-| Linux | `tar.gz`（Task 6）；系统级另有两个 `.deb`（Task 5） | 解压后 `./kailash-tunnel-client install --user`（可选 `--linger`，登录前开机自启） | systemd **user** 单元，登录自启 |
-| macOS | `.dmg`（Task 8、9） | 拖 `.app` 进 `~/Applications`，再跑一次 `install --user` | 两个 LaunchAgent（后台 + 托盘），登录自启 |
-| Windows | `.msi`（Task 7） | 双击安装，按用户安装、不弹 UAC | 每用户计划任务（后台）+ 注册表 Run（托盘登录自启） |
-
-安装后的程序落点（用户级）：Linux 在 `~/.local/`（`bin/` 下是 CLI，
-`share/kailash-tunnel-client/` 下是托盘与 chisel）；macOS 在
-`~/Applications/Kailash Tunnel Client.app`；Windows 在
-`%LOCALAPPDATA%\Programs\Kailash Tunnel Client\`。卸载用
-`kailash-tunnel-client uninstall`（配置和日志保留；`--purge` 连配置和日志一起删）。
-
-配置文件是各平台用户目录下的 `client.env`，仅当前用户可读（Linux/macOS：文件 0600、
-目录 0700；Windows：ACL 只保留该用户、SYSTEM 和 Administrators）：
-
-| 平台 | 路径 |
+| File | What it is |
 |---|---|
-| Linux（用户级） | `~/.config/kailash-tunnel-client/client.env` |
-| Linux（系统级 `.deb`） | `/etc/credstore/kailash-tunnel-client.env`（root 0600） |
+| `kailash-tunnel-client-<version>-linux-amd64.tar.gz` / `...linux-arm64.tar.gz` | Linux, per-user install (recommended) |
+| `kailash-tunnel-client_<version>_amd64.deb` / `..._arm64.deb` | Linux system package: CLI + chisel + systemd service |
+| `kailash-tunnel-client-ui_<version>_amd64.deb` / `..._arm64.deb` | Linux system package: tray app (optional, needs the base package) |
+| `kailash-tunnel-client-<version>-win-amd64.msi` / `...win-arm64.msi` | Windows installer (per user) |
+| `kailash-tunnel-client-<version>-macos-amd64.dmg` / `...macos-arm64.dmg` | macOS app (amd64 = Intel, arm64 = Apple Silicon) |
+| `SHA256SUMS.txt` | SHA-256 checksums for all files above |
+
+`<version>` is the release version without a leading `v`, for example
+`0.10.4`.
+
+### Linux, per user (no root needed)
+
+Unpack the archive and run the installer from inside the extracted
+directory:
+
+```bash
+tar xzf kailash-tunnel-client-<version>-linux-<arch>.tar.gz
+cd kailash-tunnel-client
+./kailash-tunnel-client install --user
+```
+
+`<arch>` is `amd64` or `arm64`. The command copies the three programs into
+`~/.local/` (`~/.local/bin/kailash-tunnel-client`, plus the tray app and
+chisel under `~/.local/share/kailash-tunnel-client/`), writes the systemd
+user unit and desktop entries, and registers the background service to
+start when you log in. Inside a desktop session it also opens the tray's
+configuration window.
+
+Optional: to have the tunnel available from boot — before you log in —
+explicitly opt in with:
+
+```bash
+kailash-tunnel-client install --user --linger
+```
+
+(`--linger` is Linux-only; some distributions do not allow a plain user to
+enable it.)
+
+### Linux, system-wide `.deb` (servers, optional)
+
+The `.deb` packages exist for the "tunnel runs from boot, before any login"
+case on servers. This is a system-level install and needs root:
+
+```bash
+sudo dpkg -i kailash-tunnel-client_<version>_<arch>.deb
+```
+
+The base package contains the CLI, chisel and a systemd system unit; it has
+no GUI dependencies and runs as a dynamic system user. The tray UI package
+(`kailash-tunnel-client-ui_<version>_<arch>.deb`) is optional, requires the
+base package of the same version, and needs `libgtk-4-1 (>= 4.14)` —
+Ubuntu 24.04 or Debian 13 and newer. On Debian 12, install the base package
+only.
+
+System-level configuration lives in `/etc/credstore/kailash-tunnel-client.env`
+(root-owned, `0600`). After writing it, run `sudo systemctl restart
+kailash-tunnel-client`. Controlling the system service (`configure`,
+`start`, `stop`, `restart`) requires root.
+
+### macOS
+
+1. Download the DMG for your Mac (amd64 = Intel, arm64 = Apple Silicon),
+   open it, and drag **Kailash Tunnel Client.app** into your home
+   Applications folder (`~/Applications`).
+2. The app is signed with an ad-hoc signature only (no Developer ID, no
+   notarization), so Gatekeeper blocks the first launch. Either right-click
+   the app in Finder and choose **Open**, or open **System Settings →
+   Privacy & Security** and click **Open Anyway**.
+3. Register the background service (no `sudo`):
+
+   ```bash
+   "$HOME/Applications/Kailash Tunnel Client.app/Contents/MacOS/kailash-tunnel-client" install --user
+   ```
+
+Two LaunchAgents are registered: the background tunnel and the tray app,
+both started at login. Configuration:
+`~/Library/Application Support/Kailash Tunnel Client/client.env`.
+Logs: `~/Library/Logs/kailash-tunnel-client/client.log`.
+
+### Windows
+
+Download the MSI for your architecture (amd64 or arm64; Windows 10 and all
+Windows 11 versions are supported) and double-click it. The installer runs
+per user — no administrator prompt (UAC) — and the welcome page shows the
+license text, which is also installed as `LICENSE` in the install
+directory.
+
+Files go to `%LOCALAPPDATA%\Programs\Kailash Tunnel Client\`; that
+directory is added to your user `PATH` (terminals that were already open
+need to be reopened to see it). The background tunnel is a per-user
+scheduled task that starts at login; the tray app autostarts through a
+registry `Run` entry.
+
+Configuration: `%LOCALAPPDATA%\Kailash Tunnel Client\client.env`.
+Logs: `%LOCALAPPDATA%\Kailash Tunnel Client\client.log`.
+
+### After installing
+
+Installing does not create a configuration file. On first start the
+background program waits for a configuration (the tray icon shows red;
+nothing restarts in a loop). Continue with
+[Configuration](#configuration).
+
+## Configuration
+
+The native client reads a `client.env` file from the user's own
+directories:
+
+| Platform | Path |
+|---|---|
+| Linux (per user) | `~/.config/kailash-tunnel-client/client.env` |
+| Linux (system `.deb`) | `/etc/credstore/kailash-tunnel-client.env` (root, `0600`) |
 | macOS | `~/Library/Application Support/Kailash Tunnel Client/client.env` |
 | Windows | `%LOCALAPPDATA%\Kailash Tunnel Client\client.env` |
 
-安装不创建配置文件：后台程序发现没有配置就保持运行等待（不会无限重启）。手工填好
-`client.env` 后执行 `kailash-tunnel-client restart` 生效；托盘（登录自启，配置窗口
-可填）保存时自动重启。命令行可用 `status` / `start` / `stop` / `restart` / `logs`；
-配置键见下节。
+Five keys, four required:
 
-## 配置（两形态同一套语义）
+```text
+# Tunnel server address, host:port (the chisel server control port).
+KAILASH_TUNNEL_SERVER=<host:port>
+KAILASH_CLIENT_USER=<your kailash user>
+KAILASH_CLIENT_PASSWORD=<your kailash password>
+# The SOCKS port registered on the kailash side; one port per tunnel client.
+KAILASH_SOCKS_PORT=<1-65535>
+# Optional: extra dial targets, comma-separated (see below).
+KAILASH_EXTRA_DIAL_TARGETS=
+```
 
-| 键 | 形态 A 落点 | 形态 B 落点 |
-|---|---|---|
-| `KAILASH_TUNNEL_SERVER` | 仓根 `.env` | client.env |
-| `KAILASH_CLIENT_USER`（按主机名） | 仓根 `.env.local` | client.env |
-| `KAILASH_CLIENT_PASSWORD` | 仓根 `.env.local` | client.env |
-| `KAILASH_SOCKS_PORT`（一人一机一口） | 仓根 `.env.local` | client.env |
-| `KAILASH_EXTRA_DIAL_TARGETS`（可选） | 暂未接入（随计划 D Task 12 补进 compose） | client.env |
+File syntax: UTF-8 without BOM, one `KEY=VALUE` per line, lines starting
+with `#` are comments. Values are taken literally — no quotes, no escape
+sequences, no inline comments. Characters such as spaces, `#`, `\` or `=`
+inside a password are kept as-is.
 
-形态 B 的默认拨号策略只放行回环目标（127/8 与 ::1，任意端口）；要连本机网卡地址上
-的服务时，用 `KAILASH_EXTRA_DIAL_TARGETS` 把目标加进白名单。
+### Dial targets
 
-隧道凭证由形态各自的启动方从 `KAILASH_CLIENT_USER/PASSWORD` 组装——compose 和
-`kailash-tunnel-client.sh`/`.ps1` 拼 `--auth <user>:<pass>`，原生 CLI 的 `run` 以
-`AUTH=<user>:<pass>` 环境变量传给 chisel（拨号策略同理经 `CHISEL_DIAL_ALLOW` 传入）——
-无独立 CHISEL_AUTH 配置键（2026-09-29
-简化：user.py create 双平面同名同密码，隧道与 API 凭证恒等）。
+By default the client only dials loopback addresses (`127.0.0.0/8` and
+`::1`, any port). To let the remote Chrome reach a service on another
+address of your machine (for example a LAN address), add entries to
+`KAILASH_EXTRA_DIAL_TARGETS` as a comma-separated list, for example:
 
-## 消费方纪律（2026-09-29 定）
+```text
+KAILASH_EXTRA_DIAL_TARGETS=198.51.100.7,myhost.example.com
+```
 
-四仓（code/qc/wxcount-java/kailash）的管理脚本对本 client **只探测（fail-fast 给
-指引）、不做启停**——client 属消费方机器的常驻设施，视同 kailash server（人工启停，
-远端部署仓 `server/kailash` 的 up.py 同款口径）。e2e 需要 chrome slot 时假定隧道已在跑。
+Each entry is one `--dial-allow` entry of the chisel fork (a host, an
+address, or a `host:port` pair). The dial policy is fixed when the tunnel
+starts; changing it requires a restart (see below).
+
+### Applying changes
+
+- Hand-edit `client.env`, then run `kailash-tunnel-client restart`. While
+  the file differs from what the running tunnel uses, `status` reports
+  `"restartPending": true`.
+- The tray app's configuration window validates, saves and restarts for
+  you.
+- For scripts, use `configure --stdin`. It reads a JSON object from
+  standard input (credentials go through stdin, never command-line
+  arguments), validates, saves, and restarts the background program if it
+  is running:
+
+  ```bash
+  kailash-tunnel-client configure --stdin <<'EOF'
+  {"server": "tunnel.example.com:49100", "user": "alice",
+   "password": "…", "socksPort": 11081, "extraDialTargets": []}
+  EOF
+  ```
+
+- To validate a configuration and try it against the server **without
+  saving or touching the running tunnel**, use `check --stdin`. It reads
+  the same JSON and exits `0` (valid and reachable), `20` (invalid) or
+  `24` (could not connect / authentication failed).
+
+## Running in Docker
+
+The Docker form is **Linux only**: the container uses `network_mode: host`
+because the dialed targets are loopback addresses on your machine — inside
+a bridge network `127.0.0.1` would be the container itself.
+
+Write an env file with the same five keys as `client.env` (see
+[Configuration](#configuration)), then:
+
+```bash
+# start (container name: kailash-tunnel-client)
+docker compose -f tunnel-client/docker-compose.yml --env-file <your-env-file> up -d
+
+# stop
+docker compose -f tunnel-client/docker-compose.yml down
+
+# logs — a line containing "Connected (Latency …)" means the tunnel is up
+docker logs kailash-tunnel-client
+```
+
+The image is the same chisel fork the native packages bundle, published as
+`ghcr.io/qiangyt/kailash-chisel`.
+
+**Dial policy in Docker.** The container has the same default as the
+native client: only loopback targets are allowed. The compose file sets
+
+```text
+CHISEL_DIAL_ALLOW="loopback${KAILASH_EXTRA_DIAL_TARGETS:+,$KAILASH_EXTRA_DIAL_TARGETS}"
+```
+
+so `CHISEL_DIAL_ALLOW` is just `loopback` unless you set
+`KAILASH_EXTRA_DIAL_TARGETS` in your env file (comma-separated
+`--dial-allow` entries). After changing it, run `up -d` again to recreate
+the container.
+
+## Notes for Windows
+
+Three behaviors worth knowing:
+
+1. **`kailash-tunnel-clientw.exe` is not a second program.** It is the same
+   CLI compiled as a GUI-subsystem binary so that the scheduled task can
+   start it without a console window flashing up. It exists for the task
+   scheduler; you never need to run it yourself — use
+   `kailash-tunnel-client.exe` in terminals.
+2. **After a failed upgrade rolls back, the tunnel does not come back on
+   its own.** Run `kailash-tunnel-client start`, or just wait for your next
+   login (the task starts the tunnel at login).
+3. **A manually copied old version breaks the upgrade.** The installer
+   stops the running program before replacing files by calling the
+   `prepare-upgrade` command on the installed CLI. If you copied an older
+   version of the program onto the machine by hand, that copy does not know
+   this command, the upgrade fails and rolls back. Before upgrading, stop
+   the running copy (`kailash-tunnel-client stop`) or uninstall it, then
+   run the new installer.
+
+## Upgrading
+
+Upgrades keep your configuration, and keep whether the tunnel was running
+or stopped:
+
+- **Linux (tar.gz)**: download the new archive, unpack it, and run
+  `./kailash-tunnel-client install --user` again.
+- **Linux (.deb)**: `sudo dpkg -i` the new base package (and UI package if
+  installed).
+- **macOS**: open the new DMG, drag the app onto `~/Applications`
+  (replacing the old one), then run the `install --user` command once more.
+- **Windows**: run the new MSI; it upgrades in place, still without an
+  administrator prompt. A tunnel that was running before the upgrade is
+  running again afterwards. If the upgrade fails and rolls back, see
+  [Notes for Windows](#notes-for-windows).
+
+Confirm the new version with `kailash-tunnel-client version`.
+
+## Uninstalling
+
+For native installs:
+
+```bash
+kailash-tunnel-client uninstall
+```
+
+This stops and disables the background service and removes the registered
+program files. **Configuration and logs are kept.** Add `--purge` to
+delete them as well.
+
+Platform-specific extras:
+
+- **Windows**: uninstall via **Settings → Apps → Installed apps →**
+  **Kailash Tunnel Client** (this removes the MSI product). Configuration
+  is kept; to remove everything by hand afterwards, delete the folder
+  `%LOCALAPPDATA%\Kailash Tunnel Client\` (config, logs and run-state
+  files).
+- **macOS**: run the `uninstall` command, then delete
+  `~/Applications/Kailash Tunnel Client.app` yourself.
+- **Linux (.deb)**: `sudo apt remove kailash-tunnel-client kailash-tunnel-client-ui`
+  keeps the configuration file; `sudo apt purge ...` removes configuration
+  and logs too.
+
+## Migrating from the Docker form
+
+1. Stop the Docker form:
+   `docker compose -f tunnel-client/docker-compose.yml down` (or stop
+   whatever script you used to run it).
+2. Copy the values from your compose env file into a native `client.env`
+   (server address, user, password, SOCKS port; move any extra dial targets
+   into `KAILASH_EXTRA_DIAL_TARGETS`).
+3. Install the native form (see
+   [Installing](#installing-native-recommended)).
+
+Notes:
+
+- `install` never stops a still-running `kailash-tunnel-client` container
+  for you; if it detects one it prints a warning and the migration steps.
+- Give each tunnel client its own SOCKS port.
+
+## Troubleshooting
+
+**Check the current state.** `kailash-tunnel-client status` prints one
+JSON object with the important fields: `configState` (is `client.env`
+present and valid), `serviceState` (is the background program running),
+`connectionState` (`connected` = the tunnel is up), `lastError`,
+`deniedDials` and `restartPending`. Use `status --watch` to keep printing
+on every change, and `kailash-tunnel-client logs` to print the recent log
+lines.
+
+**`lastError` says `服务器拒绝了配置` ("the server rejected the
+configuration").** The tunnel server refused this client's registration
+and deliberately does not tell the client why. The most common cause: the
+SOCKS port is already registered by another tunnel client — every
+concurrently connected client needs its own port. Pick a different port in
+`client.env` and restart. `kailash-tunnel-client check --stdin` appends
+common-cause hints to this error.
+
+**Authentication failed.** `connectionState` is `disconnected` and
+`lastError` says `认证失败` ("authentication failed") — check
+`KAILASH_CLIENT_USER` / `KAILASH_CLIENT_PASSWORD` in `client.env`.
+
+**No tray icon on GNOME.** On GNOME without the AppIndicator extension
+there is no tray icon by design. Use the **Kailash Tunnel Client** entry
+in the application grid — it opens the configuration window directly — or
+drive the CLI. On KDE, Xfce and others the tray icon works normally.
+
+**Where are the logs?**
+
+| Install | Log file |
+|---|---|
+| Linux, per user | `~/.local/state/kailash-tunnel-client/client.log` |
+| Linux, system `.deb` | `/var/log/kailash-tunnel-client/client.log` |
+| macOS | `~/Library/Logs/kailash-tunnel-client/client.log` |
+| Windows | `%LOCALAPPDATA%\Kailash Tunnel Client\client.log` |
+
+## Verifying the tunnel end to end (optional)
+
+`tunnel-client/tests/probe_loopback.py` proves the whole chain actually
+works: it starts a local HTTP page containing a random marker, acquires a
+chrome slot whose remote proxy points at your SOCKS port, drives the
+remote Chrome over CDP to open `http://127.0.0.1:<port>` through the
+tunnel, and asserts the marker. It then asserts that a non-loopback target is refused by the
+dial policy (`deniedDials` increases, the tunnel stays connected), and that
+an extra allow-listed target becomes reachable after reconfiguring.
+
+Prerequisites:
+
+- Python 3 with the `kailash-client` package (**0.10.x or newer**) and
+  `playwright` (with Chromium) installed.
+- A running tunnel server, and a kailash account that can complete the
+  handshake with it.
+- The `chrome` category enabled on the kailash server.
+- A SOCKS port that is **not** already registered by a tunnel client
+  running on this machine (one port per client; a collision surfaces as
+  `服务器拒绝了配置`, see [Troubleshooting](#troubleshooting)).
+- **No installed tunnel client on this machine.** The probe drives its own
+  temporary instance and refuses to run when a `kailash-tunnel-client`
+  installation is detected.
+- Credentials only through environment variables — never command-line
+  arguments.
+
+Usage:
+
+```bash
+python3 tunnel-client/tests/probe_loopback.py \
+  --cli <path to the kailash-tunnel-client binary under test> \
+  --chisel <path to the chisel binary> \
+  [--server <host:port>]      # default: $KAILASH_TUNNEL_SERVER
+  [--api-base <url>]          # default: $KAILASH_BASE_URL, or $KAILASH_HOST + $KAILASH_API_PORT
+  [--socks-port <port>]       # default: $KAILASH_SOCKS_PORT
+  [--timeout <seconds>]       # per-step wait cap; default 120
+  [--work-dir <dir>]          # default: a new directory under the system temp dir
+  [--extra-target-ip <ip>]    # non-loopback target for the deny/allow steps;
+                              # default: auto-detected local LAN IP
+  [--keep]                    # keep the working directory (diagnostics);
+                              # default: deleted when done
+```
+
+Environment variables: `KAILASH_CLIENT_USER` and `KAILASH_CLIENT_PASSWORD`
+are required; `KAILASH_TUNNEL_SERVER`, `KAILASH_SOCKS_PORT` and
+`KAILASH_BASE_URL` (or `KAILASH_HOST` + `KAILASH_API_PORT`) are the
+defaults for the matching flags.
+
+Exit codes: `0` all seven steps passed; `1` the probe failed (step number,
+awaited condition and the last observed state snapshot are printed to
+stderr); `2` bad arguments.
+
+## Building from source
+
+On a Linux machine with Python 3 (standard library only — external tools
+are downloaded automatically):
+
+```bash
+python3 tunnel-client/build-packages.py
+```
+
+This builds the packages for all three platforms (six cross-compile
+targets) in one go. `--linux`, `--macos`, `--windows` limit the platforms;
+`--version` overrides the version string (by default it is read from
+`.mvn/maven.config`). All external tools (Go, the chisel fork, nfpm, zapp,
+resvg) are downloaded at pinned versions and verified against the SHA-256
+values in `tunnel-client/pins.env`.
+
+Details: see [PACKAGING.md](PACKAGING.md).
