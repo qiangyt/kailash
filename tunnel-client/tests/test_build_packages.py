@@ -8,6 +8,8 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import io
+import plistlib
+import re
 from importlib.machinery import ModuleSpec
 from pathlib import Path
 from types import ModuleType
@@ -1618,3 +1620,380 @@ def test_msi_package_invokes_nfpm_per_arch_with_injected_env(tmp_path: Path) -> 
         assert cwd == setup.build.MSI_CONFIG_DIR
         assert env["VERSION"] == VERSION_UNDER_TEST
         assert env["ARCH"] == goarch
+
+class MacosPackaging(Protocol):
+
+    MACOS_APP_DIR_NAME: str
+    MACOS_MIN_SYSTEM_VERSION: str
+    MACOS_INFO_PLIST_TEMPLATE: Path
+    GO_SRC_DIR: Path
+    TARGETS: Sequence[Any]
+
+    def render_info_plist(self, template_path: Path, version: str, min_macos: str) -> str: ...
+
+    def _assert_no_bundle_signature(self, app_path: Path) -> None: ...
+
+    def assemble_macos_app(
+        self,
+        target: Any,
+        version: str,
+        build_dir: Path,
+        icons_dir: Path,
+        template_path: Path,
+        out_dir: Path,
+    ) -> Path: ...
+
+    def ensure_zapp(
+        self,
+        pins: Mapping[str, str],
+        stage_dir: Path,
+        *,
+        download: Downloader = ...,
+    ) -> Path: ...
+
+    def build_macos_dmg(
+        self,
+        target: Any,
+        pins: Mapping[str, str],
+        version: str,
+        app_path: Path,
+        output_dir: Path,
+        stage_dir: Path,
+        *,
+        runner: CommandRunner = ...,
+        download: Downloader = ...,
+    ) -> Path: ...
+
+    def build_macos_dmgs(
+        self,
+        pins: Mapping[str, str],
+        version: str,
+        *,
+        dist_dir: Path = ...,
+        output_dir: Path = ...,
+        stage_dir: Path = ...,
+        runner: CommandRunner = ...,
+        download: Downloader = ...,
+    ) -> list[Path]: ...
+
+    def host_arch(self) -> str: ...
+
+def load_macos_module() -> MacosPackaging:
+
+    return cast(MacosPackaging, load_module())
+
+MACOS_USER_BODY_RE: re.Pattern[str] = re.compile(r"func MacOSUser\(.*?\n\}", re.DOTALL)
+
+APP_DIR_LITERAL_RE: re.Pattern[str] = re.compile(r'"([^"]*\.app)"')
+
+def make_fake_macos_inputs(tmp_path: Path) -> tuple[Path, Path]:
+
+    build_dir: Path = tmp_path / "build-darwin"
+    build_dir.mkdir(parents=True)
+    for name in ("kailash-tunnel-client", "kailash-tunnel-client-ui", "chisel"):
+        (build_dir / name).write_bytes(b"fake-macho")
+    icons_dir: Path = tmp_path / "icons"
+    icons_dir.mkdir()
+    (icons_dir / "kailash-tunnel-client.icns").write_bytes(b"icns")
+    return build_dir, icons_dir
+
+def darwin_target(module: MacosPackaging, goarch: str) -> Any:
+
+    for target in module.TARGETS:
+        if target.goos == "darwin" and target.goarch == goarch:
+            return target
+    raise AssertionError(f"TARGETS 里没有 darwin/{goarch}")
+
+def test_app_dir_name_matches_config_paths_go(tmp_path: Path) -> None:
+
+    build: MacosPackaging = load_macos_module()
+    paths_go: Path = build.GO_SRC_DIR / "internal" / "config" / "paths.go"
+    text: str = paths_go.read_text(encoding="utf-8")
+
+    body: re.Match[str] | None = MACOS_USER_BODY_RE.search(text)
+    assert body is not None, "paths.go 里找不到 MacOSUser 函数，提取方式失效"
+    literal: re.Match[str] | None = APP_DIR_LITERAL_RE.search(body.group(0))
+    assert literal is not None, "MacOSUser 里找不到 .app 目录名字面量"
+
+    assert literal.group(1) == build.MACOS_APP_DIR_NAME == "Kailash Tunnel Client.app"
+
+def test_assemble_macos_app_builds_bundle_tree(tmp_path: Path) -> None:
+
+    build: MacosPackaging = load_macos_module()
+    build_dir, icons_dir = make_fake_macos_inputs(tmp_path)
+    out_dir: Path = tmp_path / "out"
+    target: Any = darwin_target(build, "arm64")
+
+    app: Path = build.assemble_macos_app(
+        target, "9.9.9", build_dir, icons_dir, build.MACOS_INFO_PLIST_TEMPLATE, out_dir
+    )
+
+    assert app == out_dir / "Kailash Tunnel Client.app"
+    macos_dir: Path = app / "Contents" / "MacOS"
+    resources_dir: Path = app / "Contents" / "Resources"
+    assert sorted(path.name for path in macos_dir.iterdir()) == [
+        "chisel",
+        "kailash-tunnel-client",
+        "kailash-tunnel-client-ui",
+    ]
+    assert [path.name for path in resources_dir.iterdir()] == ["kailash-tunnel-client.icns"]
+
+    for name in ("kailash-tunnel-client", "kailash-tunnel-client-ui", "chisel"):
+        assert (macos_dir / name).stat().st_mode & 0o111 == 0o111, f"{name} 缺执行位"
+    assert (app / "Contents" / "Info.plist").stat().st_mode & 0o111 == 0, "Info.plist 不该有执行位"
+
+    plist: dict[str, Any] = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
+    assert plist["CFBundleExecutable"] == "kailash-tunnel-client-ui"
+    assert plist["CFBundleIdentifier"] == "com.wxcount.kailash-tunnel-client"
+    assert plist["CFBundleName"] == "Kailash Tunnel Client"
+    assert plist["CFBundleShortVersionString"] == "9.9.9"
+    assert plist["CFBundleVersion"] == "9.9.9"
+    assert plist["CFBundleIconFile"] == "kailash-tunnel-client"
+    assert plist["CFBundlePackageType"] == "APPL"
+    assert plist["CFBundleInfoDictionaryVersion"] == "6.0"
+    assert plist["LSMinimumSystemVersion"] == build.MACOS_MIN_SYSTEM_VERSION
+
+    build.assemble_macos_app(
+        target, "9.9.9", build_dir, icons_dir, build.MACOS_INFO_PLIST_TEMPLATE, out_dir
+    )
+
+def test_assemble_macos_app_missing_executable_raises(tmp_path: Path) -> None:
+
+    build: MacosPackaging = load_macos_module()
+    build_dir, icons_dir = make_fake_macos_inputs(tmp_path)
+    (build_dir / "chisel").unlink()
+    target: Any = darwin_target(build, "amd64")
+
+    with pytest.raises(RuntimeError, match="chisel"):
+        build.assemble_macos_app(
+            target, "9.9.9", build_dir, icons_dir, build.MACOS_INFO_PLIST_TEMPLATE, tmp_path
+        )
+
+def test_assemble_macos_app_missing_icon_raises(tmp_path: Path) -> None:
+
+    build: MacosPackaging = load_macos_module()
+    build_dir, icons_dir = make_fake_macos_inputs(tmp_path)
+    (icons_dir / "kailash-tunnel-client.icns").unlink()
+    target: Any = darwin_target(build, "arm64")
+
+    with pytest.raises(RuntimeError, match="gen-icons"):
+        build.assemble_macos_app(
+            target, "9.9.9", build_dir, icons_dir, build.MACOS_INFO_PLIST_TEMPLATE, tmp_path
+        )
+
+def test_assemble_macos_app_rejects_non_darwin_target(tmp_path: Path) -> None:
+
+    build: MacosPackaging = load_macos_module()
+    build_dir, icons_dir = make_fake_macos_inputs(tmp_path)
+    linux_target: Any = next(t for t in build.TARGETS if t.goos == "linux")
+
+    with pytest.raises(RuntimeError, match="darwin"):
+        build.assemble_macos_app(
+            linux_target, "9.9.9", build_dir, icons_dir, build.MACOS_INFO_PLIST_TEMPLATE, tmp_path
+        )
+
+def test_render_info_plist_replaces_and_rejects_leftovers(tmp_path: Path) -> None:
+
+    build: MacosPackaging = load_macos_module()
+    template: Path = tmp_path / "Info.plist"
+
+    template.write_text("v={{VERSION}} m={{MIN_MACOS}}", encoding="utf-8")
+    assert build.render_info_plist(template, "1.2.3", "13.0") == "v=1.2.3 m=13.0"
+
+    template.write_text("v={{VERSION}}", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="MIN_MACOS"):
+        build.render_info_plist(template, "1.2.3", "13.0")
+
+    template.write_text("x={{OTHER}} v={{VERSION}} m={{MIN_MACOS}}", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="占位符"):
+        build.render_info_plist(template, "1.2.3", "13.0")
+
+def test_real_template_parses_and_carries_expected_placeholders(tmp_path: Path) -> None:
+
+    build: MacosPackaging = load_macos_module()
+    rendered: str = build.render_info_plist(build.MACOS_INFO_PLIST_TEMPLATE, "0.10.4", "13.0")
+    plist: dict[str, Any] = plistlib.loads(rendered.encode("utf-8"))
+    assert plist["CFBundleShortVersionString"] == "0.10.4"
+    assert plist["LSMinimumSystemVersion"] == "13.0"
+    assert plist["CFBundleExecutable"] == "kailash-tunnel-client-ui"
+
+def test_assembled_app_has_no_bundle_signature(tmp_path: Path) -> None:
+
+    build: MacosPackaging = load_macos_module()
+    build_dir, icons_dir = make_fake_macos_inputs(tmp_path)
+    target: Any = darwin_target(build, "arm64")
+    app: Path = build.assemble_macos_app(
+        target, "9.9.9", build_dir, icons_dir, build.MACOS_INFO_PLIST_TEMPLATE, tmp_path
+    )
+    assert not (app / "Contents" / "_CodeSignature").exists()
+
+    seal: Path = app / "Contents" / "_CodeSignature"
+    seal.mkdir()
+    with pytest.raises(RuntimeError, match="签名"):
+        build._assert_no_bundle_signature(app)
+
+ZAPP_TARBALL_FAKE_BYTES: bytes = make_go_tarball("zapp", "LICENSE")
+
+ZAPP_URL_PREFIX: str = "https://github.com/ironpark/zapp/releases/download/"
+
+class FakeZappRunner:
+
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
+
+    def __call__(self, argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> None:
+        argv_list: list[str] = [str(item) for item in argv]
+        self.calls.append(argv_list)
+        output: Path = Path(argv_list[argv_list.index("--out") + 1])
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b"fake-dmg-payload")
+
+def macos_pins(module: MacosPackaging, tmp_path: Path, stage: Path, version: str) -> dict[str, str]:
+
+    pins: dict[str, str] = dict(
+        build_fake_pins(sha256(CHISEL_FAKE_BYTES), sha256(GO_TARBALL_FAKE_BYTES), sha256(RSRC_FAKE_BYTES))
+    )
+    pins["ZAPP_VERSION"] = version
+    pins["ZAPP_LINUX_AMD64_SHA256"] = sha256(ZAPP_TARBALL_FAKE_BYTES)
+    pins["ZAPP_LINUX_ARM64_SHA256"] = sha256(ZAPP_TARBALL_FAKE_BYTES)
+    return pins
+
+def test_ensure_zapp_downloads_verifies_and_extracts(tmp_path: Path) -> None:
+
+    build: MacosPackaging = load_macos_module()
+    stage: Path = tmp_path / "stage"
+    pins: dict[str, str] = dict(
+        build_fake_pins("0" * 64, "0" * 64, "0" * 64)
+    )
+    pins["ZAPP_VERSION"] = "1.7.1"
+    pins["ZAPP_LINUX_AMD64_SHA256"] = sha256(ZAPP_TARBALL_FAKE_BYTES)
+    pins["ZAPP_LINUX_ARM64_SHA256"] = sha256(ZAPP_TARBALL_FAKE_BYTES)
+    downloader = UrlFakeDownloader([(ZAPP_URL_PREFIX, ZAPP_TARBALL_FAKE_BYTES)])
+
+    zapp_bin: Path = build.ensure_zapp(pins, stage, download=downloader)
+
+    asset_arch: str = {"amd64": "x86_64", "arm64": "arm64"}[build.host_arch()]
+    expected_url: str = f"{ZAPP_URL_PREFIX}v1.7.1/zapp_Linux_{asset_arch}.tar.gz"
+    assert downloader.calls == [expected_url]
+    assert zapp_bin == stage / "zapp-toolchain-1.7.1" / "zapp"
+    assert zapp_bin.is_file()
+    assert zapp_bin.stat().st_mode & 0o111
+
+    again: Path = build.ensure_zapp(pins, stage, download=downloader)
+    assert again == zapp_bin
+    assert downloader.calls == [expected_url]
+
+def test_ensure_zapp_missing_binary_raises(tmp_path: Path) -> None:
+
+    build: MacosPackaging = load_macos_module()
+    stage: Path = tmp_path / "stage"
+    pins: dict[str, str] = dict(build_fake_pins("0" * 64, "0" * 64, "0" * 64))
+    pins["ZAPP_VERSION"] = "1.7.1"
+    pins["ZAPP_LINUX_AMD64_SHA256"] = sha256(make_go_tarball("LICENSE"))
+    pins["ZAPP_LINUX_ARM64_SHA256"] = sha256(make_go_tarball("LICENSE"))
+    downloader = UrlFakeDownloader([(ZAPP_URL_PREFIX, make_go_tarball("LICENSE"))])
+
+    with pytest.raises(RuntimeError, match="zapp"):
+        build.ensure_zapp(pins, stage, download=downloader)
+
+def test_build_macos_dmg_invokes_zapp_with_expected_flags(tmp_path: Path) -> None:
+
+    build: MacosPackaging = load_macos_module()
+    stage: Path = tmp_path / "stage"
+    pins: dict[str, str] = macos_pins(build, tmp_path, stage, "1.7.1")
+    app: Path = tmp_path / "bundle" / "Kailash Tunnel Client.app"
+    app.mkdir(parents=True)
+    output_dir: Path = tmp_path / "dist"
+    runner = FakeZappRunner()
+    downloader = UrlFakeDownloader([(ZAPP_URL_PREFIX, ZAPP_TARBALL_FAKE_BYTES)])
+    target: Any = darwin_target(build, "arm64")
+
+    dmg: Path = build.build_macos_dmg(
+        target, pins, "0.10.4", app, output_dir, stage, runner=runner, download=downloader
+    )
+
+    assert dmg == output_dir / "kailash-tunnel-client-0.10.4-macos-arm64.dmg"
+    assert dmg.read_bytes() == b"fake-dmg-payload"
+    zapp_bin: Path = stage / "zapp-toolchain-1.7.1" / "zapp"
+    assert runner.calls == [
+        [
+            str(zapp_bin),
+            "dmg",
+            "--no-config",
+            "--app",
+            str(app),
+            "--out",
+            str(dmg),
+            "--no-sign",
+            "--no-notarize",
+        ]
+    ]
+
+def test_build_macos_dmg_missing_output_raises(tmp_path: Path) -> None:
+
+    build: MacosPackaging = load_macos_module()
+    stage: Path = tmp_path / "stage"
+    pins: dict[str, str] = macos_pins(build, tmp_path, stage, "1.7.1")
+    app: Path = tmp_path / "bundle" / "Kailash Tunnel Client.app"
+    app.mkdir(parents=True)
+
+    def silent_runner(argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> None:
+                pass
+
+    with pytest.raises(RuntimeError, match="zapp"):
+        build.build_macos_dmg(
+            darwin_target(build, "amd64"),
+            pins,
+            "0.10.4",
+            app,
+            tmp_path / "dist",
+            stage,
+            runner=silent_runner,
+        )
+
+def test_build_macos_dmgs_covers_both_darwin_architectures(tmp_path: Path) -> None:
+
+    build: MacosPackaging = load_macos_module()
+    dist_dir: Path = tmp_path / "dist-build"
+    output_dir: Path = tmp_path / "dist"
+    stage: Path = tmp_path / "stage"
+    for target in build.TARGETS:
+        if target.goos == "darwin":
+            out: Path = dist_dir / target.dir_name
+            out.mkdir(parents=True)
+            for name in ("kailash-tunnel-client", "kailash-tunnel-client-ui", "chisel"):
+                (out / name).write_bytes(b"fake-macho")
+    icons_dir: Path = dist_dir / "icons"
+    icons_dir.mkdir()
+    (icons_dir / "kailash-tunnel-client.icns").write_bytes(b"icns")
+    pins: dict[str, str] = macos_pins(build, tmp_path, stage, "1.7.1")
+    runner = FakeZappRunner()
+    downloader = UrlFakeDownloader([(ZAPP_URL_PREFIX, ZAPP_TARBALL_FAKE_BYTES)])
+
+    dmgs: list[Path] = build.build_macos_dmgs(
+        pins,
+        "0.10.4",
+        dist_dir=dist_dir,
+        output_dir=output_dir,
+        stage_dir=stage,
+        runner=runner,
+        download=downloader,
+    )
+
+    assert [path.name for path in dmgs] == [
+        "kailash-tunnel-client-0.10.4-macos-amd64.dmg",
+        "kailash-tunnel-client-0.10.4-macos-arm64.dmg",
+    ]
+    assert len(runner.calls) == 2
+    for goarch in ("amd64", "arm64"):
+        app: Path = dist_dir / f"app-darwin-{goarch}" / "Kailash Tunnel Client.app"
+        plist: dict[str, Any] = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
+        assert plist["CFBundleShortVersionString"] == "0.10.4"
+        assert (app / "Contents" / "MacOS" / "chisel").is_file()
+
+    assert runner.calls[0][runner.calls[0].index("--app") + 1] == str(
+        dist_dir / "app-darwin-amd64" / "Kailash Tunnel Client.app"
+    )
+    assert runner.calls[1][runner.calls[1].index("--app") + 1] == str(
+        dist_dir / "app-darwin-arm64" / "Kailash Tunnel Client.app"
+    )

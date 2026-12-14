@@ -56,6 +56,8 @@ TUNNEL_ROOT: Path = Path(__file__).resolve().parent
 PINS_PATH: Path = TUNNEL_ROOT / "pins.env"
 STAGE_DIR: Path = TUNNEL_ROOT / "stage"
 BUILD_DIST_DIR: Path = TUNNEL_ROOT / "dist" / "build"
+
+DIST_DIR: Path = TUNNEL_ROOT / "dist"
 GO_SRC_DIR: Path = TUNNEL_ROOT / "go-src"
 GEN_ICONS_SCRIPT: Path = TUNNEL_ROOT / "packaging" / "icons" / "gen-icons.py"
 
@@ -473,9 +475,207 @@ def compile_all(
             download=download,
         )
 
-PACKAGING_LINUX_DIR: Path = TUNNEL_ROOT / "packaging" / "linux"
+MACOS_APP_DIR_NAME: str = "Kailash Tunnel Client.app"
 
-DIST_DIR: Path = TUNNEL_ROOT / "dist"
+MACOS_CONTENTS_DIR_NAME: str = "Contents"
+MACOS_MACOS_DIR_NAME: str = "MacOS"
+MACOS_RESOURCES_DIR_NAME: str = "Resources"
+MACOS_CLI_BIN_NAME: str = "kailash-tunnel-client"
+MACOS_TRAY_BIN_NAME: str = "kailash-tunnel-client-ui"
+MACOS_CHISEL_BIN_NAME: str = "chisel"
+MACOS_EXECUTABLE_NAMES: tuple[str, ...] = (
+    MACOS_CLI_BIN_NAME,
+    MACOS_TRAY_BIN_NAME,
+    MACOS_CHISEL_BIN_NAME,
+)
+MACOS_ICON_FILE_NAME: str = "kailash-tunnel-client.icns"
+MACOS_INFO_PLIST_TEMPLATE: Path = TUNNEL_ROOT / "packaging" / "macos" / "Info.plist"
+
+MACOS_MIN_SYSTEM_VERSION: str = "13.0"
+
+VERSION_PLACEHOLDER: str = "{{VERSION}}"
+MIN_MACOS_PLACEHOLDER: str = "{{MIN_MACOS}}"
+
+def render_info_plist(template_path: Path, version: str, min_macos: str) -> str:
+
+    text: str = template_path.read_text(encoding="utf-8")
+    for placeholder, value in (
+        (VERSION_PLACEHOLDER, version),
+        (MIN_MACOS_PLACEHOLDER, min_macos),
+    ):
+        if placeholder not in text:
+            raise RuntimeError(f"Info.plist 模板 {template_path} 缺少占位符 {placeholder}")
+        text = text.replace(placeholder, value)
+    if "{{" in text:
+        raise RuntimeError(f"Info.plist 渲染后仍有未替换的占位符：{template_path}")
+    return text
+
+def _assert_no_bundle_signature(app_path: Path) -> None:
+
+    seal: Path = app_path / MACOS_CONTENTS_DIR_NAME / "_CodeSignature"
+    if seal.exists():
+        raise RuntimeError(
+            f"应用包里出现了整包签名封印 {seal}；设计 §9.4 明确应用包不签名"
+            f"（三个可执行文件自带 ad hoc 签名，见 go.dev 与 fork release）"
+        )
+
+def assemble_macos_app(
+    target: BuildTarget,
+    version: str,
+    build_dir: Path,
+    icons_dir: Path,
+    template_path: Path,
+    out_dir: Path,
+) -> Path:
+
+    if target.goos != "darwin":
+        raise RuntimeError(f"只有 darwin 目标能组装 .app，收到 {target.goos}-{target.goarch}")
+
+    missing: list[str] = [
+        name for name in MACOS_EXECUTABLE_NAMES if not (build_dir / name).is_file()
+    ]
+    if missing:
+        raise RuntimeError(
+            f"{build_dir} 缺少可执行文件 {', '.join(missing)}；"
+            f"它们由 compile_target 产出，先编译再组装"
+        )
+    icon_source: Path = icons_dir / MACOS_ICON_FILE_NAME
+    if not icon_source.is_file():
+        raise RuntimeError(
+            f"找不到 {icon_source}；.icns 由 gen-icons.py 生成，缺它说明图标步骤没跑"
+        )
+
+    plist_text: str = render_info_plist(template_path, version, MACOS_MIN_SYSTEM_VERSION)
+
+    app_path: Path = out_dir / MACOS_APP_DIR_NAME
+    macos_dir: Path = app_path / MACOS_CONTENTS_DIR_NAME / MACOS_MACOS_DIR_NAME
+    resources_dir: Path = app_path / MACOS_CONTENTS_DIR_NAME / MACOS_RESOURCES_DIR_NAME
+    macos_dir.mkdir(parents=True, exist_ok=True)
+    resources_dir.mkdir(parents=True, exist_ok=True)
+
+    (app_path / MACOS_CONTENTS_DIR_NAME / "Info.plist").write_text(plist_text, encoding="utf-8")
+    for name in MACOS_EXECUTABLE_NAMES:
+        destination: Path = macos_dir / name
+        shutil.copyfile(build_dir / name, destination)
+        destination.chmod(0o755)
+    shutil.copyfile(icon_source, resources_dir / MACOS_ICON_FILE_NAME)
+
+    _assert_no_bundle_signature(app_path)
+    return app_path
+
+ZAPP_URL_TEMPLATE: str = (
+    "https://github.com/ironpark/zapp/releases/download/v{version}/zapp_Linux_{arch}.tar.gz"
+)
+ZAPP_ASSET_ARCH: dict[str, str] = {"amd64": "x86_64", "arm64": "arm64"}
+
+DMG_FILE_NAME_TEMPLATE: str = "kailash-tunnel-client-{version}-macos-{goarch}.dmg"
+
+def ensure_zapp(
+    pins: Mapping[str, str],
+    stage_dir: Path,
+    *,
+    download: DownloadFunc = download_url,
+) -> Path:
+
+    version: str = pins["ZAPP_VERSION"]
+    arch: str = host_arch()
+    cache_name: str = f"zapp-{version}-linux-{ZAPP_ASSET_ARCH[arch]}.tar.gz"
+    url: str = ZAPP_URL_TEMPLATE.format(version=version, arch=ZAPP_ASSET_ARCH[arch])
+    sha_key: str = f"ZAPP_LINUX_{arch.upper()}_SHA256"
+    archive: Path = fetch(cache_name, url, pins[sha_key], stage_dir, download=download)
+
+    extract_dir: Path = stage_dir / f"zapp-toolchain-{version}"
+    zapp_bin: Path = extract_dir / "zapp"
+    if zapp_bin.is_file():
+        return zapp_bin
+
+    temporary_dir: Path = stage_dir / f".zapp-toolchain-{version}.tmp"
+    if temporary_dir.exists():
+        shutil.rmtree(temporary_dir)
+    temporary_dir.mkdir(parents=True)
+    try:
+        _extract_tar_members(archive, temporary_dir)
+        extracted_bin: Path = temporary_dir / "zapp"
+        if not extracted_bin.is_file():
+            raise RuntimeError(f"zapp 压缩包解压后找不到 zapp 二进制：{extract_dir}")
+        extracted_bin.chmod(0o755)
+        temporary_dir.rename(extract_dir)
+    finally:
+        if temporary_dir.exists():
+            shutil.rmtree(temporary_dir, ignore_errors=True)
+    return zapp_bin
+
+def build_macos_dmg(
+    target: BuildTarget,
+    pins: Mapping[str, str],
+    version: str,
+    app_path: Path,
+    output_dir: Path,
+    stage_dir: Path,
+    *,
+    runner: CommandRunner = run_command,
+    download: DownloadFunc = download_url,
+) -> Path:
+
+    zapp_bin: Path = ensure_zapp(pins, stage_dir, download=download)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    dmg_path: Path = output_dir / DMG_FILE_NAME_TEMPLATE.format(
+        version=version, goarch=target.goarch
+    )
+    argv: list[str] = [
+        str(zapp_bin),
+        "dmg",
+        "--no-config",
+        "--app",
+        str(app_path),
+        "--out",
+        str(dmg_path),
+        "--no-sign",
+        "--no-notarize",
+    ]
+    runner(argv, output_dir, dict(os.environ))
+    if not dmg_path.is_file() or dmg_path.stat().st_size == 0:
+        raise RuntimeError(f"zapp 未产出 DMG 或产物为空：{dmg_path}")
+    return dmg_path
+
+def build_macos_dmgs(
+    pins: Mapping[str, str],
+    version: str,
+    *,
+    dist_dir: Path = BUILD_DIST_DIR,
+    output_dir: Path = DIST_DIR,
+    stage_dir: Path = STAGE_DIR,
+    runner: CommandRunner = run_command,
+    download: DownloadFunc = download_url,
+) -> list[Path]:
+
+    outputs: list[Path] = []
+    for target in TARGETS:
+        if target.goos != "darwin":
+            continue
+        app_path: Path = assemble_macos_app(
+            target,
+            version,
+            dist_dir / target.dir_name,
+            dist_dir / "icons",
+            MACOS_INFO_PLIST_TEMPLATE,
+            dist_dir / f"app-{target.dir_name}",
+        )
+        outputs.append(
+            build_macos_dmg(
+                target,
+                pins,
+                version,
+                app_path,
+                output_dir,
+                stage_dir,
+                runner=runner,
+                download=download,
+            )
+        )
+    return outputs
+
+PACKAGING_LINUX_DIR: Path = TUNNEL_ROOT / "packaging" / "linux"
 NFPM_URL_TEMPLATE: str = (
     "https://github.com/goreleaser/nfpm/releases/download/v{version}/"
     "nfpm_{version}_Linux_{asset_arch}.tar.gz"
