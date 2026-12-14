@@ -620,6 +620,8 @@
 
                                 <exclude>**/tools/**</exclude>
 
+                                <exclude>tunnel-client/stage/**</exclude>
+
                                 <exclude>env.py</exclude>
                                 <exclude>forks/hatchet/env.py</exclude>
                                 <exclude>**/dist/**</exclude>
