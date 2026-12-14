@@ -533,7 +533,7 @@ def acquire_chrome_slot(cfg: ProbeConfig) -> tuple[KailashClient, str, str]:
             "acquire 响应缺 urls.ws（契约违约，CDP relay 地址没有来源）。"
             "常见原因：venv 里的 kailash-client 版本过旧（0.3.3 的 Slot 模型没有"
             " urls 字段，远端 0.10.x 服务的响应对不上）——升级到与服务端同代的版本"
-            "（gitea2 pypi 的 kailash-client 0.10.x）"
+            "（kailash-client 0.10.x 及以上）"
         )
     log.info("chrome slot 已申请（slotId=%s，proxyPort=%d，TTL=%ds）", slot_id, cfg.socks_port, SLOT_TTL_SECONDS)
     return client, slot_id, ws_url

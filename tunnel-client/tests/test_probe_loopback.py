@@ -51,7 +51,7 @@ def _status_json(**overrides: Any) -> str:
         "configState": "valid",
         "serviceState": "running",
         "connectionState": "connected",
-        "server": "192.168.6.143:49100",
+        "server": "tunnel.example.com:49100",
         "socksPort": 11081,
         "runId": "1734013200123456789-a1b2c3",
         "deniedDials": 0,
@@ -73,7 +73,7 @@ def test_parse_status_output_maps_fields() -> None:
     assert status.run_id == "1734013200123456789-a1b2c3"
     assert status.restart_pending is False
     assert status.socks_port == 11081
-    assert status.server == "192.168.6.143:49100"
+    assert status.server == "tunnel.example.com:49100"
 
 def test_parse_status_output_picks_json_line_from_mixed_output() -> None:
 
@@ -340,14 +340,14 @@ def test_parse_args_reads_defaults_from_env(
 ) -> None:
     monkeypatch.setenv("KAILASH_CLIENT_USER", "tester")
     monkeypatch.setenv("KAILASH_CLIENT_PASSWORD", "pw")
-    monkeypatch.setenv("KAILASH_TUNNEL_SERVER", "192.168.6.143:49100")
-    monkeypatch.setenv("KAILASH_HOST", "192.168.6.143")
+    monkeypatch.setenv("KAILASH_TUNNEL_SERVER", "tunnel.example.com:49100")
+    monkeypatch.setenv("KAILASH_HOST", "tunnel.example.com")
     monkeypatch.setenv("KAILASH_API_PORT", "48080")
     monkeypatch.setenv("KAILASH_SOCKS_PORT", "11081")
     monkeypatch.delenv("KAILASH_BASE_URL", raising=False)
     cfg = pl.parse_args(_base_args(tmp_path))
-    assert cfg.server == "192.168.6.143:49100"
-    assert cfg.api_base == "http://192.168.6.143:48080"
+    assert cfg.server == "tunnel.example.com:49100"
+    assert cfg.api_base == "http://tunnel.example.com:48080"
     assert cfg.socks_port == 11081
     assert cfg.user == "tester"
     assert cfg.keep_work_dir is False
