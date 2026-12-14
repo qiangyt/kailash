@@ -52,10 +52,9 @@ The acquire response carries:
   port; the base is agent-side configuration — `KAILASH_AGENT_PUBLIC_BASE_URL`,
   which the reference stacks set to
   `http://${KAILASH_PUBLIC_HOST}:${KAILASH_AGENT_RELAY_PORT}` — the published
-  host port is `48082` in the full stack, `12082` in standard, `18082` in the
-  e2e stack — overridable per
-  instance via the chrome instance's `public_base_url` attribute; set it to the
-  host-and-port your consumers actually dial) and `path`
+  host port is `48082` in the full stack and `12082` in standard — overridable
+  per instance via the chrome instance's `public_base_url` attribute; set it to
+  the host-and-port your consumers actually dial) and `path`
   (`/api/slots/<slotId>/cdp`, carried in full by both url keys).
 - `urls` — two keys over the same authority and path: `ws` (the WebSocket CDP
   endpoint — the one mainstream clients use) and `http` (debugging and HTTP
@@ -208,10 +207,9 @@ curl -sS -u <user>:<password> -X DELETE \
   [Auth & Ownership](../concepts/auth-ownership.md)); acquiring while
   disabled fails with `400 SLOT-1008` (`CATEGORY_DISABLED`).
 - **Capacity**: the per-instance concurrent-context ceiling defaults to 50
-  (driver guardrail `kailash.plugin.chrome.max-capacity`); the reference
-  stacks declare `chrome-1` with capacity **40** (full and standard) and the
-  e2e test stack with **20**. Chrome instances are declared
-  without admin credentials — the CDP discovery endpoint is anonymous.
+  (driver guardrail `kailash.plugin.chrome.max-capacity`); the full and standard
+  reference stacks declare `chrome-1` with capacity **40**. Chrome instances are
+  declared without admin credentials — the CDP discovery endpoint is anonymous.
 - **Per-slot relay connection limit**: `kailash.cdp-relay.max-connections-per-slot`
   defaults to **4** and must be at least 1. It counts established bridges and
   authenticated handshakes still connecting to the upstream. A full slot rejects

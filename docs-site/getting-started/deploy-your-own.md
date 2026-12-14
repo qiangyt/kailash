@@ -10,10 +10,6 @@ assemble the configuration yourself:
 | `deploy/standard/` | PostgreSQL, Elasticsearch, redis-pinned, MinIO, MySQL 8, RabbitMQ, Chrome | `12xxx` | You need the common categories without Hatchet/plain Redis/redis-ns/MySQL 9/demo |
 | `deploy/embedded/` | kailash with the embedded agent + PostgreSQL only | `14xxx` | You want the single-JVM demo/embedded form |
 
-The `e2e/stack/` directory is a separate **e2e test stack** for automated tests;
-never use it as a real deployment. See [E2E Test Stack](../administration/e2e-stack.md)
-for its developer workflow.
-
 ## The full reference stack
 
 ```bash
@@ -189,6 +185,5 @@ agent snapshots.
 - Chrome slot traffic egresses through per-context SOCKS ports; the allowlist in
   `configs/agent.yml` is fail-closed and `up.py` refuses to start when it is
   empty or invalid.
-- The full stack's tunnel server is for consumers running a chisel client;
-  the e2e test stack additionally runs a client inside compose. All of it is
-  documented in [Compose Stack Reference](../administration/compose-stack.md).
+- The full stack's tunnel server is for consumers running a chisel client.
+  All of it is documented in [Compose Stack Reference](../administration/compose-stack.md).

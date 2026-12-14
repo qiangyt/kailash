@@ -9,9 +9,6 @@
 | `deploy/standard/` | PostgreSQL、Elasticsearch、redis-pinned、MinIO、MySQL 8、RabbitMQ、Chrome | `12xxx` | 常用类别，不要 Hatchet/直接 Redis/redis-ns/MySQL 9/Demo |
 | `deploy/embedded/` | kailash（内嵌 agent）+ 仅 PostgreSQL | `14xxx` | 单 JVM 的演示/内嵌形态 |
 
-`e2e/stack/` 是独立的 **e2e 测试栈**，只供自动化测试使用，不能当真实部署。它的开发者流程见
-[E2E 测试栈](../administration/e2e-stack.zh.md)。
-
 ## full 完整参考栈
 
 ```bash
@@ -158,5 +155,5 @@ GHCR、Docker Hub、Elastic），只改写 `.env`，不 commit、不部署。`ba
   加密的数据换 key 解不开。
 - Chrome slot 页面流量走 per-context SOCKS 端口；`configs/agent.yml` 的白名单是 fail-closed，
   空映射/非法配置时 `up.py` 拒绝启动。
-- full 栈的隧道 server 面向自己跑 chisel client 的消费方；e2e 测试栈才会在 compose 内再跑
-  一个 client。完整运维解剖见[Compose 栈参考](../administration/compose-stack.zh.md)。
+- full 栈的隧道 server 面向自己跑 chisel client 的消费方。完整运维解剖见
+  [Compose 栈参考](../administration/compose-stack.zh.md)。

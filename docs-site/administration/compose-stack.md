@@ -8,8 +8,7 @@ Once services are running, you'll usually need to check a port, upgrade an
 image, back up data, or find out what a container does. This page covers those
 operations for `deploy/full/`. For first startup, use
 [Deploy Your Own](../getting-started/deploy-your-own.md). Standard and embedded
-use the same operations scripts with fewer services; the automated
-`e2e/stack/` is documented separately in [E2E Test Stack](e2e-stack.md).
+use the same operations scripts with fewer services.
 
 ## Service inventory
 

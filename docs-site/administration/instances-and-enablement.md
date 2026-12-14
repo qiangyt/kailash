@@ -13,9 +13,9 @@ and checks readiness at startup. See
 ## Stack-startup declaration: agent.yml + the init container
 
 This section describes the **split form** — the `full` and `standard`
-reference stacks and the (internal) e2e test stack, where the data plane is a
-standalone `kailash-agent` container. Three components split the work, and
-none of them is optional in that form:
+reference stacks, where the data plane is a standalone `kailash-agent`
+container. Three components split the work, and none of them is optional in
+that form:
 
 - **`kailash-agent`** (data plane) reads its `agent.yml` — the declarative,
   full list of instances the agent owns (name, category, endpoint, capacity,

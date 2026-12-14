@@ -10,8 +10,8 @@ tags: [administration]
 
 ## 栈启动申报：agent.yml + init 容器 { #stack-startup-registration-the-init-container }
 
-本节描述**分离式形态**——`full`、`standard` 两套参考栈与（内部的）e2e 测试栈，数据面
-是独立的 `kailash-agent` 容器。这个形态下三个组件分摊这件事，缺一不可：
+本节描述**分离式形态**——`full`、`standard` 两套参考栈，数据面是独立的
+`kailash-agent` 容器。这个形态下三个组件分摊这件事，缺一不可：
 
 - **`kailash-agent`**（数据面）读自己的 `agent.yml`——agent 名下实例的声明式完整清单
   （name、category、endpoint、capacity、site、admin 凭证）——用它的 AGENT 账号连控制面，

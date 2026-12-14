@@ -7,7 +7,7 @@ tags: [administration]
 服务启动后，接下来通常是查端口、换镜像、备份，或确认某个容器为什么要运行。
 下面按这些操作说明 `deploy/full/` 的服务和配置。首次启动请看
 [部署自己的实例](../getting-started/deploy-your-own.zh.md)；standard 和 embedded 用同一套
-运维脚本，只是服务更少。自动化测试用的 `e2e/stack/` 则单独说明在 [E2E 测试栈](e2e-stack.zh.md)。
+运维脚本，只是服务更少。
 
 ## 服务清单 { #service-inventory }
 
