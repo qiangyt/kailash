@@ -112,5 +112,8 @@ func init() {
 		"Failed to show the About dialog: %v":               "显示关于对话框失败：%v",
 		"Failed to update the tray icon: %v":                "更新托盘图标失败：%v",
 		"Failed to show the status notification: %v":        "显示状态通知失败：%v",
+
+		"tray: IconFor received an unknown color %d": "tray: IconFor 收到未知颜色 %d",
+		"tray: failed to read embedded icon %s: %v":  "tray: 读取嵌入图标 %s 失败: %v",
 	})
 }
