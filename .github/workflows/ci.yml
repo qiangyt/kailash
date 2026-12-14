@@ -135,3 +135,54 @@ jobs:
         run: |
           cargo clippy -- -D warnings
           cargo test
+
+  tunnel-client:
+    name: Tunnel client (icons + gofmt + vet + test + six-target cross-compile)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read pinned Go version
+        id: pins
+        run: echo "go=$(sed -n 's/^GO_VERSION=//p' tunnel-client/pins.env)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ steps.pins.outputs.go }}
+          cache-dependency-path: tunnel-client/go-src/go.sum
+
+      - name: Generate tray and app icons
+        run: python3 tunnel-client/packaging/icons/gen-icons.py
+      - name: gofmt check
+        working-directory: tunnel-client/go-src
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "unformatted files:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet and test
+        working-directory: tunnel-client/go-src
+        env:
+          GOTOOLCHAIN: go${{ steps.pins.outputs.go }}
+        run: |
+          go vet ./...
+          go test -race ./...
+
+      - name: Cross-compile six targets
+        working-directory: tunnel-client/go-src
+        env:
+          GOTOOLCHAIN: go${{ steps.pins.outputs.go }}
+        run: |
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            goos="${target%/*}"
+            goarch="${target#*/}"
+            echo "::group::${target}"
+            env GOOS="$goos" GOARCH="$goarch" go build -o /dev/null ./cmd/kailash-tunnel-client
+            env GOOS="$goos" GOARCH="$goarch" go vet ./...
+            if [ "$goos" != linux ]; then
+              env GOOS="$goos" GOARCH="$goarch" go test -c -o /dev/null ./...
+            fi
+            echo "::endgroup::"
+          done
