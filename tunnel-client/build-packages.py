@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import os
 import platform
@@ -472,32 +473,15 @@ def compile_all(
             download=download,
         )
 
-def main(argv: Sequence[str] | None = None) -> None:
-
-    parser: argparse.ArgumentParser = argparse.ArgumentParser(
-        prog="build-packages.py", description="构建 tunnel-client 的全部原生安装包。"
-    )
-    parser.add_argument(
-        "--compile-only",
-        action="store_true",
-        help="只交叉编译不打包（调试用）",
-    )
-    parser.add_argument("--version", help="版本号，注入 Go 程序的 version 输出")
-    args: argparse.Namespace = parser.parse_args(argv)
-    if not args.compile_only:
-        parser.error("目前只支持 --compile-only；完整主流程在计划 D Task 10 接线")
-    if not args.version:
-        parser.error("--compile-only 需要 --version <版本号>")
-    pins: dict[str, str] = read_pins(PINS_PATH)
-    compile_all(pins, args.version)
-    print(f"六个目标编译完成（版本 {args.version}），产物在 {BUILD_DIST_DIR}/")
-
 PACKAGING_LINUX_DIR: Path = TUNNEL_ROOT / "packaging" / "linux"
+
 DIST_DIR: Path = TUNNEL_ROOT / "dist"
 NFPM_URL_TEMPLATE: str = (
     "https://github.com/goreleaser/nfpm/releases/download/v{version}/"
-    "nfpm_{version}_Linux_{release_arch}.tar.gz"
+    "nfpm_{version}_Linux_{asset_arch}.tar.gz"
 )
+
+NFPM_ASSET_ARCH: dict[str, str] = {"amd64": "x86_64", "arm64": "arm64"}
 
 DEB_PACKAGES: tuple[tuple[str, str], ...] = (
     ("base.yaml", "kailash-tunnel-client"),
@@ -533,9 +517,8 @@ def nfpm_spec(pins: Mapping[str, str]) -> tuple[str, str, str]:
 
     version: str = pins["NFPM_VERSION"]
     arch: str = host_arch()
-    release_arch: str = {"amd64": "x86_64", "arm64": "aarch64"}[arch]
     cache_name: str = f"nfpm-{version}-linux-{arch}.tar.gz"
-    url: str = NFPM_URL_TEMPLATE.format(version=version, release_arch=release_arch)
+    url: str = NFPM_URL_TEMPLATE.format(version=version, asset_arch=NFPM_ASSET_ARCH[arch])
     sha_key: str = f"NFPM_LINUX_{arch.upper()}_SHA256"
     return cache_name, url, sha_key
 
@@ -782,6 +765,319 @@ def package_all_targzs(
         for target in TARGETS
         if target.goos == "linux"
     ]
+
+MSI_UPGRADE_CODES: dict[str, str] = {
+    "amd64": "{E3B64705-A5C1-4659-B592-EA820AE2D86B}",
+    "arm64": "{CD8A462D-4982-4C7E-B47C-F4FB6FE7CB6E}",
+}
+
+MSI_CONFIG_DIR: Path = TUNNEL_ROOT / "packaging" / "windows"
+MSI_CONFIG_TEMPLATE: Path = MSI_CONFIG_DIR / "base.yaml"
+
+MSI_UPGRADE_CODE_PLACEHOLDER: str = "${MSI_UPGRADE_CODE}"
+MSI_RENDER_DIR: Path = TUNNEL_ROOT / "dist" / "msi"
+
+MSI_OUTPUT_DIR: Path = TUNNEL_ROOT / "dist" / "packages"
+
+MSI_PACKAGE_EXES: tuple[str, ...] = (
+    "kailash-tunnel-client.exe",
+    "kailash-tunnel-clientw.exe",
+    "kailash-tunnel-client-ui.exe",
+    "chisel.exe",
+)
+
+def msi_render_config(
+    arch: str,
+    *,
+    template: Path = MSI_CONFIG_TEMPLATE,
+    render_dir: Path = MSI_RENDER_DIR,
+) -> Path:
+
+    if arch not in MSI_UPGRADE_CODES:
+        raise RuntimeError(
+            f"没有架构 {arch} 的升级码（已知：{', '.join(sorted(MSI_UPGRADE_CODES))}）"
+        )
+    text: str = template.read_text(encoding="utf-8")
+    count: int = text.count(MSI_UPGRADE_CODE_PLACEHOLDER)
+    if count != 1:
+        raise RuntimeError(
+            f"{template} 里 {MSI_UPGRADE_CODE_PLACEHOLDER} 出现 {count} 次（应恰好 1 次）,"
+            "模板被改坏了"
+        )
+    rendered: str = text.replace(
+        MSI_UPGRADE_CODE_PLACEHOLDER, MSI_UPGRADE_CODES[arch]
+    )
+    render_dir.mkdir(parents=True, exist_ok=True)
+    destination: Path = render_dir / f"windows-{arch}.nfpm.yaml"
+    destination.write_text(rendered, encoding="utf-8")
+    return destination
+
+def msi_package(
+    target: BuildTarget,
+    pins: Mapping[str, str],
+    version: str,
+    *,
+    stage_dir: Path = STAGE_DIR,
+    dist_dir: Path = BUILD_DIST_DIR,
+    output_dir: Path = MSI_OUTPUT_DIR,
+    render_dir: Path = MSI_RENDER_DIR,
+    runner: CommandRunner = run_command,
+    download: DownloadFunc = download_url,
+) -> Path:
+
+    if not target.is_windows:
+        raise ValueError(f"msi_package 只接受 Windows 目标，收到 {target.dir_name}")
+    build_dir: Path = dist_dir / target.dir_name
+    missing: list[str] = [
+        name for name in MSI_PACKAGE_EXES if not (build_dir / name).is_file()
+    ]
+    if missing:
+        raise RuntimeError(
+            f"{build_dir} 缺少打包输入（先跑编译，--compile-only）：{', '.join(missing)}"
+        )
+    nfpm_bin: Path = ensure_nfpm(pins, stage_dir, download=download)
+    rendered: Path = msi_render_config(target.goarch, render_dir=render_dir)
+    env: dict[str, str] = dict(os.environ)
+    env["VERSION"] = version
+    env["ARCH"] = target.goarch
+    output_dir.mkdir(parents=True, exist_ok=True)
+    out_path: Path = output_dir / f"kailash-tunnel-client-{version}-win-{target.goarch}.msi"
+    runner(
+        [str(nfpm_bin), "package", "-p", "msi", "-f", str(rendered), "-t", str(out_path)],
+        MSI_CONFIG_DIR,
+        env,
+    )
+    return out_path
+
+def _msi_msiinfo_output(
+    msiinfo: Path, argv: Sequence[str], env: Mapping[str, str] | None
+) -> str:
+
+    merged_env: dict[str, str] = dict(os.environ)
+    if env is not None:
+        merged_env.update(env)
+    result: subprocess.CompletedProcess[str] = subprocess.run(
+        [str(msiinfo), *argv], capture_output=True, text=True, check=False, env=merged_env
+    )
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"msiinfo {' '.join(argv)} 失败（退出码 {result.returncode}）：{result.stderr}"
+        )
+    return result.stdout.replace("\r", "")
+
+def msi_export_table(msi_path: Path, table: str, *, msiinfo: Path, env: Mapping[str, str] | None = None) -> str:
+
+    return _msi_msiinfo_output(msiinfo, ["export", str(msi_path), table], env)
+
+def _msi_table_rows(table_text: str) -> list[list[str]]:
+
+    rows: list[list[str]] = []
+    for line in table_text.split("\n")[3:]:
+        if not line:
+            continue
+        rows.append(line.split("\t"))
+    return rows
+
+def _msi_property(properties: list[list[str]], name: str) -> str:
+
+    for row in properties:
+        if len(row) >= 2 and row[0] == name:
+            return row[1]
+    return ""
+
+def _msi_decode_script(custom_action_target: str) -> bytes:
+
+    match: re.Match[str] | None = re.search(r"-EncodedCommand\s+(\S+)", custom_action_target)
+    if match is None:
+        raise RuntimeError(f"自定义动作 Target 里没有 -EncodedCommand：{custom_action_target[:80]}…")
+    boot: str = base64.b64decode(match.group(1)).decode("utf-16-le")
+    inner: re.Match[str] | None = re.search(r"FromBase64String\('([^']+)'\)", boot)
+    if inner is None:
+        raise RuntimeError("PowerShell 引导段里没有 FromBase64String 内嵌脚本")
+    return base64.b64decode(inner.group(1))
+
+def _msi_control_license(control_text: str, license_text: str) -> str:
+
+    license_first: str = license_text.rstrip("\n").split("\n", 1)[0]
+    license_last: str = license_text.rstrip("\n").rsplit("\n", 1)[-1]
+    lines: list[str] = control_text.split("\n")
+    start: int | None = None
+    end: int | None = None
+    for index, line in enumerate(lines):
+        if start is None and license_first in line:
+            start = index
+        if start is not None and line.rstrip("\t") == license_last:
+            end = index
+            break
+    if start is None or end is None:
+        raise RuntimeError("Control 表里找不到许可框文字的首行或末行")
+    segment: list[str] = lines[start : end + 1]
+
+    segment[0] = license_first
+    segment[-1] = license_last
+    return "\n".join(segment)
+
+def msi_verify_package(
+    msi_path: Path,
+    *,
+    version: str,
+    arch: str,
+    msiinfo: Path,
+    license_path: Path,
+    scripts_dir: Path = MSI_CONFIG_DIR,
+    env: Mapping[str, str] | None = None,
+) -> None:
+
+    if arch not in MSI_UPGRADE_CODES:
+        raise RuntimeError(f"未知架构 {arch}，没有对应的升级码可核对")
+
+    properties: list[list[str]] = _msi_table_rows(msi_export_table(msi_path, "Property", msiinfo=msiinfo, env=env))
+    forbidden: list[str] = [name for name, _ in properties if name in ("ALLUSERS", "MSIINSTALLPERUSER")]
+    if forbidden:
+        raise RuntimeError(f"属性表出现了按机器安装的属性：{', '.join(forbidden)}（第 3 项）")
+    product_version: str = _msi_property(properties, "ProductVersion")
+    if product_version != version:
+        raise RuntimeError(f"ProductVersion={product_version!r}，应为注入的 {version!r}（第 4 项）")
+    upgrade_code: str = _msi_property(properties, "UpgradeCode")
+    if upgrade_code != MSI_UPGRADE_CODES[arch]:
+        raise RuntimeError(
+            f"UpgradeCode={upgrade_code!r}，应为 {arch} 写死的 {MSI_UPGRADE_CODES[arch]!r}（第 5 项）"
+        )
+    suminfo: str = _msi_msiinfo_output(msiinfo, ["suminfo", str(msi_path)], env)
+    if not any(line.startswith("Source: 10") for line in suminfo.split("\n")):
+        raise RuntimeError(
+            f"摘要信息字数统计不是 10（不需要提权标志缺失），suminfo 输出：\n{suminfo}（第 3 项）"
+        )
+
+    file_rows: list[list[str]] = _msi_table_rows(msi_export_table(msi_path, "File", msiinfo=msiinfo, env=env))
+    long_names: set[str] = set()
+    component_of: dict[str, str] = {}
+    for row in file_rows:
+        if len(row) < 3:
+            continue
+        file_name: str = row[2].split("|")[-1]
+        long_names.add(file_name)
+        component_of[file_name] = row[1]
+    expected_files: set[str] = set(MSI_PACKAGE_EXES) | {"LICENSE"}
+    if long_names != expected_files:
+        raise RuntimeError(
+            f"文件表内容不符：实际 {sorted(long_names)}，应为 {sorted(expected_files)}（第 1 项）"
+        )
+    component_rows: list[list[str]] = _msi_table_rows(
+        msi_export_table(msi_path, "Component", msiinfo=msiinfo, env=env)
+    )
+    component_dirs: dict[str, str] = {
+        row[0]: row[2] for row in component_rows if len(row) >= 3
+    }
+    bad_dirs: list[str] = [
+        f"{name}->{component_of[name]}={component_dirs.get(component_of[name])}"
+        for name in sorted(expected_files)
+        if component_dirs.get(component_of[name]) != "INSTALLFOLDER"
+    ]
+    if bad_dirs:
+        raise RuntimeError(f"文件组件没有全落 INSTALLFOLDER：{'; '.join(bad_dirs)}（第 1 项）")
+    directory_rows: list[list[str]] = _msi_table_rows(
+        msi_export_table(msi_path, "Directory", msiinfo=msiinfo, env=env)
+    )
+    install_folder_default: str = next(
+        (row[2] for row in directory_rows if row and row[0] == "INSTALLFOLDER"), ""
+    )
+    if not install_folder_default.endswith("|Kailash Tunnel Client"):
+        raise RuntimeError(
+            f"目录表 INSTALLFOLDER 的 DefaultDir={install_folder_default!r}，"
+            "应以 Kailash Tunnel Client 结尾（第 1 项）"
+        )
+
+    license_text: str = license_path.read_text(encoding="utf-8")
+    control_text: str = msi_export_table(msi_path, "Control", msiinfo=msiinfo, env=env)
+    embedded: str = _msi_control_license(control_text, license_text)
+    if embedded != license_text.rstrip("\n"):
+        raise RuntimeError("控件表许可框文字与 LICENSE 不逐字相同（第 2 项）")
+
+    registry_rows: list[list[str]] = _msi_table_rows(
+        msi_export_table(msi_path, "Registry", msiinfo=msiinfo, env=env)
+    )
+    if len(registry_rows) != 1:
+        raise RuntimeError(
+            f"注册表表有 {len(registry_rows)} 行数据，应只有 nfpm 记安装位置的一行（第 6 项）"
+        )
+    registry_row: list[str] = registry_rows[0]
+    if len(registry_row) < 5 or registry_row[3] != "InstallFolder":
+        raise RuntimeError(
+            f"注册表表唯一一行不是 InstallFolder 记录：{registry_row}（第 6 项）"
+        )
+    if f"Software\\nFPM\\MSI\\{MSI_UPGRADE_CODES[arch]}\\" not in registry_row[2]:
+        raise RuntimeError(
+            f"注册表 Key {registry_row[2]!r} 不含本架构升级码路径（第 6 项）"
+        )
+
+    custom_rows: list[list[str]] = _msi_table_rows(
+        msi_export_table(msi_path, "CustomAction", msiinfo=msiinfo, env=env)
+    )
+    expected_scripts: dict[str, str] = {
+        "NfpmPreInstall": "preinstall.bat",
+        "NfpmPostInstall": "postinstall.bat",
+        "NfpmPreRemove": "preremove.bat",
+    }
+    custom_by_name: dict[str, str] = {
+        row[0]: row[3] for row in custom_rows if len(row) >= 4
+    }
+    for action, script_name in expected_scripts.items():
+        target_text: str | None = custom_by_name.get(action)
+        if target_text is None:
+            raise RuntimeError(f"自定义动作表缺 {action}（第 7 项）")
+        script: bytes = _msi_decode_script(target_text)
+        wanted: bytes = (scripts_dir / script_name).read_bytes()
+        if script != wanted:
+            raise RuntimeError(
+                f"{action} 内嵌脚本和 {script_name} 不一致"
+                f"（包内 {len(script)} 字节，文件 {len(wanted)} 字节）（第 7 项）"
+            )
+        decoded: str = script.decode("ascii")
+        if "[INSTALLFOLDER]" in decoded:
+            raise RuntimeError(f"{action} 的脚本里残留 [INSTALLFOLDER]（第 7 项）")
+        if "%LOCALAPPDATA%\\Programs\\Kailash Tunnel Client\\" not in decoded:
+            raise RuntimeError(
+                f"{action} 的脚本没有写死的安装路径 %LOCALAPPDATA%\\Programs\\Kailash Tunnel Client\\（第 7 项）"
+            )
+
+    sequence_rows: list[list[str]] = _msi_table_rows(
+        msi_export_table(msi_path, "InstallExecuteSequence", msiinfo=msiinfo, env=env)
+    )
+    expected_sequence: dict[str, tuple[str, str]] = {
+        "NfpmPreInstall": ("3999", "NOT Installed"),
+        "NfpmPostInstall": ("4001", "NOT Installed"),
+        "NfpmPreRemove": ("3499", 'REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE'),
+    }
+    sequence_by_name: dict[str, tuple[str, str]] = {
+        row[0]: (row[2], row[1]) for row in sequence_rows if len(row) >= 3
+    }
+    for action, (sequence, condition) in expected_sequence.items():
+        actual: tuple[str, str] | None = sequence_by_name.get(action)
+        if actual != (sequence, condition):
+            raise RuntimeError(
+                f"{action} 的序号/条件实际 {actual}，应为 ({sequence!r}, {condition!r})（第 8 项）"
+            )
+
+def main(argv: Sequence[str] | None = None) -> None:
+
+    parser: argparse.ArgumentParser = argparse.ArgumentParser(
+        prog="build-packages.py", description="构建 tunnel-client 的全部原生安装包。"
+    )
+    parser.add_argument(
+        "--compile-only",
+        action="store_true",
+        help="只交叉编译不打包（调试用）",
+    )
+    parser.add_argument("--version", help="版本号，注入 Go 程序的 version 输出")
+    args: argparse.Namespace = parser.parse_args(argv)
+    if not args.compile_only:
+        parser.error("目前只支持 --compile-only；完整主流程在计划 D Task 10 接线")
+    if not args.version:
+        parser.error("--compile-only 需要 --version <版本号>")
+    pins: dict[str, str] = read_pins(PINS_PATH)
+    compile_all(pins, args.version)
+    print(f"六个目标编译完成（版本 {args.version}），产物在 {BUILD_DIST_DIR}/")
 
 if __name__ == "__main__":
     main()

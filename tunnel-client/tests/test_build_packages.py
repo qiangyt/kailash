@@ -62,6 +62,12 @@ class BuildPackages(Protocol):
 
     TARGETS: Sequence[Any]
 
+    MSI_UPGRADE_CODES: Mapping[str, str]
+
+    MSI_PACKAGE_EXES: Sequence[str]
+
+    MSI_CONFIG_DIR: Path
+
     def read_pins(self, path: Path) -> dict[str, str]: ...
 
     def fetch(
@@ -217,6 +223,28 @@ class BuildPackages(Protocol):
         dist_dir: Path = ...,
         output_dir: Path = ...,
     ) -> list[Path]: ...
+
+    def msi_render_config(
+        self,
+        arch: str,
+        *,
+        template: Path = ...,
+        render_dir: Path = ...,
+    ) -> Path: ...
+
+    def msi_package(
+        self,
+        target: Any,
+        pins: Mapping[str, str],
+        version: str,
+        *,
+        stage_dir: Path = ...,
+        dist_dir: Path = ...,
+        output_dir: Path = ...,
+        render_dir: Path = ...,
+        runner: CommandRunner = ...,
+        download: Downloader = ...,
+    ) -> Path: ...
 
 def load_module() -> ModuleType:
 
@@ -1022,7 +1050,7 @@ def test_nfpm_spec_urls_and_sha_keys() -> None:
 
     cache_name, url, sha_key = build.nfpm_spec(pins)
 
-    release_arch: str = {"amd64": "x86_64", "arm64": "aarch64"}[arch]
+    release_arch: str = {"amd64": "x86_64", "arm64": "arm64"}[arch]
     assert cache_name == f"nfpm-2.49.2-linux-{arch}.tar.gz"
     assert url == (
         "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/"
@@ -1037,7 +1065,7 @@ def test_nfpm_spec_matches_host_arch_mapping() -> None:
     pins["NFPM_VERSION"] = "2.49.2"
 
     url: str = build.nfpm_spec(pins)[1]
-    expected_release_arch: str = {"amd64": "x86_64", "arm64": "aarch64"}[build.host_arch()]
+    expected_release_arch: str = {"amd64": "x86_64", "arm64": "arm64"}[build.host_arch()]
     assert url.endswith(f"nfpm_2.49.2_Linux_{expected_release_arch}.tar.gz")
 
 def test_ensure_nfpm_downloads_extracts_and_reuses(tmp_path: Path) -> None:
@@ -1436,3 +1464,157 @@ def test_package_all_targzs_builds_both_architectures(tmp_path: Path) -> None:
         f"kailash-tunnel-client-{TARBALL_VERSION_UNDER_TEST}-linux-amd64.tar.gz",
         f"kailash-tunnel-client-{TARBALL_VERSION_UNDER_TEST}-linux-arm64.tar.gz",
     ]
+
+NFPM_TARBALL_FAKE_BYTES: bytes = make_go_tarball("nfpm")
+
+class MsiSetup:
+
+    def __init__(self, tmp_path: Path) -> None:
+        self.build: BuildPackages = cast(BuildPackages, load_module())
+        self.stage: Path = tmp_path / "stage"
+        self.dist: Path = tmp_path / "dist"
+        self.output: Path = tmp_path / "packages"
+        self.render: Path = tmp_path / "render"
+        self.downloader: UrlFakeDownloader = UrlFakeDownloader(
+            [("https://github.com/goreleaser/nfpm/", NFPM_TARBALL_FAKE_BYTES)]
+        )
+        self.runner: FakeRunner = FakeRunner()
+
+        for goarch in ("amd64", "arm64"):
+            build_dir: Path = self.dist / f"windows-{goarch}"
+            build_dir.mkdir(parents=True, exist_ok=True)
+            for exe in self.build.MSI_PACKAGE_EXES:
+                (build_dir / exe).write_bytes(b"MZ")
+
+    def pins(self) -> dict[str, str]:
+
+        return build_fake_pins(sha256(CHISEL_FAKE_BYTES), sha256(NFPM_TARBALL_FAKE_BYTES), "0" * 64)
+
+def test_msi_upgrade_codes_are_fixed_per_arch(tmp_path: Path) -> None:
+
+    setup = MsiSetup(tmp_path)
+    codes: Mapping[str, str] = setup.build.MSI_UPGRADE_CODES
+    assert set(codes) == {"amd64", "arm64"}
+    for value in codes.values():
+
+        assert value.startswith("{") and value.endswith("}") and len(value) == 38
+
+    template: Path = Path(__file__).resolve().parents[1] / "packaging" / "windows" / "base.yaml"
+    text: str = template.read_text(encoding="utf-8")
+    for goarch, value in codes.items():
+        assert f"{goarch} -> {value}" in text, f"base.yaml 注释里没有 {goarch} 的升级码 {value}"
+
+def test_msi_template_pins_file_versions_and_no_registry(tmp_path: Path) -> None:
+
+    setup = MsiSetup(tmp_path)
+    template: Path = Path(__file__).resolve().parents[1] / "packaging" / "windows" / "base.yaml"
+    text: str = template.read_text(encoding="utf-8")
+
+    for exe in setup.build.MSI_PACKAGE_EXES:
+        assert f'/{exe}: ""' in text, f"file_versions 缺 /{exe} 的空串条目"
+    for i, line in enumerate(text.split("\n")):
+        trimmed: str = line.strip()
+        if trimmed.startswith("registry:") and not trimmed.startswith("#"):
+            raise AssertionError(f"base.yaml 第 {i + 1} 行出现 registry 键——登录自启只由 install --user 写")
+    assert '  upgrade_code: "${MSI_UPGRADE_CODE}"' in text
+
+def test_msi_render_config_substitutes_upgrade_code_per_arch(tmp_path: Path) -> None:
+
+    setup = MsiSetup(tmp_path)
+    rendered_amd64: Path = setup.build.msi_render_config("amd64", render_dir=setup.render)
+    rendered_arm64: Path = setup.build.msi_render_config("arm64", render_dir=setup.render)
+
+    amd64_text: str = rendered_amd64.read_text(encoding="utf-8")
+    arm64_text: str = rendered_arm64.read_text(encoding="utf-8")
+
+    def upgrade_code_line(text: str) -> str:
+
+        for line in text.split("\n"):
+            stripped = line.strip()
+            if stripped.startswith("upgrade_code:") and "${" not in stripped:
+                return stripped
+        raise AssertionError("渲染文本里没有替换过的 upgrade_code 行")
+
+    assert upgrade_code_line(amd64_text) == f'upgrade_code: "{setup.build.MSI_UPGRADE_CODES["amd64"]}"'
+    assert upgrade_code_line(arm64_text) == f'upgrade_code: "{setup.build.MSI_UPGRADE_CODES["arm64"]}"'
+
+    for text in (amd64_text, arm64_text):
+        assert "${MSI_UPGRADE_CODE}" not in text
+
+        assert "${VERSION}" in text and "${ARCH}" in text
+
+def test_msi_render_config_rejects_unknown_arch(tmp_path: Path) -> None:
+
+    setup = MsiSetup(tmp_path)
+    with pytest.raises(RuntimeError, match="升级码"):
+        setup.build.msi_render_config("x86", render_dir=setup.render)
+
+def test_msi_render_config_rejects_broken_template(tmp_path: Path) -> None:
+
+    setup = MsiSetup(tmp_path)
+    template: Path = tmp_path / "broken.yaml"
+    original: str = (
+        Path(__file__).resolve().parents[1] / "packaging" / "windows" / "base.yaml"
+    ).read_text(encoding="utf-8")
+    template.write_text(original + '  upgrade_code: "${MSI_UPGRADE_CODE}"\n', encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="恰好 1 次"):
+        setup.build.msi_render_config("amd64", template=template, render_dir=setup.render)
+
+def test_msi_package_rejects_non_windows_target(tmp_path: Path) -> None:
+
+    setup = MsiSetup(tmp_path)
+    target = next(t for t in setup.build.TARGETS if (t.goos, t.goarch) == ("linux", "amd64"))
+    with pytest.raises(ValueError, match="Windows"):
+        setup.build.msi_package(
+            target, setup.pins(), VERSION_UNDER_TEST,
+            stage_dir=setup.stage, dist_dir=setup.dist, output_dir=setup.output,
+            render_dir=setup.render, runner=setup.runner, download=setup.downloader,
+        )
+    assert setup.runner.calls == []
+
+def test_msi_package_requires_built_exes(tmp_path: Path) -> None:
+
+    setup = MsiSetup(tmp_path)
+    (setup.dist / "windows-amd64" / "chisel.exe").unlink()
+    target = next(t for t in setup.build.TARGETS if (t.goos, t.goarch) == ("windows", "amd64"))
+
+    with pytest.raises(RuntimeError, match="chisel.exe"):
+        setup.build.msi_package(
+            target, setup.pins(), VERSION_UNDER_TEST,
+            stage_dir=setup.stage, dist_dir=setup.dist, output_dir=setup.output,
+            render_dir=setup.render, runner=setup.runner, download=setup.downloader,
+        )
+    assert setup.runner.calls == []
+
+def test_msi_package_invokes_nfpm_per_arch_with_injected_env(tmp_path: Path) -> None:
+
+    setup = MsiSetup(tmp_path)
+
+    for goarch in ("amd64", "arm64"):
+        target = next(t for t in setup.build.TARGETS if (t.goos, t.goarch) == ("windows", goarch))
+        out: Path = setup.build.msi_package(
+            target, setup.pins(), VERSION_UNDER_TEST,
+            stage_dir=setup.stage, dist_dir=setup.dist, output_dir=setup.output,
+            render_dir=setup.render, runner=setup.runner, download=setup.downloader,
+        )
+        expected_name: str = f"kailash-tunnel-client-{VERSION_UNDER_TEST}-win-{goarch}.msi"
+        assert out == setup.output / expected_name
+
+    nfpm_calls: list[tuple[list[str], Path, dict[str, str]]] = [
+        call for call in setup.runner.calls if "package" in call[0]
+    ]
+    assert len(nfpm_calls) == 2
+    for goarch, (argv, cwd, env) in zip(("amd64", "arm64"), nfpm_calls):
+
+        assert argv[1] == "package" and argv[2] == "-p" and argv[3] == "msi"
+        rendered: str = argv[argv.index("-f") + 1]
+        assert rendered.endswith(f"windows-{goarch}.nfpm.yaml")
+        assert Path(rendered).read_text(encoding="utf-8").find(setup.build.MSI_UPGRADE_CODES[goarch]) != -1
+        assert argv[argv.index("-t") + 1] == str(
+            setup.output / f"kailash-tunnel-client-{VERSION_UNDER_TEST}-win-{goarch}.msi"
+        )
+
+        assert cwd == setup.build.MSI_CONFIG_DIR
+        assert env["VERSION"] == VERSION_UNDER_TEST
+        assert env["ARCH"] == goarch

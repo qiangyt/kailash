@@ -1,0 +1,43 @@
+name: kailash-tunnel-client
+arch: ${ARCH}
+platform: windows
+version: ${VERSION}
+vendor: wxcount
+maintainer: Yiting Qiang <qiangyt@wxcount.com>
+description: Kailash test-resource tunnel client (CLI, background task and tray)
+
+msi:
+  per_user: true
+  install_dir: "Kailash Tunnel Client"
+  minimal_ui: true
+  upgrade_code: "${MSI_UPGRADE_CODE}"
+  file_versions:
+    /kailash-tunnel-client.exe: ""
+    /kailash-tunnel-clientw.exe: ""
+    /kailash-tunnel-client-ui.exe: ""
+    /chisel.exe: ""
+
+contents:
+
+  - src: ../../dist/build/windows-${ARCH}/kailash-tunnel-client.exe
+    dst: /kailash-tunnel-client.exe
+    expand: true
+  - src: ../../dist/build/windows-${ARCH}/kailash-tunnel-clientw.exe
+    dst: /kailash-tunnel-clientw.exe
+    expand: true
+  - src: ../../dist/build/windows-${ARCH}/kailash-tunnel-client-ui.exe
+    dst: /kailash-tunnel-client-ui.exe
+    expand: true
+  - src: ../../dist/build/windows-${ARCH}/chisel.exe
+    dst: /chisel.exe
+    expand: true
+
+  - src: ../../../LICENSE
+    dst: LICENSE
+    type: license
+    expand: true
+
+scripts:
+  preinstall: ./preinstall.bat
+  postinstall: ./postinstall.bat
+  preremove: ./preremove.bat
