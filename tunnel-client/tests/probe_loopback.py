@@ -23,10 +23,11 @@ from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import TracebackType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from kailash_client import KailashClient
-from kailash_client.generated.models import AcquireRequest, ChromeSlotSpec, SlotSpec
+if TYPE_CHECKING:
+
+    from kailash_client import KailashClient
 
 log = logging.getLogger("probe-loopback")
 
@@ -507,6 +508,15 @@ def pick_extra_target_ip(server_host: str) -> str:
     return ip
 
 def acquire_chrome_slot(cfg: ProbeConfig) -> tuple[KailashClient, str, str]:
+
+    try:
+        from kailash_client import KailashClient
+        from kailash_client.generated.models import AcquireRequest, ChromeSlotSpec, SlotSpec
+    except ImportError as exc:
+        raise ProbeError(
+            "探针真跑需要 kailash-client 0.10.x 及以上；当前环境没有它。"
+            "公开树的纯单元测试不需要该依赖。"
+        ) from exc
 
     client = KailashClient(base_url=cfg.api_base, auth=(cfg.user, cfg.password))
     client.login(cfg.user, cfg.password)
