@@ -30,6 +30,7 @@ var version = "0.0.0-dev"
 var availableCommands = []string{
 	"version", "status", "run", "check",
 	"configure", "start", "stop", "restart", "logs", "install", "uninstall",
+	"prepare-upgrade",
 }
 
 func run(args []string) (string, error) {
@@ -67,6 +68,8 @@ func run(args []string) (string, error) {
 		return runInstall(rest)
 	case "uninstall":
 		return runUninstall(rest)
+	case "prepare-upgrade":
+		return runPrepareUpgrade(rest)
 	case "":
 		return "", unknownCommandError("")
 	default:
@@ -209,6 +212,8 @@ var (
 
 	installFn   = installUser
 	uninstallFn = uninstallUser
+
+	prepareUpgradeFn = prepareUpgradeUser
 
 	precheckFn = preControlCheck
 )
@@ -370,6 +375,22 @@ func runUninstall(args []string) (string, error) {
 		_ = os.Remove(filepath.Dir(layout.LockFile))
 	}
 	return "", uerr
+}
+
+func runPrepareUpgrade(args []string) (string, error) {
+	if len(args) > 0 {
+		return "", fmt.Errorf("prepare-upgrade 不接受参数（得到了 %q）", args[0])
+	}
+	layout, err := detectFn()
+	if err != nil {
+		return "", err
+	}
+	release, err := svc.Acquire(layout.LockFile, svc.ControlLockWait)
+	if err != nil {
+		return "", err
+	}
+	defer release()
+	return "", prepareUpgradeFn(layout)
 }
 
 func parseInstallFlags(args []string) (install.Options, error) {
