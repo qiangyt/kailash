@@ -209,8 +209,7 @@ READMEs for where the current release is published.
   instead of generated — see the Java page.)
 - **The same auth model**: local mode supports username/password HTTP Basic
   or `login()` for a Bearer token (default server lifetime 12h), revoked by
-  `logout()`. External mode uses IAM-issued Bearer JWTs. See
-  [Auth & Ownership](../concepts/auth-ownership.md).
+  `logout()`. See [Auth & Ownership](../concepts/auth-ownership.md).
 - **The same error shape**: server errors normalize to a
   `status` / `message` / `messageKey` triple, so you can branch on
   `messageKey` for error handling or localized messages.

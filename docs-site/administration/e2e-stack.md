@@ -72,11 +72,7 @@ Run from `e2e/stack/`:
    weak values beyond the isolated test stack; real deployments manage their own
    credentials independently. In local mode, `kailash-init-accounts` creates the
    client user and both AGENT accounts, and the relay and agent log in with their
-   respective credentials; no manual token is needed. In this phase's external
-   mode, also set `KAILASH_CDP_RELAY_CONTROL_PLANE_TOKEN` to the token of a
-   dedicated IAM user that maps to AGENT (its `sub` listed in
-   `KAILASH_AUTH_EXTERNAL_AGENT_USERS`, or its roles contain an `agent-roles`
-   code) — not an admin token, not a machine token.
+   respective credentials; no manual token is needed.
 3. **Export the dial address** — the host consumers will reach the stack at.
    It must be dialable both from your machine and from inside the stack's
    containers; the next step renders it into the endpoints the agent

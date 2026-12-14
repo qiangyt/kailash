@@ -11,8 +11,7 @@ debugging, though they aren't part of public OpenAPI.
 - **Base URL** — the examples on this site use `http://<your-host>:48080`;
   substitute your instance's host and API port.
 - **Authentication** — except for login, `/api/*` requests require authentication.
-  Local mode supports HTTP Basic or Bearer tokens; external mode uses IAM-issued
-  Bearer JWTs. `POST /api/auth/login` (local mode), `/v3/api-docs`, and
+  Use HTTP Basic or Bearer tokens. `POST /api/auth/login`, `/v3/api-docs`, and
   `/actuator/health` permit anonymous access. `/actuator/metrics` and
   `/actuator/prometheus` require ROOT; USER and AGENT receive 403. See
   [Auth & Ownership](concepts/auth-ownership.md).
@@ -176,15 +175,14 @@ report ([Instances & Enablement](administration/instances-and-enablement.md))
 
 ## Auth
 
-Token exchange for the Bearer channel. The full authentication model — Basic vs
-Bearer, the `?token=` fallback, the external IAM mode — is in
+Token exchange for the Bearer channel. The full authentication model — Basic
+vs Bearer and the `?token=` fallback — is in
 [Auth & Ownership](concepts/auth-ownership.md).
 
-In local mode, CDP clients unable to set headers may use `?token=<bearer>` on
+CDP clients unable to set headers may use `?token=<bearer>` on
 the `/api/slots/{slotId}/cdp` WebSocket upgrade and
 `/api/slots/{slotId}/cdp/json/version|list` discovery endpoints. Other
-authenticated REST endpoints require `Authorization`. External mode does not
-accept authentication through this query parameter.
+authenticated REST endpoints require `Authorization`.
 
 ### CDP WebSocket handshake
 
@@ -217,7 +215,7 @@ the WebSocket handshake, plus the `?token=` fallback noted above:
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
-| `POST` | `/api/auth/login` | anonymous | Validate credentials and return a Bearer token. The token TTL defaults to 12h (`kailash.auth.token-ttl`). Rate-limited: 5 failed attempts lock that IP + username pair for 5 minutes, and failures on the Basic channel count into the same window. In external auth mode this endpoint answers 501 (`AUTH-1011`) — tokens come from your IAM. |
+| `POST` | `/api/auth/login` | anonymous | Validate credentials and return a Bearer token. The token TTL defaults to 12h (`kailash.auth.token-ttl`). Rate-limited: 5 failed attempts lock that IP + username pair for 5 minutes, and failures on the Basic channel count into the same window. |
 | `POST` | `/api/auth/logout` | authenticated | Revoke the Bearer token used for this request (idempotent). Calling it over Basic → 400. |
 
 ## MCP
@@ -275,19 +273,15 @@ result / snapshots HTTP surface was removed with the reverse JSON-RPC rework
 ## Users
 
 User management is ROOT-only; the `/me` endpoints are for the caller's own
-account. In external auth mode the write endpoints (`POST`, `DELETE`, the
-ROOT password reset, `PATCH /api/users/me`, and `PATCH /api/users/me/password`)
-answer 501 (`AUTH-1011`) — user management lives in your IAM. `GET /api/users`
-and `GET /api/users/me` keep working and read the IAM directory; `/me` returns
-the caller's server-calculated role. Password hashes never leave the API.
+account. Password hashes never leave the API.
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
 | `POST` | `/api/users` | ROOT | Create a user (`role` is `ROOT`, `USER` or `AGENT`, case-insensitive). AGENT is for data-plane service accounts. |
-| `GET` | `/api/users` | ROOT | List all users. In external auth mode this lists the IAM directory. |
+| `GET` | `/api/users` | ROOT | List all users. |
 | `DELETE` | `/api/users/{id}` | ROOT | Delete a user. User still owns active slots → 409 (`AUTH-1007`); still owns snapshots → 409 (`AUTH-1012`). |
 | `PATCH` | `/api/users/{id}/password` | ROOT | Reset any user's password; no old-password check. |
-| `GET` | `/api/users/me` | USER / ROOT | The caller's own profile (id, username, nickName, role). In external auth mode this reads the IAM directory and returns the server-calculated role. AGENT is rejected with 403. |
+| `GET` | `/api/users/me` | USER / ROOT | The caller's own profile (id, username, nickName, role). AGENT is rejected with 403. |
 | `PATCH` | `/api/users/me` | any user | Change own username and/or nickName (at least one field; role is not self-serviceable). |
 | `PATCH` | `/api/users/me/password` | any user | Change own password; the old password is verified. |
 
@@ -385,7 +379,6 @@ preconditions before resending it unchanged.
 | `AUTH-1012` | 409 | User still owns snapshots — deletion refused (orphan snapshots would skip quota checks). |
 | `AUTH-1009` | 400 | Old password does not match (own-password change). |
 | `AUTH-1010` | 409 | nickName already taken (globally unique). |
-| `AUTH-1011` | 501 | Endpoint is disabled in external auth mode — this function lives in your IAM. |
 
 (`AUTH-1008` is intentionally unused.)
 
@@ -395,7 +388,7 @@ preconditions before resending it unchanged.
 | --- | --- | --- |
 | `KAILASH-4001` | 400 | Invalid argument — an enum value, page/size bound or time window failed validation. |
 | `KAILASH-4002` | 404 | Tenant not found (tenant registry lookup, e.g. `PUT /api/tenants/{tenantId}` on an unregistered id). |
-| `KAILASH-4003` | 503 | Service unavailable — e.g. the external user directory is unreachable. |
+| `KAILASH-4003` | 503 | Service unavailable. |
 | `KAILASH-4004` | 500 | Internal error. |
 | `KAILASH-4005` | 409 | Tenant id already registered (`POST /api/tenants` on an existing id). |
 | `KAILASH-4006` | 422 | Request is syntactically valid but semantically rejected; also the engine-side fallback for a remote 422 response. |

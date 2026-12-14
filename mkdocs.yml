@@ -92,7 +92,6 @@ plugins:
             Instances & Enablement: 实例与开关
             Meta & Snapshot Stores: 元数据与快照存储
             E2E Test Stack: E2E 测试栈
-            External Auth (IAM): 外部认证（IAM）
             Plugin Development: 插件开发
             Anatomy: 插件结构
             SPI Contract: SPI 契约
@@ -175,7 +174,6 @@ nav:
       - E2E Test Stack: administration/e2e-stack.md
       - Instances & Enablement: administration/instances-and-enablement.md
       - Meta & Snapshot Stores: administration/meta-and-snapshot-stores.md
-      - External Auth (IAM): administration/external-auth.md
   - Plugin Development:
       - Anatomy: plugin-development/anatomy.md
       - SPI Contract: plugin-development/spi-contract.md

@@ -194,7 +194,7 @@ client 版本跟随 kailash 发版版本——用与你服务器一致的那个�
 ## 每个 client 都一样的地方 { #what-every-client-shares }
 
 - **全量生成 + 门面**：api、model、runtime 全部从 OpenAPI spec 生成入库；手写门面只负责把生成件组装起来、管好 `Authorization` 头。（Java 例外：api 类为生成物，DTO 直接复用 `kailash-sdk`，见 Java 页。）
-- **同一认证模型**：local 模式可用用户名、密码发送 HTTP Basic，或通过 `login()` 换取 Bearer token（服务端默认有效时长 12h），通过 `logout()` 吊销。external 模式使用 IAM 签发的 Bearer JWT。见[认证与归属](../concepts/auth-ownership.zh.md)。
+- **同一认证模型**：local 模式可用用户名、密码发送 HTTP Basic，或通过 `login()` 换取 Bearer token（服务端默认有效时长 12h），通过 `logout()` 吊销。见[认证与归属](../concepts/auth-ownership.zh.md)。
 - **同一错误形态**：服务端错误统一归一成 `status` / `message` / `messageKey` 三个字段——按 `messageKey` 选择错误处理方式或生成本地化提示。
 - **不自动重试；超时缺省各有不同**：Java 默认 10 秒（`ApiClient.DEFAULT_TIMEOUT`），可用
   `KailashApiClient.builder().timeout(...)` 覆盖。其它 client 的超时配置见各语言专页。所有 client 都不会自动重试。

@@ -13,12 +13,9 @@ REST and uses hash-based routing in a single-page application (SPA).
 
 ![The sign-in page](../assets/images/ui-login.png)
 
-In the default **local** auth mode, sign in with the username and password of
-your kailash account. In **external** auth mode the form is replaced by a
-"Sign in with IAM" button that redirects through the configured identity
-provider (OIDC). The top-right menu of every page carries the language
-switch, a dark-mode toggle, and your profile (own nickname/password) and
-sign-out.
+Sign in with the username and password of your kailash account. The top-right
+menu of every page carries the language switch, a dark-mode toggle, and your
+profile (own nickname/password) and sign-out.
 
 The management UI is for **USER and ROOT**, not AGENT service accounts. Both
 user roles can access **Slots**, **Snapshots**, and **Instances**; USER sees

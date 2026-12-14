@@ -122,9 +122,8 @@ is `forSpecWithoutSnapshot`.
 
 ## Authentication
 
-Except for login, `/api/*` requests require authentication. The following methods
-apply to local mode. External mode uses IAM-issued Bearer JWTs; see
-[Auth & Ownership](../concepts/auth-ownership.md).
+Except for login, `/api/*` requests require authentication. Use one of the
+following methods:
 
 - `KailashApiClient.builder().basicAuth(username, password)` sends HTTP Basic on
   every request.
@@ -132,8 +131,8 @@ apply to local mode. External mode uses IAM-issued Bearer JWTs; see
   returns a Bearer token (12h TTL on the server) — apply it with
   `KailashApiClient.builder().bearerToken(token)`; `logout()` revokes it.
 
-The full model — ROOT/USER/AGENT roles, slot ownership, the external auth mode — is
-in [Auth & Ownership](../concepts/auth-ownership.md).
+The full model — ROOT/USER/AGENT roles and slot ownership — is in
+[Auth & Ownership](../concepts/auth-ownership.md).
 
 ## Errors and timeouts
 

@@ -27,7 +27,7 @@ Elasticsearch 索引、Redis 数据库、Hatchet 租户、MinIO 桶、MySQL 数�
 - **[指南](../../guides/junit-it.zh.md)** —— 按任务说明使用方法：JUnit 集成
   测试、pytest fixture、凭证组、seed 与快照、Web 界面、Chrome 隧道。
 - **[运维管理](../../administration/compose-stack.zh.md)** —— 运维者看：
-  compose 栈参考、实例与开关、meta 与快照存储、外部认证。
+  compose 栈参考、实例与开关、meta 与快照存储。
 - **[插件开发](../../plugin-development/anatomy.zh.md)** —— 如何通过插件增加
   资源类型：两个 jar 的结构、driver SPI 契约与测试方法。
 

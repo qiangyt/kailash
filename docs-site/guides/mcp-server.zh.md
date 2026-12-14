@@ -15,8 +15,8 @@ tags: [guide]
 
 - **URL**：`http://<kailash-host>:<port>/api/mcp`（本地栈就是
   `http://127.0.0.1:48080/api/mcp`）
-- **认证**：以下示例使用 local 模式的 HTTP **Basic**。也可使用当前认证模式支持的
-  Bearer token；external 模式需要外部 IAM 签发的 JWT。工具以你的身份执行，归属规则不变。
+- **认证**：以下示例使用 HTTP **Basic**。也可用 `POST /api/auth/login` 换取的
+  Bearer token。工具以你的身份执行，归属规则不变。
 - **Accept**：每个请求都要带 `Accept: application/json, text/event-stream`（MCP
   streamable-HTTP 规范的要求；主流客户端默认就会带）
 
@@ -58,7 +58,7 @@ slot 释放后键随之释放可复用。见[幂等 acquire](../concepts/slots-l
 
 ## 排障 { #troubleshooting }
 
-- **每次调用都 401**：检查账号凭证、`Authorization` 请求头和当前认证模式。Basic 凭证没有
+- **每次调用都 401**：检查账号凭证和 `Authorization` 请求头。Basic 凭证没有
   token TTL；重新编码请求头不会修复错误密码。Bearer token 则需检查有效期和吊销状态。
 - **400 提到 "Accept"**：客户端必须同时发送 `application/json` 和 `text/event-stream`。
 - **所有工具都无法连接**：先检查 URL、端口和网络，再访问 `GET /actuator/health` 检查服务。

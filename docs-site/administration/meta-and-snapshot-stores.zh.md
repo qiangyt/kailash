@@ -102,4 +102,4 @@ meta 数据库保存用户、token、租户、slot 归属、凭证组、快照�
 
 ## 接下来 { #whats-next }
 
-切换「谁能登录」本身——内建账号体系 vs 外部 IAM：[外部认证（IAM）](external-auth.zh.md)。
+角色与归属规则见[认证与归属](../concepts/auth-ownership.zh.md)。

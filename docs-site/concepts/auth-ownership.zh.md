@@ -2,11 +2,9 @@
 
 接入共享 Kailash，先拿到自己的账号，再确认它能访问哪些资源。普通测试用户、管理
 员和数据面 agent 的权限不同；同一团队也不意味着可以操作彼此的 slot。
-下面说明本地账号与外部 IAM 两种登录方式，以及资源归属怎么检查。
+下面说明本地账号，以及资源归属怎么检查。
 
-## 两种认证模式
-
-用 `kailash.auth.mode` 选择认证方式。切换后需要重启，不能只改配置就继续使用原进程。
+## 本地认证
 
 **`local`（默认）**——kailash 自管账号。有一个内建的 `root` 用户（密码来自环境变量 `KAILASH_ROOT_PASSWORD`；缺了它 kailash 拒绝启动），ROOT 再经 API 给人建 USER 账号、给数据面进程建 AGENT 账号。每个 `/api/*` 请求都要认证；登录端点本身、`/actuator/health` 与 `/v3/api-docs` 匿名访问；`/actuator/metrics` 与 `/actuator/prometheus` 仅 ROOT 可调。认证走两条通道：
 
@@ -16,8 +14,6 @@
 两条通道都防枚举：密码错和用户不存在返回同一个 `401 AUTH-1002`，耗时也拉平；token 过期、被吊销、查无此 token 一律返回同一个 `401 AUTH-1003`。
 
 local 模式还允许无法设置 WebSocket 请求头的 CDP（Chrome DevTools Protocol）客户端使用 `?token=<bearer>` 查询参数，但**仅限 CDP 路径**：WebSocket 升级 `/api/slots/{slotId}/cdp` 与 `/cdp/json/version|list` 发现端点。其他需要认证的 REST 端点必须使用 `Authorization` 请求头，缺失时返回 401；不要将 token 放入这些端点的 URL。
-
-**`external`**——kailash 改为信任外部 IAM 提供方（任何兼容 OIDC / JWKS 的身份提供方）。经该提供方的 JWKS 端点验签的 Bearer JWT 是**唯一**通道：Basic 和登录端点关闭，本地用户管理**写端点**答 `501 AUTH-1011`——用户管理归该 IAM，`GET /api/users` 与 `GET /api/users/me` 改为读它的用户目录。token 的 roles 里带任一配置的 root 映射码（`kailash.auth.external.root-roles`）即为 ROOT；目录列表里每个用户的角色也按同一份映射码判定。token 的 roles 是 IAM 的权限码，所以 `root-roles` 必须配成真实存在的码——缺省 `KAILASH_ROOT` 只是占位（见[外部认证（IAM）](../administration/external-auth.zh.md)）。external 模式要求 issuer/JWKS/目录等配置齐全；配了一半的 external 模式 kailash 拒绝启动，而不是收下无法验签的 token 带病运行。
 
 ## 可观测性端点
 
@@ -33,7 +29,6 @@ Prometheus 采集器必须在 `Authorization: Bearer ...` 头里带 ROOT Bearer 
 kailash 时生效；部署方必须在服务前面终止 TLS，并继续在那里强制使用 HTTPS。
 
 内容安全策略（CSP）包含 `object-src 'none'; base-uri 'self'; frame-ancestors 'none'`。
-external 认证模式只在 `connect-src` 里额外放行配置的 IAM web 来源，不放宽脚本策略。
 SPA 只加载外部脚本，不要求 `unsafe-eval`；品牌 SVG 作为图片加载，不把原文插入文档 HTML。
 
 管理界面的 Bearer token 仍存在 `localStorage`，所以这些响应头和文本渲染措施**没有根治 XSS**。
@@ -66,15 +61,13 @@ bring-your-own-compute）；内嵌 agent 则直接在引擎 JVM 中运行。
 
 `local` 模式下，full 参考栈的 `kailash-init-accounts` 经 `POST /api/users` 以 `role=AGENT` 自动建号——一个给独立 CDP relay、一个给栈内数据面 agent。各用自己账号的用户名和密码调 `POST /api/auth/login`，缓存 Bearer token；请求 401 时自动重 login 一次并重试原请求。AGENT 走一份默认拒绝的白名单，其余 `/api/*` 路径一律 403；它不能 acquire slot、管理用户或管理实例。
 
-`external` 模式下，IAM token 的 roles 含 `kailash.auth.external.agent-roles` 的专用权限码（缺省 `KAILASH_AGENT`——除非 IAM 确实签发这个码，否则只是占位），或 `sub` 精确命中 `kailash.auth.external.agent-users`，任一处命中即映射为本控制面的 AGENT 服务账号；ROOT 优先。不要把 `IAM_TEAM_VIEW` 等共享权限配进 `agent-roles`。握手 `authorize` 仍单独透传最终用户凭证，不会把服务 token 当成最终用户身份。
-
 ## 租户 { #租户 }
 
-每个用户账号都归属一个**租户**——放置用它在候选实例里画边界（USER 的 slot 只落本租户实例）。租户是分配边界、不是权限放大：同一租户内的 slot 归属仍按用户隔离。ROOT 账号是平台级（无租户）、全见。你的租户 id 从哪来——请求体里**永远**自报不了——取决于认证模式：
+每个用户账号都归属一个**租户**——放置用它在候选实例里画边界（USER 的 slot 只落本租户实例）。租户是分配边界、不是权限放大：同一租户内的 slot 归属仍按用户隔离。ROOT 账号是平台级（无租户）、全见。
 
-1. **local 模式**——账号行上的 `tenantId`，ROOT 建号时指定；建号不带租户的落内建 `default` 租户。
-2. **external 模式**——IAM 签发的 JWT claim，配置键 `kailash.auth.external.tenant-claim`（缺省 `kailash_tenant`）。该 claim 必须是 IAM 管理面控制的组织属性（与 root/agent 角色码同级）——用户不能在自己 profile 里自设；这是部署前提，kailash 侧无法校验来源。映射是 **fail-closed** 的：token 带了 claim 但值不在租户注册表内 → 直接 403 拒绝，**不会**静默落进 `default`；只有完全不带 claim 的机器流 token 才降级到 `default`。
-3. **AGENT 账号**——服务账号上的租户，建号时定死。BYOC agent 的注册报文不能自报租户或池归属——两者都是账号属性。
+用户租户 id 来自账号行上的 `tenantId`，由 ROOT 建号时指定；建号不带租户的落内建
+`default` 租户。请求体里**永远**自报不了这个值。AGENT 账号使用服务账号上的租户，
+建号时定死。BYOC agent 的注册报文不能自报租户或池归属——两者都是账号属性。
 
 ## clientId 放置偏好 { #clientid-placement-hint }
 

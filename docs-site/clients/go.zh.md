@@ -67,12 +67,12 @@ func main() {
 
 ## 认证 { #authentication }
 
-除登录端点外，`/api/*` 请求需要认证。以下方法适用于 local 模式；external 模式使用外部 IAM 签发的 Bearer JWT，见[认证与归属](../concepts/auth-ownership.zh.md)。
+除登录端点外，`/api/*` 请求需要认证。可用以下两种方式：
 
 - `NewKailashClient(baseURL, auth...)` 每请求带 HTTP Basic。
 - `client.Login(ctx, username, password)` 用凭证换 Bearer token（服务端 TTL 12h）并用于后续请求；`client.Logout(ctx)` 吊销并回落 Basic（构造时没给 Basic 凭证则清掉认证头）。
 
-完整模型——ROOT/USER/AGENT 三级角色、slot ownership、external 认证模式——见[认证与归属](../concepts/auth-ownership.zh.md)。
+完整模型——ROOT/USER/AGENT 三级角色与 slot ownership——见[认证与归属](../concepts/auth-ownership.zh.md)。
 
 ## 错误与超时 { #errors-and-timeouts }
 

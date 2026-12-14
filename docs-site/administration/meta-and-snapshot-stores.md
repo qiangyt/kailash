@@ -135,5 +135,4 @@ restore, and release.
 
 ## What's next
 
-Switching who can log in at all — the built-in accounts versus an external
-IAM: [External Auth (IAM)](external-auth.md).
+The role and ownership rules are in [Auth & Ownership](../concepts/auth-ownership.md).

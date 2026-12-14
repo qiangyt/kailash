@@ -12,9 +12,8 @@ tags: [guide]
 
 ![登录页](../assets/images/ui-login.png)
 
-默认的 **local** 认证模式下，用你的 kailash 账号用户名密码登录。**external** 认证模式下
-表单换成「Sign in with IAM」按钮，经配置的身份提供方跳转登录（OIDC）。每个页面右上角
-菜单里有语言切换、深色模式开关，以及你的个人资料（改自己的昵称/密码）和退出登录。
+用你的 kailash 账号用户名密码登录。每个页面右上角菜单里有语言切换、深色模式开关，
+以及你的个人资料（改自己的昵称/密码）和退出登录。
 
 管理界面面向 **USER 和 ROOT**，不是 AGENT 服务账号的使用入口。两种用户都可访问
 **Slots**、**Snapshots** 和 **Instances**，其中 USER 只能查看自己租户的实例。

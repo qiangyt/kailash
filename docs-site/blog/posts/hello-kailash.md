@@ -34,7 +34,7 @@ API reference and FAQ for quick lookups:
   the web UI, and the Chrome tunnel.
 - **[Administration](../../administration/compose-stack.md)** — for
   operators: the compose stack reference, instances and enablement, meta and
-  snapshot stores, and external auth.
+  snapshot stores.
 - **[Plugin Development](../../plugin-development/anatomy.md)** — how to add
   a resource type through a plugin: the two-jar structure, the driver SPI
   contract, and testing.

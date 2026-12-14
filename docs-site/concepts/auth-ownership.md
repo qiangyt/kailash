@@ -3,12 +3,9 @@
 To use a shared Kailash deployment, get your own account and check what it
 can access. Test users, administrators, and data-plane agents have different
 permissions; being on the same team doesn't grant access to each other's slots.
-Here's how local accounts, external IAM, and resource ownership work.
+Here's how local accounts and resource ownership work.
 
-## Two authentication modes
-
-Choose authentication with `kailash.auth.mode`. Restart after changing it;
-the running process does not switch modes dynamically.
+## Local authentication
 
 **`local` (default)** — kailash manages its own accounts. There is one seeded
 `root` user (its password comes from the `KAILASH_ROOT_PASSWORD` environment
@@ -39,21 +36,6 @@ the WebSocket upgrade `/api/slots/{slotId}/cdp` and the
 require the `Authorization` header and return 401 without it. Do not put tokens
 in those endpoints' URLs.
 
-**`external`** — kailash trusts an external IAM provider (any OIDC /
-JWKS-compatible identity provider) instead. Bearer
-JWTs verified against the provider's JWKS endpoint are the **only** channel: Basic
-and the login endpoint are off, and the local user-management write endpoints
-answer `501 AUTH-1011` — user administration lives in the IAM, whose user
-directory backs `GET /api/users` and `GET /api/users/me` instead. A token whose
-roles include any configured
-root-role code (`kailash.auth.external.root-roles`) is treated as ROOT, and
-the same mapping decides the role shown for each user in that directory
-listing. Token roles are the IAM's permission codes, so `root-roles` has to
-name a real one — the `KAILASH_ROOT` default is only a placeholder (see
-[External Auth (IAM)](../administration/external-auth.md)). The mode requires
-its issuer/JWKS/directory settings to be present; kailash refuses to start on
-a half-configured external mode rather than accepting unverifiable tokens.
-
 ## Observability endpoints
 
 `/actuator/health` and `/v3/api-docs` stay anonymous so liveness probes and
@@ -73,10 +55,9 @@ clients reach kailash over HTTPS; deployments must terminate TLS in front of
 the service and continue to enforce HTTPS there.
 
 The Content Security Policy includes `object-src 'none'; base-uri 'self';
-frame-ancestors 'none'`. External authentication mode additionally allows the
-configured IAM web origin in `connect-src`, without widening the script policy.
-The SPA loads only external scripts and does not require `unsafe-eval`; the
-brand SVG is loaded as an image rather than inserted as document HTML.
+frame-ancestors 'none'`. The SPA loads only external scripts and does not require
+`unsafe-eval`; the brand SVG is loaded as an image rather than inserted as
+document HTML.
 
 The management UI still stores its Bearer token in `localStorage`, so these
 headers and text-rendering safeguards do not eliminate XSS risk. Any script
@@ -120,37 +101,20 @@ in again once after a 401 before retrying the original request. A fail-closed
 allowlist rejects every other `/api/*` path for AGENT; it cannot acquire slots,
 manage users, or administer instances.
 
-In `external` mode, an IAM token maps to an AGENT service account when its
-roles contain a dedicated permission code from
-`kailash.auth.external.agent-roles` (default `KAILASH_AGENT` — a placeholder
-unless the IAM issues that exact code), or when its exact `sub` is listed in
-`kailash.auth.external.agent-users`. ROOT takes precedence. Shared permissions
-such as `IAM_TEAM_VIEW` must not be configured in `agent-roles`. The data-plane
-process still forwards each end user's credentials separately for `authorize`.
-
 ## Tenants
 
 Every user account belongs to a **tenant** — the boundary placement uses to
 pick instances (a USER's slots only land on own-tenant instances). A tenant is
 an allocation boundary, not a permission escalation: slot ownership stays
 per-user even inside one tenant. ROOT accounts are platform-level (no tenant)
-and see everything. Where your tenant id comes from — callers can never
-declare it in a request body — depends on the auth mode:
+and see everything.
 
-1. **Local mode** — the `tenantId` stored on your account row, set by ROOT at
-   account creation; ROOT-created accounts without a tenant live in the
-   built-in `default` tenant.
-2. **External mode** — a JWT claim from your IAM, configured via
-   `kailash.auth.external.tenant-claim` (default `kailash_tenant`). The claim
-   must be an organization attribute managed by the IAM (like the root/agent
-   role codes) — users must not be able to self-set it in their profile; that
-   is a deployment prerequisite kailash cannot verify. The mapping is
-   **fail-closed**: a token carrying a claim value that is not a registered
-   tenant is rejected with 403 rather than silently folded into `default`;
-   only machine tokens with no claim at all fall back to `default`.
-3. **AGENT accounts** — the tenant on the service account, fixed at creation.
-   A BYOC agent's registration cannot self-declare tenant or pool; both are
-   account attributes.
+A user's tenant id comes from the `tenantId` stored on the account row, set by
+ROOT at account creation; ROOT-created accounts without a tenant live in the
+built-in `default` tenant. Callers can never declare it in a request body.
+AGENT accounts use the tenant on the service account, fixed at creation. A BYOC
+agent's registration cannot self-declare tenant or pool; both are account
+attributes.
 
 ## The clientId placement hint { #the-clientid-placement-hint }
 

@@ -12,9 +12,7 @@ instance's OpenAPI spec if you want to generate your own client.
 ## Authentication
 
 Except for login, `/api/*` requests require authentication. The two methods
-below apply to local mode, using `http://<your-host>:48080`. External mode
-requires a Bearer JWT issued by the external IAM; see
-[Auth & Ownership](../concepts/auth-ownership.md).
+below use `http://<your-host>:48080`.
 
 - **HTTP Basic** — send credentials on every request:
 
@@ -35,8 +33,7 @@ requires a Bearer JWT issued by the external IAM; see
 
   Revoke with `POST /api/auth/logout` (same `Authorization` header).
 
-The full model — ROOT/USER/AGENT roles, slot ownership, the external auth mode
-where Basic and login are disabled — is in
+The full model — ROOT/USER/AGENT roles and slot ownership — is in
 [Auth & Ownership](../concepts/auth-ownership.md).
 
 ## Start with acquire and release { #the-two-calls-every-workflow-needs }

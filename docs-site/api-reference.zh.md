@@ -8,7 +8,7 @@
 ## 约定 { #conventions }
 
 - **Base URL**——本站示例都用 `http://<your-host>:48080`；换成你实例的 host 与 API 端口即可。
-- **认证**——除登录端点外，`/api/*` 请求需要认证。local 模式支持 HTTP Basic 或 Bearer token；external 模式使用外部 IAM 签发的 Bearer JWT。`POST /api/auth/login`（local 模式）、`/v3/api-docs` 与 `/actuator/health` 可匿名访问。`/actuator/metrics` 与 `/actuator/prometheus` 仅 ROOT 可调用，USER/AGENT 返回 403。见[认证与归属](concepts/auth-ownership.zh.md)。
+- **认证**——除登录端点外，`/api/*` 请求需要认证。使用 HTTP Basic 或 Bearer token。`POST /api/auth/login`、`/v3/api-docs` 与 `/actuator/health` 可匿名访问。`/actuator/metrics` 与 `/actuator/prometheus` 仅 ROOT 可调用，USER/AGENT 返回 403。见[认证与归属](concepts/auth-ownership.zh.md)。
 - **角色**——`ROOT` 是管理员角色；下文的「any user」指 `ROOT` 或 `USER`。`AGENT` 是给数据面进程用的服务账号，不是给人用的 slot 消费账号；白名单只有 `/api/internal/dataplane/**`、只读 `GET /api/categories` 及其子路径、`/api/auth/**`。其余 `/api/*` 一律 403——包括 `GET /api/slots` 与 `GET /api/users/me`。slot 与 snapshot 端点还受**归属**门禁：非 ROOT 调用方只能碰自己 acquire 的资源。
 - **错误**——失败返回 JSON body，含 `code`、`message`、`messageKey`、`args`。`code` 是稳定可 grep 的 `PREFIX-NNNN` 形态（如 `SLOT-1017`）；全表见[下方错误码节](#error-codes)。bean 校验失败（请求体缺必填字段）以 `400` + message key `wxcount.validation.failed` 呈现。
 - **过渡态**——端点答 `409 SLOT-1017`（`SLOT_TRANSITIONAL`）意味着同一 slot 上另一个操作的 driver IO 正在进行；语义是**稍后重试**，会自愈。见 [slot 与生命周期](concepts/slots-lifecycle.zh.md#why-you-sometimes-get-409-slot_transitional)。
@@ -119,9 +119,11 @@ category 发现对所有用户开放；enable/disable 热开关仅 ROOT（[实�
 
 ## 认证 { #auth }
 
-Bearer 通道的 token 兑换。完整认证模型——Basic vs Bearer、`?token=` 回退、external IAM 模式——见[认证与归属](concepts/auth-ownership.zh.md)。
+Bearer 通道的 token 兑换。完整认证模型——Basic vs Bearer、`?token=` 回退——见[认证与归属](concepts/auth-ownership.zh.md)。
 
-local 模式允许不能设置请求头的 CDP 客户端在 `/api/slots/{slotId}/cdp` WebSocket 升级和 `/api/slots/{slotId}/cdp/json/version|list` 发现端点使用 `?token=<bearer>`。其他需要认证的 REST 端点必须使用 `Authorization` 请求头；external 模式不接受此查询参数认证。
+不能设置请求头的 CDP 客户端可在 `/api/slots/{slotId}/cdp` WebSocket 升级和
+`/api/slots/{slotId}/cdp/json/version|list` 发现端点使用 `?token=<bearer>`。其他需要认证的
+REST 端点必须使用 `Authorization` 请求头。
 
 ### CDP WebSocket 握手
 
@@ -151,7 +153,7 @@ slot 归属检查与 WebSocket 握手同一套，另支持上文提到的 `?toke
 
 | Method | Path | 谁能调 | 说明 |
 | --- | --- | --- | --- |
-| `POST` | `/api/auth/login` | anonymous | 验密并返回 Bearer token。token TTL 缺省 12h（`kailash.auth.token-ttl`）。有限流：同一 IP + 用户名下 5 次失败锁定 5 分钟，Basic 通道的失败计入同一窗口。external 认证模式下该端点答 501（`AUTH-1011`）——token 从你的 IAM 拿。 |
+| `POST` | `/api/auth/login` | anonymous | 验密并返回 Bearer token。token TTL 缺省 12h（`kailash.auth.token-ttl`）。有限流：同一 IP + 用户名下 5 次失败锁定 5 分钟，Basic 通道的失败计入同一窗口。 |
 | `POST` | `/api/auth/logout` | authenticated | 吊销本请求所用的 Bearer token（幂等）。Basic 通道调用 → 400。 |
 
 ## MCP { #mcp }
@@ -188,15 +190,15 @@ HTTP 面已随反向 JSON-RPC 改造删除（`kailash-agent` 只消费该 WebSoc
 
 ## 用户 { #users }
 
-用户管理仅 ROOT；`/me` 端点面向调用者本人。external 认证模式下，写端点（`POST`、`DELETE`、ROOT 改密、`PATCH /api/users/me`、`PATCH /api/users/me/password`）答 501（`AUTH-1011`）——用户管理在你的 IAM；`GET /api/users` 与 `GET /api/users/me` 照常可用，改读 IAM 目录，`/me` 返回服务端算好的调用者角色。密码哈希永不出 API。
+用户管理仅 ROOT；`/me` 端点面向调用者本人。密码哈希永不出 API。
 
 | Method | Path | 谁能调 | 说明 |
 | --- | --- | --- | --- |
 | `POST` | `/api/users` | ROOT | 建用户（`role` 取 `ROOT`、`USER` 或 `AGENT`，大小写不敏感）。AGENT 用于数据面服务账号。 |
-| `GET` | `/api/users` | ROOT | 列全部用户。external 认证模式下改列 IAM 目录。 |
+| `GET` | `/api/users` | ROOT | 列全部用户。 |
 | `DELETE` | `/api/users/{id}` | ROOT | 删用户。名下仍有活跃 slot → 409（`AUTH-1007`）；名下仍有快照 → 409（`AUTH-1012`）。 |
 | `PATCH` | `/api/users/{id}/password` | ROOT | 重置任意用户密码；不验旧密。 |
-| `GET` | `/api/users/me` | USER / ROOT | 调用者本人资料（id、username、nickName、role）。external 认证模式下改读 IAM 目录，返回服务端算好的角色；AGENT 返回 403。 |
+| `GET` | `/api/users/me` | USER / ROOT | 调用者本人资料（id、username、nickName、role）。AGENT 返回 403。 |
 | `PATCH` | `/api/users/me` | any user | 改本人 username 和/或 nickName（至少一个字段；角色不可自改）。 |
 | `PATCH` | `/api/users/me/password` | any user | 改本人密码；验旧密。 |
 
@@ -283,7 +285,6 @@ HTTP 面已随反向 JSON-RPC 改造删除（`kailash-agent` 只消费该 WebSoc
 | `AUTH-1012` | 409 | 用户名下仍有快照——删除被拒（孤儿快照会绕过配额检查）。 |
 | `AUTH-1009` | 400 | 旧密码不匹配（本人改密）。 |
 | `AUTH-1010` | 409 | nickName 已被占用（全库唯一）。 |
-| `AUTH-1011` | 501 | 端点在 external 认证模式下禁用——该功能在你的 IAM。 |
 
 （`AUTH-1008` 刻意留空未用。）
 
@@ -293,7 +294,7 @@ HTTP 面已随反向 JSON-RPC 改造删除（`kailash-agent` 只消费该 WebSoc
 | --- | --- | --- |
 | `KAILASH-4001` | 400 | 参数非法——枚举值、page/size 边界或时间窗校验未过。 |
 | `KAILASH-4002` | 404 | 租户不存在（租户注册表查无——如 `PUT /api/tenants/{tenantId}` 打在未注册 id 上）。 |
-| `KAILASH-4003` | 503 | 服务不可用——如外部用户目录不可达。 |
+| `KAILASH-4003` | 503 | 服务不可用。 |
 | `KAILASH-4004` | 500 | 内部错误。 |
 | `KAILASH-4005` | 409 | 租户 id 已注册（`POST /api/tenants` 撞已存在 id）。 |
 | `KAILASH-4006` | 422 | 请求语法合法但语义上被拒；也用于引擎侧收口远端 422 响应。 |

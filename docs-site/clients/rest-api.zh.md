@@ -10,7 +10,7 @@ tags: [client]
 
 ## 认证 { #authentication }
 
-除登录端点外，`/api/*` 请求需要认证。以下两种方式适用于 local 模式，以 `http://<your-host>:48080` 为例；external 模式使用外部 IAM 签发的 Bearer JWT，见[认证与归属](../concepts/auth-ownership.zh.md)。
+除登录端点外，`/api/*` 请求需要认证。以下两种方式以 `http://<your-host>:48080` 为例。
 
 - **HTTP Basic**——每个请求带凭证：
 
@@ -30,7 +30,7 @@ tags: [client]
 
   吊销用 `POST /api/auth/logout`（带同一个 `Authorization` 头）。
 
-完整模型——ROOT/USER/AGENT 三级角色、slot ownership、Basic 与 login 都关闭的 external 认证模式——见[认证与归属](../concepts/auth-ownership.zh.md)。
+完整模型——ROOT/USER/AGENT 三级角色与 slot ownership——见[认证与归属](../concepts/auth-ownership.zh.md)。
 
 ## 先试申请和释放 { #the-two-calls-every-workflow-needs }
 

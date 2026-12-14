@@ -17,9 +17,9 @@ for tool descriptions and operating steps. The protocol is documented at
 
 - **URL**: `http://<kailash-host>:<port>/api/mcp` (e.g. `http://127.0.0.1:48080/api/mcp` for a
   local stack)
-- **Auth**: the example uses HTTP **Basic** in local mode. You can also use a Bearer token
-  supported by the configured auth mode; external mode requires an IAM-issued JWT.
-  Tools run as you, with the same ownership checks.
+- **Auth**: the example uses HTTP **Basic**. You can also use a Bearer token
+  obtained from `POST /api/auth/login`. Tools run as you, with the same
+  ownership checks.
 - **Accept**: every request must carry `Accept: application/json, text/event-stream` (the MCP
   streamable-HTTP spec requires it; mainstream clients send it by default)
 
@@ -65,9 +65,9 @@ creating a second one, and the key frees up once the slot is released. See
 
 ## Troubleshooting
 
-- **401 on every call**: check credentials, the `Authorization` header, and the configured
-  authentication mode. Basic credentials have no token TTL; re-encoding the header does not
-  fix a wrong password. For Bearer tokens, check expiry and revocation.
+- **401 on every call**: check credentials and the `Authorization` header.
+  Basic credentials have no token TTL; re-encoding the header does not fix a
+  wrong password. For Bearer tokens, check expiry and revocation.
 - **400 mentioning "Accept"**: send both `application/json` and `text/event-stream`.
 - **All tools unreachable**: check the URL, port, and network, then request
   `GET /actuator/health` to check the service.

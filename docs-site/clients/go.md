@@ -81,9 +81,8 @@ reachable directly: `client.SlotControllerAPI`,
 
 ## Authentication
 
-Except for login, `/api/*` requests require authentication. The following methods
-apply to local mode. External mode uses IAM-issued Bearer JWTs; see
-[Auth & Ownership](../concepts/auth-ownership.md).
+Except for login, `/api/*` requests require authentication. Use one of the
+following methods:
 
 - `NewKailashClient(baseURL, auth...)` sends HTTP Basic on every
   request.
@@ -92,8 +91,8 @@ apply to local mode. External mode uses IAM-issued Bearer JWTs; see
   `client.Logout(ctx)` revokes it and falls back to Basic (or clears the
   header if no Basic credentials were given).
 
-The full model — ROOT/USER/AGENT roles, slot ownership, the external auth mode — is
-in [Auth & Ownership](../concepts/auth-ownership.md).
+The full model — ROOT/USER/AGENT roles and slot ownership — is in
+[Auth & Ownership](../concepts/auth-ownership.md).
 
 ## Errors and timeouts
 
