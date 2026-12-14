@@ -330,21 +330,19 @@ class AgentOperationServiceTest {
 
   @Test
   void interruptedWaitCancelsAndThrows() throws Exception {
-    AtomicReference<Thread> waiter = new AtomicReference<>();
+    CompletableFuture<Thread> waiterReady = new CompletableFuture<>();
+    CompletableFuture<Void> allowInterrupterExit = new CompletableFuture<>();
     when(jsonRpcServer.invoke(anyString(), anyString(), any(), any(Duration.class), any()))
         .thenAnswer(
             invocation -> {
-              waiter.set(Thread.currentThread());
+              waiterReady.complete(Thread.currentThread());
               return new CompletableFuture<JsonRpcResponse>();
             });
     Future<?> interrupter =
         executor.submit(
             () -> {
-              long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-              while (waiter.get() == null && System.nanoTime() < deadline) {
-                Thread.yield();
-              }
-              waiter.get().interrupt();
+              waiterReady.orTimeout(5, TimeUnit.SECONDS).join().interrupt();
+              allowInterrupterExit.join();
             });
 
     assertThatThrownBy(
@@ -354,10 +352,10 @@ class AgentOperationServiceTest {
         .isInstanceOf(ServiceUnavailableException.class)
         .hasCauseInstanceOf(InterruptedException.class);
 
+    assertThat(Thread.interrupted()).as("service restores the interrupt flag").isTrue();
+    allowInterrupterExit.complete(null);
     assertThat(onlyOperation().getStatus()).isEqualTo(OperationStatus.CANCELLED);
     assertDoesNotThrow(() -> interrupter.get(1, TimeUnit.SECONDS));
-
-    Thread.interrupted();
   }
 
   @Test
@@ -2198,28 +2196,27 @@ class AgentOperationServiceTest {
   void reconcileWithAgentInterruptedKeepsUnresolved() throws Exception {
     OperationEntity stranded = saveDeprovision("kg-stuck-i", OperationStatus.SENT);
     when(repository.findByAgentIdAndStatusIn(eq(AGENT_A), any())).thenReturn(List.of(stranded));
-    AtomicReference<Thread> waiter = new AtomicReference<>();
+    CompletableFuture<Thread> waiterReady = new CompletableFuture<>();
+    CompletableFuture<Void> allowInterrupterExit = new CompletableFuture<>();
     when(jsonRpcServer.invoke(eq(AGENT_A), eq("agent.reconcileOps"), any(), any(Duration.class)))
         .thenAnswer(
             invocation -> {
-              waiter.set(Thread.currentThread());
+              waiterReady.complete(Thread.currentThread());
               return new CompletableFuture<>();
             });
     Future<?> interrupter =
         executor.submit(
             () -> {
-              long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-              while (waiter.get() == null && System.nanoTime() < deadline) {
-                Thread.yield();
-              }
-              waiter.get().interrupt();
+              waiterReady.orTimeout(5, TimeUnit.SECONDS).join().interrupt();
+              allowInterrupterExit.join();
             });
 
     assertDoesNotThrow(() -> service.reconcileWithAgent(AGENT_A));
 
+    assertThat(Thread.interrupted()).as("service restores the interrupt flag").isTrue();
+    allowInterrupterExit.complete(null);
     assertThat(stranded.getStatus()).isEqualTo(OperationStatus.SENT);
     assertDoesNotThrow(() -> interrupter.get(1, TimeUnit.SECONDS));
-    Thread.interrupted();
   }
 
   @Test
