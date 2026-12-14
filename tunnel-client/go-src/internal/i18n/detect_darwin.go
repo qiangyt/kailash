@@ -34,16 +34,7 @@ func platformLanguage() Language {
 	}
 	darwinLocaleOnce.Do(func() {
 		if out, err := darwinDefaults("AppleLanguages"); err == nil {
-
-			fields := strings.FieldsFunc(out, func(r rune) bool {
-				return r == '\n' || r == '\r' || r == ',' || r == '(' || r == ')' || r == '"' || r == ' '
-			})
-			for _, field := range fields {
-				if field != "" {
-					darwinLocale = field
-					break
-				}
-			}
+			darwinLocale = firstAppleLanguagesEntry(out)
 		}
 		if darwinLocale == "" {
 			if out, err := darwinDefaults("AppleLocale"); err == nil {
