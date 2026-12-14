@@ -13,6 +13,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
@@ -419,3 +420,141 @@ def test_pick_extra_target_ip_returns_nonloopback_address() -> None:
     except pl.ProbeError as exc:
         pytest.skip(f"本机没有到 TEST-NET 的路由（无默认路由的离线环境）：{exc}")
     assert not ip.startswith("127.")
+
+def test_split_server_host_returns_host_for_ipv4_and_hostname() -> None:
+
+    assert pl.split_server_host("10.1.2.3:49100") == "10.1.2.3"
+    assert pl.split_server_host("tunnel.example.com:49100") == "tunnel.example.com"
+
+def test_split_server_host_rejects_bracketed_ipv6() -> None:
+
+    with pytest.raises(pl.ProbeError) as error:
+        pl.split_server_host("[2001:db8::1]:49100")
+    message = str(error.value)
+    assert "IPv6" in message
+    assert "[2001:db8::1]:49100" in message
+    assert "--extra-target-ip" in message
+
+def test_split_server_host_rejects_bare_ipv6() -> None:
+
+    with pytest.raises(pl.ProbeError, match="IPv6"):
+        pl.split_server_host("2001:db8::1:49100")
+
+def test_split_server_host_rejects_empty_host() -> None:
+
+    with pytest.raises(pl.ProbeError, match="IPv4/主机名"):
+        pl.split_server_host(":49100")
+
+class FakeSlotApi:
+
+    def __init__(self) -> None:
+        self.release_calls: list[str] = []
+
+    def acquire(self, request: Any) -> Any:
+        preset_error = FakeKailashClient.preset_acquire_error
+        if preset_error is not None:
+            raise preset_error
+        return FakeKailashClient.preset_response
+
+    def release(self, slot_id: str) -> None:
+        self.release_calls.append(slot_id)
+
+class FakeKailashClient:
+
+    last_instance: "FakeKailashClient | None" = None
+    preset_response: Any = None
+    preset_acquire_error: Exception | None = None
+
+    def __init__(self, base_url: str | None = None, auth: Any = None) -> None:
+        self.login_calls = 0
+        self.logout_calls = 0
+        self.slots = FakeSlotApi()
+        FakeKailashClient.last_instance = self
+
+    def login(self, user: str, password: str) -> None:
+        self.login_calls += 1
+
+    def logout(self) -> None:
+        self.logout_calls += 1
+
+def _install_fake_kailash_client(monkeypatch: pytest.MonkeyPatch) -> None:
+
+    FakeKailashClient.last_instance = None
+    FakeKailashClient.preset_response = None
+    FakeKailashClient.preset_acquire_error = None
+    fake_package = ModuleType("kailash_client")
+    fake_generated = ModuleType("kailash_client.generated")
+    fake_models = ModuleType("kailash_client.generated.models")
+
+    setattr(fake_models, "AcquireRequest", lambda **kw: SimpleNamespace(**kw))
+    setattr(fake_models, "ChromeSlotSpec", lambda **kw: SimpleNamespace(**kw))
+    setattr(fake_models, "SlotSpec", lambda **kw: SimpleNamespace(**kw))
+    setattr(fake_generated, "models", fake_models)
+    setattr(fake_package, "KailashClient", FakeKailashClient)
+    setattr(fake_package, "generated", fake_generated)
+    monkeypatch.setitem(sys.modules, "kailash_client", fake_package)
+    monkeypatch.setitem(sys.modules, "kailash_client.generated", fake_generated)
+    monkeypatch.setitem(sys.modules, "kailash_client.generated.models", fake_models)
+
+def _slot_response(slot_id: str | None, urls: Any) -> Any:
+    return SimpleNamespace(slot_id=slot_id, urls=urls)
+
+def test_acquire_chrome_slot_success_returns_client_slot_id_and_ws(
+    monkeypatch: pytest.MonkeyPatch, cfg: pl.ProbeConfig
+) -> None:
+
+    _install_fake_kailash_client(monkeypatch)
+    FakeKailashClient.preset_response = _slot_response("slot-7", {"ws": "ws://relay/x"})
+
+    client, slot_id, ws_url = pl.acquire_chrome_slot(cfg)
+
+    assert slot_id == "slot-7"
+    assert ws_url == "ws://relay/x"
+    assert client.login_calls == 1
+    assert client.logout_calls == 0
+    assert client.slots.release_calls == []
+
+def test_acquire_chrome_slot_missing_slot_id_logs_out_and_raises(
+    monkeypatch: pytest.MonkeyPatch, cfg: pl.ProbeConfig
+) -> None:
+
+    _install_fake_kailash_client(monkeypatch)
+    FakeKailashClient.preset_response = _slot_response(None, {"ws": "ws://relay/x"})
+
+    with pytest.raises(pl.ProbeError, match="slotId"):
+        pl.acquire_chrome_slot(cfg)
+
+    client = FakeKailashClient.last_instance
+    assert client is not None
+    assert client.logout_calls == 1
+    assert client.slots.release_calls == []
+
+def test_acquire_chrome_slot_missing_ws_releases_slot_and_logs_out(
+    monkeypatch: pytest.MonkeyPatch, cfg: pl.ProbeConfig
+) -> None:
+
+    _install_fake_kailash_client(monkeypatch)
+    FakeKailashClient.preset_response = _slot_response("slot-42", {})
+
+    with pytest.raises(pl.ProbeError, match="urls.ws"):
+        pl.acquire_chrome_slot(cfg)
+
+    client = FakeKailashClient.last_instance
+    assert client is not None
+    assert client.slots.release_calls == ["slot-42"]
+    assert client.logout_calls == 1
+
+def test_acquire_chrome_slot_acquire_error_logs_out_and_reraises(
+    monkeypatch: pytest.MonkeyPatch, cfg: pl.ProbeConfig
+) -> None:
+
+    _install_fake_kailash_client(monkeypatch)
+    FakeKailashClient.preset_acquire_error = RuntimeError("boom")
+
+    with pytest.raises(RuntimeError, match="boom"):
+        pl.acquire_chrome_slot(cfg)
+
+    client = FakeKailashClient.last_instance
+    assert client is not None
+    assert client.logout_calls == 1
+    assert client.slots.release_calls == []

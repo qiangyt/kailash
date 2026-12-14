@@ -49,11 +49,11 @@ func InstallMacOSUser(l config.Layout, opt Options) error {
 	}
 
 	if err := writeFileText(svc.LaunchAgentsPlistPath(l.Home, svc.LaunchdLabel),
-		replacePlaceholders(plistAsset, map[string]string{"@HOME@": l.Home}), 0o644); err != nil {
+		replacePlaceholders(plistAsset, map[string]string{"@HOME@": xmlEscape(l.Home)}), 0o644); err != nil {
 		return i18n.Errorf("failed to write background program plist: %w", err)
 	}
 	if err := writeFileText(svc.LaunchAgentsPlistPath(l.Home, svc.LaunchdUILabel),
-		replacePlaceholders(uiPlistAsset, map[string]string{"@HOME@": l.Home}), 0o644); err != nil {
+		replacePlaceholders(uiPlistAsset, map[string]string{"@HOME@": xmlEscape(l.Home)}), 0o644); err != nil {
 		return i18n.Errorf("failed to write tray plist: %w", err)
 	}
 

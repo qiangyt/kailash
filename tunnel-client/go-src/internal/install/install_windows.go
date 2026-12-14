@@ -352,8 +352,6 @@ func importTaskXML(l config.Layout, taskName, sid string) error {
 	return nil
 }
 
-var xmlEscape = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace
-
 const taskkillNotFoundExitCode = 128
 
 func killTray() error {

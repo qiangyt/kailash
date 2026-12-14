@@ -61,8 +61,8 @@ func Configure(l config.Layout, m Manager, newConfig []byte) ConfigureResult {
 		return ConfigureResult{FailStep: "validate", Err: err}
 	}
 
+	var savedBut *config.SavedButError
 	if err := saveConfig(l, cfg); err != nil {
-		var savedBut *config.SavedButError
 		if !errors.As(err, &savedBut) {
 			return ConfigureResult{FailStep: "save", Err: err}
 		}
@@ -71,29 +71,42 @@ func Configure(l config.Layout, m Manager, newConfig []byte) ConfigureResult {
 	running, err := m.Running()
 	if err != nil {
 		if errors.Is(err, ErrUnitMissing) {
-			return ConfigureResult{ConfigSaved: true}
+			return withSavedBut(ConfigureResult{ConfigSaved: true}, savedBut)
 		}
-		return ConfigureResult{ConfigSaved: true, FailStep: "running", Err: err}
+		return withSavedBut(ConfigureResult{ConfigSaved: true, FailStep: "running", Err: err}, savedBut)
 	}
 	if !running {
-		return ConfigureResult{ConfigSaved: true}
+		return withSavedBut(ConfigureResult{ConfigSaved: true}, savedBut)
 	}
 
 	oldID, _ := runstate.ReadID(l.StateDir)
 	if err := m.Restart(); err != nil {
-		return ConfigureResult{ConfigSaved: true, FailStep: "restart", Err: err}
+		return withSavedBut(ConfigureResult{ConfigSaved: true, FailStep: "restart", Err: err}, savedBut)
 	}
 
 	newID := waitForNewRunID(l.StateDir, oldID)
 	if newID == "" {
-		return ConfigureResult{
+		return withSavedBut(ConfigureResult{
 			ConfigSaved: true,
 			FailStep:    "confirm",
 			Err: i18n.Errorf("config saved and restart issued, but no new run id appeared within %v -- the background program may be slow to start; check status for the actual state",
 				confirmWait),
-		}
+		}, savedBut)
 	}
-	return ConfigureResult{ConfigSaved: true, Restarted: true, NewRunID: newID}
+	return withSavedBut(ConfigureResult{ConfigSaved: true, Restarted: true, NewRunID: newID}, savedBut)
+}
+
+func withSavedBut(res ConfigureResult, savedBut *config.SavedButError) ConfigureResult {
+	if savedBut == nil {
+		return res
+	}
+	if res.Err != nil {
+		res.Err = errors.Join(savedBut, res.Err)
+		return res
+	}
+	res.Err = savedBut
+	res.FailStep = "save"
+	return res
 }
 
 func Start(l config.Layout, m Manager) error {

@@ -104,3 +104,5 @@ func replacePlaceholders(content string, values map[string]string) string {
 	}
 	return strings.NewReplacer(pairs...).Replace(content)
 }
+
+var xmlEscape = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace

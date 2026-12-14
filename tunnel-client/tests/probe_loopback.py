@@ -10,6 +10,7 @@ import base64
 import json
 import logging
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -492,6 +493,19 @@ def wait_until(
         f"{last}{extra}"
     )
 
+SERVER_HOST_RE: re.Pattern[str] = re.compile(r"[0-9A-Za-z._-]+")
+
+def split_server_host(server: str) -> str:
+
+    host: str = server.rsplit(":", 1)[0]
+    if SERVER_HOST_RE.fullmatch(host) is None:
+        raise ProbeError(
+            f"探针按 IPv4/主机名验证隧道服务器地址，不接受 IPv6 形态（如 "
+            f"[2001:db8::1]:49100），得到 {server!r}。"
+            "要测 IPv6 服务器请用 --extra-target-ip 提供非回环目标，或改用 IPv4 地址"
+        )
+    return host
+
 def pick_extra_target_ip(server_host: str) -> str:
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -532,13 +546,23 @@ def acquire_chrome_slot(cfg: ProbeConfig) -> tuple[KailashClient, str, str]:
             )
         )
     )
-    slot = client.slots.acquire(request)
+    try:
+        slot = client.slots.acquire(request)
+    except Exception as exc:  # noqa: BLE001  本函数边界：先登出会话再透传原始异常
+
+        log.info("chrome slot acquire 失败（%s），登出会话后透传", exc)
+        logout_chrome_session(client)
+        raise
     slot_id = str(slot.slot_id or "")
     if not slot_id:
+
+        logout_chrome_session(client)
         raise ProbeError("acquire 响应缺 slotId（契约违约），无法继续")
     urls = slot.urls
     ws_url = str(urls.get("ws", "")) if isinstance(urls, dict) else ""
     if not ws_url:
+
+        release_chrome_slot(client, slot_id)
         raise ProbeError(
             "acquire 响应缺 urls.ws（契约违约，CDP relay 地址没有来源）。"
             "常见原因：venv 里的 kailash-client 版本过旧（0.3.3 的 Slot 模型没有"
@@ -548,6 +572,13 @@ def acquire_chrome_slot(cfg: ProbeConfig) -> tuple[KailashClient, str, str]:
     log.info("chrome slot 已申请（slotId=%s，proxyPort=%d，TTL=%ds）", slot_id, cfg.socks_port, SLOT_TTL_SECONDS)
     return client, slot_id, ws_url
 
+def logout_chrome_session(client: KailashClient) -> None:
+
+    try:
+        client.logout()
+    except Exception:  # noqa: BLE001  清理路径：留痕不阻断
+        log.warning("kailash logout 失败", exc_info=True)
+
 def release_chrome_slot(client: KailashClient, slot_id: str) -> None:
 
     try:
@@ -555,10 +586,7 @@ def release_chrome_slot(client: KailashClient, slot_id: str) -> None:
         log.info("chrome slot 已释放（slotId=%s）", slot_id)
     except Exception:  # noqa: BLE001  清理路径：留痕不阻断
         log.warning("chrome slot 释放失败（slotId=%s）", slot_id, exc_info=True)
-    try:
-        client.logout()
-    except Exception:  # noqa: BLE001  清理路径：留痕不阻断
-        log.warning("kailash logout 失败", exc_info=True)
+    logout_chrome_session(client)
 
 def cdp_page_assert_contains(
     ws_url: str,
@@ -622,7 +650,7 @@ def run_probe(cfg: ProbeConfig) -> int:
     home.mkdir(exist_ok=True)
     env = client_env(home)
 
-    server_host = cfg.server.rsplit(":", 1)[0]
+    server_host = split_server_host(cfg.server)
     extra_ip = cfg.extra_target_ip or pick_extra_target_ip(server_host)
     log.info("非回环目标 IP = %s（第 5/6 步的目标地址）", extra_ip)
 

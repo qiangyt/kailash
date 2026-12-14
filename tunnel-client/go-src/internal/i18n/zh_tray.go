@@ -105,6 +105,7 @@ func init() {
 		"Configuration saved, but the background program did not restart: ":               "配置已保存，但后台程序没有重启：",
 		"Configuration saved, but it could not be confirmed as started: ":                 "配置已保存，但没能确认它启动了：",
 		"Configuration saved, but the background program did not start: ":                 "配置已保存，但后台程序没有启动：",
+		"Configuration saved on disk, but a post-save check failed: ":                     "配置已写入磁盘，但保存后的核对失败了：",
 
 		"Failed to create the tray: %v":                     "创建托盘失败：%v",
 		"Status channel unavailable; latest diagnostic: %v": "状态通道不可用，最近诊断：%v",

@@ -48,6 +48,11 @@ func init() {
 		"open startup diagnostic log %s: %w": "打开启动诊断日志 %s: %w",
 		"os.NewFile returned nil":            "os.NewFile 返回 nil",
 
+		"warning: the Docker form of the tunnel client is still running (container kailash-tunnel-client); install does not stop it — migrate to the native form before use:": "警告：隧道客户端的 Docker 形态还在运行（容器 kailash-tunnel-client）；install 不会代停——请先迁移到原生形态再用：",
+		"  1. Stop the Docker form: docker compose -f tunnel-client/docker-compose.yml down (or stop whatever script you used to run it).":                                    "  1. 停掉 Docker 形态：docker compose -f tunnel-client/docker-compose.yml down（或停掉你原来启动它的脚本）。",
+		"  2. Fill the four values from your compose env file (server address, user, password, SOCKS port) into a native client.env.":                                         "  2. 把 compose env 文件里的四个值（服务器地址、用户名、密码、SOCKS 端口）填进原生 client.env。",
+		"  3. Install the native form (see the README section \"Migrating from the Docker form\").":                                                                           "  3. 安装原生形态（见 README 的「Migrating from the Docker form」一节）。",
+
 		"show the config window only, without the tray icon; exit when the window closes": "只显示配置窗口，不创建托盘；关闭窗口后退出",
 	})
 }

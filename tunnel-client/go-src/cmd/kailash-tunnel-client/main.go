@@ -345,6 +345,7 @@ func runInstall(args []string) (string, error) {
 	if err := preInstallCheck(layout); err != nil {
 		return "", err
 	}
+	dockerMigrationWarnFn()
 	release, err := svc.Acquire(layout.LockFile, svc.ControlLockWait)
 	if err != nil {
 		return "", err

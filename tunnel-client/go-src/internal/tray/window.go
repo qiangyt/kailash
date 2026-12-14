@@ -167,6 +167,9 @@ func (v *ConfigView) save() {
 				} else {
 					v.Status.Set(i18n.Tr("Saved; the background program is left stopped"))
 				}
+			case result.FailStep == "save" && result.ConfigSaved:
+
+				v.setMessage(i18n.Tr("Configuration saved on disk, but a post-save check failed: "), result.Err, pending.password)
 			case result.ConfigSaved:
 				switch result.FailStep {
 				case "running":

@@ -13,10 +13,12 @@ services:
     restart: unless-stopped
     entrypoint: ["/bin/sh", "-c"]
 
+    environment:
+      AUTH: "${KAILASH_CLIENT_USER:?missing KAILASH_CLIENT_USER（仓根 .env.local）}:${KAILASH_CLIENT_PASSWORD:?missing KAILASH_CLIENT_PASSWORD（仓根 .env.local）}"
+
     command:
       - >-
         CHISEL_DIAL_ALLOW="loopback${KAILASH_EXTRA_DIAL_TARGETS:+,$KAILASH_EXTRA_DIAL_TARGETS}";
         exec /usr/bin/chisel client
-        --auth "${KAILASH_CLIENT_USER:?missing KAILASH_CLIENT_USER（仓根 .env.local）}:${KAILASH_CLIENT_PASSWORD:?missing KAILASH_CLIENT_PASSWORD（仓根 .env.local）}"
         ${KAILASH_TUNNEL_SERVER:?missing KAILASH_TUNNEL_SERVER（仓根 .env）}
         "R:0.0.0.0:${KAILASH_SOCKS_PORT:?missing KAILASH_SOCKS_PORT（仓根 .env.local）}:socks"

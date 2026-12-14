@@ -1310,6 +1310,14 @@ CHECKSUMS_FILE_NAME: str = "SHA256SUMS.txt"
 MSIINFO_ENV_KEY: str = "TUNNEL_MSIINFO"
 DEFAULT_MSIINFO_PATH: Path = Path("/usr/bin/msiinfo")
 
+def _assert_version_shape(version: str, source: str) -> None:
+
+    if VERSION_VALUE_RE.fullmatch(version) is None:
+        raise ValueError(
+            f"{source} 不是 X.Y.Z 三段数字形态（如 0.10.4）；"
+            "它要直接进产物文件名和 deb/MSI/plist 的版本字段"
+        )
+
 def read_maven_version(path: Path) -> str:
 
     if not path.is_file():
@@ -1334,11 +1342,7 @@ def read_maven_version(path: Path) -> str:
             f"{path} 里 -Drevision 出现 {len(revisions)} 次（{revisions}），版本号必须唯一"
         )
     version: str = revisions[0]
-    if VERSION_VALUE_RE.fullmatch(version) is None:
-        raise ValueError(
-            f"{path} 的 revision 值 {version!r} 不是 X.Y.Z 三段数字形态（如 0.10.4）；"
-            "它要直接进产物文件名和 deb/MSI/plist 的版本字段"
-        )
+    _assert_version_shape(version, f"{path} 的 revision 值 {version!r}")
     return version
 
 def _directory_input_files(root: Path) -> list[Path]:
@@ -1647,6 +1651,8 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     args: argparse.Namespace = make_arg_parser().parse_args(argv)
     version: str = args.version if args.version else read_maven_version(MAVEN_CONFIG_PATH)
+
+    _assert_version_shape(version, f"--version 的值 {version!r}")
     pins: dict[str, str] = read_pins(PINS_PATH)
     platforms: list[str] = selected_platforms(args)
 

@@ -351,6 +351,8 @@ class BuildPackages(Protocol):
 
     def selected_platforms(self, args: argparse.Namespace) -> list[str]: ...
 
+    def main(self, argv: Sequence[str] | None = None) -> None: ...
+
 def load_module() -> ModuleType:
 
     spec: ModuleSpec | None = importlib.util.spec_from_file_location(
@@ -2153,6 +2155,56 @@ def test_read_maven_version_rejects_bad_format(tmp_path: Path, bad_revision: str
     with pytest.raises(ValueError) as error:
         build.read_maven_version(path)
     assert bad_revision in str(error.value)
+
+@pytest.mark.parametrize("bad_version", ["1.2", "x/../y", "1&2"])
+def test_main_rejects_bad_version_before_any_build_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bad_version: str
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist_dir: Path = tmp_path / "dist"
+    build_dist_dir: Path = tmp_path / "build-dist"
+    dist_dir.mkdir()
+    build_dist_dir.mkdir()
+    monkeypatch.setattr(build, "DIST_DIR", dist_dir)
+    monkeypatch.setattr(build, "BUILD_DIST_DIR", build_dist_dir)
+    calls: list[str] = []
+    monkeypatch.setattr(build, "read_pins", lambda *a, **k: calls.append("read_pins"))
+    monkeypatch.setattr(
+        build, "compile_platforms", lambda *a, **k: calls.append("compile")
+    )
+    monkeypatch.setattr(
+        build, "build_selected_platforms", lambda *a, **k: calls.append("build")
+    )
+
+    with pytest.raises(ValueError) as error:
+        build.main(["--version", bad_version, "--compile-only", "--linux"])
+
+    assert bad_version in str(error.value)
+    assert "产物文件名" in str(error.value)
+    assert calls == []
+    assert list(dist_dir.iterdir()) == []
+    assert list(build_dist_dir.iterdir()) == []
+
+def test_main_accepts_valid_version_and_reaches_compile(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    monkeypatch.setattr(build, "read_pins", lambda *a, **k: {})
+    seen: dict[str, object] = {}
+
+    def fake_compile(
+        platforms: object, pins: object, version: str, **_kw: object
+    ) -> None:
+        seen["platforms"] = platforms
+        seen["version"] = version
+
+    monkeypatch.setattr(build, "compile_platforms", fake_compile)
+
+    build.main(["--version", "0.10.4", "--compile-only", "--linux"])
+
+    assert seen == {"platforms": ["linux"], "version": "0.10.4"}
 
 def make_fingerprint_tree(tmp_path: Path) -> tuple[Path, Path]:
 

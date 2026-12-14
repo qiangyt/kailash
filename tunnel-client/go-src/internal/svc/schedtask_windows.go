@@ -134,10 +134,10 @@ func csvTaskListContains(listOutput, taskName string) (bool, error) {
 		if err != nil {
 			return false, i18n.Errorf("failed to parse the task list output: %w", err)
 		}
-		if len(row) < 2 {
+		if len(row) < 1 {
 			continue
 		}
-		if strings.EqualFold(strings.TrimPrefix(row[1], `\`), taskName) {
+		if strings.EqualFold(strings.TrimPrefix(row[0], `\`), taskName) {
 			return true, nil
 		}
 	}
