@@ -54,6 +54,10 @@ class CommandRunner(Protocol):
 
     def __call__(self, argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> None: ...
 
+class OutputCapture(Protocol):
+
+    def __call__(self, argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> str: ...
+
 class BuildPackages(Protocol):
 
     TARGETS: Sequence[Any]
@@ -135,6 +139,84 @@ class BuildPackages(Protocol):
         runner: CommandRunner = ...,
         download: Downloader = ...,
     ) -> None: ...
+
+    DEB_BASE_EXPECTED_FILES: Mapping[str, str]
+    DEB_UI_EXPECTED_FILES: Mapping[str, str]
+    TARBALL_TOP_DIR: str
+    TARBALL_EXECUTABLE_NAMES: Sequence[str]
+    TARBALL_README_SOURCE: Path
+
+    def nfpm_spec(self, pins: Mapping[str, str]) -> tuple[str, str, str]: ...
+
+    def ensure_nfpm(
+        self,
+        pins: Mapping[str, str],
+        stage_dir: Path,
+        *,
+        download: Downloader = ...,
+    ) -> Path: ...
+
+    def deb_output_name(self, package_name: str, version: str, arch: str) -> str: ...
+
+    def deb_data_members(self, deb: Path, *, capture: OutputCapture = ...) -> dict[str, str]: ...
+
+    def deb_control_field(
+        self, deb: Path, field: str, *, capture: OutputCapture = ...
+    ) -> str: ...
+
+    def deb_verify_contents(
+        self,
+        deb: Path,
+        package_name: str,
+        version: str,
+        arch: str,
+        *,
+        capture: OutputCapture = ...,
+    ) -> None: ...
+
+    def deb_verify_systemd_unit(self, deb: Path, *, runner: CommandRunner = ...) -> None: ...
+
+    def package_deb(
+        self,
+        config_name: str,
+        package_name: str,
+        version: str,
+        arch: str,
+        nfpm_bin: Path,
+        dist_dir: Path,
+        *,
+        runner: CommandRunner = ...,
+    ) -> Path: ...
+
+    def package_all_debs(
+        self,
+        pins: Mapping[str, str],
+        version: str,
+        *,
+        stage_dir: Path = ...,
+        dist_dir: Path = ...,
+        runner: CommandRunner = ...,
+        capture: OutputCapture = ...,
+        download: Downloader = ...,
+    ) -> list[Path]: ...
+
+    def targz_output_name(self, version: str, arch: str) -> str: ...
+
+    def package_linux_targz(
+        self,
+        version: str,
+        arch: str,
+        dist_dir: Path = ...,
+        output_dir: Path = ...,
+    ) -> Path: ...
+
+    def package_all_targzs(
+        self,
+        version: str,
+        *,
+        dist_dir: Path = ...,
+        output_dir: Path = ...,
+    ) -> list[Path]: ...
 
 def load_module() -> ModuleType:
 
@@ -863,4 +945,494 @@ def test_ensure_rsrc_downloads_and_sets_exec_bit(tmp_path: Path) -> None:
     assert binary.stat().st_mode & 0o111
     assert downloader.calls == [
         f"https://github.com/akavel/rsrc/releases/download/v0.10.2/rsrc_linux_{build.host_arch()}"
+    ]
+
+NFPM_FAKE_BYTES: bytes = b"fake-npm-tarball"
+
+VERSION_DEB: str = "0.10.4"
+
+NFPM_ARCHIVE_MEMBERS: tuple[str, ...] = (
+    "nfpm",
+    "LICENSE.md",
+    "README.md",
+    "completions/nfpm.bash",
+    "manpages/nfpm.1.gz",
+)
+
+class FakeNFPMRunner:
+
+    def __init__(self, produce: bool = True) -> None:
+        self.calls: list[tuple[list[str], Path, dict[str, str]]] = []
+        self.produce: bool = produce
+
+    def __call__(self, argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> None:
+
+        argv_list: list[str] = [str(item) for item in argv]
+        self.calls.append((argv_list, Path(cwd), dict(env)))
+        if not self.produce or "package" not in argv_list or "-t" not in argv_list:
+            return
+        target_dir: Path = Path(argv_list[argv_list.index("-t") + 1])
+        config_name: str = argv_list[argv_list.index("-f") + 1]
+        deb_names: dict[str, str] = {
+            "base.yaml": "kailash-tunnel-client",
+            "ui.yaml": "kailash-tunnel-client-ui",
+        }
+        target_dir.mkdir(parents=True, exist_ok=True)
+        output: Path = target_dir / f"{deb_names[config_name]}_{env['VERSION']}_{env['ARCH']}.deb"
+        output.write_bytes(b"fake-deb")
+
+class FakeDebOutput:
+
+    def __init__(self, listing: str, fields: Mapping[str, str]) -> None:
+        self.listing: str = listing
+        self.fields: dict[str, str] = dict(fields)
+        self.calls: list[list[str]] = []
+
+    def __call__(self, argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> str:
+
+        argv_list: list[str] = [str(item) for item in argv]
+        self.calls.append(argv_list)
+        if argv_list[1] == "-c":
+            return self.listing
+        if argv_list[1] == "-f":
+            return self.fields.get(argv_list[-1], "") + "\n"
+        raise AssertionError(f"FakeDebOutput 没有为 {argv_list} 准备输出")
+
+def canned_dpkg_c_listing(modes: Mapping[str, str]) -> str:
+
+    lines: list[str] = ["drwxr-xr-x root/root 0 2026-12-14 09:40 ./"]
+    for path, mode in modes.items():
+        suffix: str = (
+            " -> /usr/lib/kailash-tunnel-client/kailash-tunnel-client" if mode.startswith("l") else ""
+        )
+        lines.append(f"{mode} root/root 8 2026-12-14 09:40 ./{path}{suffix}")
+    return "\n".join(lines) + "\n"
+
+def make_nfpm_tarball() -> bytes:
+
+    return make_go_tarball(*NFPM_ARCHIVE_MEMBERS)
+
+def test_nfpm_spec_urls_and_sha_keys() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    arch: str = build.host_arch()
+    pins: dict[str, str] = build_fake_pins("0" * 64, "0" * 64, "0" * 64)
+    pins["NFPM_VERSION"] = "2.49.2"
+    pins[f"NFPM_LINUX_{arch.upper()}_SHA256"] = "f" * 64
+
+    cache_name, url, sha_key = build.nfpm_spec(pins)
+
+    release_arch: str = {"amd64": "x86_64", "arm64": "aarch64"}[arch]
+    assert cache_name == f"nfpm-2.49.2-linux-{arch}.tar.gz"
+    assert url == (
+        "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/"
+        f"nfpm_2.49.2_Linux_{release_arch}.tar.gz"
+    )
+    assert sha_key == f"NFPM_LINUX_{arch.upper()}_SHA256"
+
+def test_nfpm_spec_matches_host_arch_mapping() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    pins: dict[str, str] = build_fake_pins("0" * 64, "0" * 64, "0" * 64)
+    pins["NFPM_VERSION"] = "2.49.2"
+
+    url: str = build.nfpm_spec(pins)[1]
+    expected_release_arch: str = {"amd64": "x86_64", "arm64": "aarch64"}[build.host_arch()]
+    assert url.endswith(f"nfpm_2.49.2_Linux_{expected_release_arch}.tar.gz")
+
+def test_ensure_nfpm_downloads_extracts_and_reuses(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    stage: Path = tmp_path / "stage"
+    tarball: bytes = make_nfpm_tarball()
+    pins: dict[str, str] = build_fake_pins("0" * 64, "0" * 64, sha256(tarball))
+    pins["NFPM_VERSION"] = "2.49.2"
+    pins[f"NFPM_LINUX_{build.host_arch().upper()}_SHA256"] = sha256(tarball)
+    downloader = UrlFakeDownloader([("https://github.com/goreleaser/nfpm/", tarball)])
+
+    nfpm_bin: Path = build.ensure_nfpm(pins, stage, download=downloader)
+
+    assert nfpm_bin == stage / f"nfpm-2.49.2-linux-{build.host_arch()}" / "nfpm"
+    assert nfpm_bin.read_bytes() == b"payload\n"
+    assert nfpm_bin.stat().st_mode & 0o111
+    assert len(downloader.calls) == 1
+
+    nfpm_bin_again: Path = build.ensure_nfpm(pins, stage, download=downloader)
+    assert nfpm_bin_again == nfpm_bin
+    assert len(downloader.calls) == 1
+
+def test_ensure_nfpm_missing_binary_raises_and_cleans_up(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    stage: Path = tmp_path / "stage"
+    tarball: bytes = make_go_tarball("LICENSE.md")
+    pins: dict[str, str] = build_fake_pins("0" * 64, "0" * 64, sha256(tarball))
+    pins["NFPM_VERSION"] = "2.49.2"
+    pins[f"NFPM_LINUX_{build.host_arch().upper()}_SHA256"] = sha256(tarball)
+    downloader = UrlFakeDownloader([("https://github.com/goreleaser/nfpm/", tarball)])
+
+    with pytest.raises(RuntimeError, match="找不到 nfpm"):
+        build.ensure_nfpm(pins, stage, download=downloader)
+
+    assert [path for path in stage.glob("nfpm-2.49.2-linux-*") if path.is_dir()] == []
+
+def test_deb_output_names_match_design() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+
+    assert build.deb_output_name("kailash-tunnel-client", "0.10.4", "amd64") == (
+        "kailash-tunnel-client_0.10.4_amd64.deb"
+    )
+    assert build.deb_output_name("kailash-tunnel-client", "0.10.4", "arm64") == (
+        "kailash-tunnel-client_0.10.4_arm64.deb"
+    )
+    assert build.deb_output_name("kailash-tunnel-client-ui", "0.10.4", "amd64") == (
+        "kailash-tunnel-client-ui_0.10.4_amd64.deb"
+    )
+    assert build.deb_output_name("kailash-tunnel-client-ui", "0.10.4", "arm64") == (
+        "kailash-tunnel-client-ui_0.10.4_arm64.deb"
+    )
+
+def test_package_deb_invokes_nfpm_with_injected_env(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    nfpm_bin: Path = tmp_path / "nfpm"
+    nfpm_bin.write_bytes(b"nfpm")
+    dist: Path = tmp_path / "dist"
+    runner = FakeNFPMRunner()
+
+    output: Path = build.package_deb(
+        "base.yaml", "kailash-tunnel-client", VERSION_DEB, "amd64", nfpm_bin, dist, runner=runner
+    )
+
+    assert output == dist / f"kailash-tunnel-client_{VERSION_DEB}_amd64.deb"
+    assert output.is_file()
+    assert len(runner.calls) == 1
+    argv, cwd, env = runner.calls[0]
+    assert argv[:2] == [str(nfpm_bin), "package"]
+    assert argv[argv.index("-f") + 1] == "base.yaml"
+    assert argv[argv.index("-p") + 1] == "deb"
+    assert argv[argv.index("-t") + 1] == str(dist)
+
+    assert str(cwd) == str(Path(__file__).resolve().parents[1] / "packaging" / "linux")
+    assert env["VERSION"] == VERSION_DEB
+    assert env["ARCH"] == "amd64"
+
+def test_package_deb_rejects_version_with_v_prefix(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = tmp_path / "dist"
+    runner = FakeNFPMRunner()
+
+    with pytest.raises(ValueError, match="v 前缀"):
+        build.package_deb(
+            "base.yaml", "kailash-tunnel-client", f"v{VERSION_DEB}", "amd64",
+            tmp_path / "nfpm", dist, runner=runner,
+        )
+
+    assert runner.calls == []
+
+def test_package_deb_output_name_mismatch_raises(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = tmp_path / "dist"
+    runner = FakeNFPMRunner(produce=False)
+
+    with pytest.raises(RuntimeError, match="§9.2"):
+        build.package_deb(
+            "base.yaml", "kailash-tunnel-client", VERSION_DEB, "amd64",
+            tmp_path / "nfpm", dist, runner=runner,
+        )
+
+def test_deb_data_members_parses_files_links_and_skips_dirs() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    listing: str = canned_dpkg_c_listing(build.DEB_BASE_EXPECTED_FILES)
+    capture = FakeDebOutput(listing, {})
+
+    members: dict[str, str] = build.deb_data_members(Path("pkg.deb"), capture=capture)
+
+    assert members == dict(build.DEB_BASE_EXPECTED_FILES)
+
+    assert len(capture.calls) == 1
+
+def test_deb_verify_contents_accepts_matching_base_package() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    capture = FakeDebOutput(
+        canned_dpkg_c_listing(build.DEB_BASE_EXPECTED_FILES),
+        {"Version": VERSION_DEB, "Architecture": "amd64", "Depends": ""},
+    )
+
+    build.deb_verify_contents(
+        Path("kailash-tunnel-client_0.10.4_amd64.deb"),
+        "kailash-tunnel-client", VERSION_DEB, "amd64", capture=capture,
+    )
+
+def test_deb_verify_contents_accepts_matching_ui_package() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    capture = FakeDebOutput(
+        canned_dpkg_c_listing(build.DEB_UI_EXPECTED_FILES),
+        {
+            "Version": VERSION_DEB,
+            "Architecture": "arm64",
+            "Depends": f"kailash-tunnel-client (= {VERSION_DEB}), libgtk-4-1 (>= 4.14)",
+        },
+    )
+
+    build.deb_verify_contents(
+        Path("kailash-tunnel-client-ui_0.10.4_arm64.deb"),
+        "kailash-tunnel-client-ui", VERSION_DEB, "arm64", capture=capture,
+    )
+
+def test_deb_verify_contents_rejects_missing_and_extra_members() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    base_modes: dict[str, str] = dict(build.DEB_BASE_EXPECTED_FILES)
+
+    missing_one: dict[str, str] = dict(base_modes)
+    del missing_one["etc/logrotate.d/kailash-tunnel-client"]
+    with pytest.raises(RuntimeError, match="缺失"):
+        build.deb_verify_contents(
+            Path("p.deb"), "kailash-tunnel-client", VERSION_DEB, "amd64",
+            capture=FakeDebOutput(canned_dpkg_c_listing(missing_one),
+                                  {"Version": VERSION_DEB, "Architecture": "amd64", "Depends": ""}),
+        )
+
+    extra_one: dict[str, str] = {**base_modes, "usr/share/extra.txt": "-rw-r--r--"}
+    with pytest.raises(RuntimeError, match="多余"):
+        build.deb_verify_contents(
+            Path("p.deb"), "kailash-tunnel-client", VERSION_DEB, "amd64",
+            capture=FakeDebOutput(canned_dpkg_c_listing(extra_one),
+                                  {"Version": VERSION_DEB, "Architecture": "amd64", "Depends": ""}),
+        )
+
+def test_deb_verify_contents_rejects_wrong_mode_version_arch_depends() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    base_modes: dict[str, str] = dict(build.DEB_BASE_EXPECTED_FILES)
+
+    wrong_mode: dict[str, str] = {**base_modes, "usr/lib/kailash-tunnel-client/chisel": "-rw-r--r--"}
+    with pytest.raises(RuntimeError, match="权限位"):
+        build.deb_verify_contents(
+            Path("p.deb"), "kailash-tunnel-client", VERSION_DEB, "amd64",
+            capture=FakeDebOutput(canned_dpkg_c_listing(wrong_mode),
+                                  {"Version": VERSION_DEB, "Architecture": "amd64", "Depends": ""}),
+        )
+
+    with pytest.raises(RuntimeError, match="Version"):
+        build.deb_verify_contents(
+            Path("p.deb"), "kailash-tunnel-client", VERSION_DEB, "amd64",
+            capture=FakeDebOutput(canned_dpkg_c_listing(base_modes),
+                                  {"Version": "0.10.3", "Architecture": "amd64", "Depends": ""}),
+        )
+
+    with pytest.raises(RuntimeError, match="Architecture"):
+        build.deb_verify_contents(
+            Path("p.deb"), "kailash-tunnel-client", VERSION_DEB, "amd64",
+            capture=FakeDebOutput(canned_dpkg_c_listing(base_modes),
+                                  {"Version": VERSION_DEB, "Architecture": "arm64", "Depends": ""}),
+        )
+
+    with pytest.raises(RuntimeError, match="Depends"):
+        build.deb_verify_contents(
+            Path("p.deb"), "kailash-tunnel-client", VERSION_DEB, "amd64",
+            capture=FakeDebOutput(canned_dpkg_c_listing(base_modes),
+                                  {"Version": VERSION_DEB, "Architecture": "amd64",
+                                   "Depends": "libc6 (>= 2.36)"}),
+        )
+
+    ui_modes: dict[str, str] = dict(build.DEB_UI_EXPECTED_FILES)
+    with pytest.raises(RuntimeError, match="Depends"):
+        build.deb_verify_contents(
+            Path("p.deb"), "kailash-tunnel-client-ui", VERSION_DEB, "amd64",
+            capture=FakeDebOutput(canned_dpkg_c_listing(ui_modes),
+                                  {"Version": VERSION_DEB, "Architecture": "amd64",
+                                   "Depends": f"kailash-tunnel-client (= {VERSION_DEB})"}),
+        )
+
+def test_deb_verify_systemd_unit_extracts_and_verifies(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    runner = FakeNFPMRunner()
+    deb: Path = tmp_path / "kailash-tunnel-client_0.10.4_amd64.deb"
+    deb.write_bytes(b"fake-deb")
+
+    build.deb_verify_systemd_unit(deb, runner=runner)
+
+    kinds: list[str] = [argv[1] for argv, _cwd, _env in runner.calls]
+    assert kinds == ["-x", "verify"]
+    extract_argv, _extract_cwd, _extract_env = runner.calls[0]
+    assert extract_argv[:2] == ["dpkg-deb", "-x"]
+    verify_argv, _verify_cwd, _verify_env = runner.calls[1]
+    assert verify_argv[0] == "systemd-analyze"
+    assert verify_argv[2].startswith("--root=")
+    assert verify_argv[3] == "/usr/lib/systemd/system/kailash-tunnel-client.service"
+
+def test_package_all_debs_builds_and_verifies_four_packages(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    stage: Path = tmp_path / "stage"
+    dist: Path = tmp_path / "dist"
+    tarball: bytes = make_nfpm_tarball()
+    pins: dict[str, str] = build_fake_pins("0" * 64, "0" * 64, sha256(tarball))
+    pins["NFPM_VERSION"] = "2.49.2"
+    pins[f"NFPM_LINUX_{build.host_arch().upper()}_SHA256"] = sha256(tarball)
+    downloader = UrlFakeDownloader([("https://github.com/goreleaser/nfpm/", tarball)])
+    runner = FakeNFPMRunner()
+
+    ui_depends: str = f"kailash-tunnel-client (= {VERSION_DEB}), libgtk-4-1 (>= 4.14)"
+
+    def capture(argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> str:
+
+        argv_list: list[str] = [str(item) for item in argv]
+        deb_name: str = Path(argv_list[2]).name
+        if argv_list[1] == "-c":
+            modes: Mapping[str, str] = (
+                build.DEB_UI_EXPECTED_FILES if "ui" in deb_name else build.DEB_BASE_EXPECTED_FILES
+            )
+            return canned_dpkg_c_listing(modes)
+        field: str = argv_list[-1]
+        if field == "Version":
+            return VERSION_DEB + "\n"
+        if field == "Architecture":
+            return ("arm64\n" if "arm64" in deb_name else "amd64\n")
+        if field == "Depends":
+            return (ui_depends + "\n") if "ui" in deb_name else "\n"
+        raise AssertionError(f"测试没有为查询 {argv_list} 准备输出")
+
+    outputs: list[Path] = build.package_all_debs(
+        pins, VERSION_DEB,
+        stage_dir=stage, dist_dir=dist, runner=runner, capture=capture, download=downloader,
+    )
+
+    expected_names: list[str] = [
+        f"kailash-tunnel-client_{VERSION_DEB}_amd64.deb",
+        f"kailash-tunnel-client-ui_{VERSION_DEB}_amd64.deb",
+        f"kailash-tunnel-client_{VERSION_DEB}_arm64.deb",
+        f"kailash-tunnel-client-ui_{VERSION_DEB}_arm64.deb",
+    ]
+    assert [path.name for path in outputs] == expected_names
+    for name in expected_names:
+        assert (dist / name).is_file()
+
+    nfpm_calls: list[tuple[list[str], Path, dict[str, str]]] = [
+        call for call in runner.calls if call[0][1] == "package"
+    ]
+    assert len(nfpm_calls) == 4
+    injected: set[tuple[str, str]] = {
+        (call[2]["VERSION"], call[2]["ARCH"]) for call in nfpm_calls
+    }
+    assert injected == {(VERSION_DEB, "amd64"), (VERSION_DEB, "arm64")}
+
+    verify_invocations: list[list[str]] = [
+        argv for argv, _cwd, _env in runner.calls if argv[:1] == ["systemd-analyze"]
+    ]
+    assert len(verify_invocations) == 2
+
+TARBALL_VERSION_UNDER_TEST: str = "0.10.4"
+
+def prepare_tarball_sources(tmp_path: Path, build: BuildPackages) -> Path:
+
+    dist: Path = tmp_path / "dist"
+    build_dir: Path = dist / "linux-amd64"
+    build_dir.mkdir(parents=True)
+    for name in build.TARBALL_EXECUTABLE_NAMES:
+        executable: Path = build_dir / name
+        executable.write_bytes(f"fake-{name}".encode())
+        executable.chmod(0o755)
+    return dist
+
+def test_targz_output_name_matches_design() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+
+    assert build.targz_output_name("0.10.4", "amd64") == "kailash-tunnel-client-0.10.4-linux-amd64.tar.gz"
+    assert build.targz_output_name("0.10.4", "arm64") == "kailash-tunnel-client-0.10.4-linux-arm64.tar.gz"
+
+def test_package_linux_targz_members_modes_and_top_dir(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = prepare_tarball_sources(tmp_path, build)
+    output_dir: Path = tmp_path / "out"
+
+    output: Path = build.package_linux_targz(TARBALL_VERSION_UNDER_TEST, "amd64", dist, output_dir)
+
+    assert output == output_dir / f"kailash-tunnel-client-{TARBALL_VERSION_UNDER_TEST}-linux-amd64.tar.gz"
+    with tarfile.open(output, "r:gz") as tar:
+        members: list[tarfile.TarInfo] = tar.getmembers()
+    names: list[str] = [member.name for member in members]
+    top: str = build.TARBALL_TOP_DIR
+    assert names == [
+        top,
+        f"{top}/kailash-tunnel-client",
+        f"{top}/kailash-tunnel-client-ui",
+        f"{top}/chisel",
+        f"{top}/README.md",
+    ]
+    assert members[0].isdir() and members[0].mode == 0o755
+    for member in members[1:4]:
+        assert member.isfile() and member.mode == 0o755
+    assert members[4].isfile() and members[4].mode == 0o644
+
+    assert all(member.uid == 0 and member.gid == 0 for member in members)
+
+def test_package_linux_targz_readme_comes_from_packaging_dir(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = prepare_tarball_sources(tmp_path, build)
+    output_dir: Path = tmp_path / "out"
+
+    output: Path = build.package_linux_targz(TARBALL_VERSION_UNDER_TEST, "amd64", dist, output_dir)
+
+    with tarfile.open(output, "r:gz") as tar:
+        payload: bytes = tar.extractfile(f"{build.TARBALL_TOP_DIR}/README.md").read()  # type: ignore[union-attr]
+    assert payload == build.TARBALL_README_SOURCE.read_bytes()
+
+def test_package_linux_targz_missing_executable_fails(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = prepare_tarball_sources(tmp_path, build)
+    (dist / "linux-amd64" / "chisel").unlink()
+    output_dir: Path = tmp_path / "out"
+
+    with pytest.raises(RuntimeError, match="chisel"):
+        build.package_linux_targz(TARBALL_VERSION_UNDER_TEST, "amd64", dist, output_dir)
+
+    assert not output_dir.exists()
+
+def test_package_linux_targz_missing_readme_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = prepare_tarball_sources(tmp_path, build)
+
+    monkeypatch.setattr(build, "TARBALL_README_SOURCE", tmp_path / "missing-readme.md")
+    output_dir: Path = tmp_path / "out"
+
+    with pytest.raises(RuntimeError, match="README"):
+        build.package_linux_targz(TARBALL_VERSION_UNDER_TEST, "amd64", dist, output_dir)
+
+    assert not output_dir.exists()
+
+def test_package_all_targzs_builds_both_architectures(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist: Path = tmp_path / "dist"
+    for arch in ("amd64", "arm64"):
+        build_dir: Path = dist / f"linux-{arch}"
+        build_dir.mkdir(parents=True)
+        for name in build.TARBALL_EXECUTABLE_NAMES:
+            executable: Path = build_dir / name
+            executable.write_bytes(f"fake-{name}".encode())
+            executable.chmod(0o755)
+    output_dir: Path = tmp_path / "out"
+
+    outputs: list[Path] = build.package_all_targzs(
+        TARBALL_VERSION_UNDER_TEST, dist_dir=dist, output_dir=output_dir
+    )
+
+    assert [path.name for path in outputs] == [
+        f"kailash-tunnel-client-{TARBALL_VERSION_UNDER_TEST}-linux-amd64.tar.gz",
+        f"kailash-tunnel-client-{TARBALL_VERSION_UNDER_TEST}-linux-arm64.tar.gz",
     ]

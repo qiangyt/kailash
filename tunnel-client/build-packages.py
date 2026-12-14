@@ -492,5 +492,296 @@ def main(argv: Sequence[str] | None = None) -> None:
     compile_all(pins, args.version)
     print(f"六个目标编译完成（版本 {args.version}），产物在 {BUILD_DIST_DIR}/")
 
+PACKAGING_LINUX_DIR: Path = TUNNEL_ROOT / "packaging" / "linux"
+DIST_DIR: Path = TUNNEL_ROOT / "dist"
+NFPM_URL_TEMPLATE: str = (
+    "https://github.com/goreleaser/nfpm/releases/download/v{version}/"
+    "nfpm_{version}_Linux_{release_arch}.tar.gz"
+)
+
+DEB_PACKAGES: tuple[tuple[str, str], ...] = (
+    ("base.yaml", "kailash-tunnel-client"),
+    ("ui.yaml", "kailash-tunnel-client-ui"),
+)
+
+NFPM_BINARY_NAME: str = "nfpm"
+
+DEB_BASE_EXPECTED_FILES: dict[str, str] = {
+    "usr/lib/kailash-tunnel-client/kailash-tunnel-client": "-rwxr-xr-x",
+    "usr/lib/kailash-tunnel-client/chisel": "-rwxr-xr-x",
+    "usr/bin/kailash-tunnel-client": "l---------",
+    "usr/lib/systemd/system/kailash-tunnel-client.service": "-rw-r--r--",
+    "etc/logrotate.d/kailash-tunnel-client": "-rw-r--r--",
+    "usr/share/doc/kailash-tunnel-client/copyright": "-rw-r--r--",
+}
+DEB_UI_EXPECTED_FILES: dict[str, str] = {
+    "usr/lib/kailash-tunnel-client/kailash-tunnel-client-ui": "-rwxr-xr-x",
+    "usr/share/applications/kailash-tunnel-client.desktop": "-rw-r--r--",
+    "etc/xdg/autostart/kailash-tunnel-client-ui.desktop": "-rw-r--r--",
+    "usr/share/doc/kailash-tunnel-client-ui/copyright": "-rw-r--r--",
+    **{
+        f"usr/share/icons/hicolor/{size}x{size}/apps/kailash-tunnel-client.png": "-rw-r--r--"
+        for size in (16, 24, 32, 48, 64, 128, 256)
+    },
+}
+
+HOST_SYSTEMD_UNIT_DIR: Path = Path("/usr/lib/systemd/system")
+
+DebOutputFunc = Callable[[Sequence[str], Path, Mapping[str, str]], str]
+
+def nfpm_spec(pins: Mapping[str, str]) -> tuple[str, str, str]:
+
+    version: str = pins["NFPM_VERSION"]
+    arch: str = host_arch()
+    release_arch: str = {"amd64": "x86_64", "arm64": "aarch64"}[arch]
+    cache_name: str = f"nfpm-{version}-linux-{arch}.tar.gz"
+    url: str = NFPM_URL_TEMPLATE.format(version=version, release_arch=release_arch)
+    sha_key: str = f"NFPM_LINUX_{arch.upper()}_SHA256"
+    return cache_name, url, sha_key
+
+def ensure_nfpm(
+    pins: Mapping[str, str],
+    stage_dir: Path,
+    *,
+    download: DownloadFunc = download_url,
+) -> Path:
+
+    version: str = pins["NFPM_VERSION"]
+    arch: str = host_arch()
+    cache_name, url, sha_key = nfpm_spec(pins)
+    archive: Path = fetch(cache_name, url, pins[sha_key], stage_dir, download=download)
+
+    extract_dir: Path = stage_dir / f"nfpm-{version}-linux-{arch}"
+    nfpm_bin: Path = extract_dir / NFPM_BINARY_NAME
+    if nfpm_bin.is_file():
+        return nfpm_bin
+
+    temporary_dir: Path = stage_dir / f".nfpm-{version}-linux-{arch}.tmp"
+    if temporary_dir.exists():
+        shutil.rmtree(temporary_dir)
+    temporary_dir.mkdir(parents=True)
+    try:
+        _extract_tar_members(archive, temporary_dir)
+        extracted_bin: Path = temporary_dir / NFPM_BINARY_NAME
+        if not extracted_bin.is_file():
+            raise RuntimeError(f"nfpm 归档解压后找不到 {NFPM_BINARY_NAME} 二进制：{archive}")
+        extracted_bin.chmod(0o755)
+        temporary_dir.rename(extract_dir)
+    finally:
+        if temporary_dir.exists():
+            shutil.rmtree(temporary_dir, ignore_errors=True)
+    return nfpm_bin
+
+def deb_command_output(argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> str:
+
+    result: subprocess.CompletedProcess[str] = subprocess.run(
+        list(argv), cwd=cwd, env=dict(env), capture_output=True, text=True, check=False
+    )
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"命令失败（退出码 {result.returncode}）：{' '.join(argv)}\n"
+            f"cwd={cwd}\nstdout={result.stdout}\nstderr={result.stderr}"
+        )
+    return result.stdout
+
+def deb_output_name(package_name: str, version: str, arch: str) -> str:
+
+    return f"{package_name}_{version}_{arch}.deb"
+
+def deb_data_members(deb: Path, *, capture: DebOutputFunc = deb_command_output) -> dict[str, str]:
+
+    listing: str = capture(["dpkg-deb", "-c", str(deb)], TUNNEL_ROOT, dict(os.environ))
+    members: dict[str, str] = {}
+    for line in listing.splitlines():
+        if not line.strip():
+            continue
+        fields: list[str] = line.split(None, 5)
+        if len(fields) != 6:
+            raise RuntimeError(f"dpkg-deb -c 输出行无法解析：{line!r}（{deb}）")
+        mode: str = fields[0]
+        path_field: str = fields[5]
+        if mode.startswith("d"):
+            continue
+        path: str = path_field.split(" -> ", 1)[0].removeprefix("./").rstrip("/")
+        members[path] = mode
+    return members
+
+def deb_control_field(deb: Path, field: str, *, capture: DebOutputFunc = deb_command_output) -> str:
+
+    output: str = capture(["dpkg-deb", "-f", str(deb), field], TUNNEL_ROOT, dict(os.environ))
+    return output.strip()
+
+def deb_verify_contents(deb: Path, package_name: str, version: str, arch: str, *, capture: DebOutputFunc = deb_command_output) -> None:
+
+    expected: dict[str, str] = (
+        DEB_BASE_EXPECTED_FILES if package_name == "kailash-tunnel-client" else DEB_UI_EXPECTED_FILES
+    )
+    members: dict[str, str] = deb_data_members(deb, capture=capture)
+    missing: list[str] = sorted(set(expected) - set(members))
+    extra: list[str] = sorted(set(members) - set(expected))
+    if missing or extra:
+        raise RuntimeError(
+            f"{deb.name} 的数据成员与设计 §8.2 期望文件表不符："
+            f"缺失 {missing}，多余 {extra}"
+        )
+    for path in sorted(expected):
+        if members[path] != expected[path]:
+            raise RuntimeError(
+                f"{deb.name} 里 {path} 的权限位是 {members[path]}，期望 {expected[path]}"
+            )
+
+    actual_version: str = deb_control_field(deb, "Version", capture=capture)
+    if actual_version != version:
+        raise RuntimeError(f"{deb.name} 的 Version 是 {actual_version!r}，期望注入的 {version!r}")
+    actual_arch: str = deb_control_field(deb, "Architecture", capture=capture)
+    if actual_arch != arch:
+        raise RuntimeError(f"{deb.name} 的 Architecture 是 {actual_arch!r}，期望注入的 {arch!r}")
+
+    actual_depends: str = deb_control_field(deb, "Depends", capture=capture)
+    wanted_depends: str = (
+        "" if package_name == "kailash-tunnel-client"
+        else f"kailash-tunnel-client (= {version}), libgtk-4-1 (>= 4.14)"
+    )
+    if actual_depends != wanted_depends:
+        raise RuntimeError(
+            f"{deb.name} 的 Depends 是 {actual_depends!r}，期望 {wanted_depends!r}"
+        )
+
+def deb_verify_systemd_unit(deb: Path, *, runner: CommandRunner = run_command) -> None:
+
+    root: Path = Path(tempfile.mkdtemp(prefix="deb-verify-root."))
+    try:
+        runner(["dpkg-deb", "-x", str(deb), str(root)], TUNNEL_ROOT, dict(os.environ))
+        shutil.copytree(HOST_SYSTEMD_UNIT_DIR, root / "usr/lib/systemd/system", dirs_exist_ok=True)
+        runner(
+            [
+                "systemd-analyze", "verify", f"--root={root}",
+                "/usr/lib/systemd/system/kailash-tunnel-client.service",
+            ],
+            TUNNEL_ROOT,
+            dict(os.environ),
+        )
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+def package_deb(
+    config_name: str,
+    package_name: str,
+    version: str,
+    arch: str,
+    nfpm_bin: Path,
+    dist_dir: Path,
+    *,
+    runner: CommandRunner = run_command,
+) -> Path:
+
+    if version.startswith("v"):
+        raise ValueError(f"deb 版本不能带 v 前缀（nfpm 会把它当版本的一部分）：{version!r}")
+    dist_dir.mkdir(parents=True, exist_ok=True)
+    env: dict[str, str] = dict(os.environ)
+    env["VERSION"] = version
+    env["ARCH"] = arch
+    runner(
+        [str(nfpm_bin), "package", "-f", config_name, "-p", "deb", "-t", str(dist_dir)],
+        PACKAGING_LINUX_DIR,
+        env,
+    )
+    output: Path = dist_dir / deb_output_name(package_name, version, arch)
+    if not output.is_file():
+        raise RuntimeError(
+            f"nfpm 没有按设计 §9.2 的名字产出：期望 {output}（检查 nfpm 配置的 name/版本注入）"
+        )
+    return output
+
+def package_all_debs(
+    pins: Mapping[str, str],
+    version: str,
+    *,
+    stage_dir: Path = STAGE_DIR,
+    dist_dir: Path = DIST_DIR,
+    runner: CommandRunner = run_command,
+    capture: DebOutputFunc = deb_command_output,
+    download: DownloadFunc = download_url,
+) -> list[Path]:
+
+    nfpm_bin: Path = ensure_nfpm(pins, stage_dir, download=download)
+    outputs: list[Path] = []
+    for target in TARGETS:
+        if target.goos != "linux":
+            continue
+        for config_name, package_name in DEB_PACKAGES:
+            deb: Path = package_deb(
+                config_name, package_name, version, target.goarch, nfpm_bin, dist_dir, runner=runner
+            )
+            deb_verify_contents(deb, package_name, version, target.goarch, capture=capture)
+            if package_name == "kailash-tunnel-client":
+                deb_verify_systemd_unit(deb, runner=runner)
+            outputs.append(deb)
+    return outputs
+
+TARBALL_TOP_DIR: str = "kailash-tunnel-client"
+
+TARBALL_EXECUTABLE_NAMES: tuple[str, str, str] = (
+    "kailash-tunnel-client",
+    "kailash-tunnel-client-ui",
+    "chisel",
+)
+TARBALL_README_NAME: str = "README.md"
+
+TARBALL_README_SOURCE: Path = PACKAGING_LINUX_DIR / "tarball-README.md"
+
+def targz_output_name(version: str, arch: str) -> str:
+
+    return f"kailash-tunnel-client-{version}-linux-{arch}.tar.gz"
+
+def package_linux_targz(
+    version: str,
+    arch: str,
+    dist_dir: Path = BUILD_DIST_DIR,
+    output_dir: Path = DIST_DIR,
+) -> Path:
+
+    build_dir: Path = dist_dir / f"linux-{arch}"
+    sources: dict[str, Path] = {
+        name: build_dir / name for name in (*TARBALL_EXECUTABLE_NAMES, TARBALL_README_NAME)
+    }
+    sources[TARBALL_README_NAME] = TARBALL_README_SOURCE
+    for name, path in sources.items():
+        if not path.is_file():
+            raise RuntimeError(f"压缩包输入缺失：{name}（{path}）——先编译或补齐再打包")
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output: Path = output_dir / targz_output_name(version, arch)
+    with tarfile.open(output, "w:gz") as tar:
+        directory: tarfile.TarInfo = tarfile.TarInfo(TARBALL_TOP_DIR)
+        directory.type = tarfile.DIRTYPE
+        directory.mode = 0o755
+        directory.uid = directory.gid = 0
+        directory.uname = directory.gname = ""
+        tar.addfile(directory)
+        for name in (*TARBALL_EXECUTABLE_NAMES, TARBALL_README_NAME):
+            source: Path = sources[name]
+            info: tarfile.TarInfo = tar.gettarinfo(str(source), arcname=f"{TARBALL_TOP_DIR}/{name}")
+
+            info.mode = 0o755 if name in TARBALL_EXECUTABLE_NAMES else 0o644
+            info.uid = info.gid = 0
+            info.uname = info.gname = ""
+            with source.open("rb") as handle:
+                tar.addfile(info, handle)
+    return output
+
+def package_all_targzs(
+    version: str,
+    *,
+    dist_dir: Path = BUILD_DIST_DIR,
+    output_dir: Path = DIST_DIR,
+) -> list[Path]:
+
+    return [
+        package_linux_targz(version, target.goarch, dist_dir, output_dir)
+        for target in TARGETS
+        if target.goos == "linux"
+    ]
+
 if __name__ == "__main__":
     main()

@@ -246,8 +246,15 @@ def validate_outputs(outputs: tuple[Path, ...]) -> None:
     for path in outputs:
         data: bytes = path.read_bytes()
         if path.suffix == ".png":
-            match: re.Match[str] | None = re.fullmatch(r"(\d+)x(\d+)", path.parent.name)
-            size: int = int(match.group(1)) if match is not None else (32 if "@2x" in path.name else 16)
+
+            if path.parent.name == "apps":
+                match: re.Match[str] | None = re.fullmatch(r"(\d+)x(\d+)", path.parent.parent.name)
+                if match is None:
+                    raise ValueError(f"hicolor 图标路径缺尺寸目录：{path}")
+                size: int = int(match.group(1))
+            else:
+                match = re.fullmatch(r"(\d+)x(\d+)", path.parent.name)
+                size = int(match.group(1)) if match is not None else (32 if "@2x" in path.name else 16)
             validate_png(data, size)
         elif path.suffix == ".ico":
             validate_ico(data)
@@ -327,7 +334,8 @@ def output_paths() -> tuple[Path, ...]:
         for suffix in ("", "@2x")
     )
     hicolor: tuple[Path, ...] = tuple(
-        ICON_OUTPUT_DIR / "hicolor" / f"{size}x{size}" / "kailash-tunnel-client.png" for size in APP_SIZES
+        ICON_OUTPUT_DIR / "hicolor" / f"{size}x{size}" / "apps" / "kailash-tunnel-client.png"
+        for size in APP_SIZES
     )
     return tray + hicolor + (ICON_OUTPUT_DIR / "kailash-tunnel-client.ico", ICON_OUTPUT_DIR / "kailash-tunnel-client.icns")
 
@@ -366,7 +374,7 @@ def generate(resvg: Path, force: bool) -> None:
 
     app_images: dict[int, bytes] = {}
     for size in APP_SIZES:
-        png: Path = ICON_OUTPUT_DIR / "hicolor" / f"{size}x{size}" / "kailash-tunnel-client.png"
+        png: Path = ICON_OUTPUT_DIR / "hicolor" / f"{size}x{size}" / "apps" / "kailash-tunnel-client.png"
         render_png(resvg, LOGO_PATH, png, size)
         app_images[size] = png.read_bytes()
     write_ico(app_images, ICON_OUTPUT_DIR / "kailash-tunnel-client.ico")
