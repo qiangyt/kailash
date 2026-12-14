@@ -253,7 +253,6 @@ public class AuditFacade implements AuditApi {
     SlotEntity slot = slotService.findSlot(slotId).orElse(null);
     if (slot == null
         ? (queryService.acquiredByOwner(slotId, current.userId())
-
             || queryService.acquiredBy(slotId, current.username()))
         : current.userId().equals(slot.getOwner())) {
       return;

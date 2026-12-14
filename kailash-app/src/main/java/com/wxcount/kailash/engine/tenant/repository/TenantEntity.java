@@ -35,9 +35,7 @@ public class TenantEntity {
   @Column(nullable = false)
   private Instant updatedAt;
 
-  public TenantEntity() {
-
-  }
+  public TenantEntity() {}
 
   public String getTenantId() {
     return tenantId;

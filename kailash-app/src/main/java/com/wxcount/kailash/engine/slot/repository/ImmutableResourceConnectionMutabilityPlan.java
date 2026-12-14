@@ -12,5 +12,4 @@ public final class ImmutableResourceConnectionMutabilityPlan
     extends ImmutableMutabilityPlan<ResourceConnection> {
 
   private static final long serialVersionUID = 1L;
-
 }

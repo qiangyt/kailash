@@ -100,9 +100,7 @@ public class InstanceEntity {
   @Convert(converter = SupportedVersionsConverter.class)
   private List<String> supportedVersions;
 
-  public InstanceEntity() {
-
-  }
+  public InstanceEntity() {}
 
   public Long getId() {
     return id;
@@ -282,7 +280,6 @@ public class InstanceEntity {
     }
 
     @Override
-
     @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
     public Map<String, String> convertToEntityAttribute(String json) {
       if (json == null) {
@@ -309,7 +306,6 @@ public class InstanceEntity {
     }
 
     @Override
-
     @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
     public Map<String, Long> convertToEntityAttribute(String json) {
       if (json == null) {
@@ -337,7 +333,6 @@ public class InstanceEntity {
     }
 
     @Override
-
     @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
     public List<String> convertToEntityAttribute(String json) {
       if (json == null) {

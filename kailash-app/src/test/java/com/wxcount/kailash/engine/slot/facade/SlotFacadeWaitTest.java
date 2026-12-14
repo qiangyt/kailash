@@ -266,9 +266,7 @@ class SlotFacadeWaitTest {
     assertThat(Duration.ofNanos(System.nanoTime() - start).toMillis())
         .as("WAIT must give up at the deadline, not meaningfully earlier")
         .isGreaterThanOrEqualTo(80);
-    assertThat(slotStore.findAll())
-        .as("no residue from any failed WAIT attempt")
-        .hasSize(1);
+    assertThat(slotStore.findAll()).as("no residue from any failed WAIT attempt").hasSize(1);
   }
 
   @Test

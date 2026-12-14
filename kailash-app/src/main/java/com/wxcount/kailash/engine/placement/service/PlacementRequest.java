@@ -44,9 +44,7 @@ public record PlacementRequest(
     private Map<String, Long> queuedOpsByAgent = Map.of();
     private Map<String, Long> activeSlotsByInstance = Map.of();
 
-    private Builder() {
-
-    }
+    private Builder() {}
 
     public Builder tenantId(String tenantId) {
       this.tenantId = tenantId;

@@ -111,8 +111,7 @@ class ProbeFacadeTest {
 
     assertThatThrownBy(() -> facade.health("ghost")).isInstanceOf(NotFoundException.class);
 
-    verify(slotService, never()).probeHealth( any());
-
+    verify(slotService, never()).probeHealth(any());
   }
 
   @Test
@@ -126,8 +125,7 @@ class ProbeFacadeTest {
         .isInstanceOf(ForbiddenException.class)
         .hasMessageContaining("slot slot-x belongs to another user");
 
-    verify(slotService, never()).probeHealth( any());
-
+    verify(slotService, never()).probeHealth(any());
   }
 
   @Test
@@ -138,8 +136,7 @@ class ProbeFacadeTest {
 
     assertThatThrownBy(() -> facade.health("slot-x")).isInstanceOf(UnauthorizedException.class);
 
-    verify(slotService, never()).probeHealth( any());
-
+    verify(slotService, never()).probeHealth(any());
   }
 
   @Test
@@ -170,8 +167,7 @@ class ProbeFacadeTest {
     assertThatThrownBy(() -> facade.logs("ghost", 0, 50, null))
         .isInstanceOf(NotFoundException.class);
 
-    verify(slotService, never()).probeLogs( any(), anyInt(), anyInt(), any());
-
+    verify(slotService, never()).probeLogs(any(), anyInt(), anyInt(), any());
   }
 
   @Test
@@ -199,8 +195,7 @@ class ProbeFacadeTest {
 
     assertThatThrownBy(() -> facade.stats("slot-x")).isInstanceOf(ForbiddenException.class);
 
-    verify(slotService, never()).probeStats( any());
-
+    verify(slotService, never()).probeStats(any());
   }
 
   @Test

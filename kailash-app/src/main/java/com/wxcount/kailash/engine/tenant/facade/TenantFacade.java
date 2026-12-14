@@ -72,7 +72,6 @@ public class TenantFacade implements TenantsApi {
             .find(tenantId)
             .map(
                 row -> {
-
                   @SuppressWarnings("PMD.UseConcurrentHashMap")
                   Map<String, Object> old = new LinkedHashMap<>();
                   old.put(

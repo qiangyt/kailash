@@ -48,7 +48,6 @@ import org.springframework.stereotype.Service;
 
 @Slf4j
 @Service
-
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class InstanceService {
 

@@ -55,9 +55,7 @@ public class SlotStatsSampleEntity {
   @Column(columnDefinition = "text")
   private String extraJson;
 
-  public SlotStatsSampleEntity() {
-
-  }
+  public SlotStatsSampleEntity() {}
 
   public Long getId() {
     return id;

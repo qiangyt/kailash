@@ -380,7 +380,7 @@ class KailashSlotTest {
     KailashSlot kailashSlot =
         KailashSlot.forTestingWithoutSnapshot(apiClient, slotApi, snapshotApi, hatchetSpec());
 
-    verify(slotApi, org.mockito.Mockito.never()).snapshot( any(), any());
+    verify(slotApi, org.mockito.Mockito.never()).snapshot(any(), any());
 
     assertThat(kailashSlot.connection().host()).isEqualTo("172.17.0.1");
     assertThat(kailashSlot.connection().port()).isEqualTo(47434);

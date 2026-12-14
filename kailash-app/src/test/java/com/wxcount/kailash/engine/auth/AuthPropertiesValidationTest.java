@@ -30,7 +30,7 @@ class AuthPropertiesValidationTest {
   @Test
   @DisplayName("missing kailash.auth.root-password -> BindValidationException fail-fast")
   void missingRootPassword_failsFast() {
-    runnerWith( )
+    runnerWith()
         .run(
             context -> {
               assertThat(context).hasFailed();

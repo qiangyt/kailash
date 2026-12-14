@@ -76,7 +76,6 @@ class UsageServiceTest {
             hourlyRepository,
             userRepository,
             emptyProvider());
-
   }
 
   @Test
@@ -163,9 +162,8 @@ class UsageServiceTest {
   void sweeperReclaimedRelease_countsTowardOwner() {
     when(auditEventRepository.findAll(any(Specification.class)))
         .thenReturn(
-            List.of(
+            List.of(auditRow(AuditEventType.RELEASE, "SUCCESS", "u1", "system", 5000L, T0)));
 
-                auditRow(AuditEventType.RELEASE, "SUCCESS", "u1", "system", 5000L, T0)));
     UsageSummaryPage page = service.usageSummary(ROOT, null, null, 0, 20, "u1");
 
     assertThat(page.items()).hasSize(1);
@@ -404,9 +402,7 @@ class UsageServiceTest {
     when(auditEventRepository.findAll(any(Specification.class)))
         .thenReturn(
             List.of(
-
                 auditRow(AuditEventType.ACQUIRE, "FAILURE", "u-self", "self-name", null, T0),
-
                 auditRow(
                     AuditEventType.ACQUIRE,
                     "SUCCESS",
@@ -414,7 +410,6 @@ class UsageServiceTest {
                     "self-name",
                     null,
                     T0.plusSeconds(120)),
-
                 auditRow(AuditEventType.ACQUIRE, "FAILURE", null, "self-name", null, T0)));
 
     when(hourlyRepository.findByOwner("u-self"))

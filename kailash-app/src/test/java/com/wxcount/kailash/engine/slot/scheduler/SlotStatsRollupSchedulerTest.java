@@ -86,7 +86,6 @@ class SlotStatsRollupSchedulerTest {
     verify(slotStatsFacade).initRollupState(LAST_COMPLETED_HOUR.minus(Duration.ofHours(1)));
 
     verify(slotStatsFacade, never()).rollupHour(any());
-
   }
 
   @Test
@@ -157,7 +156,6 @@ class SlotStatsRollupSchedulerTest {
     verify(slotStatsFacade).rollupHour(LAST_COMPLETED_HOUR.minus(Duration.ofHours(1)));
 
     verify(slotStatsFacade, never()).rollupHour(eq(LAST_COMPLETED_HOUR));
-
   }
 
   @Test
@@ -168,7 +166,6 @@ class SlotStatsRollupSchedulerTest {
     scheduler.rollupOnce();
 
     verify(slotStatsFacade, never()).rollupHour(any());
-
   }
 
   @Test
@@ -278,7 +275,6 @@ class SlotStatsRollupSchedulerTest {
     assertThatCode(() -> scheduler.rollupOnce()).doesNotThrowAnyException();
 
     verify(slotStatsFacade, never()).rollupHour(any());
-
   }
 
   @Test

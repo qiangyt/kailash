@@ -50,9 +50,7 @@ public class CredentialGroupEntity {
 
   @Column private String groupHex;
 
-  public CredentialGroupEntity() {
-
-  }
+  public CredentialGroupEntity() {}
 
   public CredentialGroupEntity(
       String category,

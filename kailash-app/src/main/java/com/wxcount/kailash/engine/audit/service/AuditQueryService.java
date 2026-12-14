@@ -50,7 +50,6 @@ import tools.jackson.databind.JsonNode;
 
 @Service
 @Slf4j
-
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class AuditQueryService {
 
@@ -557,7 +556,6 @@ public class AuditQueryService {
         entity.getCallerApp(),
         entity.getCallerRun(),
         entity.getOperator(),
-
         entity.getOwnerUserId(),
         entity.getTenantId(),
         entity.getAgentId(),

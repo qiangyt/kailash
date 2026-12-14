@@ -200,8 +200,7 @@ class SlotFacadeIdempotencyTest {
     when(selfFacade.acquireClaimInTransaction(any(), anyString(), any(), any()))
         .thenThrow(idemDive())
         .thenThrow(idemDive());
-    when(slotService.findIdempotentSlot("u1", "engine-test", "k"))
-        .thenReturn(Optional.empty());
+    when(slotService.findIdempotentSlot("u1", "engine-test", "k")).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> facade.acquire(keyedRequest()))
         .isInstanceOf(ConflictException.class)

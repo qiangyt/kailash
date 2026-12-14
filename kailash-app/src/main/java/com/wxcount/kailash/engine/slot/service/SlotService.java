@@ -85,7 +85,6 @@ import tools.jackson.databind.node.ObjectNode;
 
 @Service
 @Slf4j
-
 @SuppressWarnings({"PMD.CouplingBetweenObjects", "PMD.ExcessivePublicCount"})
 public class SlotService {
 
@@ -237,8 +236,7 @@ public class SlotService {
 
     String category = spec.category();
     validateTimeout(spec);
-    requireKnownCategory(
-        category);
+    requireKnownCategory(category);
     validateVersion(spec, category);
     seedLimitValidator.validate(spec);
     checkTotalCapacity(category);
@@ -975,8 +973,7 @@ public class SlotService {
 
     snap.setTenantId(slot.getTenantId());
     snap.setSnapshotRef(null);
-    snap.setAutoDeleteOnRelease(
-        autoDeleteOnRelease);
+    snap.setAutoDeleteOnRelease(autoDeleteOnRelease);
 
     snap.setSourceInstanceName(slot.getInstanceName());
     snap.setCreatedAt(Instant.now());
@@ -1014,8 +1011,7 @@ public class SlotService {
     } else if (snapshotStoreProvider.getIfAvailable() != null) {
 
       try {
-        snap.setSizeBytes(
-            snapshotStoreProvider.getIfAvailable().size(ref));
+        snap.setSizeBytes(snapshotStoreProvider.getIfAvailable().size(ref));
       } catch (SnapshotStoreException e) {
 
         log.warn(
@@ -1299,8 +1295,7 @@ public class SlotService {
         "timeoutSeconds", Duration.between(slot.getCreatedAt(), slot.getExpiresAt()).toSeconds());
     detail.put("expiresAt", slot.getExpiresAt().toString());
     if (snapshotId != null) {
-      detail.put(
-          "snapshotId", snapshotId);
+      detail.put("snapshotId", snapshotId);
     }
     return mapper.writeValueAsString(detail);
   }

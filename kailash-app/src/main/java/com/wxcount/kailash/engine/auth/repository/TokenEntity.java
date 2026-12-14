@@ -32,9 +32,7 @@ public class TokenEntity {
   @Column(name = "revoked_at")
   private Instant revokedAt;
 
-  public TokenEntity() {
-
-  }
+  public TokenEntity() {}
 
   public String getTokenHash() {
     return tokenHash;

@@ -76,8 +76,7 @@ class SlotTimeoutSweeperTest {
 
     verify(slotFacade).releaseInternal("slot-x", TriggerSource.SWEEPER);
 
-    verify(slotFacade, never()).release( anyString());
-
+    verify(slotFacade, never()).release(anyString());
   }
 
   @Test
@@ -113,8 +112,7 @@ class SlotTimeoutSweeperTest {
 
     verify(slotFacade).listExpiredSlots();
 
-    verify(slotFacade, never()).releaseInternal( anyString(), any());
-
+    verify(slotFacade, never()).releaseInternal(anyString(), any());
   }
 
   @Test

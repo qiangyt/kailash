@@ -152,7 +152,6 @@ public class AgentConnectionRegistry {
           agentReconcileFacade.reconcileOnReconnect(connectionKey);
         }
         case NOTIFY_HEARTBEAT -> {
-
           if (agentRegistryFacade.isAgentIdentityValid(principal)) {
             agentRegistryFacade.heartbeat(
                 principal, decode(request.params(), AgentMessages.HeartbeatRequest.class));
@@ -164,7 +163,6 @@ public class AgentConnectionRegistry {
           }
         }
         case NOTIFY_AGENT_RESULTS ->
-
             agentReconcileFacade.applyAgentResults(
                 connectionKey, decodeOpReports(request.params()));
         default ->

@@ -6,7 +6,6 @@ package com.wxcount.kailash.engine.cdprelay;
 
 import com.wxcount.kailash.cdprelay.seam.RelayAuthorizer;
 import com.wxcount.kailash.engine.slot.facade.SlotFacade;
-import com.wxcount.kailash.engine.slot.repository.SlotEntity;
 import com.wxcount.kailash.sdk.auth.AuthContext;
 
 public final class EngineRelayAuthorizer implements RelayAuthorizer {

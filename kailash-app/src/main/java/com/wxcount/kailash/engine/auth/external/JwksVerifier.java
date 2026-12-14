@@ -137,7 +137,6 @@ public class JwksVerifier {
             .filter(k -> kid == null || kid.equals(k.getKeyID()))
             .map(
                 k -> {
-
                   OctetKeyPair okp = (OctetKeyPair) k;
                   return okp.isPrivate() ? okp.toPublicJWK() : okp;
                 })

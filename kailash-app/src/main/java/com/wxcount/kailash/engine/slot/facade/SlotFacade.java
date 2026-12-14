@@ -61,7 +61,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Component
 @Slf4j
-
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class SlotFacade implements SlotApi {
 
@@ -162,8 +161,7 @@ public class SlotFacade implements SlotApi {
     if (idempotent != null) {
       return idempotent;
     }
-    ResolvedSnapshot snapshot =
-        resolveSnapshotRef(request, identity.tenantId());
+    ResolvedSnapshot snapshot = resolveSnapshotRef(request, identity.tenantId());
     SlotEntity slot;
     try {
       slot =
@@ -689,7 +687,6 @@ public class SlotFacade implements SlotApi {
         snap.getSlotId(),
         snap.getCreatedAt(),
         snap.isAutoDeleteOnRelease(),
-
         snap.getSizeBytes(),
         snap.getCategory(),
         snap.getAgentId(),

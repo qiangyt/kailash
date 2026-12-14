@@ -18,7 +18,6 @@ public class InstanceControllerApi implements com.wxcount.kailash.sdk.api.Instan
   }
 
   @Override
-
   @SuppressWarnings("PMD.UseDiamondOperator")
   public List<com.wxcount.kailash.sdk.dto.InstanceDescriptor> listInstances(String category) {
     String path =

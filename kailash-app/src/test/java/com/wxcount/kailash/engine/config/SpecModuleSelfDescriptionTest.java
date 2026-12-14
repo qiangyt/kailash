@@ -38,7 +38,6 @@ class SpecModuleSelfDescriptionTest {
     List<SpecModule> modules =
         ServiceLoader.load(SpecModule.class).stream()
             .map(ServiceLoader.Provider::get)
-
             .filter(module -> !isFromTestOutput(module.getClass()))
             .toList();
     Set<String> categories =

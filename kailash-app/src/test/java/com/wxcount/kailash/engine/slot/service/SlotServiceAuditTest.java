@@ -523,8 +523,7 @@ class SlotServiceAuditTest {
                     new AcquireRequest(spec), "u7", null, PlacementIdentity.PLATFORM))
         .isInstanceOf(BadRequestException.class);
 
-    verify(auditService, never()).record( any());
-
+    verify(auditService, never()).record(any());
   }
 
   @Test
@@ -594,7 +593,7 @@ class SlotServiceAuditTest {
 
     verify(snapshotRepository).findBySlotId("slot-1");
 
-    verify(snapshotRepository, never()).deleteById( anyString());
+    verify(snapshotRepository, never()).deleteById(anyString());
 
     verify(slotRepository).deleteById("slot-1");
     AuditEventRecord rec = captureSingleRecord();
@@ -662,8 +661,7 @@ class SlotServiceAuditTest {
     assertThat(rec.failureReason()).contains("cleanup-failed");
     assertDurationBounded(rec);
 
-    verify(slotRepository, never()).deleteById( anyString());
-
+    verify(slotRepository, never()).deleteById(anyString());
   }
 
   @Test
@@ -842,7 +840,7 @@ class SlotServiceAuditTest {
 
     verify(snapshotRepository).deleteById("snap-cas-1");
 
-    verify(snapshotRepository, never()).deleteById( eq("snap-cas-2"));
+    verify(snapshotRepository, never()).deleteById(eq("snap-cas-2"));
 
     ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
     verify(auditService, times(2)).record(captor.capture());
@@ -893,7 +891,7 @@ class SlotServiceAuditTest {
 
     release("slot-tpl", TriggerSource.API);
 
-    verify(snapshotRepository, never()).deleteById( anyString());
+    verify(snapshotRepository, never()).deleteById(anyString());
 
     ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
     verify(auditService, times(1)).record(captor.capture());

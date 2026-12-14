@@ -5,7 +5,6 @@
 package com.wxcount.kailash.engine.slot.service;
 
 import com.wxcount.common.error.SystemErrorCode;
-import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.common.exception.InternalErrorException;
 import com.wxcount.common.exception.ServiceUnavailableException;
 import com.wxcount.kailash.engine.auth.external.RemoteUserDirectory;
@@ -231,7 +230,6 @@ public class SlotQueryService {
                         s.getSlotId(),
                         s.getCreatedAt(),
                         s.isAutoDeleteOnRelease(),
-
                         s.getSizeBytes(),
                         s.getCategory(),
                         s.getAgentId(),

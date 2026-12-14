@@ -26,7 +26,6 @@ import java.time.Instant;
       @Index(name = "idx_ka_audit_caller", columnList = "caller_app, caller_run"),
       @Index(name = "idx_ka_audit_category_time", columnList = "category, occurred_at"),
       @Index(name = "idx_ka_audit_occurred_at", columnList = "occurred_at"),
-
       @Index(name = "idx_ka_audit_tenant", columnList = "tenant_id"),
       @Index(name = "idx_ka_audit_agent", columnList = "agent_id"),
       @Index(name = "idx_ka_audit_owner_time", columnList = "owner_user_id, occurred_at")
@@ -95,9 +94,7 @@ public class AuditEventEntity {
   @Column(length = 45)
   private String clientIp;
 
-  public AuditEventEntity() {
-
-  }
+  public AuditEventEntity() {}
 
   public Long getId() {
     return id;

@@ -46,9 +46,7 @@ public class AffinityEntity {
   @Column(nullable = false)
   private Instant updatedAt;
 
-  public AffinityEntity() {
-
-  }
+  public AffinityEntity() {}
 
   public String getTenantId() {
     return tenantId;
@@ -114,9 +112,7 @@ public class AffinityEntity {
     private String clientId;
     private String category;
 
-    public AffinityId() {
-
-    }
+    public AffinityId() {}
 
     public AffinityId(String tenantId, String clientId, String category) {
       this.tenantId = tenantId;

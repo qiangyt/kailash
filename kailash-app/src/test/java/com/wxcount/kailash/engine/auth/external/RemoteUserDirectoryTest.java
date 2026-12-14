@@ -385,8 +385,7 @@ class RemoteUserDirectoryTest {
   @DisplayName(
       "unreachable (connection refused) -> Optional.empty (degradation semantics: handling belongs to the consumer)")
   void unreachable_returnsEmpty() {
-    RemoteUserDirectory directory =
-        directory(propsFor("http://127.0.0.1:1"), new MutableClock());
+    RemoteUserDirectory directory = directory(propsFor("http://127.0.0.1:1"), new MutableClock());
     assertTrue(directory.current().isEmpty(), "connection refused -> empty (no exception escapes)");
   }
 

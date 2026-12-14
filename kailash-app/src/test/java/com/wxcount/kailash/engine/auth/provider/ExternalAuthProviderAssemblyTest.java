@@ -69,7 +69,7 @@ class ExternalAuthProviderAssemblyTest {
       "mode missing -> ExternalAuthProvider/JwksVerifier/RemoteUserDirectory all not assembled"
           + " (zero change to local behavior)")
   void modeMissing_externalNotAssembled() {
-    runnerWith(externalProps() )
+    runnerWith(externalProps())
         .run(
             context -> {
               assertThat(context).hasNotFailed();

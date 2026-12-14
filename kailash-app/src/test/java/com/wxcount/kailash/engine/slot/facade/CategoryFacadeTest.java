@@ -58,11 +58,7 @@ class CategoryFacadeTest {
     enablement = mock(CategoryEnablement.class);
     facade =
         new CategoryFacade(
-            categoryService,
-            instanceService,
-            enablement,
-            mock(AuditService.class),
-            () -> facade);
+            categoryService, instanceService, enablement, mock(AuditService.class), () -> facade);
   }
 
   @org.junit.jupiter.api.AfterEach
@@ -157,8 +153,7 @@ class CategoryFacadeTest {
     verify(instanceService).lockAllForCategory("fake-cat");
     verify(categoryService).countActiveSlots("fake-cat");
 
-    verify(enablement, never()).setEnabled( any(), anyBoolean());
-
+    verify(enablement, never()).setEnabled(any(), anyBoolean());
   }
 
   @Test
@@ -196,10 +191,9 @@ class CategoryFacadeTest {
 
     assertThatThrownBy(() -> facade.disable("fake-cat")).isInstanceOf(ConflictException.class);
 
-    verify(categoryService, never()).countActiveSlots( any());
+    verify(categoryService, never()).countActiveSlots(any());
 
-    verify(enablement, never()).setEnabled( any(), anyBoolean());
-
+    verify(enablement, never()).setEnabled(any(), anyBoolean());
   }
 
   @Test

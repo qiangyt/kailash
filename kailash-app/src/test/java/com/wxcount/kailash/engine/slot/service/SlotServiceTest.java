@@ -204,7 +204,7 @@ class SlotServiceTest {
 
     SlotEntity result = acquire(request, OWNER_ID);
 
-    verify(driver, never()).provision( any(), any());
+    verify(driver, never()).provision(any(), any());
 
     assertThat(result.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
   }
@@ -222,7 +222,7 @@ class SlotServiceTest {
         .acquire(
             argThat((ShellRequest r) -> r != null && "idx-allocated".equals(r.resourceName())));
 
-    verify(driver, never()).provision( any(), any());
+    verify(driver, never()).provision(any(), any());
 
     assertThat(result.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
     assertThat(result.getResourceName()).isEqualTo("idx-allocated");
@@ -314,7 +314,7 @@ class SlotServiceTest {
                 assertThat(((BadRequestException) t).getErrorCode())
                     .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID));
 
-    verify(driver, never()).provision( any(), any());
+    verify(driver, never()).provision(any(), any());
 
     assertThat(slotStore.findById(allocated.getSlotId()).get().getStatus())
         .isEqualTo(SlotStatus.ALLOCATED);
@@ -514,8 +514,7 @@ class SlotServiceTest {
 
     verify(snapshotMeta).findBySlotId("order-relay");
 
-    verify(snapshotMeta, never()).deleteById( anyString());
-
+    verify(snapshotMeta, never()).deleteById(anyString());
   }
 
   @Test
@@ -637,8 +636,7 @@ class SlotServiceTest {
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("timeoutSeconds");
 
-    verify(driver, never()).acquire( any( ShellRequest.class));
-
+    verify(driver, never()).acquire(any(ShellRequest.class));
   }
 
   @Test
@@ -876,8 +874,7 @@ class SlotServiceTest {
   void findAliveSlotIds_emptyInputReturnsEmpty() {
     assertThat(service.findAliveSlotIds(List.of())).isEmpty();
 
-    verify(slotStore, never()).findBySlotIdIn( any());
-
+    verify(slotStore, never()).findBySlotIdIn(any());
   }
 
   @Test

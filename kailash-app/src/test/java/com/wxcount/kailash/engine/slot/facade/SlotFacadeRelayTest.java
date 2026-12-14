@@ -302,8 +302,7 @@ class SlotFacadeRelayTest {
               assertThat(e.getMessage()).contains("requires AGENT or ROOT");
             });
 
-    verify(slotService, never()).findAliveSlotIds( any());
-
+    verify(slotService, never()).findAliveSlotIds(any());
   }
 
   @Test

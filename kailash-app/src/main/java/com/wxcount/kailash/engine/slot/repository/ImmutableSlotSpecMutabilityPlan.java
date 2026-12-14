@@ -11,5 +11,4 @@ import org.hibernate.type.descriptor.java.ImmutableMutabilityPlan;
 public final class ImmutableSlotSpecMutabilityPlan extends ImmutableMutabilityPlan<SlotSpec> {
 
   private static final long serialVersionUID = 1L;
-
 }

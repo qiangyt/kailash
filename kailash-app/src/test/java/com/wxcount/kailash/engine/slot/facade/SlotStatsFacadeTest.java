@@ -141,7 +141,6 @@ class SlotStatsFacadeTest {
     verify(slotStatsService, never()).aggregateHour(any(Instant.class), any(Instant.class));
     verify(slotStatsService, never()).deleteHourlyByBucket(any());
     verify(slotStatsService, never()).saveHourlyRows(any());
-
   }
 
   @Test
