@@ -6,11 +6,16 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import gzip
 import hashlib
 import importlib.util
 import io
+import lzma
+import os
 import plistlib
 import re
+from dataclasses import dataclass
 from importlib.machinery import ModuleSpec
 from pathlib import Path
 from types import ModuleType
@@ -23,6 +28,8 @@ import tarfile
 import pytest
 
 BUILD_PACKAGES_PATH: Path = Path(__file__).resolve().parents[1] / "build-packages.py"
+
+REPO_ROOT_FOR_TESTS: Path = Path(__file__).resolve().parents[2]
 
 REQUIRED_KEYS: tuple[str, ...] = (
     "CHISEL_FORK_VERSION",
@@ -60,6 +67,8 @@ class CommandRunner(Protocol):
 class OutputCapture(Protocol):
 
     def __call__(self, argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> str: ...
+
+PythonVersionInfo = tuple[int, int, int, str, int]
 
 class BuildPackages(Protocol):
 
@@ -167,11 +176,9 @@ class BuildPackages(Protocol):
 
     def deb_output_name(self, package_name: str, version: str, arch: str) -> str: ...
 
-    def deb_data_members(self, deb: Path, *, capture: OutputCapture = ...) -> dict[str, str]: ...
+    def deb_data_members(self, deb: Path) -> dict[str, str]: ...
 
-    def deb_control_field(
-        self, deb: Path, field: str, *, capture: OutputCapture = ...
-    ) -> str: ...
+    def deb_control_field(self, deb: Path, field: str) -> str: ...
 
     def deb_verify_contents(
         self,
@@ -179,9 +186,9 @@ class BuildPackages(Protocol):
         package_name: str,
         version: str,
         arch: str,
-        *,
-        capture: OutputCapture = ...,
     ) -> None: ...
+
+    def extract_deb_data(self, deb: Path, root: Path) -> None: ...
 
     def deb_verify_systemd_unit(self, deb: Path, *, runner: CommandRunner = ...) -> None: ...
 
@@ -205,7 +212,6 @@ class BuildPackages(Protocol):
         stage_dir: Path = ...,
         dist_dir: Path = ...,
         runner: CommandRunner = ...,
-        capture: OutputCapture = ...,
         download: Downloader = ...,
     ) -> list[Path]: ...
 
@@ -251,7 +257,6 @@ class BuildPackages(Protocol):
 
     PLATFORMS: Sequence[str]
     MAVEN_CONFIG_PATH: Path
-    DEFAULT_MSIINFO_PATH: Path
     CHECKSUMS_FILE_NAME: str
 
     def read_maven_version(self, path: Path) -> str: ...
@@ -292,13 +297,21 @@ class BuildPackages(Protocol):
 
     def msi_output_name(self, version: str, arch: str) -> str: ...
 
+    def msi_verify_package(
+        self,
+        msi_path: Path,
+        *,
+        version: str,
+        arch: str,
+        license_path: Path,
+        scripts_dir: Path = ...,
+    ) -> None: ...
+
     def all_artifact_names(self, version: str) -> list[str]: ...
 
     def platform_artifacts_present(
         self, platform: str, version: str, dist_dir: Path
     ) -> bool: ...
-
-    def resolve_msiinfo(self) -> Path: ...
 
     def assert_built_cli_version(
         self, version: str, *, capture: OutputCapture = ...
@@ -314,7 +327,6 @@ class BuildPackages(Protocol):
         *,
         runner: CommandRunner = ...,
         download: Downloader = ...,
-        capture: OutputCapture = ...,
         output_dir: Path = ...,
     ) -> None: ...
 
@@ -326,7 +338,6 @@ class BuildPackages(Protocol):
         *,
         runner: CommandRunner = ...,
         download: Downloader = ...,
-        capture: OutputCapture = ...,
         dist_dir: Path = ...,
     ) -> list[str]: ...
 
@@ -350,6 +361,15 @@ class BuildPackages(Protocol):
     def make_arg_parser(self) -> argparse.ArgumentParser: ...
 
     def selected_platforms(self, args: argparse.Namespace) -> list[str]: ...
+
+    def assert_prerequisites(
+        self,
+        platforms: Sequence[str],
+        *,
+        compile_only: bool,
+        version_info: PythonVersionInfo = ...,
+        path: str | None = ...,
+    ) -> None: ...
 
     def main(self, argv: Sequence[str] | None = None) -> None: ...
 
@@ -1086,6 +1106,8 @@ NFPM_FAKE_BYTES: bytes = b"fake-npm-tarball"
 
 VERSION_DEB: str = "0.10.4"
 
+BASE_SYMLINK_TARGET: str = "/usr/lib/kailash-tunnel-client/kailash-tunnel-client"
+
 NFPM_ARCHIVE_MEMBERS: tuple[str, ...] = (
     "nfpm",
     "LICENSE.md",
@@ -1114,34 +1136,281 @@ class FakeNFPMRunner:
         }
         target_dir.mkdir(parents=True, exist_ok=True)
         output: Path = target_dir / f"{deb_names[config_name]}_{env['VERSION']}_{env['ARCH']}.deb"
-        output.write_bytes(b"fake-deb")
-
-class FakeDebOutput:
-
-    def __init__(self, listing: str, fields: Mapping[str, str]) -> None:
-        self.listing: str = listing
-        self.fields: dict[str, str] = dict(fields)
-        self.calls: list[list[str]] = []
-
-    def __call__(self, argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> str:
-
-        argv_list: list[str] = [str(item) for item in argv]
-        self.calls.append(argv_list)
-        if argv_list[1] == "-c":
-            return self.listing
-        if argv_list[1] == "-f":
-            return self.fields.get(argv_list[-1], "") + "\n"
-        raise AssertionError(f"FakeDebOutput 没有为 {argv_list} 准备输出")
-
-def canned_dpkg_c_listing(modes: Mapping[str, str]) -> str:
-
-    lines: list[str] = ["drwxr-xr-x root/root 0 2026-12-14 09:40 ./"]
-    for path, mode in modes.items():
-        suffix: str = (
-            " -> /usr/lib/kailash-tunnel-client/kailash-tunnel-client" if mode.startswith("l") else ""
+        build: BuildPackages = cast(BuildPackages, load_module())
+        output.write_bytes(
+            make_packaged_deb(build, deb_names[config_name], env["VERSION"], env["ARCH"])
         )
-        lines.append(f"{mode} root/root 8 2026-12-14 09:40 ./{path}{suffix}")
+
+@dataclass(frozen=True)
+class DebDataFile:
+
+    name: str
+    mode: int
+    content: bytes
+
+@dataclass(frozen=True)
+class DebDataSymlink:
+
+    name: str
+    target: str
+
+@dataclass(frozen=True)
+class DebDataDir:
+
+    name: str
+
+DebDataEntry = DebDataFile | DebDataSymlink | DebDataDir
+
+def make_tar_bytes(entries: Sequence[DebDataEntry]) -> bytes:
+
+    buffer: io.BytesIO = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as tar:
+        for entry in entries:
+            info: tarfile.TarInfo = tarfile.TarInfo(entry.name)
+            if isinstance(entry, DebDataDir):
+                info.type = tarfile.DIRTYPE
+                info.mode = 0o755
+            elif isinstance(entry, DebDataSymlink):
+                info.type = tarfile.SYMTYPE
+                info.mode = 0o0
+                info.linkname = entry.target
+            else:
+                info.type = tarfile.REGTYPE
+                info.mode = entry.mode
+                info.size = len(entry.content)
+                tar.addfile(info, io.BytesIO(entry.content))
+                continue
+            tar.addfile(info)
+    return buffer.getvalue()
+
+def make_control_tar(control_text: str, *, file_name: str = "control") -> bytes:
+
+    return make_tar_bytes(
+        [DebDataFile(name=f"./{file_name}", mode=0o644, content=control_text.encode("utf-8"))]
+    )
+
+def compress_tar(raw: bytes, compression: str) -> bytes:
+
+    if compression == "gz":
+        return gzip.compress(raw)
+    if compression == "xz":
+        return lzma.compress(raw)
+    if compression == "none":
+        return raw
+    raise AssertionError(f"测试没有准备 {compression} 压缩方式")
+
+def deb_tar_member_name(base: str, compression: str) -> str:
+
+    if compression == "none":
+        return base
+    return f"{base}.{compression}"
+
+def ar_append_member(out: bytearray, name_field: bytes, data: bytes) -> None:
+
+    header: bytes = f"{0:<12}{0:<6}{0:<6}{0o644:<8o}{len(data):<10}".encode("ascii") + b"`\n"
+    out.extend(name_field)
+    out.extend(header)
+    out.extend(data)
+    if len(data) % 2 == 1:
+        out.extend(b"\n")
+
+def make_ar_bytes(members: Sequence[tuple[str, bytes]], *, style: str = "short") -> bytes:
+
+    out: bytearray = bytearray(b"!<arch>\n")
+    if style == "short":
+        for name, data in members:
+            ar_append_member(out, name.encode("ascii").ljust(16), data)
+    elif style == "gnu":
+        names: list[str] = [name for name, _data in members]
+        table: bytes = "".join(f"{name}\n" for name in names).encode("utf-8")
+        ar_append_member(out, b"//".ljust(16), table)
+        offsets: dict[str, int] = {}
+        position: int = 0
+        for name in names:
+            offsets[name] = position
+            position += len(name) + 1
+        for name, data in members:
+            ar_append_member(out, f"/{offsets[name]}".encode("ascii").ljust(16), data)
+    elif style == "bsd":
+        for name, data in members:
+            embedded: bytes = name.encode("utf-8")
+            field: bytes = f"#1/{len(embedded)}".encode("ascii").ljust(16)
+            ar_append_member(out, field, embedded + data)
+    else:
+        raise AssertionError(f"测试没有准备 {style} 的 ar 名字写法")
+    return bytes(out)
+
+def deb_member_matches(name: str, logical: str) -> bool:
+
+    if logical == "debian-binary":
+        return name == "debian-binary"
+    return name.split(".")[0] == logical
+
+def make_deb_raw(
+    *,
+    control_tar_raw: bytes,
+    data_tar_raw: bytes,
+    compression: str = "gz",
+    ar_style: str = "short",
+    debian_binary: bytes = b"2.0\n",
+    omit_member: str | None = None,
+    duplicate_member: str | None = None,
+) -> bytes:
+
+    parts: list[tuple[str, bytes]] = [
+        ("debian-binary", debian_binary),
+        (deb_tar_member_name("control.tar", compression), compress_tar(control_tar_raw, compression)),
+        (deb_tar_member_name("data.tar", compression), compress_tar(data_tar_raw, compression)),
+    ]
+    if omit_member is not None:
+        parts = [item for item in parts if not deb_member_matches(item[0], omit_member)]
+    assembled: list[tuple[str, bytes]] = []
+    for item in parts:
+        assembled.append(item)
+        if duplicate_member is not None and deb_member_matches(item[0], duplicate_member):
+            assembled.append(item)
+    return make_ar_bytes(assembled, style=ar_style)
+
+def make_deb(
+    *,
+    control_text: str,
+    data_entries: Sequence[DebDataEntry],
+    compression: str = "gz",
+    ar_style: str = "short",
+    debian_binary: bytes = b"2.0\n",
+    control_file_name: str = "control",
+    omit_member: str | None = None,
+    duplicate_member: str | None = None,
+) -> bytes:
+
+    return make_deb_raw(
+        control_tar_raw=make_control_tar(control_text, file_name=control_file_name),
+        data_tar_raw=make_tar_bytes(list(data_entries)),
+        compression=compression,
+        ar_style=ar_style,
+        debian_binary=debian_binary,
+        omit_member=omit_member,
+        duplicate_member=duplicate_member,
+    )
+
+def write_deb(tmp_path: Path, deb_bytes: bytes, name: str = "fixture.deb") -> Path:
+
+    deb: Path = tmp_path / name
+    deb.write_bytes(deb_bytes)
+    return deb
+
+def control_text_of(package: str, version: str, arch: str, depends: str) -> str:
+
+    lines: list[str] = [
+        f"Package: {package}",
+        f"Version: {version}",
+        f"Architecture: {arch}",
+        "Maintainer: Kailash Tunnel Client <ops@example.invalid>",
+    ]
+    if depends:
+        lines.append(f"Depends: {depends}")
+    lines.append("Description: test fixture")
     return "\n".join(lines) + "\n"
+
+def permission_bits_of(mode_text: str) -> int:
+
+    bits: int = 0
+    for index, char in enumerate(mode_text[-9:]):
+        if char != "-":
+            bits |= 1 << (8 - index)
+    return bits
+
+def entries_from_expected_table(expected: Mapping[str, str]) -> list[DebDataEntry]:
+
+    entries: list[DebDataEntry] = []
+    for path, mode in expected.items():
+        if mode == "l---------":
+            entries.append(DebDataSymlink(name=f"./{path}", target=BASE_SYMLINK_TARGET))
+            continue
+        entries.append(
+            DebDataFile(name=f"./{path}", mode=permission_bits_of(mode), content=b"payload\n")
+        )
+    return entries
+
+def make_packaged_deb(build: BuildPackages, package_name: str, version: str, arch: str) -> bytes:
+
+    is_ui: bool = package_name == "kailash-tunnel-client-ui"
+    expected: Mapping[str, str] = (
+        build.DEB_UI_EXPECTED_FILES if is_ui else build.DEB_BASE_EXPECTED_FILES
+    )
+    depends: str = f"kailash-tunnel-client (= {version}), libgtk-4-1 (>= 4.14)" if is_ui else ""
+    return make_deb(
+        control_text=control_text_of(package_name, version, arch, depends),
+        data_entries=entries_from_expected_table(expected),
+    )
+
+def make_base_layout_deb(
+    *,
+    compression: str = "gz",
+    ar_style: str = "short",
+    debian_binary: bytes = b"2.0\n",
+    omit_member: str | None = None,
+    duplicate_member: str | None = None,
+) -> bytes:
+
+    return make_deb(
+        control_text=control_text_of("kailash-tunnel-client", VERSION_DEB, "amd64", ""),
+        data_entries=BASE_LAYOUT_ENTRIES,
+        compression=compression,
+        ar_style=ar_style,
+        debian_binary=debian_binary,
+        omit_member=omit_member,
+        duplicate_member=duplicate_member,
+    )
+
+BASE_LAYOUT_ENTRIES: tuple[DebDataEntry, ...] = (
+    DebDataDir(name="./etc/"),
+    DebDataDir(name="./etc/logrotate.d/"),
+    DebDataFile(
+        name="./etc/logrotate.d/kailash-tunnel-client", mode=0o644, content=b"logrotate config\n"
+    ),
+    DebDataDir(name="./usr/"),
+    DebDataDir(name="./usr/bin/"),
+    DebDataSymlink(name="./usr/bin/kailash-tunnel-client", target=BASE_SYMLINK_TARGET),
+    DebDataDir(name="./usr/lib/"),
+    DebDataDir(name="./usr/lib/kailash-tunnel-client/"),
+    DebDataFile(
+        name="./usr/lib/kailash-tunnel-client/kailash-tunnel-client",
+        mode=0o755,
+        content=b"#!/bin/sh\nexit 0\n",
+    ),
+)
+
+BASE_LAYOUT_EXPECTED_MEMBERS: dict[str, str] = {
+    "etc/logrotate.d/kailash-tunnel-client": "-rw-r--r--",
+    "usr/bin/kailash-tunnel-client": "l---------",
+    "usr/lib/kailash-tunnel-client/kailash-tunnel-client": "-rwxr-xr-x",
+}
+
+EXTRACTION_ENTRIES: tuple[DebDataEntry, ...] = BASE_LAYOUT_ENTRIES + (
+    DebDataFile(name="./usr/lib/kailash-tunnel-client/suid-probe", mode=0o4755, content=b"probe"),
+)
+
+def assert_extraction_matches_dpkg_deb_x(root: Path) -> None:
+
+    logrotate: Path = root / "etc/logrotate.d/kailash-tunnel-client"
+    assert logrotate.is_file()
+    assert logrotate.read_bytes() == b"logrotate config\n"
+    assert logrotate.stat().st_mode & 0o7777 == 0o644
+    cli: Path = root / "usr/lib/kailash-tunnel-client/kailash-tunnel-client"
+    assert cli.is_file()
+    assert cli.read_bytes() == b"#!/bin/sh\nexit 0\n"
+    assert cli.stat().st_mode & 0o7777 == 0o755
+    suid: Path = root / "usr/lib/kailash-tunnel-client/suid-probe"
+    assert suid.is_file()
+    assert suid.stat().st_mode & 0o7777 == 0o4755
+    for directory in ("etc", "etc/logrotate.d", "usr", "usr/bin", "usr/lib", "usr/lib/kailash-tunnel-client"):
+        entry: Path = root / directory
+        assert entry.is_dir()
+        assert entry.stat().st_mode & 0o7777 == 0o755
+    link: Path = root / "usr/bin/kailash-tunnel-client"
+    assert link.is_symlink()
+    assert os.readlink(link) == BASE_SYMLINK_TARGET
 
 def make_nfpm_tarball() -> bytes:
 
@@ -1279,129 +1548,524 @@ def test_package_deb_output_name_mismatch_raises(tmp_path: Path) -> None:
             tmp_path / "nfpm", dist, runner=runner,
         )
 
-def test_deb_data_members_parses_files_links_and_skips_dirs() -> None:
+def test_deb_data_members_matches_dpkg_deb_listing(tmp_path: Path) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
-    listing: str = canned_dpkg_c_listing(build.DEB_BASE_EXPECTED_FILES)
-    capture = FakeDebOutput(listing, {})
+    deb: Path = write_deb(tmp_path, make_base_layout_deb())
 
-    members: dict[str, str] = build.deb_data_members(Path("pkg.deb"), capture=capture)
+    members: dict[str, str] = build.deb_data_members(deb)
 
-    assert members == dict(build.DEB_BASE_EXPECTED_FILES)
+    assert members == BASE_LAYOUT_EXPECTED_MEMBERS
 
-    assert len(capture.calls) == 1
-
-def test_deb_verify_contents_accepts_matching_base_package() -> None:
+def test_deb_control_field_matches_dpkg_deb_output(tmp_path: Path) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
-    capture = FakeDebOutput(
-        canned_dpkg_c_listing(build.DEB_BASE_EXPECTED_FILES),
-        {"Version": VERSION_DEB, "Architecture": "amd64", "Depends": ""},
+    deb: Path = write_deb(tmp_path, make_base_layout_deb())
+    wrapped: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=(
+                "Package: kailash-tunnel-client-ui\n"
+                f"Version: {VERSION_DEB}\n"
+                "Architecture: arm64\n"
+                "Maintainer: Kailash Tunnel Client <ops@example.invalid>\n"
+                "Depends: kailash-tunnel-client (= 0.10.4),\n"
+                "         libgtk-4-1 (>= 4.14)\n"
+                "Description: test fixture\n"
+            ),
+            data_entries=[],
+        ),
+        name="wrapped.deb",
     )
 
-    build.deb_verify_contents(
-        Path("kailash-tunnel-client_0.10.4_amd64.deb"),
-        "kailash-tunnel-client", VERSION_DEB, "amd64", capture=capture,
+    assert build.deb_control_field(deb, "Package") == "kailash-tunnel-client"
+    assert build.deb_control_field(deb, "Version") == VERSION_DEB
+    assert build.deb_control_field(deb, "Architecture") == "amd64"
+    assert build.deb_control_field(deb, "Depends") == ""
+    assert build.deb_control_field(deb, "Description") == "test fixture"
+
+    assert build.deb_control_field(wrapped, "Depends") == (
+        f"kailash-tunnel-client (= {VERSION_DEB}), libgtk-4-1 (>= 4.14)"
     )
 
-def test_deb_verify_contents_accepts_matching_ui_package() -> None:
+    assert build.deb_control_field(deb, "Installed-Size") == ""
+
+def test_deb_reads_xz_and_uncompressed_tar_members(tmp_path: Path) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
-    capture = FakeDebOutput(
-        canned_dpkg_c_listing(build.DEB_UI_EXPECTED_FILES),
-        {
-            "Version": VERSION_DEB,
-            "Architecture": "arm64",
-            "Depends": f"kailash-tunnel-client (= {VERSION_DEB}), libgtk-4-1 (>= 4.14)",
-        },
-    )
+    for compression in ("xz", "none"):
+        deb: Path = write_deb(
+            tmp_path, make_base_layout_deb(compression=compression), name=f"{compression}.deb"
+        )
+        assert build.deb_data_members(deb) == BASE_LAYOUT_EXPECTED_MEMBERS
+        assert build.deb_control_field(deb, "Version") == VERSION_DEB
 
-    build.deb_verify_contents(
-        Path("kailash-tunnel-client-ui_0.10.4_arm64.deb"),
-        "kailash-tunnel-client-ui", VERSION_DEB, "arm64", capture=capture,
-    )
-
-def test_deb_verify_contents_rejects_missing_and_extra_members() -> None:
+def test_deb_reads_gnu_long_member_names(tmp_path: Path) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
-    base_modes: dict[str, str] = dict(build.DEB_BASE_EXPECTED_FILES)
+    short: bytes = make_base_layout_deb()
+    deb: Path = write_deb(tmp_path, make_base_layout_deb(ar_style="gnu"))
 
-    missing_one: dict[str, str] = dict(base_modes)
-    del missing_one["etc/logrotate.d/kailash-tunnel-client"]
+    assert build.deb_data_members(deb) == BASE_LAYOUT_EXPECTED_MEMBERS
+    assert build.deb_control_field(deb, "Version") == VERSION_DEB
+    assert deb.read_bytes() != short
+
+def test_deb_reads_bsd_long_member_names(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(tmp_path, make_base_layout_deb(ar_style="bsd"))
+
+    assert build.deb_data_members(deb) == BASE_LAYOUT_EXPECTED_MEMBERS
+    assert build.deb_control_field(deb, "Version") == VERSION_DEB
+
+def test_deb_data_members_rejects_special_member_types(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    special_members: list[tuple[str, str]] = [
+        ("hardlink", "硬链接"),
+        ("fifo", "先进先出"),
+        ("device", "设备"),
+    ]
+    for kind, expected_word in special_members:
+        buffer: io.BytesIO = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w") as tar:
+            info: tarfile.TarInfo = tarfile.TarInfo(f"./usr/lib/{kind}")
+            if kind == "hardlink":
+                info.type = tarfile.LNKTYPE
+                info.linkname = "./usr/lib/kailash-tunnel-client/kailash-tunnel-client"
+            elif kind == "fifo":
+                info.type = tarfile.FIFOTYPE
+            else:
+                info.type = tarfile.CHRTYPE
+                info.devmajor = 1
+                info.devminor = 3
+            tar.addfile(info)
+        deb: Path = write_deb(
+            tmp_path,
+            make_deb_raw(
+                control_tar_raw=make_control_tar(
+                    control_text_of("kailash-tunnel-client", VERSION_DEB, "amd64", "")
+                ),
+                data_tar_raw=buffer.getvalue(),
+            ),
+            name=f"{kind}.deb",
+        )
+        with pytest.raises(RuntimeError, match=expected_word):
+            build.deb_data_members(deb)
+
+def test_deb_rejects_unsupported_compression_suffix(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    control_zst: Path = write_deb(
+        tmp_path,
+        make_ar_bytes(
+            [
+                ("debian-binary", b"2.0\n"),
+                ("control.tar.zst", b"not-really-zstd"),
+                ("data.tar.gz", compress_tar(b"", "gz")),
+            ]
+        ),
+        name="control-zst.deb",
+    )
+    data_zst: Path = write_deb(
+        tmp_path,
+        make_ar_bytes(
+            [
+                ("debian-binary", b"2.0\n"),
+                ("control.tar.gz", compress_tar(make_control_tar(control_text_of("p", "1", "amd64", "")), "gz")),
+                ("data.tar.zst", b"not-really-zstd"),
+            ]
+        ),
+        name="data-zst.deb",
+    )
+    unknown: Path = write_deb(
+        tmp_path,
+        make_ar_bytes(
+            [
+                ("debian-binary", b"2.0\n"),
+                ("control.tar.gz", compress_tar(make_control_tar(control_text_of("p", "1", "amd64", "")), "gz")),
+                ("data.tar.br", b"not-really-brotli"),
+            ]
+        ),
+        name="data-br.deb",
+    )
+    with pytest.raises(RuntimeError, match="control.tar.zst"):
+        build.deb_control_field(control_zst, "Version")
+    with pytest.raises(RuntimeError, match="data.tar.zst"):
+        build.deb_data_members(data_zst)
+    with pytest.raises(RuntimeError, match="data.tar.br"):
+        build.deb_data_members(unknown)
+
+def test_deb_rejects_missing_required_member(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    for logical in ("debian-binary", "control", "data"):
+        deb: Path = write_deb(
+            tmp_path, make_base_layout_deb(omit_member=logical), name=f"missing-{logical}.deb"
+        )
+        with pytest.raises(RuntimeError, match="各恰好一个"):
+            build.deb_data_members(deb)
+        with pytest.raises(RuntimeError, match="各恰好一个"):
+            build.deb_control_field(deb, "Version")
+
+def test_deb_rejects_duplicate_member(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(tmp_path, make_base_layout_deb(duplicate_member="data"))
+
+    with pytest.raises(RuntimeError, match="各恰好一个"):
+        build.deb_data_members(deb)
+
+def test_deb_rejects_bad_ar_header(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    good: bytes = make_base_layout_deb()
+
+    bad_magic: bytes = b"XXXXXXXX\n" + good[8:]
+    with pytest.raises(RuntimeError, match="不是 ar 归档"):
+        build.deb_data_members(write_deb(tmp_path, bad_magic, name="bad-magic.deb"))
+
+    bad_terminator: bytearray = bytearray(good)
+    bad_terminator[66:68] = b"XY"
+    with pytest.raises(RuntimeError, match="尾标"):
+        build.deb_data_members(write_deb(tmp_path, bytes(bad_terminator), name="bad-term.deb"))
+
+    bad_size: bytearray = bytearray(good)
+    bad_size[56:66] = b"abcdefghij"
+    with pytest.raises(RuntimeError, match="size 字段不是数字"):
+        build.deb_data_members(write_deb(tmp_path, bytes(bad_size), name="bad-size.deb"))
+
+    with pytest.raises(RuntimeError, match="越出文件末尾"):
+        build.deb_data_members(write_deb(tmp_path, good[:-2], name="truncated.deb"))
+
+def test_deb_rejects_wrong_debian_binary_content(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(tmp_path, make_base_layout_deb(debian_binary=b"9.9\n"))
+
+    with pytest.raises(RuntimeError, match="debian-binary"):
+        build.deb_data_members(deb)
+
+def test_deb_control_field_requires_control_file(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=control_text_of("kailash-tunnel-client", VERSION_DEB, "amd64", ""),
+            data_entries=BASE_LAYOUT_ENTRIES,
+            control_file_name="not-control",
+        ),
+    )
+
+    with pytest.raises(RuntimeError, match="没有 control 文件"):
+        build.deb_control_field(deb, "Version")
+
+def test_extract_deb_data_matches_dpkg_deb_x(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=control_text_of("kailash-tunnel-client", VERSION_DEB, "amd64", ""),
+            data_entries=EXTRACTION_ENTRIES,
+        ),
+    )
+    root: Path = tmp_path / "root"
+    root.mkdir()
+
+    build.extract_deb_data(deb, root)
+
+    assert_extraction_matches_dpkg_deb_x(root)
+
+def test_extract_deb_data_allows_relative_target_inside_root(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=control_text_of("p", VERSION_DEB, "amd64", ""),
+            data_entries=(
+                DebDataDir(name="./opt/"),
+                DebDataFile(name="./opt/real", mode=0o755, content=b"real\n"),
+                DebDataDir(name="./usr/bin/"),
+                DebDataSymlink(name="./usr/bin/alias", target="../../opt/real"),
+            ),
+        ),
+    )
+    root: Path = tmp_path / "root"
+    root.mkdir()
+
+    build.extract_deb_data(deb, root)
+
+    link: Path = root / "usr/bin/alias"
+    assert link.is_symlink()
+    assert os.readlink(link) == "../../opt/real"
+    assert (root / "opt/real").read_bytes() == b"real\n"
+
+def test_extract_deb_data_rejects_relative_target_escaping_root(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=control_text_of("p", VERSION_DEB, "amd64", ""),
+            data_entries=(
+                DebDataDir(name="./usr/bin/"),
+                DebDataSymlink(name="./usr/bin/escape", target="../../../../etc/passwd"),
+            ),
+        ),
+    )
+    root: Path = tmp_path / "root"
+    root.mkdir()
+
+    with pytest.raises(RuntimeError, match="跑出根"):
+        build.extract_deb_data(deb, root)
+
+    assert not (root / "usr/bin/escape").is_symlink()
+
+def test_extract_deb_data_rejects_absolute_target_escaping_root(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=control_text_of("p", VERSION_DEB, "amd64", ""),
+            data_entries=(
+                DebDataSymlink(name="./escape", target="/../../etc/passwd"),
+            ),
+        ),
+    )
+    root: Path = tmp_path / "root"
+    root.mkdir()
+
+    with pytest.raises(RuntimeError, match="跑出根"):
+        build.extract_deb_data(deb, root)
+
+    assert not (root / "escape").is_symlink()
+
+def test_extract_deb_data_rejects_path_through_symlink_dir(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=control_text_of("p", VERSION_DEB, "amd64", ""),
+            data_entries=(
+                DebDataDir(name="./etc/"),
+                DebDataSymlink(name="./etc/local", target="/etc"),
+                DebDataFile(name="./etc/local/evil", mode=0o644, content=b"evil"),
+            ),
+        ),
+    )
+    root: Path = tmp_path / "root"
+    root.mkdir()
+
+    with pytest.raises(RuntimeError, match="经过已是符号链接"):
+        build.extract_deb_data(deb, root)
+
+    assert not (root / "etc/local/evil").exists()
+
+def test_extract_deb_data_rejects_hardlink_member(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    buffer: io.BytesIO = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as tar:
+        info: tarfile.TarInfo = tarfile.TarInfo("./usr/lib/hardlink")
+        info.type = tarfile.LNKTYPE
+        info.linkname = "./usr/lib/kailash-tunnel-client/kailash-tunnel-client"
+        tar.addfile(info)
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb_raw(
+            control_tar_raw=make_control_tar(control_text_of("p", VERSION_DEB, "amd64", "")),
+            data_tar_raw=buffer.getvalue(),
+        ),
+    )
+    root: Path = tmp_path / "root"
+    root.mkdir()
+
+    with pytest.raises(RuntimeError, match="硬链接"):
+        build.extract_deb_data(deb, root)
+
+def test_extract_deb_data_requires_fresh_empty_root(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(tmp_path, make_base_layout_deb())
+
+    missing: Path = tmp_path / "not-created"
+    with pytest.raises(RuntimeError, match="新建的空目录"):
+        build.extract_deb_data(deb, missing)
+
+    dirty: Path = tmp_path / "dirty"
+    dirty.mkdir()
+    (dirty / "something").write_bytes(b"x")
+    with pytest.raises(RuntimeError, match="新建的空目录"):
+        build.extract_deb_data(deb, dirty)
+
+def test_deb_verify_contents_accepts_matching_base_package(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_packaged_deb(build, "kailash-tunnel-client", VERSION_DEB, "amd64"),
+        name="kailash-tunnel-client_0.10.4_amd64.deb",
+    )
+
+    build.deb_verify_contents(deb, "kailash-tunnel-client", VERSION_DEB, "amd64")
+
+def test_deb_verify_contents_accepts_matching_ui_package(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_packaged_deb(build, "kailash-tunnel-client-ui", VERSION_DEB, "arm64"),
+        name="kailash-tunnel-client-ui_0.10.4_arm64.deb",
+    )
+
+    build.deb_verify_contents(deb, "kailash-tunnel-client-ui", VERSION_DEB, "arm64")
+
+def test_deb_verify_contents_rejects_missing_and_extra_members(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    base_entries: list[DebDataEntry] = entries_from_expected_table(build.DEB_BASE_EXPECTED_FILES)
+
+    missing_one: list[DebDataEntry] = [
+        entry
+        for entry in base_entries
+        if not (isinstance(entry, DebDataFile) and entry.name == "./etc/logrotate.d/kailash-tunnel-client")
+    ]
     with pytest.raises(RuntimeError, match="缺失"):
         build.deb_verify_contents(
-            Path("p.deb"), "kailash-tunnel-client", VERSION_DEB, "amd64",
-            capture=FakeDebOutput(canned_dpkg_c_listing(missing_one),
-                                  {"Version": VERSION_DEB, "Architecture": "amd64", "Depends": ""}),
+            write_deb(
+                tmp_path,
+                make_deb(
+                    control_text=control_text_of("kailash-tunnel-client", VERSION_DEB, "amd64", ""),
+                    data_entries=missing_one,
+                ),
+                name="missing.deb",
+            ),
+            "kailash-tunnel-client", VERSION_DEB, "amd64",
         )
 
-    extra_one: dict[str, str] = {**base_modes, "usr/share/extra.txt": "-rw-r--r--"}
+    extra_one: list[DebDataEntry] = [
+        *base_entries,
+        DebDataFile(name="./usr/share/extra.txt", mode=0o644, content=b"extra\n"),
+    ]
     with pytest.raises(RuntimeError, match="多余"):
         build.deb_verify_contents(
-            Path("p.deb"), "kailash-tunnel-client", VERSION_DEB, "amd64",
-            capture=FakeDebOutput(canned_dpkg_c_listing(extra_one),
-                                  {"Version": VERSION_DEB, "Architecture": "amd64", "Depends": ""}),
+            write_deb(
+                tmp_path,
+                make_deb(
+                    control_text=control_text_of("kailash-tunnel-client", VERSION_DEB, "amd64", ""),
+                    data_entries=extra_one,
+                ),
+                name="extra.deb",
+            ),
+            "kailash-tunnel-client", VERSION_DEB, "amd64",
         )
 
-def test_deb_verify_contents_rejects_wrong_mode_version_arch_depends() -> None:
+def test_deb_verify_contents_rejects_wrong_mode_version_arch_depends(tmp_path: Path) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
-    base_modes: dict[str, str] = dict(build.DEB_BASE_EXPECTED_FILES)
+    base_entries: list[DebDataEntry] = entries_from_expected_table(build.DEB_BASE_EXPECTED_FILES)
 
-    wrong_mode: dict[str, str] = {**base_modes, "usr/lib/kailash-tunnel-client/chisel": "-rw-r--r--"}
+    def base_deb(control: str, entries: Sequence[DebDataEntry], name: str) -> Path:
+
+        return write_deb(tmp_path, make_deb(control_text=control, data_entries=entries), name=name)
+
+    wrong_mode: list[DebDataEntry] = [
+        DebDataFile(entry.name, 0o644, entry.content)
+        if isinstance(entry, DebDataFile) and entry.name == "./usr/lib/kailash-tunnel-client/kailash-tunnel-client"
+        else entry
+        for entry in base_entries
+    ]
     with pytest.raises(RuntimeError, match="权限位"):
         build.deb_verify_contents(
-            Path("p.deb"), "kailash-tunnel-client", VERSION_DEB, "amd64",
-            capture=FakeDebOutput(canned_dpkg_c_listing(wrong_mode),
-                                  {"Version": VERSION_DEB, "Architecture": "amd64", "Depends": ""}),
+            base_deb(
+                control_text_of("kailash-tunnel-client", VERSION_DEB, "amd64", ""),
+                wrong_mode, "wrong-mode.deb",
+            ),
+            "kailash-tunnel-client", VERSION_DEB, "amd64",
         )
 
     with pytest.raises(RuntimeError, match="Version"):
         build.deb_verify_contents(
-            Path("p.deb"), "kailash-tunnel-client", VERSION_DEB, "amd64",
-            capture=FakeDebOutput(canned_dpkg_c_listing(base_modes),
-                                  {"Version": "0.10.3", "Architecture": "amd64", "Depends": ""}),
+            base_deb(
+                control_text_of("kailash-tunnel-client", "0.10.3", "amd64", ""),
+                base_entries, "wrong-version.deb",
+            ),
+            "kailash-tunnel-client", VERSION_DEB, "amd64",
         )
 
     with pytest.raises(RuntimeError, match="Architecture"):
         build.deb_verify_contents(
-            Path("p.deb"), "kailash-tunnel-client", VERSION_DEB, "amd64",
-            capture=FakeDebOutput(canned_dpkg_c_listing(base_modes),
-                                  {"Version": VERSION_DEB, "Architecture": "arm64", "Depends": ""}),
+            base_deb(
+                control_text_of("kailash-tunnel-client", VERSION_DEB, "arm64", ""),
+                base_entries, "wrong-arch.deb",
+            ),
+            "kailash-tunnel-client", VERSION_DEB, "amd64",
         )
 
     with pytest.raises(RuntimeError, match="Depends"):
         build.deb_verify_contents(
-            Path("p.deb"), "kailash-tunnel-client", VERSION_DEB, "amd64",
-            capture=FakeDebOutput(canned_dpkg_c_listing(base_modes),
-                                  {"Version": VERSION_DEB, "Architecture": "amd64",
-                                   "Depends": "libc6 (>= 2.36)"}),
+            base_deb(
+                control_text_of("kailash-tunnel-client", VERSION_DEB, "amd64", "libc6 (>= 2.36)"),
+                base_entries, "base-with-depends.deb",
+            ),
+            "kailash-tunnel-client", VERSION_DEB, "amd64",
         )
 
-    ui_modes: dict[str, str] = dict(build.DEB_UI_EXPECTED_FILES)
+    ui_entries: list[DebDataEntry] = entries_from_expected_table(build.DEB_UI_EXPECTED_FILES)
     with pytest.raises(RuntimeError, match="Depends"):
         build.deb_verify_contents(
-            Path("p.deb"), "kailash-tunnel-client-ui", VERSION_DEB, "amd64",
-            capture=FakeDebOutput(canned_dpkg_c_listing(ui_modes),
-                                  {"Version": VERSION_DEB, "Architecture": "amd64",
-                                   "Depends": f"kailash-tunnel-client (= {VERSION_DEB})"}),
+            base_deb(
+                control_text_of("kailash-tunnel-client-ui", VERSION_DEB, "amd64",
+                                f"kailash-tunnel-client (= {VERSION_DEB})"),
+                ui_entries, "ui-short-depends.deb",
+            ),
+            "kailash-tunnel-client-ui", VERSION_DEB, "amd64",
         )
 
-def test_deb_verify_systemd_unit_extracts_and_verifies(tmp_path: Path) -> None:
+class SystemdVerifyRecorder:
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[list[str], Path, dict[str, str]]] = []
+
+    def __call__(self, argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> None:
+
+        argv_list: list[str] = [str(item) for item in argv]
+        self.calls.append((argv_list, Path(cwd), dict(env)))
+        root: Path = Path(argv_list[2].removeprefix("--root="))
+        assert (root / "usr/lib/systemd/system/kailash-tunnel-client.service").is_file()
+        assert (root / "usr/lib/systemd/system/sysinit.target").is_file()
+        link: Path = root / "usr/bin/kailash-tunnel-client"
+        assert link.is_symlink()
+        assert os.readlink(link) == BASE_SYMLINK_TARGET
+        assert (root / "usr/lib/kailash-tunnel-client/kailash-tunnel-client").is_file()
+
+def test_deb_verify_systemd_unit_extracts_and_verifies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
-    runner = FakeNFPMRunner()
-    deb: Path = tmp_path / "kailash-tunnel-client_0.10.4_amd64.deb"
-    deb.write_bytes(b"fake-deb")
+    host_units: Path = tmp_path / "host-units"
+    host_units.mkdir()
+    (host_units / "sysinit.target").write_bytes(b"fake target unit\n")
+    monkeypatch.setattr(build, "HOST_SYSTEMD_UNIT_DIR", host_units)
+    runner = SystemdVerifyRecorder()
+    deb: Path = write_deb(
+        tmp_path,
+        make_packaged_deb(build, "kailash-tunnel-client", VERSION_DEB, "amd64"),
+        name="kailash-tunnel-client_0.10.4_amd64.deb",
+    )
 
     build.deb_verify_systemd_unit(deb, runner=runner)
 
-    kinds: list[str] = [argv[1] for argv, _cwd, _env in runner.calls]
-    assert kinds == ["-x", "verify"]
-    extract_argv, _extract_cwd, _extract_env = runner.calls[0]
-    assert extract_argv[:2] == ["dpkg-deb", "-x"]
-    verify_argv, _verify_cwd, _verify_env = runner.calls[1]
+    assert len(runner.calls) == 1
+    verify_argv, _verify_cwd, _verify_env = runner.calls[0]
     assert verify_argv[0] == "systemd-analyze"
+    assert verify_argv[1] == "verify"
     assert verify_argv[2].startswith("--root=")
     assert verify_argv[3] == "/usr/lib/systemd/system/kailash-tunnel-client.service"
 
@@ -1417,29 +2081,9 @@ def test_package_all_debs_builds_and_verifies_four_packages(tmp_path: Path) -> N
     downloader = UrlFakeDownloader([("https://github.com/goreleaser/nfpm/", tarball)])
     runner = FakeNFPMRunner()
 
-    ui_depends: str = f"kailash-tunnel-client (= {VERSION_DEB}), libgtk-4-1 (>= 4.14)"
-
-    def capture(argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> str:
-
-        argv_list: list[str] = [str(item) for item in argv]
-        deb_name: str = Path(argv_list[2]).name
-        if argv_list[1] == "-c":
-            modes: Mapping[str, str] = (
-                build.DEB_UI_EXPECTED_FILES if "ui" in deb_name else build.DEB_BASE_EXPECTED_FILES
-            )
-            return canned_dpkg_c_listing(modes)
-        field: str = argv_list[-1]
-        if field == "Version":
-            return VERSION_DEB + "\n"
-        if field == "Architecture":
-            return ("arm64\n" if "arm64" in deb_name else "amd64\n")
-        if field == "Depends":
-            return (ui_depends + "\n") if "ui" in deb_name else "\n"
-        raise AssertionError(f"测试没有为查询 {argv_list} 准备输出")
-
     outputs: list[Path] = build.package_all_debs(
         pins, VERSION_DEB,
-        stage_dir=stage, dist_dir=dist, runner=runner, capture=capture, download=downloader,
+        stage_dir=stage, dist_dir=dist, runner=runner, download=downloader,
     )
 
     expected_names: list[str] = [
@@ -2206,6 +2850,248 @@ def test_main_accepts_valid_version_and_reaches_compile(
 
     assert seen == {"platforms": ["linux"], "version": "0.10.4"}
 
+PY_3_10: PythonVersionInfo = (3, 10, 14, "final", 0)
+PY_3_11: PythonVersionInfo = (3, 11, 2, "final", 0)
+
+def test_assert_prerequisites_rejects_python_below_311(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+
+    with pytest.raises(RuntimeError) as error:
+        build.assert_prerequisites(
+            ["windows"], compile_only=False, version_info=PY_3_10, path=str(tmp_path)
+        )
+
+    message: str = str(error.value)
+    assert "3.11" in message
+    assert "3.10.14" in message
+    assert "hashlib.file_digest" in message
+    assert "systemd-analyze" not in message
+
+def test_assert_prerequisites_missing_systemd_analyze_when_linux_selected(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+
+    with pytest.raises(RuntimeError) as error:
+        build.assert_prerequisites(
+            ["linux"], compile_only=False, version_info=PY_3_11, path=str(tmp_path)
+        )
+
+    message: str = str(error.value)
+    assert "systemd-analyze" in message
+
+    assert ".deb" in message
+    assert "systemd 单元文件" in message
+    assert "没有标准库能替代" in message
+
+    assert "Debian" in message
+    assert "Ubuntu" in message
+    assert "systemd 这个包" in message
+
+    assert "--windows" in message
+    assert "--macos" in message
+    assert "hashlib.file_digest" not in message
+
+def test_assert_prerequisites_skips_systemd_analyze_check_when_linux_not_selected(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+
+    build.assert_prerequisites(
+        ["macos", "windows"], compile_only=False, version_info=PY_3_11, path=str(tmp_path)
+    )
+
+def test_assert_prerequisites_reports_all_missing_prerequisites_at_once(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+
+    with pytest.raises(RuntimeError) as error:
+        build.assert_prerequisites(
+            ["linux"], compile_only=False, version_info=PY_3_10, path=str(tmp_path)
+        )
+
+    lines: list[str] = str(error.value).splitlines()
+    python_lines: list[str] = [line for line in lines if "3.10.14" in line]
+    systemd_lines: list[str] = [line for line in lines if "systemd-analyze" in line]
+    assert len(python_lines) == 1
+    assert len(systemd_lines) == 1
+    assert lines.index(python_lines[0]) < lines.index(systemd_lines[0])
+    assert "hashlib.file_digest" in python_lines[0]
+    assert "Debian、Ubuntu 自带" in systemd_lines[0]
+    assert "--macos" in systemd_lines[0]
+
+def test_assert_prerequisites_compile_only_skips_systemd_analyze_check(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+
+    build.assert_prerequisites(
+        ["linux"], compile_only=True, version_info=PY_3_11, path=str(tmp_path)
+    )
+
+def test_assert_prerequisites_compile_only_still_rejects_python_below_311(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+
+    with pytest.raises(RuntimeError, match="3.11") as error:
+        build.assert_prerequisites(
+            ["windows"], compile_only=True, version_info=PY_3_10, path=str(tmp_path)
+        )
+
+    message: str = str(error.value)
+    assert "3.10.14" in message
+    assert "systemd-analyze" not in message
+
+def test_assert_prerequisites_checks_systemd_analyze_when_all_platforms_selected(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+
+    with pytest.raises(RuntimeError, match="systemd-analyze"):
+        build.assert_prerequisites(
+            list(build.PLATFORMS), compile_only=False, version_info=PY_3_11, path=str(tmp_path)
+        )
+
+@pytest.mark.parametrize(
+    "version_info", [(3, 11, 0, "final", 0), (3, 12, 7, "final", 0)], ids=["3.11.0", "3.12.7"]
+)
+def test_assert_prerequisites_passes_when_prerequisites_are_met(
+    tmp_path: Path, version_info: PythonVersionInfo
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    bin_dir: Path = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake_systemd_analyze: Path = bin_dir / "systemd-analyze"
+    fake_systemd_analyze.write_bytes(b"")
+    fake_systemd_analyze.chmod(0o755)
+
+    build.assert_prerequisites(
+        ["linux"], compile_only=False, version_info=version_info, path=str(bin_dir)
+    )
+
+def test_main_stops_before_build_when_prerequisites_fail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    dist_dir: Path = tmp_path / "dist"
+    build_dist_dir: Path = tmp_path / "build-dist"
+    dist_dir.mkdir()
+    build_dist_dir.mkdir()
+    monkeypatch.setattr(build, "DIST_DIR", dist_dir)
+    monkeypatch.setattr(build, "BUILD_DIST_DIR", build_dist_dir)
+    calls: list[str] = []
+
+    def fake_read_pins(path: Path) -> dict[str, str]:
+        calls.append("read_pins")
+        return {}
+
+    monkeypatch.setattr(build, "read_pins", fake_read_pins)
+    monkeypatch.setattr(build, "compile_platforms", lambda *a, **k: calls.append("compile"))
+    monkeypatch.setattr(
+        build, "build_selected_platforms", lambda *a, **k: calls.append("build")
+    )
+    seen: dict[str, object] = {}
+
+    def failing_check(platforms: Sequence[str], *, compile_only: bool) -> None:
+        seen["platforms"] = list(platforms)
+        seen["compile_only"] = compile_only
+        calls.append("prerequisites")
+        raise RuntimeError("前提检查没通过（测试假函数）")
+
+    monkeypatch.setattr(build, "assert_prerequisites", failing_check)
+
+    with pytest.raises(RuntimeError):
+        build.main(["--version", "0.0.1", "--linux"])
+
+    assert seen == {"platforms": ["linux"], "compile_only": False}
+    assert calls == ["read_pins", "prerequisites"]
+    assert list(dist_dir.iterdir()) == []
+    assert list(build_dist_dir.iterdir()) == []
+
+def test_main_continues_to_build_when_prerequisites_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    calls: list[str] = []
+
+    def fake_read_pins(path: Path) -> dict[str, str]:
+        calls.append("read_pins")
+        return {}
+
+    def fake_check(platforms: Sequence[str], *, compile_only: bool) -> None:
+        calls.append("prerequisites")
+
+    def fake_compile(platforms: Sequence[str], pins: Mapping[str, str], version: str) -> None:
+        calls.append("compile")
+
+    def fake_build(selected: Sequence[str], pins: Mapping[str, str], version: str) -> list[str]:
+        calls.append("build")
+        return []
+
+    def fake_finalize(selected: Sequence[str], version: str) -> None:
+        calls.append("finalize")
+
+    monkeypatch.setattr(build, "read_pins", fake_read_pins)
+    monkeypatch.setattr(build, "assert_prerequisites", fake_check)
+    monkeypatch.setattr(build, "compile_platforms", fake_compile)
+    monkeypatch.setattr(build, "build_selected_platforms", fake_build)
+    monkeypatch.setattr(build, "finalize_outputs", fake_finalize)
+
+    build.main(["--version", "0.0.1", "--linux"])
+
+    assert calls == ["read_pins", "prerequisites", "build", "finalize"]
+
+def test_main_passes_compile_only_flag_to_prerequisites(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    calls: list[str] = []
+    seen: dict[str, object] = {}
+
+    def fake_read_pins(path: Path) -> dict[str, str]:
+        calls.append("read_pins")
+        return {}
+
+    def fake_check(platforms: Sequence[str], *, compile_only: bool) -> None:
+        seen["platforms"] = list(platforms)
+        seen["compile_only"] = compile_only
+        calls.append("prerequisites")
+
+    def fake_compile(platforms: Sequence[str], pins: Mapping[str, str], version: str) -> None:
+        calls.append("compile")
+
+    def fake_build(selected: Sequence[str], pins: Mapping[str, str], version: str) -> list[str]:
+        calls.append("build")
+        return []
+
+    def fake_finalize(selected: Sequence[str], version: str) -> None:
+        calls.append("finalize")
+
+    monkeypatch.setattr(build, "read_pins", fake_read_pins)
+    monkeypatch.setattr(build, "assert_prerequisites", fake_check)
+    monkeypatch.setattr(build, "compile_platforms", fake_compile)
+    monkeypatch.setattr(build, "build_selected_platforms", fake_build)
+    monkeypatch.setattr(build, "finalize_outputs", fake_finalize)
+
+    build.main(["--version", "0.0.1", "--compile-only", "--linux"])
+
+    assert seen["platforms"] == ["linux"]
+    assert seen["compile_only"] is True
+    assert calls == ["read_pins", "prerequisites", "compile"]
+
 def make_fingerprint_tree(tmp_path: Path) -> tuple[Path, Path]:
 
     tunnel: Path = tmp_path / "tunnel"
@@ -2220,6 +3106,7 @@ def make_fingerprint_tree(tmp_path: Path) -> tuple[Path, Path]:
     ):
         directory.mkdir(parents=True)
     (tunnel / "build-packages.py").write_text("# build script\n", encoding="utf-8")
+    (tunnel / "msi_reader.py").write_text("# msi reader\n", encoding="utf-8")
     (tunnel / "pins.env").write_text("GO_VERSION=1.27.3\n", encoding="utf-8")
     (tunnel / "packaging" / "icons" / "gen-icons.py").write_text("# icons\n", encoding="utf-8")
     (tunnel / "packaging" / "icons" / "tray-template.svg").write_text("<svg/>", encoding="utf-8")
@@ -2547,53 +3434,268 @@ def test_compile_platforms_builds_only_selected_platform(tmp_path: Path) -> None
     ]
     assert icon_calls == [0]
 
-def test_resolve_msiinfo_prefers_env_override(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+MSI_FIXTURES_DIR: Path = Path(__file__).resolve().parent / "fixtures" / "msi"
+SAMPLE_MSI_PATH: Path = MSI_FIXTURES_DIR / "sample-win-amd64.msi"
+
+SAMPLE_VERSION: str = "0.0.0"
+SAMPLE_ARCH: str = "amd64"
+
+def mutated_sample(tmp_path: Path, old: bytes, new: bytes) -> Path:
+
+    data = bytearray(SAMPLE_MSI_PATH.read_bytes())
+    occurrences = data.count(old)
+    assert occurrences == 1, f"负例锚点 {old!r} 在样本里出现 {occurrences} 次，应恰好 1 次"
+    at = data.find(old)
+    assert len(new) == len(old), "原位替换必须等长，否则把后面的内容挤坏"
+    data[at : at + len(old)] = new
+    path = tmp_path / "mutated.msi"
+    path.write_bytes(bytes(data))
+    return path
+
+def test_msi_verify_package_accepts_sample(tmp_path: Path) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
-    override: Path = tmp_path / "msiinfo"
-    override.write_bytes(b"msiinfo")
-    default: Path = tmp_path / "system-msiinfo"
-    default.write_bytes(b"msiinfo")
-    monkeypatch.setattr(build, "DEFAULT_MSIINFO_PATH", default)
-    monkeypatch.setenv("TUNNEL_MSIINFO", str(override))
+    build.msi_verify_package(
+        SAMPLE_MSI_PATH,
+        version=SAMPLE_VERSION,
+        arch=SAMPLE_ARCH,
+        license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+    )
 
-    assert build.resolve_msiinfo() == override
+def test_msi_verify_package_rejects_wrong_file_list(tmp_path: Path) -> None:
 
-def test_resolve_msiinfo_falls_back_to_system_path(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated = mutated_sample(tmp_path, b"LICENSEchisel.exe", b"LICENSXchisel.exe")
+    with pytest.raises(RuntimeError, match="（第 1 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_msi_verify_package_rejects_altered_license_text(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated = mutated_sample(
+        tmp_path, b"License text copyright", b"Licence text copyright"
+    )
+    with pytest.raises(RuntimeError, match="（第 2 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_msi_verify_package_rejects_license_first_line_newline(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated = mutated_sample(
+        tmp_path, b"License text copyright", b"\nicense text copyright"
+    )
+    with pytest.raises(RuntimeError, match="（第 2 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def mutated_sample_license_prefix(tmp_path: Path) -> Path:
+
+    tunnel_dir = BUILD_PACKAGES_PATH.parent
+    if str(tunnel_dir) not in sys.path:
+        sys.path.insert(0, str(tunnel_dir))
+    import msi_reader as _msi_reader
+
+    data = bytearray(SAMPLE_MSI_PATH.read_bytes())
+    database = _msi_reader._MsiDatabase(bytes(data))
+    license_bytes: bytes = (REPO_ROOT_FOR_TESTS / "LICENSE").read_bytes()
+    license_text: str = license_bytes.decode("utf-8")
+
+    ids = [
+        index for index, value in enumerate(database.pool.strings) if value == license_text
+    ]
+    assert len(ids) == 1, "许可正文在字符串池里应恰好一条"
+    license_id = ids[0]
+
+    def stream_entry(name: str) -> Any:
+        for entry in database.cfb.entries:
+            if entry is None:
+                continue
+            decoded, _is_table = _msi_reader._decode_stream_name(entry.name)
+            if decoded == name and entry.kind == 2:
+                return entry
+        raise AssertionError(f"样本里没有流 {name}")
+
+    string_data = stream_entry("_StringData")
+    chain = database.cfb._read_chain(database.cfb.fat, string_data.start_sector, "流扇区链")
+
+    old_parts: list[bytes] = []
+    for index, sector_number in enumerate(chain):
+        file_off = (sector_number + 1) * 512
+        old_parts.append(bytes(data[file_off : file_off + 512]))
+        if (index + 1) * 512 >= string_data.size:
+            break
+    old_content = b"".join(old_parts)[: string_data.size]
+    assert old_content.index(license_bytes) > 0
+    insert_at = old_content.index(license_bytes)
+    new_content = old_content[:insert_at] + b"xx " + old_content[insert_at:]
+    new_size = string_data.size + len(b"xx ")
+    assert len(new_content) <= len(chain) * 512, "流尾扇区余量应放得下 3 字节"
+    for index, sector_number in enumerate(chain):
+        file_off = (sector_number + 1) * 512
+        chunk = new_content[index * 512 : (index + 1) * 512]
+        if len(chunk) < 512:
+
+            chunk = chunk + bytes(data[file_off + len(chunk) : file_off + 512])
+        data[file_off : file_off + 512] = chunk
+
+    dir_base = (database.cfb.first_dir_sector + 1) * 512
+    size_offset = dir_base + string_data.index * 128 + 120
+    assert struct.unpack_from("<Q", data, size_offset)[0] == string_data.size
+    struct.pack_into("<Q", data, size_offset, new_size)
+
+    string_pool = stream_entry("_StringPool")
+    slot_offset = string_pool.start_sector * 64 + 4 + (license_id - 1) * 4
+    root_chain = database.cfb._read_chain(
+        database.cfb.fat, database.cfb.root.start_sector, "迷你流容器扇区链"
+    )
+    container_offset = (slot_offset // 64) * 64 + slot_offset % 64
+    sector_number = root_chain[container_offset // 512]
+    slot_file_offset = (sector_number + 1) * 512 + container_offset % 512
+    slot_length, _refs = struct.unpack_from("<HH", data, slot_file_offset)
+    assert slot_length == len(license_bytes)
+    struct.pack_into("<H", data, slot_file_offset, slot_length + 3)
+
+    path = tmp_path / "license-prefix.msi"
+    path.write_bytes(bytes(data))
+    return path
+
+def test_msi_verify_package_rejects_prefix_before_license_first_line(
+    tmp_path: Path,
 ) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
-    default: Path = tmp_path / "system-msiinfo"
-    default.write_bytes(b"msiinfo")
-    monkeypatch.setattr(build, "DEFAULT_MSIINFO_PATH", default)
-    monkeypatch.delenv("TUNNEL_MSIINFO", raising=False)
+    mutated = mutated_sample_license_prefix(tmp_path)
+    with pytest.raises(RuntimeError, match="（第 2 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
 
-    assert build.resolve_msiinfo() == default
+def test_msi_verify_package_rejects_wrong_word_count(tmp_path: Path) -> None:
 
-def test_resolve_msiinfo_missing_everywhere_gives_guidance(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated = mutated_sample(
+        tmp_path,
+        b"\x03\x00\x00\x00\x0a\x00\x00\x00",
+        b"\x03\x00\x00\x00\x02\x00\x00\x00",
+    )
+    with pytest.raises(RuntimeError, match="（第 3 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_msi_verify_package_rejects_wrong_product_version(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated = mutated_sample(tmp_path, b"0.0.0", b"0.0.1")
+    with pytest.raises(RuntimeError, match="（第 4 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_msi_verify_package_rejects_wrong_upgrade_code(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated = mutated_sample(
+        tmp_path,
+        b"UpgradeCode{E3B64705-A5C1-4659-B592-EA820AE2D86B}",
+        b"UpgradeCode{E3B64705-A5C1-4659-B592-EA820AE2D86C}",
+    )
+    with pytest.raises(RuntimeError, match="（第 5 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_msi_verify_package_rejects_wrong_registry_key(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated = mutated_sample(
+        tmp_path,
+        b"Software\\nFPM\\MSI\\{E3B64705-A5C1-4659-B592-EA820AE2D86B}",
+        b"Software\\nFPM\\MSX\\{E3B64705-A5C1-4659-B592-EA820AE2D86B}",
+    )
+    with pytest.raises(RuntimeError, match="（第 6 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_msi_verify_package_rejects_altered_custom_action_script(
+    tmp_path: Path,
 ) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
-    monkeypatch.setattr(build, "DEFAULT_MSIINFO_PATH", tmp_path / "no-such-msiinfo")
-    monkeypatch.delenv("TUNNEL_MSIINFO", raising=False)
+    data = bytearray(SAMPLE_MSI_PATH.read_bytes())
+    outer: bytes | None = None
+    for candidate_match in re.finditer(rb"-EncodedCommand ([A-Za-z0-9+/]+={0,2})", bytes(data)):
+        candidate = candidate_match.group(1)
+        if len(candidate) % 4 == 0 and candidate.endswith(b"="):
+            outer = candidate
+            break
+    assert outer is not None, "样本里没有能干净取出的自定义动作 base64"
+    assert data.count(outer) == 1
+    boot = base64.b64decode(outer).decode("utf-16-le")
+    inner_match = re.search(r"FromBase64String\('([A-Za-z0-9+/]+={0,2})'\)", boot)
+    assert inner_match is not None
+    inner = inner_match.group(1)
+    flipped = ("R" if inner[0] != "R" else "S") + inner[1:]
+    assert flipped != inner
+    new_boot = boot.replace(inner, flipped, 1)
+    new_outer = base64.b64encode(new_boot.encode("utf-16-le"))
+    assert len(new_outer) == len(outer)
+    at = data.find(outer)
+    data[at : at + len(outer)] = new_outer
+    mutated = tmp_path / "mutated.msi"
+    mutated.write_bytes(bytes(data))
 
-    with pytest.raises(RuntimeError) as error:
-        build.resolve_msiinfo()
-    message: str = str(error.value)
-    assert "apt-get install msitools" in message
-    assert "TUNNEL_MSIINFO" in message
+    with pytest.raises(RuntimeError, match="（第 7 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
 
-def test_resolve_msiinfo_env_override_missing_file_raises(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_msi_verify_package_rejects_wrong_install_sequence(tmp_path: Path) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
-    monkeypatch.setenv("TUNNEL_MSIINFO", str(tmp_path / "ghost-msiinfo"))
-
-    with pytest.raises(RuntimeError, match="TUNNEL_MSIINFO"):
-        build.resolve_msiinfo()
+    stored_3999 = struct.pack("<H", 3999 ^ 0x8000)
+    stored_3998 = struct.pack("<H", 3998 ^ 0x8000)
+    mutated = mutated_sample(tmp_path, stored_3999, stored_3998)
+    with pytest.raises(RuntimeError, match="（第 8 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
 
 def test_assert_built_cli_version_compares_version_output(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -2682,17 +3784,14 @@ def test_package_platform_linux_asserts_cli_version(
 
     assert tracked == ["targz", "debs", "cli-assert"]
 
-def test_package_platform_windows_verifies_with_resolved_msiinfo(
+def test_package_platform_windows_verifies_each_msi(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = tmp_path / "dist"
-    msiinfo: Path = tmp_path / "msiinfo"
-    msiinfo.write_bytes(b"x")
-    monkeypatch.setattr(build, "resolve_msiinfo", lambda: msiinfo)
     packaged: list[str] = []
-    verified: list[str] = []
+    verified: list[tuple[str, str, str, set[str]]] = []
 
     def fake_msi_package(
         target: Any,
@@ -2707,7 +3806,14 @@ def test_package_platform_windows_verifies_with_resolved_msiinfo(
         return out
 
     def fake_verify(msi_path: Path, **kwargs: Any) -> None:
-        verified.append(f"{msi_path.name}:{kwargs['msiinfo']}")
+        verified.append(
+            (
+                msi_path.name,
+                kwargs["version"],
+                kwargs["arch"],
+                set(kwargs.keys()) - {"version", "arch"},
+            )
+        )
 
     monkeypatch.setattr(build, "msi_package", fake_msi_package)
     monkeypatch.setattr(build, "msi_verify_package", fake_verify)
@@ -2716,7 +3822,12 @@ def test_package_platform_windows_verifies_with_resolved_msiinfo(
 
     assert packaged == ["amd64", "arm64"]
     assert len(verified) == 2
-    assert all(item.endswith(str(msiinfo)) for item in verified)
+    for name, version, arch, other_kwargs in verified:
+        assert name == build.msi_output_name(version, arch)
+        assert version == MAIN_VERSION_UNDER_TEST
+        assert arch in ("amd64", "arm64")
+
+        assert other_kwargs == {"license_path"}
 
 def test_package_platform_unknown_platform_raises() -> None:
 
