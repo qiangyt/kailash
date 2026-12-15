@@ -19,13 +19,16 @@ from dataclasses import dataclass
 from importlib.machinery import ModuleSpec
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Mapping, Protocol, Sequence, cast
+from typing import TYPE_CHECKING, Any, Mapping, Protocol, Sequence, cast
 import shutil
 import struct
 import sys
 import tarfile
 
 import pytest
+
+if TYPE_CHECKING:
+    import msi_reader as _msi_reader
 
 BUILD_PACKAGES_PATH: Path = Path(__file__).resolve().parents[1] / "build-packages.py"
 
@@ -1108,6 +1111,8 @@ VERSION_DEB: str = "0.10.4"
 
 BASE_SYMLINK_TARGET: str = "/usr/lib/kailash-tunnel-client/kailash-tunnel-client"
 
+BASE_SYMLINK_DISK_TARGET: str = "../lib/kailash-tunnel-client/kailash-tunnel-client"
+
 NFPM_ARCHIVE_MEMBERS: tuple[str, ...] = (
     "nfpm",
     "LICENSE.md",
@@ -1158,6 +1163,7 @@ class DebDataSymlink:
 class DebDataDir:
 
     name: str
+    mode: int = 0o755
 
 DebDataEntry = DebDataFile | DebDataSymlink | DebDataDir
 
@@ -1169,7 +1175,7 @@ def make_tar_bytes(entries: Sequence[DebDataEntry]) -> bytes:
             info: tarfile.TarInfo = tarfile.TarInfo(entry.name)
             if isinstance(entry, DebDataDir):
                 info.type = tarfile.DIRTYPE
-                info.mode = 0o755
+                info.mode = entry.mode
             elif isinstance(entry, DebDataSymlink):
                 info.type = tarfile.SYMTYPE
                 info.mode = 0o0
@@ -1410,7 +1416,7 @@ def assert_extraction_matches_dpkg_deb_x(root: Path) -> None:
         assert entry.stat().st_mode & 0o7777 == 0o755
     link: Path = root / "usr/bin/kailash-tunnel-client"
     assert link.is_symlink()
-    assert os.readlink(link) == BASE_SYMLINK_TARGET
+    assert os.readlink(link) == BASE_SYMLINK_DISK_TARGET
 
 def make_nfpm_tarball() -> bytes:
 
@@ -1835,6 +1841,165 @@ def test_deb_control_field_requires_control_file(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="没有 control 文件"):
         build.deb_control_field(deb, "Version")
 
+def test_deb_control_field_rejects_duplicate_field(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=(
+                "Package: kailash-tunnel-client\n"
+                "Version: 0.10.3\n"
+                "Version: 0.10.4\n"
+                "Architecture: amd64\n"
+                "Maintainer: Kailash Tunnel Client <ops@example.invalid>\n"
+                "Description: test fixture\n"
+            ),
+            data_entries=[DebDataFile(name="./usr/bin/probe", mode=0o755, content=b"x")],
+        ),
+        name="duplicate-version.deb",
+    )
+
+    with pytest.raises(RuntimeError, match="重复出现") as error:
+        build.deb_control_field(deb, "Version")
+    message: str = str(error.value)
+    assert "'Version'" in message
+    assert "第 2 行" in message and "第 3 行" in message
+
+def test_deb_rejects_corrupted_gzip_body(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    good_gz: bytes = compress_tar(make_control_tar(control_text_of("p", "1", "amd64", "")), "gz")
+    corrupted: bytes = bytes(
+        byte ^ 0xFF if offset in (12, 14, 16) else byte for offset, byte in enumerate(good_gz)
+    )
+    deb: Path = write_deb(
+        tmp_path,
+        make_ar_bytes(
+            [
+                ("debian-binary", b"2.0\n"),
+                ("control.tar.gz", corrupted),
+                ("data.tar.gz", compress_tar(make_tar_bytes(list(BASE_LAYOUT_ENTRIES)), "gz")),
+            ]
+        ),
+        name="corrupt-gz-body.deb",
+    )
+
+    with pytest.raises(RuntimeError, match="不是合法的 gzip 流") as error:
+        build.deb_control_field(deb, "Version")
+    assert str(deb) in str(error.value)
+
+def test_deb_control_field_wraps_non_utf8_control_bytes(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    non_utf8_control_tar: bytes = make_tar_bytes(
+        [
+            DebDataFile(
+                name="./control",
+                mode=0o644,
+                content=(
+                    b"Package: p\nVersion: 0.10.4\nArchitecture: amd64\n"
+                    b"Maintainer: Kailash Tunnel Client <ops@example.invalid>\n"
+                    b"Description: bad \xff\xfe bytes\n"
+                ),
+            )
+        ]
+    )
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb_raw(
+            control_tar_raw=non_utf8_control_tar,
+            data_tar_raw=make_tar_bytes([]),
+        ),
+        name="non-utf8-control.deb",
+    )
+
+    with pytest.raises(RuntimeError, match="不是合法 UTF-8") as error:
+        build.deb_control_field(deb, "Version")
+    message: str = str(error.value)
+    assert str(deb) in message
+    assert "control" in message
+
+def test_deb_rejects_gnu_long_name_without_newline(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    out: bytearray = bytearray(b"!<arch>\n")
+    ar_append_member(out, b"//".ljust(16), b"debian-binary-no-newline")
+    ar_append_member(out, b"/0".ljust(16), b"2.0\n")
+    deb: Path = write_deb(tmp_path, bytes(out), name="gnu-no-newline.deb")
+
+    with pytest.raises(RuntimeError, match="没有以换行结尾"):
+        build.deb_data_members(deb)
+
+@pytest.mark.parametrize(
+    ("mode", "expected"),
+    [
+        (0o4755, "-rwsr-xr-x"),
+        (0o2644, "-rw-r-Sr--"),
+        (0o1644, "-rw-r--r-T"),
+    ],
+)
+def test_deb_data_members_renders_special_permission_bits(
+    mode: int, expected: str, tmp_path: Path
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=control_text_of("p", "1", "amd64", ""),
+            data_entries=[DebDataFile(name="./probe", mode=mode, content=b"x")],
+        ),
+        name=f"special-{mode:o}.deb",
+    )
+
+    assert build.deb_data_members(deb) == {"probe": expected}
+
+def test_deb_control_field_rejects_leading_continuation_line(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=" folded continuation\nPackage: p\nVersion: 0.10.4\n",
+            data_entries=[],
+        ),
+        name="leading-continuation.deb",
+    )
+
+    with pytest.raises(RuntimeError, match="以续行开头"):
+        build.deb_control_field(deb, "Version")
+
+def test_deb_control_field_rejects_colonless_line(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text="Package: p\nnot a control line\nVersion: 0.10.4\n",
+            data_entries=[],
+        ),
+        name="colonless-line.deb",
+    )
+
+    with pytest.raises(RuntimeError, match="「字段名: 值」"):
+        build.deb_control_field(deb, "Version")
+
+def test_deb_control_field_rejects_non_regular_control_member(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb_raw(
+            control_tar_raw=make_tar_bytes([DebDataDir(name="./control")]),
+            data_tar_raw=make_tar_bytes([]),
+        ),
+        name="control-is-dir.deb",
+    )
+
+    with pytest.raises(RuntimeError, match="不是普通文件"):
+        build.deb_control_field(deb, "Version")
+
 def test_extract_deb_data_matches_dpkg_deb_x(tmp_path: Path) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
@@ -1977,6 +2142,157 @@ def test_extract_deb_data_requires_fresh_empty_root(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="新建的空目录"):
         build.extract_deb_data(deb, dirty)
 
+def test_extract_deb_data_writes_readonly_dir_contents_then_tightens_mode(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=control_text_of("p", VERSION_DEB, "amd64", ""),
+            data_entries=(
+                DebDataDir(name="./ro/", mode=0o555),
+                DebDataFile(name="./ro/file", mode=0o644, content=b"payload"),
+            ),
+        ),
+    )
+    root: Path = tmp_path / "root"
+    root.mkdir()
+
+    build.extract_deb_data(deb, root)
+
+    assert (root / "ro/file").read_bytes() == b"payload"
+    assert (root / "ro").stat().st_mode & 0o7777 == 0o555
+
+def test_extract_deb_data_rewrites_absolute_symlink_target_inside_root(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=control_text_of("p", VERSION_DEB, "amd64", ""),
+            data_entries=(
+                DebDataDir(name="./opt/"),
+                DebDataFile(name="./opt/real", mode=0o755, content=b"real\n"),
+                DebDataDir(name="./usr/bin/"),
+                DebDataSymlink(name="./usr/bin/alias", target="/opt/real"),
+            ),
+        ),
+    )
+    root: Path = tmp_path / "root"
+    root.mkdir()
+
+    build.extract_deb_data(deb, root)
+
+    link: Path = root / "usr/bin/alias"
+    stored: str = os.readlink(link)
+    assert not stored.startswith("/")
+    assert stored == "../../opt/real"
+    assert link.resolve() == (root / "opt/real").resolve()
+    assert link.read_bytes() == b"real\n"
+
+def test_extract_deb_data_keeps_host_copytree_inside_root(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=control_text_of("p", VERSION_DEB, "amd64", ""),
+            data_entries=(
+                DebDataDir(name="./opt/"),
+                DebDataFile(name="./opt/marker-file", mode=0o644, content=b"PACKAGED CONTENT\n"),
+                DebDataDir(name="./usr/lib/systemd/system/"),
+                DebDataSymlink(
+                    name="./usr/lib/systemd/system/sysinit.target",
+                    target="/opt/marker-file",
+                ),
+            ),
+        ),
+    )
+    root: Path = tmp_path / "root"
+    root.mkdir()
+    host_units: Path = tmp_path / "host-units"
+    host_units.mkdir()
+    (host_units / "sysinit.target").write_bytes(b"HOST UNIT CONTENT\n")
+
+    build.extract_deb_data(deb, root)
+
+    link: Path = root / "usr/lib/systemd/system/sysinit.target"
+    stored: str = os.readlink(link)
+    assert not stored.startswith("/")
+
+    shutil.copytree(host_units, root / "usr/lib/systemd/system", dirs_exist_ok=True)
+
+    assert (root / "opt/marker-file").read_bytes() == b"HOST UNIT CONTENT\n"
+    written: Path = Path(os.path.normpath(link.parent / stored))
+    assert str(written).startswith(str(root))
+
+@pytest.mark.parametrize("name", ["/etc/passwd", "../escape"])
+def test_extract_deb_data_rejects_unsafe_member_names(name: str, tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=control_text_of("p", VERSION_DEB, "amd64", ""),
+            data_entries=[DebDataFile(name=name, mode=0o644, content=b"x")],
+        ),
+        name="unsafe-name.deb",
+    )
+    root: Path = tmp_path / "root"
+    root.mkdir()
+
+    with pytest.raises(RuntimeError, match="越出解压目录"):
+        build.extract_deb_data(deb, root)
+
+def test_extract_deb_data_rejects_file_member_whose_own_path_is_symlink(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=control_text_of("p", VERSION_DEB, "amd64", ""),
+            data_entries=(
+                DebDataDir(name="./usr/bin/"),
+                DebDataSymlink(name="./usr/bin/alias", target="/opt"),
+                DebDataFile(name="./usr/bin/alias", mode=0o644, content=b"x"),
+            ),
+        ),
+    )
+    root: Path = tmp_path / "root"
+    root.mkdir()
+
+    with pytest.raises(RuntimeError, match="经过已是符号链接"):
+        build.extract_deb_data(deb, root)
+
+def test_extract_deb_data_rejects_absolute_target_resolved_from_root(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_deb(
+            control_text=control_text_of("p", VERSION_DEB, "amd64", ""),
+            data_entries=(
+                DebDataDir(name="./a/b/"),
+                DebDataSymlink(name="./a/b/link", target="/../../escape"),
+            ),
+        ),
+    )
+    root: Path = tmp_path / "root"
+    root.mkdir()
+
+    with pytest.raises(RuntimeError, match="跑出根"):
+        build.extract_deb_data(deb, root)
+
+    assert not (root / "a/b/link").is_symlink()
+
 def test_deb_verify_contents_accepts_matching_base_package(tmp_path: Path) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
@@ -2115,7 +2431,7 @@ class SystemdVerifyRecorder:
         assert (root / "usr/lib/systemd/system/sysinit.target").is_file()
         link: Path = root / "usr/bin/kailash-tunnel-client"
         assert link.is_symlink()
-        assert os.readlink(link) == BASE_SYMLINK_TARGET
+        assert os.readlink(link) == BASE_SYMLINK_DISK_TARGET
         assert (root / "usr/lib/kailash-tunnel-client/kailash-tunnel-client").is_file()
 
 def test_deb_verify_systemd_unit_extracts_and_verifies(
@@ -3594,7 +3910,7 @@ def mutated_sample_license_prefix(tmp_path: Path) -> Path:
     assert len(ids) == 1, "许可正文在字符串池里应恰好一条"
     license_id = ids[0]
 
-    def stream_entry(name: str) -> Any:
+    def stream_entry(name: str) -> "_msi_reader._Entry":
         for entry in database.cfb.entries:
             if entry is None:
                 continue
@@ -3676,6 +3992,360 @@ def test_msi_verify_package_rejects_wrong_word_count(tmp_path: Path) -> None:
             arch=SAMPLE_ARCH,
             license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
         )
+
+VARIANT_LATIN1_PATH: Path = MSI_FIXTURES_DIR / "variants" / "latin1-x64.msi"
+
+ACTION_SCRIPT_FILES: dict[str, str] = {
+    "NfpmPreInstall": "preinstall.bat",
+    "NfpmPostInstall": "postinstall.bat",
+    "NfpmPreRemove": "preremove.bat",
+}
+
+def mutated_msi(path: Path, tmp_path: Path, old: bytes, new: bytes) -> Path:
+
+    data = bytearray(path.read_bytes())
+    occurrences = data.count(old)
+    assert occurrences == 1, f"负例锚点 {old!r} 在 {path.name} 里出现 {occurrences} 次，应恰好 1 次"
+    at = data.find(old)
+    assert len(new) == len(old), "原位替换必须等长，否则把后面的内容挤坏"
+    data[at : at + len(old)] = new
+    mutated = tmp_path / f"mutated-{path.name}"
+    mutated.write_bytes(bytes(data))
+    return mutated
+
+def _table_stream_entry(
+    reader: ModuleType, database: "_msi_reader._MsiDatabase", name: str
+) -> "_msi_reader._Entry":
+
+    for candidate in database.cfb.root_children():
+        decoded, is_table = reader._decode_stream_name(candidate.name)
+        if is_table and decoded == name and candidate.kind == 2:
+            return candidate
+    raise AssertionError(f"样本里没有表流 {name}")
+
+def _rebuild_table_stream(
+    database: "_msi_reader._MsiDatabase", table: str, new_row_count: int
+) -> bytes:
+
+    columns = database.schema(table)
+    stream: bytes = database.table_streams[table]
+    row_size = sum(column.cell_size(database.pool.ref_width) for column in columns)
+    old_row_count = len(stream) // row_size
+    out = bytearray()
+    offset = 0
+    for column in columns:
+        cell_size = column.cell_size(database.pool.ref_width)
+        column_bytes = stream[offset : offset + cell_size * old_row_count]
+        offset += cell_size * old_row_count
+        take: bytes = column_bytes[: cell_size * new_row_count]
+        while len(take) < cell_size * new_row_count:
+            take = take + column_bytes[:cell_size]
+        out.extend(take)
+    return bytes(out)
+
+def mutated_sample_registry_extra_row(tmp_path: Path) -> Path:
+
+    tunnel_dir = BUILD_PACKAGES_PATH.parent
+    if str(tunnel_dir) not in sys.path:
+        sys.path.insert(0, str(tunnel_dir))
+    import msi_reader as _msi_reader
+    data = bytearray(SAMPLE_MSI_PATH.read_bytes())
+    database = _msi_reader._MsiDatabase(bytes(data))
+    entry: "_msi_reader._Entry" = _table_stream_entry(_msi_reader, database, "Registry")
+    assert entry.size == 12, "Registry 表应恰好一行 12 字节"
+    chain = database.cfb._read_chain(database.cfb.minifat, entry.start_sector, "Registry 迷你扇区链")
+    assert len(chain) == 1, "Registry 表流应只占一个迷你扇区"
+    new_stream: bytes = _rebuild_table_stream(database, "Registry", 2)
+    assert len(new_stream) == 24 and len(new_stream) <= len(chain) * 64
+    root_chain = database.cfb._read_chain(
+        database.cfb.fat, database.cfb.root.start_sector, "迷你流容器扇区链"
+    )
+    stream_start = chain[0] * 64
+    sector_number = root_chain[stream_start // 512]
+    file_offset = (sector_number + 1) * 512 + stream_start % 512
+    data[file_offset : file_offset + len(new_stream)] = new_stream
+    dir_base = (database.cfb.first_dir_sector + 1) * 512
+    size_offset = dir_base + entry.index * 128 + 120
+    assert struct.unpack_from("<Q", data, size_offset)[0] == entry.size
+    struct.pack_into("<Q", data, size_offset, len(new_stream))
+    path = tmp_path / "registry-extra-row.msi"
+    path.write_bytes(bytes(data))
+    return path
+
+def mutated_sample_custom_action_missing_row(tmp_path: Path) -> tuple[Path, str]:
+
+    tunnel_dir = BUILD_PACKAGES_PATH.parent
+    if str(tunnel_dir) not in sys.path:
+        sys.path.insert(0, str(tunnel_dir))
+    import msi_reader as _msi_reader
+    data = bytearray(SAMPLE_MSI_PATH.read_bytes())
+    database = _msi_reader._MsiDatabase(bytes(data))
+    entry: "_msi_reader._Entry" = _table_stream_entry(_msi_reader, database, "CustomAction")
+    columns = database.schema("CustomAction")
+    row_size = sum(column.cell_size(database.pool.ref_width) for column in columns)
+    assert entry.size == 4 * row_size, "CustomAction 表应恰好四行"
+    table = _msi_reader.read_table(SAMPLE_MSI_PATH, "CustomAction")
+    action_column = table.columns.index("Action")
+    missing_action = str(table.rows[-1][action_column])
+    chain = database.cfb._read_chain(
+        database.cfb.minifat, entry.start_sector, "CustomAction 迷你扇区链"
+    )
+    assert len(chain) == 1, "CustomAction 表流应只占一个迷你扇区"
+    new_stream: bytes = _rebuild_table_stream(database, "CustomAction", 3)
+    assert len(new_stream) == entry.size - row_size
+    root_chain = database.cfb._read_chain(
+        database.cfb.fat, database.cfb.root.start_sector, "迷你流容器扇区链"
+    )
+    stream_start = chain[0] * 64
+    sector_number = root_chain[stream_start // 512]
+    file_offset = (sector_number + 1) * 512 + stream_start % 512
+    data[file_offset : file_offset + len(new_stream)] = new_stream
+    dir_base = (database.cfb.first_dir_sector + 1) * 512
+    size_offset = dir_base + entry.index * 128 + 120
+    assert struct.unpack_from("<Q", data, size_offset)[0] == entry.size
+    struct.pack_into("<Q", data, size_offset, len(new_stream))
+    path = tmp_path / "custom-action-missing-row.msi"
+    path.write_bytes(bytes(data))
+    return path, missing_action
+
+def mutated_sample_custom_action_script(
+    tmp_path: Path, action: str, old_fragment: bytes, new_fragment: bytes
+) -> tuple[Path, Path]:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    assert len(old_fragment) == len(new_fragment), "bat 片段替换必须等长"
+    tunnel_dir = BUILD_PACKAGES_PATH.parent
+    if str(tunnel_dir) not in sys.path:
+        sys.path.insert(0, str(tunnel_dir))
+    import msi_reader as _msi_reader
+    table = _msi_reader.read_table(SAMPLE_MSI_PATH, "CustomAction")
+    action_column = table.columns.index("Action")
+    target_column = table.columns.index("Target")
+    target_text: str | None = None
+    for row in table.rows:
+        if str(row[action_column]) == action:
+            target_text = str(row[target_column])
+            break
+    assert target_text is not None, f"样本里没有自定义动作 {action}"
+    outer_match = re.search(r"-EncodedCommand\s+(\S+)", target_text)
+    assert outer_match is not None
+    outer: str = outer_match.group(1)
+    boot: str = base64.b64decode(outer).decode("utf-16-le")
+    inner_match = re.search(r"FromBase64String\('([^']+)'\)", boot)
+    assert inner_match is not None
+    inner: str = inner_match.group(1)
+    script: bytes = base64.b64decode(inner)
+    assert script.count(old_fragment) == 1, f"{action} 内嵌脚本里 {old_fragment!r} 应恰好一处"
+    new_script: bytes = script.replace(old_fragment, new_fragment)
+    new_inner: str = base64.b64encode(new_script).decode("ascii")
+    assert len(new_inner) == len(inner), "bat 等长替换后内层 b64 必须等长"
+    new_boot: str = boot.replace(inner, new_inner)
+    new_outer: str = base64.b64encode(new_boot.encode("utf-16-le")).decode("ascii")
+    assert len(new_outer) == len(outer), "引导段等长替换后外层 b64 必须等长"
+    data = bytearray(SAMPLE_MSI_PATH.read_bytes())
+    needle = outer.encode("ascii")
+    assert data.count(needle) == 1, "外层 b64 应在文件字节里恰好一处（Target 池条目）"
+    at = data.find(needle)
+    data[at : at + len(needle)] = new_outer.encode("ascii")
+    path = tmp_path / f"mutated-script-{action}.msi"
+    path.write_bytes(bytes(data))
+    scripts_dir = tmp_path / f"scripts-{action}"
+    scripts_dir.mkdir()
+    script_name = ACTION_SCRIPT_FILES[action]
+    for bat in sorted(build.MSI_CONFIG_DIR.glob("*.bat")):
+        content: bytes = bat.read_bytes()
+        if bat.name == script_name:
+            content = content.replace(old_fragment, new_fragment)
+        (scripts_dir / bat.name).write_bytes(content)
+    return path, scripts_dir
+
+def test_msi_verify_package_rejects_altered_license_after_first_line(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated = mutated_sample(
+        tmp_path,
+        b'"Business Source License" is a trademark of ',
+        b'"Business Source Licence" is a trademark of ',
+    )
+    with pytest.raises(RuntimeError, match="（第 2 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_msi_verify_package_rejects_machine_install_property(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    with pytest.raises(RuntimeError, match="（第 3 项）"):
+        build.msi_verify_package(
+            VARIANT_LATIN1_PATH,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_msi_verify_package_rejects_property_name_case_variant(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated = mutated_msi(VARIANT_LATIN1_PATH, tmp_path, b"ALLUSERS", b"AllUsers")
+    with pytest.raises(RuntimeError, match="（第 3 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_msi_verify_package_rejects_word_count_100(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated = mutated_sample(
+        tmp_path,
+        b"\x03\x00\x00\x00\x0a\x00\x00\x00",
+        b"\x03\x00\x00\x00\x64\x00\x00\x00",
+    )
+    with pytest.raises(RuntimeError, match="（第 3 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_msi_verify_package_rejects_component_outside_installfolder(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated = mutated_sample(tmp_path, b"}INSTALLFOLDERreg00", b"}INSTALLFOLDXRreg00")
+    with pytest.raises(RuntimeError, match="没有全落 INSTALLFOLDER"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_msi_verify_package_rejects_wrong_installfolder_defaultdir(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated = mutated_sample(tmp_path, b"Kailash Tunnel Client", b"Kailash Tunnel Xlient")
+    with pytest.raises(RuntimeError, match="（第 1 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_msi_verify_package_rejects_extra_registry_row(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated = mutated_sample_registry_extra_row(tmp_path)
+    with pytest.raises(RuntimeError, match="（第 6 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_msi_verify_package_rejects_registry_name_not_install_folder(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated = mutated_sample(
+        tmp_path, b"InstallFolder[INSTALLFOLD", b"InstallFoldXR[INSTALLFOLD"
+    )
+    with pytest.raises(RuntimeError, match="InstallFolder 记录"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_msi_verify_package_rejects_installfolder_placeholder_in_script(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated, scripts_dir = mutated_sample_custom_action_script(
+        tmp_path, "NfpmPreInstall", b"prepare-upgrade", b"[INSTALLFOLDER]"
+    )
+    with pytest.raises(RuntimeError, match=r"残留 \[INSTALLFOLDER\]"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+            scripts_dir=scripts_dir,
+        )
+
+def test_msi_verify_package_rejects_script_without_hardcoded_path(
+    tmp_path: Path,
+) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated, scripts_dir = mutated_sample_custom_action_script(
+        tmp_path, "NfpmPreInstall", b"%LOCALAPPDATA%", b"ZLOCALAPPDATAZ"
+    )
+    with pytest.raises(RuntimeError, match="写死的安装路径"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+            scripts_dir=scripts_dir,
+        )
+
+def test_msi_verify_package_rejects_wrong_sequence_condition(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated = mutated_sample(
+        tmp_path,
+        b'REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE',
+        b'RXMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE',
+    )
+    with pytest.raises(RuntimeError, match="（第 8 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_msi_verify_package_rejects_missing_custom_action(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    mutated, missing_action = mutated_sample_custom_action_missing_row(tmp_path)
+    with pytest.raises(RuntimeError, match=f"缺 {missing_action}（第 7 项）"):
+        build.msi_verify_package(
+            mutated,
+            version=SAMPLE_VERSION,
+            arch=SAMPLE_ARCH,
+            license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
+        )
+
+def test_windows_bat_scripts_have_no_standalone_comment_lines() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    for bat in sorted(build.MSI_CONFIG_DIR.glob("*.bat")):
+        for line_number, line in enumerate(bat.read_text(encoding="utf-8").splitlines(), start=1):
+            stripped = line.strip().lower()
+            is_comment = stripped == "rem" or stripped.startswith(("rem ", "::"))
+            assert not is_comment, (
+                f"{bat} 第 {line_number} 行是整行注释：{line!r}。导出引擎会剥 .bat 的"
+                "整行 rem/:: 注释行，公开树会与源树字节不一致（八项核对在公开树失败）；"
+                "规则说明见 tunnel-client/packaging/windows/base.yaml 头部注释"
+            )
 
 def test_msi_verify_package_rejects_wrong_product_version(tmp_path: Path) -> None:
 

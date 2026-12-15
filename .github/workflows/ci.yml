@@ -186,3 +186,21 @@ jobs:
             fi
             echo "::endgroup::"
           done
+
+  tunnel-client-python-tests:
+    name: Tunnel client Python tests (build script + msi_reader)
+
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pytest in a temporary virtual environment
+        run: |
+          python -m venv /tmp/tunnel-client-tests-venv
+          /tmp/tunnel-client-tests-venv/bin/python -m pip install pytest
+      - name: Run tunnel-client Python tests
+        run: |
+          /tmp/tunnel-client-tests-venv/bin/python3 -m pytest tunnel-client/tests/ -q

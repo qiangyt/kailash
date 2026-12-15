@@ -37,8 +37,8 @@ python3 tunnel-client/build-packages.py
   - `systemd-analyze verify` 按构建机上的 systemd 推导单元之间的依赖关系，核对
     结果和构建机的 systemd 版本绑定。
   - 实测通过的是 systemd 252（Debian 12）和 259（`ubuntu:26.04` 容器，包版本
-    `259.9-0ubuntu0.1`，和 GitHub Actions `ubuntu-latest` 镜像说明里的相同）；
-    其它 systemd 版本没有测过。
+    `259.9-0ubuntu0.1`，和 GitHub Actions 钉定的 `ubuntu-26.04` runner 镜像
+    说明里的相同）；其它 systemd 版本没有测过。
   - Debian、Ubuntu 自带 `systemd-analyze`；容器里要另装 `systemd` 这个包
     （`debian:12-slim` 装完 `python3` 之后仍然没有它）。
   - 不带 systemd 的机器打不了 Linux 的包，只能用 `--windows`、`--macos` 打
@@ -84,13 +84,17 @@ S0 用开发机真实仓的既有缓存。
 
 | 场景 | 机器 | 先装了什么 | 跑的命令 | 退出码 | `dist/` 产物 | `sha256sum -c` |
 |---|---|---|---|---|---|---|
-| S0 | 开发机 Debian 12 | 无 | `python3 tunnel-client/build-packages.py` | 0；再跑一次三个平台全部跳过，退出码也是 0 | 10 个产物 + `SHA256SUMS.txt`，共 11 个文件 | 10/10 OK |
+| S0 | 开发机 Debian 12 | 无 | `python3 tunnel-client/build-packages.py` | 0（Linux 因输入指纹未变跳过，macOS、Windows 真实重建，见下注）；再跑一次三个平台全部跳过，退出码也是 0 | 10 个产物 + `SHA256SUMS.txt`，共 11 个文件 | 10/10 OK |
 | S1a | `debian:12-slim` 容器 | `python3`、`ca-certificates` | `python3 tunnel-client/build-packages.py --windows --macos` | 0（389 秒） | 4 个产物，没有 `SHA256SUMS.txt`（部分构建按设计不写清单） | 不适用（没有清单可查） |
 | S1b | `debian:12-slim` 容器（`stage/` 空） | `python3` | `python3 tunnel-client/build-packages.py --linux` | 1（在开头的前提检查处停下，报错点名 `systemd-analyze`；`stage/` 里 0 个文件，`dist/` 不存在） | — | — |
 | S2 | `ubuntu:26.04` 容器 | `python3`、`systemd`、`ca-certificates` | `python3 tunnel-client/build-packages.py --linux --windows --macos` | 0（337 秒） | 11 个文件 | 10/10 OK |
 | S2b | `ubuntu:26.04` 容器，构建前把 `/usr/bin/dpkg-deb` 挪走 | 同 S2 | 同 S2 | 0（343 秒） | 11 个文件 | 10/10 OK |
-| S3 | `ubuntu:26.04` 容器（Python 3.14.4，与 GitHub runner 相同） | 同 S2 | `python3 -m pytest tunnel-client/tests/` | 0（305 个测试全过） | — | — |
+| S3 | `ubuntu:26.04` 容器（Python 3.14.4，与 GitHub 的 ubuntu-26.04 runner 相同） | 同 S2 | `python3 -m pytest tunnel-client/tests/` | 0（320 个测试全过；320 为 review 修复后补跑，Python 3.14.4，2026-12-15） | — | — |
 
+- S0 首跑里 Linux 平台没有重新构建：三分钟前刚在开发机构建过 Linux，输入
+  指纹未变，脚本按「输入指纹与跳过」的规则跳过（macOS、Windows 真实重建）。
+  三个平台全部重新构建的那次是 review 修复之后的最终验证（2026-12-15，
+  开发机，产物与指纹记录一致）。
 - S1a 只选了两个平台：部分构建不写 `SHA256SUMS.txt` 是「输入指纹与跳过」
   一节写明的设计行为，4 个产物、缺清单不是缺文件。
 - S2b 把 `/usr/bin/dpkg-deb` 挪走后完整构建照样通过，证明 `.deb` 的核对
@@ -118,8 +122,9 @@ S0 用开发机真实仓的既有缓存。
 ### 输入指纹与跳过
 
 每个平台一份输入指纹，落在 `tunnel-client/dist/.inputs-<platform>.sha`。
-指纹包含：版本号、`build-packages.py`、`pins.env`、`packaging/icons/` 与
-`packaging/<平台>/` 的全部文件、`go-src/` 下的非测试 `.go` 加 `go.mod`、
+指纹包含：版本号、`build-packages.py`、`msi_reader.py`（它在全部三个平台的
+指纹清单里——改它一个文件，三个平台都会重建）、`pins.env`、`packaging/icons/`
+与 `packaging/<平台>/` 的全部文件、`go-src/` 下的非测试 `.go` 加 `go.mod`、
 `go.sum`、`brand/kailash-logo-color.svg`（Linux 和 Windows 另加仓根
 `LICENSE`——许可正文装进 deb 的 copyright 和 MSI 的许可框）。
 

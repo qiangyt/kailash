@@ -28,27 +28,46 @@
 
 ## 怎么重新生成样本和基准
 
-样本可以用本仓构建脚本在任何一台能跑 nfpm 的 Linux 机器上重新生成
-（VERSION=0.0.0、ARCH=amd64、四个 exe 用占位内容）；基准必须在一个
-有 msiinfo 的机器上采。可照做的办法（Debian 12 容器，msitools 版本
-0.101，和现存基准同一个版本）：
+分两步：先在仓库的一个可写副本里用本仓构建脚本生成样本，再在容器里用
+msiinfo 采基准。动手前先知道两件事：
+
+- 样本靠三样东西生成：`tunnel-client/build-packages.py` 的 `msi_package`
+  打包函数、脚本按 `pins.env` 的 `NFPM_VERSION` 钉版下载的 nfpm（第一次
+  会下载进副本自己的 `stage/`）、四个占位 exe（内容见上节）。VERSION=
+  0.0.0、ARCH=amd64。做法：把四个占位 exe 放进副本的
+  `tunnel-client/dist/build/windows-amd64/`（内容 = `MZ-placeholder-` 加
+  各自文件名，字节定死），用仓 venv 的 Python 调 `msi_package`（windows
+  的 amd64 目标）生成两次、两次逐字节相同才可用（可复现性检查），然后
+  覆盖本目录的 `sample-win-amd64.msi`。完整生成器脚本由维护者提供（不在
+  仓），上列步骤是它做的全部事情。
+- 基准的时间戳依赖采样机的时区：msiinfo 按**采样机的本地时区**渲染
+  `suminfo.msiinfo` 里的 `Created`/`Last saved`（现存基准是东八区渲染出的
+  `Created: Wed Jan  1 08:00:00 2020`，测试里也写死了东八区）。所以采
+  基准的机器必须在东八区——换一个时区重采，这两行基准就和测试对不上。
+  不在东八区的机器就在容器里设 `TZ=Asia/Shanghai`（下面的命令已带上）。
+
+采基准可照做的命令（Debian 12 容器，msitools 0.101，和现存基准同一个
+版本）：
 
 ```bash
-docker run --rm -v "$PWD:/work" -w /work debian:12 sh -c '
-  apt-get update >/dev/null && apt-get install -y --no-install-recommends msitools python3 >/dev/null
-  msiinfo --version   # 应打印 msiinfo (msitools) version 0.101
-  # 1) msiinfo tables <样本>        列出全部表名
-  # 2) 对每张表：msiinfo export <样本> <表名>  >  export-<表名>.msiinfo
-  #    （含 _SummaryInformation、_ForceCodepage 两张伪表）
-  # 3) msiinfo suminfo <样本> > suminfo.msiinfo
-  #    msiinfo tables <样本> > tables.msiinfo
-  #    msiinfo streams <样本> > streams.msiinfo
-  # 重定向一律用二进制原样写盘，不做任何文本处理（保留 \r\n）。'
+docker run --rm -e TZ=Asia/Shanghai -v "$PWD:/work" -w /work debian:12 sh -c '
+  apt-get update >/dev/null && apt-get install -y --no-install-recommends msitools tzdata >/dev/null
+  msiinfo --version
+  msiinfo tables sample-win-amd64.msi  > tables.msiinfo
+  msiinfo suminfo sample-win-amd64.msi > suminfo.msiinfo
+  msiinfo streams sample-win-amd64.msi > streams.msiinfo
+  for t in $(msiinfo tables sample-win-amd64.msi); do
+    msiinfo export sample-win-amd64.msi "$t" > "export-$t.msiinfo"
+  done'
 ```
 
-采完逐条检查：退出码 0、标准错误为空。重新生成只覆盖「样本 + 它的基准」；
-三个变体样本不重新生成——它们是调研时用 go-msi v0.6.1 的样例生成器造的，
-生成器不在本仓。将来换 go-msi 大版本时，把三个变体连同基准一起重做。
+`msiinfo tables` 列出的 29 张表含 `_SummaryInformation`、`_ForceCodepage`
+两张伪表，循环会连它们一起导出，正好是本目录现存的 29 个
+`export-<表名>.msiinfo`。采完逐条检查：退出码 0、标准错误为空；重定向
+一律是二进制原样写盘，不做任何文本处理（保留 `\r\n`）。重新生成只覆盖
+「样本 + 它的基准」；三个变体样本不重新生成——它们是调研时用 go-msi
+v0.6.1 的样例生成器造的，生成器不在本仓。将来换 go-msi 大版本时，把
+三个变体连同基准一起重做。
 
 ## sha256 钉点
 
@@ -67,7 +86,8 @@ sha256 = 536b0b5046e1a3af2c0bacedaac3cfff2c39932a88f6b23397804aeb0e6f1aaa
 **重新生成后如果 sha256 变了，先查是哪个输入变了，不能直接改测试里钉的值。**
 会进样本的输入有：仓根 `LICENSE` 的全文（许可框文字）、
 `tunnel-client/packaging/windows/base.yaml`（nfpm 配置）、
-`tunnel-client/packaging/windows/scripts/` 下三个 bat 脚本、nfpm 的版本
+`tunnel-client/packaging/windows/` 下的三个 bat 脚本（`preinstall.bat`、
+`postinstall.bat`、`preremove.bat`）、nfpm 的版本
 （`pins.env` 里的 NFPM_VERSION）、占位 exe 的内容。逐个核对哪个变了；
 如果是有意的改动，重采样本的全部基准后再更新钉值和基准。
 

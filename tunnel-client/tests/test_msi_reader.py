@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import hashlib
+import resource
 import struct
 import sys
 import time
@@ -515,6 +516,48 @@ def make_rows_msi(row_count: int) -> dict[str, bytes]:
     )
     return streams
 
+def write_streams_msi(tmp_path: Path, filename: str, streams: dict[str, bytes]) -> Path:
+
+    path = tmp_path / filename
+    path.write_bytes(build_compound_file(streams))
+    return path
+
+VT_I2: int = 2
+VT_I4: int = 3
+VT_LPSTR: int = 30
+VT_FILETIME: int = 64
+
+SUMMARY_FMTID_HEX: str = "e0859ff2f94f6810ab9108002b27b3d9"
+
+def make_summary_stream(entries: list[tuple[int, int, int | bytes]]) -> bytes:
+
+    props: list[tuple[int, int, int, bytes]] = []
+    value_offset = 8 + 8 * len(entries)
+    for pid, vt, value in entries:
+        if vt == VT_I2 and isinstance(value, int):
+            raw = struct.pack("<H", value)
+        elif vt in (VT_I4, VT_FILETIME) and isinstance(value, int):
+            raw = struct.pack("<Q" if vt == VT_FILETIME else "<i", value)
+        elif vt == VT_LPSTR and isinstance(value, bytes):
+            body = value + b"\x00"
+            raw = struct.pack("<I", len(body)) + body
+        elif isinstance(value, bytes):
+            raw = value
+        else:
+            raise ValueError(f"属性 {pid}（类型 {vt}）的值形态不对：{value!r}")
+        props.append((pid, vt, value_offset, raw))
+        value_offset += 4 + len(raw)
+    section = struct.pack("<II", value_offset, len(entries))
+    for pid, _vt, offset, _raw in props:
+        section += struct.pack("<II", pid, offset)
+    for _pid, vt, _offset, raw in props:
+        section += struct.pack("<I", vt) + raw
+    header = bytearray(48)
+    struct.pack_into("<H", header, 0, 0xFFFE)
+    header[28:44] = bytes.fromhex(SUMMARY_FMTID_HEX)
+    struct.pack_into("<I", header, 44, 48)
+    return bytes(header) + section
+
 def test_sample_sha256_is_pinned() -> None:
 
     with SAMPLE_PATH.open("rb") as handle:
@@ -939,3 +982,295 @@ def test_row_width_follows_pool_header_bit(tmp_path: Path) -> None:
 
     table = read_table(path, "thing")
     assert table.rows == (("right", 7), ("left", 7), ("right", 7))
+
+def minimal_summary_streams() -> dict[str, bytes]:
+
+    streams = make_mini_msi(
+        pool_entries=[None, b"thing", b"col_a"],
+        table_names=["thing"],
+        columns_rows=[(1, 1, 2, 0x2D48)],
+        table_streams={"thing": string_ref(3, long_refs=False)},
+    )
+    streams["\x05SummaryInformation"] = make_summary_stream(
+        [(1, VT_I2, 1252), (2, VT_LPSTR, b"hello")]
+    )
+    return streams
+
+def test_summary_declared_size_beyond_stream_raises_structure(tmp_path: Path) -> None:
+
+    streams = minimal_summary_streams()
+    raw = bytearray(streams["\x05SummaryInformation"])
+    real_size: int = struct.unpack_from("<I", raw, 48)[0]
+    struct.pack_into("<I", raw, 48, real_size + 100)
+    streams["\x05SummaryInformation"] = bytes(raw)
+    path = write_streams_msi(tmp_path, "sum-size.msi", streams)
+    with pytest.raises(MsiStructureError, match="流里只剩"):
+        read_summary(path)
+
+def test_summary_wrong_fmtid_raises_structure(tmp_path: Path) -> None:
+
+    streams = minimal_summary_streams()
+    raw = bytearray(streams["\x05SummaryInformation"])
+    raw[28] ^= 0xFF
+    streams["\x05SummaryInformation"] = bytes(raw)
+    path = write_streams_msi(tmp_path, "sum-fmtid.msi", streams)
+    with pytest.raises(MsiStructureError, match="格式 ID"):
+        read_summary(path)
+
+def test_summary_property_offset_beyond_section_raises_structure(tmp_path: Path) -> None:
+
+    streams = minimal_summary_streams()
+    raw = bytearray(streams["\x05SummaryInformation"])
+    struct.pack_into("<I", raw, 68, 65535)
+    streams["\x05SummaryInformation"] = bytes(raw)
+    path = write_streams_msi(tmp_path, "sum-offset.msi", streams)
+    with pytest.raises(MsiStructureError, match="摘要属性 2 的偏移 65535"):
+        read_summary(path)
+
+def test_summary_unknown_property_type_raises_unsupported(tmp_path: Path) -> None:
+
+    streams = minimal_summary_streams()
+    streams["\x05SummaryInformation"] = make_summary_stream(
+        [
+            (1, VT_I2, 1252),
+
+            (5, 99, struct.pack("<I", 4) + b"ab\x00\x00"),
+        ]
+    )
+    path = write_streams_msi(tmp_path, "sum-vt.msi", streams)
+    with pytest.raises(MsiUnsupportedError, match="类型标记 99"):
+        read_summary(path)
+
+def test_summary_without_codepage_property_raises_unsupported(tmp_path: Path) -> None:
+
+    streams = minimal_summary_streams()
+    streams["\x05SummaryInformation"] = make_summary_stream([(2, VT_LPSTR, b"hello")])
+    path = write_streams_msi(tmp_path, "sum-no-cp.msi", streams)
+    with pytest.raises(MsiUnsupportedError, match="没有代码页属性"):
+        read_summary(path)
+
+def test_undecodable_summary_string_is_named_as_summary_property(tmp_path: Path) -> None:
+
+    data = bytearray(SAMPLE_PATH.read_bytes())
+    at = data.find(b"kailash-tunnel-client")
+    data[at] = 0x81
+    path = tmp_path / "sum-label.msi"
+    path.write_bytes(bytes(data))
+    with pytest.raises(MsiUnsupportedError, match="摘要属性编号 3"):
+        read_summary(path)
+
+def test_cfb_wrong_byte_order_raises_unsupported(tmp_path: Path) -> None:
+
+    assert SAMPLE_PATH.read_bytes()[28:30] == struct.pack("<H", 0xFFFE)
+    path = patched_sample(tmp_path, 28, struct.pack("<H", 0x1234))
+    with pytest.raises(MsiUnsupportedError, match="字节序"):
+        read_table(path, "Property")
+
+def test_cfb_wrong_sector_shift_raises_unsupported(tmp_path: Path) -> None:
+
+    assert SAMPLE_PATH.read_bytes()[30:32] == struct.pack("<H", 9)
+    path = patched_sample(tmp_path, 30, struct.pack("<H", 10))
+    with pytest.raises(MsiUnsupportedError, match="扇区位移"):
+        read_table(path, "Property")
+
+@pytest.mark.parametrize(
+    "offset, fmt, value, phrase",
+    [
+        (32, "<H", 7, "迷你扇区位移"),
+        (56, "<I", 2048, "迷你流分界"),
+    ],
+)
+def test_cfb_wrong_mini_geometry_raises_unsupported(
+    tmp_path: Path, offset: int, fmt: str, value: int, phrase: str
+) -> None:
+
+    assert SAMPLE_PATH.read_bytes()[offset : offset + (2 if fmt == "<H" else 4)] == (
+        struct.pack(fmt, 6 if offset == 32 else MINI_CUTOFF)
+    )
+    path = patched_sample(tmp_path, offset, struct.pack(fmt, value))
+    with pytest.raises(MsiUnsupportedError, match=phrase):
+        read_table(path, "Property")
+
+def patch_stream_declared_size(data: bytearray, size: int) -> bytearray:
+
+    first_dir_sector: int = struct.unpack_from("<I", bytes(data), 48)[0]
+    size_offset = (first_dir_sector + 1) * SECTOR_SIZE + 5 * 128 + 120
+    struct.pack_into("<Q", data, size_offset, size)
+    return data
+
+def test_mini_chain_shorter_than_declared_size_raises_structure(tmp_path: Path) -> None:
+
+    streams = make_rows_msi(16)
+    assert len(streams["stream_table"]) == 64
+    data = patch_stream_declared_size(bytearray(build_compound_file(streams)), 128)
+    path = tmp_path / "mini-short.msi"
+    path.write_bytes(bytes(data))
+    with pytest.raises(MsiStructureError, match="迷你扇区链只给出 64 字节"):
+        read_table(path, "stream_table")
+
+def test_regular_chain_shorter_than_declared_size_raises_structure(tmp_path: Path) -> None:
+
+    streams = make_rows_msi(1024)
+    assert len(streams["stream_table"]) == 4096
+    data = patch_stream_declared_size(bytearray(build_compound_file(streams)), 4608)
+    path = tmp_path / "regular-short.msi"
+    path.write_bytes(bytes(data))
+    with pytest.raises(MsiStructureError, match="流扇区链只给出 4096 字节"):
+        read_table(path, "stream_table")
+
+def test_difat_fat_sector_count_mismatch_raises_structure(tmp_path: Path) -> None:
+
+    num_fat_offset = 44
+    assert struct.unpack_from("<I", SAMPLE_PATH.read_bytes(), num_fat_offset)[0] == 1
+    path = patched_sample(tmp_path, num_fat_offset, struct.pack("<I", 2))
+    with pytest.raises(MsiStructureError, match="头部声明 2 个"):
+        read_table(path, "Property")
+
+def test_difat_walked_sector_count_mismatch_raises_structure(tmp_path: Path) -> None:
+
+    streams = make_rows_msi(1_792_000)
+    data = bytearray(build_compound_file(streams))
+    declared: int = struct.unpack_from("<I", bytes(data), 72)[0]
+    assert declared >= 1
+    struct.pack_into("<I", data, 72, declared + 1)
+    path = tmp_path / "difat-walked.msi"
+    path.write_bytes(bytes(data))
+    with pytest.raises(MsiStructureError, match="续表实际走了"):
+        read_table(path, "stream_table")
+
+def test_difat_chain_loop_without_honest_header_raises_structure(tmp_path: Path) -> None:
+
+    header = bytearray(SECTOR_SIZE)
+    header[0:8] = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+    struct.pack_into("<H", header, 24, 0x003E)
+    struct.pack_into("<H", header, 26, 3)
+    struct.pack_into("<H", header, 28, 0xFFFE)
+    struct.pack_into("<H", header, 30, 9)
+    struct.pack_into("<H", header, 32, 6)
+    struct.pack_into("<I", header, 56, MINI_CUTOFF)
+    struct.pack_into("<I", header, 68, 0)
+    struct.pack_into("<I", header, 72, FREESECT)
+    continuation = bytearray(SECTOR_SIZE)
+    for slot in range(SECTOR_SIZE // 4 - 1):
+        struct.pack_into("<I", continuation, slot * 4, FREESECT)
+    struct.pack_into("<I", continuation, SECTOR_SIZE - 4, 0)
+    path = tmp_path / "difat-loop.msi"
+    path.write_bytes(bytes(header) + bytes(continuation))
+
+    one_gb = 1 << 30
+    old_soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+    capped = one_gb if hard in (resource.RLIM_INFINITY, ) or hard > one_gb else hard
+    resource.setrlimit(resource.RLIMIT_AS, (capped, hard))
+    try:
+        with pytest.raises(MsiStructureError, match="不可能比文件还长"):
+            read_table(path, "Property")
+    finally:
+        resource.setrlimit(resource.RLIMIT_AS, (old_soft, hard))
+
+def test_minifat_chain_length_mismatch_raises_structure(tmp_path: Path) -> None:
+
+    streams = make_rows_msi(16)
+    data = bytearray(build_compound_file(streams))
+    assert struct.unpack_from("<I", bytes(data), 64)[0] == 1
+    struct.pack_into("<I", data, 64, 2)
+    path = tmp_path / "minifat-len.msi"
+    path.write_bytes(bytes(data))
+    with pytest.raises(MsiStructureError, match="头部声明 2 个"):
+        read_table(path, "stream_table")
+
+def test_mini_chain_longer_than_declared_size_raises_structure(tmp_path: Path) -> None:
+
+    streams = make_rows_msi(16)
+    data = bytearray(build_compound_file(streams))
+    minifat_sector: int = struct.unpack_from("<I", bytes(data), 60)[0]
+    minifat_base = (minifat_sector + 1) * SECTOR_SIZE
+    struct.pack_into("<I", data, minifat_base + 4 * 4, 5)
+    struct.pack_into("<I", data, minifat_base + 5 * 4, ENDOFCHAIN)
+    path = tmp_path / "mini-long.msi"
+    path.write_bytes(bytes(data))
+    with pytest.raises(MsiStructureError, match="声明 64 字节只需要 1 个"):
+        read_table(path, "stream_table")
+
+def test_mini_chain_unit_beyond_mini_stream_raises_structure(tmp_path: Path) -> None:
+
+    streams = make_rows_msi(16)
+    data = patch_stream_declared_size(bytearray(build_compound_file(streams)), 128)
+    minifat_sector: int = struct.unpack_from("<I", bytes(data), 60)[0]
+    minifat_base = (minifat_sector + 1) * SECTOR_SIZE
+    struct.pack_into("<I", data, minifat_base + 4 * 4, 9)
+    struct.pack_into("<I", data, minifat_base + 9 * 4, ENDOFCHAIN)
+    path = tmp_path / "mini-beyond.msi"
+    path.write_bytes(bytes(data))
+    with pytest.raises(MsiStructureError, match="指向单元 9"):
+        read_table(path, "stream_table")
+
+@pytest.mark.parametrize(
+    "required", ["_StringPool", "_StringData", "_Tables", "_Columns"]
+)
+def test_missing_required_stream_raises_structure(tmp_path: Path, required: str) -> None:
+
+    streams = make_rows_msi(16)
+    del streams[required]
+    path = write_streams_msi(tmp_path, f"no-{required.strip('_').lower()}.msi", streams)
+    with pytest.raises(MsiStructureError, match=f"没有 {required} 表流"):
+        read_table(path, "stream_table")
+
+def test_column_numbers_not_continuous_raises_structure(tmp_path: Path) -> None:
+
+    streams = make_mini_msi(
+        pool_entries=[None, b"x", b"stream_table", b"col_a", b"col_b"],
+        table_names=["stream_table"],
+        columns_rows=[(2, 1, 3, 0x2D48), (2, 3, 4, 0x0502)],
+        table_streams={"stream_table": string_ref(1, long_refs=False) + int16_cell(7)},
+    )
+    path = write_streams_msi(tmp_path, "col-gap.msi", streams)
+    with pytest.raises(MsiStructureError, match="列号不是从 1 连续编号"):
+        read_table(path, "stream_table")
+
+def test_string_data_trailing_bytes_raise_structure(tmp_path: Path) -> None:
+
+    streams = make_rows_msi(16)
+    streams["_StringData"] += b"trailing"
+    path = write_streams_msi(tmp_path, "pool-trailing.msi", streams)
+    with pytest.raises(MsiStructureError, match="多出 8 字节"):
+        read_table(path, "stream_table")
+
+def test_directory_entry_name_length_out_of_range_raises_structure(tmp_path: Path) -> None:
+
+    streams = make_rows_msi(16)
+    data = bytearray(build_compound_file(streams))
+    first_dir_sector: int = struct.unpack_from("<I", bytes(data), 48)[0]
+    length_offset = (first_dir_sector + 1) * SECTOR_SIZE + 5 * 128 + 64
+    assert struct.unpack_from("<H", bytes(data), length_offset)[0] == 16
+    struct.pack_into("<H", data, length_offset, 100)
+    path = tmp_path / "name-len.msi"
+    path.write_bytes(bytes(data))
+    with pytest.raises(MsiStructureError, match="名字长度 100"):
+        read_table(path, "stream_table")
+
+def test_integer_column_width_not_2_or_4_raises_unsupported(tmp_path: Path) -> None:
+
+    streams = make_mini_msi(
+        pool_entries=[None, b"x", b"stream_table", b"col_a", b"col_b"],
+        table_names=["stream_table"],
+        columns_rows=[(2, 1, 3, 0x2D48), (2, 2, 4, 0x0503)],
+        table_streams={"stream_table": string_ref(1, long_refs=False) + int16_cell(7)},
+    )
+    path = write_streams_msi(tmp_path, "col-width.msi", streams)
+    with pytest.raises(MsiUnsupportedError, match="整数列宽度 3 不支持"):
+        read_table(path, "stream_table")
+
+def test_table_with_columns_but_no_stream_reads_empty(tmp_path: Path) -> None:
+
+    streams = make_mini_msi(
+        pool_entries=[None, b"x", b"ghost", b"col_a"],
+        table_names=["ghost"],
+        columns_rows=[(2, 1, 3, 0x2D48)],
+        table_streams={},
+    )
+    path = write_streams_msi(tmp_path, "no-stream-table.msi", streams)
+    table = read_table(path, "ghost")
+    assert table.name == "ghost"
+    assert table.columns == ("col_a",)
+    assert table.column_types == (0x2D48,)
+    assert table.rows == ()

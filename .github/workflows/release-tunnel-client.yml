@@ -28,7 +28,8 @@ concurrency:
 jobs:
   release-tunnel-client:
     name: Native packages (Linux/macOS/Windows)
-    runs-on: ubuntu-latest
+
+    runs-on: ubuntu-26.04
     steps:
       - name: Validate dispatch ref
         run: test "$GITHUB_REF" = "refs/heads/master"
@@ -70,8 +71,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y msitools p7zip-full
-          msiinfo --version
+          sudo apt-get install -y p7zip-full
 
       - name: Build all native packages
 

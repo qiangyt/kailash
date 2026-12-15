@@ -23,6 +23,7 @@ import sys
 import tarfile
 import tempfile
 import urllib.request
+import zlib
 from dataclasses import dataclass
 from importlib.machinery import ModuleSpec
 from pathlib import Path, PurePosixPath
@@ -907,12 +908,12 @@ def _decompress_deb_tar_member(deb: Path, member_name: str, data: bytes) -> byte
     if suffix == "gz":
         try:
             return gzip.decompress(data)
-        except (gzip.BadGzipFile, EOFError) as error:
+        except (gzip.BadGzipFile, EOFError, zlib.error) as error:
             raise RuntimeError(f"{deb} 的 {member_name} 不是合法的 gzip 流：{error}") from None
     if suffix == "xz":
         try:
             return lzma.decompress(data)
-        except lzma.LZMAError as error:
+        except (lzma.LZMAError, EOFError) as error:
             raise RuntimeError(f"{deb} 的 {member_name} 不是合法的 xz 流：{error}") from None
     if suffix == "tar":
         return data
@@ -975,9 +976,7 @@ def deb_data_members(deb: Path) -> dict[str, str]:
             for member in tar:
                 if member.isdir():
                     continue
-                if member.issym():
-                    members[_deb_member_path(member.name)] = "l---------"
-                elif member.isfile():
+                if member.isfile() or member.issym():
                     members[_deb_member_path(member.name)] = _deb_mode_string(member)
                 else:
 
@@ -989,8 +988,9 @@ def deb_data_members(deb: Path) -> dict[str, str]:
 def _parse_control_field(control_text: str, field: str) -> str:
 
     values: dict[str, str] = {}
+    line_of: dict[str, int] = {}
     current: str | None = None
-    for line in control_text.split("\n"):
+    for line_number, line in enumerate(control_text.split("\n"), start=1):
         if line.startswith((" ", "\t")):
             if current is None:
                 raise RuntimeError(f"control 文件以续行开头（前面没有字段）：{line!r}")
@@ -1003,7 +1003,13 @@ def _parse_control_field(control_text: str, field: str) -> str:
         if not separator:
             raise RuntimeError(f"control 文件的行既不是「字段名: 值」也不是续行：{line!r}")
         current = name.strip()
+        if current in values:
+            raise RuntimeError(
+                f"control 文件的字段 {current!r} 重复出现：第 {line_of[current]} 行已有，"
+                f"第 {line_number} 行又写了一次（dpkg 对重复字段报错拒绝装包，核对不放行）"
+            )
         values[current] = value.strip()
+        line_of[current] = line_number
     return values.get(field, "")
 
 def deb_control_field(deb: Path, field: str) -> str:
@@ -1019,7 +1025,15 @@ def deb_control_field(deb: Path, field: str) -> str:
                 fileobj = tar.extractfile(member)
                 if fileobj is None:
                     raise RuntimeError(f"{deb} 的 control.tar 里 control 读不出内容")
-                return _parse_control_field(fileobj.read().decode("utf-8"), field)
+                raw: bytes = fileobj.read()
+                try:
+                    control_text: str = raw.decode("utf-8")
+                except UnicodeDecodeError:
+                    raise RuntimeError(
+                        f"{deb} 的 control.tar 里 control 的 {len(raw)} 字节"
+                        f"不是合法 UTF-8（dpkg 不要求 UTF-8，核对按 UTF-8 读）"
+                    ) from None
+                return _parse_control_field(control_text, field)
     except tarfile.ReadError as error:
         raise RuntimeError(f"{deb} 的 control.tar 不是合法的 tar 归档：{error}") from None
     raise RuntimeError(f"{deb} 的 control.tar 里没有 control 文件")
@@ -1054,11 +1068,20 @@ def _reject_path_through_symlink(root: Path, member_name: str) -> None:
                 f"成员 {member_name} 的落盘路径经过已是符号链接的一级：{current}"
             )
 
+def _deb_disk_symlink_target(root: Path, link_dir: Path, link_target: str) -> str:
+
+    target: PurePosixPath = PurePosixPath(link_target)
+    if not target.is_absolute():
+        return link_target
+    inside_root: Path = root / link_target.lstrip("/")
+    return os.path.relpath(inside_root, link_dir)
+
 def extract_deb_data(deb: Path, root: Path) -> None:
 
     if not root.is_dir() or any(root.iterdir()):
         raise RuntimeError(f"解包根必须是新建的空目录：{root}")
     _control_tar, data_tar = _load_deb_parts(deb)
+    dir_modes: list[tuple[Path, int]] = []
     try:
         with tarfile.open(fileobj=io.BytesIO(data_tar), mode="r:") as tar:
             for member in tar:
@@ -1067,7 +1090,7 @@ def extract_deb_data(deb: Path, root: Path) -> None:
                 target: Path = root / _deb_member_path(member.name)
                 if member.isdir():
                     target.mkdir(parents=True, exist_ok=True)
-                    target.chmod(member.mode)
+                    dir_modes.append((target, member.mode))
                 elif member.isfile():
                     target.parent.mkdir(parents=True, exist_ok=True)
                     fileobj = tar.extractfile(member)
@@ -1081,11 +1104,13 @@ def extract_deb_data(deb: Path, root: Path) -> None:
                             f"{deb} 的符号链接按解包根看跑出根：{member.name} -> {member.linkname}"
                         )
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    target.symlink_to(member.linkname)
+                    target.symlink_to(_deb_disk_symlink_target(root, target.parent, member.linkname))
                 else:
                     _reject_special_member_type(member, deb)
     except tarfile.ReadError as error:
         raise RuntimeError(f"{deb} 的 data.tar 不是合法的 tar 归档：{error}") from None
+    for directory, mode in dir_modes:
+        directory.chmod(mode)
 
 def deb_verify_contents(deb: Path, package_name: str, version: str, arch: str) -> None:
 
@@ -1417,7 +1442,7 @@ def msi_verify_package(
     for row_index in range(len(properties.rows)):
         name = _msi_cell_text(properties, row_index, "Property")
         property_values[name] = _msi_cell_text(properties, row_index, "Value")
-        if name in ("ALLUSERS", "MSIINSTALLPERUSER"):
+        if name.upper() in ("ALLUSERS", "MSIINSTALLPERUSER"):
             forbidden.append(name)
     if forbidden:
         raise RuntimeError(f"属性表出现了按机器安装的属性：{', '.join(forbidden)}（第 3 项）")

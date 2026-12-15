@@ -191,10 +191,16 @@ class _CompoundFile:
         difat: list[int] = list(struct.unpack_from("<109I", self.data, 76))
         next_difat: int = self.first_difat_sector
         walked = 0
+        total_sectors = len(self.data) // SECTOR_SIZE
         while next_difat not in (ENDOFCHAIN, FREESECT):
             if walked >= self.num_difat_sectors:
                 raise MsiStructureError(
                     f"DIFAT 续表链超过头部声明的 {self.num_difat_sectors} 个扇区（成环或声明不符）"
+                )
+            if walked >= total_sectors:
+                raise MsiStructureError(
+                    f"DIFAT 续表链走了 {walked} 个扇区还没到链尾，文件总共只有 {total_sectors} 个扇区"
+                    "（续表链不可能比文件还长：链成环或头部声明失真）"
                 )
             self._require_sector_in_file(next_difat, "DIFAT 续表链")
             values: tuple[int, ...] = struct.unpack(
@@ -244,10 +250,12 @@ class _CompoundFile:
 
         if self.first_minifat_sector in (ENDOFCHAIN, FREESECT) or self.num_minifat_sectors == 0:
             return []
-        raw = b"".join(
-            self._read_sector(sector)
-            for sector in self._read_chain(self.fat, self.first_minifat_sector, "迷你 FAT 扇区链")
-        )
+        chain = self._read_chain(self.fat, self.first_minifat_sector, "迷你 FAT 扇区链")
+        if len(chain) != self.num_minifat_sectors:
+            raise MsiStructureError(
+                f"迷你 FAT 扇区链实际走了 {len(chain)} 个扇区，头部声明 {self.num_minifat_sectors} 个"
+            )
+        raw = b"".join(self._read_sector(sector) for sector in chain)
         values: tuple[int, ...] = struct.unpack(f"<{len(raw) // 4}I", raw)
         return list(values)
 
@@ -274,8 +282,6 @@ class _CompoundFile:
             for sibling in (entry.left, entry.right):
                 if sibling not in (ENDOFCHAIN, FREESECT):
                     pending.append(sibling)
-            if len(seen) > len(self.entries):
-                raise MsiStructureError("目录树遍历步数超过目录项总数（指针成环）")
         return order
 
     def read_regular(self, first_sector: int, size: int) -> bytes:
@@ -295,10 +301,22 @@ class _CompoundFile:
         if size == 0:
             return b""
         chain = self._read_chain(self.minifat, first_unit, "迷你扇区链")
-        chunk = b"".join(
-            self.mini_stream[unit * MINI_SECTOR_SIZE : (unit + 1) * MINI_SECTOR_SIZE]
-            for unit in chain
-        )
+        needed_units = -(-size // MINI_SECTOR_SIZE)
+        if len(chain) > needed_units:
+            raise MsiStructureError(
+                f"迷你扇区链走了 {len(chain)} 个单元，目录项声明 {size} 字节只需要"
+                f" {needed_units} 个（链和声明对不上）"
+            )
+        chunks: list[bytes] = []
+        for unit in chain:
+            end = (unit + 1) * MINI_SECTOR_SIZE
+            if end > len(self.mini_stream):
+                raise MsiStructureError(
+                    f"迷你扇区链指向单元 {unit}，迷你流只有 {len(self.mini_stream)} 字节"
+                    f"（{len(self.mini_stream) // MINI_SECTOR_SIZE} 个单元），没有这个单元"
+                )
+            chunks.append(self.mini_stream[unit * MINI_SECTOR_SIZE : end])
+        chunk = b"".join(chunks)
         if len(chunk) < size:
             raise MsiStructureError(
                 f"迷你扇区链只给出 {len(chunk)} 字节，目录项声明 {size} 字节"
@@ -347,14 +365,14 @@ def _codec_name(codepage: int) -> str:
         ) from None
     return name
 
-def _decode_pool_bytes(chunk: bytes, codepage: int, entry_id: int) -> str:
+def _decode_pool_bytes(chunk: bytes, codepage: int, entry_id: int, id_label: str) -> str:
 
     codec = _codec_name(codepage)
     try:
         return chunk.decode(codec)
     except UnicodeDecodeError:
         raise MsiUnsupportedError(
-            f"字符串池编号 {entry_id} 的 {len(chunk)} 字节按代码页 {codepage}"
+            f"{id_label} {entry_id} 的 {len(chunk)} 字节按代码页 {codepage}"
             f"（{codec}）严格解码失败"
         ) from None
 
@@ -397,7 +415,9 @@ class _StringPool:
                     f"只剩 {len(chunk)} 字节"
                 )
             data_offset += length
-            self.strings.append(_decode_pool_bytes(chunk, self.codepage, entry_id))
+            self.strings.append(
+                _decode_pool_bytes(chunk, self.codepage, entry_id, "字符串池编号")
+            )
         if data_offset != len(data):
             raise MsiStructureError(
                 f"_StringData 多出 {len(data) - data_offset} 字节没有被 _StringPool 覆盖"
@@ -592,6 +612,7 @@ class _MsiDatabase:
                 raise MsiUnsupportedError(
                     f"表 {table} 的列 {column.name} 是二进制列，本模块不读二进制单元格"
                 )
+
         stream = self.table_streams.get(table, b"")
         rows = self._decode_rows(table, columns, stream)
         return TableData(
@@ -706,7 +727,7 @@ def _parse_summary(raw: bytes) -> dict[int, str | int]:
     decoded: dict[int, str | int] = {}
     for pid, _vt, value in stored:
         if isinstance(value, bytes):
-            decoded[pid] = _decode_pool_bytes(value, codepage, pid)
+            decoded[pid] = _decode_pool_bytes(value, codepage, pid, "摘要属性编号")
         else:
             decoded[pid] = value
     return decoded
