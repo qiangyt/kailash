@@ -89,7 +89,7 @@ docker compose 服务或原生 daemon——两种形态都是配一次后常驻�
 
 然后把 client 指向你的隧道 server：往 `client.env` 写五个 `KAILASH_*`
 键（服务器地址、用户名、密码、你的 SOCKS 端口——文件格式和各平台的路径
-见仓里 tunnel-client 的 `README.md`）。托盘配置窗口或
+见仓里 tunnel-client 的 `README.zh.md`）。托盘配置窗口或
 `kailash-tunnel-client configure --stdin` 都能替你写好。
 
 ## 经隧道 acquire { #acquiring-through-the-tunnel }

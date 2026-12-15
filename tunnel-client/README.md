@@ -1,5 +1,7 @@
 # Kailash Tunnel Client
 
+English | [简体中文](README.zh.md)
+
 The Kailash tunnel client is a small set of user-level programs that gives
 kailash chrome slots a route back to your machine: a command-line program
 (`kailash-tunnel-client`), an optional desktop tray app, and a bundled
