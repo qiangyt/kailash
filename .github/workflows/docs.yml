@@ -40,6 +40,9 @@ jobs:
           if ! git cat-file -e gh-pages:index.html 2>/dev/null; then
             mike set-default --push dev
           fi
+
+      - name: Sync root 404 redirect
+        run: python3 docs.py deploy-404 dev
       - name: Publish release line
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_version != '' }}
         env:
@@ -48,6 +51,7 @@ jobs:
           [[ "$VER" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "release_version must look like X.Y (e.g. 0.2)"; exit 1; }
           mike deploy --push --update-aliases "$VER" latest
           mike set-default --push latest
+          python3 docs.py deploy-404 latest
       - name: Request Pages build
         env:
           GH_TOKEN: ${{ github.token }}

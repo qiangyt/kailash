@@ -14,7 +14,9 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+from urllib.parse import urlparse
 
 REPO_ROOT: Path = Path(__file__).resolve().parent
 DOCS_DIR: Path = REPO_ROOT / "docs-site"
@@ -23,6 +25,7 @@ DOCS_VENV: Path = REPO_ROOT / "docs-site-venv"
 REQUIREMENTS: Path = DOCS_DIR / "requirements.txt"
 REQUIREMENTS_STAMP: Path = DOCS_VENV / ".requirements-sha256"
 MKDOCS_YML: Path = REPO_ROOT / "mkdocs.yml"
+SITE_DIST: Path = REPO_ROOT / "docs-site-dist"
 
 FORBIDDEN_PATTERNS: tuple[str, ...] = (
 
@@ -264,6 +267,41 @@ def _check_conflict_markers() -> list[str]:
                 )
     return problems
 
+SITE_LINK_FILES: tuple[Path, ...] = (
+    REPO_ROOT / "README.oss.md",
+    REPO_ROOT / "README.oss.zh.md",
+    REPO_ROOT / "skills/kailash/SKILL.md",
+)
+_SITE_LINK_RE: re.Pattern[str] = re.compile(
+    r"https://qiangyt\.github\.io/kailash(/[^\s)\]<>\"'`*。，；、]*)"
+)
+_SITE_VERSION_SEG_RE: re.Pattern[str] = re.compile(r"^(?:dev|latest|v?\d+\.\d+)/")
+
+def _resolve_site_link(link_path: str) -> Path:
+
+    stripped: str = link_path.split("#", 1)[0].split("?", 1)[0].lstrip("/")
+    stripped = _SITE_VERSION_SEG_RE.sub("", stripped, count=1)
+    target: Path = SITE_DIST / stripped
+    return target if target.is_file() else target / "index.html"
+
+def _check_site_links() -> list[str]:
+
+    problems: list[str] = []
+    for path in [*_content_pages(), *SITE_LINK_FILES]:
+        if not path.is_file():
+            problems.append(f"{path.relative_to(REPO_ROOT)} is missing — was the public facade file deleted?")
+            continue
+        text: str = path.read_text(encoding="utf-8")
+        for match in _SITE_LINK_RE.finditer(text):
+            line: int = text.count("\n", 0, match.start()) + 1
+            expected: Path = _resolve_site_link(match.group(1))
+            if not expected.is_file():
+                problems.append(
+                    f"{path.relative_to(REPO_ROOT)}:{line} site link does not resolve in the built site: "
+                    f"{match.group(0)} (expected {expected.relative_to(REPO_ROOT)})"
+                )
+    return problems
+
 def _cmd_check() -> int:
     rc: int = _run_mkdocs(["build", "--strict"])
     if rc != 0:
@@ -273,6 +311,7 @@ def _cmd_check() -> int:
         + _check_forbidden()
         + _check_conflict_markers()
         + _check_endpoints()
+        + _check_site_links()
     )
     for problem in problems:
         print(f"[docs] ✗ {problem}")
@@ -280,13 +319,136 @@ def _cmd_check() -> int:
         return 1
     print(
         "[docs] ✓ strict build + bilingual pairing (both directions) + internal-trace scan + "
-        "conflict-marker scan + endpoint comparison (controllers + servlet registrations) all green"
+        "conflict-marker scan + endpoint comparison (controllers + servlet registrations) + "
+        "site-link resolution (README/SKILL/docs pages) all green"
     )
+    return 0
+
+GH_PAGES_BRANCH: str = "gh-pages"
+FALLBACK_404_TEMPLATE: str = """<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Redirecting</title>
+  <script>
+    (function () {
+      var base = "@SITE_BASE@";
+      var rest = window.location.pathname.slice(base.length);
+      var first = rest.split("/")[0];
+      // Already versioned (/kailash/dev/..., /kailash/latest/..., /kailash/0.10/...)
+      // or the bare site root: nothing to prepend — this is a real 404, stop (no loop).
+      if (first === "" || /^(dev|latest|v?\\d+\\.\\d+)$/.test(first)) return;
+      window.location.replace(
+        base + "@DEFAULT_VERSION@/" + rest + window.location.search + window.location.hash
+      );
+    })();
+  </script>
+  <noscript><meta http-equiv="refresh" content="1; url=@SITE_BASE@@DEFAULT_VERSION@/"></noscript>
+</head>
+<body>
+  <p>Page not found. <a href="@SITE_BASE@@DEFAULT_VERSION@/">Go to the docs</a>.</p>
+</body>
+</html>
+"""
+
+def _site_base_path() -> str:
+
+    match: re.Match[str] | None = re.search(
+        r"^site_url:\s*(\S+)\s*$", MKDOCS_YML.read_text(encoding="utf-8"), re.MULTILINE
+    )
+    if match is None:
+        raise SystemExit(
+            "[docs] ✗ mkdocs.yml no longer declares site_url — cannot derive the 404 redirect base path"
+        )
+    path: str = urlparse(match.group(1)).path
+    return path if path.endswith("/") else path + "/"
+
+def _fallback_404_html(version: str) -> str:
+    return (
+        FALLBACK_404_TEMPLATE.replace("@SITE_BASE@", _site_base_path())
+        .replace("@DEFAULT_VERSION@", version)
+    )
+
+def _sync_ghpages_404(repo: Path, version: str, remote: str = "origin") -> None:
+
+    fetch: subprocess.CompletedProcess[str] = subprocess.run(
+        ["git", "fetch", remote, GH_PAGES_BRANCH],
+        cwd=str(repo),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if fetch.returncode != 0:
+        sys.exit(
+            f"[docs] ✗ git fetch {remote} {GH_PAGES_BRANCH} failed — the {GH_PAGES_BRANCH} branch must exist "
+            f"(the docs workflow creates it via 'mike deploy'); run that first. git stderr:\n{fetch.stderr}"
+        )
+    worktree: Path = Path(tempfile.mkdtemp(prefix="kailash-404-worktree-"))
+    added: subprocess.CompletedProcess[str] = subprocess.run(
+        ["git", "worktree", "add", "--detach", str(worktree), f"{remote}/{GH_PAGES_BRANCH}"],
+        cwd=str(repo),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if added.returncode != 0:
+        shutil.rmtree(worktree, ignore_errors=True)
+        sys.exit(f"[docs] ✗ git worktree add failed:\n{added.stderr}")
+    try:
+        (worktree / "404.html").write_text(_fallback_404_html(version), encoding="utf-8")
+        status: subprocess.CompletedProcess[str] = subprocess.run(
+            ["git", "status", "--porcelain", "--", "404.html"],
+            cwd=str(worktree),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if status.stdout.strip() == "":
+            print(f"[docs] ✓ gh-pages root 404.html already targets '{version}' — nothing to push")
+            return
+        subprocess.run(
+            ["git", "add", "404.html"],
+            cwd=str(worktree),
+            capture_output=True,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "commit", "-m", f"docs: point the root 404 redirect at default version {version}"],
+            cwd=str(worktree),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        pushed: subprocess.CompletedProcess[str] = subprocess.run(
+            ["git", "push", remote, f"HEAD:{GH_PAGES_BRANCH}"],
+            cwd=str(worktree),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if pushed.returncode != 0:
+            sys.exit(f"[docs] ✗ git push {remote} {GH_PAGES_BRANCH} failed:\n{pushed.stderr}")
+        print(f"[docs] ✓ gh-pages root 404.html pushed — version-less links now fall back to '{version}'")
+    finally:
+        subprocess.run(
+            ["git", "worktree", "remove", "--force", str(worktree)],
+            cwd=str(repo),
+            capture_output=True,
+            check=False,
+        )
+
+def _cmd_deploy_404(version: str) -> int:
+    _sync_ghpages_404(REPO_ROOT, version)
     return 0
 
 def main() -> int:
     parser: argparse.ArgumentParser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", nargs="?", choices=["serve", "build", "check"], default=None)
+    parser.add_argument(
+        "command", nargs="?", choices=["serve", "build", "check", "deploy-404"], default=None
+    )
+    parser.add_argument(
+        "version", nargs="?", default=None, help="default version the 404 fallback targets (deploy-404 only)"
+    )
     args: argparse.Namespace = parser.parse_args()
     if args.command is None:
         _bootstrap()
@@ -294,6 +456,10 @@ def main() -> int:
         return 0
     if args.command == "check":
         return _cmd_check()
+    if args.command == "deploy-404":
+        if not args.version:
+            parser.error("deploy-404 requires a version argument, e.g.: python3 docs.py deploy-404 dev")
+        return _cmd_deploy_404(args.version)
     if args.command == "serve":
         _fail_if_port_busy(8000)
         return _run_mkdocs(["serve", "--dev-addr", "0.0.0.0:8000"])
