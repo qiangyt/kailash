@@ -50,7 +50,9 @@ class ClasspathVersionConflictDetectorTest {
   @Test
   void skipsNonFileAndUnparseableUrls(@TempDir Path tmp) throws Exception {
     URL[] urls = {
+
       new URL("http://example.invalid/lib-a-9.9.jar"),
+
       new URL("file://" + tmp.resolve("bad jar.jar")),
       miniJar(tmp, "com.example", "lib-a", "1.0").toUri().toURL(),
     };

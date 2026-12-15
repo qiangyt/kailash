@@ -196,7 +196,8 @@ class SlotFacadeProvisionFailureTest {
         .as("a failed precondition does not go through the FAILED chain")
         .isEqualTo(SlotStatus.ALLOCATED);
 
-    verify(driver, never()).provision(any(), any());
+    verify(driver, never()).provision( any(), any());
+
   }
 
   private String seedAllocatedSlot(String slotId) {

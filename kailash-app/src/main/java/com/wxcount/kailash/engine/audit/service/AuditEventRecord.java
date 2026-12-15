@@ -158,7 +158,9 @@ public final class AuditEventRecord {
     private String detailJson;
     private String clientIp;
 
-    private Builder() {}
+    private Builder() {
+
+    }
 
     public Builder eventType(AuditEventType eventType) {
       this.eventType = eventType;

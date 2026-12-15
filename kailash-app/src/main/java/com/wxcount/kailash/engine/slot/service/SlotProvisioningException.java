@@ -24,5 +24,7 @@ public class SlotProvisioningException extends BaseException {
   }
 
   @Override
-  protected void validateHttpStatus(ErrorCode errorCode) {}
+  protected void validateHttpStatus(ErrorCode errorCode) {
+
+  }
 }

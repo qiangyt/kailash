@@ -28,7 +28,7 @@ class AuthProviderAssemblyTest {
   @DisplayName(
       "mode missing -> LocalAuthProvider assembled as the only AuthProvider (matchIfMissing=true)")
   void modeMissing_assemblesLocalProvider() {
-    runnerWith()
+    runnerWith( )
         .run(
             context -> {
               assertThat(context).hasNotFailed();

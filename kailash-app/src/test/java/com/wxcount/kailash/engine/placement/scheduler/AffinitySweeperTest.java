@@ -36,6 +36,7 @@ import static org.mockito.Mockito.mock;
       "spring.ai.openai.base-url=http://localhost:4000",
       "spring.ai.openai.api-key=it-placeholder-key",
       "wxcount.framework.llm.enabled=false",
+
       "spring.datasource.url=jdbc:sqlite:target/kailash-ut/affinity-sweeper.db",
       "spring.datasource.driver-class-name=org.sqlite.JDBC",
       "spring.datasource.hikari.maximum-pool-size=1",
@@ -45,10 +46,12 @@ import static org.mockito.Mockito.mock;
       "spring.jpa.hibernate.ddl-auto=validate",
       "spring.jpa.open-in-view=false",
       "spring.jpa.properties.hibernate.dialect=org.hibernate.community.dialect.SQLiteDialect",
+
       "kailash.slot.scan-interval=1h",
       "kailash.slot.transition-reconcile=1h",
       "kailash.auth.scan-interval=1h",
       "kailash.placement.affinity-scan-interval=1h",
+
       "kailash.auth.root-password=it-root-pwd-012",
       "spring.autoconfigure.exclude="
           + "org.springframework.boot.elasticsearch.autoconfigure.ElasticsearchRestClientAutoConfiguration,"
@@ -63,6 +66,7 @@ class AffinitySweeperTest {
   private static final Path DB_PATH = Path.of("target/kailash-ut/affinity-sweeper.db");
 
   static {
+
     try {
       Files.createDirectories(DB_PATH.getParent());
       Files.deleteIfExists(DB_PATH);

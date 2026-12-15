@@ -63,7 +63,9 @@ public class OperationEntity {
 
   private Instant finishedAt;
 
-  public OperationEntity() {}
+  public OperationEntity() {
+
+  }
 
   public String getId() {
     return id;
@@ -146,6 +148,7 @@ public class OperationEntity {
   }
 
   public enum OperationType {
+
     ACQUIRE,
 
     PROVISION,
@@ -166,6 +169,7 @@ public class OperationEntity {
   }
 
   public enum OperationStatus {
+
     SENT,
 
     DISCONNECTED,

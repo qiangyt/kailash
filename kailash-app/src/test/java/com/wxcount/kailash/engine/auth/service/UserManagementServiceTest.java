@@ -85,9 +85,10 @@ class UserManagementServiceTest {
     NotFoundException ex = assertThrows(NotFoundException.class, () -> service.delete("u9"));
     assertEquals("AUTH-1005", ex.getErrorCode().code());
 
-    verify(authTokenService, never()).revokeAllForUser(anyString());
+    verify(authTokenService, never()).revokeAllForUser( anyString());
 
-    verify(userRepository, never()).deleteById(anyString());
+    verify(userRepository, never()).deleteById( anyString());
+
   }
 
   @Test
@@ -99,9 +100,10 @@ class UserManagementServiceTest {
     ConflictException ex = assertThrows(ConflictException.class, () -> service.delete("u1"));
     assertEquals("AUTH-1012", ex.getErrorCode().code());
 
-    verify(authTokenService, never()).revokeAllForUser(anyString());
+    verify(authTokenService, never()).revokeAllForUser( anyString());
 
-    verify(userRepository, never()).deleteById(anyString());
+    verify(userRepository, never()).deleteById( anyString());
+
   }
 
   @Test
@@ -135,7 +137,8 @@ class UserManagementServiceTest {
 
     verify(userRepository, never()).save(any());
 
-    verify(authTokenService, never()).revokeAllForUser(anyString());
+    verify(authTokenService, never()).revokeAllForUser( anyString());
+
   }
 
   @Test
@@ -182,7 +185,8 @@ class UserManagementServiceTest {
     assertThrows(
         BadRequestException.class, () -> service.changeOwnPassword("u1", "wrong-old", "newpwd123"));
 
-    verify(agentConnectionRegistry, never()).disconnect(anyString(), anyString());
+    verify(agentConnectionRegistry, never()).disconnect( anyString(), anyString());
+
   }
 
   @Test
@@ -201,6 +205,7 @@ class UserManagementServiceTest {
     service.seedRoot("it-root-pwd");
 
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -250,6 +255,7 @@ class UserManagementServiceTest {
     assertEquals("KAILASH-4001", ex.getErrorCode().code());
 
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -280,6 +286,7 @@ class UserManagementServiceTest {
         "USER referencing an unregistered tenant gets 400");
 
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -291,6 +298,7 @@ class UserManagementServiceTest {
     assertEquals("only AGENT accounts can have an agent pool", ex.getMessage());
 
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -313,6 +321,7 @@ class UserManagementServiceTest {
         "ROOT is platform-level and cannot carry an agent pool");
 
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -327,6 +336,7 @@ class UserManagementServiceTest {
         "ROOT is platform-level and cannot belong to a tenant");
 
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -338,6 +348,7 @@ class UserManagementServiceTest {
     assertEquals("KAILASH-4001", ex.getErrorCode().code(), "agentPool is exclusive to AGENT");
 
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -349,6 +360,7 @@ class UserManagementServiceTest {
     assertEquals("KAILASH-4001", ex.getErrorCode().code(), "AGENT creation requires an agentPool");
 
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -360,6 +372,7 @@ class UserManagementServiceTest {
     assertEquals("KAILASH-4001", ex.getErrorCode().code());
 
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -371,6 +384,7 @@ class UserManagementServiceTest {
     assertEquals("KAILASH-4001", ex.getErrorCode().code(), "a TENANT agent must carry a tenant");
 
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -386,6 +400,7 @@ class UserManagementServiceTest {
         "a PROVIDER agent is platform-shared and carries no tenant");
 
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -403,6 +418,7 @@ class UserManagementServiceTest {
         "TENANT agent referencing an unregistered tenant gets 400");
 
     verify(userRepository, never()).save(any());
+
   }
 
   @Test

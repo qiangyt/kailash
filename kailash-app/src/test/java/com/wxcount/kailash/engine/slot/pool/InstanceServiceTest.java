@@ -473,6 +473,7 @@ class InstanceServiceTest {
     when(store.findByCategoryAndNameForUpdate(CATEGORY, "pg-a"))
         .thenAnswer(
             inv -> {
+
               instanceStore.markAgentDown(
                   CATEGORY,
                   "pg-a",
@@ -518,6 +519,7 @@ class InstanceServiceTest {
     when(store.findByCategoryAndNameForUpdate(CATEGORY, "pg-a"))
         .thenAnswer(
             inv -> {
+
               instanceStore.markAgentDown(
                   CATEGORY,
                   "pg-a",
@@ -560,6 +562,7 @@ class InstanceServiceTest {
     when(store.findByCategoryAndNameForUpdate(CATEGORY, "pg-a"))
         .thenAnswer(
             inv -> {
+
               var locked = instanceStore.findByCategoryAndNameForUpdate(CATEGORY, "pg-a");
               locked.ifPresent(e -> e.setVersion("9.1"));
               return locked;
@@ -597,6 +600,7 @@ class InstanceServiceTest {
     when(store.findByCategoryAndNameForUpdate(CATEGORY, "pg-a"))
         .thenAnswer(
             inv -> {
+
               slotRepository.save(fakeSlot(CATEGORY, "pg-a"));
               return instanceStore.findByCategoryAndNameForUpdate(CATEGORY, "pg-a");
             });
@@ -706,6 +710,7 @@ class InstanceServiceTest {
         .isInstanceOfSatisfying(
             ServiceUnavailableException.class,
             e -> {
+
               assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.NO_CAPACITY);
               assertThat(e.getErrorCode().code()).isEqualTo("SLOT-1015");
             });
@@ -1413,7 +1418,10 @@ class InstanceServiceTest {
         "agent-1",
         "tenant-a",
         null);
-    instanceStore.findByCategoryAndName(CATEGORY, "pg-own").orElseThrow().setHealthy(false);
+    instanceStore
+        .findByCategoryAndName(CATEGORY, "pg-own")
+        .orElseThrow()
+        .setHealthy(false);
 
     service.persistAgentInstance(
         CATEGORY,
@@ -1618,10 +1626,9 @@ class InstanceServiceTest {
     service.reconcileHeartbeatContexts(CATEGORY, "pg-1", null);
     service.reconcileHeartbeatContexts(CATEGORY, "pg-1", Set.of());
 
-    verify(instanceStore, never()).findByCategoryAndNameForUpdate(anyString(), anyString());
+    verify(instanceStore, never()).findByCategoryAndNameForUpdate( anyString(), anyString());
 
-    verify(slotRepository, never())
-        .existsByCategoryAndInstanceNameAndStatusIn(anyString(), anyString(), any());
+    verify( slotRepository, never()).existsByCategoryAndInstanceNameAndStatusIn(anyString(), anyString(), any());
 
     directRow(CATEGORY, "pg-1");
     service.reconcileHeartbeatContexts(CATEGORY, "pg-1", Set.of("CTX-ORPHAN"));

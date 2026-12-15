@@ -73,10 +73,12 @@ public class OpenApiConfig {
           Map.entry(
               "/api/categories/{category}/instances/{name}",
               "com.wxcount.kailash.sdk.api.InstancesApi"),
+
           Map.entry("/api/audit/events", "com.wxcount.kailash.sdk.api.AuditApi"),
           Map.entry("/api/audit/events/export", "com.wxcount.kailash.sdk.api.AuditApi"),
           Map.entry("/api/audit/stats", "com.wxcount.kailash.sdk.api.AuditApi"),
           Map.entry("/api/slots/{slotId}/history", "com.wxcount.kailash.sdk.api.AuditApi"),
+
           Map.entry("/api/slot-stats/samples", "com.wxcount.kailash.sdk.api.SlotStatsApi"),
           Map.entry("/api/slot-stats/hourly", "com.wxcount.kailash.sdk.api.SlotStatsApi"),
           Map.entry("/api/usage/summary", "com.wxcount.kailash.sdk.api.UsageApi"));

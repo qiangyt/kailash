@@ -164,7 +164,7 @@ class AuthTokenServiceTest {
       verify(loginRateLimiter).check("10.2.2.2", "root");
       verify(loginRateLimiter).clear("10.2.2.2", "root");
 
-      verify(loginRateLimiter, never()).recordFailure(anyString(), anyString());
+      verify(loginRateLimiter, never()).recordFailure( anyString(), anyString());
 
     } finally {
       ClientIpContext.clear();
@@ -183,7 +183,7 @@ class AuthTokenServiceTest {
       verify(loginRateLimiter).recordFailure("10.3.3.3", "root");
       verify(loginRateLimiter).recordIpFailure("10.3.3.3");
 
-      verify(loginRateLimiter, never()).clear(anyString(), anyString());
+      verify(loginRateLimiter, never()).clear( anyString(), anyString());
 
     } finally {
       ClientIpContext.clear();
@@ -202,7 +202,7 @@ class AuthTokenServiceTest {
       verify(loginRateLimiter).recordFailure("10.4.4.4", "nobody");
       verify(loginRateLimiter).recordIpFailure("10.4.4.4");
 
-      verify(loginRateLimiter, never()).clear(anyString(), anyString());
+      verify(loginRateLimiter, never()).clear( anyString(), anyString());
 
     } finally {
       ClientIpContext.clear();
@@ -219,10 +219,10 @@ class AuthTokenServiceTest {
               IpLockedException.class, () -> service.authenticateBasic("root", "any-pass"));
       assertEquals("AUTH-1002", ex.getErrorCode().code());
 
-      verify(loginRateLimiter, never()).check(anyString(), anyString());
-      verify(loginRateLimiter, never()).recordFailure(anyString(), anyString());
-      verify(loginRateLimiter, never()).recordIpFailure(anyString());
-      verify(userRepository, never()).findByUsername(anyString());
+      verify(loginRateLimiter, never()).check( anyString(), anyString());
+      verify(loginRateLimiter, never()).recordFailure( anyString(), anyString());
+      verify(loginRateLimiter, never()).recordIpFailure( anyString());
+      verify(userRepository, never()).findByUsername( anyString());
 
     } finally {
       ClientIpContext.clear();
@@ -392,7 +392,8 @@ class AuthTokenServiceTest {
 
     service.logout(token);
 
-    verify(tokenRepository, never()).save(any(TokenEntity.class));
+    verify(tokenRepository, never()).save( any( TokenEntity.class));
+
   }
 
   private static String sha256(String raw) {

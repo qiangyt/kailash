@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.engine.slot.service;
 
+import com.wxcount.kailash.engine.config.SlotSortWhitelist;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.PositiveOrZero;

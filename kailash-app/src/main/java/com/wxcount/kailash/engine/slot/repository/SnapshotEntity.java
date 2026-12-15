@@ -59,7 +59,9 @@ public class SnapshotEntity {
   @Column(nullable = false)
   private Instant createdAt;
 
-  public SnapshotEntity() {}
+  public SnapshotEntity() {
+
+  }
 
   public Long getId() {
     return id;

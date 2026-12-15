@@ -1108,7 +1108,8 @@ class AgentOperationServiceTest {
     assertThat(compensation.getFinishedAt()).isNotNull();
     verify(jsonRpcServer).sendResultAck(AGENT_A, compensation.getId());
 
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1170,7 +1171,8 @@ class AgentOperationServiceTest {
     assertThat(compensation.getStatus()).isEqualTo(OperationStatus.DISCONNECTED);
     assertThat(compensation.getFinishedAt()).isNull();
 
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1196,7 +1198,8 @@ class AgentOperationServiceTest {
         .as("翻 DISCONNECTED 落败（返回 0）——行保持 SENT，日志记 applied=false")
         .isEqualTo(OperationStatus.SENT);
 
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1219,7 +1222,8 @@ class AgentOperationServiceTest {
         .as("翻 CANCELLED 落败——行保持 SENT，日志记 applied=false")
         .isEqualTo(OperationStatus.SENT);
 
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1231,6 +1235,7 @@ class AgentOperationServiceTest {
             eq(AGENT_A), eq("slot.deprovision"), any(), any(Duration.class), any()))
         .thenAnswer(
             invocation -> {
+
               operations.values().stream()
                   .filter(
                       candidate ->
@@ -1295,7 +1300,8 @@ class AgentOperationServiceTest {
     assertThat(sent.getStatus()).isEqualTo(OperationStatus.SENT);
     assertThat(sent.getFinishedAt()).isNull();
 
-    verify(jsonRpcServer, never()).sendResultAck(anyString(), anyString());
+    verify(jsonRpcServer, never()).sendResultAck( anyString(), anyString());
+
   }
 
   @Test
@@ -1309,7 +1315,8 @@ class AgentOperationServiceTest {
     assertThat(displaced.getStatus()).isEqualTo(OperationStatus.DISCONNECTED);
     assertThat(displaced.getFinishedAt()).isNull();
 
-    verify(jsonRpcServer, never()).sendResultAck(anyString(), anyString());
+    verify(jsonRpcServer, never()).sendResultAck( anyString(), anyString());
+
   }
 
   @Test
@@ -1517,7 +1524,8 @@ class AgentOperationServiceTest {
 
     assertThat(stranded.getStatus()).isEqualTo(OperationStatus.SENT);
 
-    verify(jsonRpcServer, never()).sendResultAck(anyString(), anyString());
+    verify(jsonRpcServer, never()).sendResultAck( anyString(), anyString());
+
   }
 
   @Test
@@ -1536,7 +1544,8 @@ class AgentOperationServiceTest {
 
     assertThat(foreign.getStatus()).isEqualTo(OperationStatus.SENT);
 
-    verify(jsonRpcServer, never()).sendResultAck(anyString(), anyString());
+    verify(jsonRpcServer, never()).sendResultAck( anyString(), anyString());
+
   }
 
   @Test
@@ -1663,7 +1672,8 @@ class AgentOperationServiceTest {
     assertThat(flagged).isEqualTo(0);
     assertThat(deprovision.getStatus()).isEqualTo(OperationStatus.DISCONNECTED);
 
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1681,7 +1691,8 @@ class AgentOperationServiceTest {
     assertThat(flagged).isEqualTo(0);
     assertThat(compensation.getStatus()).isEqualTo(OperationStatus.DISCONNECTED);
 
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1701,7 +1712,8 @@ class AgentOperationServiceTest {
     assertThat(flagged).isEqualTo(0);
     assertThat(compensation.getStatus()).isEqualTo(OperationStatus.DISCONNECTED);
 
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1742,7 +1754,8 @@ class AgentOperationServiceTest {
 
     assertThat(alerted).isZero();
 
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1754,7 +1767,8 @@ class AgentOperationServiceTest {
 
     assertThat(alerted).isZero();
 
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1768,7 +1782,8 @@ class AgentOperationServiceTest {
     assertThat(alerted).isZero();
     assertThat(compensation.getStatus()).isEqualTo(OperationStatus.DISCONNECTED);
 
-    verify(auditService, never()).record(any(AuditEventRecord.class));
+    verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1826,7 +1841,8 @@ class AgentOperationServiceTest {
 
     service.reconcileWithAgent(AGENT_A);
 
-    verify(repository, never()).updateStatus(anyString(), any(), any(), any());
+    verify(repository, never()).updateStatus( anyString(), any(), any(), any());
+
   }
 
   @Test
@@ -1845,7 +1861,8 @@ class AgentOperationServiceTest {
 
     service.reconcileWithAgent(AGENT_A);
 
-    verify(repository, never()).updateStatus(anyString(), any(), any(), any());
+    verify(repository, never()).updateStatus( anyString(), any(), any(), any());
+
   }
 
   @Test
@@ -1864,7 +1881,8 @@ class AgentOperationServiceTest {
 
     service.reconcileWithAgent(AGENT_A);
 
-    verify(repository, never()).updateStatus(anyString(), any(), any(), any());
+    verify(repository, never()).updateStatus( anyString(), any(), any(), any());
+
   }
 
   @Test
@@ -1884,7 +1902,8 @@ class AgentOperationServiceTest {
 
     service.reconcileWithAgent(AGENT_A);
 
-    verify(repository, never()).updateStatus(anyString(), any(), any(), any());
+    verify(repository, never()).updateStatus( anyString(), any(), any(), any());
+
   }
 
   @Test
@@ -2209,7 +2228,8 @@ class AgentOperationServiceTest {
 
     assertThat(stranded.getStatus()).isEqualTo(OperationStatus.SENT);
 
-    verify(repository, never()).updateStatus(anyString(), any(), any(), any());
+    verify(repository, never()).updateStatus( anyString(), any(), any(), any());
+
   }
 
   @Test

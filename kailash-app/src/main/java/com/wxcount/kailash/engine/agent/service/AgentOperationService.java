@@ -690,6 +690,7 @@ public class AgentOperationService {
         }
       }
       case "inflight" ->
+
           log.info(
               "[agent-operation] reconcile inflight kept unresolved, operationId={}, status={},"
                   + " agentId={} (result expected via agent.results)",

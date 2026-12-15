@@ -41,7 +41,9 @@ public class AgentEntity {
   @Column(nullable = false)
   private double weight = DEFAULT_WEIGHT;
 
-  public AgentEntity() {}
+  public AgentEntity() {
+
+  }
 
   public String getAgentId() {
     return agentId;

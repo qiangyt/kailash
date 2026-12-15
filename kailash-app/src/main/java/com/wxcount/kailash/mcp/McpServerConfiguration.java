@@ -31,6 +31,7 @@ public class McpServerConfiguration {
         .messageEndpoint(MCP_ENDPOINT)
         .contextExtractor(
             request -> {
+
               CurrentUser user = AuthContext.get();
               return McpTransportContext.create(Map.of(McpToolSupport.CONTEXT_KEY, user));
             })

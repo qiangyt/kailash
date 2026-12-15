@@ -59,7 +59,8 @@ class AffinityServiceTest {
   void lookupSkipsPlatformRequest() {
     assertThat(service.lookup(null, CLIENT, CATEGORY)).isNull();
 
-    verify(affinityRepository, never()).findByTenantIdAndClientIdAndCategory(any(), any(), any());
+    verify(affinityRepository, never()).findByTenantIdAndClientIdAndCategory( any(), any(), any());
+
   }
 
   @Test
@@ -68,7 +69,8 @@ class AffinityServiceTest {
   void lookupSkipsMissingClientId() {
     assertThat(service.lookup(TENANT, null, CATEGORY)).isNull();
 
-    verify(affinityRepository, never()).findByTenantIdAndClientIdAndCategory(any(), any(), any());
+    verify(affinityRepository, never()).findByTenantIdAndClientIdAndCategory( any(), any(), any());
+
   }
 
   @Test
@@ -93,7 +95,8 @@ class AffinityServiceTest {
         .thenReturn(Optional.of(stale));
     assertThat(service.lookup(TENANT, CLIENT, CATEGORY)).isNull();
 
-    verify(affinityRepository, never()).deleteByUpdatedAtBefore(any());
+    verify(affinityRepository, never()).deleteByUpdatedAtBefore( any());
+
   }
 
   @Test
@@ -114,6 +117,7 @@ class AffinityServiceTest {
     service.remember(TENANT, null, CATEGORY, "inst-a", OPERATOR);
 
     verify(affinityRepository, never()).save(any());
+
   }
 
   @Test
@@ -137,7 +141,8 @@ class AffinityServiceTest {
     assertThat(saved.getValue().getSite()).isEqualTo("site-main");
     assertThat(saved.getValue().getUpdatedAt()).isNotNull();
 
-    verify(auditService, never()).record(any());
+    verify(auditService, never()).record( any());
+
   }
 
   @Test
@@ -155,7 +160,8 @@ class AffinityServiceTest {
     verify(affinityRepository).save(existing);
     assertThat(existing.getInstanceName()).isEqualTo("inst-a");
 
-    verify(auditService, never()).record(any());
+    verify(auditService, never()).record( any());
+
   }
 
   @Test
@@ -222,7 +228,8 @@ class AffinityServiceTest {
     assertThat(saved.getValue().getCategory()).isEqualTo(CATEGORY);
     assertThat(saved.getValue().getInstanceName()).isEqualTo("inst-b");
 
-    verify(auditService, never()).record(any());
+    verify(auditService, never()).record( any());
+
   }
 
   @Test

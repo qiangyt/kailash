@@ -203,8 +203,8 @@ class AuditServiceTest {
 
     fireAfterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
 
-    verify(repository, never()).save(any());
-    verify(entityManager, never()).persist(any());
+    verify(repository, never()).save( any());
+    verify(entityManager, never()).persist( any());
 
     verifyNoInteractions(entityManager, transaction);
   }
@@ -251,6 +251,7 @@ class AuditServiceTest {
             });
 
     verify(repository, never()).save(any());
+
   }
 
   @Test

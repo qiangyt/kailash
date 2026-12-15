@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.engine.slot.repository;
 
+import com.wxcount.kailash.engine.slot.service.SlotService;
 import com.wxcount.kailash.sdk.dto.SlotStatus;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;

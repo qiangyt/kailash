@@ -321,7 +321,7 @@ class SlotFacadeTransitionTest {
         .isInstanceOf(ForbiddenException.class)
         .hasMessageContaining("belongs to another user");
 
-    verify(driver, never()).snapshot(any(ShellRequest.class));
+    verify(driver, never()).snapshot( any( ShellRequest.class));
 
     assertThat(slotStore.findById("snap-f8").orElseThrow().getStatus())
         .isEqualTo(SlotStatus.PROVISIONED);
@@ -376,7 +376,7 @@ class SlotFacadeTransitionTest {
 
     facade.reconcileStuckSlot(stuck);
 
-    verify(driver, never()).deprovision(any(ShellRequest.class));
+    verify(driver, never()).deprovision( any( ShellRequest.class));
 
     assertThat(slotStore.findById("stuck-f12").orElseThrow().getStatus())
         .isEqualTo(SlotStatus.FAILED);
@@ -406,7 +406,7 @@ class SlotFacadeTransitionTest {
 
     facade.reconcileStuckSlot(stuck);
 
-    verify(driver, never()).deprovision(any(ShellRequest.class));
+    verify(driver, never()).deprovision( any( ShellRequest.class));
 
     SlotEntity row = slotStore.findById("stuck-f14").orElseThrow();
     assertThat(row.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
@@ -421,7 +421,7 @@ class SlotFacadeTransitionTest {
 
     facade.reconcileStuckSlot(fresh);
 
-    verify(driver, never()).deprovision(any(ShellRequest.class));
+    verify(driver, never()).deprovision( any( ShellRequest.class));
 
     assertThat(slotStore.findById("stuck-f15").orElseThrow().getStatus())
         .isEqualTo(SlotStatus.ALLOCATING);

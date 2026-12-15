@@ -39,6 +39,7 @@ public class KailashSpecRegistrar {
   @Bean
   SmartInitializingSingleton kailashPluginReconciler(SpecModuleRegistry specs) {
     return () -> {
+
       @SuppressWarnings("PMD.UseConcurrentHashMap")
       Map<String, String> seenByCategory = new HashMap<>();
       for (SpecModule module : specs.data()) {

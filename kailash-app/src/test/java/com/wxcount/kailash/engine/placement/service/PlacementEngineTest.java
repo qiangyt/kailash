@@ -38,10 +38,15 @@ class PlacementEngineTest {
 
   static Stream<ScoringRow> scoringTable() {
     return Stream.of(
+
         new ScoringRow("weightedHigherWeightWins", 3.0, 6, 0, 1.0, 3, 0, "inst-a"),
+
         new ScoringRow("queuedOpsCountIntoScore", 1.0, 0, 2, 1.0, 0, 0, "inst-b"),
+
         new ScoringRow("tieBreaksByInstanceName", 1.0, 1, 0, 1.0, 1, 0, "inst-a"),
+
         new ScoringRow("missingMetaDefaultsWeightOneQueuedZero", 1.0, 0, 0, 0.5, 0, 0, "inst-a"),
+
         new ScoringRow("reregisteredWeightFlipsWinner", 0.5, 0, 0, 1.0, 0, 0, "inst-b"));
   }
 

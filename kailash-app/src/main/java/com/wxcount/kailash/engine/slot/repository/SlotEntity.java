@@ -133,7 +133,9 @@ public class SlotEntity {
   @Column(length = 64)
   private String boundSnapshotId;
 
-  public SlotEntity() {}
+  public SlotEntity() {
+
+  }
 
   public Long getId() {
     return id;

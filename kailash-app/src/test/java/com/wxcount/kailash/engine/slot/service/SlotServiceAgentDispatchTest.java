@@ -221,7 +221,8 @@ class SlotServiceAgentDispatchTest {
 
     assertThatCode(() -> service.driverAcquire(slot, null)).doesNotThrowAnyException();
 
-    verify(driver, never()).provision(any(SeedRequest.class), any());
+    verify(driver, never()).provision( any(SeedRequest.class), any());
+
   }
 
   @Test
@@ -229,7 +230,8 @@ class SlotServiceAgentDispatchTest {
   void driverProvision_nullSeed_noDispatch() {
     service.driverProvision(boundSlot(), null);
 
-    verify(driver, never()).provision(any(SeedRequest.class), any());
+    verify(driver, never()).provision( any(SeedRequest.class), any());
+
   }
 
   @Test
@@ -432,7 +434,8 @@ class SlotServiceAgentDispatchTest {
 
     assertThat(snapshotStore.findById("snap-del-2")).isEmpty();
 
-    verify(payloadStore, never()).delete(anyString());
+    verify(payloadStore, never()).delete( anyString());
+
   }
 
   @Test
@@ -489,7 +492,8 @@ class SlotServiceAgentDispatchTest {
 
     assertThat(snapshotStore.findById("snap-del-4")).isEmpty();
 
-    verify(agentOperationService, never()).pushSnapshotRefs(anyString());
+    verify(agentOperationService, never()).pushSnapshotRefs( anyString());
+
   }
 
   @Test

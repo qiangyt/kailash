@@ -22,7 +22,9 @@ public class SlotStatsRollupStateEntity {
   @Column(nullable = false)
   private Instant lastAttemptedHour;
 
-  public SlotStatsRollupStateEntity() {}
+  public SlotStatsRollupStateEntity() {
+
+  }
 
   public Long getId() {
     return id;

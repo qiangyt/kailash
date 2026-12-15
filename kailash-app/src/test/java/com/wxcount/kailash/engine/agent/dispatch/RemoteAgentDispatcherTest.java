@@ -66,6 +66,7 @@ class RemoteAgentDispatcherTest {
         "kg_abcd1234",
         new ShellSpec("kg-abcd1234-0", true, null, "16.4", null, null),
         handle(),
+
         new PgSlotSpec("kg-abcd1234-0", null, true));
   }
 

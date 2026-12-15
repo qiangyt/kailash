@@ -222,7 +222,8 @@ class AgentRegistryFacadeTest {
                   .contains("instance=postgresql/pg-1");
             });
 
-    verify(auditService, never()).record(any());
+    verify(auditService, never()).record( any());
+
   }
 
   @Test
@@ -335,7 +336,8 @@ class AgentRegistryFacadeTest {
                     || (event.getLevel() == Level.INFO
                         && event.getFormattedMessage().contains("[agent-registry]")));
 
-    verify(auditService, never()).record(any());
+    verify(auditService, never()).record( any());
+
   }
 
   @Test
@@ -410,8 +412,9 @@ class AgentRegistryFacadeTest {
                     || event.getFormattedMessage().contains("marked unhealthy by heartbeat")
                     || event.getFormattedMessage().contains("marked healthy by heartbeat"));
 
-    verify(instanceService, never()).reconcileHeartbeatContexts(anyString(), anyString(), any());
-    verify(auditService, never()).record(any());
+    verify(instanceService, never()).reconcileHeartbeatContexts( anyString(), anyString(), any());
+    verify(auditService, never()).record( any());
+
   }
 
   @Test
@@ -481,7 +484,7 @@ class AgentRegistryFacadeTest {
         .updateAgentInstanceGauges(
             eq("postgresql"), eq("pg-1"), eq("agent-a"), eq(Map.of("connections", 42L)));
 
-    verify(instanceService, never()).reconcileHeartbeatContexts(anyString(), anyString(), any());
+    verify(instanceService, never()).reconcileHeartbeatContexts( anyString(), anyString(), any());
 
     assertThat(facadeLogEvents.list)
         .anySatisfy(
@@ -654,8 +657,9 @@ class AgentRegistryFacadeTest {
 
     facade.applyAgentDown("agent-a", "ws closed: 1000");
 
-    verify(instanceService, never()).listAgentInstances(anyString());
-    verify(auditService, never()).record(any());
+    verify(instanceService, never()).listAgentInstances( anyString());
+    verify(auditService, never()).record( any());
+
   }
 
   @Test
@@ -679,13 +683,10 @@ class AgentRegistryFacadeTest {
 
     verify(instanceService).findInstanceForUpdate("postgresql", "pg-1");
 
-    verify(instanceService, never())
-        .markAgentInstanceDown(
-            anyString(), anyString(), anyString(), any(Instant.class), anyString());
-    verify(instanceService, never())
-        .markAgentInstanceDownStaleDetail(
-            anyString(), anyString(), anyString(), any(Instant.class), anyString());
-    verify(auditService, never()).record(any());
+    verify(instanceService, never()).markAgentInstanceDown( anyString(), anyString(), anyString(), any(Instant.class), anyString());
+    verify(instanceService, never()).markAgentInstanceDownStaleDetail( anyString(), anyString(), anyString(), any(Instant.class), anyString());
+    verify(auditService, never()).record( any());
+
   }
 
   @Test
@@ -707,13 +708,10 @@ class AgentRegistryFacadeTest {
 
     verify(instanceService).findInstanceForUpdate("postgresql", "pg-ghost");
 
-    verify(instanceService, never())
-        .markAgentInstanceDown(
-            anyString(), anyString(), anyString(), any(Instant.class), anyString());
-    verify(instanceService, never())
-        .markAgentInstanceDownStaleDetail(
-            anyString(), anyString(), anyString(), any(Instant.class), anyString());
-    verify(auditService, never()).record(any());
+    verify(instanceService, never()).markAgentInstanceDown( anyString(), anyString(), anyString(), any(Instant.class), anyString());
+    verify(instanceService, never()).markAgentInstanceDownStaleDetail( anyString(), anyString(), anyString(), any(Instant.class), anyString());
+    verify(auditService, never()).record( any());
+
   }
 
   @Test
@@ -776,9 +774,7 @@ class AgentRegistryFacadeTest {
             any(Instant.class),
             argThat(detail -> detail.contains("agent down") && detail.contains("1006")));
 
-    verify(instanceService, never())
-        .markAgentInstanceDownStaleDetail(
-            anyString(), anyString(), anyString(), any(Instant.class), anyString());
+    verify(instanceService, never()).markAgentInstanceDownStaleDetail( anyString(), anyString(), anyString(), any(Instant.class), anyString());
 
     ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
     verify(auditService, org.mockito.Mockito.times(2)).record(captor.capture());
@@ -867,7 +863,8 @@ class AgentRegistryFacadeTest {
 
     facade.applyAgentDown("agent-a", "ws closed: 1007");
 
-    verify(auditService, never()).record(any());
+    verify(auditService, never()).record( any());
+
   }
 
   @Test
@@ -941,10 +938,7 @@ class AgentRegistryFacadeTest {
             "u", "agent-a", com.wxcount.kailash.sdk.auth.UserRole.AGENT, null),
         request);
 
-    verify(auditService, never())
-        .record(
-            argThat(
-                record -> record != null && AuditEventType.AGENT_UP.equals(record.eventType())));
+    verify(auditService, never()).record( argThat(record -> record != null && AuditEventType.AGENT_UP.equals(record.eventType())));
 
     verify(auditService, org.mockito.Mockito.times(1)).record(any(AuditEventRecord.class));
   }

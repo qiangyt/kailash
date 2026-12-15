@@ -141,7 +141,7 @@ class SlotServiceVersionTest {
                     .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID))
         .hasMessageContaining("does not support version selection");
 
-    verify(driver, never()).acquire(any(ShellRequest.class));
+    verify(driver, never()).acquire( any( ShellRequest.class));
 
     assertThat(slotStore.findAll()).isEmpty();
   }
@@ -208,7 +208,7 @@ class SlotServiceVersionTest {
         .hasMessageContaining("[8.*, 9.*]")
         .hasMessageContaining("5.7");
 
-    verify(driver, never()).acquire(any(ShellRequest.class));
+    verify(driver, never()).acquire( any( ShellRequest.class));
 
     assertThat(slotStore.findAll()).isEmpty();
   }

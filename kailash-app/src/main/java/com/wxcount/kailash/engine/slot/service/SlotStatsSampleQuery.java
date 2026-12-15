@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.engine.slot.service;
 
+import com.wxcount.kailash.engine.config.SlotSortWhitelist;
 import java.time.Instant;
 import java.util.List;
 

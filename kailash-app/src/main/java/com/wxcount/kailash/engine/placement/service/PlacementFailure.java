@@ -5,6 +5,7 @@
 package com.wxcount.kailash.engine.placement.service;
 
 public enum PlacementFailure {
+
   SITES_EXHAUSTED_FALLBACK_DISABLED,
 
   ALL_AT_CAPACITY,

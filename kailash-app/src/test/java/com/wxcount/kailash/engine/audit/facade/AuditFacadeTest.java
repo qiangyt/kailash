@@ -230,7 +230,8 @@ class AuditFacadeTest {
         .isInstanceOf(IOException.class)
         .hasMessageContaining("client gone");
 
-    verify(queryService, never()).recordExport(any(), anyLong());
+    verify(queryService, never()).recordExport( any(), anyLong());
+
   }
 
   @Test

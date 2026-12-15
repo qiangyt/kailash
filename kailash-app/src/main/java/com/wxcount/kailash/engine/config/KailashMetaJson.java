@@ -14,7 +14,9 @@ public final class KailashMetaJson {
   @SuppressWarnings("PMD.AvoidUsingVolatile")
   private static volatile ObjectMapper mapper;
 
-  private KailashMetaJson() {}
+  private KailashMetaJson() {
+
+  }
 
   @SuppressFBWarnings(
       value = "EI_EXPOSE_STATIC_REP2",

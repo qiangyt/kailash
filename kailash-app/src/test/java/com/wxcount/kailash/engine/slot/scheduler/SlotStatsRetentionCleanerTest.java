@@ -74,6 +74,7 @@ class SlotStatsRetentionCleanerTest {
     cleaner.configureTasks(taskRegistrar);
 
     verify(taskRegistrar, never()).addFixedDelayTask(any(), any());
+
   }
 
   @Test
@@ -84,6 +85,7 @@ class SlotStatsRetentionCleanerTest {
     cleaner.configureTasks(taskRegistrar);
 
     verify(taskRegistrar, never()).addFixedDelayTask(any(), any());
+
   }
 
   @Test

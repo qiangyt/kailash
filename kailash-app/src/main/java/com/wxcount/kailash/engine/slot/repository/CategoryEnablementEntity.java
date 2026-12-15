@@ -31,7 +31,9 @@ public class CategoryEnablementEntity {
   @Column(nullable = false)
   private boolean enabled;
 
-  public CategoryEnablementEntity() {}
+  public CategoryEnablementEntity() {
+
+  }
 
   public CategoryEnablementEntity(String category, boolean enabled) {
     this.category = category;

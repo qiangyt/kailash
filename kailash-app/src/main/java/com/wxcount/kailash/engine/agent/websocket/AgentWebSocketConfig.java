@@ -4,6 +4,7 @@
  */
 package com.wxcount.kailash.engine.agent.websocket;
 
+import com.wxcount.ijsonrpc.JsonRpcServer;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;

@@ -8,7 +8,9 @@ import com.wxcount.common.rest.ApiClient;
 
 public final class KailashApiClient {
 
-  private KailashApiClient() {}
+  private KailashApiClient() {
+
+  }
 
   public static ApiClient.Builder builder() {
     return ApiClient.builder().serializer(KailashClientJacksonSerializer.INSTANCE);

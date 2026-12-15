@@ -72,7 +72,8 @@ class TenantRegistryServiceTest {
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("blank");
 
-    verify(tenantRepository, never()).existsByTenantId(any());
+    verify(tenantRepository, never()).existsByTenantId( any());
+
   }
 
   @Test
@@ -89,6 +90,7 @@ class TenantRegistryServiceTest {
                     .isEqualTo(KailashErrorCode.TENANT_ALREADY_EXISTS));
 
     verify(tenantRepository, never()).save(any());
+
   }
 
   @Test
@@ -179,7 +181,8 @@ class TenantRegistryServiceTest {
         .as("a 400 parameter error takes precedence over 404")
         .isInstanceOf(BadRequestException.class);
 
-    verify(tenantRepository, never()).findByTenantId(any());
+    verify(tenantRepository, never()).findByTenantId( any());
+
   }
 
   @Test

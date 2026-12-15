@@ -293,6 +293,7 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
                             mapper,
                             slotApi.snapshot(
                                 (String) request.arguments().get("slotId"),
+
                                 new SnapshotCreateRequest(
                                     (Boolean) request.arguments().get("autoDeleteOnRelease"))))))
         .build();

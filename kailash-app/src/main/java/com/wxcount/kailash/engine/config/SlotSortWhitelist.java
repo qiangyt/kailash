@@ -31,7 +31,9 @@ public final class SlotSortWhitelist {
   public static final Set<String> SLOT_STATS_HOURLY_SORT_FIELDS =
       Set.of("hourBucket", "owner", "category", "id");
 
-  private SlotSortWhitelist() {}
+  private SlotSortWhitelist() {
+
+  }
 
   public static String validateSort(String field, Set<String> whitelist) {
 

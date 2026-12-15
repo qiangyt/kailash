@@ -44,6 +44,7 @@ public class CategoryControllerApi implements com.wxcount.kailash.sdk.api.Catego
   }
 
   @Override
+
   @SuppressWarnings("PMD.UseDiamondOperator")
   public List<com.wxcount.kailash.sdk.dto.CategoryInfo> listCategories() {
     String path = "/api/categories";

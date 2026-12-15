@@ -193,7 +193,7 @@ class AuthFilterTest {
 
     assertThat(response.getStatus()).isEqualTo(200);
 
-    verify(authTokenService, never()).authenticateBearer(anyString());
+    verify(authTokenService, never()).authenticateBearer( anyString());
 
     assertThat(request.getAttribute(AuthProvider.CHANNEL_ATTRIBUTE))
         .isEqualTo(AuthProvider.CHANNEL_BASIC);
@@ -284,7 +284,8 @@ class AuthFilterTest {
     assertThat(response.getStatus()).isEqualTo(401);
     assertThat(downstreamUser.get()).isNull();
 
-    verify(authTokenService, never()).authenticateBasic(anyString(), anyString());
+    verify(authTokenService, never()).authenticateBasic( anyString(), anyString());
+
   }
 
   @Test
@@ -395,7 +396,7 @@ class AuthFilterTest {
     assertThat(response.getStatus()).isEqualTo(401);
     assertThat(downstreamUser.get()).isNull();
 
-    verify(authTokenService, never()).authenticateBearer(anyString());
+    verify(authTokenService, never()).authenticateBearer( anyString());
 
     assertThat(response.getHeader("WWW-Authenticate")).isEqualTo("Basic realm=\"kailash\"");
   }
@@ -415,7 +416,8 @@ class AuthFilterTest {
     assertThat(response.getStatus()).isEqualTo(401);
     assertThat(downstreamUser.get()).isNull();
 
-    verify(authTokenService, never()).authenticateBearer(anyString());
+    verify(authTokenService, never()).authenticateBearer( anyString());
+
   }
 
   @Test
@@ -433,7 +435,8 @@ class AuthFilterTest {
     assertThat(response.getStatus()).isEqualTo(401);
     assertThat(downstreamUser.get()).isNull();
 
-    verify(authTokenService, never()).authenticateBearer(anyString());
+    verify(authTokenService, never()).authenticateBearer( anyString());
+
   }
 
   @Test
@@ -494,9 +497,10 @@ class AuthFilterTest {
     assertThat(ClientIpContext.get()).isNull();
     assertThatThrownBy(AuthContext::get).isInstanceOf(UnauthorizedException.class);
 
-    verify(authTokenService, never()).authenticateBasic(anyString(), anyString());
+    verify(authTokenService, never()).authenticateBasic( anyString(), anyString());
 
-    verify(authTokenService, never()).authenticateBearer(anyString());
+    verify(authTokenService, never()).authenticateBearer( anyString());
+
   }
 
   @Test
@@ -507,6 +511,7 @@ class AuthFilterTest {
     AuthFilter stubFilter =
         new AuthFilter(
             request -> {
+
               request.setAttribute(AuthProvider.CHANNEL_ATTRIBUTE, AuthProvider.CHANNEL_BASIC);
               return principal();
             },
