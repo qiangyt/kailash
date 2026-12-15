@@ -98,6 +98,12 @@ Windows 打包那一步报错（给出上面两条补救路径），不会跳过
 | 9–10 | `kailash-tunnel-client-<version>-macos-<arch>.dmg` | `assemble_macos_app` + `build_macos_dmg`（zapp） | `plistlib` 读回 `CFBundleShortVersionString` 断言版本 |
 | 11 | `SHA256SUMS.txt` | `write_checksums`（完整构建时写） | `sha256sum -c SHA256SUMS.txt` 在 `dist/` 里通过 |
 
+`dist/` 里还有两个不是发布产物的子目录，都不入库，发布时只上传表里的 11 个文件：
+`build/` 是中间产物（编译出的可执行文件、按 `pins.env` 下载并校验的 chisel、图标，
+见第四、五节）；`msi/` 是每次构建 Windows 时把 `packaging/windows/base.yaml`
+按版本和架构填好之后的两份 `windows-<arch>.nfpm.yaml`，nfpm 读的是渲染后的
+这一份（2026-12-14 补）。
+
 MSI 的八项内容核对（`msi_verify_package`，Linux 上能做的全部检查）：
 ① 文件表四个 exe + LICENSE 全落安装目录；② 欢迎页许可框文字与 LICENSE
 逐字相同；③ 属性表无按机器安装属性、摘要字数统计 10（不提权）；④
