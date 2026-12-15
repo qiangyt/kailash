@@ -3,8 +3,8 @@
 Go client for [kailash](https://github.com/qiangyt/kailash) — a test-resource
 control plane that hands out isolated, short-lived infrastructure resources
 (PostgreSQL schemas, Elasticsearch indices, Redis databases, MinIO buckets,
-Hatchet tenants, MySQL databases, Chrome contexts) as *slots* acquired from a
-pool of registered instances.
+Hatchet tenants, MySQL databases, RabbitMQ vhosts, Chrome contexts) as *slots*
+acquired from a pool of registered instances.
 
 The module contains a fully generated API layer (openapi-generator `go`
 generator: typed api services + models) plus a thin hand-written facade,
@@ -54,7 +54,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println(slot.GetSlotId(), slot.GetEndpoint())
+	fmt.Println(slot.GetSlotId(), slot.GetUrls())
 
 	// Release as soon as you are done — the TTL is only a safety net.
 	if _, err := client.SlotControllerAPI.Release(ctx, slot.GetSlotId()).Execute(); err != nil {
@@ -97,8 +97,11 @@ if err != nil {
 ## Timeouts and retries
 
 The client does not impose its own timeouts or automatic retries — pass a
-`context.Context` with a deadline or configure
-`kailashclient.NewConfiguration().HTTPClient`. See the
+`context.Context` with a deadline or set the HTTP client on the facade's
+shared configuration, e.g.
+`client.GetConfig().HTTPClient = &http.Client{Timeout: 30 * time.Second}`
+(constructing a `Configuration` yourself only feeds `NewAPIClient`, bypassing
+the facade's Basic auth and Login/Logout helpers). See the
 [main README](https://github.com/qiangyt/kailash) for the full auth model,
 error contract, and plugin/category documentation.
 

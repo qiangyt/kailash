@@ -3,8 +3,8 @@
 JavaScript (ESM) client for [kailash](https://github.com/qiangyt/kailash) — a
 test-resource control plane that hands out isolated, short-lived infrastructure
 resources (PostgreSQL schemas, Elasticsearch indices, Redis databases, MinIO
-buckets, Hatchet tenants, MySQL databases, Chrome contexts) as *slots*
-acquired from a pool of registered instances.
+buckets, Hatchet tenants, MySQL databases, RabbitMQ vhosts, Chrome contexts)
+as *slots* acquired from a pool of registered instances.
 
 The package contains a fully generated API layer (openapi-generator
 `javascript` generator: superagent-based api classes + models) plus a thin
@@ -41,11 +41,11 @@ const slot = await new Promise((resolve, reject) => {
     (err, data) => (err ? reject(err) : resolve(data)),
   );
 });
-console.log(slot.slotId, slot.endpoint);
+console.log(slot.slotId, slot.urls);
 
 // Release as soon as you are done — the TTL is only a safety net.
 await new Promise((resolve, reject) => {
-  client.slots.release(slot.slotId, {}, (err) => (err ? reject(err) : resolve()));
+  client.slots.release(slot.slotId, (err) => (err ? reject(err) : resolve()));
 });
 ```
 

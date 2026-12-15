@@ -3,8 +3,8 @@
 TypeScript client for [kailash](https://github.com/qiangyt/kailash) — a
 test-resource control plane that hands out isolated, short-lived infrastructure
 resources (PostgreSQL schemas, Elasticsearch indices, Redis databases, MinIO
-buckets, Hatchet tenants, MySQL databases, Chrome contexts) as *slots*
-acquired from a pool of registered instances.
+buckets, Hatchet tenants, MySQL databases, RabbitMQ vhosts, Chrome contexts)
+as *slots* acquired from a pool of registered instances.
 
 The package contains a fully generated API layer (typescript-fetch: apis +
 models + runtime) plus a thin hand-written facade, `KailashClient`, which is
@@ -38,7 +38,7 @@ const slot = await client.slots.acquire({
     },
   },
 });
-console.log(slot.slotId, slot.endpoint);
+console.log(slot.slotId, slot.urls);
 
 // Release as soon as you are done — the TTL is only a safety net.
 await client.slots.release({ slotId: slot.slotId! });

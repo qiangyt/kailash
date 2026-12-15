@@ -7,8 +7,10 @@ databases, MinIO buckets, Hatchet tenants, MySQL databases, RabbitMQ vhosts,
 Chrome contexts) as *slots* acquired from a pool of registered instances.
 
 The artifact contains generated api classes (openapi-generator with a custom
-template: each generated class implements the matching `com.wxcount.kailash.sdk.api.*`
-interface and delegates to the `com.wxcount.common.rest.ApiClient` transport)
+template: the slot-domain controllers implement the matching
+`com.wxcount.kailash.sdk.api.*` interface while the Auth/User/Tenant/SlotList
+invokers are plain delegating classes — all delegate to the
+`com.wxcount.common.rest.ApiClient` transport)
 plus JUnit 5 test facilities (`KailashSlot` / `KailashSlotExtension`) for
 integration tests that consume shared slots.
 
@@ -65,7 +67,7 @@ Slot slot = slots.acquire(new AcquireRequest(spec));
 System.out.println(slot.slotId() + " -> " + slot.urls());
 
 // Release as soon as you are done — the TTL is only a safety net.
-slots.release(slot.slotId(), false);
+slots.release(slot.slotId());
 ```
 
 `KailashApiClient.builder()` is the default entry point for the transport: it

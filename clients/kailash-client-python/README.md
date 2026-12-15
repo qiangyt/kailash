@@ -3,13 +3,13 @@
 Python client for [kailash](https://github.com/qiangyt/kailash) — a test-resource
 control plane that hands out isolated, short-lived infrastructure resources
 (PostgreSQL schemas, Elasticsearch indices, Redis databases, MinIO buckets,
-Hatchet tenants, MySQL databases, Chrome contexts) as *slots* acquired from a
-pool of registered instances.
+Hatchet tenants, MySQL databases, RabbitMQ vhosts, Chrome contexts) as *slots*
+acquired from a pool of registered instances.
 
 The package ships two layers:
 
 - a fully generated API/client layer (`kailash_client.generated`, pydantic v2
-  models plus one typed API class per kailash endpoint), and
+  models plus one typed API class per kailash controller), and
 - a thin hand-written facade, `KailashClient`, which is the recommended entry
   point.
 
@@ -45,7 +45,7 @@ slot: Slot = client.slots.acquire(
         )
     )
 )
-print(slot.slot_id, slot.endpoint)
+print(slot.slot_id, slot.urls)
 
 # Release as soon as you are done — the TTL is only a safety net.
 client.slots.release(slot.slot_id)
@@ -83,9 +83,14 @@ except ApiException as e:
 
 ## Timeouts and retries
 
-The client does not impose its own timeouts or automatic retries — pass
-`_request_timeout=...` per call or configure the urllib3 pool on the generated
-`Configuration`. See the
+The client does not impose its own request timeouts or automatic retries —
+pass `_request_timeout=...` per call (otherwise requests run without an
+explicit timeout). Connection-pool tuning (`connection_pool_maxsize`,
+`retries`, `socket_options`, `proxy`) belongs on the generated `Configuration`
+and is baked into the urllib3 pool when the `ApiClient` is constructed, so
+pool options require building the generated `ApiClient` yourself instead of
+the facade (`retries` controls urllib3's transport retries; set 0 to disable
+them). See the
 [main README](https://github.com/qiangyt/kailash) for the full auth model,
 error contract, and plugin/category documentation.
 

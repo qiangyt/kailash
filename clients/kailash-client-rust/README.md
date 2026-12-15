@@ -3,8 +3,8 @@
 Rust client for [kailash](https://github.com/qiangyt/kailash) — a test-resource
 control plane that hands out isolated, short-lived infrastructure resources
 (PostgreSQL schemas, Elasticsearch indices, Redis databases, MinIO buckets,
-Hatchet tenants, MySQL databases, Chrome contexts) as *slots* acquired from a
-pool of registered instances.
+Hatchet tenants, MySQL databases, RabbitMQ vhosts, Chrome contexts) as *slots*
+acquired from a pool of registered instances.
 
 The crate contains a fully generated API layer (openapi-generator `rust`
 generator: reqwest-backed free functions + serde models) plus a thin
@@ -44,11 +44,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         600,
     ))));
     let slot = slot_controller_api::acquire(&client.configuration, request).await?;
-    println!("{:?} {:?}", slot.slot_id, slot.endpoint);
+    println!("{:?} {:?}", slot.slot_id, slot.urls);
 
     // Release as soon as you are done — the TTL is only a safety net.
     let slot_id = slot.slot_id.clone().unwrap_or_default();
-    slot_controller_api::release(&client.configuration, &slot_id, Some(false)).await?;
+    slot_controller_api::release(&client.configuration, &slot_id).await?;
     Ok(())
 }
 ```
@@ -92,7 +92,10 @@ match slot_controller_api::acquire(&client.configuration, request).await {
 
 The client does not impose its own timeouts or automatic retries — build a
 reqwest client with your own timeout and assign it to
-`configuration.client`. See the
+`configuration.client`. Note that `KailashClient` stores Basic/Bearer
+credentials as default headers on the reqwest client it builds — if you
+replace `configuration.client`, set the same `Authorization` default header
+on your client or every request will 401. See the
 [main README](https://github.com/qiangyt/kailash) for the full auth model,
 error contract, and plugin/category documentation.
 
