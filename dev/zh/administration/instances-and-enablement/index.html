@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://qiangyt.github.io/kailash/dev/zh/administration/instances-and-enablement/">
       
       
-        <link rel="prev" href="../e2e-stack/">
+        <link rel="prev" href="../compose-stack/">
       
       
         <link rel="next" href="../meta-and-snapshot-stores/">
@@ -1684,34 +1684,6 @@
                 
   
   
-  
-  
-    <li class="md-nav__item">
-      <a href="../e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E 测试栈
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
     
   
   
@@ -1864,34 +1836,6 @@
     
   
     元数据与快照存储
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    外部认证（IAM）
   
 
     
@@ -2343,8 +2287,8 @@
 配置里，category 开关通过 API 修改。下面分别说明，也解释参考栈启动时谁负责建账号、
 注册和检查就绪。实例怎么被选中，见<a href="../../concepts/instances-placement/">实例池与放置</a>。</p>
 <h2 id="stack-startup-registration-the-init-container">栈启动申报：agent.yml + init 容器<a class="headerlink" href="#stack-startup-registration-the-init-container" title="Permanent link">&para;</a></h2>
-<p>本节描述<strong>分离式形态</strong>——<code>full</code>、<code>standard</code> 两套参考栈与（内部的）e2e 测试栈，数据面
-是独立的 <code>kailash-agent</code> 容器。这个形态下三个组件分摊这件事，缺一不可：</p>
+<p>本节描述<strong>分离式形态</strong>——<code>full</code>、<code>standard</code> 两套参考栈，数据面是独立的
+<code>kailash-agent</code> 容器。这个形态下三个组件分摊这件事，缺一不可：</p>
 <ul>
 <li><strong><code>kailash-agent</code></strong>（数据面）读自己的 <code>agent.yml</code>——agent 名下实例的声明式完整清单
   （name、category、endpoint、capacity、site、admin 凭证）——用它的 AGENT 账号连控制面，

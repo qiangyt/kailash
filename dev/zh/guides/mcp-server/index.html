@@ -1778,34 +1778,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E 测试栈
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1842,34 +1814,6 @@
     
   
     元数据与快照存储
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    外部认证（IAM）
   
 
     
@@ -2304,8 +2248,8 @@
 <ul>
 <li><strong>URL</strong>：<code>http://&lt;kailash-host&gt;:&lt;port&gt;/api/mcp</code>（本地栈就是
   <code>http://127.0.0.1:48080/api/mcp</code>）</li>
-<li><strong>认证</strong>：以下示例使用 local 模式的 HTTP <strong>Basic</strong>。也可使用当前认证模式支持的
-  Bearer token；external 模式需要外部 IAM 签发的 JWT。工具以你的身份执行，归属规则不变。</li>
+<li><strong>认证</strong>：以下示例使用 HTTP <strong>Basic</strong>。也可用 <code>POST /api/auth/login</code> 换取的
+  Bearer token。工具以你的身份执行，归属规则不变。</li>
 <li><strong>Accept</strong>：每个请求都要带 <code>Accept: application/json, text/event-stream</code>（MCP
   streamable-HTTP 规范的要求；主流客户端默认就会带）</li>
 </ul>
@@ -2364,7 +2308,7 @@ acquire 就把键带上：同键 + 原样 spec 重发返回既有 slot 而不是
 slot 释放后键随之释放可复用。见<a href="../../concepts/slots-lifecycle/#idempotent-acquire">幂等 acquire</a>。</p>
 <h2 id="troubleshooting">排障<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>每次调用都 401</strong>：检查账号凭证、<code>Authorization</code> 请求头和当前认证模式。Basic 凭证没有
+<li><strong>每次调用都 401</strong>：检查账号凭证和 <code>Authorization</code> 请求头。Basic 凭证没有
   token TTL；重新编码请求头不会修复错误密码。Bearer token 则需检查有效期和吊销状态。</li>
 <li><strong>400 提到 "Accept"</strong>：客户端必须同时发送 <code>application/json</code> 和 <code>text/event-stream</code>。</li>
 <li><strong>所有工具都无法连接</strong>：先检查 URL、端口和网络，再访问 <code>GET /actuator/health</code> 检查服务。</li>

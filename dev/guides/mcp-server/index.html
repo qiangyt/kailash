@@ -1778,34 +1778,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E Test Stack
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1842,34 +1814,6 @@
     
   
     Meta & Snapshot Stores
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    External Auth (IAM)
   
 
     
@@ -2306,9 +2250,9 @@ for tool descriptions and operating steps. The protocol is documented at
 <ul>
 <li><strong>URL</strong>: <code>http://&lt;kailash-host&gt;:&lt;port&gt;/api/mcp</code> (e.g. <code>http://127.0.0.1:48080/api/mcp</code> for a
   local stack)</li>
-<li><strong>Auth</strong>: the example uses HTTP <strong>Basic</strong> in local mode. You can also use a Bearer token
-  supported by the configured auth mode; external mode requires an IAM-issued JWT.
-  Tools run as you, with the same ownership checks.</li>
+<li><strong>Auth</strong>: the example uses HTTP <strong>Basic</strong>. You can also use a Bearer token
+  obtained from <code>POST /api/auth/login</code>. Tools run as you, with the same
+  ownership checks.</li>
 <li><strong>Accept</strong>: every request must carry <code>Accept: application/json, text/event-stream</code> (the MCP
   streamable-HTTP spec requires it; mainstream clients send it by default)</li>
 </ul>
@@ -2371,9 +2315,9 @@ creating a second one, and the key frees up once the slot is released. See
 <a href="../../concepts/slots-lifecycle/#idempotent-acquire">Idempotent acquire</a>.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>401 on every call</strong>: check credentials, the <code>Authorization</code> header, and the configured
-  authentication mode. Basic credentials have no token TTL; re-encoding the header does not
-  fix a wrong password. For Bearer tokens, check expiry and revocation.</li>
+<li><strong>401 on every call</strong>: check credentials and the <code>Authorization</code> header.
+  Basic credentials have no token TTL; re-encoding the header does not fix a
+  wrong password. For Bearer tokens, check expiry and revocation.</li>
 <li><strong>400 mentioning "Accept"</strong>: send both <code>application/json</code> and <code>text/event-stream</code>.</li>
 <li><strong>All tools unreachable</strong>: check the URL, port, and network, then request
   <code>GET /actuator/health</code> to check the service.</li>

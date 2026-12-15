@@ -691,10 +691,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#two-authentication-modes" class="md-nav__link">
+  <a href="#local-authentication" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Two authentication modes
+        Local authentication
       
     </span>
   </a>
@@ -1833,34 +1833,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E Test Stack
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1897,34 +1869,6 @@
     
   
     Meta & Snapshot Stores
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    External Auth (IAM)
   
 
     
@@ -2275,10 +2219,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#two-authentication-modes" class="md-nav__link">
+  <a href="#local-authentication" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Two authentication modes
+        Local authentication
       
     </span>
   </a>
@@ -2397,10 +2341,8 @@
 <p>To use a shared Kailash deployment, get your own account and check what it
 can access. Test users, administrators, and data-plane agents have different
 permissions; being on the same team doesn't grant access to each other's slots.
-Here's how local accounts, external IAM, and resource ownership work.</p>
-<h2 id="two-authentication-modes">Two authentication modes<a class="headerlink" href="#two-authentication-modes" title="Permanent link">&para;</a></h2>
-<p>Choose authentication with <code>kailash.auth.mode</code>. Restart after changing it;
-the running process does not switch modes dynamically.</p>
+Here's how local accounts and resource ownership work.</p>
+<h2 id="local-authentication">Local authentication<a class="headerlink" href="#local-authentication" title="Permanent link">&para;</a></h2>
 <p><strong><code>local</code> (default)</strong> — kailash manages its own accounts. There is one seeded
 <code>root</code> user (its password comes from the <code>KAILASH_ROOT_PASSWORD</code> environment
 variable; kailash refuses to start without it), and ROOT creates further USER
@@ -2428,20 +2370,6 @@ the WebSocket upgrade <code>/api/slots/{slotId}/cdp</code> and the
 <code>/cdp/json/version|list</code> discovery endpoints. Other authenticated REST endpoints
 require the <code>Authorization</code> header and return 401 without it. Do not put tokens
 in those endpoints' URLs.</p>
-<p><strong><code>external</code></strong> — kailash trusts an external IAM provider (any OIDC /
-JWKS-compatible identity provider) instead. Bearer
-JWTs verified against the provider's JWKS endpoint are the <strong>only</strong> channel: Basic
-and the login endpoint are off, and the local user-management write endpoints
-answer <code>501 AUTH-1011</code> — user administration lives in the IAM, whose user
-directory backs <code>GET /api/users</code> and <code>GET /api/users/me</code> instead. A token whose
-roles include any configured
-root-role code (<code>kailash.auth.external.root-roles</code>) is treated as ROOT, and
-the same mapping decides the role shown for each user in that directory
-listing. Token roles are the IAM's permission codes, so <code>root-roles</code> has to
-name a real one — the <code>KAILASH_ROOT</code> default is only a placeholder (see
-<a href="../../administration/external-auth/">External Auth (IAM)</a>). The mode requires
-its issuer/JWKS/directory settings to be present; kailash refuses to start on
-a half-configured external mode rather than accepting unverifiable tokens.</p>
 <h2 id="observability-endpoints">Observability endpoints<a class="headerlink" href="#observability-endpoints" title="Permanent link">&para;</a></h2>
 <p><code>/actuator/health</code> and <code>/v3/api-docs</code> stay anonymous so liveness probes and
 OpenAPI client generation keep working without credentials.
@@ -2457,10 +2385,9 @@ USER or AGENT token.</p>
 clients reach kailash over HTTPS; deployments must terminate TLS in front of
 the service and continue to enforce HTTPS there.</p>
 <p>The Content Security Policy includes <code>object-src 'none'; base-uri 'self';
-frame-ancestors 'none'</code>. External authentication mode additionally allows the
-configured IAM web origin in <code>connect-src</code>, without widening the script policy.
-The SPA loads only external scripts and does not require <code>unsafe-eval</code>; the
-brand SVG is loaded as an image rather than inserted as document HTML.</p>
+frame-ancestors 'none'</code>. The SPA loads only external scripts and does not require
+<code>unsafe-eval</code>; the brand SVG is loaded as an image rather than inserted as
+document HTML.</p>
 <p>The management UI still stores its Bearer token in <code>localStorage</code>, so these
 headers and text-rendering safeguards do not eliminate XSS risk. Any script
 that executes in the management origin can read that token. Hostile slot names,
@@ -2557,36 +2484,18 @@ username/password at <code>POST /api/auth/login</code>, caches the Bearer token,
 in again once after a 401 before retrying the original request. A fail-closed
 allowlist rejects every other <code>/api/*</code> path for AGENT; it cannot acquire slots,
 manage users, or administer instances.</p>
-<p>In <code>external</code> mode, an IAM token maps to an AGENT service account when its
-roles contain a dedicated permission code from
-<code>kailash.auth.external.agent-roles</code> (default <code>KAILASH_AGENT</code> — a placeholder
-unless the IAM issues that exact code), or when its exact <code>sub</code> is listed in
-<code>kailash.auth.external.agent-users</code>. ROOT takes precedence. Shared permissions
-such as <code>IAM_TEAM_VIEW</code> must not be configured in <code>agent-roles</code>. The data-plane
-process still forwards each end user's credentials separately for <code>authorize</code>.</p>
 <h2 id="tenants">Tenants<a class="headerlink" href="#tenants" title="Permanent link">&para;</a></h2>
 <p>Every user account belongs to a <strong>tenant</strong> — the boundary placement uses to
 pick instances (a USER's slots only land on own-tenant instances). A tenant is
 an allocation boundary, not a permission escalation: slot ownership stays
 per-user even inside one tenant. ROOT accounts are platform-level (no tenant)
-and see everything. Where your tenant id comes from — callers can never
-declare it in a request body — depends on the auth mode:</p>
-<ol>
-<li><strong>Local mode</strong> — the <code>tenantId</code> stored on your account row, set by ROOT at
-   account creation; ROOT-created accounts without a tenant live in the
-   built-in <code>default</code> tenant.</li>
-<li><strong>External mode</strong> — a JWT claim from your IAM, configured via
-   <code>kailash.auth.external.tenant-claim</code> (default <code>kailash_tenant</code>). The claim
-   must be an organization attribute managed by the IAM (like the root/agent
-   role codes) — users must not be able to self-set it in their profile; that
-   is a deployment prerequisite kailash cannot verify. The mapping is
-   <strong>fail-closed</strong>: a token carrying a claim value that is not a registered
-   tenant is rejected with 403 rather than silently folded into <code>default</code>;
-   only machine tokens with no claim at all fall back to <code>default</code>.</li>
-<li><strong>AGENT accounts</strong> — the tenant on the service account, fixed at creation.
-   A BYOC agent's registration cannot self-declare tenant or pool; both are
-   account attributes.</li>
-</ol>
+and see everything.</p>
+<p>A user's tenant id comes from the <code>tenantId</code> stored on the account row, set by
+ROOT at account creation; ROOT-created accounts without a tenant live in the
+built-in <code>default</code> tenant. Callers can never declare it in a request body.
+AGENT accounts use the tenant on the service account, fixed at creation. A BYOC
+agent's registration cannot self-declare tenant or pool; both are account
+attributes.</p>
 <h2 id="the-clientid-placement-hint">The clientId placement hint<a class="headerlink" href="#the-clientid-placement-hint" title="Permanent link">&para;</a></h2>
 <p>The optional <code>clientId</code> on an acquire request (≤ 128 printable ASCII
 characters) is

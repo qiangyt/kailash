@@ -1778,34 +1778,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E 测试栈
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1842,34 +1814,6 @@
     
   
     元数据与快照存储
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    外部认证（IAM）
   
 
     
@@ -2299,7 +2243,7 @@
 调用的也是这些资源管理接口。下面先用 curl 登录、申请和释放一个 slot，再介绍怎么
 从运行实例拿 OpenAPI spec，生成你自己的 client。</p>
 <h2 id="authentication">认证<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h2>
-<p>除登录端点外，<code>/api/*</code> 请求需要认证。以下两种方式适用于 local 模式，以 <code>http://&lt;your-host&gt;:48080</code> 为例；external 模式使用外部 IAM 签发的 Bearer JWT，见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
+<p>除登录端点外，<code>/api/*</code> 请求需要认证。以下两种方式以 <code>http://&lt;your-host&gt;:48080</code> 为例。</p>
 <ul>
 <li><strong>HTTP Basic</strong>——每个请求带凭证：</li>
 </ul>
@@ -2315,7 +2259,7 @@
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN</span><span class="s2">"</span><span class="w"> </span>http://&lt;your-host&gt;:48080/api/categories
 </code></pre></div>
 <p>吊销用 <code>POST /api/auth/logout</code>（带同一个 <code>Authorization</code> 头）。</p>
-<p>完整模型——ROOT/USER/AGENT 三级角色、slot ownership、Basic 与 login 都关闭的 external 认证模式——见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
+<p>完整模型——ROOT/USER/AGENT 三级角色与 slot ownership——见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
 <h2 id="the-two-calls-every-workflow-needs">先试申请和释放<a class="headerlink" href="#the-two-calls-every-workflow-needs" title="Permanent link">&para;</a></h2>
 <p><strong>acquire</strong>——<code>POST /api/slots</code>。一个 <code>redis</code> slot，带上所有 category 都必填的基类字段（<code>callerApp</code>、<code>callerRun</code>、<code>timeoutSeconds</code>）：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>

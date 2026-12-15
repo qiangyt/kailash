@@ -1811,34 +1811,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E Test Stack
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1875,34 +1847,6 @@
     
   
     Meta & Snapshot Stores
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    External Auth (IAM)
   
 
     
@@ -2383,9 +2327,6 @@ assemble the configuration yourself:</p>
 </tr>
 </tbody>
 </table>
-<p>The <code>e2e/stack/</code> directory is a separate <strong>e2e test stack</strong> for automated tests;
-never use it as a real deployment. See <a href="../../administration/e2e-stack/">E2E Test Stack</a>
-for its developer workflow.</p>
 <h2 id="the-full-reference-stack">The full reference stack<a class="headerlink" href="#the-full-reference-stack" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/qiangyt/kailash.git
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">cd</span><span class="w"> </span>kailash/deploy/full
@@ -2553,9 +2494,8 @@ agent snapshots.</p>
 <li>Chrome slot traffic egresses through per-context SOCKS ports; the allowlist in
   <code>configs/agent.yml</code> is fail-closed and <code>up.py</code> refuses to start when it is
   empty or invalid.</li>
-<li>The full stack's tunnel server is for consumers running a chisel client;
-  the e2e test stack additionally runs a client inside compose. All of it is
-  documented in <a href="../../administration/compose-stack/">Compose Stack Reference</a>.</li>
+<li>The full stack's tunnel server is for consumers running a chisel client.
+  All of it is documented in <a href="../../administration/compose-stack/">Compose Stack Reference</a>.</li>
 </ul>
 
 

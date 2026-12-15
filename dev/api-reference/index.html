@@ -1685,34 +1685,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E Test Stack
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1749,34 +1721,6 @@
     
   
     Meta & Snapshot Stores
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    External Auth (IAM)
   
 
     
@@ -2668,8 +2612,7 @@ debugging, though they aren't part of public OpenAPI.</p>
 <li><strong>Base URL</strong> — the examples on this site use <code>http://&lt;your-host&gt;:48080</code>;
   substitute your instance's host and API port.</li>
 <li><strong>Authentication</strong> — except for login, <code>/api/*</code> requests require authentication.
-  Local mode supports HTTP Basic or Bearer tokens; external mode uses IAM-issued
-  Bearer JWTs. <code>POST /api/auth/login</code> (local mode), <code>/v3/api-docs</code>, and
+  Use HTTP Basic or Bearer tokens. <code>POST /api/auth/login</code>, <code>/v3/api-docs</code>, and
   <code>/actuator/health</code> permit anonymous access. <code>/actuator/metrics</code> and
   <code>/actuator/prometheus</code> require ROOT; USER and AGENT receive 403. See
   <a href="../concepts/auth-ownership/">Auth &amp; Ownership</a>.</li>
@@ -2996,14 +2939,13 @@ report (<a href="../administration/instances-and-enablement/">Instances &amp; En
 </tbody>
 </table>
 <h2 id="auth">Auth<a class="headerlink" href="#auth" title="Permanent link">&para;</a></h2>
-<p>Token exchange for the Bearer channel. The full authentication model — Basic vs
-Bearer, the <code>?token=</code> fallback, the external IAM mode — is in
+<p>Token exchange for the Bearer channel. The full authentication model — Basic
+vs Bearer and the <code>?token=</code> fallback — is in
 <a href="../concepts/auth-ownership/">Auth &amp; Ownership</a>.</p>
-<p>In local mode, CDP clients unable to set headers may use <code>?token=&lt;bearer&gt;</code> on
+<p>CDP clients unable to set headers may use <code>?token=&lt;bearer&gt;</code> on
 the <code>/api/slots/{slotId}/cdp</code> WebSocket upgrade and
 <code>/api/slots/{slotId}/cdp/json/version|list</code> discovery endpoints. Other
-authenticated REST endpoints require <code>Authorization</code>. External mode does not
-accept authentication through this query parameter.</p>
+authenticated REST endpoints require <code>Authorization</code>.</p>
 <h3 id="cdp-websocket-handshake">CDP WebSocket handshake<a class="headerlink" href="#cdp-websocket-handshake" title="Permanent link">&para;</a></h3>
 <p><code>GET /api/slots/{slotId}/cdp</code> accepts one active relay bridge per occupied
 connection slot. <code>kailash.cdp-relay.max-connections-per-slot</code> defaults to <strong>4</strong>
@@ -3080,7 +3022,7 @@ the WebSocket handshake, plus the <code>?token=</code> fallback noted above:</p>
 <td><code>POST</code></td>
 <td><code>/api/auth/login</code></td>
 <td>anonymous</td>
-<td>Validate credentials and return a Bearer token. The token TTL defaults to 12h (<code>kailash.auth.token-ttl</code>). Rate-limited: 5 failed attempts lock that IP + username pair for 5 minutes, and failures on the Basic channel count into the same window. In external auth mode this endpoint answers 501 (<code>AUTH-1011</code>) — tokens come from your IAM.</td>
+<td>Validate credentials and return a Bearer token. The token TTL defaults to 12h (<code>kailash.auth.token-ttl</code>). Rate-limited: 5 failed attempts lock that IP + username pair for 5 minutes, and failures on the Basic channel count into the same window.</td>
 </tr>
 <tr>
 <td><code>POST</code></td>
@@ -3175,11 +3117,7 @@ result / snapshots HTTP surface was removed with the reverse JSON-RPC rework
 (<code>kailash-agent</code> consumes the WebSocket exclusively).</p>
 <h2 id="users">Users<a class="headerlink" href="#users" title="Permanent link">&para;</a></h2>
 <p>User management is ROOT-only; the <code>/me</code> endpoints are for the caller's own
-account. In external auth mode the write endpoints (<code>POST</code>, <code>DELETE</code>, the
-ROOT password reset, <code>PATCH /api/users/me</code>, and <code>PATCH /api/users/me/password</code>)
-answer 501 (<code>AUTH-1011</code>) — user management lives in your IAM. <code>GET /api/users</code>
-and <code>GET /api/users/me</code> keep working and read the IAM directory; <code>/me</code> returns
-the caller's server-calculated role. Password hashes never leave the API.</p>
+account. Password hashes never leave the API.</p>
 <table>
 <thead>
 <tr>
@@ -3200,7 +3138,7 @@ the caller's server-calculated role. Password hashes never leave the API.</p>
 <td><code>GET</code></td>
 <td><code>/api/users</code></td>
 <td>ROOT</td>
-<td>List all users. In external auth mode this lists the IAM directory.</td>
+<td>List all users.</td>
 </tr>
 <tr>
 <td><code>DELETE</code></td>
@@ -3218,7 +3156,7 @@ the caller's server-calculated role. Password hashes never leave the API.</p>
 <td><code>GET</code></td>
 <td><code>/api/users/me</code></td>
 <td>USER / ROOT</td>
-<td>The caller's own profile (id, username, nickName, role). In external auth mode this reads the IAM directory and returns the server-calculated role. AGENT is rejected with 403.</td>
+<td>The caller's own profile (id, username, nickName, role). AGENT is rejected with 403.</td>
 </tr>
 <tr>
 <td><code>PATCH</code></td>
@@ -3549,11 +3487,6 @@ preconditions before resending it unchanged.</p>
 <td>409</td>
 <td>nickName already taken (globally unique).</td>
 </tr>
-<tr>
-<td><code>AUTH-1011</code></td>
-<td>501</td>
-<td>Endpoint is disabled in external auth mode — this function lives in your IAM.</td>
-</tr>
 </tbody>
 </table>
 <p>(<code>AUTH-1008</code> is intentionally unused.)</p>
@@ -3580,7 +3513,7 @@ preconditions before resending it unchanged.</p>
 <tr>
 <td><code>KAILASH-4003</code></td>
 <td>503</td>
-<td>Service unavailable — e.g. the external user directory is unreachable.</td>
+<td>Service unavailable.</td>
 </tr>
 <tr>
 <td><code>KAILASH-4004</code></td>

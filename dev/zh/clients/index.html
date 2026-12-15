@@ -1767,34 +1767,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E 测试栈
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1831,34 +1803,6 @@
     
   
     元数据与快照存储
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    外部认证（IAM）
   
 
     
@@ -2489,7 +2433,7 @@
 <h2 id="what-every-client-shares">每个 client 都一样的地方<a class="headerlink" href="#what-every-client-shares" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>全量生成 + 门面</strong>：api、model、runtime 全部从 OpenAPI spec 生成入库；手写门面只负责把生成件组装起来、管好 <code>Authorization</code> 头。（Java 例外：api 类为生成物，DTO 直接复用 <code>kailash-sdk</code>，见 Java 页。）</li>
-<li><strong>同一认证模型</strong>：local 模式可用用户名、密码发送 HTTP Basic，或通过 <code>login()</code> 换取 Bearer token（服务端默认有效时长 12h），通过 <code>logout()</code> 吊销。external 模式使用 IAM 签发的 Bearer JWT。见<a href="../concepts/auth-ownership/">认证与归属</a>。</li>
+<li><strong>同一认证模型</strong>：local 模式可用用户名、密码发送 HTTP Basic，或通过 <code>login()</code> 换取 Bearer token（服务端默认有效时长 12h），通过 <code>logout()</code> 吊销。见<a href="../concepts/auth-ownership/">认证与归属</a>。</li>
 <li><strong>同一错误形态</strong>：服务端错误统一归一成 <code>status</code> / <code>message</code> / <code>messageKey</code> 三个字段——按 <code>messageKey</code> 选择错误处理方式或生成本地化提示。</li>
 <li><strong>不自动重试；超时缺省各有不同</strong>：Java 默认 10 秒（<code>ApiClient.DEFAULT_TIMEOUT</code>），可用
   <code>KailashApiClient.builder().timeout(...)</code> 覆盖。其它 client 的超时配置见各语言专页。所有 client 都不会自动重试。</li>

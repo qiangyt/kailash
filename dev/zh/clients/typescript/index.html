@@ -1789,34 +1789,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E 测试栈
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1853,34 +1825,6 @@
     
   
     元数据与快照存储
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    外部认证（IAM）
   
 
     
@@ -2357,12 +2301,12 @@
 <p>需要 middleware 或自定义 <code>fetch</code> 时，可以自己创建生成层 <code>Configuration</code>，传给 API
 类。如果只是替换 <code>fetch</code>，直接用 <code>KailashClient</code> 的第三个参数 <code>fetchApi</code> 更直接。</p>
 <h2 id="authentication">认证<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h2>
-<p>除登录端点外，<code>/api/*</code> 请求需要认证。以下方法适用于 local 模式；external 模式使用外部 IAM 签发的 Bearer JWT，见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
+<p>除登录端点外，<code>/api/*</code> 请求需要认证。可用以下两种方式：</p>
 <ul>
 <li><code>new KailashClient(baseUrl, [username, password])</code> 每请求带 HTTP Basic。</li>
 <li><code>await client.login(username, password)</code> 用凭证换 Bearer token（服务端 TTL 12h）并用于后续请求；<code>await client.logout()</code> 吊销并回落 Basic（构造时没给 Basic 凭证则清掉认证头）。</li>
 </ul>
-<p>完整模型——ROOT/USER/AGENT 三级角色、slot ownership、external 认证模式——见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
+<p>完整模型——ROOT/USER/AGENT 三级角色与 slot ownership——见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
 <h2 id="errors-and-timeouts">错误与超时<a class="headerlink" href="#errors-and-timeouts" title="Permanent link">&para;</a></h2>
 <p>服务端错误归一成 <code>status</code> / <code>message</code> / <code>messageKey</code> 三个字段：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">KailashApiError</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"kailash-client-ts"</span><span class="p">;</span>

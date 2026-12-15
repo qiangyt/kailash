@@ -1789,34 +1789,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E 测试栈
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1853,34 +1825,6 @@
     
   
     元数据与快照存储
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    外部认证（IAM）
   
 
     
@@ -2366,12 +2310,12 @@ API service。它返回的 <code>KailashFacade</code> 包含 openapi-generator �
 <h2 id="the-kailashfacade"><code>KailashFacade</code> 门面<a class="headerlink" href="#the-kailashfacade" title="Permanent link">&para;</a></h2>
 <p><code>NewKailashClient(baseURL, auth...)</code> 返回的 <code>KailashFacade</code>（凭证是可选变长参数） 内嵌生成的 <code>*APIClient</code>，所以每个生成 api service 都可直达：<code>client.SlotControllerAPI</code>、<code>client.SnapshotControllerAPI</code>、<code>client.CategoryControllerAPI</code>、<code>client.InstanceControllerAPI</code>、<code>client.AuthControllerAPI</code>、<code>client.UserControllerAPI</code> 等。</p>
 <h2 id="authentication">认证<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h2>
-<p>除登录端点外，<code>/api/*</code> 请求需要认证。以下方法适用于 local 模式；external 模式使用外部 IAM 签发的 Bearer JWT，见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
+<p>除登录端点外，<code>/api/*</code> 请求需要认证。可用以下两种方式：</p>
 <ul>
 <li><code>NewKailashClient(baseURL, auth...)</code> 每请求带 HTTP Basic。</li>
 <li><code>client.Login(ctx, username, password)</code> 用凭证换 Bearer token（服务端 TTL 12h）并用于后续请求；<code>client.Logout(ctx)</code> 吊销并回落 Basic（构造时没给 Basic 凭证则清掉认证头）。</li>
 </ul>
-<p>完整模型——ROOT/USER/AGENT 三级角色、slot ownership、external 认证模式——见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
+<p>完整模型——ROOT/USER/AGENT 三级角色与 slot ownership——见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
 <h2 id="errors-and-timeouts">错误与超时<a class="headerlink" href="#errors-and-timeouts" title="Permanent link">&para;</a></h2>
 <p>生成的 api 调用返回 <code>(result, *http.Response, error)</code>。把错误归一成 <code>Status</code> / <code>Message</code> / <code>MessageKey</code> 三个字段：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nx">slot</span><span class="p">,</span><span class="w"> </span><span class="nx">resp</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">client</span><span class="p">.</span><span class="nx">SlotControllerAPI</span><span class="p">.</span><span class="nx">Acquire</span><span class="p">(</span><span class="nx">ctx</span><span class="p">).</span><span class="nx">AcquireRequest</span><span class="p">(</span><span class="nx">request</span><span class="p">).</span><span class="nx">Execute</span><span class="p">()</span>

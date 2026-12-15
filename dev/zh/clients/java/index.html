@@ -1789,34 +1789,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E 测试栈
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1853,34 +1825,6 @@
     
   
     元数据与快照存储
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    外部认证（IAM）
   
 
     
@@ -2391,12 +2335,12 @@ Maven 仓库：你的构建需要的仓库配置、以及 Pages 与 Maven Centra
 </code></pre></div>
 <p><code>beforeAll</code> acquire + 建快照，<code>beforeEach</code> restore，<code>afterAll</code> release。只需要端点、不需要快照/restore 的套件用 <code>forSpecWithoutSnapshot</code>。</p>
 <h2 id="authentication">认证<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h2>
-<p>除登录端点外，<code>/api/*</code> 请求需要认证。以下方法适用于 local 模式；external 模式使用外部 IAM 签发的 Bearer JWT，见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
+<p>除登录端点外，<code>/api/*</code> 请求需要认证。可用以下两种方式：</p>
 <ul>
 <li><code>KailashApiClient.builder().basicAuth(username, password)</code> 每请求带 HTTP Basic。</li>
 <li><code>new AuthControllerApi(apiClient).login(new LoginRequest(username, password))</code> 换 Bearer token（服务端 TTL 12h）——用 <code>KailashApiClient.builder().bearerToken(token)</code> 应用；<code>logout()</code> 吊销。</li>
 </ul>
-<p>完整模型——ROOT/USER/AGENT 三级角色、slot ownership、external 认证模式——见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
+<p>完整模型——ROOT/USER/AGENT 三级角色与 slot ownership——见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
 <h2 id="errors-and-timeouts">错误与超时<a class="headerlink" href="#errors-and-timeouts" title="Permanent link">&para;</a></h2>
 <p>4xx/5xx 响应被映射成异常类型（<code>UnauthorizedException</code>、<code>ForbiddenException</code> 等），携带 <code>RemoteErrorCode</code>（code、messageKey、httpStatus）：catch <code>BaseException</code> 后读 <code>getErrorCode().messageKey()</code> 做分支或 i18n——与其他 client 归一出的 <code>status</code> / <code>message</code> / <code>messageKey</code> 三个字段相同。</p>
 <p>传输层默认超时 10 秒（wxcount-common 的 <code>ApiClient.DEFAULT_TIMEOUT</code>）；可用

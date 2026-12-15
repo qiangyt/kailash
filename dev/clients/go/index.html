@@ -1789,34 +1789,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E Test Stack
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1853,34 +1825,6 @@
     
   
     Meta & Snapshot Stores
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    External Auth (IAM)
   
 
     
@@ -2380,9 +2324,8 @@ reachable directly: <code>client.SlotControllerAPI</code>,
 <code>client.InstanceControllerAPI</code>, <code>client.AuthControllerAPI</code>,
 <code>client.UserControllerAPI</code>, and more.</p>
 <h2 id="authentication">Authentication<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h2>
-<p>Except for login, <code>/api/*</code> requests require authentication. The following methods
-apply to local mode. External mode uses IAM-issued Bearer JWTs; see
-<a href="../../concepts/auth-ownership/">Auth &amp; Ownership</a>.</p>
+<p>Except for login, <code>/api/*</code> requests require authentication. Use one of the
+following methods:</p>
 <ul>
 <li><code>NewKailashClient(baseURL, auth...)</code> sends HTTP Basic on every
   request.</li>
@@ -2391,8 +2334,8 @@ apply to local mode. External mode uses IAM-issued Bearer JWTs; see
   <code>client.Logout(ctx)</code> revokes it and falls back to Basic (or clears the
   header if no Basic credentials were given).</li>
 </ul>
-<p>The full model — ROOT/USER/AGENT roles, slot ownership, the external auth mode — is
-in <a href="../../concepts/auth-ownership/">Auth &amp; Ownership</a>.</p>
+<p>The full model — ROOT/USER/AGENT roles and slot ownership — is in
+<a href="../../concepts/auth-ownership/">Auth &amp; Ownership</a>.</p>
 <h2 id="errors-and-timeouts">Errors and timeouts<a class="headerlink" href="#errors-and-timeouts" title="Permanent link">&para;</a></h2>
 <p>Generated api calls return <code>(result, *http.Response, error)</code>. Normalize the
 error to the <code>Status</code> / <code>Message</code> / <code>MessageKey</code> triple:</p>

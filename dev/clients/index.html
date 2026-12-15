@@ -1767,34 +1767,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E Test Stack
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1831,34 +1803,6 @@
     
   
     Meta & Snapshot Stores
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    External Auth (IAM)
   
 
     
@@ -2504,8 +2448,7 @@ READMEs for where the current release is published.</p>
   instead of generated — see the Java page.)</li>
 <li><strong>The same auth model</strong>: local mode supports username/password HTTP Basic
   or <code>login()</code> for a Bearer token (default server lifetime 12h), revoked by
-  <code>logout()</code>. External mode uses IAM-issued Bearer JWTs. See
-  <a href="../concepts/auth-ownership/">Auth &amp; Ownership</a>.</li>
+  <code>logout()</code>. See <a href="../concepts/auth-ownership/">Auth &amp; Ownership</a>.</li>
 <li><strong>The same error shape</strong>: server errors normalize to a
   <code>status</code> / <code>message</code> / <code>messageKey</code> triple, so you can branch on
   <code>messageKey</code> for error handling or localized messages.</li>

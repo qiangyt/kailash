@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://qiangyt.github.io/kailash/dev/administration/instances-and-enablement/">
       
       
-        <link rel="prev" href="../e2e-stack/">
+        <link rel="prev" href="../compose-stack/">
       
       
         <link rel="next" href="../meta-and-snapshot-stores/">
@@ -1684,34 +1684,6 @@
                 
   
   
-  
-  
-    <li class="md-nav__item">
-      <a href="../e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E Test Stack
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
     
   
   
@@ -1864,34 +1836,6 @@
     
   
     Meta & Snapshot Stores
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    External Auth (IAM)
   
 
     
@@ -2346,9 +2290,9 @@ and checks readiness at startup. See
 <a href="../../concepts/instances-placement/">Instances &amp; Placement</a> for instance selection.</p>
 <h2 id="stack-startup-declaration-agentyml-the-init-container">Stack-startup declaration: agent.yml + the init container<a class="headerlink" href="#stack-startup-declaration-agentyml-the-init-container" title="Permanent link">&para;</a></h2>
 <p>This section describes the <strong>split form</strong> — the <code>full</code> and <code>standard</code>
-reference stacks and the (internal) e2e test stack, where the data plane is a
-standalone <code>kailash-agent</code> container. Three components split the work, and
-none of them is optional in that form:</p>
+reference stacks, where the data plane is a standalone <code>kailash-agent</code>
+container. Three components split the work, and none of them is optional in
+that form:</p>
 <ul>
 <li><strong><code>kailash-agent</code></strong> (data plane) reads its <code>agent.yml</code> — the declarative,
   full list of instances the agent owns (name, category, endpoint, capacity,

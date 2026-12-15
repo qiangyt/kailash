@@ -1789,34 +1789,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E 测试栈
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1853,34 +1825,6 @@
     
   
     元数据与快照存储
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    外部认证（IAM）
   
 
     
@@ -2358,12 +2302,12 @@ openapi-generator 生成，使用 reqwest 发送 HTTP 请求，数据模型使�
 <h2 id="the-kailashclient-facade"><code>KailashClient</code> 门面<a class="headerlink" href="#the-kailashclient-facade" title="Permanent link">&para;</a></h2>
 <p>门面持有一个生成层 <code>Configuration</code>（<code>client.configuration</code>）——每个生成 api 函数的第一个参数都是它（<code>slot_controller_api::acquire(&amp;client.configuration, request)</code>、<code>snapshot_controller_api::restore(&amp;client.configuration, ...)</code>）——并管好底层 reqwest client 的 <code>Authorization</code> 头。</p>
 <h2 id="authentication">认证<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h2>
-<p>除登录端点外，<code>/api/*</code> 请求需要认证。以下方法适用于 local 模式；external 模式使用外部 IAM 签发的 Bearer JWT，见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
+<p>除登录端点外，<code>/api/*</code> 请求需要认证。可用以下两种方式：</p>
 <ul>
 <li><code>KailashClient::new(base_url, Some((username, password)))</code> 每请求带 HTTP Basic。</li>
 <li><code>client.login(username, password).await?</code> 用凭证换 Bearer token（服务端 TTL 12h）并用于后续请求；<code>client.logout().await?</code> 吊销并回落 Basic（构造时没给 Basic 凭证则清掉认证头）。</li>
 </ul>
-<p>完整模型——ROOT/USER/AGENT 三级角色、slot ownership、external 认证模式——见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
+<p>完整模型——ROOT/USER/AGENT 三级角色与 slot ownership——见<a href="../../concepts/auth-ownership/">认证与归属</a>。</p>
 <h2 id="errors-and-timeouts">错误与超时<a class="headerlink" href="#errors-and-timeouts" title="Permanent link">&para;</a></h2>
 <p>服务端错误归一成 <code>status</code> / <code>message</code> / <code>message_key</code> 三个字段；网络层失败（reqwest/serde/io）返回 <code>None</code>，归调用方处理：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">use</span><span class="w"> </span><span class="n">kailash_client</span><span class="p">::</span><span class="n">KailashApiError</span><span class="p">;</span>

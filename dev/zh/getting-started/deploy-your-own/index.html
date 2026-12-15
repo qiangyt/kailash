@@ -1811,34 +1811,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E 测试栈
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1875,34 +1847,6 @@
     
   
     元数据与快照存储
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    外部认证（IAM）
   
 
     
@@ -2382,8 +2326,6 @@
 </tr>
 </tbody>
 </table>
-<p><code>e2e/stack/</code> 是独立的 <strong>e2e 测试栈</strong>，只供自动化测试使用，不能当真实部署。它的开发者流程见
-<a href="../../administration/e2e-stack/">E2E 测试栈</a>。</p>
 <h2 id="full">full 完整参考栈<a class="headerlink" href="#full" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/qiangyt/kailash.git
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">cd</span><span class="w"> </span>kailash/deploy/full
@@ -2522,8 +2464,8 @@ GHCR、Docker Hub、Elastic），只改写 <code>.env</code>，不 commit、不�
   加密的数据换 key 解不开。</li>
 <li>Chrome slot 页面流量走 per-context SOCKS 端口；<code>configs/agent.yml</code> 的白名单是 fail-closed，
   空映射/非法配置时 <code>up.py</code> 拒绝启动。</li>
-<li>full 栈的隧道 server 面向自己跑 chisel client 的消费方；e2e 测试栈才会在 compose 内再跑
-  一个 client。完整运维解剖见<a href="../../administration/compose-stack/">Compose 栈参考</a>。</li>
+<li>full 栈的隧道 server 面向自己跑 chisel client 的消费方。完整运维解剖见
+  <a href="../../administration/compose-stack/">Compose 栈参考</a>。</li>
 </ul>
 
 

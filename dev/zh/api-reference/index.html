@@ -1685,34 +1685,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E 测试栈
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1749,34 +1721,6 @@
     
   
     元数据与快照存储
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    外部认证（IAM）
   
 
     
@@ -2665,7 +2609,7 @@
 <h2 id="conventions">约定<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Base URL</strong>——本站示例都用 <code>http://&lt;your-host&gt;:48080</code>；换成你实例的 host 与 API 端口即可。</li>
-<li><strong>认证</strong>——除登录端点外，<code>/api/*</code> 请求需要认证。local 模式支持 HTTP Basic 或 Bearer token；external 模式使用外部 IAM 签发的 Bearer JWT。<code>POST /api/auth/login</code>（local 模式）、<code>/v3/api-docs</code> 与 <code>/actuator/health</code> 可匿名访问。<code>/actuator/metrics</code> 与 <code>/actuator/prometheus</code> 仅 ROOT 可调用，USER/AGENT 返回 403。见<a href="../concepts/auth-ownership/">认证与归属</a>。</li>
+<li><strong>认证</strong>——除登录端点外，<code>/api/*</code> 请求需要认证。使用 HTTP Basic 或 Bearer token。<code>POST /api/auth/login</code>、<code>/v3/api-docs</code> 与 <code>/actuator/health</code> 可匿名访问。<code>/actuator/metrics</code> 与 <code>/actuator/prometheus</code> 仅 ROOT 可调用，USER/AGENT 返回 403。见<a href="../concepts/auth-ownership/">认证与归属</a>。</li>
 <li><strong>角色</strong>——<code>ROOT</code> 是管理员角色；下文的「any user」指 <code>ROOT</code> 或 <code>USER</code>。<code>AGENT</code> 是给数据面进程用的服务账号，不是给人用的 slot 消费账号；白名单只有 <code>/api/internal/dataplane/**</code>、只读 <code>GET /api/categories</code> 及其子路径、<code>/api/auth/**</code>。其余 <code>/api/*</code> 一律 403——包括 <code>GET /api/slots</code> 与 <code>GET /api/users/me</code>。slot 与 snapshot 端点还受<strong>归属</strong>门禁：非 ROOT 调用方只能碰自己 acquire 的资源。</li>
 <li><strong>错误</strong>——失败返回 JSON body，含 <code>code</code>、<code>message</code>、<code>messageKey</code>、<code>args</code>。<code>code</code> 是稳定可 grep 的 <code>PREFIX-NNNN</code> 形态（如 <code>SLOT-1017</code>）；全表见<a href="#error-codes">下方错误码节</a>。bean 校验失败（请求体缺必填字段）以 <code>400</code> + message key <code>wxcount.validation.failed</code> 呈现。</li>
 <li><strong>过渡态</strong>——端点答 <code>409 SLOT-1017</code>（<code>SLOT_TRANSITIONAL</code>）意味着同一 slot 上另一个操作的 driver IO 正在进行；语义是<strong>稍后重试</strong>，会自愈。见 <a href="../concepts/slots-lifecycle/#why-you-sometimes-get-409-slot_transitional">slot 与生命周期</a>。</li>
@@ -2939,8 +2883,10 @@
 </tbody>
 </table>
 <h2 id="auth">认证<a class="headerlink" href="#auth" title="Permanent link">&para;</a></h2>
-<p>Bearer 通道的 token 兑换。完整认证模型——Basic vs Bearer、<code>?token=</code> 回退、external IAM 模式——见<a href="../concepts/auth-ownership/">认证与归属</a>。</p>
-<p>local 模式允许不能设置请求头的 CDP 客户端在 <code>/api/slots/{slotId}/cdp</code> WebSocket 升级和 <code>/api/slots/{slotId}/cdp/json/version|list</code> 发现端点使用 <code>?token=&lt;bearer&gt;</code>。其他需要认证的 REST 端点必须使用 <code>Authorization</code> 请求头；external 模式不接受此查询参数认证。</p>
+<p>Bearer 通道的 token 兑换。完整认证模型——Basic vs Bearer、<code>?token=</code> 回退——见<a href="../concepts/auth-ownership/">认证与归属</a>。</p>
+<p>不能设置请求头的 CDP 客户端可在 <code>/api/slots/{slotId}/cdp</code> WebSocket 升级和
+<code>/api/slots/{slotId}/cdp/json/version|list</code> 发现端点使用 <code>?token=&lt;bearer&gt;</code>。其他需要认证的
+REST 端点必须使用 <code>Authorization</code> 请求头。</p>
 <h3 id="cdp-websocket">CDP WebSocket 握手<a class="headerlink" href="#cdp-websocket" title="Permanent link">&para;</a></h3>
 <p><code>GET /api/slots/{slotId}/cdp</code> 按 slot 限制同时在用的 relay 桥数量。
 <code>kailash.cdp-relay.max-connections-per-slot</code> 缺省 <strong>4</strong>，且必须 ≥1。已建立的桥和
@@ -3014,7 +2960,7 @@ slot 归属检查与 WebSocket 握手同一套，另支持上文提到的 <code>
 <td><code>POST</code></td>
 <td><code>/api/auth/login</code></td>
 <td>anonymous</td>
-<td>验密并返回 Bearer token。token TTL 缺省 12h（<code>kailash.auth.token-ttl</code>）。有限流：同一 IP + 用户名下 5 次失败锁定 5 分钟，Basic 通道的失败计入同一窗口。external 认证模式下该端点答 501（<code>AUTH-1011</code>）——token 从你的 IAM 拿。</td>
+<td>验密并返回 Bearer token。token TTL 缺省 12h（<code>kailash.auth.token-ttl</code>）。有限流：同一 IP + 用户名下 5 次失败锁定 5 分钟，Basic 通道的失败计入同一窗口。</td>
 </tr>
 <tr>
 <td><code>POST</code></td>
@@ -3088,7 +3034,7 @@ notify 只承载逐实例健康实测值。引擎经同一通道反向派发 dri
 推送快照对账 ref 清单。agent 无 REST 端点——原 register / heartbeat / poll / result / snapshots 五端点的
 HTTP 面已随反向 JSON-RPC 改造删除（<code>kailash-agent</code> 只消费该 WebSocket）。</p>
 <h2 id="users">用户<a class="headerlink" href="#users" title="Permanent link">&para;</a></h2>
-<p>用户管理仅 ROOT；<code>/me</code> 端点面向调用者本人。external 认证模式下，写端点（<code>POST</code>、<code>DELETE</code>、ROOT 改密、<code>PATCH /api/users/me</code>、<code>PATCH /api/users/me/password</code>）答 501（<code>AUTH-1011</code>）——用户管理在你的 IAM；<code>GET /api/users</code> 与 <code>GET /api/users/me</code> 照常可用，改读 IAM 目录，<code>/me</code> 返回服务端算好的调用者角色。密码哈希永不出 API。</p>
+<p>用户管理仅 ROOT；<code>/me</code> 端点面向调用者本人。密码哈希永不出 API。</p>
 <table>
 <thead>
 <tr>
@@ -3109,7 +3055,7 @@ HTTP 面已随反向 JSON-RPC 改造删除（<code>kailash-agent</code> 只消�
 <td><code>GET</code></td>
 <td><code>/api/users</code></td>
 <td>ROOT</td>
-<td>列全部用户。external 认证模式下改列 IAM 目录。</td>
+<td>列全部用户。</td>
 </tr>
 <tr>
 <td><code>DELETE</code></td>
@@ -3127,7 +3073,7 @@ HTTP 面已随反向 JSON-RPC 改造删除（<code>kailash-agent</code> 只消�
 <td><code>GET</code></td>
 <td><code>/api/users/me</code></td>
 <td>USER / ROOT</td>
-<td>调用者本人资料（id、username、nickName、role）。external 认证模式下改读 IAM 目录，返回服务端算好的角色；AGENT 返回 403。</td>
+<td>调用者本人资料（id、username、nickName、role）。AGENT 返回 403。</td>
 </tr>
 <tr>
 <td><code>PATCH</code></td>
@@ -3447,11 +3393,6 @@ HTTP 面已随反向 JSON-RPC 改造删除（<code>kailash-agent</code> 只消�
 <td>409</td>
 <td>nickName 已被占用（全库唯一）。</td>
 </tr>
-<tr>
-<td><code>AUTH-1011</code></td>
-<td>501</td>
-<td>端点在 external 认证模式下禁用——该功能在你的 IAM。</td>
-</tr>
 </tbody>
 </table>
 <p>（<code>AUTH-1008</code> 刻意留空未用。）</p>
@@ -3478,7 +3419,7 @@ HTTP 面已随反向 JSON-RPC 改造删除（<code>kailash-agent</code> 只消�
 <tr>
 <td><code>KAILASH-4003</code></td>
 <td>503</td>
-<td>服务不可用——如外部用户目录不可达。</td>
+<td>服务不可用。</td>
 </tr>
 <tr>
 <td><code>KAILASH-4004</code></td>

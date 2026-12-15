@@ -694,7 +694,7 @@
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        两种认证模式
+        本地认证
       
     </span>
   </a>
@@ -1833,34 +1833,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E 测试栈
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1897,34 +1869,6 @@
     
   
     元数据与快照存储
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    外部认证（IAM）
   
 
     
@@ -2278,7 +2222,7 @@
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        两种认证模式
+        本地认证
       
     </span>
   </a>
@@ -2396,9 +2340,8 @@
 <h1 id="_1">认证与归属<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
 <p>接入共享 Kailash，先拿到自己的账号，再确认它能访问哪些资源。普通测试用户、管理
 员和数据面 agent 的权限不同；同一团队也不意味着可以操作彼此的 slot。
-下面说明本地账号与外部 IAM 两种登录方式，以及资源归属怎么检查。</p>
-<h2 id="_2">两种认证模式<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
-<p>用 <code>kailash.auth.mode</code> 选择认证方式。切换后需要重启，不能只改配置就继续使用原进程。</p>
+下面说明本地账号，以及资源归属怎么检查。</p>
+<h2 id="_2">本地认证<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
 <p><strong><code>local</code>（默认）</strong>——kailash 自管账号。有一个内建的 <code>root</code> 用户（密码来自环境变量 <code>KAILASH_ROOT_PASSWORD</code>；缺了它 kailash 拒绝启动），ROOT 再经 API 给人建 USER 账号、给数据面进程建 AGENT 账号。每个 <code>/api/*</code> 请求都要认证；登录端点本身、<code>/actuator/health</code> 与 <code>/v3/api-docs</code> 匿名访问；<code>/actuator/metrics</code> 与 <code>/actuator/prometheus</code> 仅 ROOT 可调。认证走两条通道：</p>
 <ul>
 <li><strong>Basic</strong>——每个请求带 <code>Authorization: Basic ...</code>。脚本和 CI 用着方便；加固部署可以 <code>kailash.auth.basic-enabled=false</code> 把它关掉，毕竟它每次都发可逆凭证。</li>
@@ -2406,7 +2349,6 @@
 </ul>
 <p>两条通道都防枚举：密码错和用户不存在返回同一个 <code>401 AUTH-1002</code>，耗时也拉平；token 过期、被吊销、查无此 token 一律返回同一个 <code>401 AUTH-1003</code>。</p>
 <p>local 模式还允许无法设置 WebSocket 请求头的 CDP（Chrome DevTools Protocol）客户端使用 <code>?token=&lt;bearer&gt;</code> 查询参数，但<strong>仅限 CDP 路径</strong>：WebSocket 升级 <code>/api/slots/{slotId}/cdp</code> 与 <code>/cdp/json/version|list</code> 发现端点。其他需要认证的 REST 端点必须使用 <code>Authorization</code> 请求头，缺失时返回 401；不要将 token 放入这些端点的 URL。</p>
-<p><strong><code>external</code></strong>——kailash 改为信任外部 IAM 提供方（任何兼容 OIDC / JWKS 的身份提供方）。经该提供方的 JWKS 端点验签的 Bearer JWT 是<strong>唯一</strong>通道：Basic 和登录端点关闭，本地用户管理<strong>写端点</strong>答 <code>501 AUTH-1011</code>——用户管理归该 IAM，<code>GET /api/users</code> 与 <code>GET /api/users/me</code> 改为读它的用户目录。token 的 roles 里带任一配置的 root 映射码（<code>kailash.auth.external.root-roles</code>）即为 ROOT；目录列表里每个用户的角色也按同一份映射码判定。token 的 roles 是 IAM 的权限码，所以 <code>root-roles</code> 必须配成真实存在的码——缺省 <code>KAILASH_ROOT</code> 只是占位（见<a href="../../administration/external-auth/">外部认证（IAM）</a>）。external 模式要求 issuer/JWKS/目录等配置齐全；配了一半的 external 模式 kailash 拒绝启动，而不是收下无法验签的 token 带病运行。</p>
 <h2 id="_3">可观测性端点<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
 <p><code>/actuator/health</code> 与 <code>/v3/api-docs</code> 继续匿名访问，存活探针和 OpenAPI client 生成都不需要凭证。
 <code>/actuator/metrics</code> 与 <code>/actuator/prometheus</code> 仅 ROOT 可调：不带凭证返回 401；已认证的 USER 或 AGENT 返回 403。
@@ -2417,7 +2359,6 @@ Prometheus 采集器必须在 <code>Authorization: Bearer ...</code> 头里带 R
 <code>Strict-Transport-Security: max-age=31536000</code>。HSTS 只在客户端通过 HTTPS 访问
 kailash 时生效；部署方必须在服务前面终止 TLS，并继续在那里强制使用 HTTPS。</p>
 <p>内容安全策略（CSP）包含 <code>object-src 'none'; base-uri 'self'; frame-ancestors 'none'</code>。
-external 认证模式只在 <code>connect-src</code> 里额外放行配置的 IAM web 来源，不放宽脚本策略。
 SPA 只加载外部脚本，不要求 <code>unsafe-eval</code>；品牌 SVG 作为图片加载，不把原文插入文档 HTML。</p>
 <p>管理界面的 Bearer token 仍存在 <code>localStorage</code>，所以这些响应头和文本渲染措施<strong>没有根治 XSS</strong>。
 只要管理页来源下有任何脚本执行，就能读出该 token。前端回归测试覆盖恶意 slot 名、错误消息和
@@ -2503,14 +2444,11 @@ bring-your-own-compute）；内嵌 agent 则直接在引擎 JVM 中运行。</p>
 </tbody>
 </table>
 <p><code>local</code> 模式下，full 参考栈的 <code>kailash-init-accounts</code> 经 <code>POST /api/users</code> 以 <code>role=AGENT</code> 自动建号——一个给独立 CDP relay、一个给栈内数据面 agent。各用自己账号的用户名和密码调 <code>POST /api/auth/login</code>，缓存 Bearer token；请求 401 时自动重 login 一次并重试原请求。AGENT 走一份默认拒绝的白名单，其余 <code>/api/*</code> 路径一律 403；它不能 acquire slot、管理用户或管理实例。</p>
-<p><code>external</code> 模式下，IAM token 的 roles 含 <code>kailash.auth.external.agent-roles</code> 的专用权限码（缺省 <code>KAILASH_AGENT</code>——除非 IAM 确实签发这个码，否则只是占位），或 <code>sub</code> 精确命中 <code>kailash.auth.external.agent-users</code>，任一处命中即映射为本控制面的 AGENT 服务账号；ROOT 优先。不要把 <code>IAM_TEAM_VIEW</code> 等共享权限配进 <code>agent-roles</code>。握手 <code>authorize</code> 仍单独透传最终用户凭证，不会把服务 token 当成最终用户身份。</p>
 <h2 id="租户">租户<a class="headerlink" href="#租户" title="Permanent link">&para;</a></h2>
-<p>每个用户账号都归属一个<strong>租户</strong>——放置用它在候选实例里画边界（USER 的 slot 只落本租户实例）。租户是分配边界、不是权限放大：同一租户内的 slot 归属仍按用户隔离。ROOT 账号是平台级（无租户）、全见。你的租户 id 从哪来——请求体里<strong>永远</strong>自报不了——取决于认证模式：</p>
-<ol>
-<li><strong>local 模式</strong>——账号行上的 <code>tenantId</code>，ROOT 建号时指定；建号不带租户的落内建 <code>default</code> 租户。</li>
-<li><strong>external 模式</strong>——IAM 签发的 JWT claim，配置键 <code>kailash.auth.external.tenant-claim</code>（缺省 <code>kailash_tenant</code>）。该 claim 必须是 IAM 管理面控制的组织属性（与 root/agent 角色码同级）——用户不能在自己 profile 里自设；这是部署前提，kailash 侧无法校验来源。映射是 <strong>fail-closed</strong> 的：token 带了 claim 但值不在租户注册表内 → 直接 403 拒绝，<strong>不会</strong>静默落进 <code>default</code>；只有完全不带 claim 的机器流 token 才降级到 <code>default</code>。</li>
-<li><strong>AGENT 账号</strong>——服务账号上的租户，建号时定死。BYOC agent 的注册报文不能自报租户或池归属——两者都是账号属性。</li>
-</ol>
+<p>每个用户账号都归属一个<strong>租户</strong>——放置用它在候选实例里画边界（USER 的 slot 只落本租户实例）。租户是分配边界、不是权限放大：同一租户内的 slot 归属仍按用户隔离。ROOT 账号是平台级（无租户）、全见。</p>
+<p>用户租户 id 来自账号行上的 <code>tenantId</code>，由 ROOT 建号时指定；建号不带租户的落内建
+<code>default</code> 租户。请求体里<strong>永远</strong>自报不了这个值。AGENT 账号使用服务账号上的租户，
+建号时定死。BYOC agent 的注册报文不能自报租户或池归属——两者都是账号属性。</p>
 <h2 id="clientid-placement-hint">clientId 放置偏好<a class="headerlink" href="#clientid-placement-hint" title="Permanent link">&para;</a></h2>
 <p>acquire 请求里可选的 <code>clientId</code>（≤128 个可打印 ASCII 字符）是<strong>放置偏好</strong>，亲和键为 (租户， clientId, category)：同一个 id 反复 acquire 会尽量回同一实例（多个 runner 共用一个服务账号时给每个 runner 配不同 <code>clientId</code> 就靠它）。它<strong>不是安全边界</strong>：不参与任何权限判定，伪造别人的 <code>clientId</code> 至多在<strong>同租户内</strong>抢占其亲和偏好。亲和记录是尽力而为——24h 不用即过期，目标实例不可用时会被改写。</p>
 <h2 id="_5">归属隔离<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>

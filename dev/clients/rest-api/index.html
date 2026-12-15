@@ -1778,34 +1778,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E Test Stack
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1842,34 +1814,6 @@
     
   
     Meta & Snapshot Stores
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    External Auth (IAM)
   
 
     
@@ -2301,9 +2245,7 @@ Start with curl authentication, acquisition, and release, then get the running
 instance's OpenAPI spec if you want to generate your own client.</p>
 <h2 id="authentication">Authentication<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h2>
 <p>Except for login, <code>/api/*</code> requests require authentication. The two methods
-below apply to local mode, using <code>http://&lt;your-host&gt;:48080</code>. External mode
-requires a Bearer JWT issued by the external IAM; see
-<a href="../../concepts/auth-ownership/">Auth &amp; Ownership</a>.</p>
+below use <code>http://&lt;your-host&gt;:48080</code>.</p>
 <ul>
 <li><strong>HTTP Basic</strong> — send credentials on every request:</li>
 </ul>
@@ -2320,8 +2262,7 @@ requires a Bearer JWT issued by the external IAM; see
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN</span><span class="s2">"</span><span class="w"> </span>http://&lt;your-host&gt;:48080/api/categories
 </code></pre></div>
 <p>Revoke with <code>POST /api/auth/logout</code> (same <code>Authorization</code> header).</p>
-<p>The full model — ROOT/USER/AGENT roles, slot ownership, the external auth mode
-where Basic and login are disabled — is in
+<p>The full model — ROOT/USER/AGENT roles and slot ownership — is in
 <a href="../../concepts/auth-ownership/">Auth &amp; Ownership</a>.</p>
 <h2 id="the-two-calls-every-workflow-needs">Start with acquire and release<a class="headerlink" href="#the-two-calls-every-workflow-needs" title="Permanent link">&para;</a></h2>
 <p><strong>Acquire</strong> — <code>POST /api/slots</code>. A <code>redis</code> slot with the required base fields

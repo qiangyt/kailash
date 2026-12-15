@@ -1642,6 +1642,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#installing-the-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Installing the client
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#acquiring-through-the-tunnel" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1800,34 +1811,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E Test Stack
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1864,34 +1847,6 @@
     
   
     Meta & Snapshot Stores
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    External Auth (IAM)
   
 
     
@@ -2275,6 +2230,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#installing-the-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Installing the client
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#acquiring-through-the-tunnel" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2380,14 +2346,60 @@ view</strong> (<code>network_mode: host</code> in the compose form). SOCKS diali
 the client side, so in a bridge container <code>127.0.0.1</code> is the <em>container</em> — the
 browser's loopback navigations then all dial the wrong host and fail with
 <code>ERR_SOCKS_CONNECTION_FAILED</code>.</p>
+<h2 id="installing-the-client">Installing the client<a class="headerlink" href="#installing-the-client" title="Permanent link">&para;</a></h2>
+<p>Download a package for your platform from the
+<a href="https://github.com/qiangyt/kailash/releases">GitHub Releases</a> page of the
+kailash repository. Every release ships per-platform packages plus a
+<code>SHA256SUMS.txt</code> (verify what you downloaded against it); <code>&lt;version&gt;</code> is the
+release tag without the leading <code>v</code>, and <code>&lt;arch&gt;</code> is <code>amd64</code> or <code>arm64</code>.</p>
+<ul>
+<li><strong>Linux, per user (recommended).</strong> Unpack the archive and run the
+  installer from inside the extracted directory — it copies the programs
+  into <code>~/.local/</code>, registers the background service to start at login,
+  and (in a desktop session) opens the tray's configuration window:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>tar<span class="w"> </span>xzf<span class="w"> </span>kailash-tunnel-client-&lt;version&gt;-linux-&lt;arch&gt;.tar.gz
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">cd</span><span class="w"> </span>kailash-tunnel-client
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>./kailash-tunnel-client<span class="w"> </span>install<span class="w"> </span>--user
+</code></pre></div>
+<ul>
+<li><strong>Linux server, system-wide (tunnel from boot).</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>sudo<span class="w"> </span>dpkg<span class="w"> </span>-i<span class="w"> </span>kailash-tunnel-client_&lt;version&gt;_&lt;arch&gt;.deb
+</code></pre></div>
+<p>Then write the configuration to <code>/etc/credstore/kailash-tunnel-client.env</code>
+  (root-owned, <code>0600</code>) and run <code>sudo systemctl restart kailash-tunnel-client</code>.
+  An optional <code>kailash-tunnel-client-ui_&lt;version&gt;_&lt;arch&gt;.deb</code> adds the tray
+  app (needs <code>libgtk-4-1 (&gt;= 4.14)</code>).</p>
+<ul>
+<li><strong>macOS.</strong> Open the DMG for your Mac (<code>amd64</code> = Intel, <code>arm64</code> = Apple
+  Silicon) and drag <strong>Kailash Tunnel Client.app</strong> into <code>~/Applications</code>.
+  The app has an ad-hoc signature only, so Gatekeeper blocks the first
+  launch: either right-click the app and choose <strong>Open</strong>, or open
+  <strong>System Settings → Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>.
+  Then register the background service:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/Applications/Kailash Tunnel Client.app/Contents/MacOS/kailash-tunnel-client"</span><span class="w"> </span>install<span class="w"> </span>--user
+</code></pre></div>
+<ul>
+<li><strong>Windows.</strong> Double-click the MSI for your architecture (Windows 10 and
+  newer). It installs per user — no administrator prompt — puts the
+  programs on your user <code>PATH</code>, and registers the background task and the
+  tray autostart.</li>
+</ul>
+<p>Then point the client at your tunnel server: fill <code>client.env</code> with the
+five <code>KAILASH_*</code> keys (server address, user, password, your SOCKS port —
+the format and per-platform paths are described in the tunnel-client
+<code>README.md</code> in the repository). The tray app's configuration window or
+<code>kailash-tunnel-client configure --stdin</code> both write it for you.</p>
 <h2 id="acquiring-through-the-tunnel">Acquiring through the tunnel<a class="headerlink" href="#acquiring-through-the-tunnel" title="Permanent link">&para;</a></h2>
 <p>Pass your SOCKS port as <code>proxyPort</code> in the chrome spec:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s">{"spec":{"category":"chrome","proxyPort":1080,</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="s">          "callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="s">JSON</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span>&lt;user&gt;:&lt;password&gt;<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://&lt;your-host&gt;:48080/api/slots<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span>--data<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'JSON'</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="s">{"spec":{"category":"chrome","proxyPort":1080,</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="s">          "callerApp":"my-suite","callerRun":"run-001","timeoutSeconds":900}}</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="s">JSON</span>
 </code></pre></div>
 <p>Connect over the relay as usual (see <a href="../../categories/chrome/">Chrome</a>) and
 navigate — this context's traffic, loopback included, exits through your

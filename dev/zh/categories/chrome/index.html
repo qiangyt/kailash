@@ -1789,34 +1789,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E 测试栈
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1853,34 +1825,6 @@
     
   
     元数据与快照存储
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    外部认证（IAM）
   
 
     
@@ -2357,7 +2301,7 @@ acquire 通过 CDP（Chrome DevTools Protocol）调用 <code>Target.createBrowse
 <p>acquire 响应里有：</p>
 <ul>
 <li><code>resourceName</code>——chrome 分配的浏览器 contextId（32 个十六进制字符）。</li>
-<li><code>connection</code>——结构化连接字段：<code>scheme</code>（<code>http</code>/<code>https</code>）、<code>host</code>/<code>port</code>（<strong>为该 slot 服务的 CDP relay</strong>，不是 chrome 自己的端口；基址是 agent 侧配置——<code>KAILASH_AGENT_PUBLIC_BASE_URL</code>，参考栈统一配成 <code>http://${KAILASH_PUBLIC_HOST}:${KAILASH_AGENT_RELAY_PORT}</code>——发布宿主端口 full 为 <code>48082</code>、standard 为 <code>12082</code>、e2e 栈为 <code>18082</code>，chrome 实例的 <code>public_base_url</code> 属性可逐实例覆盖——把它配成消费方实际能拨的宿主地址和端口）、<code>path</code>（<code>/api/slots/&lt;slotId&gt;/cdp</code>，两条 url 键都完整携带）。</li>
+<li><code>connection</code>——结构化连接字段：<code>scheme</code>（<code>http</code>/<code>https</code>）、<code>host</code>/<code>port</code>（<strong>为该 slot 服务的 CDP relay</strong>，不是 chrome 自己的端口；基址是 agent 侧配置——<code>KAILASH_AGENT_PUBLIC_BASE_URL</code>，参考栈统一配成 <code>http://${KAILASH_PUBLIC_HOST}:${KAILASH_AGENT_RELAY_PORT}</code>——发布宿主端口 full 为 <code>48082</code>、standard 为 <code>12082</code>，chrome 实例的 <code>public_base_url</code> 属性可逐实例覆盖——把它配成消费方实际能拨的宿主地址和端口）、<code>path</code>（<code>/api/slots/&lt;slotId&gt;/cdp</code>，两条 url 键都完整携带）。</li>
 <li><code>urls</code>——同一 authority + path 上的两个键：<code>ws</code>（WebSocket CDP 端点——主流客户端用这个）和 <code>http</code>（调试与 HTTP 发现用——Playwright/Puppeteer/chromedp 的 HTTP 自动发现与 relay 的路径不兼容）：</li>
 </ul>
 <p><div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>ws://&lt;your-host&gt;:48082/api/slots/slot-V1StGXR8-Z5jdHi6B-myT/cdp
@@ -2431,7 +2375,7 @@ HTTP 会失败。要直连，自定义部署必须显式给 Chrome 接入可出�
 <li><strong>客户端侧注入代理被拦住</strong>：relay 会拦截来自你客户端的 <code>Target.createBrowserContext</code>，所以 per-context 代理只能经 spec 字段进——不能绕过 relay 直接让 chrome 建。</li>
 <li><strong>CDP 命令面是白名单</strong>：relay 只放行页面自动化域（<code>Page.</code>、<code>Runtime.</code>、<code>Network.</code>、<code>DOM.</code>、<code>CSS.</code>、<code>Log.</code>、<code>Performance.</code>、<code>Emulation.</code>、<code>Input.</code>、<code>Accessibility.</code>、<code>Storage.</code>、<code>Database.</code>、<code>IndexedDB.</code>、<code>ServiceWorker.</code>、<code>Fetch.</code>、<code>Tracing.</code>、<code>Profiler.</code>、<code>HeapProfiler.</code>、<code>Schema.</code>、<code>SystemInfo.</code>）、六个点名的浏览器级命令（<code>Browser.getVersion</code>、<code>Browser.getWindowForTarget</code>、<code>Browser.getWindowBounds</code>、<code>Browser.setWindowBounds</code>、<code>Browser.setContentsSizes</code>、<code>Browser.setDownloadBehavior</code>）、隔离模型合成或闸控的 target/context 管理命令（<code>Target.setAutoAttach</code>/<code>createTarget</code>/<code>createBrowserContext</code>/<code>getBrowserContexts</code>/<code>disposeBrowserContext</code>/<code>closeTarget</code>/<code>attachToTarget</code>/<code>getTargetInfo</code>/<code>getTargets</code>/<code>setDiscoverTargets</code>、<code>WebMCP.enable</code>）——其余全部拒绝。漏带 <code>browserContextId</code> 的 context 类命令（如 <code>Browser.grantPermissions</code>、<code>Storage</code> 的 cookie 三件）由 relay 注入本 slot 的 contextId 后按该路径放行。白名单之外的任何方法（如 <code>Browser.crash</code>、<code>Target.exposeDevToolsProtocol</code>）都会收到 <code>CDP method &lt;m&gt; is not allowed on a slot bridge</code> 错误。<code>Target.createTarget</code> 另有 <code>url</code> scheme 校验：缺省、<code>http://</code>、<code>https://</code>、<code>about:</code> 开头放行；其余 scheme（<code>file:</code>、<code>javascript:</code>、<code>chrome:</code>、<code>blob:</code>、<code>data:</code> 等）一律拒绝。</li>
 <li><strong>默认关闭</strong>：产品出厂时 chrome 是 disabled（<code>kailash.plugin.chrome.enabled</code> 缺省 <code>false</code>）；仓库自带的参考 Compose 栈在编排层显式开启了它。你自己的部署里，可部署时用配置开启（<code>kailash.plugin.chrome.enabled=true</code>），或运行期热切换 <code>POST /api/categories/chrome/enable</code>（ROOT 权限——见<a href="../../concepts/auth-ownership/">认证与归属</a>）；disabled 时 acquire 报 <code>400 SLOT-1008</code>（<code>CATEGORY_DISABLED</code>）。</li>
-<li><strong>容量</strong>：单实例并发 context 上限缺省 50（driver 护栏 <code>kailash.plugin.chrome.max-capacity</code>）；参考栈申报的 <code>chrome-1</code> 容量 full 与 standard 为 <strong>40</strong>，e2e 测试栈为 <strong>20</strong>。chrome 实例申报不需要 admin 凭证——CDP 发现端点是匿名可达的。</li>
+<li><strong>容量</strong>：单实例并发 context 上限缺省 50（driver 护栏 <code>kailash.plugin.chrome.max-capacity</code>）；full 与 standard 参考栈申报的 <code>chrome-1</code> 容量为 <strong>40</strong>。chrome 实例申报不需要 admin 凭证——CDP 发现端点是匿名可达的。</li>
 <li><strong>每 slot 的 relay 连接上限</strong>：<code>kailash.cdp-relay.max-connections-per-slot</code> 缺省 <strong>4</strong>，且必须 ≥1。已建立的桥和已认证但仍在连上游的握手都占名额。名额满时 WebSocket 握手返回 <strong>429</strong>；关闭桥或上游建连失败会释放名额。无效 WebSocket 升级请求在占名额前拒绝：非 <code>GET</code> → 405；<code>Upgrade</code> 不是单一 <code>websocket</code> 值、<code>Connection</code> 不是恰为 <code>Upgrade</code> 或 <code>upgrade</code>、或 <code>Sec-WebSocket-Key</code> 非法 → 400；<code>Sec-WebSocket-Version</code> 缺失或不支持 → 426。</li>
 </ul>
 

@@ -1789,34 +1789,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../administration/e2e-stack/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    E2E Test Stack
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../administration/instances-and-enablement/" class="md-nav__link">
         
   
@@ -1853,34 +1825,6 @@
     
   
     Meta & Snapshot Stores
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../administration/external-auth/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    External Auth (IAM)
   
 
     
@@ -2414,9 +2358,8 @@ of these JUnit 5 fixtures:</p>
 releases. For suites that only need the endpoint (no snapshot/restore) there
 is <code>forSpecWithoutSnapshot</code>.</p>
 <h2 id="authentication">Authentication<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h2>
-<p>Except for login, <code>/api/*</code> requests require authentication. The following methods
-apply to local mode. External mode uses IAM-issued Bearer JWTs; see
-<a href="../../concepts/auth-ownership/">Auth &amp; Ownership</a>.</p>
+<p>Except for login, <code>/api/*</code> requests require authentication. Use one of the
+following methods:</p>
 <ul>
 <li><code>KailashApiClient.builder().basicAuth(username, password)</code> sends HTTP Basic on
   every request.</li>
@@ -2424,8 +2367,8 @@ apply to local mode. External mode uses IAM-issued Bearer JWTs; see
   returns a Bearer token (12h TTL on the server) — apply it with
   <code>KailashApiClient.builder().bearerToken(token)</code>; <code>logout()</code> revokes it.</li>
 </ul>
-<p>The full model — ROOT/USER/AGENT roles, slot ownership, the external auth mode — is
-in <a href="../../concepts/auth-ownership/">Auth &amp; Ownership</a>.</p>
+<p>The full model — ROOT/USER/AGENT roles and slot ownership — is in
+<a href="../../concepts/auth-ownership/">Auth &amp; Ownership</a>.</p>
 <h2 id="errors-and-timeouts">Errors and timeouts<a class="headerlink" href="#errors-and-timeouts" title="Permanent link">&para;</a></h2>
 <p>4xx/5xx responses are mapped to exception types
 (<code>UnauthorizedException</code>, <code>ForbiddenException</code>, …) carrying a
