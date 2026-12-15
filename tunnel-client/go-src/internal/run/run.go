@@ -129,8 +129,9 @@ func checkChiselExecutable(path string) error {
 		}
 		return i18n.Errorf("failed to start chisel: cannot stat %s: %w", path, err)
 	}
-	if fi.Mode()&0111 == 0 {
-		return i18n.Errorf("failed to start chisel: %s is not executable", path)
+
+	if err := checkExecutableForm(fi, path); err != nil {
+		return err
 	}
 	return nil
 }

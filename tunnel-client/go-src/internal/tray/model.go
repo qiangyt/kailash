@@ -25,6 +25,9 @@ type Status struct {
 	RestartPending  bool
 	LastError       string
 	ClientVersion   string
+	ChiselVersion   string
+	User            string
+	PasswordSet     bool
 }
 
 type Color int
@@ -52,6 +55,8 @@ type statusFields struct {
 	RestartPending  *bool   `json:"restartPending"`
 	LastError       *string `json:"lastError"`
 	ClientVersion   *string `json:"clientVersion"`
+	User            *string `json:"user"`
+	PasswordSet     *bool   `json:"passwordSet"`
 	RunID           *string `json:"runId"`
 	ChiselVersion   *string `json:"chiselVersion"`
 	StateChangedAt  *string `json:"stateChangedAt"`
@@ -108,6 +113,12 @@ func ParseStatus(line []byte) (Status, error) {
 	if fields.RunID == nil {
 		missing = append(missing, "runId")
 	}
+	if fields.User == nil {
+		missing = append(missing, "user")
+	}
+	if fields.PasswordSet == nil {
+		missing = append(missing, "passwordSet")
+	}
 	if fields.ChiselVersion == nil {
 		missing = append(missing, "chiselVersion")
 	}
@@ -132,6 +143,9 @@ func ParseStatus(line []byte) (Status, error) {
 		RestartPending:  *fields.RestartPending,
 		LastError:       *fields.LastError,
 		ClientVersion:   *fields.ClientVersion,
+		User:            *fields.User,
+		PasswordSet:     *fields.PasswordSet,
+		ChiselVersion:   *fields.ChiselVersion,
 	}, nil
 }
 

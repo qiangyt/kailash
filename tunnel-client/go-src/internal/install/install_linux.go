@@ -4,6 +4,7 @@ import (
 
 	_ "embed"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,7 +13,6 @@ import (
 	"syscall"
 
 	"github.com/qiangyt/kailash/tunnel-client/internal/config"
-	"github.com/qiangyt/kailash/tunnel-client/internal/i18n"
 	"github.com/qiangyt/kailash/tunnel-client/internal/runstate"
 	"github.com/qiangyt/kailash/tunnel-client/internal/svc"
 )
@@ -38,7 +38,7 @@ func desktopExecArg(path string) string {
 var sourceDir = func() (string, error) {
 	self, err := os.Executable()
 	if err != nil {
-		return "", i18n.Errorf("failed to locate install source (own executable): %w", err)
+		return "", fmt.Errorf("failed to locate install source (own executable): %w", err)
 	}
 	return filepath.Dir(self), nil
 }
@@ -54,143 +54,229 @@ func programFiles(l config.Layout, srcDir string) [][2]string {
 func checkSourceFiles(l config.Layout, srcDir string) error {
 	for _, pair := range programFiles(l, srcDir) {
 		if _, err := os.Stat(pair[0]); err != nil {
-			return i18n.Errorf("missing program file %s in install source (%v) — incomplete package? the three files must sit in the same directory", pair[0], err)
+			return fmt.Errorf("missing program file %s in install source (%v) — incomplete package? the three files must sit in the same directory", pair[0], err)
 		}
 	}
 	return nil
 }
 
 func InstallLinuxUser(l config.Layout, opt Options, m svc.Manager) error {
+	const op = "install"
+	const total = 11
 
 	if strings.ContainsAny(l.Home, "\r\n") {
-		return i18n.Errorf("Linux home path contains a carriage return or line feed and cannot be written into a Desktop Entry: %q", l.Home)
+		return fmt.Errorf("Linux home path contains a carriage return or line feed and cannot be written into a Desktop Entry: %q", l.Home)
 	}
 
 	if _, err := os.Stat(config.SystemUnitPath); err == nil {
-		return i18n.Errorf("a system-level instance is already installed (unit file %s exists): system-level and user-level installs cannot coexist, uninstall one before installing the other",
+		return fmt.Errorf("a system-level instance is already installed (unit file %s exists): system-level and user-level installs cannot coexist, uninstall one before installing the other",
 			config.SystemUnitPath)
 	}
+	stepTrace(op, 1, total, "check system-level coexistence", "done")
 
 	srcDir, err := sourceDir()
 	if err != nil {
+		stepTrace(op, 2, total, "check install source", "failed")
 		return err
 	}
-	if err := checkSourceFiles(l, srcDir); err != nil {
+	if err := runStep(op, 2, total, "check install source", func() error {
+		return checkSourceFiles(l, srcDir)
+	}); err != nil {
 		return err
 	}
 
 	wasRunning, wasEnabled, fresh, err := recordState(m)
 	if err != nil {
+		stepTrace(op, 3, total, "record current unit state", "failed")
 		return err
+	}
+	if fresh {
+		stepTrace(op, 3, total, "record current unit state", "done (fresh install)")
+	} else {
+		stepTrace(op, 3, total, "record current unit state", "done")
 	}
 
 	if wasRunning {
-		if err := systemctl("stop", svc.UnitName); err != nil {
-			return i18n.Errorf("upgrade: failed to stop the old program: %w", err)
+		if err := runStep(op, 4, total, "stop old program", func() error {
+			return systemctl("stop", svc.UnitName)
+		}); err != nil {
+			return fmt.Errorf("upgrade: failed to stop the old program: %w", err)
 		}
+	} else {
+		stepTrace(op, 4, total, "stop old program", "skipped (not running)")
 	}
 
-	for _, pair := range programFiles(l, srcDir) {
-		if err := copyFileBinary(pair[0], pair[1]); err != nil {
-			return err
+	if err := runStep(op, 5, total, "copy program files", func() error {
+		for _, pair := range programFiles(l, srcDir) {
+			if err := copyFileBinary(pair[0], pair[1]); err != nil {
+				return err
+			}
 		}
-	}
-
-	if err := os.MkdirAll(l.StateDir, 0o700); err != nil {
-		return i18n.Errorf("failed to create state directory: %w", err)
+		if err := os.MkdirAll(l.StateDir, 0o700); err != nil {
+			return fmt.Errorf("failed to create state directory: %w", err)
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 
 	unitPath := filepath.Join(l.Home, ".config", "systemd", "user", svc.UnitName)
-	if err := writeFileText(unitPath, unitAsset, 0o644); err != nil {
-		return i18n.Errorf("failed to write unit file: %w", err)
+	if err := runStep(op, 6, total, "write unit file", func() error {
+		return writeFileText(unitPath, unitAsset, 0o644)
+	}); err != nil {
+		return fmt.Errorf("failed to write unit file: %w", err)
 	}
 
 	uiDesktopPath := filepath.Join(l.Home, ".local", "share", "kailash-tunnel-client", uiBinName)
 	execReplacement := map[string]string{
 		"@HOME@/.local/share/kailash-tunnel-client/" + uiBinName: "/bin/sh -c " + desktopExecArg(`exec "$0" "$@"`) + " " + desktopExecArg(uiDesktopPath),
 	}
-	if err := writeFileText(filepath.Join(l.Home, ".local", "share", "applications", "kailash-tunnel-client.desktop"),
-		replacePlaceholders(desktopAsset, execReplacement), 0o644); err != nil {
-		return i18n.Errorf("failed to write application menu entry: %w", err)
-	}
-	if err := writeFileText(filepath.Join(l.Home, ".config", "autostart", "kailash-tunnel-client-ui.desktop"),
-		replacePlaceholders(autostartAsset, execReplacement), 0o644); err != nil {
-		return i18n.Errorf("failed to write tray autostart entry: %w", err)
+	if err := runStep(op, 7, total, "write desktop entries", func() error {
+		if err := writeFileText(filepath.Join(l.Home, ".local", "share", "applications", "kailash-tunnel-client.desktop"),
+			replacePlaceholders(desktopAsset, execReplacement), 0o644); err != nil {
+			return fmt.Errorf("failed to write application menu entry: %w", err)
+		}
+		if err := writeFileText(filepath.Join(l.Home, ".config", "autostart", "kailash-tunnel-client-ui.desktop"),
+			replacePlaceholders(autostartAsset, execReplacement), 0o644); err != nil {
+			return fmt.Errorf("failed to write tray autostart entry: %w", err)
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 
-	if err := systemctl("daemon-reload"); err != nil {
-		return i18n.Errorf("daemon-reload failed: %w", err)
+	if err := runStep(op, 8, total, "systemd daemon-reload", func() error {
+		return systemctl("daemon-reload")
+	}); err != nil {
+		return fmt.Errorf("daemon-reload failed: %w", err)
 	}
 
+	restored := false
 	if fresh || wasEnabled {
 		if err := systemctl("enable", svc.UnitName); err != nil {
-			return i18n.Errorf("failed to enable unit: %w", err)
+			stepTrace(op, 9, total, "restore unit state", "failed")
+			return fmt.Errorf("failed to enable unit: %w", err)
 		}
+		restored = true
 	}
-
 	if wasRunning {
 		if err := systemctl("start", svc.UnitName); err != nil {
-			return i18n.Errorf("upgrade: failed to restart: %w", err)
+			stepTrace(op, 9, total, "restore unit state", "failed")
+			return fmt.Errorf("upgrade: failed to restart: %w", err)
 		}
+		restored = true
+	}
+	if restored {
+		stepTrace(op, 9, total, "restore unit state", "done")
+	} else {
+		stepTrace(op, 9, total, "restore unit state", "skipped (was disabled)")
 	}
 
-	if opt.Linger {
-		if err := enableLinger(); err != nil {
-			return err
-		}
+	if !opt.Linger {
+		stepTrace(op, 10, total, "enable linger", "skipped (not requested)")
+	} else if err := runStep(op, 10, total, "enable linger", enableLinger); err != nil {
+		return err
 	}
 
-	return launchTrayIfDesktop(l)
+	launched, err := launchTrayIfDesktop(l)
+	if err != nil {
+		stepTrace(op, 11, total, "launch tray", "failed")
+		return err
+	}
+	if launched {
+		stepTrace(op, 11, total, "launch tray", "done")
+	} else {
+		stepTrace(op, 11, total, "launch tray", "skipped (no desktop session)")
+	}
+	return nil
 }
 
 func UninstallLinuxUser(l config.Layout, opt Options, m svc.Manager) error {
+	const op = "uninstall"
+	const total = 7
 
-	if err := m.Stop(); err != nil {
-		return i18n.Errorf("failed to stop unit: %w", err)
-	}
-
-	if err := removeIfExists(filepath.Join(l.Home, ".config", "systemd", "user", svc.UnitName)); err != nil {
-		return err
-	}
-	if err := systemctl("daemon-reload"); err != nil {
-		return i18n.Errorf("daemon-reload failed: %w", err)
+	if err := runStep(op, 1, total, "stop and disable unit", func() error {
+		return m.Stop()
+	}); err != nil {
+		return fmt.Errorf("failed to stop unit: %w", err)
 	}
 
-	if err := removeIfExists(filepath.Join(l.Home, ".local", "share", "applications", "kailash-tunnel-client.desktop")); err != nil {
+	removed, err := removeIfExists(filepath.Join(l.Home, ".config", "systemd", "user", svc.UnitName))
+	if err != nil {
+		stepTrace(op, 2, total, "remove unit file", "failed")
 		return err
 	}
-	if err := removeIfExists(filepath.Join(l.Home, ".config", "autostart", "kailash-tunnel-client-ui.desktop")); err != nil {
+	if removed {
+		stepTrace(op, 2, total, "remove unit file", "done")
+	} else {
+		stepTrace(op, 2, total, "remove unit file", "not found (skipped)")
+	}
+	if err := runStep(op, 3, total, "systemd daemon-reload", func() error {
+		return systemctl("daemon-reload")
+	}); err != nil {
+		return fmt.Errorf("daemon-reload failed: %w", err)
+	}
+
+	removed1, err := removeIfExists(filepath.Join(l.Home, ".local", "share", "applications", "kailash-tunnel-client.desktop"))
+	if err != nil {
+		stepTrace(op, 4, total, "remove desktop entries", "failed")
 		return err
+	}
+	removed2, err := removeIfExists(filepath.Join(l.Home, ".config", "autostart", "kailash-tunnel-client-ui.desktop"))
+	if err != nil {
+		stepTrace(op, 4, total, "remove desktop entries", "failed")
+		return err
+	}
+	if removed1 || removed2 {
+		stepTrace(op, 4, total, "remove desktop entries", "done")
+	} else {
+		stepTrace(op, 4, total, "remove desktop entries", "not found (skipped)")
 	}
 
 	shareDir := filepath.Dir(l.ChiselPath)
-	if err := removeIfExists(filepath.Join(l.BinDir, config.CLIBinName)); err != nil {
-		return err
-	}
-	if err := removeIfExists(filepath.Join(shareDir, uiBinName)); err != nil {
-		return err
-	}
-	if err := removeIfExists(l.ChiselPath); err != nil {
-		return err
+	removedAny := false
+	for _, path := range []string{
+		filepath.Join(l.BinDir, config.CLIBinName),
+		filepath.Join(shareDir, uiBinName),
+		l.ChiselPath,
+	} {
+		removed, err := removeIfExists(path)
+		if err != nil {
+			stepTrace(op, 5, total, "remove program files", "failed")
+			return err
+		}
+		removedAny = removedAny || removed
 	}
 	if err := os.Remove(shareDir); err != nil && !os.IsNotExist(err) {
 
-		return i18n.Errorf("failed to remove share directory %s (not empty?): %w", shareDir, err)
+		stepTrace(op, 5, total, "remove program files", "failed")
+		return fmt.Errorf("failed to remove share directory %s (not empty?): %w", shareDir, err)
+	}
+	if removedAny {
+		stepTrace(op, 5, total, "remove program files", "done")
+	} else {
+		stepTrace(op, 5, total, "remove program files", "not found (skipped)")
 	}
 
-	if err := runstate.Remove(l.StateDir); err != nil {
-		return i18n.Errorf("failed to remove state files: %w", err)
+	if err := runStep(op, 6, total, "remove state files", func() error {
+		return runstate.Remove(l.StateDir)
+	}); err != nil {
+		return fmt.Errorf("failed to remove state files: %w", err)
 	}
 
-	if opt.Purge {
+	if !opt.Purge {
+		stepTrace(op, 7, total, "purge config and logs", "skipped (kept)")
+		return nil
+	}
+	return runStep(op, 7, total, "purge config and logs", func() error {
 		if err := os.RemoveAll(l.StateDir); err != nil {
-			return i18n.Errorf("failed to remove state directory (including logs): %w", err)
+			return fmt.Errorf("failed to remove state directory (including logs): %w", err)
 		}
 		if err := os.RemoveAll(filepath.Dir(l.ConfigFile)); err != nil {
-			return i18n.Errorf("failed to remove config directory: %w", err)
+			return fmt.Errorf("failed to remove config directory: %w", err)
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 func recordState(m svc.Manager) (wasRunning, wasEnabled, fresh bool, err error) {
@@ -200,11 +286,11 @@ func recordState(m svc.Manager) (wasRunning, wasEnabled, fresh bool, err error) 
 	case errors.Is(err, svc.ErrUnitMissing):
 		return false, false, true, nil
 	default:
-		return false, false, false, i18n.Errorf("cannot determine current unit state: %w", err)
+		return false, false, false, fmt.Errorf("cannot determine current unit state: %w", err)
 	}
 	wasEnabled, err = m.Enabled()
 	if err != nil {
-		return false, false, false, i18n.Errorf("cannot determine whether the unit is enabled: %w", err)
+		return false, false, false, fmt.Errorf("cannot determine whether the unit is enabled: %w", err)
 	}
 	return wasRunning, wasEnabled, fresh, nil
 }
@@ -215,7 +301,7 @@ func systemctl(sub string, args ...string) error {
 		return err
 	}
 	if code != 0 {
-		return i18n.Errorf("systemctl --user %s failed (exit code %d): %s", sub, code, strings.TrimSpace(out))
+		return fmt.Errorf("systemctl --user %s failed (exit code %d): %s", sub, code, strings.TrimSpace(out))
 	}
 	return nil
 }
@@ -223,31 +309,31 @@ func systemctl(sub string, args ...string) error {
 func enableLinger() error {
 	code, out, err := runner(svc.CallTimeout, "loginctl", "enable-linger")
 	if err != nil {
-		return i18n.Errorf("failed to enable linger: %w", err)
+		return fmt.Errorf("failed to enable linger: %w", err)
 	}
 	if code != 0 {
-		return i18n.Errorf("failed to enable linger (exit code %d): %s", code, strings.TrimSpace(out))
+		return fmt.Errorf("failed to enable linger (exit code %d): %s", code, strings.TrimSpace(out))
 	}
 	code, out, err = runner(svc.CallTimeout, "loginctl", "show-user", strconv.Itoa(os.Getuid()), "--property=Linger")
 	if err != nil {
-		return i18n.Errorf("failed to verify linger result: %w", err)
+		return fmt.Errorf("failed to verify linger result: %w", err)
 	}
 	if code != 0 || !strings.Contains(out, "Linger=yes") {
-		return i18n.Errorf("linger was not enabled (show-user output %q) — some distributions require an administrator to allow user-level linger first",
+		return fmt.Errorf("linger was not enabled (show-user output %q) — some distributions require an administrator to allow user-level linger first",
 			strings.TrimSpace(out))
 	}
 	return nil
 }
 
-func launchTrayIfDesktop(l config.Layout) error {
+func launchTrayIfDesktop(l config.Layout) (launched bool, err error) {
 	if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
-		return nil
+		return false, nil
 	}
 	uiPath := filepath.Join(filepath.Dir(l.ChiselPath), uiBinName)
 	cmd := exec.Command(uiPath)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
-		return i18n.Errorf("failed to launch tray: %w", err)
+		return false, fmt.Errorf("failed to launch tray: %w", err)
 	}
-	return nil
+	return true, nil
 }

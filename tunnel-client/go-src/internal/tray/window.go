@@ -16,14 +16,15 @@ type ConfigClient interface {
 }
 
 type ConfigView struct {
-	client     ConfigClient
-	Server     *ui.Signal[string]
-	User       *ui.Signal[string]
-	Password   *ui.Signal[string]
-	SocksPort  *ui.Signal[string]
-	ExtraDials *ui.Signal[string]
-	Status     *ui.Signal[string]
-	Saving     *ui.Signal[bool]
+	client       ConfigClient
+	Server       *ui.Signal[string]
+	User         *ui.Signal[string]
+	Password     *ui.Signal[string]
+	SocksPort    *ui.Signal[string]
+	ExtraDials   *ui.Signal[string]
+	Status       *ui.Signal[string]
+	Saving       *ui.Signal[bool]
+	PasswordHint *ui.Signal[string]
 
 	ctx *ui.Context
 
@@ -34,29 +35,33 @@ type ConfigView struct {
 
 func NewConfigView(client ConfigClient) *ConfigView {
 	return &ConfigView{
-		client:     client,
-		Server:     ui.NewSignal(""),
-		User:       ui.NewSignal(""),
-		Password:   ui.NewSignal(""),
-		SocksPort:  ui.NewSignal(""),
-		ExtraDials: ui.NewSignal(""),
-		Status:     ui.NewSignal(i18n.Tr("Enter connection information")),
-		Saving:     ui.NewSignal(false),
+		client:       client,
+		Server:       ui.NewSignal(""),
+		User:         ui.NewSignal(""),
+		Password:     ui.NewSignal(""),
+		SocksPort:    ui.NewSignal(""),
+		ExtraDials:   ui.NewSignal(""),
+		Status:       ui.NewSignal(i18n.Tr("Enter connection information")),
+		Saving:       ui.NewSignal(false),
+		PasswordHint: ui.NewSignal(""),
 	}
 }
 
 func (v *ConfigView) view() {
 	v.ctx = ui.Current()
 	ui.Column().Style(
-		style.Width(520), style.Height(520),
-		style.Padding(20), style.Gap(12), style.Align(style.Start),
+
+		style.Width(style.Fill), style.Height(style.Fill),
+		style.Padding(20), style.Gap(12),
 	).Children(func() {
 		ui.Text("Kailash Tunnel Client").Style(style.FontSize(20), style.FontWeight(style.Bold))
 		labeledInput(i18n.Tr("Server"), v.Server, false)
 		labeledInput(i18n.Tr("User name"), v.User, false)
 		labeledInput(i18n.Tr("Password"), v.Password, true)
+		ui.Text(v.PasswordHint).Style(style.Gap(4))
 		labeledInput(i18n.Tr("SOCKS port"), v.SocksPort, false)
 		labeledInput(i18n.Tr("Extra allowed targets"), v.ExtraDials, false)
+		ui.Text(i18n.Tr("Beyond loopback (127.0.0.1, ::1), destinations the tunnel may connect to; add more here if needed, e.g. 192.168.1.20:8080, separated by commas")).Style(style.Gap(8))
 		ui.Text(v.Status).Style(style.Gap(8))
 		ui.Row().Style(style.Gap(12), style.Align(style.End)).Children(func() {
 			ui.Button(i18n.Tr("Test Connection")).Disabled(func() bool { return v.Saving.Get() }).OnClick(v.testConnection)

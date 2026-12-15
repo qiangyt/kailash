@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -59,6 +60,9 @@ type appPresenter struct {
 	firstStatus    bool
 	controlPending bool
 	clientVersion  string
+	chiselVersion  string
+	user           string
+	passwordSet    bool
 	diagnostic     string
 	lastFailure    string
 }
@@ -133,6 +137,9 @@ func (p *appPresenter) observeStatus(s Status) appUpdate {
 	openConfig := p.firstStatus && s.ConfigState == "missing"
 	p.firstStatus = false
 	p.clientVersion = s.ClientVersion
+	p.chiselVersion = s.ChiselVersion
+	p.user = s.User
+	p.passwordSet = s.PasswordSet
 	return p.finish(appUpdate{Notice: notice, Notify: notify, OpenConfig: openConfig})
 }
 
@@ -193,6 +200,24 @@ func (p *appPresenter) setControlPending(pending bool) {
 	p.controlPending = pending
 }
 
+func (p *appPresenter) peekEndpoint() (server string, socksPort int, ok bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.status.Server == "" {
+		return "", 0, false
+	}
+	return p.status.Server, p.status.SocksPort, true
+}
+
+func (p *appPresenter) peekAccount() (server string, socksPort int, user string, passwordSet bool, ok bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.status.Server == "" {
+		return "", 0, "", false, false
+	}
+	return p.status.Server, p.status.SocksPort, p.status.User, p.status.PasswordSet, true
+}
+
 func (p *appPresenter) aboutText(trayVersion string) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -201,6 +226,12 @@ func (p *appPresenter) aboutText(trayVersion string) string {
 		clientVersion = i18n.Tr("Unknown")
 	}
 	text := i18n.Trf("Kailash Tunnel Client\ntray version: %s\nCLI version: %s", trayVersion, clientVersion)
+	if p.chiselVersion == "" {
+		p.chiselVersion = i18n.Tr("Unknown")
+	}
+	text += i18n.Trf("\nchisel version: %s", p.chiselVersion)
+	text += "\n"
+	text += i18n.Tr("chisel is MIT-licensed; see chisel-LICENSE.txt in the install folder")
 	if p.diagnostic != "" {
 		text += i18n.Trf("\nrecent status diagnostic: %s", p.diagnostic)
 	}
@@ -286,7 +317,9 @@ func (a *App) SecondInstance([]string, string) {
 
 func (a *App) Ready() {
 	a.window = mygo.NewWindow(mygo.WindowOptions{
-		Title: "Kailash Tunnel Client", Width: 600, Height: 600,
+		Title: "Kailash Tunnel Client", Width: 640, Height: 560,
+
+		MinWidth: 640, MinHeight: 560, MaxWidth: 640, MaxHeight: 560,
 		Hidden: true, Content: ui.View(a.view.view),
 	})
 
@@ -364,7 +397,32 @@ func (a *App) watchUpdates() {
 
 func (a *App) clickConfig(*mygo.MenuItem, *mygo.Window) { a.showConfig() }
 
+func (a *App) prefillFromStatus() {
+	server, socksPort, user, passwordSet, ok := a.present.peekAccount()
+	if !ok {
+		return
+	}
+	if a.view.Server.Get() == "" {
+		a.view.Server.Set(server)
+	}
+	if a.view.User.Get() == "" {
+		a.view.User.Set(user)
+	}
+	if a.view.SocksPort.Get() == "" {
+		a.view.SocksPort.Set(strconv.Itoa(socksPort))
+	}
+	if a.view.PasswordHint.Get() == "" {
+		if passwordSet {
+			a.view.PasswordHint.Set(i18n.Tr("A saved password exists; leave this empty to keep it"))
+		} else {
+			a.view.PasswordHint.Set(i18n.Tr("No password saved yet"))
+		}
+	}
+}
+
 func (a *App) showConfig() {
+
+	a.prefillFromStatus()
 	if a.window == nil {
 		return
 	}
@@ -421,7 +479,7 @@ func (a *App) runControl(command string, texts controlTexts, run func() error) {
 	go func() {
 		defer a.controlWG.Done()
 		err := run()
-		a.ctx.Post(func() {
+		a.postToUI(func() {
 			a.present.setControlPending(false)
 			a.applyMenu(a.present.menu())
 			if err != nil {
@@ -443,7 +501,7 @@ func (a *App) reportFailure(text string) {
 }
 
 func (a *App) postStatus(text string) {
-	a.ctx.Post(func() { a.view.Status.Set(text) })
+	a.postToUI(func() { a.view.Status.Set(text) })
 }
 
 func (a *App) clickLogs(*mygo.MenuItem, *mygo.Window) {
@@ -500,7 +558,7 @@ func (a *App) applyMenu(m MenuModel) {
 }
 
 func (a *App) postUpdate(update appUpdate) {
-	a.ctx.Post(func() {
+	a.postToUI(func() {
 		a.applyMenu(update.Menu)
 		if update.OpenConfig {
 			a.showConfig()
@@ -510,6 +568,16 @@ func (a *App) postUpdate(update appUpdate) {
 			go a.notify(update.Notice)
 		}
 	})
+}
+
+func (a *App) postToUI(fn func()) {
+	if a.window != nil {
+		a.window.Update(fn)
+		return
+	}
+	if a.ctx != nil {
+		a.ctx.Post(fn)
+	}
 }
 
 func (a *App) notify(body string) {

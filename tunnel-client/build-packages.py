@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+from datetime import datetime, timezone
 import gzip
 import hashlib
 import importlib.util
@@ -61,6 +62,7 @@ PIN_KEY_RE: re.Pattern[str] = re.compile(r"[A-Z][A-Z0-9_]*")
 DownloadFunc = Callable[[str, Path], None]
 
 TUNNEL_ROOT: Path = Path(__file__).resolve().parent
+REPO_ROOT: Path = TUNNEL_ROOT.parent
 PINS_PATH: Path = TUNNEL_ROOT / "pins.env"
 STAGE_DIR: Path = TUNNEL_ROOT / "stage"
 BUILD_DIST_DIR: Path = TUNNEL_ROOT / "dist" / "build"
@@ -68,6 +70,10 @@ BUILD_DIST_DIR: Path = TUNNEL_ROOT / "dist" / "build"
 DIST_DIR: Path = TUNNEL_ROOT / "dist"
 GO_SRC_DIR: Path = TUNNEL_ROOT / "go-src"
 GEN_ICONS_SCRIPT: Path = TUNNEL_ROOT / "packaging" / "icons" / "gen-icons.py"
+
+MAVEN_CONFIG_PATH: Path = REPO_ROOT / ".mvn" / "maven.config"
+BRAND_LOGO_PATH: Path = REPO_ROOT / "brand" / "kailash-logo-color.svg"
+LICENSE_PATH: Path = REPO_ROOT / "LICENSE"
 
 CHISEL_URL_TEMPLATE: str = (
     "https://github.com/qiangyt/chisel/releases/download/v{version}/chisel_{goos}_{goarch}{suffix}"
@@ -367,6 +373,11 @@ def _place_syso(syso_path: Path, package_dir: Path, goarch: str) -> Path:
     shutil.copyfile(syso_path, placed)
     return placed
 
+def build_stamp_now(now: datetime | None = None) -> str:
+
+    moment: datetime = now if now is not None else datetime.now(timezone.utc)
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
 def go_build_command(
     go_bin: Path,
     target: BuildTarget,
@@ -375,9 +386,15 @@ def go_build_command(
     version: str,
     *,
     windowsgui: bool,
+    commit: str = "",
+    build_stamp: str = "",
 ) -> list[str]:
 
-    ldflags: str = "-X main.version=" + version
+    ldflags: str = (
+        f"-X main.version={version}"
+        f" -X main.commit={commit}"
+        f" -X main.buildStamp={build_stamp}"
+    )
     if windowsgui:
 
         ldflags = "-H windowsgui " + ldflags
@@ -416,6 +433,8 @@ def compile_target(
     dist_dir: Path,
     stage_dir: Path,
     *,
+    commit: str = "",
+    build_stamp: str = "",
     runner: CommandRunner = run_command,
     download: DownloadFunc = download_url,
 ) -> None:
@@ -428,7 +447,14 @@ def compile_target(
     def go_build(package: str, output: Path, *, windowsgui: bool) -> None:
 
         argv: list[str] = go_build_command(
-            go_bin, target, package, output, version, windowsgui=windowsgui
+            go_bin,
+            target,
+            package,
+            output,
+            version,
+            windowsgui=windowsgui,
+            commit=commit,
+            build_stamp=build_stamp,
         )
         runner(argv, go_src_dir, go_build_env(target))
 
@@ -480,6 +506,8 @@ def compile_platforms(
     pins: Mapping[str, str],
     version: str,
     *,
+    commit: str = "",
+    build_stamp: str | None = None,
     stage_dir: Path = STAGE_DIR,
     dist_dir: Path = BUILD_DIST_DIR,
     go_src_dir: Path = GO_SRC_DIR,
@@ -487,6 +515,7 @@ def compile_platforms(
     download: DownloadFunc = download_url,
 ) -> None:
 
+    stamp: str = build_stamp if build_stamp is not None else build_stamp_now()
     generate_icons(runner)
     go_bin: Path = ensure_go_toolchain(pins, stage_dir, download=download)
     wanted: frozenset[str] = frozenset(platforms)
@@ -501,6 +530,8 @@ def compile_platforms(
             go_src_dir,
             dist_dir,
             stage_dir,
+            commit=commit,
+            build_stamp=stamp,
             runner=runner,
             download=download,
         )
@@ -509,6 +540,8 @@ def compile_all(
     pins: Mapping[str, str],
     version: str,
     *,
+    commit: str = "",
+    build_stamp: str | None = None,
     stage_dir: Path = STAGE_DIR,
     dist_dir: Path = BUILD_DIST_DIR,
     go_src_dir: Path = GO_SRC_DIR,
@@ -520,6 +553,8 @@ def compile_all(
         PLATFORMS,
         pins,
         version,
+        commit=commit,
+        build_stamp=build_stamp,
         stage_dir=stage_dir,
         dist_dir=dist_dir,
         go_src_dir=go_src_dir,
@@ -611,6 +646,8 @@ def assemble_macos_app(
         shutil.copyfile(build_dir / name, destination)
         destination.chmod(0o755)
     shutil.copyfile(icon_source, resources_dir / MACOS_ICON_FILE_NAME)
+
+    shutil.copyfile(CHISEL_LICENSE_SOURCE, macos_dir / CHISEL_LICENSE_NAME)
 
     _assert_no_bundle_signature(app_path)
     return app_path
@@ -749,6 +786,7 @@ DEB_BASE_EXPECTED_FILES: dict[str, str] = {
     "usr/lib/systemd/system/kailash-tunnel-client.service": "-rw-r--r--",
     "etc/logrotate.d/kailash-tunnel-client": "-rw-r--r--",
     "usr/share/doc/kailash-tunnel-client/copyright": "-rw-r--r--",
+    "usr/share/doc/kailash-tunnel-client/chisel-LICENSE.txt": "-rw-r--r--",
 }
 DEB_UI_EXPECTED_FILES: dict[str, str] = {
     "usr/lib/kailash-tunnel-client/kailash-tunnel-client-ui": "-rwxr-xr-x",
@@ -1230,6 +1268,9 @@ TARBALL_README_NAME: str = "README.md"
 
 TARBALL_README_SOURCE: Path = PACKAGING_LINUX_DIR / "tarball-README.md"
 
+CHISEL_LICENSE_NAME: str = "chisel-LICENSE.txt"
+CHISEL_LICENSE_SOURCE: Path = TUNNEL_ROOT / "packaging" / "third-party" / "chisel" / "LICENSE.txt"
+
 def targz_output_name(version: str, arch: str) -> str:
 
     return f"kailash-tunnel-client-{version}-linux-{arch}.tar.gz"
@@ -1246,6 +1287,7 @@ def package_linux_targz(
         name: build_dir / name for name in (*TARBALL_EXECUTABLE_NAMES, TARBALL_README_NAME)
     }
     sources[TARBALL_README_NAME] = TARBALL_README_SOURCE
+    sources[CHISEL_LICENSE_NAME] = CHISEL_LICENSE_SOURCE
     for name, path in sources.items():
         if not path.is_file():
             raise RuntimeError(f"压缩包输入缺失：{name}（{path}）——先编译或补齐再打包")
@@ -1259,7 +1301,7 @@ def package_linux_targz(
         directory.uid = directory.gid = 0
         directory.uname = directory.gname = ""
         tar.addfile(directory)
-        for name in (*TARBALL_EXECUTABLE_NAMES, TARBALL_README_NAME):
+        for name in (*TARBALL_EXECUTABLE_NAMES, TARBALL_README_NAME, CHISEL_LICENSE_NAME):
             source: Path = sources[name]
             info: tarfile.TarInfo = tar.gettarinfo(str(source), arcname=f"{TARBALL_TOP_DIR}/{name}")
 
@@ -1292,6 +1334,10 @@ MSI_CONFIG_DIR: Path = TUNNEL_ROOT / "packaging" / "windows"
 MSI_CONFIG_TEMPLATE: Path = MSI_CONFIG_DIR / "base.yaml"
 
 MSI_UPGRADE_CODE_PLACEHOLDER: str = "${MSI_UPGRADE_CODE}"
+
+MSI_LICENSE_SUMMARY_PLACEHOLDER: str = "${MSI_LICENSE_SUMMARY}"
+
+MSI_SHORTCUT_ICON_PLACEHOLDER: str = "${MSI_SHORTCUT_ICON_UI}"
 MSI_RENDER_DIR: Path = TUNNEL_ROOT / "dist" / "msi"
 
 MSI_PACKAGE_EXES: tuple[str, ...] = (
@@ -1301,11 +1347,80 @@ MSI_PACKAGE_EXES: tuple[str, ...] = (
     "chisel.exe",
 )
 
+MSI_LICENSE_SUMMARY_NAME: str = "LICENSE-SUMMARY.txt"
+MSI_LICENSE_PARAMETERS_HEADING: str = "Parameters"
+
+MSI_LICENSE_NOTICE_HEADING: str = "Notice"
+
+MSI_LICENSE_SUMMARY_KEYS: tuple[str, ...] = (
+    "Licensor:",
+    "Licensed Work:",
+    "Change Date:",
+    "Change License:",
+)
+MSI_LICENSE_SUMMARY_POINTER: str = (
+    "The complete text of this license (Business Source License 1.1) "
+    "is provided in the LICENSE file installed with this program."
+)
+
+def msi_license_summary(license_text: str) -> str:
+
+    lines: list[str] = license_text.splitlines()
+    kept: list[str] = []
+
+    for line in lines:
+        if not line.strip():
+            break
+        kept.append(line)
+
+    params_index: int | None = None
+    for index, line in enumerate(lines):
+        if line.strip() == MSI_LICENSE_PARAMETERS_HEADING:
+            params_index = index
+            break
+    if params_index is None:
+        raise RuntimeError(
+            f"LICENSE 里没有 {MSI_LICENSE_PARAMETERS_HEADING!r} 标题行，"
+            "无法派生欢迎页许可框的文字；LICENSE 的格式变了就改 msi_license_summary"
+        )
+    kept.append(lines[params_index])
+    kept.append("")
+
+    found: set[str] = set()
+    last_key_kept: bool = False
+    for line in lines[params_index + 1 :]:
+        stripped: str = line.strip()
+        if stripped == MSI_LICENSE_NOTICE_HEADING:
+            break
+        matched: str | None = next(
+            (key for key in MSI_LICENSE_SUMMARY_KEYS if stripped.startswith(key)),
+            None,
+        )
+        if matched is not None:
+            kept.append(" ".join(stripped.split()))
+            found.add(matched)
+            last_key_kept = True
+        elif stripped and line[0].isspace() and last_key_kept:
+            kept[-1] = kept[-1] + " " + " ".join(stripped.split())
+        else:
+            last_key_kept = False
+    missing: list[str] = [key for key in MSI_LICENSE_SUMMARY_KEYS if key not in found]
+    if missing:
+        raise RuntimeError(
+            f"LICENSE 的 {MSI_LICENSE_PARAMETERS_HEADING!r} 块里找不到"
+            f" {', '.join(missing)}，无法派生欢迎页许可框的文字；"
+            "LICENSE 的格式变了就改 msi_license_summary"
+        )
+    kept.append("")
+    kept.append(MSI_LICENSE_SUMMARY_POINTER)
+    return "\n".join(kept) + "\n"
+
 def msi_render_config(
     arch: str,
     *,
     template: Path = MSI_CONFIG_TEMPLATE,
     render_dir: Path = MSI_RENDER_DIR,
+    license_path: Path = LICENSE_PATH,
 ) -> Path:
 
     if arch not in MSI_UPGRADE_CODES:
@@ -1313,16 +1428,34 @@ def msi_render_config(
             f"没有架构 {arch} 的升级码（已知：{', '.join(sorted(MSI_UPGRADE_CODES))}）"
         )
     text: str = template.read_text(encoding="utf-8")
-    count: int = text.count(MSI_UPGRADE_CODE_PLACEHOLDER)
-    if count != 1:
+    for placeholder, expected in (
+        (MSI_UPGRADE_CODE_PLACEHOLDER, 1),
+        (MSI_LICENSE_SUMMARY_PLACEHOLDER, 1),
+        (MSI_SHORTCUT_ICON_PLACEHOLDER, 2),
+    ):
+        count: int = text.count(placeholder)
+        if count != expected:
+            raise RuntimeError(
+                f"{template} 里 {placeholder} 出现 {count} 次（应恰好 {expected} 次）,"
+                "模板被改坏了"
+            )
+    if not license_path.is_file():
         raise RuntimeError(
-            f"{template} 里 {MSI_UPGRADE_CODE_PLACEHOLDER} 出现 {count} 次（应恰好 1 次）,"
-            "模板被改坏了"
+            f"许可文件不存在：{license_path}——欢迎页许可框的文字要从它现算（D26）"
         )
-    rendered: str = text.replace(
-        MSI_UPGRADE_CODE_PLACEHOLDER, MSI_UPGRADE_CODES[arch]
-    )
+    license_summary: str = msi_license_summary(license_path.read_text(encoding="utf-8"))
     render_dir.mkdir(parents=True, exist_ok=True)
+    summary_path: Path = render_dir / MSI_LICENSE_SUMMARY_NAME
+    summary_path.write_text(license_summary, encoding="utf-8")
+    summary_src: str = Path(os.path.relpath(summary_path, MSI_CONFIG_DIR)).as_posix()
+    rendered: str = (
+        text.replace(MSI_UPGRADE_CODE_PLACEHOLDER, MSI_UPGRADE_CODES[arch])
+        .replace(MSI_LICENSE_SUMMARY_PLACEHOLDER, summary_src)
+        .replace(
+            MSI_SHORTCUT_ICON_PLACEHOLDER,
+            f"../../dist/build/windows-{arch}/kailash-tunnel-client-ui.exe",
+        )
+    )
     destination: Path = render_dir / f"windows-{arch}.nfpm.yaml"
     destination.write_text(rendered, encoding="utf-8")
     return destination
@@ -1473,7 +1606,11 @@ def msi_verify_package(
         file_name = _msi_cell_text(files, row_index, "FileName").split("|")[-1]
         long_names.add(file_name)
         component_of[file_name] = _msi_cell_text(files, row_index, "Component_")
-    expected_files: set[str] = set(MSI_PACKAGE_EXES) | {"LICENSE"}
+    expected_files: set[str] = set(MSI_PACKAGE_EXES) | {
+        "LICENSE",
+        MSI_LICENSE_SUMMARY_NAME,
+        CHISEL_LICENSE_NAME,
+    }
     if long_names != expected_files:
         raise RuntimeError(
             f"文件表内容不符：实际 {sorted(long_names)}，应为 {sorted(expected_files)}（第 1 项）"
@@ -1504,6 +1641,7 @@ def msi_verify_package(
         )
 
     license_text: str = license_path.read_text(encoding="utf-8")
+    expected_license_cell: str = msi_license_summary(license_text)
     controls: TableData = read_table(msi_path, "Control")
     license_cell: str | None = None
     for row_index in range(len(controls.rows)):
@@ -1515,10 +1653,10 @@ def msi_verify_package(
             break
     if license_cell is None:
         raise RuntimeError("Control 表里没有 WelcomeDlg/License 行（第 2 项）")
-    if license_cell != license_text:
+    if license_cell != expected_license_cell:
         raise RuntimeError(
-            f"控件表许可框文字与 LICENSE 不逐字相同"
-            f"（包内 {len(license_cell)} 字符，LICENSE {len(license_text)} 字符）（第 2 项）"
+            f"控件表许可框文字与 LICENSE 派生的许可摘要不逐字相同"
+            f"（包内 {len(license_cell)} 字符，期望 {len(expected_license_cell)} 字符）（第 2 项）"
         )
 
     registry: TableData = read_table(msi_path, "Registry")
@@ -1587,10 +1725,40 @@ def msi_verify_package(
                 f"{action} 的序号/条件实际 {actual}，应为 ({sequence}, {condition!r})（第 8 项）"
             )
 
-REPO_ROOT: Path = TUNNEL_ROOT.parent
-MAVEN_CONFIG_PATH: Path = REPO_ROOT / ".mvn" / "maven.config"
-BRAND_LOGO_PATH: Path = REPO_ROOT / "brand" / "kailash-logo-color.svg"
-LICENSE_PATH: Path = REPO_ROOT / "LICENSE"
+    shortcuts: TableData = read_table(msi_path, "Shortcut")
+    if len(shortcuts.rows) != 2:
+        raise RuntimeError(
+            f"快捷方式表有 {len(shortcuts.rows)} 行数据，应为开始菜单加桌面两条（第 9 项）"
+        )
+    ui_component: str | None = None
+    for row_index in range(len(files.rows)):
+        if _msi_cell_text(files, row_index, "FileName").split("|")[-1] == "kailash-tunnel-client-ui.exe":
+            ui_component = _msi_cell_text(files, row_index, "Component_")
+            break
+    if ui_component is None:
+        raise RuntimeError("文件表里没有托盘程序 kailash-tunnel-client-ui.exe（第 9 项）")
+    shortcut_dirs: set[str] = set()
+    for row_index in range(len(shortcuts.rows)):
+        name = _msi_cell_text(shortcuts, row_index, "Name").split("|")[-1]
+        if name != "Kailash Tunnel Client":
+            raise RuntimeError(f"快捷方式名 {name!r}，应为 Kailash Tunnel Client（第 9 项）")
+        if _msi_cell_text(shortcuts, row_index, "Component_") != ui_component:
+            raise RuntimeError(f"快捷方式 {name!r} 没有挂在托盘程序的组件上（第 9 项）")
+        if _msi_cell_text(shortcuts, row_index, "Target") != "MainFeature":
+            raise RuntimeError(
+                f"快捷方式 {name!r} 的 Target={_msi_cell_text(shortcuts, row_index, 'Target')!r}，"
+                "应为主功能 MainFeature（第 9 项）"
+            )
+        if _msi_cell_text(shortcuts, row_index, "Icon_") == "":
+            raise RuntimeError(
+                f"快捷方式 {name!r} 没有图标资源（Icon_ 为空，资源管理器会显示空白图标）"
+                "（第 9 项）"
+            )
+        shortcut_dirs.add(_msi_cell_text(shortcuts, row_index, "Directory_"))
+    if shortcut_dirs != {"ProgramMenuFolder", "DesktopFolder"}:
+        raise RuntimeError(
+            f"快捷方式的落点是 {sorted(shortcut_dirs)}，应为开始菜单加桌面各一条（第 9 项）"
+        )
 
 REVISION_LINE_RE: re.Pattern[str] = re.compile(r"-Drevision=(\S+)")
 VERSION_VALUE_RE: re.Pattern[str] = re.compile(r"\d+\.\d+\.\d+")
@@ -1688,6 +1856,7 @@ def compute_platform_fingerprint(
     platform: str,
     version: str,
     *,
+    commit: str = "",
     tunnel_root: Path = TUNNEL_ROOT,
     repo_root: Path = REPO_ROOT,
 ) -> str:
@@ -1701,6 +1870,8 @@ def compute_platform_fingerprint(
         lines.append(f"{digest}  {display}")
     version_digest: str = hashlib.sha256(version.encode("utf-8")).hexdigest()
     lines.append(f"{version_digest}  version={version}")
+    commit_digest: str = hashlib.sha256(commit.encode("utf-8")).hexdigest()
+    lines.append(f"{commit_digest}  commit={commit}")
     lines.sort()
     total: str = hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
     return "\n".join(lines) + f"\nTOTAL  {total}\n"
@@ -1747,7 +1918,8 @@ def assert_built_cli_version(version: str, *, capture: CommandOutputFunc = comma
     if not cli.is_file():
         raise RuntimeError(f"找不到编译产物 {cli}，无法核对 version 输出（编译步骤没跑？）")
     output: str = capture([str(cli), "version"], cli.parent, dict(os.environ)).strip()
-    if output != version:
+    first_line: str = output.split("\n", 1)[0]
+    if first_line != version:
         raise RuntimeError(f"{cli} 的 version 输出是 {output!r}，期望注入的 {version!r}")
 
 def assert_app_plist_versions(version: str) -> None:
@@ -1808,6 +1980,7 @@ def build_selected_platforms(
     pins: Mapping[str, str],
     version: str,
     *,
+    commit: str = "",
     runner: CommandRunner = run_command,
     download: DownloadFunc = download_url,
     dist_dir: Path = DIST_DIR,
@@ -1815,7 +1988,7 @@ def build_selected_platforms(
 
     to_build: list[tuple[str, str]] = []
     for platform in selected:
-        fingerprint_text: str = compute_platform_fingerprint(platform, version)
+        fingerprint_text: str = compute_platform_fingerprint(platform, version, commit=commit)
         fingerprint_path: Path = fingerprint_file_path(platform, dist_dir)
         if _fingerprint_unchanged(fingerprint_path, fingerprint_text) and platform_artifacts_present(
             platform, version, dist_dir
@@ -1827,7 +2000,12 @@ def build_selected_platforms(
         print("全部选中平台均为最新，无需构建")
         return []
     compile_platforms(
-        [name for name, _text in to_build], pins, version, runner=runner, download=download
+        [name for name, _text in to_build],
+        pins,
+        version,
+        commit=commit,
+        runner=runner,
+        download=download,
     )
     built: list[str] = []
     for platform, fingerprint_text in to_build:
@@ -1894,6 +2072,12 @@ def make_arg_parser() -> argparse.ArgumentParser:
         help="版本号（X.Y.Z）；不给则从仓根 .mvn/maven.config 的 -Drevision 读",
     )
     parser.add_argument(
+        "--commit",
+        default="",
+        help="代码提交标识（如 GITHUB_SHA），经 ldflags 注进二进制、写进"
+        " version 命令输出与平台指纹；不给则注入空串（本机构建不传）",
+    )
+    parser.add_argument(
         "--compile-only",
         action="store_true",
         help="只交叉编译选中平台的目标，不打包（调试用）",
@@ -1955,17 +2139,18 @@ def main(argv: Sequence[str] | None = None) -> None:
     _assert_version_shape(version, f"--version 的值 {version!r}")
     pins: dict[str, str] = read_pins(PINS_PATH)
     platforms: list[str] = selected_platforms(args)
+    commit: str = args.commit
 
     assert_prerequisites(platforms, compile_only=args.compile_only)
 
     if args.compile_only:
-        compile_platforms(platforms, pins, version)
+        compile_platforms(platforms, pins, version, commit=commit)
         print(
             f"{'+'.join(platforms)} 平台的编译完成（版本 {version}），产物在 {BUILD_DIST_DIR}/"
         )
         return
 
-    build_selected_platforms(platforms, pins, version)
+    build_selected_platforms(platforms, pins, version, commit=commit)
     finalize_outputs(platforms, version)
     print(f"构建完成（版本 {version}），产物在 {DIST_DIR}/")
 

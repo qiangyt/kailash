@@ -14,7 +14,7 @@ func preInstallCheck(config.Layout) error { return nil }
 
 func installUser(l config.Layout, opt install.Options) error {
 	if opt.Linger {
-		return errors.New(i18n.Tr("--linger can only be used with a Linux user-level installation (macOS has no linger mechanism)"))
+		return errors.New("--linger can only be used with a Linux user-level installation (macOS has no linger mechanism)")
 	}
 	return install.InstallMacOSUser(l, opt)
 }

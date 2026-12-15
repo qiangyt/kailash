@@ -4,7 +4,6 @@ import (
 	"errors"
 
 	"github.com/qiangyt/kailash/tunnel-client/internal/config"
-	"github.com/qiangyt/kailash/tunnel-client/internal/i18n"
 	"github.com/qiangyt/kailash/tunnel-client/internal/install"
 )
 
@@ -14,7 +13,7 @@ func preInstallCheck(config.Layout) error { return nil }
 
 func installUser(l config.Layout, opt install.Options) error {
 	if opt.Linger {
-		return errors.New(i18n.Tr("--linger can only be used with a Linux user-level installation (Windows has no linger mechanism)"))
+		return errors.New("--linger can only be used with a Linux user-level installation (Windows has no linger mechanism)")
 	}
 	return install.InstallWindowsUser(l, opt)
 }

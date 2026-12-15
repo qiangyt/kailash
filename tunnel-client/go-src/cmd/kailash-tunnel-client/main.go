@@ -28,6 +28,11 @@ import (
 
 var version = "0.0.0-dev"
 
+var (
+	commit     = ""
+	buildStamp = ""
+)
+
 var availableCommands = []string{
 	"version", "status", "run", "check",
 	"configure", "start", "stop", "restart", "logs", "install", "uninstall",
@@ -48,7 +53,15 @@ func run(args []string) (string, error) {
 
 			return "", i18n.Errorf("version does not accept arguments (got %q)", rest[0])
 		}
-		return version + "\n", nil
+
+		lines := []string{version}
+		if commit != "" {
+			lines = append(lines, "commit="+commit)
+		}
+		if buildStamp != "" {
+			lines = append(lines, "built="+buildStamp)
+		}
+		return strings.Join(lines, "\n") + "\n", nil
 	case "status":
 		return runStatus(rest)
 	case "run":
@@ -178,6 +191,17 @@ func runCheck(args []string) (string, error) {
 		return "", i18n.Errorf("read standard input: %w", err)
 	}
 
+	input, keptErr := resolveCheckInput(input)
+	if keptErr != nil {
+		result := checkpkg.Result{Error: keptErr.Error()}
+		out, merr := json.Marshal(result)
+		if merr != nil {
+			return "", merr
+		}
+		fmt.Println(string(out))
+		os.Exit(result.ExitCode())
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), checkSignals()...)
 	defer stop()
 	result, err := checkpkg.Run(ctx, input)
@@ -252,11 +276,58 @@ func runConfigure(args []string) (string, error) {
 	return "", nil
 }
 
+func keptPassword(l config.Layout) (string, error) {
+	data, err := os.ReadFile(l.ConfigFileToRead())
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil
+		}
+		return "", i18n.Errorf("read saved config: %w", err)
+	}
+	saved, perr := config.Parse(data)
+	if saved != nil && saved.Password != "" {
+		return saved.Password, nil
+	}
+	if perr != nil {
+		return "", i18n.Errorf("read saved password: %w", perr)
+	}
+	return "", nil
+}
+
+func resolveCheckInput(input []byte) ([]byte, error) {
+	draft, ok := checkpkg.StdinJSON(input)
+	if !ok || draft.Password != "" {
+		return input, nil
+	}
+	layout, err := detectFn()
+	if err != nil {
+		return nil, err
+	}
+	kept, err := keptPassword(layout)
+	if err != nil {
+		return nil, err
+	}
+	draft.Password = kept
+	reencoded, err := checkpkg.DraftJSON(draft)
+	if err != nil {
+		return nil, i18n.Errorf("re-encode draft: %w", err)
+	}
+	return reencoded, nil
+}
+
 func configureRun(l config.Layout, input []byte) (string, int, error) {
 	draft, ok := checkpkg.StdinJSON(input)
 	if !ok {
 		res := svc.ConfigureResult{FailStep: "validate", Err: errors.New(i18n.Tr("invalid input JSON"))}
 		return configureResultJSON(res)
+	}
+
+	if draft.Password == "" {
+		kept, err := keptPassword(l)
+		if err != nil {
+			return configureResultJSON(svc.ConfigureResult{FailStep: "validate", Err: err})
+		}
+		draft.Password = kept
 	}
 	if err := checkpkg.ValidateDraft(draft); err != nil {
 		return configureResultJSON(svc.ConfigureResult{FailStep: "validate", Err: err})
@@ -397,7 +468,7 @@ func runPrepareUpgrade(args []string) (string, error) {
 }
 
 func parseInstallFlags(args []string) (install.Options, error) {
-	usage := i18n.Tr("available flags are [--user] [--linger]")
+	usage := "available flags are [--user] [--linger]"
 	var opt install.Options
 	for _, arg := range args {
 		switch arg {
@@ -406,23 +477,23 @@ func parseInstallFlags(args []string) (install.Options, error) {
 		case "--linger":
 			opt.Linger = true
 		case "--system":
-			return install.Options{}, errors.New(i18n.Tr("--system is not supported: system-level installation is handled by the .deb package; the install command only provides user-level installation"))
+			return install.Options{}, errors.New("--system is not supported: system-level installation is handled by the .deb package; the install command only provides user-level installation")
 		default:
-			return install.Options{}, i18n.Errorf("unknown flag %q: %s", arg, usage)
+			return install.Options{}, fmt.Errorf("unknown flag %q: %s", arg, usage)
 		}
 	}
 	return opt, nil
 }
 
 func parseUninstallFlags(args []string) (install.Options, error) {
-	usage := i18n.Tr("available flags are [--purge]")
+	usage := "available flags are [--purge]"
 	var opt install.Options
 	for _, arg := range args {
 		switch arg {
 		case "--purge":
 			opt.Purge = true
 		default:
-			return install.Options{}, i18n.Errorf("unknown flag %q: %s", arg, usage)
+			return install.Options{}, fmt.Errorf("unknown flag %q: %s", arg, usage)
 		}
 	}
 	return opt, nil

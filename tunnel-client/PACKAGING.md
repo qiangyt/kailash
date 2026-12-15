@@ -19,7 +19,7 @@ python3 tunnel-client/build-packages.py
 |---|---|
 | `--linux` | 只构建 Linux 产物（2 个 tar.gz + 4 个 deb） |
 | `--macos` | 只构建 macOS 产物（2 个 DMG） |
-| `--windows` | 只构建 Windows 产物（2 个 MSI；打包后做八项内容核对，见第三节） |
+| `--windows` | 只构建 Windows 产物（2 个 MSI；打包后做九项内容核对，见第三节） |
 | `--version X.Y.Z` | 版本号；不给则从仓根 `.mvn/maven.config` 的 `-Drevision` 读（必须是 X.Y.Z 三段数字） |
 | `--compile-only` | 只交叉编译选中平台的目标，不打包（调试用） |
 
@@ -122,11 +122,14 @@ S0 用开发机真实仓的既有缓存。
 ### 输入指纹与跳过
 
 每个平台一份输入指纹，落在 `tunnel-client/dist/.inputs-<platform>.sha`。
-指纹包含：版本号、`build-packages.py`、`msi_reader.py`（它在全部三个平台的
+指纹包含：版本号、`--commit` 的值（2026-12-15 起，空串也算一行——它经
+ldflags 进二进制的 version 输出，换了 commit 不能复用旧产物；构建时间戳
+刻意不进指纹，进了「输入没变」永远不成立、跳过机制失效）、
+`build-packages.py`、`msi_reader.py`（它在全部三个平台的
 指纹清单里——改它一个文件，三个平台都会重建）、`pins.env`、`packaging/icons/`
 与 `packaging/<平台>/` 的全部文件、`go-src/` 下的非测试 `.go` 加 `go.mod`、
 `go.sum`、`brand/kailash-logo-color.svg`（Linux 和 Windows 另加仓根
-`LICENSE`——许可正文装进 deb 的 copyright 和 MSI 的许可框）。
+`LICENSE`——许可正文装进 deb 的 copyright，MSI 的许可框文字也从它现算）。
 
 跳过条件是「指纹相同**且**该平台的全部产物都在」——只检查产物存在不够，
 缺一个就重建。指纹在平台打包与核对全部成功之后才写，中途失败的平台下次
@@ -173,15 +176,35 @@ S0 用开发机真实仓的既有缓存。
 按版本和架构填好之后的两份 `windows-<arch>.nfpm.yaml`，nfpm 读的是渲染后的
 这一份（2026-12-14 补）。
 
-MSI 的八项内容核对（`msi_verify_package`，Linux 上能做的全部检查）由构建脚本
+MSI 的九项内容核对（`msi_verify_package`，Linux 上能做的全部检查）由构建脚本
 自己完成：同目录的 `tunnel-client/msi_reader.py`（只用 Python 标准库）直接读
 MSI 文件里的表，脚本按列名取单元格逐项比对，不调用任何外部工具、不用设任何
-环境变量。八项是：
-① 文件表四个 exe + LICENSE 全落安装目录；② 欢迎页许可框文字与 LICENSE
-逐字相同；③ 属性表无按机器安装属性、摘要字数统计 10（不提权）；④
+环境变量。九项是（第 9 项 2026-12-16 随开始菜单/桌面快捷方式新增）：
+① 文件表四个 exe + LICENSE + LICENSE-SUMMARY.txt 全落安装目录；② 欢迎页
+许可框文字与「从 LICENSE 现算的许可摘要」（版权两行、Parameters 标题、
+四键参数行（键值合并为单行）加指引句，共 10 行——D26 二轮精简后的形态）逐字相同；
+③ 属性表无按机器安装属性、摘要字数统计 10（不提权）；④
 `ProductVersion` 等于注入版本；⑤ `UpgradeCode` 等于该架构写死的升级码
 （跨版本不变才能原地升级）；⑥ 注册表表只有记安装位置的一行；⑦ 三个维护
-bat 原样在包里、路径写死；⑧ 自定义动作的安装执行顺序正确。
+bat 原样在包里、路径写死；⑧ 自定义动作的安装执行顺序正确；⑨ 快捷方式表开始菜单加桌面各一条、指向托盘程序（2026-12-16）。
+
+**许可摘要与安装日志（2026-12-15 起）**：欢迎页许可框放不下 LICENSE 全文
+（框是 Text 控件、无滚动条，真机确认尾部截断；第一轮截「Notice」之前全部
+内容约 22 行仍超约 15 行的可见线），构建脚本打包前用 `msi_license_summary`
+从仓根 LICENSE 现算出精简摘要——开头版权两行、`Parameters` 标题行、
+Parameters 块里 `Licensor` / `Licensed Work` / `Change Date` /
+`Change License` 四键的行及其续行（Additional Use Grant 整段与联系方式块
+不进框），补一个空行和一句「全文见安装目录下的 LICENSE」指引，对当前
+LICENSE 是 10 行——写到 `dist/msi/LICENSE-SUMMARY.txt`，nfpm 的
+`type: license` 条目指向它——框里显示摘要，完整 LICENSE 由普通文件条目
+照常装进安装目录（nfpm 对 license 条目也照普通文件安装，安装目录因此多
+这一个摘要文件）。另外，三个维护 bat 各自把每次执行追加写进
+`%LOCALAPPDATA%\Kailash Tunnel Client\installer.log`（含 CLI 的标准输出与
+标准错误、退出码）；2026-12-15 起每个脚本在调主命令之前先跑一次
+`CLI version`——日志里认得出这份包的构建批次（版本号 + commit + built）。
+nfpm 的自定义动作日志不进 `msiexec /l*v` 命令行，
+**安装失败排障时把这个文件要回来**；脚本退出码仍经 `exit /b %RC%` 原样
+传回安装器，回滚行为不变。
 
 八项核对的测试素材是一个入库的样本 MSI 和一份用独立工具 `msiinfo` 采的
 基准输出（断言是「新读法渲染出的文本和基准逐字节相同」）；样本和基准的
@@ -230,7 +253,12 @@ RGBA）；`.ico`/`.icns` 由已校验的 PNG 封装，写盘走临时文件原�
 ## 五、六个目标的交叉编译
 
 `CGO_ENABLED=0`，Go 版本按 `pins.env`，版本号经 `-ldflags "-X
-main.version=<版本>"` 注入：
+main.version=<版本>"` 注入；2026-12-15 起同一串 ldflags 再注入两枚可追溯性
+字段：`-X main.commit=<--commit 的值>`（脚本的可选参数，不传为空串——本机
+构建不传，公开仓发布工作流以后传 GITHUB_SHA）和
+`-X main.buildStamp=<UTC RFC3339 时间戳>`（每次构建现取、全部目标共用一枚）。
+CLI 的 `version` 命令第一行仍是版本号，之后每行一个非空字段
+（`commit=…`、`built=…`）：
 
 | 目标 | 产物 |
 |---|---|

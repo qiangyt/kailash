@@ -30,6 +30,9 @@ contents:
   - src: ../../../LICENSE
     dst: /usr/share/doc/kailash-tunnel-client/copyright
 
+  - src: ../../packaging/third-party/chisel/LICENSE.txt
+    dst: /usr/share/doc/kailash-tunnel-client/chisel-LICENSE.txt
+
 scripts:
   postinstall: ./postinst
   preremove: ./prerm

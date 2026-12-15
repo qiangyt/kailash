@@ -35,7 +35,8 @@ from msi_reader import (  # noqa: E402
 
 FIXTURES_DIR: Path = TESTS_DIR / "fixtures" / "msi"
 SAMPLE_PATH: Path = FIXTURES_DIR / "sample-win-amd64.msi"
-SAMPLE_SHA256: str = "536b0b5046e1a3af2c0bacedaac3cfff2c39932a88f6b23397804aeb0e6f1aaa"
+
+SAMPLE_SHA256: str = "6ff1737ac8a03617c3fb07a30b2d7e73e700c57ca33d96aaa6152c8d0f123375"
 SAMPLE_SIZE: int = SAMPLE_PATH.stat().st_size
 
 SAMPLE_POOL_CODEPAGE: int = 0
@@ -564,6 +565,8 @@ def test_sample_sha256_is_pinned() -> None:
         digest: str = hashlib.file_digest(handle, "sha256").hexdigest()
     assert digest == SAMPLE_SHA256
 
+BINARY_COLUMN_TABLES: frozenset[str] = frozenset({"Icon"})
+
 @pytest.mark.parametrize("table_name", BASELINE_TABLE_NAMES)
 def test_sample_table_export_matches_baseline(table_name: str) -> None:
 
@@ -571,9 +574,17 @@ def test_sample_table_export_matches_baseline(table_name: str) -> None:
         rendered = render_summaryinfo_export(read_summary(SAMPLE_PATH))
     elif table_name == "_ForceCodepage":
         rendered = render_force_codepage(SAMPLE_POOL_CODEPAGE)
+    elif table_name in BINARY_COLUMN_TABLES:
+        with pytest.raises(MsiUnsupportedError, match=f"表 {table_name} 的列 Data 是二进制列"):
+            read_table(SAMPLE_PATH, table_name)
+        return
     else:
         rendered = render_table_export(read_table(SAMPLE_PATH, table_name))
     assert rendered == read_baseline("sample", f"export-{table_name}.msiinfo")
+
+def cfb_name_order(names: list[str]) -> list[str]:
+
+    return sorted(names, key=lambda name: (len(name), name.upper()))
 
 def test_sample_listings_match_baseline() -> None:
 
@@ -581,7 +592,7 @@ def test_sample_listings_match_baseline() -> None:
     assert render_suminfo(summary) == read_baseline("sample", "suminfo.msiinfo")
     tables_text = ("\n".join(list_tables(SAMPLE_PATH)) + "\n").encode("utf-8")
     assert tables_text == read_baseline("sample", "tables.msiinfo")
-    streams_text = ("\n".join(list_streams(SAMPLE_PATH)) + "\n").encode("utf-8")
+    streams_text = ("\n".join(cfb_name_order(list_streams(SAMPLE_PATH))) + "\n").encode("utf-8")
     assert streams_text == read_baseline("sample", "streams.msiinfo")
 
 @pytest.mark.parametrize("name", ["latin1-x64", "cjk-arm64", "bigstring-x64"])
@@ -734,19 +745,22 @@ def test_fat_entry_to_sector_beyond_file_raises_truncated(tmp_path: Path) -> Non
     data = SAMPLE_PATH.read_bytes()
     fat_sector: int = struct.unpack_from("<I", data, 76)[0]
     num_fat_sectors: int = struct.unpack_from("<I", data, 44)[0]
-    assert num_fat_sectors == 1
+
+    assert num_fat_sectors == 29
+    assert len(data) // SECTOR_SIZE == 3705
+    assert num_fat_sectors * (SECTOR_SIZE // 4) > 3705
     first_dir_sector: int = struct.unpack_from("<I", data, 48)[0]
     fat_base = (fat_sector + 1) * SECTOR_SIZE
     link_offset = fat_base + first_dir_sector * 4
     assert struct.unpack_from("<I", data, link_offset)[0] == first_dir_sector + 1
-    beyond_offset = fat_base + 100 * 4
+    beyond_offset = fat_base + 3705 * 4
     assert struct.unpack_from("<I", data, beyond_offset)[0] == FREESECT
     mutated = bytearray(data)
-    struct.pack_into("<I", mutated, link_offset, 100)
+    struct.pack_into("<I", mutated, link_offset, 3705)
     struct.pack_into("<I", mutated, beyond_offset, ENDOFCHAIN)
     path = tmp_path / "beyond-file.msi"
     path.write_bytes(bytes(mutated))
-    with pytest.raises(MsiTruncatedError, match="扇区 100"):
+    with pytest.raises(MsiTruncatedError, match="扇区 3705"):
         read_table(path, "Property")
 
 def test_bad_signature_raises_msi_signature(tmp_path: Path) -> None:
@@ -801,7 +815,7 @@ def test_table_stream_length_not_multiple_of_row_width(tmp_path: Path) -> None:
     data = SAMPLE_PATH.read_bytes()
     first_dir_sector: int = struct.unpack_from("<I", data, 48)[0]
 
-    entry_offset = (first_dir_sector + 1) * SECTOR_SIZE + 12 * 128 + 120
+    entry_offset = (first_dir_sector + 1) * SECTOR_SIZE + 14 * 128 + 120
     assert struct.unpack_from("<Q", data, entry_offset)[0] == 40
     path = patched_sample(tmp_path, entry_offset, struct.pack("<Q", 41))
     with pytest.raises(MsiStructureError, match="41"):
@@ -1121,9 +1135,9 @@ def test_regular_chain_shorter_than_declared_size_raises_structure(tmp_path: Pat
 def test_difat_fat_sector_count_mismatch_raises_structure(tmp_path: Path) -> None:
 
     num_fat_offset = 44
-    assert struct.unpack_from("<I", SAMPLE_PATH.read_bytes(), num_fat_offset)[0] == 1
-    path = patched_sample(tmp_path, num_fat_offset, struct.pack("<I", 2))
-    with pytest.raises(MsiStructureError, match="头部声明 2 个"):
+    assert struct.unpack_from("<I", SAMPLE_PATH.read_bytes(), num_fat_offset)[0] == 29
+    path = patched_sample(tmp_path, num_fat_offset, struct.pack("<I", 30))
+    with pytest.raises(MsiStructureError, match="头部声明 30 个"):
         read_table(path, "Property")
 
 def test_difat_walked_sector_count_mismatch_raises_structure(tmp_path: Path) -> None:

@@ -78,6 +78,7 @@ class BuildPackages(Protocol):
     TARGETS: Sequence[Any]
 
     MSI_UPGRADE_CODES: Mapping[str, str]
+    CHISEL_LICENSE_NAME: str
 
     MSI_PACKAGE_EXES: Sequence[str]
 
@@ -147,6 +148,8 @@ class BuildPackages(Protocol):
         version: str,
         *,
         windowsgui: bool,
+        commit: str = ...,
+        build_stamp: str = ...,
     ) -> list[str]: ...
 
     def compile_all(
@@ -154,6 +157,8 @@ class BuildPackages(Protocol):
         pins: Mapping[str, str],
         version: str,
         *,
+        commit: str = ...,
+        build_stamp: str | None = ...,
         stage_dir: Path = ...,
         dist_dir: Path = ...,
         go_src_dir: Path = ...,
@@ -290,6 +295,7 @@ class BuildPackages(Protocol):
         platform: str,
         version: str,
         *,
+        commit: str = ...,
         tunnel_root: Path = ...,
         repo_root: Path = ...,
     ) -> str: ...
@@ -309,6 +315,8 @@ class BuildPackages(Protocol):
         license_path: Path,
         scripts_dir: Path = ...,
     ) -> None: ...
+
+    def msi_license_summary(self, license_text: str) -> str: ...
 
     def all_artifact_names(self, version: str) -> list[str]: ...
 
@@ -339,6 +347,7 @@ class BuildPackages(Protocol):
         pins: Mapping[str, str],
         version: str,
         *,
+        commit: str = ...,
         runner: CommandRunner = ...,
         download: Downloader = ...,
         dist_dir: Path = ...,
@@ -819,10 +828,17 @@ def test_cgo_disabled_and_ldflags_version_for_every_go_build(tmp_path: Path) -> 
 
     go_builds: list[tuple[list[str], Path, dict[str, str]]] = runner.go_builds()
     assert len(go_builds) == 14
+    stamps: set[str] = set()
     for argv, _cwd, env in go_builds:
         assert env["CGO_ENABLED"] == "0"
         ldflags: str = argv[argv.index("-ldflags") + 1]
         assert f"-X main.version={VERSION_UNDER_TEST}" in ldflags
+
+        assert "-X main.commit=" in ldflags
+        stamp_match = re.search(r"-X main\.buildStamp=(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)", ldflags)
+        assert stamp_match is not None, f"ldflags 缺 RFC3339 形态的 buildStamp：{ldflags}"
+        stamps.add(stamp_match.group(1))
+    assert len(stamps) == 1, f"一次构建应共用一枚时间戳，实际 {len(stamps)} 枚：{sorted(stamps)}"
 
 def test_icons_generated_once_before_first_go_build(tmp_path: Path) -> None:
 
@@ -2539,11 +2555,13 @@ def test_package_linux_targz_members_modes_and_top_dir(tmp_path: Path) -> None:
         f"{top}/kailash-tunnel-client-ui",
         f"{top}/chisel",
         f"{top}/README.md",
+        f"{top}/{build.CHISEL_LICENSE_NAME}",
     ]
     assert members[0].isdir() and members[0].mode == 0o755
     for member in members[1:4]:
         assert member.isfile() and member.mode == 0o755
-    assert members[4].isfile() and members[4].mode == 0o644
+    for member in members[4:6]:
+        assert member.isfile() and member.mode == 0o644
 
     assert all(member.uid == 0 and member.gid == 0 for member in members)
 
@@ -2873,6 +2891,7 @@ def test_assemble_macos_app_builds_bundle_tree(tmp_path: Path) -> None:
     resources_dir: Path = app / "Contents" / "Resources"
     assert sorted(path.name for path in macos_dir.iterdir()) == [
         "chisel",
+        "chisel-LICENSE.txt",
         "kailash-tunnel-client",
         "kailash-tunnel-client-ui",
     ]
@@ -3080,6 +3099,8 @@ def test_build_macos_dmg_missing_output_raises(tmp_path: Path) -> None:
     def silent_runner(argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> None:
                 pass
 
+    downloader = UrlFakeDownloader([(ZAPP_URL_PREFIX, ZAPP_TARBALL_FAKE_BYTES)])
+
     with pytest.raises(RuntimeError, match="zapp"):
         build.build_macos_dmg(
             darwin_target(build, "amd64"),
@@ -3089,6 +3110,7 @@ def test_build_macos_dmg_missing_output_raises(tmp_path: Path) -> None:
             tmp_path / "dist",
             stage,
             runner=silent_runner,
+            download=downloader,
         )
 
 def test_build_macos_dmgs_covers_both_darwin_architectures(tmp_path: Path) -> None:
@@ -3423,10 +3445,14 @@ def test_main_continues_to_build_when_prerequisites_pass(
     def fake_check(platforms: Sequence[str], *, compile_only: bool) -> None:
         calls.append("prerequisites")
 
-    def fake_compile(platforms: Sequence[str], pins: Mapping[str, str], version: str) -> None:
+    def fake_compile(
+        platforms: Sequence[str], pins: Mapping[str, str], version: str, **_kw: object
+    ) -> None:
         calls.append("compile")
 
-    def fake_build(selected: Sequence[str], pins: Mapping[str, str], version: str) -> list[str]:
+    def fake_build(
+        selected: Sequence[str], pins: Mapping[str, str], version: str, **_kw: object
+    ) -> list[str]:
         calls.append("build")
         return []
 
@@ -3460,10 +3486,14 @@ def test_main_passes_compile_only_flag_to_prerequisites(
         seen["compile_only"] = compile_only
         calls.append("prerequisites")
 
-    def fake_compile(platforms: Sequence[str], pins: Mapping[str, str], version: str) -> None:
+    def fake_compile(
+        platforms: Sequence[str], pins: Mapping[str, str], version: str, **_kw: object
+    ) -> None:
         calls.append("compile")
 
-    def fake_build(selected: Sequence[str], pins: Mapping[str, str], version: str) -> list[str]:
+    def fake_build(
+        selected: Sequence[str], pins: Mapping[str, str], version: str, **_kw: object
+    ) -> list[str]:
         calls.append("build")
         return []
 
@@ -3554,6 +3584,29 @@ def test_platform_fingerprint_changes_when_version_changes(tmp_path: Path) -> No
         "linux", "0.10.4", tunnel_root=tunnel, repo_root=repo
     )
     assert old != new
+
+def test_platform_fingerprint_changes_when_commit_changes(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    tunnel, repo = make_fingerprint_tree(tmp_path)
+
+    empty: str = build.compute_platform_fingerprint(
+        "linux", MAIN_VERSION_UNDER_TEST, commit="", tunnel_root=tunnel, repo_root=repo
+    )
+    empty_again: str = build.compute_platform_fingerprint(
+        "linux", MAIN_VERSION_UNDER_TEST, commit="", tunnel_root=tunnel, repo_root=repo
+    )
+    other: str = build.compute_platform_fingerprint(
+        "linux",
+        MAIN_VERSION_UNDER_TEST,
+        commit="abc1234",
+        tunnel_root=tunnel,
+        repo_root=repo,
+    )
+    assert empty == empty_again
+    assert empty != other
+    assert "commit=abc1234" in other
+    assert "commit=" in empty
 
 def test_platform_fingerprint_license_scoped_to_linux_and_windows(tmp_path: Path) -> None:
 
@@ -3830,6 +3883,9 @@ SAMPLE_MSI_PATH: Path = MSI_FIXTURES_DIR / "sample-win-amd64.msi"
 SAMPLE_VERSION: str = "0.0.0"
 SAMPLE_ARCH: str = "amd64"
 
+SECTOR_SIZE: int = 512
+MINI_SECTOR_SIZE: int = 64
+
 def mutated_sample(tmp_path: Path, old: bytes, new: bytes) -> Path:
 
     data = bytearray(SAMPLE_MSI_PATH.read_bytes())
@@ -3838,6 +3894,47 @@ def mutated_sample(tmp_path: Path, old: bytes, new: bytes) -> Path:
     at = data.find(old)
     assert len(new) == len(old), "原位替换必须等长，否则把后面的内容挤坏"
     data[at : at + len(old)] = new
+    path = tmp_path / "mutated.msi"
+    path.write_bytes(bytes(data))
+    return path
+
+def _sample_database() -> "_msi_reader._MsiDatabase":
+
+    tunnel_dir = BUILD_PACKAGES_PATH.parent
+    if str(tunnel_dir) not in sys.path:
+        sys.path.insert(0, str(tunnel_dir))
+    import msi_reader as _msi_reader
+
+    return _msi_reader._MsiDatabase(SAMPLE_MSI_PATH.read_bytes())
+
+def mutated_sample_in_mini_stream(
+    tmp_path: Path,
+    database: "_msi_reader._MsiDatabase",
+    entry: "_msi_reader._Entry",
+    old: bytes,
+    new: bytes,
+) -> Path:
+
+    data = bytearray(SAMPLE_MSI_PATH.read_bytes())
+    stream: bytes = database.cfb.read_stream(entry)
+    occurrences = stream.count(old)
+    assert occurrences == 1, f"负例锚点 {old!r} 在流里出现 {occurrences} 次，应恰好 1 次"
+    at = stream.find(old)
+    assert len(new) == len(old), "原位替换必须等长，否则把后面的内容挤坏"
+    assert at % MINI_SECTOR_SIZE + len(old) <= MINI_SECTOR_SIZE, "锚点跨迷你扇区边界"
+    unit, offset_in_unit = divmod(at, MINI_SECTOR_SIZE)
+    chain = database.cfb._read_chain(database.cfb.minifat, entry.start_sector, "流迷你扇区链")
+    assert unit < len(chain), f"锚点在迷你扇区 {unit}，链只有 {len(chain)} 个"
+    root_chain = database.cfb._read_chain(
+        database.cfb.fat, database.cfb.root.start_sector, "迷你流容器扇区链"
+    )
+    stream_start = chain[unit] * MINI_SECTOR_SIZE
+    sector_number = root_chain[stream_start // SECTOR_SIZE]
+    file_offset = (sector_number + 1) * SECTOR_SIZE + stream_start % SECTOR_SIZE + offset_in_unit
+    assert bytes(data[file_offset : file_offset + len(old)]) == old, (
+        "换算出的文件偏移上不是锚点字节（打错位置）"
+    )
+    data[file_offset : file_offset + len(old)] = new
     path = tmp_path / "mutated.msi"
     path.write_bytes(bytes(data))
     return path
@@ -3852,10 +3949,71 @@ def test_msi_verify_package_accepts_sample(tmp_path: Path) -> None:
         license_path=REPO_ROOT_FOR_TESTS / "LICENSE",
     )
 
+def test_msi_license_summary_derived_from_repo_license() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    license_text: str = (REPO_ROOT_FOR_TESTS / "LICENSE").read_text(encoding="utf-8")
+
+    summary: str = build.msi_license_summary(license_text)
+
+    assert summary.startswith("License text copyright (c) 2020 MariaDB Corporation Ab")
+    assert "\nParameters\n" in summary
+
+    assert "Licensor: Yiting Qiang\n" in summary
+    assert (
+        "Licensed Work: kailash Version 0.3.0 or later. The Licensed Work is"
+        " (c) 2026 Yiting Qiang.\n" in summary
+    )
+    assert (
+        "Change Date: Four years from the date the Licensed Work is published.\n"
+        in summary
+    )
+    assert "Change License: MPL 2.0\n" in summary
+
+    assert "  " not in summary
+
+    assert "Additional Use Grant" not in summary
+    assert "please contact" not in summary
+    assert "qiangyt@wxcount.com" not in summary
+
+    assert summary.endswith(
+        "The complete text of this license (Business Source License 1.1) "
+        "is provided in the LICENSE file installed with this program.\n"
+    )
+
+    assert "\nNotice\n" not in summary
+    assert "\nTerms\n" not in summary
+    assert "AS IS" not in summary
+
+    assert len(summary.splitlines()) == 10
+    assert len(summary) < len(license_text) / 2
+
+    assert build.msi_license_summary(license_text) == summary
+
+def test_msi_license_summary_rejects_license_without_anchors() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+
+    with pytest.raises(RuntimeError, match="Parameters"):
+        build.msi_license_summary("some other license layout\n")
+
+    with pytest.raises(RuntimeError, match="Change License"):
+        build.msi_license_summary(
+            "License text copyright (c) 2020 X\n"
+            "\n"
+            "Parameters\n"
+            "\n"
+            "Licensor:             someone\n"
+            "\n"
+            "Notice\n"
+            "\n"
+            "Terms\n"
+        )
+
 def test_msi_verify_package_rejects_wrong_file_list(tmp_path: Path) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
-    mutated = mutated_sample(tmp_path, b"LICENSEchisel.exe", b"LICENSXchisel.exe")
+    mutated = mutated_sample(tmp_path, b"LICENSELICENS~1.TXT", b"LICENSXLICENS~1.TXT")
     with pytest.raises(RuntimeError, match="（第 1 项）"):
         build.msi_verify_package(
             mutated,
@@ -3901,13 +4059,14 @@ def mutated_sample_license_prefix(tmp_path: Path) -> Path:
 
     data = bytearray(SAMPLE_MSI_PATH.read_bytes())
     database = _msi_reader._MsiDatabase(bytes(data))
-    license_bytes: bytes = (REPO_ROOT_FOR_TESTS / "LICENSE").read_bytes()
-    license_text: str = license_bytes.decode("utf-8")
+    license_text: str = (REPO_ROOT_FOR_TESTS / "LICENSE").read_text(encoding="utf-8")
+    summary_text: str = load_module().msi_license_summary(license_text)
+    summary_bytes: bytes = summary_text.encode("utf-8")
 
     ids = [
-        index for index, value in enumerate(database.pool.strings) if value == license_text
+        index for index, value in enumerate(database.pool.strings) if value == summary_text
     ]
-    assert len(ids) == 1, "许可正文在字符串池里应恰好一条"
+    assert len(ids) == 1, "许可摘要在字符串池里应恰好一条"
     license_id = ids[0]
 
     def stream_entry(name: str) -> "_msi_reader._Entry":
@@ -3929,8 +4088,8 @@ def mutated_sample_license_prefix(tmp_path: Path) -> Path:
         if (index + 1) * 512 >= string_data.size:
             break
     old_content = b"".join(old_parts)[: string_data.size]
-    assert old_content.index(license_bytes) > 0
-    insert_at = old_content.index(license_bytes)
+    assert old_content.index(summary_bytes) > 0
+    insert_at = old_content.index(summary_bytes)
     new_content = old_content[:insert_at] + b"xx " + old_content[insert_at:]
     new_size = string_data.size + len(b"xx ")
     assert len(new_content) <= len(chain) * 512, "流尾扇区余量应放得下 3 字节"
@@ -3956,7 +4115,7 @@ def mutated_sample_license_prefix(tmp_path: Path) -> Path:
     sector_number = root_chain[container_offset // 512]
     slot_file_offset = (sector_number + 1) * 512 + container_offset % 512
     slot_length, _refs = struct.unpack_from("<HH", data, slot_file_offset)
-    assert slot_length == len(license_bytes)
+    assert slot_length == len(summary_bytes)
     struct.pack_into("<H", data, slot_file_offset, slot_length + 3)
 
     path = tmp_path / "license-prefix.msi"
@@ -3980,8 +4139,11 @@ def test_msi_verify_package_rejects_prefix_before_license_first_line(
 def test_msi_verify_package_rejects_wrong_word_count(tmp_path: Path) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
-    mutated = mutated_sample(
+    database = _sample_database()
+    mutated = mutated_sample_in_mini_stream(
         tmp_path,
+        database,
+        database.control_entries["\x05SummaryInformation"],
         b"\x03\x00\x00\x00\x0a\x00\x00\x00",
         b"\x03\x00\x00\x00\x02\x00\x00\x00",
     )
@@ -4203,8 +4365,11 @@ def test_msi_verify_package_rejects_property_name_case_variant(tmp_path: Path) -
 def test_msi_verify_package_rejects_word_count_100(tmp_path: Path) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
-    mutated = mutated_sample(
+    database = _sample_database()
+    mutated = mutated_sample_in_mini_stream(
         tmp_path,
+        database,
+        database.control_entries["\x05SummaryInformation"],
         b"\x03\x00\x00\x00\x0a\x00\x00\x00",
         b"\x03\x00\x00\x00\x64\x00\x00\x00",
     )
@@ -4295,7 +4460,7 @@ def test_msi_verify_package_rejects_script_without_hardcoded_path(
 
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated, scripts_dir = mutated_sample_custom_action_script(
-        tmp_path, "NfpmPreInstall", b"%LOCALAPPDATA%", b"ZLOCALAPPDATAZ"
+        tmp_path, "NfpmPreInstall", b"%LOCALAPPDATA%\\Programs", b"ZLOCALAPPDATAZ\\Programs"
     )
     with pytest.raises(RuntimeError, match="写死的安装路径"):
         build.msi_verify_package(
@@ -4346,6 +4511,17 @@ def test_windows_bat_scripts_have_no_standalone_comment_lines() -> None:
                 "整行 rem/:: 注释行，公开树会与源树字节不一致（八项核对在公开树失败）；"
                 "规则说明见 tunnel-client/packaging/windows/base.yaml 头部注释"
             )
+
+def test_windows_bat_scripts_write_installer_log() -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    golden_strings: tuple[str, ...] = ("installer.log", "2>&1", "exit /b %RC%")
+    for bat in sorted(build.MSI_CONFIG_DIR.glob("*.bat")):
+        content: bytes = bat.read_bytes()
+        assert all(byte < 128 for byte in content), f"{bat} 不是纯 ASCII"
+        text: str = content.decode("ascii")
+        for golden in golden_strings:
+            assert golden in text, f"{bat} 缺安装日志关键串 {golden!r}"
 
 def test_msi_verify_package_rejects_wrong_product_version(tmp_path: Path) -> None:
 
@@ -4432,7 +4608,19 @@ def test_msi_verify_package_rejects_wrong_install_sequence(tmp_path: Path) -> No
     build: BuildPackages = cast(BuildPackages, load_module())
     stored_3999 = struct.pack("<H", 3999 ^ 0x8000)
     stored_3998 = struct.pack("<H", 3998 ^ 0x8000)
-    mutated = mutated_sample(tmp_path, stored_3999, stored_3998)
+    tunnel_dir = BUILD_PACKAGES_PATH.parent
+    if str(tunnel_dir) not in sys.path:
+        sys.path.insert(0, str(tunnel_dir))
+    import msi_reader as _msi_reader
+
+    database = _sample_database()
+    mutated = mutated_sample_in_mini_stream(
+        tmp_path,
+        database,
+        _table_stream_entry(_msi_reader, database, "InstallExecuteSequence"),
+        stored_3999,
+        stored_3998,
+    )
     with pytest.raises(RuntimeError, match="（第 8 项）"):
         build.msi_verify_package(
             mutated,
@@ -4466,6 +4654,11 @@ def test_assert_built_cli_version_compares_version_output(
 
     with pytest.raises(RuntimeError, match="0.10.4"):
         build.assert_built_cli_version(MAIN_VERSION_UNDER_TEST, capture=stale_capture)
+
+    def traced_capture(argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> str:
+        return "0.10.4\ncommit=abc1234\nbuilt=2026-12-15T08:00:00Z\n"
+
+    build.assert_built_cli_version(MAIN_VERSION_UNDER_TEST, capture=traced_capture)
 
     (cli_dir / "kailash-tunnel-client").unlink()
     with pytest.raises(RuntimeError, match="编译产物"):

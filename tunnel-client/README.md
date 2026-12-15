@@ -381,6 +381,7 @@ drive the CLI. On KDE, Xfce and others the tray icon works normally.
 | Linux, system `.deb` | `/var/log/kailash-tunnel-client/client.log` |
 | macOS | `~/Library/Logs/kailash-tunnel-client/client.log` |
 | Windows | `%LOCALAPPDATA%\Kailash Tunnel Client\client.log` |
+| Windows installer (MSI hooks) | `%LOCALAPPDATA%\Kailash Tunnel Client\installer.log` |
 
 ## Verifying the tunnel end to end (optional)
 

@@ -40,6 +40,8 @@ type Snapshot struct {
 	ServiceState    string    `json:"serviceState"`
 	ConnectionState string    `json:"connectionState"`
 	Server          string    `json:"server"`
+	User            string    `json:"user"`
+	PasswordSet     bool      `json:"passwordSet"`
 	SocksPort       int       `json:"socksPort"`
 	RunID           string    `json:"runId"`
 	DeniedDials     int       `json:"deniedDials"`
@@ -170,6 +172,8 @@ func assemble(l config.Layout, alive func(pid int) svc.ProcessState, clientVersi
 	}
 	if configState == ConfigValid {
 		snap.Server = cfg.Server
+		snap.User = cfg.User
+		snap.PasswordSet = cfg.Password != ""
 		snap.SocksPort = cfg.SocksPort
 	}
 

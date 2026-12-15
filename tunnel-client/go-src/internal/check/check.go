@@ -196,6 +196,22 @@ func StdinJSON(input []byte) (*config.Config, bool) {
 	}, true
 }
 
+func DraftJSON(draft *config.Config) ([]byte, error) {
+	return json.Marshal(struct {
+		Server           string   `json:"server"`
+		User             string   `json:"user"`
+		Password         string   `json:"password"`
+		SocksPort        int      `json:"socksPort"`
+		ExtraDialTargets []string `json:"extraDialTargets"`
+	}{
+		Server:           draft.Server,
+		User:             draft.User,
+		Password:         draft.Password,
+		SocksPort:        draft.SocksPort,
+		ExtraDialTargets: draft.ExtraDialTargets,
+	})
+}
+
 func normalizeTargets(targets []string) []string {
 	out := make([]string, 0, len(targets))
 	for _, t := range targets {

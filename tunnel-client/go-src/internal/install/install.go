@@ -1,12 +1,12 @@
 package install
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/qiangyt/kailash/tunnel-client/internal/i18n"
 	"github.com/qiangyt/kailash/tunnel-client/internal/svc"
 )
 
@@ -19,10 +19,23 @@ const (
 	uiBinName = "kailash-tunnel-client-ui"
 )
 
+func stepTrace(op string, index, total int, name, outcome string) {
+	fmt.Fprintf(os.Stderr, "[%s] %d/%d %s: %s\n", op, index, total, name, outcome)
+}
+
+func runStep(op string, index, total int, name string, action func() error) error {
+	if err := action(); err != nil {
+		stepTrace(op, index, total, name, "failed")
+		return err
+	}
+	stepTrace(op, index, total, name, "done")
+	return nil
+}
+
 func writeFileText(path, content string, perm os.FileMode) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return i18n.Errorf("failed to create directory %s: %w", dir, err)
+		return fmt.Errorf("failed to create directory %s: %w", dir, err)
 	}
 	tmp, err := os.CreateTemp(dir, filepath.Base(path)+".tmp-*")
 	if err != nil {
@@ -52,11 +65,11 @@ func writeFileText(path, content string, perm os.FileMode) error {
 func copyFileBinary(src, dst string) error {
 	data, err := os.ReadFile(src)
 	if err != nil {
-		return i18n.Errorf("failed to read source file %s: %w", src, err)
+		return fmt.Errorf("failed to read source file %s: %w", src, err)
 	}
 	dir := filepath.Dir(dst)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return i18n.Errorf("failed to create directory %s: %w", dir, err)
+		return fmt.Errorf("failed to create directory %s: %w", dir, err)
 	}
 	tmp, err := os.CreateTemp(dir, filepath.Base(dst)+".tmp-*")
 	if err != nil {
@@ -83,11 +96,14 @@ func copyFileBinary(src, dst string) error {
 	return nil
 }
 
-func removeIfExists(path string) error {
-	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-		return i18n.Errorf("failed to remove %s: %w", path, err)
+func removeIfExists(path string) (removed bool, err error) {
+	if rmErr := os.Remove(path); rmErr != nil {
+		if os.IsNotExist(rmErr) {
+			return false, nil
+		}
+		return false, fmt.Errorf("failed to remove %s: %w", path, rmErr)
 	}
-	return nil
+	return true, nil
 }
 
 type Runner func(timeout time.Duration, name string, args ...string) (code int, output string, err error)

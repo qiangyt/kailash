@@ -12,8 +12,6 @@ import (
 	"os/exec"
 	"strings"
 	"time"
-
-	"github.com/qiangyt/kailash/tunnel-client/internal/i18n"
 )
 
 const dockerContainerName = "kailash-tunnel-client"
@@ -52,8 +50,8 @@ func dockerMigrationWarn() {
 	if len(dockerRunningContainersFn()) == 0 {
 		return
 	}
-	fmt.Fprintln(os.Stderr, i18n.Tr("warning: the Docker form of the tunnel client is still running (container kailash-tunnel-client); install does not stop it — migrate to the native form before use:"))
-	fmt.Fprintln(os.Stderr, i18n.Tr("  1. Stop the Docker form: docker compose -f tunnel-client/docker-compose.yml down (or stop whatever script you used to run it)."))
-	fmt.Fprintln(os.Stderr, i18n.Tr("  2. Fill the four values from your compose env file (server address, user, password, SOCKS port) into a native client.env."))
-	fmt.Fprintln(os.Stderr, i18n.Tr("  3. Install the native form (see the README section \"Migrating from the Docker form\")."))
+	fmt.Fprintln(os.Stderr, "warning: the Docker form of the tunnel client is still running (container kailash-tunnel-client); install does not stop it — migrate to the native form before use:")
+	fmt.Fprintln(os.Stderr, "  1. Stop the Docker form: docker compose -f tunnel-client/docker-compose.yml down (or stop whatever script you used to run it).")
+	fmt.Fprintln(os.Stderr, "  2. Fill the four values from your compose env file (server address, user, password, SOCKS port) into a native client.env.")
+	fmt.Fprintln(os.Stderr, "  3. Install the native form (see the README section \"Migrating from the Docker form\").")
 }
