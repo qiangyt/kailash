@@ -55,7 +55,7 @@ docker run --rm -v "$PWD:/work" -w /work debian:12 sh -c '
 样本的 sha256 钉在 `tunnel-client/tests/test_msi_reader.py` 里：
 
 ```
-37,888 字节
+35,328 字节
 sha256 = 536b0b5046e1a3af2c0bacedaac3cfff2c39932a88f6b23397804aeb0e6f1aaa
 
 （2026-12-15 重做一次：三个维护 .bat 去掉了 rem 文档行——导出引擎对 .bat

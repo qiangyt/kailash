@@ -436,6 +436,14 @@ def build_compound_file(
         struct.pack_into("<I", header, 76 + index * 4, value)
     return bytes(header) + b"".join(sectors)
 
+def copy_directory_name(data: bytearray, source_index: int, target_index: int) -> None:
+
+    first_dir_sector: int = struct.unpack_from("<I", bytes(data), 48)[0]
+    dir_base = (first_dir_sector + 1) * SECTOR_SIZE
+    source = dir_base + source_index * 128
+    target = dir_base + target_index * 128
+    data[target : target + 66] = data[source : source + 66]
+
 def make_string_pool(
     entries: list[bytes | None], *, codepage: int = 0, long_refs: bool = False
 ) -> tuple[bytes, bytes]:
@@ -600,6 +608,31 @@ def test_difat_continuation_beyond_109_fat_sectors(tmp_path: Path) -> None:
     table = read_table(path, "stream_table")
     assert table.rows == (("x", 7),) * 1_792_000
 
+def test_difat_continuation_sector_out_of_range_raises_structure(tmp_path: Path) -> None:
+
+    streams = make_rows_msi(1_792_000)
+    data = bytearray(build_compound_file(streams))
+    header_difat_sectors: int = struct.unpack_from("<I", bytes(data), 72)[0]
+    assert header_difat_sectors >= 1
+    bogus = 0x00ABCDE0
+    struct.pack_into("<I", data, 68, bogus)
+    path = tmp_path / "bad-difat.msi"
+    path.write_bytes(bytes(data))
+    with pytest.raises(MsiStructureError, match=str(bogus)):
+        read_table(path, "stream_table")
+
+def test_difat_slot_endofchain_raises_structure(tmp_path: Path) -> None:
+
+    path = patched_sample(tmp_path, 76, struct.pack("<I", ENDOFCHAIN))
+    with pytest.raises(MsiStructureError, match=str(ENDOFCHAIN)):
+        read_table(path, "Property")
+
+def test_empty_directory_chain_raises_structure(tmp_path: Path) -> None:
+
+    path = patched_sample(tmp_path, 48, struct.pack("<I", ENDOFCHAIN))
+    with pytest.raises(MsiStructureError, match="目录链为空"):
+        read_table(path, "Property")
+
 def test_sub_storage_streams_are_not_visible(tmp_path: Path) -> None:
 
     root_streams = make_mini_msi(
@@ -645,6 +678,34 @@ def test_truncated_sample_raises_msi_truncated(tmp_path: Path, offset: int) -> N
     with pytest.raises(MsiTruncatedError):
         read_table(path, "Property")
 
+@pytest.mark.parametrize("offset", [SAMPLE_SIZE - 512, SAMPLE_SIZE - 2048])
+def test_sector_aligned_truncation_still_fails_loud(tmp_path: Path, offset: int) -> None:
+
+    path = tmp_path / "truncated-aligned.msi"
+    path.write_bytes(SAMPLE_PATH.read_bytes()[:offset])
+    with pytest.raises(MsiError):
+        read_table(path, "Property")
+
+def test_fat_entry_to_sector_beyond_file_raises_truncated(tmp_path: Path) -> None:
+
+    data = SAMPLE_PATH.read_bytes()
+    fat_sector: int = struct.unpack_from("<I", data, 76)[0]
+    num_fat_sectors: int = struct.unpack_from("<I", data, 44)[0]
+    assert num_fat_sectors == 1
+    first_dir_sector: int = struct.unpack_from("<I", data, 48)[0]
+    fat_base = (fat_sector + 1) * SECTOR_SIZE
+    link_offset = fat_base + first_dir_sector * 4
+    assert struct.unpack_from("<I", data, link_offset)[0] == first_dir_sector + 1
+    beyond_offset = fat_base + 100 * 4
+    assert struct.unpack_from("<I", data, beyond_offset)[0] == FREESECT
+    mutated = bytearray(data)
+    struct.pack_into("<I", mutated, link_offset, 100)
+    struct.pack_into("<I", mutated, beyond_offset, ENDOFCHAIN)
+    path = tmp_path / "beyond-file.msi"
+    path.write_bytes(bytes(mutated))
+    with pytest.raises(MsiTruncatedError, match="扇区 100"):
+        read_table(path, "Property")
+
 def test_bad_signature_raises_msi_signature(tmp_path: Path) -> None:
 
     path = patched_sample(tmp_path, 0, b"\xff")
@@ -662,6 +723,17 @@ def test_fat_entry_out_of_range_raises_structure(tmp_path: Path) -> None:
     bogus = 0x00ABCDEF
     path = patched_sample(tmp_path, fat_offset, struct.pack("<I", bogus))
     with pytest.raises(MsiStructureError, match=str(bogus)):
+        read_table(path, "Property")
+
+def test_fat_chain_self_loop_raises_structure(tmp_path: Path) -> None:
+
+    data = SAMPLE_PATH.read_bytes()
+    fat_sector: int = struct.unpack_from("<I", data, 76)[0]
+    first_dir_sector: int = struct.unpack_from("<I", data, 48)[0]
+    fat_offset = (fat_sector + 1) * SECTOR_SIZE + first_dir_sector * 4
+    assert struct.unpack_from("<I", data, fat_offset)[0] == first_dir_sector + 1
+    path = patched_sample(tmp_path, fat_offset, struct.pack("<I", first_dir_sector))
+    with pytest.raises(MsiStructureError, match=f"扇区 {first_dir_sector}"):
         read_table(path, "Property")
 
 def test_directory_pointer_cycle_raises_structure(tmp_path: Path) -> None:
@@ -783,6 +855,41 @@ def test_missing_table_raises_base_error_listing_existing() -> None:
     message = str(error.value)
     assert "NoSuchTable" in message
     assert "Property" in message
+
+def test_duplicate_table_stream_names_raise_structure(tmp_path: Path) -> None:
+
+    streams = make_mini_msi(
+        pool_entries=[None, b"thing", b"col_a", b"col_b", b"left"],
+        table_names=["thing"],
+        columns_rows=[(1, 1, 2, 0x2D48), (1, 2, 3, 0x0F00)],
+        table_streams={"thing": string_ref(4, long_refs=False) + string_ref(3, long_refs=False)},
+    )
+
+    streams["extra"] = string_ref(3, long_refs=False) + string_ref(4, long_refs=False)
+    data = bytearray(build_compound_file(streams))
+    copy_directory_name(data, source_index=5, target_index=6)
+    path = tmp_path / "dup-table.msi"
+    path.write_bytes(bytes(data))
+    with pytest.raises(MsiStructureError, match="thing"):
+        read_table(path, "thing")
+
+def test_duplicate_control_stream_names_raise_structure(tmp_path: Path) -> None:
+
+    streams = make_mini_msi(
+        pool_entries=[None, b"thing", b"col_a", b"left"],
+        table_names=["thing"],
+        columns_rows=[(1, 1, 2, 0x2D48)],
+        table_streams={"thing": string_ref(3, long_refs=False)},
+    )
+
+    streams["\x05SummaryInformation"] = b"summary-bytes"
+    streams["\x05OtherDump"] = b"other-bytes"
+    data = bytearray(build_compound_file(streams))
+    copy_directory_name(data, source_index=6, target_index=7)
+    path = tmp_path / "dup-control.msi"
+    path.write_bytes(bytes(data))
+    with pytest.raises(MsiStructureError, match="SummaryInformation"):
+        read_table(path, "thing")
 
 def test_long_string_refs_use_three_byte_cells(tmp_path: Path) -> None:
 

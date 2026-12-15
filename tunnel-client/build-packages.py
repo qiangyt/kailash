@@ -7,7 +7,11 @@ from __future__ import annotations
 
 import argparse
 import base64
+import gzip
 import hashlib
+import importlib.util
+import io
+import lzma
 import os
 import platform
 import plistlib
@@ -20,8 +24,10 @@ import tarfile
 import tempfile
 import urllib.request
 from dataclasses import dataclass
+from importlib.machinery import ModuleSpec
 from pathlib import Path, PurePosixPath
-from typing import Any, Callable, Mapping, Sequence
+from types import ModuleType
+from typing import TYPE_CHECKING, Any, Callable, Mapping, Sequence
 
 REQUIRED_PIN_KEYS: frozenset[str] = frozenset(
     {
@@ -232,16 +238,26 @@ def install_chisel(
     destination.chmod(0o755)
     return destination
 
+def _reject_unsafe_member_name(member_name: str, archive: Path) -> None:
+
+    parts: tuple[str, ...] = PurePosixPath(member_name).parts
+    if member_name.startswith("/") or ".." in parts:
+        raise RuntimeError(f"{archive} 包含越出解压目录的成员：{member_name}")
+
+def _reject_special_member_type(member: tarfile.TarInfo, archive: Path) -> None:
+
+    if member.islnk() or member.isdev() or member.isfifo():
+        raise RuntimeError(f"{archive} 包含硬链接/设备/先进先出成员：{member.name}")
+
 def _extract_tar_members(archive: Path, destination: Path) -> None:
 
     with tarfile.open(archive, "r:gz") as tar:
         members: list[tarfile.TarInfo] = tar.getmembers()
         for member in members:
-            if member.issym() or member.islnk() or member.isdev():
-                raise RuntimeError(f"{archive} 包含符号链接/设备成员：{member.name}")
-            parts: tuple[str, ...] = PurePosixPath(member.name).parts
-            if member.name.startswith("/") or ".." in parts:
-                raise RuntimeError(f"{archive} 包含越出解压目录的成员：{member.name}")
+            _reject_unsafe_member_name(member.name, archive)
+            if member.issym():
+                raise RuntimeError(f"{archive} 包含符号链接成员：{member.name}")
+            _reject_special_member_type(member, archive)
         tar.extractall(destination, members=members)
 
 def ensure_go_toolchain(
@@ -746,7 +762,7 @@ DEB_UI_EXPECTED_FILES: dict[str, str] = {
 
 HOST_SYSTEMD_UNIT_DIR: Path = Path("/usr/lib/systemd/system")
 
-DebOutputFunc = Callable[[Sequence[str], Path, Mapping[str, str]], str]
+CommandOutputFunc = Callable[[Sequence[str], Path, Mapping[str, str]], str]
 
 def nfpm_spec(pins: Mapping[str, str]) -> tuple[str, str, str]:
 
@@ -790,7 +806,7 @@ def ensure_nfpm(
             shutil.rmtree(temporary_dir, ignore_errors=True)
     return nfpm_bin
 
-def deb_command_output(argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> str:
+def command_output(argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> str:
 
     result: subprocess.CompletedProcess[str] = subprocess.run(
         list(argv), cwd=cwd, env=dict(env), capture_output=True, text=True, check=False
@@ -806,35 +822,277 @@ def deb_output_name(package_name: str, version: str, arch: str) -> str:
 
     return f"{package_name}_{version}_{arch}.deb"
 
-def deb_data_members(deb: Path, *, capture: DebOutputFunc = deb_command_output) -> dict[str, str]:
+AR_MAGIC: bytes = b"!<arch>\n"
+AR_HEADER_SIZE: int = 60
 
-    listing: str = capture(["dpkg-deb", "-c", str(deb)], TUNNEL_ROOT, dict(os.environ))
-    members: dict[str, str] = {}
-    for line in listing.splitlines():
-        if not line.strip():
+@dataclass(frozen=True)
+class _ArMember:
+
+    name: str
+    data: bytes
+
+def _read_ar_members(data: bytes, deb: Path) -> list[_ArMember]:
+
+    if not data.startswith(AR_MAGIC):
+        raise RuntimeError(f"{deb} 不是 ar 归档：开头是 {data[:8]!r}，期望 {AR_MAGIC!r}")
+    long_names: bytes = b""
+    members: list[_ArMember] = []
+    offset: int = len(AR_MAGIC)
+    while offset + AR_HEADER_SIZE <= len(data):
+        header: bytes = data[offset : offset + AR_HEADER_SIZE]
+        if header[58:60] != b"`\n":
+            raise RuntimeError(f"{deb} 的 ar 成员头（偏移 {offset}）尾标不是反引号加换行")
+        try:
+            raw_name: str = header[0:16].decode("ascii").rstrip()
+        except UnicodeDecodeError as error:
+            raise RuntimeError(
+                f"{deb} 的 ar 成员头（偏移 {offset}）的名字字段不是 ASCII：{error}"
+            ) from None
+        try:
+            size_text: str = header[48:58].decode("ascii").strip()
+        except UnicodeDecodeError as error:
+            raise RuntimeError(
+                f"{deb} 的 ar 成员头（偏移 {offset}）的 size 字段不是 ASCII：{error}"
+            ) from None
+        if not size_text.isdigit():
+            raise RuntimeError(
+                f"{deb} 的 ar 成员头（偏移 {offset}）的 size 字段不是数字：{size_text!r}"
+            )
+        size: int = int(size_text)
+        body: bytes = data[offset + AR_HEADER_SIZE : offset + AR_HEADER_SIZE + size]
+        if len(body) != size:
+            raise RuntimeError(
+                f"{deb} 的 ar 成员 {raw_name!r} 的数据越出文件末尾"
+                f"（声明 {size} 字节，实际只剩 {len(body)} 字节）"
+            )
+        offset += AR_HEADER_SIZE + size + (size % 2)
+        if raw_name == "//":
+            long_names = body
             continue
-        fields: list[str] = line.split(None, 5)
-        if len(fields) != 6:
-            raise RuntimeError(f"dpkg-deb -c 输出行无法解析：{line!r}（{deb}）")
-        mode: str = fields[0]
-        path_field: str = fields[5]
-        if mode.startswith("d"):
+        if raw_name == "/":
             continue
-        path: str = path_field.split(" -> ", 1)[0].removeprefix("./").rstrip("/")
-        members[path] = mode
+        name: str
+        if raw_name.startswith("#1/"):
+            length_text: str = raw_name[3:]
+            if not length_text.isdigit():
+                raise RuntimeError(
+                    f"{deb} 的 ar 成员头的 BSD 长名长度字段不是数字：{raw_name!r}"
+                )
+            embedded_length: int = int(length_text)
+            if embedded_length > len(body):
+                raise RuntimeError(
+                    f"{deb} 的 ar 成员头的 BSD 长名长度 {embedded_length}"
+                    f"超过成员数据的 {len(body)} 字节（成员头坏了）"
+                )
+            name = body[:embedded_length].rstrip(b"\x00").decode("utf-8")
+            body = body[embedded_length:]
+        elif raw_name.startswith("/") and raw_name[1:].isdigit():
+            start: int = int(raw_name[1:])
+            end: int = long_names.find(b"\n", start)
+            if end < 0:
+                raise RuntimeError(f"{deb} 的 GNU 长名表偏移 {start} 处没有以换行结尾的名字")
+            name = long_names[start:end].decode("utf-8").rstrip("/")
+        else:
+            name = raw_name.rstrip("/")
+        members.append(_ArMember(name=name, data=body))
+    if offset != len(data):
+        raise RuntimeError(
+            f"{deb} 的 ar 归档末尾有 {len(data) - offset} 字节残片（不足一个成员头）"
+        )
     return members
 
-def deb_control_field(deb: Path, field: str, *, capture: DebOutputFunc = deb_command_output) -> str:
+def _decompress_deb_tar_member(deb: Path, member_name: str, data: bytes) -> bytes:
 
-    output: str = capture(["dpkg-deb", "-f", str(deb), field], TUNNEL_ROOT, dict(os.environ))
-    return output.strip()
+    suffix: str = member_name.rsplit(".", 1)[-1]
+    if suffix == "gz":
+        try:
+            return gzip.decompress(data)
+        except (gzip.BadGzipFile, EOFError) as error:
+            raise RuntimeError(f"{deb} 的 {member_name} 不是合法的 gzip 流：{error}") from None
+    if suffix == "xz":
+        try:
+            return lzma.decompress(data)
+        except lzma.LZMAError as error:
+            raise RuntimeError(f"{deb} 的 {member_name} 不是合法的 xz 流：{error}") from None
+    if suffix == "tar":
+        return data
+    raise RuntimeError(
+        f"{member_name} 的压缩后缀不支持（只认 .gz / .xz / 不压缩的 .tar）：.{suffix}"
+    )
 
-def deb_verify_contents(deb: Path, package_name: str, version: str, arch: str, *, capture: DebOutputFunc = deb_command_output) -> None:
+def _load_deb_parts(deb: Path) -> tuple[bytes, bytes]:
+
+    members: list[_ArMember] = _read_ar_members(deb.read_bytes(), deb)
+    binaries: list[_ArMember] = [m for m in members if m.name == "debian-binary"]
+    controls: list[_ArMember] = [
+        m for m in members if m.name == "control.tar" or m.name.startswith("control.tar.")
+    ]
+    datas: list[_ArMember] = [
+        m for m in members if m.name == "data.tar" or m.name.startswith("data.tar.")
+    ]
+    if len(binaries) != 1 or len(controls) != 1 or len(datas) != 1:
+        raise RuntimeError(
+            f"{deb} 的 ar 成员不是 debian-binary、control.tar.*、data.tar.* 各恰好一个："
+            f"实际 {[m.name for m in members]}"
+        )
+    if binaries[0].data != b"2.0\n":
+        raise RuntimeError(f"{deb} 的 debian-binary 内容是 {binaries[0].data!r}，期望 b'2.0\\n'")
+    return (
+        _decompress_deb_tar_member(deb, controls[0].name, controls[0].data),
+        _decompress_deb_tar_member(deb, datas[0].name, datas[0].data),
+    )
+
+def _deb_member_path(member_name: str) -> str:
+
+    return member_name.removeprefix("./")
+
+def _deb_mode_string(member: tarfile.TarInfo) -> str:
+
+    if member.issym():
+        return "l---------"
+    bits: int = member.mode
+    chars: list[str] = ["-"]
+    for shift, special_bit, special_set, special_clear in (
+        (6, 0o4000, "s", "S"),
+        (3, 0o2000, "s", "S"),
+        (0, 0o1000, "t", "T"),
+    ):
+        triad: int = (bits >> shift) & 7
+        chars.append("r" if triad & 4 else "-")
+        chars.append("w" if triad & 2 else "-")
+        if bits & special_bit:
+            chars.append(special_set if triad & 1 else special_clear)
+        else:
+            chars.append("x" if triad & 1 else "-")
+    return "".join(chars)
+
+def deb_data_members(deb: Path) -> dict[str, str]:
+
+    _control_tar, data_tar = _load_deb_parts(deb)
+    members: dict[str, str] = {}
+    try:
+        with tarfile.open(fileobj=io.BytesIO(data_tar), mode="r:") as tar:
+            for member in tar:
+                if member.isdir():
+                    continue
+                if member.issym():
+                    members[_deb_member_path(member.name)] = "l---------"
+                elif member.isfile():
+                    members[_deb_member_path(member.name)] = _deb_mode_string(member)
+                else:
+
+                    _reject_special_member_type(member, deb)
+    except tarfile.ReadError as error:
+        raise RuntimeError(f"{deb} 的 data.tar 不是合法的 tar 归档：{error}") from None
+    return members
+
+def _parse_control_field(control_text: str, field: str) -> str:
+
+    values: dict[str, str] = {}
+    current: str | None = None
+    for line in control_text.split("\n"):
+        if line.startswith((" ", "\t")):
+            if current is None:
+                raise RuntimeError(f"control 文件以续行开头（前面没有字段）：{line!r}")
+            values[current] += " " + line.strip()
+            continue
+        if not line:
+            current = None
+            continue
+        name, separator, value = line.partition(":")
+        if not separator:
+            raise RuntimeError(f"control 文件的行既不是「字段名: 值」也不是续行：{line!r}")
+        current = name.strip()
+        values[current] = value.strip()
+    return values.get(field, "")
+
+def deb_control_field(deb: Path, field: str) -> str:
+
+    control_tar, _data_tar = _load_deb_parts(deb)
+    try:
+        with tarfile.open(fileobj=io.BytesIO(control_tar), mode="r:") as tar:
+            for member in tar:
+                if _deb_member_path(member.name) != "control":
+                    continue
+                if not member.isfile():
+                    raise RuntimeError(f"{deb} 的 control.tar 里 control 不是普通文件")
+                fileobj = tar.extractfile(member)
+                if fileobj is None:
+                    raise RuntimeError(f"{deb} 的 control.tar 里 control 读不出内容")
+                return _parse_control_field(fileobj.read().decode("utf-8"), field)
+    except tarfile.ReadError as error:
+        raise RuntimeError(f"{deb} 的 control.tar 不是合法的 tar 归档：{error}") from None
+    raise RuntimeError(f"{deb} 的 control.tar 里没有 control 文件")
+
+def _deb_symlink_stays_in_root(member_name: str, link_target: str) -> bool:
+
+    link_dir_parts: tuple[str, ...] = tuple(
+        part for part in PurePosixPath(member_name).parts[:-1] if part not in (".", "")
+    )
+    target: PurePosixPath = PurePosixPath(link_target)
+    resolved: list[str] = [] if target.is_absolute() else list(link_dir_parts)
+    for part in target.parts:
+        if part in (".", "", "/"):
+            continue
+        if part == "..":
+            if not resolved:
+                return False
+            resolved.pop()
+            continue
+        resolved.append(part)
+    return True
+
+def _reject_path_through_symlink(root: Path, member_name: str) -> None:
+
+    current: Path = root
+    for part in PurePosixPath(member_name).parts:
+        if part in (".", ""):
+            continue
+        current = current / part
+        if current.is_symlink():
+            raise RuntimeError(
+                f"成员 {member_name} 的落盘路径经过已是符号链接的一级：{current}"
+            )
+
+def extract_deb_data(deb: Path, root: Path) -> None:
+
+    if not root.is_dir() or any(root.iterdir()):
+        raise RuntimeError(f"解包根必须是新建的空目录：{root}")
+    _control_tar, data_tar = _load_deb_parts(deb)
+    try:
+        with tarfile.open(fileobj=io.BytesIO(data_tar), mode="r:") as tar:
+            for member in tar:
+                _reject_unsafe_member_name(member.name, deb)
+                _reject_path_through_symlink(root, member.name)
+                target: Path = root / _deb_member_path(member.name)
+                if member.isdir():
+                    target.mkdir(parents=True, exist_ok=True)
+                    target.chmod(member.mode)
+                elif member.isfile():
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    fileobj = tar.extractfile(member)
+                    if fileobj is None:
+                        raise RuntimeError(f"{deb} 的数据成员 {member.name} 读不出内容")
+                    target.write_bytes(fileobj.read())
+                    target.chmod(member.mode)
+                elif member.issym():
+                    if not _deb_symlink_stays_in_root(member.name, member.linkname):
+                        raise RuntimeError(
+                            f"{deb} 的符号链接按解包根看跑出根：{member.name} -> {member.linkname}"
+                        )
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.symlink_to(member.linkname)
+                else:
+                    _reject_special_member_type(member, deb)
+    except tarfile.ReadError as error:
+        raise RuntimeError(f"{deb} 的 data.tar 不是合法的 tar 归档：{error}") from None
+
+def deb_verify_contents(deb: Path, package_name: str, version: str, arch: str) -> None:
 
     expected: dict[str, str] = (
         DEB_BASE_EXPECTED_FILES if package_name == "kailash-tunnel-client" else DEB_UI_EXPECTED_FILES
     )
-    members: dict[str, str] = deb_data_members(deb, capture=capture)
+    members: dict[str, str] = deb_data_members(deb)
     missing: list[str] = sorted(set(expected) - set(members))
     extra: list[str] = sorted(set(members) - set(expected))
     if missing or extra:
@@ -848,14 +1106,14 @@ def deb_verify_contents(deb: Path, package_name: str, version: str, arch: str, *
                 f"{deb.name} 里 {path} 的权限位是 {members[path]}，期望 {expected[path]}"
             )
 
-    actual_version: str = deb_control_field(deb, "Version", capture=capture)
+    actual_version: str = deb_control_field(deb, "Version")
     if actual_version != version:
         raise RuntimeError(f"{deb.name} 的 Version 是 {actual_version!r}，期望注入的 {version!r}")
-    actual_arch: str = deb_control_field(deb, "Architecture", capture=capture)
+    actual_arch: str = deb_control_field(deb, "Architecture")
     if actual_arch != arch:
         raise RuntimeError(f"{deb.name} 的 Architecture 是 {actual_arch!r}，期望注入的 {arch!r}")
 
-    actual_depends: str = deb_control_field(deb, "Depends", capture=capture)
+    actual_depends: str = deb_control_field(deb, "Depends")
     wanted_depends: str = (
         "" if package_name == "kailash-tunnel-client"
         else f"kailash-tunnel-client (= {version}), libgtk-4-1 (>= 4.14)"
@@ -869,7 +1127,7 @@ def deb_verify_systemd_unit(deb: Path, *, runner: CommandRunner = run_command) -
 
     root: Path = Path(tempfile.mkdtemp(prefix="deb-verify-root."))
     try:
-        runner(["dpkg-deb", "-x", str(deb), str(root)], TUNNEL_ROOT, dict(os.environ))
+        extract_deb_data(deb, root)
         shutil.copytree(HOST_SYSTEMD_UNIT_DIR, root / "usr/lib/systemd/system", dirs_exist_ok=True)
         runner(
             [
@@ -918,7 +1176,6 @@ def package_all_debs(
     stage_dir: Path = STAGE_DIR,
     dist_dir: Path = DIST_DIR,
     runner: CommandRunner = run_command,
-    capture: DebOutputFunc = deb_command_output,
     download: DownloadFunc = download_url,
 ) -> list[Path]:
 
@@ -931,7 +1188,7 @@ def package_all_debs(
             deb: Path = package_deb(
                 config_name, package_name, version, target.goarch, nfpm_bin, dist_dir, runner=runner
             )
-            deb_verify_contents(deb, package_name, version, target.goarch, capture=capture)
+            deb_verify_contents(deb, package_name, version, target.goarch)
             if package_name == "kailash-tunnel-client":
                 deb_verify_systemd_unit(deb, runner=runner)
             outputs.append(deb)
@@ -1086,41 +1343,50 @@ def msi_package(
     )
     return out_path
 
-def _msi_msiinfo_output(
-    msiinfo: Path, argv: Sequence[str], env: Mapping[str, str] | None
-) -> str:
+def _load_sibling_module(name: str) -> ModuleType:
 
-    merged_env: dict[str, str] = dict(os.environ)
-    if env is not None:
-        merged_env.update(env)
-    result: subprocess.CompletedProcess[str] = subprocess.run(
-        [str(msiinfo), *argv], capture_output=True, text=True, check=False, env=merged_env
+    path: Path = TUNNEL_ROOT / f"{name}.py"
+    spec: ModuleSpec | None = importlib.util.spec_from_file_location(
+        f"tunnel_client_{name}", path
     )
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"msiinfo {' '.join(argv)} 失败（退出码 {result.returncode}）：{result.stderr}"
-        )
-    return result.stdout.replace("\r", "")
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"无法加载同目录模块 {name}：{path}")
+    module: ModuleType = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
 
-def msi_export_table(msi_path: Path, table: str, *, msiinfo: Path, env: Mapping[str, str] | None = None) -> str:
+if TYPE_CHECKING:
 
-    return _msi_msiinfo_output(msiinfo, ["export", str(msi_path), table], env)
+    from msi_reader import TableData, read_summary, read_table
+else:
 
-def _msi_table_rows(table_text: str) -> list[list[str]]:
+    _msi_reader: ModuleType = _load_sibling_module("msi_reader")
+    read_table = _msi_reader.read_table
+    read_summary = _msi_reader.read_summary
 
-    rows: list[list[str]] = []
-    for line in table_text.split("\n")[3:]:
-        if not line:
-            continue
-        rows.append(line.split("\t"))
-    return rows
+def _msi_cell_text(table: TableData, row: int, column: str) -> str:
 
-def _msi_property(properties: list[list[str]], name: str) -> str:
+    value = table.cell(row, column)
+    if not isinstance(value, str):
+        raise RuntimeError(f"{table.name} 第 {row} 行的 {column} 不是文本（实际 {value!r}）")
+    return value
 
-    for row in properties:
-        if len(row) >= 2 and row[0] == name:
-            return row[1]
-    return ""
+def _msi_optional_text(table: TableData, row: int, column: str) -> str:
+
+    value = table.cell(row, column)
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise RuntimeError(f"{table.name} 第 {row} 行的 {column} 不是文本（实际 {value!r}）")
+    return value
+
+def _msi_cell_int(table: TableData, row: int, column: str) -> int:
+
+    value = table.cell(row, column)
+    if not isinstance(value, int):
+        raise RuntimeError(f"{table.name} 第 {row} 行的 {column} 不是整数（实际 {value!r}）")
+    return value
 
 def _msi_decode_script(custom_action_target: str) -> bytes:
 
@@ -1133,79 +1399,66 @@ def _msi_decode_script(custom_action_target: str) -> bytes:
         raise RuntimeError("PowerShell 引导段里没有 FromBase64String 内嵌脚本")
     return base64.b64decode(inner.group(1))
 
-def _msi_control_license(control_text: str, license_text: str) -> str:
-
-    license_first: str = license_text.rstrip("\n").split("\n", 1)[0]
-    license_last: str = license_text.rstrip("\n").rsplit("\n", 1)[-1]
-    lines: list[str] = control_text.split("\n")
-    start: int | None = None
-    end: int | None = None
-    for index, line in enumerate(lines):
-        if start is None and license_first in line:
-            start = index
-        if start is not None and line.rstrip("\t") == license_last:
-            end = index
-            break
-    if start is None or end is None:
-        raise RuntimeError("Control 表里找不到许可框文字的首行或末行")
-    segment: list[str] = lines[start : end + 1]
-
-    segment[0] = license_first
-    segment[-1] = license_last
-    return "\n".join(segment)
-
 def msi_verify_package(
     msi_path: Path,
     *,
     version: str,
     arch: str,
-    msiinfo: Path,
     license_path: Path,
     scripts_dir: Path = MSI_CONFIG_DIR,
-    env: Mapping[str, str] | None = None,
 ) -> None:
 
     if arch not in MSI_UPGRADE_CODES:
         raise RuntimeError(f"未知架构 {arch}，没有对应的升级码可核对")
 
-    properties: list[list[str]] = _msi_table_rows(msi_export_table(msi_path, "Property", msiinfo=msiinfo, env=env))
-    forbidden: list[str] = [name for name, _ in properties if name in ("ALLUSERS", "MSIINSTALLPERUSER")]
+    properties: TableData = read_table(msi_path, "Property")
+    forbidden: list[str] = []
+    property_values: dict[str, str] = {}
+    for row_index in range(len(properties.rows)):
+        name = _msi_cell_text(properties, row_index, "Property")
+        property_values[name] = _msi_cell_text(properties, row_index, "Value")
+        if name in ("ALLUSERS", "MSIINSTALLPERUSER"):
+            forbidden.append(name)
     if forbidden:
         raise RuntimeError(f"属性表出现了按机器安装的属性：{', '.join(forbidden)}（第 3 项）")
-    product_version: str = _msi_property(properties, "ProductVersion")
+    product_version = property_values.get("ProductVersion")
+    if product_version is None:
+        raise RuntimeError("属性表没有 ProductVersion（第 4 项）")
     if product_version != version:
         raise RuntimeError(f"ProductVersion={product_version!r}，应为注入的 {version!r}（第 4 项）")
-    upgrade_code: str = _msi_property(properties, "UpgradeCode")
+    upgrade_code = property_values.get("UpgradeCode")
+    if upgrade_code is None:
+        raise RuntimeError("属性表没有 UpgradeCode（第 5 项）")
     if upgrade_code != MSI_UPGRADE_CODES[arch]:
         raise RuntimeError(
             f"UpgradeCode={upgrade_code!r}，应为 {arch} 写死的 {MSI_UPGRADE_CODES[arch]!r}（第 5 项）"
         )
-    suminfo: str = _msi_msiinfo_output(msiinfo, ["suminfo", str(msi_path)], env)
-    if not any(line.startswith("Source: 10") for line in suminfo.split("\n")):
+    summary: dict[int, str | int] = read_summary(msi_path)
+    word_count = summary.get(15)
+    if word_count != 10:
         raise RuntimeError(
-            f"摘要信息字数统计不是 10（不需要提权标志缺失），suminfo 输出：\n{suminfo}（第 3 项）"
+            f"摘要信息字数统计（编号 15）是 {word_count!r}，应为 10"
+            "（不需要提权标志缺失）（第 3 项）"
         )
 
-    file_rows: list[list[str]] = _msi_table_rows(msi_export_table(msi_path, "File", msiinfo=msiinfo, env=env))
+    files: TableData = read_table(msi_path, "File")
     long_names: set[str] = set()
     component_of: dict[str, str] = {}
-    for row in file_rows:
-        if len(row) < 3:
-            continue
-        file_name: str = row[2].split("|")[-1]
+    for row_index in range(len(files.rows)):
+        file_name = _msi_cell_text(files, row_index, "FileName").split("|")[-1]
         long_names.add(file_name)
-        component_of[file_name] = row[1]
+        component_of[file_name] = _msi_cell_text(files, row_index, "Component_")
     expected_files: set[str] = set(MSI_PACKAGE_EXES) | {"LICENSE"}
     if long_names != expected_files:
         raise RuntimeError(
             f"文件表内容不符：实际 {sorted(long_names)}，应为 {sorted(expected_files)}（第 1 项）"
         )
-    component_rows: list[list[str]] = _msi_table_rows(
-        msi_export_table(msi_path, "Component", msiinfo=msiinfo, env=env)
-    )
-    component_dirs: dict[str, str] = {
-        row[0]: row[2] for row in component_rows if len(row) >= 3
-    }
+    components: TableData = read_table(msi_path, "Component")
+    component_dirs: dict[str, str] = {}
+    for row_index in range(len(components.rows)):
+        component_dirs[_msi_cell_text(components, row_index, "Component")] = _msi_cell_text(
+            components, row_index, "Directory_"
+        )
     bad_dirs: list[str] = [
         f"{name}->{component_of[name]}={component_dirs.get(component_of[name])}"
         for name in sorted(expected_files)
@@ -1213,12 +1466,12 @@ def msi_verify_package(
     ]
     if bad_dirs:
         raise RuntimeError(f"文件组件没有全落 INSTALLFOLDER：{'; '.join(bad_dirs)}（第 1 项）")
-    directory_rows: list[list[str]] = _msi_table_rows(
-        msi_export_table(msi_path, "Directory", msiinfo=msiinfo, env=env)
-    )
-    install_folder_default: str = next(
-        (row[2] for row in directory_rows if row and row[0] == "INSTALLFOLDER"), ""
-    )
+    directories: TableData = read_table(msi_path, "Directory")
+    install_folder_default = ""
+    for row_index in range(len(directories.rows)):
+        if _msi_cell_text(directories, row_index, "Directory") == "INSTALLFOLDER":
+            install_folder_default = _msi_cell_text(directories, row_index, "DefaultDir")
+            break
     if not install_folder_default.endswith("|Kailash Tunnel Client"):
         raise RuntimeError(
             f"目录表 INSTALLFOLDER 的 DefaultDir={install_folder_default!r}，"
@@ -1226,41 +1479,53 @@ def msi_verify_package(
         )
 
     license_text: str = license_path.read_text(encoding="utf-8")
-    control_text: str = msi_export_table(msi_path, "Control", msiinfo=msiinfo, env=env)
-    embedded: str = _msi_control_license(control_text, license_text)
-    if embedded != license_text.rstrip("\n"):
-        raise RuntimeError("控件表许可框文字与 LICENSE 不逐字相同（第 2 项）")
-
-    registry_rows: list[list[str]] = _msi_table_rows(
-        msi_export_table(msi_path, "Registry", msiinfo=msiinfo, env=env)
-    )
-    if len(registry_rows) != 1:
+    controls: TableData = read_table(msi_path, "Control")
+    license_cell: str | None = None
+    for row_index in range(len(controls.rows)):
+        if (
+            _msi_cell_text(controls, row_index, "Dialog_") == "WelcomeDlg"
+            and _msi_cell_text(controls, row_index, "Control") == "License"
+        ):
+            license_cell = _msi_cell_text(controls, row_index, "Text")
+            break
+    if license_cell is None:
+        raise RuntimeError("Control 表里没有 WelcomeDlg/License 行（第 2 项）")
+    if license_cell != license_text:
         raise RuntimeError(
-            f"注册表表有 {len(registry_rows)} 行数据，应只有 nfpm 记安装位置的一行（第 6 项）"
-        )
-    registry_row: list[str] = registry_rows[0]
-    if len(registry_row) < 5 or registry_row[3] != "InstallFolder":
-        raise RuntimeError(
-            f"注册表表唯一一行不是 InstallFolder 记录：{registry_row}（第 6 项）"
-        )
-    if f"Software\\nFPM\\MSI\\{MSI_UPGRADE_CODES[arch]}\\" not in registry_row[2]:
-        raise RuntimeError(
-            f"注册表 Key {registry_row[2]!r} 不含本架构升级码路径（第 6 项）"
+            f"控件表许可框文字与 LICENSE 不逐字相同"
+            f"（包内 {len(license_cell)} 字符，LICENSE {len(license_text)} 字符）（第 2 项）"
         )
 
-    custom_rows: list[list[str]] = _msi_table_rows(
-        msi_export_table(msi_path, "CustomAction", msiinfo=msiinfo, env=env)
-    )
+    registry: TableData = read_table(msi_path, "Registry")
+    if len(registry.rows) != 1:
+        raise RuntimeError(
+            f"注册表表有 {len(registry.rows)} 行数据，应只有 nfpm 记安装位置的一行（第 6 项）"
+        )
+    registry_name = _msi_cell_text(registry, 0, "Name")
+    registry_key = _msi_cell_text(registry, 0, "Key")
+    if registry_name != "InstallFolder":
+        raise RuntimeError(
+            f"注册表表唯一一行不是 InstallFolder 记录：Name={registry_name!r}，"
+            f"Key={registry_key!r}（第 6 项）"
+        )
+    if f"Software\\nFPM\\MSI\\{MSI_UPGRADE_CODES[arch]}\\" not in registry_key:
+        raise RuntimeError(
+            f"注册表 Key {registry_key!r} 不含本架构升级码路径（第 6 项）"
+        )
+
+    custom_actions: TableData = read_table(msi_path, "CustomAction")
     expected_scripts: dict[str, str] = {
         "NfpmPreInstall": "preinstall.bat",
         "NfpmPostInstall": "postinstall.bat",
         "NfpmPreRemove": "preremove.bat",
     }
-    custom_by_name: dict[str, str] = {
-        row[0]: row[3] for row in custom_rows if len(row) >= 4
-    }
+    action_targets: dict[str, str] = {}
+    for row_index in range(len(custom_actions.rows)):
+        action_targets[_msi_cell_text(custom_actions, row_index, "Action")] = _msi_cell_text(
+            custom_actions, row_index, "Target"
+        )
     for action, script_name in expected_scripts.items():
-        target_text: str | None = custom_by_name.get(action)
+        target_text = action_targets.get(action)
         if target_text is None:
             raise RuntimeError(f"自定义动作表缺 {action}（第 7 项）")
         script: bytes = _msi_decode_script(target_text)
@@ -1278,22 +1543,23 @@ def msi_verify_package(
                 f"{action} 的脚本没有写死的安装路径 %LOCALAPPDATA%\\Programs\\Kailash Tunnel Client\\（第 7 项）"
             )
 
-    sequence_rows: list[list[str]] = _msi_table_rows(
-        msi_export_table(msi_path, "InstallExecuteSequence", msiinfo=msiinfo, env=env)
-    )
-    expected_sequence: dict[str, tuple[str, str]] = {
-        "NfpmPreInstall": ("3999", "NOT Installed"),
-        "NfpmPostInstall": ("4001", "NOT Installed"),
-        "NfpmPreRemove": ("3499", 'REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE'),
+    sequences: TableData = read_table(msi_path, "InstallExecuteSequence")
+    expected_sequence: dict[str, tuple[int, str]] = {
+        "NfpmPreInstall": (3999, "NOT Installed"),
+        "NfpmPostInstall": (4001, "NOT Installed"),
+        "NfpmPreRemove": (3499, 'REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE'),
     }
-    sequence_by_name: dict[str, tuple[str, str]] = {
-        row[0]: (row[2], row[1]) for row in sequence_rows if len(row) >= 3
-    }
+    sequence_by_name: dict[str, tuple[int, str]] = {}
+    for row_index in range(len(sequences.rows)):
+        sequence_by_name[_msi_cell_text(sequences, row_index, "Action")] = (
+            _msi_cell_int(sequences, row_index, "Sequence"),
+            _msi_optional_text(sequences, row_index, "Condition"),
+        )
     for action, (sequence, condition) in expected_sequence.items():
-        actual: tuple[str, str] | None = sequence_by_name.get(action)
+        actual = sequence_by_name.get(action)
         if actual != (sequence, condition):
             raise RuntimeError(
-                f"{action} 的序号/条件实际 {actual}，应为 ({sequence!r}, {condition!r})（第 8 项）"
+                f"{action} 的序号/条件实际 {actual}，应为 ({sequence}, {condition!r})（第 8 项）"
             )
 
 REPO_ROOT: Path = TUNNEL_ROOT.parent
@@ -1306,9 +1572,6 @@ VERSION_VALUE_RE: re.Pattern[str] = re.compile(r"\d+\.\d+\.\d+")
 
 FINGERPRINT_FILE_TEMPLATE: str = ".inputs-{platform}.sha"
 CHECKSUMS_FILE_NAME: str = "SHA256SUMS.txt"
-
-MSIINFO_ENV_KEY: str = "TUNNEL_MSIINFO"
-DEFAULT_MSIINFO_PATH: Path = Path("/usr/bin/msiinfo")
 
 def _assert_version_shape(version: str, source: str) -> None:
 
@@ -1378,6 +1641,7 @@ def platform_input_files(
 
     inputs: list[Path] = [
         tunnel_root / "build-packages.py",
+        tunnel_root / "msi_reader.py",
         tunnel_root / "pins.env",
         repo_root / "brand" / "kailash-logo-color.svg",
     ]
@@ -1452,26 +1716,7 @@ def platform_artifacts_present(platform: str, version: str, dist_dir: Path) -> b
 
     return all((dist_dir / name).is_file() for name in platform_artifact_names(platform, version))
 
-def resolve_msiinfo() -> Path:
-
-    override: str | None = os.environ.get(MSIINFO_ENV_KEY)
-    if override:
-        path: Path = Path(override)
-        if not path.is_file():
-            raise RuntimeError(
-                f"环境变量 {MSIINFO_ENV_KEY} 指向的 msiinfo 不存在：{path}"
-            )
-        return path
-    if DEFAULT_MSIINFO_PATH.is_file():
-        return DEFAULT_MSIINFO_PATH
-    raise RuntimeError(
-        f"找不到 msiinfo（MSI 核对必需，msitools 的一部分）：默认路径 {DEFAULT_MSIINFO_PATH} "
-        f"不存在，环境变量 {MSIINFO_ENV_KEY} 也没设。"
-        "请安装 msitools（如 apt-get install msitools），"
-        f"或设置 {MSIINFO_ENV_KEY} 指向 msiinfo 可执行文件。"
-    )
-
-def assert_built_cli_version(version: str, *, capture: DebOutputFunc = deb_command_output) -> None:
+def assert_built_cli_version(version: str, *, capture: CommandOutputFunc = command_output) -> None:
 
     cli: Path = BUILD_DIST_DIR / f"linux-{host_arch()}" / "kailash-tunnel-client"
     if not cli.is_file():
@@ -1507,18 +1752,14 @@ def package_platform(
     *,
     runner: CommandRunner = run_command,
     download: DownloadFunc = download_url,
-    capture: DebOutputFunc = deb_command_output,
     output_dir: Path = DIST_DIR,
 ) -> None:
 
     if platform == "linux":
         package_all_targzs(version, output_dir=output_dir)
-        package_all_debs(
-            pins, version, dist_dir=output_dir, runner=runner, capture=capture, download=download
-        )
-        assert_built_cli_version(version, capture=capture)
+        package_all_debs(pins, version, dist_dir=output_dir, runner=runner, download=download)
+        assert_built_cli_version(version)
     elif platform == "windows":
-        msiinfo: Path = resolve_msiinfo()
         for target in TARGETS:
             if target.goos != "windows":
                 continue
@@ -1529,7 +1770,6 @@ def package_platform(
                 msi,
                 version=version,
                 arch=target.goarch,
-                msiinfo=msiinfo,
                 license_path=LICENSE_PATH,
             )
     elif platform == "macos":
@@ -1545,7 +1785,6 @@ def build_selected_platforms(
     *,
     runner: CommandRunner = run_command,
     download: DownloadFunc = download_url,
-    capture: DebOutputFunc = deb_command_output,
     dist_dir: Path = DIST_DIR,
 ) -> list[str]:
 
@@ -1568,8 +1807,7 @@ def build_selected_platforms(
     built: list[str] = []
     for platform, fingerprint_text in to_build:
         package_platform(
-            platform, pins, version, runner=runner, download=download, capture=capture,
-            output_dir=dist_dir,
+            platform, pins, version, runner=runner, download=download, output_dir=dist_dir,
         )
         fingerprint_file_path(platform, dist_dir).write_text(fingerprint_text, encoding="utf-8")
         built.append(platform)
@@ -1624,7 +1862,7 @@ def make_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--windows",
         action="store_true",
-        help="构建 Windows 产物（2 个 MSI；内容核对需要 msitools 的 msiinfo）",
+        help="构建 Windows 产物（2 个 MSI；内容核对由脚本自带的 msi_reader 完成）",
     )
     parser.add_argument(
         "--version",
@@ -1647,6 +1885,43 @@ def selected_platforms(args: argparse.Namespace) -> list[str]:
     chosen: list[str] = [name for name in PLATFORMS if flags[name]]
     return chosen or list(PLATFORMS)
 
+PythonVersionInfo = tuple[int, int, int, str, int]
+
+MINIMUM_PYTHON_VERSION: tuple[int, int] = (3, 11)
+
+def assert_prerequisites(
+    platforms: Sequence[str],
+    *,
+    compile_only: bool,
+    version_info: PythonVersionInfo = sys.version_info,
+    path: str | None = None,
+) -> None:
+
+    problems: list[str] = []
+    if version_info[:2] < MINIMUM_PYTHON_VERSION:
+        actual_version: str = ".".join(str(part) for part in version_info[:3])
+        minimum_version: str = ".".join(str(part) for part in MINIMUM_PYTHON_VERSION)
+        problems.append(
+            f"Python 版本太低：本机是 {actual_version}，需要不低于 {minimum_version}"
+            f"（脚本用了 {minimum_version} 才有的 hashlib.file_digest）。"
+            f"换用 Python {minimum_version} 或更新的版本再跑。"
+        )
+
+    needs_systemd_analyze: bool = not compile_only and "linux" in platforms
+    if needs_systemd_analyze and shutil.which("systemd-analyze", path=path) is None:
+        problems.append(
+            "PATH 上找不到 systemd-analyze：核对 Linux .deb 包里的 systemd 单元文件要用它"
+            "（这个工具按构建机上的 systemd 推导单元之间的依赖关系，没有标准库能替代）。"
+            "Debian、Ubuntu 自带；容器里要装 systemd 这个包。"
+            "不带 systemd 的机器（容器、Alpine）打不了 Linux 的包，只能用 --windows、--macos 打另外两个平台的。"
+        )
+
+    if problems:
+        raise RuntimeError(
+            f"前提检查没通过，构建没有开始。缺 {len(problems)} 样：\n"
+            + "\n".join(f"{number}. {problem}" for number, problem in enumerate(problems, 1))
+        )
+
 def main(argv: Sequence[str] | None = None) -> None:
 
     args: argparse.Namespace = make_arg_parser().parse_args(argv)
@@ -1655,6 +1930,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     _assert_version_shape(version, f"--version 的值 {version!r}")
     pins: dict[str, str] = read_pins(PINS_PATH)
     platforms: list[str] = selected_platforms(args)
+
+    assert_prerequisites(platforms, compile_only=args.compile_only)
 
     if args.compile_only:
         compile_platforms(platforms, pins, version)

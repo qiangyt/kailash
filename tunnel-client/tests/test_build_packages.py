@@ -1746,6 +1746,80 @@ def test_deb_rejects_wrong_debian_binary_content(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="debian-binary"):
         build.deb_data_members(deb)
 
+@pytest.mark.parametrize("compression", ["gz", "xz"])
+def test_deb_rejects_garbage_compressed_member(compression: str, tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_ar_bytes(
+            [
+                ("debian-binary", b"2.0\n"),
+                (deb_tar_member_name("control.tar", compression), b"garbage, not a compressed stream"),
+                ("data.tar.gz", compress_tar(make_tar_bytes(list(BASE_LAYOUT_ENTRIES)), "gz")),
+            ]
+        ),
+        name=f"garbage-{compression}.deb",
+    )
+    with pytest.raises(RuntimeError) as error:
+        build.deb_control_field(deb, "Version")
+    message: str = str(error.value)
+    assert str(deb) in message
+    assert deb_tar_member_name("control.tar", compression) in message
+
+def test_deb_rejects_data_tar_that_is_not_a_tar(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(
+        tmp_path,
+        make_ar_bytes(
+            [
+                ("debian-binary", b"2.0\n"),
+                (
+                    "control.tar",
+                    make_control_tar(
+                        control_text_of("kailash-tunnel-client", VERSION_DEB, "amd64", "")
+                    ),
+                ),
+                ("data.tar", b"this is not a tar payload at all"),
+            ]
+        ),
+        name="not-a-tar.deb",
+    )
+    with pytest.raises(RuntimeError) as error:
+        build.deb_data_members(deb)
+    message: str = str(error.value)
+    assert str(deb) in message
+    assert "data.tar" in message
+
+def test_deb_rejects_non_ascii_ar_member_name(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    out: bytearray = bytearray(b"!<arch>\n")
+    ar_append_member(out, b"\xff\xfe".ljust(16), b"data")
+    deb: Path = write_deb(tmp_path, bytes(out), name="non-ascii-name.deb")
+    with pytest.raises(RuntimeError) as error:
+        build.deb_data_members(deb)
+    assert str(deb) in str(error.value)
+
+def test_deb_rejects_trailing_garbage_in_ar(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    deb: Path = write_deb(tmp_path, make_base_layout_deb() + b"\x00trailing", name="trailing.deb")
+
+    with pytest.raises(RuntimeError, match="残片"):
+        build.deb_control_field(deb, "Version")
+
+def test_deb_rejects_bsd_long_name_longer_than_body(tmp_path: Path) -> None:
+
+    build: BuildPackages = cast(BuildPackages, load_module())
+    out: bytearray = bytearray(b"!<arch>\n")
+    ar_append_member(out, b"#1/100".ljust(16), b"x" * 50)
+    deb: Path = write_deb(tmp_path, bytes(out), name="bsd-overlong.deb")
+
+    with pytest.raises(RuntimeError, match="100"):
+        build.deb_data_members(deb)
+
 def test_deb_control_field_requires_control_file(tmp_path: Path) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
