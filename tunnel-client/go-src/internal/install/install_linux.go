@@ -21,20 +21,6 @@ var unitAsset string
 
 var desktopAsset string
 
-var autostartAsset string
-
-func desktopExecArg(path string) string {
-	path = strings.ReplaceAll(path, "%", "%%")
-	stringEscaped := strings.ReplaceAll(path, `\`, `\\`)
-	execEscaped := strings.ReplaceAll(stringEscaped, `\`, `\\`)
-	execEscaped = strings.NewReplacer(
-		`"`, `\\"`,
-		`$`, `\\$`,
-		"`", "\\\\`",
-	).Replace(execEscaped)
-	return `"` + execEscaped + `"`
-}
-
 var sourceDir = func() (string, error) {
 	self, err := os.Executable()
 	if err != nil {
@@ -46,7 +32,7 @@ var sourceDir = func() (string, error) {
 func programFiles(l config.Layout, srcDir string) [][2]string {
 	return [][2]string{
 		{filepath.Join(srcDir, config.CLIBinName), filepath.Join(l.BinDir, config.CLIBinName)},
-		{filepath.Join(srcDir, uiBinName), filepath.Join(filepath.Dir(l.ChiselPath), uiBinName)},
+		{filepath.Join(srcDir, svc.UIBinName), filepath.Join(filepath.Dir(l.ChiselPath), svc.UIBinName)},
 		{filepath.Join(srcDir, filepath.Base(l.ChiselPath)), l.ChiselPath},
 	}
 }
@@ -127,18 +113,19 @@ func InstallLinuxUser(l config.Layout, opt Options, m svc.Manager) error {
 		return fmt.Errorf("failed to write unit file: %w", err)
 	}
 
-	uiDesktopPath := filepath.Join(l.Home, ".local", "share", "kailash-tunnel-client", uiBinName)
+	uiDesktopPath := filepath.Join(l.Home, ".local", "share", "kailash-tunnel-client", svc.UIBinName)
 	execReplacement := map[string]string{
-		"@HOME@/.local/share/kailash-tunnel-client/" + uiBinName: "/bin/sh -c " + desktopExecArg(`exec "$0" "$@"`) + " " + desktopExecArg(uiDesktopPath),
+		"@HOME@/.local/share/kailash-tunnel-client/" + svc.UIBinName: "/bin/sh -c " + svc.DesktopExecArg(`exec "$0" "$@"`) + " " + svc.DesktopExecArg(uiDesktopPath),
 	}
 	if err := runStep(op, 7, total, "write desktop entries", func() error {
 		if err := writeFileText(filepath.Join(l.Home, ".local", "share", "applications", "kailash-tunnel-client.desktop"),
 			replacePlaceholders(desktopAsset, execReplacement), 0o644); err != nil {
 			return fmt.Errorf("failed to write application menu entry: %w", err)
 		}
-		if err := writeFileText(filepath.Join(l.Home, ".config", "autostart", "kailash-tunnel-client-ui.desktop"),
-			replacePlaceholders(autostartAsset, execReplacement), 0o644); err != nil {
-			return fmt.Errorf("failed to write tray autostart entry: %w", err)
+		if fresh || wasEnabled {
+			if err := svc.WriteUIAutostartEntry(l); err != nil {
+				return fmt.Errorf("failed to write tray autostart entry: %w", err)
+			}
 		}
 		return nil
 	}); err != nil {
@@ -163,6 +150,13 @@ func InstallLinuxUser(l config.Layout, opt Options, m svc.Manager) error {
 		if err := systemctl("start", svc.UnitName); err != nil {
 			stepTrace(op, 9, total, "restore unit state", "failed")
 			return fmt.Errorf("upgrade: failed to restart: %w", err)
+		}
+		restored = true
+	}
+	if !fresh && !wasEnabled {
+		if err := systemctl("disable", svc.UnitName); err != nil {
+			stepTrace(op, 9, total, "restore unit state", "failed")
+			return fmt.Errorf("upgrade: failed to keep autostart off: %w", err)
 		}
 		restored = true
 	}
@@ -237,7 +231,7 @@ func UninstallLinuxUser(l config.Layout, opt Options, m svc.Manager) error {
 	removedAny := false
 	for _, path := range []string{
 		filepath.Join(l.BinDir, config.CLIBinName),
-		filepath.Join(shareDir, uiBinName),
+		filepath.Join(shareDir, svc.UIBinName),
 		l.ChiselPath,
 	} {
 		removed, err := removeIfExists(path)
@@ -329,7 +323,7 @@ func launchTrayIfDesktop(l config.Layout) (launched bool, err error) {
 	if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
 		return false, nil
 	}
-	uiPath := filepath.Join(filepath.Dir(l.ChiselPath), uiBinName)
+	uiPath := filepath.Join(filepath.Dir(l.ChiselPath), svc.UIBinName)
 	cmd := exec.Command(uiPath)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {

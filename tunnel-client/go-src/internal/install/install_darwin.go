@@ -22,7 +22,7 @@ var uiPlistAsset string
 
 func InstallMacOSUser(l config.Layout, opt Options) error {
 	const op = "install"
-	const total = 7
+	const total = 8
 
 	if opt.Linger {
 		return errors.New("--linger is a Linux user-level install option; macOS has no linger mechanism")
@@ -38,10 +38,20 @@ func InstallMacOSUser(l config.Layout, opt Options) error {
 
 	wasLoaded, err := loadedViaPrint(runner, uid, svc.LaunchdLabel)
 	if err != nil {
-		stepTrace(op, 2, total, "record background program load state", "failed")
+		stepTrace(op, 2, total, "record pre-upgrade state", "failed")
 		return err
 	}
-	stepTrace(op, 2, total, "record background program load state", "done")
+	wasBgDisabled, err := svc.LaunchdLabelDisabled(runner, uid, svc.LaunchdLabel)
+	if err != nil {
+		stepTrace(op, 2, total, "record pre-upgrade state", "failed")
+		return err
+	}
+	wasUIDisabled, err := svc.LaunchdLabelDisabled(runner, uid, svc.LaunchdUILabel)
+	if err != nil {
+		stepTrace(op, 2, total, "record pre-upgrade state", "failed")
+		return err
+	}
+	stepTrace(op, 2, total, "record pre-upgrade state", "done")
 
 	if wasLoaded {
 		if err := svc.BootoutIgnoringMissing(runner, uid, svc.LaunchdLabel); err != nil {
@@ -83,7 +93,27 @@ func InstallMacOSUser(l config.Layout, opt Options) error {
 		stepTrace(op, 6, total, "reload background program", "skipped (was not loaded)")
 	}
 
-	return runStep(op, 7, total, "launch tray", func() error {
+	if wasBgDisabled || wasUIDisabled {
+		if err := runStep(op, 7, total, "restore autostart-off records", func() error {
+			if wasBgDisabled {
+				if err := disableService(runner, uid, svc.LaunchdLabel); err != nil {
+					return fmt.Errorf("upgrade: failed to keep the background program autostart off: %w", err)
+				}
+			}
+			if wasUIDisabled {
+				if err := disableService(runner, uid, svc.LaunchdUILabel); err != nil {
+					return fmt.Errorf("upgrade: failed to keep the tray autostart off: %w", err)
+				}
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	} else {
+		stepTrace(op, 7, total, "restore autostart-off records", "skipped (no disable records)")
+	}
+
+	return runStep(op, 8, total, "launch tray", func() error {
 		return launchTray(l)
 	})
 }
@@ -166,6 +196,17 @@ func enableService(run Runner, uid int, label string) error {
 	return nil
 }
 
+func disableService(run Runner, uid int, label string) error {
+	code, out, err := run(svc.CallTimeout, "launchctl", "disable", svc.LaunchdServiceTarget(uid, label))
+	if err != nil {
+		return err
+	}
+	if code != 0 {
+		return fmt.Errorf("launchctl disable exit code %d: %s", code, strings.TrimSpace(out))
+	}
+	return nil
+}
+
 func loadedViaPrint(run Runner, uid int, label string) (bool, error) {
 	code, _, err := run(svc.CallTimeout, "launchctl", "print", svc.LaunchdServiceTarget(uid, label))
 	if err != nil {
@@ -186,7 +227,7 @@ func bootstrapPlist(run Runner, uid int, plistPath string) error {
 }
 
 func launchTray(l config.Layout) error {
-	uiPath := filepath.Join(l.BinDir, uiBinName)
+	uiPath := filepath.Join(l.BinDir, svc.UIBinName)
 	cmd := exec.Command(uiPath)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {

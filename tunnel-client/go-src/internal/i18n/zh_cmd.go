@@ -17,8 +17,10 @@ func init() {
 		"get service manager: %w": "获取服务管理器: %w",
 		"configure accepts exactly one argument --stdin (usage: configure --stdin)": "configure 只接受唯一参数 --stdin（用法：configure --stdin）",
 
-		"%s does not accept arguments (got %q)":   "%s 不接受参数（得到了 %q）",
-		"logs does not accept arguments (got %q)": "logs 不接受参数（得到了 %q）",
+		"%s does not accept arguments (got %q)":                                    "%s 不接受参数（得到了 %q）",
+		"logs does not accept arguments (got %q)":                                  "logs 不接受参数（得到了 %q）",
+		"unknown autostart argument %q: expected on, off, or no argument to query": "不认识的 autostart 参数 %q：应为 on、off，或不带参数查询",
+		"autostart accepts at most one argument (got %d)":                          "autostart 最多接受一个参数（收到了 %d 个）",
 		"no logs yet: %s does not exist — the background program has not run yet (run configure first to save the config; the service manager starts it after install)": "还没有日志：%s 不存在——后台程序还没跑过（先 configure 保存配置，装好后由服务管理器拉起）",
 		"read log file %s: %w":                               "读日志文件 %s: %w",
 		"prepare-upgrade does not accept arguments (got %q)": "prepare-upgrade 不接受参数（得到了 %q）",

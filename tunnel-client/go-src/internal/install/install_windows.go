@@ -15,7 +15,6 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
-	"golang.org/x/sys/windows/registry"
 
 	"github.com/qiangyt/kailash/tunnel-client/internal/config"
 	"github.com/qiangyt/kailash/tunnel-client/internal/runstate"
@@ -24,91 +23,21 @@ import (
 
 var taskAsset string
 
-const trayImageName = uiBinName + ".exe"
-
 const (
-	runKeyPath    = `Software\Microsoft\Windows\CurrentVersion\Run`
 	envKeyPath    = `Environment`
 	pathValueName = `Path`
 )
 
-func uiBinPath(l config.Layout) string {
-	return filepath.Join(l.BinDir, trayImageName)
-}
+var regStoreImpl svc.RegStore = svc.WindowsRegStore{}
 
-type regStore interface {
-
-	getString(keyPath, valueName string) (data string, expand bool, exists bool, err error)
-
-	setString(keyPath, valueName, data string, expand bool) error
-
-	deleteValue(keyPath, valueName string) error
-}
-
-type windowsRegStore struct{}
-
-func (windowsRegStore) getString(keyPath, valueName string) (string, bool, bool, error) {
-	k, err := registry.OpenKey(registry.CURRENT_USER, keyPath, registry.QUERY_VALUE)
-	if err != nil {
-		if errors.Is(err, registry.ErrNotExist) {
-			return "", false, false, nil
-		}
-		return "", false, false, fmt.Errorf("failed to open registry key HKCU\\%s: %w", keyPath, err)
-	}
-
-	defer k.Close()
-	data, typ, err := k.GetStringValue(valueName)
-	if err != nil {
-		if errors.Is(err, registry.ErrNotExist) {
-			return "", false, false, nil
-		}
-
-		return "", false, false, fmt.Errorf("failed to read registry value HKCU\\%s\\%s: %w", keyPath, valueName, err)
-	}
-	return data, typ == registry.EXPAND_SZ, true, nil
-}
-
-func (windowsRegStore) setString(keyPath, valueName, data string, expand bool) error {
-
-	k, _, err := registry.CreateKey(registry.CURRENT_USER, keyPath, registry.SET_VALUE)
-	if err != nil {
-		return fmt.Errorf("failed to open/create registry key HKCU\\%s: %w", keyPath, err)
-	}
-	defer k.Close()
-	if expand {
-		err = k.SetExpandStringValue(valueName, data)
-	} else {
-		err = k.SetStringValue(valueName, data)
-	}
-	if err != nil {
-		return fmt.Errorf("failed to write registry value HKCU\\%s\\%s: %w", keyPath, valueName, err)
-	}
-	return nil
-}
-
-func (windowsRegStore) deleteValue(keyPath, valueName string) error {
-	k, err := registry.OpenKey(registry.CURRENT_USER, keyPath, registry.SET_VALUE)
-	if err != nil {
-		if errors.Is(err, registry.ErrNotExist) {
-			return nil
-		}
-		return fmt.Errorf("failed to open registry key HKCU\\%s: %w", keyPath, err)
-	}
-	defer k.Close()
-	if err := k.DeleteValue(valueName); err != nil && !errors.Is(err, registry.ErrNotExist) {
-		return fmt.Errorf("failed to delete registry value HKCU\\%s\\%s: %w", keyPath, valueName, err)
-	}
-	return nil
-}
-
-var regStoreImpl regStore = windowsRegStore{}
+var newSvcManager = svc.New
 
 var processAlive = svc.ProcessAlive
 
 var processState = svc.ProcessAliveState
 
 var launchTray = func(l config.Layout) error {
-	if err := exec.Command(uiBinPath(l)).Start(); err != nil {
+	if err := exec.Command(svc.UIBinPath(l)).Start(); err != nil {
 		return fmt.Errorf("failed to launch tray: %w", err)
 	}
 	return nil
@@ -116,7 +45,7 @@ var launchTray = func(l config.Layout) error {
 
 func InstallWindowsUser(l config.Layout, opt Options) error {
 	const op = "install"
-	const total = 8
+	const total = 9
 
 	if opt.Linger {
 		return errors.New("--linger is a Linux user-level install option; Windows has no linger mechanism")
@@ -129,6 +58,15 @@ func InstallWindowsUser(l config.Layout, opt Options) error {
 	taskName, err := svc.ScheduledTaskName()
 	if err != nil {
 		return err
+	}
+
+	autostartManager, err := newSvcManager(l)
+	if err != nil {
+		return err
+	}
+	priorAutostartOn, err := autostartManager.Enabled()
+	if err != nil {
+		return fmt.Errorf("cannot determine the pre-upgrade autostart preference: %w", err)
 	}
 
 	if err := runStep(op, 1, total, "kill tray", killTray); err != nil {
@@ -165,7 +103,7 @@ func InstallWindowsUser(l config.Layout, opt Options) error {
 	}
 
 	if err := runStep(op, 4, total, "write tray autostart value", func() error {
-		return regStoreImpl.setString(runKeyPath, uiBinName, uiBinPath(l), false)
+		return regStoreImpl.SetString(svc.WindowsRunKeyPath, svc.UIBinName, svc.UIBinPath(l), false)
 	}); err != nil {
 		return err
 	}
@@ -203,7 +141,19 @@ func InstallWindowsUser(l config.Layout, opt Options) error {
 		stepTrace(op, 7, total, "restore task state", "skipped (task disabled or not installed)")
 	}
 
-	return runStep(op, 8, total, "launch tray", func() error {
+	if exists && !priorAutostartOn {
+		if err := runStep(op, 8, total, "restore autostart preference", func() error {
+			return autostartManager.SetAutostart(false)
+		}); err != nil {
+			return fmt.Errorf("upgrade: failed to keep autostart off: %w", err)
+		}
+	} else if exists {
+		stepTrace(op, 8, total, "restore autostart preference", "skipped (was on)")
+	} else {
+		stepTrace(op, 8, total, "restore autostart preference", "skipped (fresh install)")
+	}
+
+	return runStep(op, 9, total, "launch tray", func() error {
 		return launchTray(l)
 	})
 }
@@ -252,7 +202,7 @@ func UninstallWindowsUser(l config.Layout, opt Options) error {
 	}
 
 	if err := runStep(op, 4, total, "remove tray autostart value", func() error {
-		return regStoreImpl.deleteValue(runKeyPath, uiBinName)
+		return regStoreImpl.DeleteValue(svc.WindowsRunKeyPath, svc.UIBinName)
 	}); err != nil {
 		return err
 	}
@@ -419,7 +369,7 @@ func importTaskXML(l config.Layout, taskName, sid string) error {
 const taskkillNotFoundExitCode = 128
 
 func killTray() error {
-	code, out, err := runner(svc.CallTimeout, "taskkill", "/F", "/IM", trayImageName)
+	code, out, err := runner(svc.CallTimeout, "taskkill", "/F", "/IM", svc.TrayImageName)
 	if err != nil {
 		return err
 	}
@@ -465,7 +415,7 @@ var broadcastSettingChange = func() {
 }
 
 func ensurePathEntry(binDir string) error {
-	data, expand, exists, err := regStoreImpl.getString(envKeyPath, pathValueName)
+	data, expand, exists, err := regStoreImpl.GetString(envKeyPath, pathValueName)
 	if err != nil {
 		return err
 	}
@@ -473,7 +423,7 @@ func ensurePathEntry(binDir string) error {
 		return nil
 	}
 
-	if err := regStoreImpl.setString(envKeyPath, pathValueName, appendPathEntry(data, binDir), expand || !exists); err != nil {
+	if err := regStoreImpl.SetString(envKeyPath, pathValueName, appendPathEntry(data, binDir), expand || !exists); err != nil {
 		return err
 	}
 	broadcastSettingChange()
@@ -481,7 +431,7 @@ func ensurePathEntry(binDir string) error {
 }
 
 func removePathEntry(binDir string) error {
-	data, expand, exists, err := regStoreImpl.getString(envKeyPath, pathValueName)
+	data, expand, exists, err := regStoreImpl.GetString(envKeyPath, pathValueName)
 	if err != nil {
 		return err
 	}
@@ -501,7 +451,7 @@ func removePathEntry(binDir string) error {
 		return nil
 	}
 
-	if err := regStoreImpl.setString(envKeyPath, pathValueName, strings.Join(kept, ";"), expand); err != nil {
+	if err := regStoreImpl.SetString(envKeyPath, pathValueName, strings.Join(kept, ";"), expand); err != nil {
 		return err
 	}
 

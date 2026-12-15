@@ -76,6 +76,26 @@ func (m *systemdCore) Enabled() (bool, error) {
 	return state == "enabled", nil
 }
 
+func (m *systemdCore) SetAutostart(on bool) error {
+	_, exists, err := m.enabledState()
+	if err != nil {
+		return i18n.Errorf("cannot verify whether the unit exists: %w", err)
+	}
+	if !exists {
+		return i18n.Errorf("cannot change autostart: %w (not installed yet?)", ErrUnitMissing)
+	}
+	if on {
+		if err := m.runOK("enable"); err != nil {
+			return i18n.Errorf("failed to enable unit: %w", err)
+		}
+		return nil
+	}
+	if err := m.runOK("disable"); err != nil {
+		return i18n.Errorf("failed to disable autostart: %w", err)
+	}
+	return nil
+}
+
 func (m *systemdCore) Start() error {
 	if err := m.runOK("enable"); err != nil {
 		return i18n.Errorf("failed to enable unit: %w", err)

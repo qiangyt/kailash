@@ -52,6 +52,10 @@ type schedtaskManager struct {
 	alive func(pid int, expected ...string) bool
 
 	aliveState func(pid int, expected ...string) ProcessState
+
+	reg RegStore
+
+	uiPath string
 }
 
 func newSchedtask(l config.Layout) (*schedtaskManager, error) {
@@ -66,6 +70,8 @@ func newSchedtask(l config.Layout) (*schedtaskManager, error) {
 		expectedPaths: []string{l.CLIPath(), l.BackgroundPath()},
 		alive:         ProcessAlive,
 		aliveState:    ProcessAliveState,
+		reg:           WindowsRegStore{},
+		uiPath:        UIBinPath(l),
 	}, nil
 }
 
@@ -199,7 +205,41 @@ func (m *schedtaskManager) Enabled() (bool, error) {
 	if !exists {
 		return false, nil
 	}
-	return taskEnabledFromXML(xmlText), nil
+	if !taskEnabledFromXML(xmlText) {
+		return false, nil
+	}
+	_, _, runExists, err := m.reg.GetString(WindowsRunKeyPath, UIBinName)
+	if err != nil {
+		return false, err
+	}
+	return runExists, nil
+}
+
+func (m *schedtaskManager) SetAutostart(on bool) error {
+	exists, _, err := m.queryTaskXML()
+	if err != nil {
+		return i18n.Errorf("cannot verify whether the scheduled task exists: %w", err)
+	}
+	if !exists {
+		return i18n.Errorf("cannot change autostart: the scheduled task does not exist (not installed?)")
+	}
+	if on {
+		if err := m.runOK("/change", "/tn", m.taskName, "/enable"); err != nil {
+			return i18n.Errorf("failed to enable the scheduled task: %w", err)
+		}
+
+		if err := m.reg.SetString(WindowsRunKeyPath, UIBinName, m.uiPath, false); err != nil {
+			return i18n.Errorf("failed to write the tray autostart registry value: %w", err)
+		}
+		return nil
+	}
+	if err := m.runOK("/change", "/tn", m.taskName, "/disable"); err != nil {
+		return i18n.Errorf("failed to disable the scheduled task: %w", err)
+	}
+	if err := m.reg.DeleteValue(WindowsRunKeyPath, UIBinName); err != nil {
+		return i18n.Errorf("failed to remove the tray autostart registry value: %w", err)
+	}
+	return nil
 }
 
 func (m *schedtaskManager) Start() error {

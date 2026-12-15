@@ -17,6 +17,8 @@ type Manager interface {
 
 	Enabled() (bool, error)
 
+	SetAutostart(on bool) error
+
 	Start() error
 
 	Stop() error
@@ -31,6 +33,8 @@ func New(l config.Layout) (Manager, error) {
 }
 
 const CallTimeout = 30 * time.Second
+
+const UIBinName = "kailash-tunnel-client-ui"
 
 type cmdRunner func(timeout time.Duration, name string, args ...string) (code int, output string, err error)
 

@@ -35,7 +35,7 @@ var (
 
 var availableCommands = []string{
 	"version", "status", "run", "check",
-	"configure", "start", "stop", "restart", "logs", "install", "uninstall",
+	"configure", "start", "stop", "restart", "autostart", "logs", "install", "uninstall",
 	"prepare-upgrade",
 }
 
@@ -76,6 +76,8 @@ func run(args []string) (string, error) {
 		return runControl("stop", rest, stopFn)
 	case "restart":
 		return runControl("restart", rest, restartFn)
+	case "autostart":
+		return runAutostart(rest)
 	case "logs":
 		return runLogs(rest)
 	case "install":
@@ -236,6 +238,19 @@ var (
 	stopFn    = func(l config.Layout) error { return controlWithManager(l, svc.Stop) }
 	restartFn = func(l config.Layout) error { return controlWithManager(l, svc.Restart) }
 
+	autostartFn = func(l config.Layout, on bool) error {
+		return controlWithManager(l, func(l config.Layout, m svc.Manager) error {
+			return svc.Autostart(l, m, on)
+		})
+	}
+	autostartQueryFn = func(l config.Layout) (bool, error) {
+		m, err := svc.New(l)
+		if err != nil {
+			return false, err
+		}
+		return m.Enabled()
+	}
+
 	installFn   = installUser
 	uninstallFn = uninstallUser
 
@@ -365,6 +380,51 @@ func runControl(name string, args []string, op func(config.Layout) error) (strin
 		return "", err
 	}
 	return "", op(layout)
+}
+
+func runAutostart(args []string) (string, error) {
+	layout, err := detectFn()
+	if err != nil {
+		return "", err
+	}
+	out, exitCode, err := autostartRun(layout, args)
+	if err != nil {
+		return "", err
+	}
+	if exitCode != 0 {
+
+		fmt.Print(out)
+		os.Exit(exitCode)
+	}
+	return out, nil
+}
+
+func autostartRun(l config.Layout, args []string) (string, int, error) {
+	switch len(args) {
+	case 0:
+
+		on, err := autostartQueryFn(l)
+		if err != nil {
+			return "", 0, err
+		}
+		if on {
+			return "on\n", 0, nil
+		}
+		return "off\n", 0, nil
+	case 1:
+		var on bool
+		switch args[0] {
+		case "on":
+			on = true
+		case "off":
+			on = false
+		default:
+			return "", 0, i18n.Errorf("unknown autostart argument %q: expected on, off, or no argument to query", args[0])
+		}
+		return "", 0, autostartFn(l, on)
+	default:
+		return "", 0, i18n.Errorf("autostart accepts at most one argument (got %d)", len(args))
+	}
 }
 
 func runLogs(args []string) (string, error) {

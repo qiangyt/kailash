@@ -15,10 +15,6 @@ type Options struct {
 	Purge  bool
 }
 
-const (
-	uiBinName = "kailash-tunnel-client-ui"
-)
-
 func stepTrace(op string, index, total int, name, outcome string) {
 	fmt.Fprintf(os.Stderr, "[%s] %d/%d %s: %s\n", op, index, total, name, outcome)
 }

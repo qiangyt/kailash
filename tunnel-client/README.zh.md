@@ -184,6 +184,23 @@ KAILASH_EXTRA_DIAL_TARGETS=198.51.100.7,myhost.example.com
   `check --stdin`：读同样的 JSON，退出码 `0`（有效且可达）、`20`（无效）
   或 `24`（连不上 / 认证失败）。
 
+### 开机自启动
+
+三个平台的客户端都会在登录时自动启动（Windows：计划任务 + 注册表
+`Run` 值；macOS：两个 LaunchAgent；Linux：systemd 用户单元 + XDG
+autostart 条目）。配置窗口里有**开机自启动**开关，命令行也有对应命令：
+
+```bash
+kailash-tunnel-client autostart          # 查询：输出 "on" 或 "off"
+kailash-tunnel-client autostart off      # 关闭
+kailash-tunnel-client autostart on       # 开启
+```
+
+开关只改变**下次登录**的行为——不会启动或停止当前正在运行的隧道。
+停止客户端（`stop` 或托盘的停止）也会一并撤销自启；启动则恢复。两者
+驱动的是同一份底层状态，开关显示的永远是真实状态。重装或升级都会
+保留你的选择。
+
 ## 以 Docker 运行
 
 Docker 形态**仅限 Linux**：容器用 `network_mode: host`，因为拨号目标是

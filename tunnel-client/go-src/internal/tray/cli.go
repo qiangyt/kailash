@@ -150,6 +150,39 @@ func (c *Client) Restart() error {
 	return c.control("restart")
 }
 
+func (c *Client) AutostartEnabled() (bool, error) {
+	code, stdout, runErr := c.run([]string{"autostart"}, ConfigureInput{}, "", false)
+	if runErr != nil && code < 0 {
+		return false, runErr
+	}
+	if code != 0 {
+		return false, unexpectedExit("autostart", code, stdout, runErr)
+	}
+	switch strings.TrimSpace(string(stdout)) {
+	case "on":
+		return true, nil
+	case "off":
+		return false, nil
+	default:
+		return false, i18n.Errorf("unexpected autostart output: %q", strings.TrimSpace(string(stdout)))
+	}
+}
+
+func (c *Client) SetAutostart(on bool) error {
+	arg := "off"
+	if on {
+		arg = "on"
+	}
+	code, stdout, err := c.run([]string{"autostart", arg}, ConfigureInput{}, "", false)
+	if err != nil && code < 0 {
+		return err
+	}
+	if code != 0 {
+		return unexpectedExit("autostart", code, stdout, err)
+	}
+	return err
+}
+
 func (c *Client) control(command string) error {
 	code, stdout, err := c.run([]string{command}, ConfigureInput{}, "", false)
 	if err != nil && code < 0 {

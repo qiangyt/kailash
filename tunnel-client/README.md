@@ -216,6 +216,27 @@ starts; changing it requires a restart (see below).
   the same JSON and exits `0` (valid and reachable), `20` (invalid) or
   `24` (could not connect / authentication failed).
 
+### Launch at login
+
+The client starts itself at login on all three platforms (Windows:
+scheduled task plus a registry `Run` value; macOS: two LaunchAgents;
+Linux: the systemd user unit plus an XDG autostart entry). The
+configuration window has a **Launch at login** switch for this, and the
+CLI has a matching command:
+
+```bash
+kailash-tunnel-client autostart          # query: prints "on" or "off"
+kailash-tunnel-client autostart off      # disable
+kailash-tunnel-client autostart on       # enable
+```
+
+Toggling the switch changes the **next** login only — it never starts or
+stops the tunnel that is currently running. Stopping the client
+(`stop`, or the tray's stop) also disables launch at login; starting it
+re-enables. Both actions drive the same underlying state, so the switch
+always shows the real one. Reinstalling or upgrading preserves the
+choice you made.
+
 ## Running in Docker
 
 The Docker form is **Linux only**: the container uses `network_mode: host`

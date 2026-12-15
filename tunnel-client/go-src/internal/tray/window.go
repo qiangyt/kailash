@@ -13,6 +13,8 @@ import (
 type ConfigClient interface {
 	Configure(ConfigureInput) (ConfigureResult, error)
 	Check(ConfigureInput) (CheckResult, error)
+	AutostartEnabled() (bool, error)
+	SetAutostart(on bool) error
 }
 
 type ConfigView struct {
@@ -22,11 +24,14 @@ type ConfigView struct {
 	Password     *ui.Signal[string]
 	SocksPort    *ui.Signal[string]
 	ExtraDials   *ui.Signal[string]
+	Autostart    *ui.Signal[bool]
 	Status       *ui.Signal[string]
 	Saving       *ui.Signal[bool]
 	PasswordHint *ui.Signal[string]
 
 	ctx *ui.Context
+
+	autostartSeq int
 
 	mu     sync.Mutex
 	closed bool
@@ -41,6 +46,7 @@ func NewConfigView(client ConfigClient) *ConfigView {
 		Password:     ui.NewSignal(""),
 		SocksPort:    ui.NewSignal(""),
 		ExtraDials:   ui.NewSignal(""),
+		Autostart:    ui.NewSignal(false),
 		Status:       ui.NewSignal(i18n.Tr("Enter connection information")),
 		Saving:       ui.NewSignal(false),
 		PasswordHint: ui.NewSignal(""),
@@ -62,6 +68,7 @@ func (v *ConfigView) view() {
 		labeledInput(i18n.Tr("SOCKS port"), v.SocksPort, false)
 		labeledInput(i18n.Tr("Extra allowed targets"), v.ExtraDials, false)
 		ui.Text(i18n.Tr("Beyond loopback (127.0.0.1, ::1), destinations the tunnel may connect to; add more here if needed, e.g. 192.168.1.20:8080, separated by commas")).Style(style.Gap(8))
+		v.autostartRow()
 		ui.Text(v.Status).Style(style.Gap(8))
 		ui.Row().Style(style.Gap(12), style.Align(style.End)).Children(func() {
 			ui.Button(i18n.Tr("Test Connection")).Disabled(func() bool { return v.Saving.Get() }).OnClick(v.testConnection)
@@ -75,6 +82,65 @@ func labeledInput(label string, value *ui.Signal[string], password bool) {
 		caption := ui.Text(label).Style(style.Width(120))
 		ui.TextInput(value).Password(password).LabelledBy(caption).Style(style.Width(style.Fill))
 	})
+}
+
+func (v *ConfigView) autostartRow() {
+	ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+		ui.Toggle(v.Autostart, i18n.Tr("Launch at login")).OnChange(v.autostartChanged)
+	})
+}
+
+func (v *ConfigView) autostartChanged() {
+	on := v.Autostart.Get()
+	if !v.tryBeginAutostart() {
+		v.Autostart.Set(!on)
+		return
+	}
+	v.autostartSeq++
+	seq := v.autostartSeq
+	go func() {
+		defer v.finish()
+		err := v.client.SetAutostart(on)
+		v.ctx.Post(func() {
+			defer v.complete()
+			if seq != v.autostartSeq {
+				return
+			}
+			if err != nil {
+				v.Autostart.Set(!on)
+				v.setError(i18n.Tr("Failed to change launch-at-login: "), err, "")
+			}
+		})
+	}()
+}
+
+func (v *ConfigView) tryBeginAutostart() bool {
+	if v.Saving.Get() {
+		return false
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.closed {
+		return false
+	}
+	v.wg.Add(1)
+	v.Saving.Set(true)
+	return true
+}
+
+func (v *ConfigView) beginAutostartQuery() int {
+	if v.Saving.Get() {
+		return 0
+	}
+	v.autostartSeq++
+	return v.autostartSeq
+}
+
+func (v *ConfigView) applyAutostartQuery(seq int, enabled bool) {
+	if seq != v.autostartSeq || v.Saving.Get() {
+		return
+	}
+	v.Autostart.Set(enabled)
 }
 
 func (v *ConfigView) input() (ConfigureInput, string, error) {

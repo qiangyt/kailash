@@ -423,12 +423,36 @@ func (a *App) prefillFromStatus() {
 func (a *App) showConfig() {
 
 	a.prefillFromStatus()
+	a.prefillAutostart()
 	if a.window == nil {
 		return
 	}
 	a.window.Restore()
 	a.window.Show()
 	a.window.Focus()
+}
+
+func (a *App) prefillAutostart() {
+	a.controlMu.Lock()
+	if a.quitting || a.waiting {
+		a.controlMu.Unlock()
+		return
+	}
+	seq := a.view.beginAutostartQuery()
+	if seq == 0 {
+		a.controlMu.Unlock()
+		return
+	}
+	a.controlWG.Add(1)
+	a.controlMu.Unlock()
+	go func() {
+		defer a.controlWG.Done()
+		enabled, err := a.client.AutostartEnabled()
+		a.postToUI(func() { a.view.applyAutostartQuery(seq, enabled) })
+		if err != nil {
+			log.Print(i18n.Trf("failed to query launch-at-login state: %v", err))
+		}
+	}()
 }
 
 func (a *App) clickToggle(_ *mygo.MenuItem, _ *mygo.Window) {

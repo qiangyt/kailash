@@ -33,22 +33,24 @@ type launchdManager struct {
 
 	uid int
 
-	label      string
-	plistPath  string
-	stateDir   string
-	cliPath    string
-	chiselPath string
+	label       string
+	plistPath   string
+	uiPlistPath string
+	stateDir    string
+	cliPath     string
+	chiselPath  string
 }
 
 func newLaunchd(l config.Layout) *launchdManager {
 	return &launchdManager{
-		run:        RunCommand,
-		uid:        os.Getuid(),
-		label:      LaunchdLabel,
-		plistPath:  LaunchAgentsPlistPath(l.Home, LaunchdLabel),
-		stateDir:   l.StateDir,
-		cliPath:    l.CLIPath(),
-		chiselPath: l.ChiselPath,
+		run:         RunCommand,
+		uid:         os.Getuid(),
+		label:       LaunchdLabel,
+		plistPath:   LaunchAgentsPlistPath(l.Home, LaunchdLabel),
+		uiPlistPath: LaunchAgentsPlistPath(l.Home, LaunchdUILabel),
+		stateDir:    l.StateDir,
+		cliPath:     l.CLIPath(),
+		chiselPath:  l.ChiselPath,
 	}
 }
 
@@ -74,14 +76,18 @@ func (m *launchdManager) runOK(sub string, args ...string) error {
 }
 
 func (m *launchdManager) plistInstalled() (bool, error) {
-	_, err := os.Stat(m.plistPath)
+	return plistExistsAt(m.plistPath)
+}
+
+func plistExistsAt(path string) (bool, error) {
+	_, err := os.Stat(path)
 	switch {
 	case err == nil:
 		return true, nil
 	case os.IsNotExist(err):
 		return false, nil
 	default:
-		return false, i18n.Errorf("cannot verify whether plist %s exists: %w", m.plistPath, err)
+		return false, i18n.Errorf("cannot verify whether plist %s exists: %w", path, err)
 	}
 }
 
@@ -109,14 +115,58 @@ func (m *launchdManager) Running() (bool, error) {
 }
 
 func (m *launchdManager) Enabled() (bool, error) {
-	installed, err := m.plistInstalled()
+	bgInstalled, err := plistExistsAt(m.plistPath)
 	if err != nil {
 		return false, err
 	}
-	if !installed {
+	uiInstalled, err := plistExistsAt(m.uiPlistPath)
+	if err != nil {
+		return false, err
+	}
+	if !bgInstalled || !uiInstalled {
 		return false, nil
 	}
-	code, out, err := m.launchctl("print-disabled", fmt.Sprintf("gui/%d", m.uid))
+
+	bgDisabled, err := LaunchdLabelDisabled(m.run, m.uid, LaunchdLabel)
+	if err != nil || bgDisabled {
+		return false, err
+	}
+	uiDisabled, err := LaunchdLabelDisabled(m.run, m.uid, LaunchdUILabel)
+	if err != nil {
+		return false, err
+	}
+	return !uiDisabled, nil
+}
+
+func (m *launchdManager) SetAutostart(on bool) error {
+	bgInstalled, err := plistExistsAt(m.plistPath)
+	if err != nil {
+		return err
+	}
+	uiInstalled, err := plistExistsAt(m.uiPlistPath)
+	if err != nil {
+		return err
+	}
+	if !bgInstalled && !uiInstalled {
+		return i18n.Errorf("cannot change autostart: %w (not installed yet?)", ErrUnitMissing)
+	}
+	for _, label := range []string{LaunchdLabel, LaunchdUILabel} {
+		sub := "disable"
+		if on {
+			sub = "enable"
+		}
+		if err := m.runOK(sub, LaunchdServiceTarget(m.uid, label)); err != nil {
+			if on {
+				return i18n.Errorf("failed to enable autostart of %s: %w", label, err)
+			}
+			return i18n.Errorf("failed to disable autostart of %s: %w", label, err)
+		}
+	}
+	return nil
+}
+
+func LaunchdLabelDisabled(run func(timeout time.Duration, name string, args ...string) (code int, output string, err error), uid int, label string) (bool, error) {
+	code, out, err := run(CallTimeout, "launchctl", "print-disabled", fmt.Sprintf("gui/%d", uid))
 	if err != nil {
 		return false, err
 	}
@@ -129,18 +179,18 @@ func (m *launchdManager) Enabled() (bool, error) {
 			continue
 		}
 		name := strings.Trim(strings.TrimSpace(line[:eq]), `"`)
-		if name != m.label {
+		if name != label {
 			continue
 		}
 		switch strings.TrimSpace(line[eq+len("=>"):]) {
 		case "true", "disabled":
-			return false, nil
-		case "false", "enabled":
 			return true, nil
+		case "false", "enabled":
+			return false, nil
 		}
 
 	}
-	return true, nil
+	return false, nil
 }
 
 func (m *launchdManager) Start() error {
