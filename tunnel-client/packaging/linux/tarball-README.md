@@ -1,5 +1,7 @@
 # Kailash Tunnel Client (Linux user install)
 
+English | [简体中文](README.zh.md)
+
 This archive contains the per-user distribution of the Kailash test-resource
 tunnel client: the command line program, the tray application, and the
 `chisel` binary the tunnel runs on. No root privileges are needed.

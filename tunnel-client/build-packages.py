@@ -1264,9 +1264,12 @@ TARBALL_EXECUTABLE_NAMES: tuple[str, str, str] = (
     "kailash-tunnel-client-ui",
     "chisel",
 )
-TARBALL_README_NAME: str = "README.md"
 
-TARBALL_README_SOURCE: Path = PACKAGING_LINUX_DIR / "tarball-README.md"
+TARBALL_README_NAMES: tuple[str, str] = ("README.md", "README.zh.md")
+TARBALL_README_SOURCES: dict[str, Path] = {
+    "README.md": PACKAGING_LINUX_DIR / "tarball-README.md",
+    "README.zh.md": PACKAGING_LINUX_DIR / "tarball-README.zh.md",
+}
 
 CHISEL_LICENSE_NAME: str = "chisel-LICENSE.txt"
 CHISEL_LICENSE_SOURCE: Path = TUNNEL_ROOT / "packaging" / "third-party" / "chisel" / "LICENSE.txt"
@@ -1283,10 +1286,8 @@ def package_linux_targz(
 ) -> Path:
 
     build_dir: Path = dist_dir / f"linux-{arch}"
-    sources: dict[str, Path] = {
-        name: build_dir / name for name in (*TARBALL_EXECUTABLE_NAMES, TARBALL_README_NAME)
-    }
-    sources[TARBALL_README_NAME] = TARBALL_README_SOURCE
+    sources: dict[str, Path] = {name: build_dir / name for name in TARBALL_EXECUTABLE_NAMES}
+    sources.update(TARBALL_README_SOURCES)
     sources[CHISEL_LICENSE_NAME] = CHISEL_LICENSE_SOURCE
     for name, path in sources.items():
         if not path.is_file():
@@ -1301,7 +1302,7 @@ def package_linux_targz(
         directory.uid = directory.gid = 0
         directory.uname = directory.gname = ""
         tar.addfile(directory)
-        for name in (*TARBALL_EXECUTABLE_NAMES, TARBALL_README_NAME, CHISEL_LICENSE_NAME):
+        for name in (*TARBALL_EXECUTABLE_NAMES, *TARBALL_README_NAMES, CHISEL_LICENSE_NAME):
             source: Path = sources[name]
             info: tarfile.TarInfo = tar.gettarinfo(str(source), arcname=f"{TARBALL_TOP_DIR}/{name}")
 

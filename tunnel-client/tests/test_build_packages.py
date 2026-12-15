@@ -170,7 +170,8 @@ class BuildPackages(Protocol):
     DEB_UI_EXPECTED_FILES: Mapping[str, str]
     TARBALL_TOP_DIR: str
     TARBALL_EXECUTABLE_NAMES: Sequence[str]
-    TARBALL_README_SOURCE: Path
+    TARBALL_README_NAMES: Sequence[str]
+    TARBALL_README_SOURCES: dict[str, Path]
 
     def nfpm_spec(self, pins: Mapping[str, str]) -> tuple[str, str, str]: ...
 
@@ -2555,17 +2556,18 @@ def test_package_linux_targz_members_modes_and_top_dir(tmp_path: Path) -> None:
         f"{top}/kailash-tunnel-client-ui",
         f"{top}/chisel",
         f"{top}/README.md",
+        f"{top}/README.zh.md",
         f"{top}/{build.CHISEL_LICENSE_NAME}",
     ]
     assert members[0].isdir() and members[0].mode == 0o755
     for member in members[1:4]:
         assert member.isfile() and member.mode == 0o755
-    for member in members[4:6]:
+    for member in members[4:7]:
         assert member.isfile() and member.mode == 0o644
 
     assert all(member.uid == 0 and member.gid == 0 for member in members)
 
-def test_package_linux_targz_readme_comes_from_packaging_dir(tmp_path: Path) -> None:
+def test_package_linux_targz_readmes_come_from_packaging_dir(tmp_path: Path) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = prepare_tarball_sources(tmp_path, build)
@@ -2574,8 +2576,9 @@ def test_package_linux_targz_readme_comes_from_packaging_dir(tmp_path: Path) -> 
     output: Path = build.package_linux_targz(TARBALL_VERSION_UNDER_TEST, "amd64", dist, output_dir)
 
     with tarfile.open(output, "r:gz") as tar:
-        payload: bytes = tar.extractfile(f"{build.TARBALL_TOP_DIR}/README.md").read()  # type: ignore[union-attr]
-    assert payload == build.TARBALL_README_SOURCE.read_bytes()
+        for name in build.TARBALL_README_NAMES:
+            payload: bytes = tar.extractfile(f"{build.TARBALL_TOP_DIR}/{name}").read()  # type: ignore[union-attr]
+            assert payload == build.TARBALL_README_SOURCES[name].read_bytes()
 
 def test_package_linux_targz_missing_executable_fails(tmp_path: Path) -> None:
 
@@ -2589,12 +2592,15 @@ def test_package_linux_targz_missing_executable_fails(tmp_path: Path) -> None:
 
     assert not output_dir.exists()
 
-def test_package_linux_targz_missing_readme_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("readme_name", ["README.md", "README.zh.md"])
+def test_package_linux_targz_missing_readme_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, readme_name: str
+) -> None:
 
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = prepare_tarball_sources(tmp_path, build)
 
-    monkeypatch.setattr(build, "TARBALL_README_SOURCE", tmp_path / "missing-readme.md")
+    monkeypatch.setitem(build.TARBALL_README_SOURCES, readme_name, tmp_path / "missing-readme.md")
     output_dir: Path = tmp_path / "out"
 
     with pytest.raises(RuntimeError, match="README"):

@@ -123,7 +123,9 @@ jobs:
             expected="$(printf '%s\n' \
               'kailash-tunnel-client/' \
               'kailash-tunnel-client/README.md' \
+              'kailash-tunnel-client/README.zh.md' \
               'kailash-tunnel-client/chisel' \
+              'kailash-tunnel-client/chisel-LICENSE.txt' \
               'kailash-tunnel-client/kailash-tunnel-client' \
               'kailash-tunnel-client/kailash-tunnel-client-ui' | sort)"
             test "$members" = "$expected"
@@ -131,6 +133,7 @@ jobs:
             for member in \
               "Kailash Tunnel Client.app/Contents/Info.plist" \
               "Kailash Tunnel Client.app/Contents/MacOS/chisel" \
+              "Kailash Tunnel Client.app/Contents/MacOS/chisel-LICENSE.txt" \
               "Kailash Tunnel Client.app/Contents/MacOS/kailash-tunnel-client" \
               "Kailash Tunnel Client.app/Contents/MacOS/kailash-tunnel-client-ui"
             do
