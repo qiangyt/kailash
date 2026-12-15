@@ -437,8 +437,8 @@ stderr); `2` bad arguments.
 
 ## Building from source
 
-On a Linux machine with Python 3 (standard library only — external tools
-are downloaded automatically):
+On a Linux machine with Python 3.11 or newer (standard library only —
+external tools are downloaded automatically):
 
 ```bash
 python3 tunnel-client/build-packages.py
@@ -448,7 +448,18 @@ This builds the packages for all three platforms (six cross-compile
 targets) in one go. `--linux`, `--macos`, `--windows` limit the platforms;
 `--version` overrides the version string (by default it is read from
 `.mvn/maven.config`). All external tools (Go, the chisel fork, nfpm, zapp,
-resvg) are downloaded at pinned versions and verified against the SHA-256
-values in `tunnel-client/pins.env`.
+resvg, rsrc) are downloaded at pinned versions and verified against the
+SHA-256 values in `tunnel-client/pins.env` — nothing else needs to be
+installed up front. Building the Linux packages additionally requires
+`systemd-analyze` on the build machine (Debian and Ubuntu ship it as part
+of systemd; in a container, install the `systemd` package). On a machine
+without systemd, build only the other two platforms with `--windows` and
+`--macos`.
+
+The build has been verified on Debian 12 and Ubuntu 26.04 (the distro
+GitHub-hosted runners use); other distributions are not promised. Minimal
+container images ship neither `python3` nor `ca-certificates` — install
+both when building inside one (real machines and CI runners already have
+them).
 
 Details: see [PACKAGING.md](PACKAGING.md).

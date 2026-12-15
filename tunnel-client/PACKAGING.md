@@ -7,7 +7,7 @@
 
 ## 一、构建入口：build-packages.py
 
-一条命令出全部产物（在仓根或任意目录执行，只用 Python 标准库）：
+一条命令出全部产物（在仓根或任意目录执行，只用 Python 标准库；Python 不低于 3.11）：
 
 ```bash
 python3 tunnel-client/build-packages.py
@@ -19,11 +19,84 @@ python3 tunnel-client/build-packages.py
 |---|---|
 | `--linux` | 只构建 Linux 产物（2 个 tar.gz + 4 个 deb） |
 | `--macos` | 只构建 macOS 产物（2 个 DMG） |
-| `--windows` | 只构建 Windows 产物（2 个 MSI；内容核对需要 msitools 的 `msiinfo`，见下） |
+| `--windows` | 只构建 Windows 产物（2 个 MSI；打包后做八项内容核对，见第三节） |
 | `--version X.Y.Z` | 版本号；不给则从仓根 `.mvn/maven.config` 的 `-Drevision` 读（必须是 X.Y.Z 三段数字） |
 | `--compile-only` | 只交叉编译选中平台的目标，不打包（调试用） |
 
 三个平台开关都不传时构建全部平台。
+
+### 前提条件
+
+- Python 不低于 3.11（只用标准库，不装任何第三方包）。极简容器镜像（如
+  `debian:12-slim`）连 `python3` 都没有，装的时候把 `ca-certificates`
+  一起装上——脚本要按 sha256 校验下载的外部工具；真实的 Debian 12 /
+  Ubuntu 26.04 机器和 GitHub 的 runner 都自带这两样，不用装。
+- 打 Linux 的包还要求构建机 `PATH` 上有 `systemd-analyze`：`.deb` 里带 systemd
+  单元文件，构建脚本在打包后调 `systemd-analyze verify` 核对它。这是除 Python
+  之外构建脚本唯一依赖的宿主机程序。这个检查的边界：
+  - `systemd-analyze verify` 按构建机上的 systemd 推导单元之间的依赖关系，核对
+    结果和构建机的 systemd 版本绑定。
+  - 实测通过的是 systemd 252（Debian 12）和 259（`ubuntu:26.04` 容器，包版本
+    `259.9-0ubuntu0.1`，和 GitHub Actions `ubuntu-latest` 镜像说明里的相同）；
+    其它 systemd 版本没有测过。
+  - Debian、Ubuntu 自带 `systemd-analyze`；容器里要另装 `systemd` 这个包
+    （`debian:12-slim` 装完 `python3` 之后仍然没有它）。
+  - 不带 systemd 的机器打不了 Linux 的包，只能用 `--windows`、`--macos` 打
+    另外两个平台的。
+- 其余外部工具（Go、nfpm、zapp、resvg、rsrc、chisel fork）不需要预装：构建
+  脚本按 `tunnel-client/pins.env` 的版本钉点自己下载、校验、缓存在
+  `tunnel-client/stage/`（见第二节）。
+- 只在 Debian 12 和 Ubuntu 26.04 这两种系统上验证过（见下节）；别的发行版
+  不承诺。
+
+实测记录（2026-12-15；做法和构建脚本核对 `.deb` 里单元文件的相同：把 `.deb`
+解到一个临时根，把构建机的 `/usr/lib/systemd/system/` 并进这个根，再
+`systemd-analyze verify --root=<根>
+/usr/lib/systemd/system/kailash-tunnel-client.service`）：
+
+| 环境 | systemd 版本 | 结果 |
+|---|---|---|
+| 开发机 Debian 12 | 252（252.39-1~deb12u2） | 通过：无输出，退出码 0 |
+| `ubuntu:26.04` 容器 | 259（259.9-0ubuntu0.1） | 通过：无输出，退出码 0 |
+
+容器里照做的命令（`<仓库>` 代仓库根；容器要能联网装 `systemd` 包，走代理的
+机器给 `docker run` 加 `-e http_proxy=<代理地址>` 等环境变量——大小写两套
+都设，并带 `-e no_proxy=localhost,127.0.0.1 -e NO_PROXY=localhost,127.0.0.1`）：
+
+```bash
+docker run --rm -v <仓库>/tunnel-client/dist:/in:ro ubuntu:26.04 sh -c '
+  apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends systemd binutils
+  mkdir -p /root/k && ar p /in/kailash-tunnel-client_0.10.4_amd64.deb data.tar.gz | tar xz -C /root/k
+  mkdir -p /root/k/usr/lib/systemd/system && cp -a /usr/lib/systemd/system/. /root/k/usr/lib/systemd/system/
+  systemd-analyze --version | head -1
+  systemd-analyze verify --root=/root/k /usr/lib/systemd/system/kailash-tunnel-client.service; echo "退出码=$?"'
+```
+
+两个环境各跑一次：`systemd-analyze --version` 的第一行分别是
+`systemd 252 (252.39-1~deb12u2)` 和 `systemd 259 (259.9-0ubuntu0.1)`；两次
+verify 本身都没有任何输出（没有任何告警），最后一行都是 `退出码=0`。
+
+### 在哪些机器上实测过（2026-12-15）
+
+六个场景全部真实跑完，结果如下。容器场景都从 `stage/` 为空的可写拷贝出发
+（只拷源码树，不带任何缓存），证明外部工具确实由构建脚本自己下载、校验；
+S0 用开发机真实仓的既有缓存。
+
+| 场景 | 机器 | 先装了什么 | 跑的命令 | 退出码 | `dist/` 产物 | `sha256sum -c` |
+|---|---|---|---|---|---|---|
+| S0 | 开发机 Debian 12 | 无 | `python3 tunnel-client/build-packages.py` | 0；再跑一次三个平台全部跳过，退出码也是 0 | 10 个产物 + `SHA256SUMS.txt`，共 11 个文件 | 10/10 OK |
+| S1a | `debian:12-slim` 容器 | `python3`、`ca-certificates` | `python3 tunnel-client/build-packages.py --windows --macos` | 0（389 秒） | 4 个产物，没有 `SHA256SUMS.txt`（部分构建按设计不写清单） | 不适用（没有清单可查） |
+| S1b | `debian:12-slim` 容器（`stage/` 空） | `python3` | `python3 tunnel-client/build-packages.py --linux` | 1（在开头的前提检查处停下，报错点名 `systemd-analyze`；`stage/` 里 0 个文件，`dist/` 不存在） | — | — |
+| S2 | `ubuntu:26.04` 容器 | `python3`、`systemd`、`ca-certificates` | `python3 tunnel-client/build-packages.py --linux --windows --macos` | 0（337 秒） | 11 个文件 | 10/10 OK |
+| S2b | `ubuntu:26.04` 容器，构建前把 `/usr/bin/dpkg-deb` 挪走 | 同 S2 | 同 S2 | 0（343 秒） | 11 个文件 | 10/10 OK |
+| S3 | `ubuntu:26.04` 容器（Python 3.14.4，与 GitHub runner 相同） | 同 S2 | `python3 -m pytest tunnel-client/tests/` | 0（305 个测试全过） | — | — |
+
+- S1a 只选了两个平台：部分构建不写 `SHA256SUMS.txt` 是「输入指纹与跳过」
+  一节写明的设计行为，4 个产物、缺清单不是缺文件。
+- S2b 把 `/usr/bin/dpkg-deb` 挪走后完整构建照样通过，证明 `.deb` 的核对
+  不依赖构建机上的这个工具（脚本自己读 `ar` 归档，见第三节）。
+- 极简容器镜像里没有 `python3` 和 `ca-certificates`，容器场景要先装这两样；
+  真实的 Debian 12 / Ubuntu 26.04 机器和 GitHub 的 runner 都自带。
 
 ### 主流程
 
@@ -57,15 +130,6 @@ python3 tunnel-client/build-packages.py
 只选部分平台时**不写** `SHA256SUMS.txt`——它只覆盖完整构建的 10 个产物，
 写半份清单会让发布方误以为发布物齐全。
 
-### Windows 核对工具 msiinfo 的位置
-
-MSI 打包后的八项内容核对用 msitools 的 `msiinfo`。它不是 pins 管的构建
-依赖：构建机装了就用系统路径 `/usr/bin/msiinfo`；没装就设环境变量
-`TUNNEL_MSIINFO` 指向 `msiinfo` 可执行文件。两处都没有可用工具时构建在
-Windows 打包那一步报错（给出上面两条补救路径），不会跳过核对。Debian/Ubuntu
-上 `sudo apt-get install msitools` 即可；若从 .deb 解包取用，把 `LD_LIBRARY_PATH`
-连同 `TUNNEL_MSIINFO` 一起指过去。
-
 ## 二、外部工具钉版：pins.env
 
 `tunnel-client/pins.env` 是构建用到的全部外部工具的唯一版本来源，共 22 键。
@@ -92,7 +156,7 @@ Windows 打包那一步报错（给出上面两条补救路径），不会跳过
 | # | 产物 | 产出函数（build-packages.py） | 自动核对 |
 |---|---|---|---|
 | 1–2 | `kailash-tunnel-client-<version>-linux-<arch>.tar.gz` | `package_linux_targz`（CLI + 托盘 + chisel + 英文安装说明） | `tar` 清单逐项、三个可执行文件执行位 |
-| 3–4 | `kailash-tunnel-client_<version>_<arch>.deb`（基础包） | `package_deb`（nfpm，`packaging/linux/base.yaml`） | `dpkg-deb -c/-I` 期望文件表与 `Version` 字段、systemd 单元 `systemd-analyze verify`、LICENSE 落 copyright |
+| 3–4 | `kailash-tunnel-client_<version>_<arch>.deb`（基础包） | `package_deb`（nfpm，`packaging/linux/base.yaml`） | 构建脚本自己读 `ar` 归档的控制部分和数据部分：期望文件表与 `Version` 字段、systemd 单元 `systemd-analyze verify`、LICENSE 落 copyright |
 | 5–6 | `kailash-tunnel-client-ui_<version>_<arch>.deb`（UI 包，依赖基础包） | `package_deb`（nfpm，`packaging/linux/ui.yaml`） | 同上（另核 Depends 点名基础包） |
 | 7–8 | `kailash-tunnel-client-<version>-win-<arch>.msi` | `msi_package`（nfpm，`packaging/windows/base.yaml` + 三个 bat） | `msi_verify_package` 八项（见下） |
 | 9–10 | `kailash-tunnel-client-<version>-macos-<arch>.dmg` | `assemble_macos_app` + `build_macos_dmg`（zapp） | `plistlib` 读回 `CFBundleShortVersionString` 断言版本 |
@@ -104,12 +168,20 @@ Windows 打包那一步报错（给出上面两条补救路径），不会跳过
 按版本和架构填好之后的两份 `windows-<arch>.nfpm.yaml`，nfpm 读的是渲染后的
 这一份（2026-12-14 补）。
 
-MSI 的八项内容核对（`msi_verify_package`，Linux 上能做的全部检查）：
+MSI 的八项内容核对（`msi_verify_package`，Linux 上能做的全部检查）由构建脚本
+自己完成：同目录的 `tunnel-client/msi_reader.py`（只用 Python 标准库）直接读
+MSI 文件里的表，脚本按列名取单元格逐项比对，不调用任何外部工具、不用设任何
+环境变量。八项是：
 ① 文件表四个 exe + LICENSE 全落安装目录；② 欢迎页许可框文字与 LICENSE
 逐字相同；③ 属性表无按机器安装属性、摘要字数统计 10（不提权）；④
 `ProductVersion` 等于注入版本；⑤ `UpgradeCode` 等于该架构写死的升级码
 （跨版本不变才能原地升级）；⑥ 注册表表只有记安装位置的一行；⑦ 三个维护
 bat 原样在包里、路径写死；⑧ 自定义动作的安装执行顺序正确。
+
+八项核对的测试素材是一个入库的样本 MSI 和一份用独立工具 `msiinfo` 采的
+基准输出（断言是「新读法渲染出的文本和基准逐字节相同」）；样本和基准的
+位置、重新生成的办法见 `tunnel-client/tests/fixtures/msi/README.md`，
+此处不重复步骤。
 
 Linux 构建机上没有 Windows，MSI 装不装得上归真实机器验收；包内的内容
 检查全部在构建时自动完成。同理，DMG 的挂载与 Gatekeeper 行为归 macOS
@@ -168,7 +240,8 @@ release 下载、按 `pins.env` 校验后放进产物目录。
 ## 六、发布
 
 原生包由公开仓的 GitHub Actions 构建并发布：`release-tunnel-client.yml`
-工作流按 tag 检出、装钉版工具、跑 `python3 tunnel-client/build-packages.py`、
+工作流按 tag 检出、只装一个系统包 `p7zip-full`（DMG 列目录核对用，其余
+工具由构建脚本按 `pins.env` 自己下载）、跑 `python3 tunnel-client/build-packages.py`、
 核对 11 个文件齐全并重算 sha256 后上传到该 tag 的 GitHub Release；
 `ci.yml` 里的 go job 在每次推送和 PR 时跑测试与六目标交叉编译。日常发版
 仍是 kailash 仓的 `publish.py` 流水线，原生包的发布是公开仓里的独立手动
@@ -192,5 +265,6 @@ chisel-fork=<带 v 的版本>` 一次改齐（该脚本仅内部仓持有）。
 | macOS「内网分发」 | 原生包由公开仓 GitHub Actions 发布到 GitHub Releases |
 
 设计全文：`docs/superpowers/specs/2026-12-12-tunnel-client-cross-platform-design.md`；
-实施计划：`docs/superpowers/plans/2026-12-12-tunnel-client-{a,b,c,d}-*.md`（仅
+实施计划：`docs/superpowers/plans/2026-12-12-tunnel-client-{a,b,c,d}-*.md` 与
+`docs/superpowers/plans/2026-12-14-tunnel-client-e-build-portability.md`（仅
 内部仓持有）。
