@@ -2,13 +2,20 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface UserResponse {
     agentPool?: string;
+
     createdAt?: Date;
+
     id?: string;
+
     nickName?: string;
+
     role?: string;
+
     tenantId?: string;
+
     username?: string;
 }
 

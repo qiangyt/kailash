@@ -86,6 +86,7 @@ class CategoryFacadeTest {
     when(categoryService.listCategories("tenant-a")).thenReturn(expected);
 
     assertThat(facade.listCategories()).isSameAs(expected);
+
     verify(categoryService).listCategories("tenant-a");
   }
 
@@ -153,7 +154,9 @@ class CategoryFacadeTest {
 
     verify(instanceService).lockAllForCategory("fake-cat");
     verify(categoryService).countActiveSlots("fake-cat");
+
     verify(enablement, never()).setEnabled( any(), anyBoolean());
+
   }
 
   @Test
@@ -175,6 +178,7 @@ class CategoryFacadeTest {
 
     facade.enable("fake-cat");
     verify(enablement).setEnabled("fake-cat", true);
+
     facade.enable("fake-cat");
     verify(enablement, org.mockito.Mockito.times(2)).setEnabled("fake-cat", true);
   }
@@ -190,7 +194,9 @@ class CategoryFacadeTest {
     assertThatThrownBy(() -> facade.disable("fake-cat")).isInstanceOf(ConflictException.class);
 
     verify(categoryService, never()).countActiveSlots( any());
+
     verify(enablement, never()).setEnabled( any(), anyBoolean());
+
   }
 
   @Test

@@ -69,6 +69,7 @@ func Run(ctx context.Context, input []byte) (Result, error) {
 	if err != nil {
 		return Result{}, i18n.Errorf("picking a free port: %w", err)
 	}
+
 	draft.SocksPort = port
 
 	trialCtx, cancelTrial := context.WithTimeout(ctx, checkTimeout)
@@ -83,6 +84,7 @@ func Run(ctx context.Context, input []byte) (Result, error) {
 			if errors.Is(startErr, context.DeadlineExceeded) {
 				return Result{Valid: true, Error: i18n.Tr("connection timed out")}, nil
 			}
+
 			return Result{Valid: true, Error: startErr.Message}, nil
 		}
 		return Result{}, err
@@ -120,6 +122,7 @@ await:
 			break await
 		}
 	}
+
 	if res.Error == i18n.Tr(status.ServerRejectedText) {
 		res.Error += i18n.Tr(serverRejectedHint)
 	}
@@ -176,6 +179,7 @@ func StdinJSON(input []byte) (*config.Config, bool) {
 			return nil, false
 		}
 	}
+
 	if _, err := dec.Token(); err != io.EOF {
 		return nil, false
 	}

@@ -32,6 +32,7 @@ public class ProbeControllerApi implements com.wxcount.kailash.sdk.api.ProbeApi 
   public com.wxcount.kailash.sdk.dto.ProbeResult.LogsProbe logs(
       String slotId, int page, int size, String query) {
     String path = "/api/slots/{slotId}/logs".replace("{" + "slotId" + "}", String.valueOf(slotId));
+
     StringBuilder queryBuilder = new StringBuilder(256);
     queryBuilder
         .append(queryBuilder.length() == 0 ? "?page=" : "&page=")

@@ -12,12 +12,19 @@ import {
 
 export interface AuditStatsGroup {
     acquireCount?: number;
+
     acquireFailureCount?: number;
+
     avgLifetimeMs?: number;
+
     buckets?: Array<AuditStatsBucket>;
+
     key?: string;
+
     maxLifetimeMs?: number;
+
     releaseCount?: number;
+
     totalLifetimeMs?: number;
 }
 

@@ -37,12 +37,15 @@ class MysqlConnection {
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
+
         if (data['database'] && !(typeof data['database'] === 'string' || data['database'] instanceof String)) {
             throw new Error("Expected the field `database` to be a primitive type in the JSON string but got " + data['database']);
         }
+
         if (data['host'] && !(typeof data['host'] === 'string' || data['host'] instanceof String)) {
             throw new Error("Expected the field `host` to be a primitive type in the JSON string but got " + data['host']);
         }
+
         if (data['scheme'] && !(typeof data['scheme'] === 'string' || data['scheme'] instanceof String)) {
             throw new Error("Expected the field `scheme` to be a primitive type in the JSON string but got " + data['scheme']);
         }

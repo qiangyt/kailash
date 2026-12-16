@@ -92,6 +92,7 @@ final class MinioInstanceClients {
             .endpoint(instance.endpoint())
             .credentials(admin.username(), admin.password())
             .build();
+
     client.setTimeout(5_000, 10_000, 10_000);
     return client;
   }
@@ -103,6 +104,7 @@ final class MinioInstanceClients {
             .endpoint(instance.endpoint())
             .credentials(admin.username(), admin.password())
             .build();
+
     client.setTimeout(5_000, 10_000, 10_000);
     return client;
   }

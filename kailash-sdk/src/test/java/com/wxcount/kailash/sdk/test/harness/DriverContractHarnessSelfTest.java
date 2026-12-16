@@ -44,6 +44,7 @@ class DriverContractHarnessSelfTest {
             .onProvisioned(
                 (slotId, out) -> {
                   int round = provisioned.incrementAndGet();
+
                   if (round == 1) {
                     assertThat(driver.rowsOf(slotId)).containsExactly("append:row-1");
                   } else {
@@ -54,11 +55,13 @@ class DriverContractHarnessSelfTest {
             .onRestored(
                 (slotId, out) -> {
                   restored.incrementAndGet();
+
                   assertThat(driver.rowsOf(slotId)).containsExactly("append:row-1");
                 })
             .onDeprovisioned(
                 (slotId, out) -> {
                   deprovisioned.incrementAndGet();
+
                   assertThat(driver.exists(slotId)).isFalse();
                 })
             .build()
@@ -96,6 +99,7 @@ class DriverContractHarnessSelfTest {
     assertThat(report.failures()).isEmpty();
     assertThat(report.toString()).contains("step7 snapshot UOE ok");
     assertThat(report.toString()).contains("step8 skipped (snapshot unsupported per profile)");
+
     assertThat(report.toString()).contains("step9 acquireWithSnapshot UOE ok");
   }
 
@@ -122,6 +126,7 @@ class DriverContractHarnessSelfTest {
 
     assertThat(report.failures()).isEmpty();
     assertThat(report.toString()).contains("step11 poison provision failed as expected");
+
     assertThat(cleanupChecks.get()).isEqualTo(2);
   }
 
@@ -165,6 +170,7 @@ class DriverContractHarnessSelfTest {
           @Override
           public com.wxcount.kailash.sdk.driver.AcquireResult acquire(ShellRequest req) {
             com.wxcount.kailash.sdk.driver.AcquireResult out = super.acquire(req);
+
             return new com.wxcount.kailash.sdk.driver.AcquireResult(out.credentials(), "  ");
           }
         };

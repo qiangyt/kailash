@@ -2,13 +2,20 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface AuditStatsBucket {
     acquireCount?: number;
+
     acquireFailureCount?: number;
+
     avgLifetimeMs?: number;
+
     bucketStart?: Date;
+
     maxLifetimeMs?: number;
+
     releaseCount?: number;
+
     totalLifetimeMs?: number;
 }
 

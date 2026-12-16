@@ -444,6 +444,7 @@ func (c *APIClient) prepareRequest(
 		}
 		body = &bytes.Buffer{}
 		body.WriteString(formParams.Encode())
+
 		headerParams["Content-Length"] = fmt.Sprintf("%d", body.Len())
 	}
 
@@ -515,6 +516,7 @@ func (c *APIClient) decode(v interface{}, b []byte, contentType string) (err err
 		*r = bytes.NewReader(b)
 		return nil
 	}
+
 	if p, ok := v.(*[]byte); ok {
 		*p = b
 		return nil

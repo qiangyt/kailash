@@ -5,6 +5,7 @@
 
 export interface TtlResult {
   text: string;
+
   low: boolean;
 }
 

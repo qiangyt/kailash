@@ -181,6 +181,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
   @Override
   public AcquireResult acquire(ShellRequest req) {
     ShellSpec spec = req.spec();
+
     if (spec.requestedCredentials() != null) {
       throw new BadRequestException(
           SlotErrorCode.SPEC_FIELD_INVALID,
@@ -194,8 +195,10 @@ public class RedisPinnedSlotDriver implements SlotDriver {
               + " db index isolation, no resource entity to create)");
     }
     InstanceHandle instance = requireShellInstance(req);
+
     HostAndPort address = registeredAddress(instance);
     int dbIndex = lookupDbIndex(req.resourceName());
+
     String helperPassword = requiredAttr(instance, CamelliaInstanceAttributes.HELPER_PASSWORD);
     String backendUrl = requiredAttr(instance, CamelliaInstanceAttributes.BACKEND_URL);
     String aclUser = aclUserName(req.slotId());
@@ -206,15 +209,19 @@ public class RedisPinnedSlotDriver implements SlotDriver {
       try {
         jedis.aclSetUser(HELPER_USERNAME, helperAclRules(helperPassword));
         AclPersistence.saveIfPersisting(jedis, instance.attributes());
+
         jedis.select(dbIndex);
         jedis.flushDB();
+
         slotPassword = jedis.aclGenPass();
         jedis.aclSetUser(aclUser, slotAclRules(req.slotId(), slotPassword));
         AclPersistence.saveIfPersisting(jedis, instance.attributes());
+
         adminClient.putRoute(
             req.slotId(),
             new RoutePut(
                 backendUrl, dbIndex, aclUser, slotPassword, HELPER_USERNAME, helperPassword));
+
         String probeKey = ACQUIRE_PROBE_KEY_PREFIX + UUID.randomUUID();
         String probeValue = UUID.randomUUID().toString();
         jedis.set(probeKey, probeValue);
@@ -227,6 +234,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
             instance.name(),
             dbIndex,
             aclUser);
+
         return new AcquireResult(
             new SlotCredentials(aclUser, slotPassword, null),
             String.valueOf(dbIndex),
@@ -238,6 +246,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
             instance.name(),
             dbIndex,
             e);
+
         deleteRouteQuietly(adminClient, req.slotId());
         if (slotPassword != null) {
           aclDelUserQuietly(jedis, aclUser, req.slotId());
@@ -263,9 +272,11 @@ public class RedisPinnedSlotDriver implements SlotDriver {
     if (pinnedSeed.entries().isEmpty()) {
       return;
     }
+
     RedisPinnedConnection connection = (RedisPinnedConnection) req.connection();
     try (Jedis jedis = new Jedis(connection.host(), connection.port())) {
       SlotCredentials cred = req.slotCredentials();
+
       jedis.auth(cred.username(), cred.password());
       for (RedisPinnedSeedSpec.SeedEntry entry : pinnedSeed.entries()) {
         byte[] keyBytes = entry.key().getBytes(StandardCharsets.UTF_8);
@@ -289,6 +300,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
   public void deprovision(ShellRequest req) {
     InstanceHandle instance = requireShellInstance(req);
     String aclUser = aclUserName(req.slotId());
+
     try (CamelliaAdminClient adminClient = newAdminClient(instance)) {
       int dbIndex;
       try {
@@ -297,6 +309,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
         try (Jedis jedis = jedisFactory.apply(instance)) {
           deleteRouteQuietly(adminClient, req.slotId());
           aclDelUserQuietly(jedis, aclUser, req.slotId());
+
           aclSaveQuietly(jedis, instance, req.slotId());
           log.info(
               "[redis-pinned-driver] deprovision aborted by corrupt slot row, route+user cleanup"
@@ -330,6 +343,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
               dbIndex,
               e);
           aclDelUserQuietly(jedis, aclUser, req.slotId());
+
           aclSaveQuietly(jedis, instance, req.slotId());
           throw new InternalErrorException(SlotErrorCode.DEPROVISION_FAILED, e);
         }
@@ -557,6 +571,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
   @Override
   public ReconcileResult reconcile(InstanceHandle instance, Collection<Slot> slots) {
     String helperPassword = requiredAttr(instance, CamelliaInstanceAttributes.HELPER_PASSWORD);
+
     try (CamelliaAdminClient adminClient = newAdminClient(instance)) {
       List<RouteSummary> routesAtRoundStart = readRoutes(adminClient, instance, "");
       Map<String, RouteSummary> startRouteBySlotId = new HashMap<>();
@@ -568,6 +583,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
       try (Jedis jedis = jedisFactory.apply(instance)) {
         Set<String> usersAtRoundStart = new HashSet<>(jedis.aclUsers());
         boolean helperWasAbsent = !usersAtRoundStart.contains(HELPER_USERNAME);
+
         jedis.aclSetUser(HELPER_USERNAME, helperAclRules(helperPassword));
         AclPersistence.saveIfPersisting(jedis, instance.attributes());
 
@@ -706,6 +722,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
           confirmedOrphanRoutes.stream().map(RouteSummary::slotId).toList());
       return deletedRouteSlotIds;
     }
+
     for (RouteSummary route : confirmedOrphanRoutes) {
       adminClient.deleteRoute(route.slotId());
       deletedRouteSlotIds.add(route.slotId());
@@ -756,6 +773,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
       }
       occupied.add(db);
     }
+
     List<String> orphanIds = confirmedOrphanRoutes.stream().map(RouteSummary::slotId).toList();
     for (RouteSummary route : routesAtRecheck) {
       if (!orphanIds.contains(route.slotId())) {

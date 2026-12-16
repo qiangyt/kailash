@@ -88,6 +88,7 @@ class AuthTokenServiceTest {
         .thenReturn(Optional.of(user("root", UserRole.ROOT, "pw123456")));
     UnauthorizedException ex =
         assertThrows(UnauthorizedException.class, () -> service.authenticateBasic("root", "wrong"));
+
     assertEquals("AUTH-1002", ex.getErrorCode().code());
   }
 
@@ -129,6 +130,7 @@ class AuthTokenServiceTest {
                 UnauthorizedException.class, () -> rateLimited.authenticateBasic("root", "wrong"));
         assertEquals("AUTH-1002", fail.getErrorCode().code());
       }
+
       UnauthorizedException locked =
           assertThrows(
               UnauthorizedException.class, () -> rateLimited.authenticateBasic("root", "pw123456"));
@@ -160,7 +162,9 @@ class AuthTokenServiceTest {
       assertNotNull(service.authenticateBasic("root", "pw123456"));
       verify(loginRateLimiter).check("10.2.2.2", "root");
       verify(loginRateLimiter).clear("10.2.2.2", "root");
+
       verify(loginRateLimiter, never()).recordFailure( anyString(), anyString());
+
     } finally {
       ClientIpContext.clear();
     }
@@ -177,7 +181,9 @@ class AuthTokenServiceTest {
       verify(loginRateLimiter).check("10.3.3.3", "root");
       verify(loginRateLimiter).recordFailure("10.3.3.3", "root");
       verify(loginRateLimiter).recordIpFailure("10.3.3.3");
+
       verify(loginRateLimiter, never()).clear( anyString(), anyString());
+
     } finally {
       ClientIpContext.clear();
     }
@@ -194,7 +200,9 @@ class AuthTokenServiceTest {
       verify(loginRateLimiter).check("10.4.4.4", "nobody");
       verify(loginRateLimiter).recordFailure("10.4.4.4", "nobody");
       verify(loginRateLimiter).recordIpFailure("10.4.4.4");
+
       verify(loginRateLimiter, never()).clear( anyString(), anyString());
+
     } finally {
       ClientIpContext.clear();
     }
@@ -209,10 +217,12 @@ class AuthTokenServiceTest {
           assertThrows(
               IpLockedException.class, () -> service.authenticateBasic("root", "any-pass"));
       assertEquals("AUTH-1002", ex.getErrorCode().code());
+
       verify(loginRateLimiter, never()).check( anyString(), anyString());
       verify(loginRateLimiter, never()).recordFailure( anyString(), anyString());
       verify(loginRateLimiter, never()).recordIpFailure( anyString());
       verify(userRepository, never()).findByUsername( anyString());
+
     } finally {
       ClientIpContext.clear();
     }
@@ -257,6 +267,7 @@ class AuthTokenServiceTest {
     LoginResult result = service.login("u", "pw123456");
 
     assertEquals(64, result.token().length());
+
     ArgumentCaptor<TokenEntity> captor = ArgumentCaptor.forClass(TokenEntity.class);
     verify(tokenRepository).save(captor.capture());
     TokenEntity persisted = captor.getValue();
@@ -378,7 +389,9 @@ class AuthTokenServiceTest {
     when(tokenRepository.findByTokenHash(sha256(token))).thenReturn(Optional.empty());
 
     service.logout(token);
+
     verify(tokenRepository, never()).save( any( TokenEntity.class));
+
   }
 
   private static String sha256(String raw) {

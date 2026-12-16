@@ -49,12 +49,14 @@ class RedisSpecModuleTest {
   @Test
   void module_toSeedPayload_delegatesToTranslator() {
     RedisSlotSpec spec = new RedisSlotSpec(new RedisSeedSpec(List.of()));
+
     org.assertj.core.api.Assertions.assertThat(new RedisSpecModule().toSeedPayload(spec)).isNull();
   }
 
   @Test
   void module_toSeedPayload_twoArg_delegatesToTranslator() {
     RedisSlotSpec persisted = new RedisSlotSpec(new RedisSeedSpec(List.of()));
+
     org.assertj.core.api.Assertions.assertThat(
             new RedisSpecModule().toSeedPayload(persisted, new RedisSeedSpec(List.of())))
         .isNull();

@@ -12,8 +12,11 @@ import {
 
 export interface SlotStatsSamplePage {
     items?: Array<SlotStatsSample>;
+
     page?: number;
+
     size?: number;
+
     total?: number;
 }
 

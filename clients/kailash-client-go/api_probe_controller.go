@@ -172,6 +172,7 @@ func (a *ProbeControllerAPIService) LogsExecute(r ApiLogsRequest) (*LogsProbe, *
 	if r.query != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "query", r.query, "form", "")
 	}
+
 	localVarHTTPContentTypes := []string{}
 
 	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)

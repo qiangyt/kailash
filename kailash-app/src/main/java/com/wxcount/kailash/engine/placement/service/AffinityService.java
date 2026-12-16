@@ -76,6 +76,7 @@ public class AffinityService {
         affinityRepository
             .findByTenantIdAndClientIdAndCategory(tenantId, clientId, category)
             .orElseGet(AffinityEntity::new);
+
     PreviousSnapshot previous =
         notExpired(entity)
             ? new PreviousSnapshot(entity.getInstanceName(), entity.getSite())

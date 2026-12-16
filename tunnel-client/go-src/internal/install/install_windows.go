@@ -1,6 +1,7 @@
 package install
 
 import (
+
 	_ "embed"
 	"errors"
 	"fmt"
@@ -175,6 +176,7 @@ func UninstallWindowsUser(l config.Layout, opt Options) error {
 		stepTrace(op, 2, total, "disable task and stop background program", "failed")
 		return err
 	}
+
 	if pid, pidErr := runstate.ReadPID(l.StateDir); pidErr == nil && processAlive(pid, l.CLIPath(), l.BackgroundPath()) {
 		if err := svc.KillTree(runner, pid, []string{l.CLIPath(), l.BackgroundPath()}, processState); err != nil {
 			stepTrace(op, 2, total, "disable task and stop background program", "failed")
@@ -242,14 +244,17 @@ func PrepareUpgradeWindowsUser(l config.Layout) error {
 	if !exists {
 		return nil
 	}
+
 	if err := schtasksOK("/change", "/tn", taskName, "/disable"); err != nil {
 		return fmt.Errorf("prepare-upgrade: failed to disable the scheduled task: %w", err)
 	}
+
 	if pid, pidErr := runstate.ReadPID(l.StateDir); pidErr == nil && processAlive(pid, l.CLIPath(), l.BackgroundPath()) {
 		if err := svc.KillTree(runner, pid, []string{l.CLIPath(), l.BackgroundPath()}, processState); err != nil {
 			return fmt.Errorf("prepare-upgrade: failed to terminate the background process: %w", err)
 		}
 	}
+
 	if wasEnabled {
 		if err := schtasksOK("/change", "/tn", taskName, "/enable"); err != nil {
 			return fmt.Errorf("prepare-upgrade: failed to restore the scheduled task enabled state: %w", err)
@@ -264,6 +269,7 @@ func purgeStateDirKeepLock(stateDir string) error {
 	if _, err := os.Stat(stateDir); os.IsNotExist(err) {
 		return nil
 	}
+
 	var dirs []string
 	err := filepath.WalkDir(stateDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -304,6 +310,7 @@ func recordTaskState(l config.Layout, taskName string) (exists, wasEnabled, wasR
 	if _, pidErr := runstate.ReadPID(l.StateDir); pidErr != nil {
 		return true, wasEnabled, false, nil
 	}
+
 	return true, wasEnabled, wasEnabled, nil
 }
 
@@ -319,12 +326,14 @@ func importTaskXML(l config.Layout, taskName, sid string) error {
 		"@SID@":      sid,
 		"@CLI_PATH@": xmlEscape(l.BackgroundPath()),
 	})
+
 	content = strings.Replace(content, `encoding="UTF-8"`, `encoding="UTF-16"`, 1)
 	tmp, err := os.CreateTemp(l.StateDir, "task-*.xml")
 	if err != nil {
 		return err
 	}
 	xmlPath := tmp.Name()
+
 	units := utf16.Encode([]rune(content))
 	data := make([]byte, 0, 2+2*len(units))
 	data = append(data, 0xFF, 0xFE)
@@ -340,6 +349,7 @@ func importTaskXML(l config.Layout, taskName, sid string) error {
 		os.Remove(xmlPath)
 		return err
 	}
+
 	if err := schtasksOK("/create", "/tn", taskName, "/xml", xmlPath, "/f"); err != nil {
 		if rmErr := os.Remove(xmlPath); rmErr != nil {
 			return fmt.Errorf("failed to import the scheduled task (%v); deleting the temporary task.xml %s failed as well (%v), remove it manually", err, xmlPath, rmErr)
@@ -393,6 +403,7 @@ var broadcastSettingChange = func() {
 		smtoAbortIfHung  = 0x0002
 		broadcastTimeout = 1000
 	)
+
 	_, _, _ = sendMessageTimeout.Call(
 		hwndBroadcast, wmSettingChange, 0,
 		uintptr(unsafe.Pointer(envPtr)),
@@ -407,6 +418,7 @@ func ensurePathEntry(binDir string) error {
 	if exists && pathContainsDir(data, binDir) {
 		return nil
 	}
+
 	if err := regStoreImpl.SetString(envKeyPath, pathValueName, appendPathEntry(data, binDir), expand || !exists); err != nil {
 		return err
 	}
@@ -434,9 +446,11 @@ func removePathEntry(binDir string) error {
 	if !changed {
 		return nil
 	}
+
 	if err := regStoreImpl.SetString(envKeyPath, pathValueName, strings.Join(kept, ";"), expand); err != nil {
 		return err
 	}
+
 	broadcastSettingChange()
 	return nil
 }

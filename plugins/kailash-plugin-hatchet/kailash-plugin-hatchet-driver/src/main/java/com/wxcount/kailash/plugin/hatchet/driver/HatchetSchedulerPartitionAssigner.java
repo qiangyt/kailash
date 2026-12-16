@@ -73,8 +73,11 @@ public final class HatchetSchedulerPartitionAssigner implements AutoCloseable {
     config.setJdbcUrl(jdbcUrl);
     config.setUsername(username);
     config.setPassword(password);
+
     config.setMaximumPoolSize(2);
+
     config.setInitializationFailTimeout(0);
+
     config.setMinimumIdle(0);
     config.setIdleTimeout(META_PG_IDLE_TIMEOUT_MS);
     return new HikariDataSource(config);
@@ -88,6 +91,7 @@ public final class HatchetSchedulerPartitionAssigner implements AutoCloseable {
     try (Connection c = metaPgFor(req.instance()).getConnection();
         PreparedStatement ps = c.prepareStatement(ASSIGN_SCHEDULER_PARTITION_SQL)) {
       ps.setString(1, tenantId);
+
       int affected = ps.executeUpdate();
       if (log.isDebugEnabled()) {
         log.debug(

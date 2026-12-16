@@ -31,6 +31,7 @@ class RedisConnectionTest {
     assertEquals(List.of("redis", "redisAuth"), List.copyOf(urls.keySet()));
     assertEquals("redis://db.example:16379/3", urls.get("redis"));
     assertEquals("redis://slot-abc:p%40ss%20word@db.example:16379/3", urls.get("redisAuth"));
+
     assertEquals("kg_ab12cd34", connection.channelPrefix());
   }
 

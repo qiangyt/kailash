@@ -13,6 +13,7 @@ export default class SlotControllerApi {
 
     acquire(acquireRequest, callback) {
       let postBody = acquireRequest;
+
       if (acquireRequest === undefined || acquireRequest === null) {
         throw new Error("Missing the required parameter 'acquireRequest' when calling acquire");
       }
@@ -39,9 +40,11 @@ export default class SlotControllerApi {
 
     provision(slotId, provisionRequest, callback) {
       let postBody = provisionRequest;
+
       if (slotId === undefined || slotId === null) {
         throw new Error("Missing the required parameter 'slotId' when calling provision");
       }
+
       if (provisionRequest === undefined || provisionRequest === null) {
         throw new Error("Missing the required parameter 'provisionRequest' when calling provision");
       }
@@ -69,6 +72,7 @@ export default class SlotControllerApi {
 
     release(slotId, callback) {
       let postBody = null;
+
       if (slotId === undefined || slotId === null) {
         throw new Error("Missing the required parameter 'slotId' when calling release");
       }
@@ -97,6 +101,7 @@ export default class SlotControllerApi {
     snapshot(slotId, opts, callback) {
       opts = opts || {};
       let postBody = opts['snapshotCreateRequest'];
+
       if (slotId === undefined || slotId === null) {
         throw new Error("Missing the required parameter 'slotId' when calling snapshot");
       }

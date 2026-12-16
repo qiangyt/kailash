@@ -19,6 +19,7 @@ public final class EndpointGuard {
     if (endpointOrUrl == null || endpointOrUrl.isBlank()) {
       return;
     }
+
     if (endpointOrUrl.startsWith("stub://")) {
       return;
     }

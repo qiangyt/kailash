@@ -25,6 +25,7 @@ public final class SharedRedisContainer {
 
   private SharedRedisContainer() {
     String image = ItInfraImages.redis();
+
     this.container =
         new GenericContainer<>(DockerImageName.parse(image))
             .withExposedPorts(REDIS_PORT)
@@ -61,6 +62,7 @@ public final class SharedRedisContainer {
       }
       container.start();
     }
+
     log.info(
         "[shared-redis] started (requirepass enabled), endpoint={}:{}",
         container.getHost(),

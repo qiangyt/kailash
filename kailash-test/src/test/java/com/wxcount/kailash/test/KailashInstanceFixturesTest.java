@@ -27,6 +27,7 @@ class KailashInstanceFixturesTest {
   @Test
   void register_insertsEmbeddedAgentRowWithCredentialBoundary() {
     JdbcTemplate jdbc = mock(JdbcTemplate.class);
+
     when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
     when(jdbc.queryForObject(
             anyString(),
@@ -53,11 +54,13 @@ class KailashInstanceFixturesTest {
 
     assertThat(descriptor.name()).isEqualTo("it-chrome");
     assertThat(descriptor.agentId()).isEqualTo("agent-embedded");
+
     verify(jdbc)
         .update(
             eq("DELETE FROM ka_instance WHERE category = ? AND name = ?"),
             eq("chrome"),
             eq("it-chrome"));
+
     verify(jdbc)
         .update(
             contains("INSERT INTO ka_instance"),

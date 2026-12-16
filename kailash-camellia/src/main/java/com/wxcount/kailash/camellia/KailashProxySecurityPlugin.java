@@ -94,6 +94,7 @@ public class KailashProxySecurityPlugin implements ProxyPlugin {
         case INFO:
           return reject(command, ErrorReply.NOT_SUPPORT, "info rejected");
         default:
+
           return ProxyPluginResponse.SUCCESS;
       }
     } catch (Exception e) {
@@ -141,6 +142,7 @@ public class KailashProxySecurityPlugin implements ProxyPlugin {
     if (objects.length != 2) {
       return reject(command, ErrorReply.argNumWrong(RedisCommand.SELECT), "select wrong arg count");
     }
+
     if (!isNonNegativeInteger(Utils.bytesToString(objects[1]))) {
       return reject(
           command,
@@ -156,6 +158,7 @@ public class KailashProxySecurityPlugin implements ProxyPlugin {
       }
       return new ProxyPluginResponse(false, new StatusReply(RedisKeyword.QUEUED.name()));
     }
+
     return SELECT_OK;
   }
 
@@ -179,8 +182,10 @@ public class KailashProxySecurityPlugin implements ProxyPlugin {
       if (objects.length != 4) {
         return reject(command, ErrorReply.SYNTAX_ERROR, "client setinfo wrong arg count");
       }
+
       return CLIENT_SETINFO_OK;
     }
+
     return reject(
         command,
         ErrorReply.NOT_SUPPORT,
@@ -196,6 +201,7 @@ public class KailashProxySecurityPlugin implements ProxyPlugin {
     if (objects.length == 1) {
       return ProxyPluginResponse.SUCCESS;
     }
+
     ProxyPluginResponse rejection = null;
     int index = 1;
     while (rejection == null && index < objects.length) {
@@ -259,6 +265,7 @@ public class KailashProxySecurityPlugin implements ProxyPlugin {
           "[kailash-security] username not the expected slot user, consid={}", consid(command));
       return false;
     }
+
     if (channelInfo.getBid() != null
         && channelInfo.getBgroup() != null
         && (!identity.getBid().equals(channelInfo.getBid())

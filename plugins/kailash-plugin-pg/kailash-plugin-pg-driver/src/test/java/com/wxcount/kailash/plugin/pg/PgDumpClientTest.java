@@ -181,8 +181,10 @@ class PgDumpClientTest {
             "admin-user",
             "-d",
             "kailash");
+
     assertThat(String.join(" ", factory.commands.get(1))).doesNotContain(PASSWORD);
     assertThat(factory.environments.get(1)).containsEntry("PGPASSWORD", PASSWORD);
+
     assertThat(factory.commands.get(0)).containsExactly(DUMP_BINARY, "--version");
   }
 
@@ -220,6 +222,7 @@ class PgDumpClientTest {
     AtomicBoolean destroyed = new AtomicBoolean(false);
     factory.enqueue(processOf("pg_dump (PostgreSQL) 18.6", "", 0, true));
     factory.enqueue(hungProcess(destroyed));
+
     PgDumpClient client = new PgDumpClient(DUMP_BINARY, factory, Duration.ofMillis(200));
 
     assertThatThrownBy(() -> client.dumpSchema(handle("jdbc:postgresql://h:5432/db"), "kg_x", 18))
@@ -293,6 +296,7 @@ class PgDumpClientTest {
         .hasMessageContaining("postgresql-client")
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.SNAPSHOT_FAILED);
+
     assertThat(factory.commands).hasSize(1);
     assertThat(factory.commands.get(0)).containsExactly(DUMP_BINARY, "--version");
   }
@@ -390,6 +394,7 @@ class PgDumpClientTest {
   void dumpSchema_timeoutWithDrainComplete_messageWithoutIncompleteSuffix() throws Exception {
     CapturingFactory factory = new CapturingFactory();
     factory.enqueue(processOf("pg_dump (PostgreSQL) 18.6", "", 0, true));
+
     factory.enqueue(processOf("", "", 0, false));
     PgDumpClient client = new PgDumpClient(DUMP_BINARY, factory, Duration.ofSeconds(2));
 
@@ -404,8 +409,10 @@ class PgDumpClientTest {
   @Test
   void dumpSchema_exitedButDrainIncomplete_throwsSnapshotFailed() throws Exception {
     CapturingFactory factory = new CapturingFactory();
+
     factory.enqueue(processOf("pg_dump (PostgreSQL) 18.6", "", 0, true));
     factory.enqueue(processWithStreams(neverEofStream(), emptyStream(), 0, true));
+
     factory.enqueue(processOf("pg_dump (PostgreSQL) 18.6", "", 0, true));
     factory.enqueue(processWithStreams(emptyStream(), neverEofStream(), 0, true));
     PgDumpClient client = new PgDumpClient(DUMP_BINARY, factory, Duration.ofMillis(200));
@@ -438,6 +445,7 @@ class PgDumpClientTest {
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.SNAPSHOT_FAILED);
     verify(interrupting).destroyForcibly();
+
     assertThat(Thread.interrupted()).isTrue();
   }
 

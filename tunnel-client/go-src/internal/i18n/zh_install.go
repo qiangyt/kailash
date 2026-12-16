@@ -21,7 +21,9 @@ func init() {
 		"failed to write application menu entry: %w":                                                                                                                         "写应用列表入口: %w",
 		"failed to write tray autostart entry: %w":                                                                                                                           "写托盘自启: %w",
 		"daemon-reload failed: %w":                                                                                                                                           "daemon-reload 失败：%w",
+
 		"upgrade: failed to restart: %w": "升级：重新启动失败：%w",
+
 		"failed to remove share directory %s (not empty?): %w":  "删除 share 目录 %s（非空？）: %w",
 		"failed to remove state files: %w":                      "删状态文件: %w",
 		"failed to remove state directory (including logs): %w": "删状态目录（含日志）: %w",
@@ -71,6 +73,7 @@ func init() {
 		"failed to delete the temporary task.xml %s (a file containing the SID and local paths must not stay on disk): %w":                    "删除临时 task.xml %s 失败（含 SID 与本机路径的文件不能留盘）: %w",
 		"failed to terminate the tray (exit code %d): %s":                                                                                     "结束托盘失败（退出码 %d）：%s",
 		"failed to set the state directory ACL (exit code %d): %s":                                                                            "设置状态目录 ACL 失败（退出码 %d）：%s",
+
 		"schtasks %s exit code %d: %s; probing whether the task exists failed as well: %v": "schtasks %s 退出码 %d：%s；核实任务是否存在也失败：%v",
 	})
 }

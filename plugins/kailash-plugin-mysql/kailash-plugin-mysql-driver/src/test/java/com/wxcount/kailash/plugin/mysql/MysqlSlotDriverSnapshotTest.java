@@ -118,7 +118,9 @@ class MysqlSlotDriverSnapshotTest {
             eq(String.class),
             eq(DATABASE)))
         .thenReturn(List.of("t"));
+
     when(jdbc.queryForList(startsWith("SELECT"), eq(DATABASE), eq(DATABASE))).thenReturn(List.of());
+
     when(jdbc.queryForList(startsWith("SELECT table_name, AUTO_INCREMENT"), eq(DATABASE)))
         .thenReturn(List.of());
 
@@ -367,6 +369,7 @@ class MysqlSlotDriverSnapshotTest {
             },
             dumpRunnerReturning("CREATE TABLE `t` (`id` int NOT NULL) ENGINE=InnoDB"));
     Slot slot = newSlot(SLOT_ID, DATABASE);
+
     DataSource dataSource = mock(DataSource.class);
     Connection conn = mock(Connection.class);
     when(jdbc.getDataSource()).thenReturn(dataSource);
@@ -437,6 +440,7 @@ class MysqlSlotDriverSnapshotTest {
   @Test
   void crossRestore_executesStructureThenDataThenTriggers_withFullDbNameRewrite() throws Exception {
     Slot slot = newSlot(SLOT_ID, "kg-target999");
+
     String schemaDdl =
         """
         /*!40101 SET NAMES utf8mb4 */;
@@ -466,6 +470,7 @@ class MysqlSlotDriverSnapshotTest {
 
     InstanceCatalog catalog = mock(InstanceCatalog.class);
     when(catalog.require("mysql", INSTANCE_NAME)).thenReturn(INSTANCE_HANDLE);
+
     Connection adminConn = mock(Connection.class);
     Statement adminStmt = mock(Statement.class);
     when(adminConn.createStatement()).thenReturn(adminStmt);
@@ -801,6 +806,7 @@ class MysqlSlotDriverSnapshotTest {
     when(jdbc.getDataSource()).thenReturn(dataSource);
     when(dataSource.getConnection()).thenReturn(restoreConn);
     when(restoreConn.createStatement()).thenReturn(restoreStmt);
+
     doThrow(new java.sql.SQLException("fk0 boom"))
         .when(restoreStmt)
         .execute("SET FOREIGN_KEY_CHECKS=0");

@@ -199,14 +199,18 @@ public class MinioSlotDriver implements SlotDriver {
   @Override
   public AcquireResult acquire(ShellRequest req) {
     ShellSpec spec = req.spec();
+
     InstanceHandle instance = requireShellInstance(req);
+
     MinioConnection connection = MinioInstanceClients.connectionOf(instance);
     InstanceContext ctx = contextFor(instance);
     String instanceName = instance.name();
     String suffix = spec.suffix();
+
     synchronized (groupState.lock()) {
       String tenantId = req.tenantId();
       SlotCredentials requested = spec.requestedCredentials();
+
       String[] derivedHex = new String[1];
       CredentialGroupRegistry.GroupMembership membership =
           ctx.groups()
@@ -222,6 +226,7 @@ public class MinioSlotDriver implements SlotDriver {
       String scopedGroupKey = MinioGroupState.groupKey(tenantId, accessKey);
       ConcurrentMap<String, String> groupHexes = groupState.groupHexesFor(instanceName);
       ConcurrentMap<String, Set<String>> groupBuckets = groupState.groupBucketsFor(instanceName);
+
       String hex;
       if (newGroup) {
         hex =
@@ -234,11 +239,13 @@ public class MinioSlotDriver implements SlotDriver {
 
       String policyName = POLICY_PREFIX + hex;
       String bucket = SlotNameDeriver.GROUP_PREFIX + hex + "-" + suffix;
+
       Set<String> existingBuckets =
           newGroup
               ? Set.of()
               : groupState.resolveExistingBuckets(
                   ctx, instanceName, tenantId, accessKey, hex, groupBuckets);
+
       boolean bucketCreated = false;
       try {
         if (newGroup) {
@@ -252,6 +259,7 @@ public class MinioSlotDriver implements SlotDriver {
                   policyName,
                   MinioGroupState.policyJson(MinioGroupState.bucketArns(existingBuckets, bucket)));
         }
+
         if (Boolean.TRUE.equals(spec.precreateResource())) {
           ctx.dataClient().makeBucket(MakeBucketArgs.builder().bucket(bucket).build());
           bucketCreated = true;
@@ -281,6 +289,7 @@ public class MinioSlotDriver implements SlotDriver {
         groupHexes.put(scopedGroupKey, hex);
         groupBuckets.put(scopedGroupKey, ConcurrentHashMap.newKeySet());
       }
+
       groupBuckets.computeIfAbsent(scopedGroupKey, k -> ConcurrentHashMap.newKeySet()).add(bucket);
       groupState.slotToBucket().put(req.slotId(), bucket);
       groupState.slotToGroupFor(instanceName).put(req.slotId(), accessKey);
@@ -290,6 +299,7 @@ public class MinioSlotDriver implements SlotDriver {
           instanceName,
           accessKey,
           bucket);
+
       return new AcquireResult(new SlotCredentials(accessKey, secretKey, null), bucket, connection);
     }
   }
@@ -307,6 +317,7 @@ public class MinioSlotDriver implements SlotDriver {
     if (minioSeed.entries().isEmpty()) {
       return;
     }
+
     MinioClient slotClient =
         MinioClient.builder()
             .endpoint(MinioInstanceClients.slotBaseUrl(req))
@@ -322,6 +333,7 @@ public class MinioSlotDriver implements SlotDriver {
           minioSeed.entries().size());
     } catch (Exception e) {
       log.error("[minio-driver] provision failed: slotId={}, bucket={}", req.slotId(), bucket, e);
+
       throw new InternalErrorException(SlotErrorCode.PROVISION_FAILED, e);
     }
   }
@@ -344,6 +356,7 @@ public class MinioSlotDriver implements SlotDriver {
           bucket);
       throw new InternalErrorException(SlotErrorCode.DEPROVISION_FAILED, e);
     }
+
     synchronized (groupState.lock()) {
       String tenantId = req.tenantId();
       String scopedGroupKey = MinioGroupState.groupKey(tenantId, accessKey);

@@ -45,11 +45,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
       "wxcount.tenant.routing.enabled=false",
       "wxcount.event.broadcast.enabled=false",
       "wxcount.event.hub.enabled=false",
+
       "wxcount.i18n.additional-basenames=i18n/kailash-messages",
+
       "kailash.auth.root-password=it-root-pwd-012",
+
       "spring.ai.openai.base-url=http://localhost:4000",
       "spring.ai.openai.api-key=it-placeholder-key",
+
       "wxcount.framework.llm.enabled=false",
+
       "spring.autoconfigure.exclude="
           + "org.springframework.boot.elasticsearch.autoconfigure.ElasticsearchRestClientAutoConfiguration,"
           + "org.springframework.boot.elasticsearch.autoconfigure.ElasticsearchClientAutoConfiguration,"
@@ -57,6 +62,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
           + "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration,"
           + "org.springframework.boot.data.redis.autoconfigure.DataRedisReactiveAutoConfiguration"
     })
+
 @SuppressWarnings("PMD.AbstractClassWithoutAbstractMethod")
 public abstract class AbstractKailashRestIT {
 
@@ -254,6 +260,7 @@ public abstract class AbstractKailashRestIT {
     metaJdbc.update("DELETE FROM ka_credential_group");
     metaJdbc.update("DELETE FROM ka_token");
     metaJdbc.update("DELETE FROM ka_token");
+
     metaJdbc.update("DELETE FROM ka_user WHERE username NOT IN ('root', 'it-runner')");
   }
 }

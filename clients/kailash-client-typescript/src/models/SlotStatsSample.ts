@@ -12,13 +12,21 @@ import {
 
 export interface SlotStatsSample {
     agentId?: string;
+
     category?: string;
+
     docCount?: number;
+
     extra?: JsonNode;
+
     owner?: string;
+
     sampledAt?: Date;
+
     sizeBytes?: string;
+
     slotId?: string;
+
     tenantId?: string;
 }
 

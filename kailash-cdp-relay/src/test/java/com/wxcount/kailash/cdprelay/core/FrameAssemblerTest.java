@@ -35,6 +35,7 @@ class FrameAssemblerTest {
   void multipleFragments_assembled() {
     FrameAssembler assembler = new FrameAssembler(1024);
     assembler.feed("{\"id\":7,", false);
+
     assertThatThrownBy(assembler::complete).isInstanceOf(InternalErrorException.class);
     assembler.feed("\"method\":\"Runtime.evaluate\",", false);
     assembler.feed("\"params\":{\"expression\":\"1+1\"}}", true);
@@ -79,6 +80,7 @@ class FrameAssemblerTest {
     FrameAssembler assembler = new FrameAssembler(1024);
     assembler.feed("{\"id\":1}", true);
     assembler.complete();
+
     assertThatThrownBy(assembler::complete).isInstanceOf(InternalErrorException.class);
     assertThat(assembler.isOverflow()).isFalse();
 

@@ -32,6 +32,7 @@ class McpToolSupportTest {
   @BeforeEach
   void setUp() {
     context = mock(McpTransportContext.class);
+
     AuthContext.set("user-1", "tester", UserRole.USER);
   }
 
@@ -51,6 +52,7 @@ class McpToolSupportTest {
 
     assertThat(result.isError()).isTrue();
     String text = ((TextContent) result.content().get(0)).text();
+
     assertThat(text).isEqualTo("ERROR internal: unexpected failure, see server log");
     assertThat(text).doesNotContain("IllegalStateException");
     assertThat(text).doesNotContain("/data/snapshots");
@@ -68,6 +70,7 @@ class McpToolSupportTest {
 
     assertThat(result.isError()).isTrue();
     String text = ((TextContent) result.content().get(0)).text();
+
     assertThat(text).isEqualTo("ERROR AUTH-1001 (kailash.auth.unauthenticated): token expired");
   }
 
@@ -86,6 +89,7 @@ class McpToolSupportTest {
         });
 
     assertThat(seen.get()).isEqualTo(user);
+
     assertThatThrownBy(AuthContext::get).isInstanceOf(UnauthorizedException.class);
   }
 
@@ -105,6 +109,7 @@ class McpToolSupportTest {
 
     assertThat(result.isError()).isTrue();
     String text = ((TextContent) result.content().get(0)).text();
+
     assertThat(text)
         .isEqualTo("ERROR AUTH-1001 (kailash.auth.unauthenticated): kailash.auth.unauthenticated");
     assertThat(executed).isFalse();

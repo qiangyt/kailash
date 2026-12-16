@@ -351,6 +351,7 @@ class ProbeControllerApi:
 
         if slot_id is not None:
             _path_params['slotId'] = slot_id
+
         if page is not None:
 
             _query_params.append(('page', page))

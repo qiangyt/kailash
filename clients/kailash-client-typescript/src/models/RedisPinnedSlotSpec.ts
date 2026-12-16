@@ -19,12 +19,19 @@ import {
 
 export interface RedisPinnedSlotSpec {
     callerApp: string;
+
     callerRun: string;
+
     category?: string;
+
     precreateResource?: boolean;
+
     requestedCredentials?: SlotCredentials;
+
     seed?: RedisPinnedSeedSpec;
+
     timeoutSeconds: number;
+
     version?: string;
 }
 

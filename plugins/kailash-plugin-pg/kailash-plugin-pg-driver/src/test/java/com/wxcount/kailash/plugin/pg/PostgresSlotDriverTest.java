@@ -129,7 +129,9 @@ class PostgresSlotDriverTest {
   @BeforeEach
   void setUp() {
     jdbc = mock(JdbcTemplate.class);
+
     when(jdbc.queryForObject("SELECT current_database()", String.class)).thenReturn(DATABASE);
+
     when(jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity", Long.class)).thenReturn(3L);
     when(jdbc.queryForObject("SHOW max_connections", String.class)).thenReturn("100");
     catalog = mock(InstanceCatalog.class);
@@ -199,7 +201,9 @@ class PostgresSlotDriverTest {
                         null)))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
+
     verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -224,6 +228,7 @@ class PostgresSlotDriverTest {
 
     assertThat(health.up()).isTrue();
     assertThat(health.gauges()).isNull();
+
     assertThat(logEvents.list)
         .anySatisfy(
             event -> {
@@ -267,6 +272,7 @@ class PostgresSlotDriverTest {
               assertThat(event.getFormattedMessage())
                   .contains("gauge collection failed")
                   .contains("null gauge row");
+
               assertThat(event.getThrowableProxy()).isNull();
             });
   }
@@ -278,7 +284,9 @@ class PostgresSlotDriverTest {
 
     InstanceHealth health = driver.probeInstanceHealth(INSTANCE_HANDLE);
     assertThat(health.up()).isFalse();
+
     assertThat(health.detail()).contains("SELECT 1 failed").contains("connection refused");
+
     List<ILoggingEvent> warns =
         logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
     assertThat(warns).hasSize(1);
@@ -312,6 +320,7 @@ class PostgresSlotDriverTest {
     JdbcTemplate adminJdbc = mock(JdbcTemplate.class);
     JdbcTemplate probeJdbc = mock(JdbcTemplate.class);
     when(probeJdbc.queryForObject("SELECT 1", Integer.class)).thenReturn(1);
+
     when(probeJdbc.queryForObject("SELECT count(*) FROM pg_stat_activity", Long.class))
         .thenReturn(1L);
     when(probeJdbc.queryForObject("SHOW max_connections", String.class)).thenReturn("100");
@@ -380,7 +389,9 @@ class PostgresSlotDriverTest {
   @Test
   void acquire_rejectsNonPgSpec() {
     Slot slot = newSlot(SLOT_ID, "placeholder");
+
     verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -392,7 +403,9 @@ class PostgresSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("precreateResource");
+
     verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -402,7 +415,9 @@ class PostgresSlotDriverTest {
 
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class);
+
     verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -413,7 +428,9 @@ class PostgresSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec, OPTIONS_INSTANCE_HANDLE)))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("options");
+
     verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -426,6 +443,7 @@ class PostgresSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec, OPTIONS_INSTANCE_HANDLE)))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("options");
+
     verify(jdbc, never()).execute(startsWith("CREATE ROLE"));
 
     AcquireResult retry = driver.acquire(shell(slot, spec));
@@ -443,6 +461,7 @@ class PostgresSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(slot, overlong)))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("is invalid: PG unquoted identifiers must match");
+
     verify(jdbc, never()).execute( anyString());
 
     PgSlotSpec retry = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
@@ -464,6 +483,7 @@ class PostgresSlotDriverTest {
     InOrder ordered = inOrder(jdbc);
     ordered.verify(jdbc).execute("DROP SCHEMA IF EXISTS \"" + schema + "\" CASCADE");
     ordered.verify(jdbc).execute("CREATE SCHEMA \"" + schema + "\"");
+
     ordered.verify(jdbc).execute("CREATE EXTENSION IF NOT EXISTS \"ltree\" WITH SCHEMA public");
     ordered.verify(jdbc).execute("CREATE EXTENSION IF NOT EXISTS \"pg_trgm\" WITH SCHEMA public");
     ordered.verify(jdbc).execute(startsWith("CREATE ROLE \"" + role + "\" LOGIN PASSWORD E'"));
@@ -490,6 +510,7 @@ class PostgresSlotDriverTest {
     assertThat(out.credentials().username()).matches("ku_[0-9a-f]{8}");
     assertThat(out.credentials().password()).isNotBlank();
     assertThat(out.credentials().token()).isNull();
+
     assertThat(out.connection()).isInstanceOf(PgConnection.class);
     PgConnection connection = (PgConnection) out.connection();
     assertThat(connection.scheme()).isEqualTo("postgresql");
@@ -498,6 +519,7 @@ class PostgresSlotDriverTest {
     assertThat(connection.database()).isEqualTo(DATABASE);
     assertThat(connection.searchPath()).isEqualTo(schema + ",public");
     assertThat(connection.parameters()).isNull();
+
     verify(jdbc, never()).execute(startsWith("GRANT CREATE ON DATABASE"));
   }
 
@@ -580,6 +602,7 @@ class PostgresSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("invalid extension name");
+
     verify(jdbc, never()).execute(startsWith("CREATE EXTENSION"));
   }
 
@@ -608,6 +631,7 @@ class PostgresSlotDriverTest {
             shell(newSlot("slot-bbbbccccddddeeeeffff00001111aaaabbbb", "placeholder"), spec2));
 
     verify(jdbc, times(1)).execute("CREATE ROLE \"u1\" LOGIN PASSWORD E'p1'");
+
     verify(jdbc).execute("GRANT USAGE, CREATE ON SCHEMA \"" + out2.resourceName() + "\" TO \"u1\"");
     assertThat(out2.credentials().username()).isEqualTo("u1");
   }
@@ -626,6 +650,7 @@ class PostgresSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(slot2, spec2)))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("password");
+
     String schema = out1.resourceName();
     ArgumentCaptor<String> ddl = ArgumentCaptor.forClass(String.class);
     verify(jdbc, times(9)).execute(ddl.capture());
@@ -686,6 +711,7 @@ class PostgresSlotDriverTest {
     driver.provision(seedReq(slot), null);
 
     verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -695,6 +721,7 @@ class PostgresSlotDriverTest {
     driver.provision(seedReq(slot), null);
 
     verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -751,7 +778,9 @@ class PostgresSlotDriverTest {
 
     assertThatThrownBy(() -> driver.provision(seedReq(slot), nonPgPayload))
         .isInstanceOf(InternalErrorException.class);
+
     verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -775,11 +804,13 @@ class PostgresSlotDriverTest {
             INSTANCE);
 
     stubRoleExists();
+
     driver.deprovision(shell(provisioned));
 
     String schema = "kg_" + DERIVED_HEX + "_it_x";
     InOrder ordered = inOrder(jdbc);
     ordered.verify(jdbc).execute("DROP SCHEMA IF EXISTS \"" + schema + "\" CASCADE");
+
     ordered
         .verify(jdbc)
         .execute(
@@ -791,6 +822,7 @@ class PostgresSlotDriverTest {
     org.mockito.ArgumentCaptor<ConnectionCallback<?>> cb =
         ArgumentCaptor.forClass(ConnectionCallback.class);
     ordered.verify(jdbc).execute(cb.capture());
+
     assertThat(runConnectionCallback(cb.getValue()))
         .containsExactly(
             "GRANT \"ku_" + DERIVED_HEX + "\" TO CURRENT_USER WITH SET TRUE",
@@ -830,6 +862,7 @@ class PostgresSlotDriverTest {
 
     verify(jdbc, times(2)).execute("DROP SCHEMA IF EXISTS \"" + out1.resourceName() + "\" CASCADE");
     verify(jdbc, never()).execute(startsWith("DROP ROLE"));
+
     verify(jdbc, never()).execute( any( ConnectionCallback.class));
 
     stubRoleExists();
@@ -883,6 +916,7 @@ class PostgresSlotDriverTest {
     doThrow(new DataAccessException("boom") {}).when(jdbc).execute(startsWith("DROP SCHEMA"));
     assertThatThrownBy(() -> driver.deprovision(shell(provisioned)))
         .isInstanceOf(InternalErrorException.class);
+
     verify(jdbc, never()).execute(startsWith("DROP ROLE"));
 
     doNothing().when(jdbc).execute(startsWith("DROP SCHEMA"));
@@ -894,6 +928,7 @@ class PostgresSlotDriverTest {
   void acquire_requestedCredentialsPasswordWithQuote_escapesInDdl() {
     Slot slot = newSlot(SLOT_ID, "placeholder");
     PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+
     spec.setRequestedCredentials(new SlotCredentials("u1", "a'b", null));
 
     driver.acquire(shell(slot, spec));
@@ -916,6 +951,7 @@ class PostgresSlotDriverTest {
   void acquire_requestedCredentialsUsernameWithQuote_escapesInDdl() {
     Slot slot = newSlot(SLOT_ID, "placeholder");
     PgSlotSpec spec = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
+
     spec.setRequestedCredentials(new SlotCredentials("u\"x", "p1", null));
 
     driver.acquire(shell(slot, spec));
@@ -986,7 +1022,9 @@ class PostgresSlotDriverTest {
     Slot slot = newSlot(SLOT_ID, "kg_" + DERIVED_HEX + "_it_x");
 
     assertThatThrownBy(() -> driver.deprovision(shell(slot))).isInstanceOf(SystemException.class);
+
     verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
@@ -1008,12 +1046,15 @@ class PostgresSlotDriverTest {
 
     assertThatThrownBy(() -> driver.deprovision(shell(slot)))
         .isInstanceOf(BadRequestException.class);
+
     verify(jdbc, never()).execute( anyString());
+
   }
 
   @Test
   void snapshot_returnsPgSnapPrefixedRef() throws Exception {
     Slot slot = newSlot("s-snap", "tenant_snap");
+
     DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     PGConnection pgConnection = mock(PGConnection.class);
@@ -1021,6 +1062,7 @@ class PostgresSlotDriverTest {
     when(dataSource.getConnection()).thenReturn(connection);
     when(connection.unwrap(PGConnection.class)).thenReturn(pgConnection);
     when(pgConnection.getCopyAPI()).thenReturn(mock(CopyManager.class));
+
     when(jdbc.queryForObject("SELECT current_setting('server_version_num')::int", Integer.class))
         .thenReturn(180004);
     PostgresSlotDriver dumpStubDriver =
@@ -1160,6 +1202,7 @@ class PostgresSlotDriverTest {
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("already exists")
         .hasMessageContaining("saleor");
+
     verify(jdbc, never()).execute(startsWith("CREATE SCHEMA"));
     verify(jdbc, never()).execute(startsWith("CREATE ROLE"));
   }
@@ -1175,6 +1218,7 @@ class PostgresSlotDriverTest {
 
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class);
+
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class);
   }

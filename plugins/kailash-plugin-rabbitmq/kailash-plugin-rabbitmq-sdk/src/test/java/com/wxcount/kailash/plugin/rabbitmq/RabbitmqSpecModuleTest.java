@@ -59,6 +59,7 @@ class RabbitmqSpecModuleTest {
                 List.<RabbitmqSeedSpec.ExchangeDecl>of(),
                 List.<RabbitmqSeedSpec.QueueDecl>of(),
                 List.<RabbitmqSeedSpec.BindingDecl>of()));
+
     org.assertj.core.api.Assertions.assertThat(new RabbitmqSpecModule().toSeedPayload(spec))
         .isNull();
   }
@@ -72,6 +73,7 @@ class RabbitmqSpecModuleTest {
                 List.<RabbitmqSeedSpec.ExchangeDecl>of(),
                 List.<RabbitmqSeedSpec.QueueDecl>of(),
                 List.<RabbitmqSeedSpec.BindingDecl>of()));
+
     org.assertj.core.api.Assertions.assertThat(
             new RabbitmqSpecModule()
                 .toSeedPayload(

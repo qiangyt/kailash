@@ -68,6 +68,7 @@ public abstract class SlotSpec {
    *
    * @return the seed sub-spec; categories without a seed return {@code null}
    */
+
   @SuppressWarnings("PMD.EmptyMethodInAbstractClassShouldBeAbstract")
   public SeedSpec seed() {
     return null;

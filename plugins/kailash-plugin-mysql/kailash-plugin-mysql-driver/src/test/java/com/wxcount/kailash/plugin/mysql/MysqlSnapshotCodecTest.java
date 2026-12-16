@@ -112,6 +112,7 @@ class MysqlSnapshotCodecTest {
     TableDump t1 =
         new TableDump(
             List.of("id", "name"),
+
             List.of(Arrays.asList(1, "a"), Arrays.asList(2, null), Arrays.asList(3, "café")));
     TableDump t2 = new TableDump(List.of("b"), List.of(List.of(new byte[] {9})));
     MysqlSnapshot snap =
@@ -177,6 +178,7 @@ class MysqlSnapshotCodecTest {
     MysqlSnapshot back = MysqlSnapshotCodec.decode(MysqlSnapshotCodec.encode(snap));
     List<List<Object>> backRows = back.tables().get("t").rows();
     assertThat(backRows).hasSize(2000);
+
     for (int i = 0; i < 2000; i++) {
       List<Object> want = rows.get(i);
       List<Object> got = backRows.get(i);

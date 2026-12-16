@@ -31,6 +31,7 @@
 
     <build>
         <plugins>
+
             <plugin>
                 <groupId>com.mycila</groupId>
                 <artifactId>license-maven-plugin</artifactId>
@@ -69,6 +70,7 @@
                     </licenseSets>
                 </configuration>
             </plugin>
+
             <plugin>
                 <groupId>org.openapitools</groupId>
                 <artifactId>openapi-generator-maven-plugin</artifactId>
@@ -83,6 +85,7 @@
                         <configuration>
                             <inputSpec>${project.basedir}/src/main/resources/kailash-api.yaml</inputSpec>
                             <generatorName>python</generatorName>
+
                             <templateDirectory>${project.basedir}/templates</templateDirectory>
                             <output>${project.basedir}/target/generated</output>
                             <packageName>kailash_client.generated</packageName>
@@ -94,6 +97,7 @@
                             <generateModelDocumentation>false</generateModelDocumentation>
                             <configOptions>
                                 <packageVersion>0.2.1</packageVersion>
+
                                 <useOneOfDiscriminatorLookup>true</useOneOfDiscriminatorLookup>
                             </configOptions>
                         </configuration>

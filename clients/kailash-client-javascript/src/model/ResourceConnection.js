@@ -19,6 +19,7 @@ class ResourceConnection {
         }
         var match = 0;
         var errorMessages = [];
+
         if (instance && typeof instance === 'object' && instance['category'] !== undefined) {
             var discriminatorValue = instance['category'];
             switch (discriminatorValue) {
@@ -120,6 +121,7 @@ class ResourceConnection {
                 this.actualInstance = instance;
             } else {
                 ChromeConnection.validateJSON(instance);
+
                 this.actualInstance = ChromeConnection.constructFromObject(instance);
             }
             match++;
@@ -132,6 +134,7 @@ class ResourceConnection {
                 this.actualInstance = instance;
             } else {
                 DemoConnection.validateJSON(instance);
+
                 this.actualInstance = DemoConnection.constructFromObject(instance);
             }
             match++;
@@ -144,6 +147,7 @@ class ResourceConnection {
                 this.actualInstance = instance;
             } else {
                 EsConnection.validateJSON(instance);
+
                 this.actualInstance = EsConnection.constructFromObject(instance);
             }
             match++;
@@ -156,6 +160,7 @@ class ResourceConnection {
                 this.actualInstance = instance;
             } else {
                 HatchetConnection.validateJSON(instance);
+
                 this.actualInstance = HatchetConnection.constructFromObject(instance);
             }
             match++;
@@ -168,6 +173,7 @@ class ResourceConnection {
                 this.actualInstance = instance;
             } else {
                 MinioConnection.validateJSON(instance);
+
                 this.actualInstance = MinioConnection.constructFromObject(instance);
             }
             match++;
@@ -180,6 +186,7 @@ class ResourceConnection {
                 this.actualInstance = instance;
             } else {
                 MysqlConnection.validateJSON(instance);
+
                 this.actualInstance = MysqlConnection.constructFromObject(instance);
             }
             match++;
@@ -192,6 +199,7 @@ class ResourceConnection {
                 this.actualInstance = instance;
             } else {
                 PgConnection.validateJSON(instance);
+
                 this.actualInstance = PgConnection.constructFromObject(instance);
             }
             match++;
@@ -204,6 +212,7 @@ class ResourceConnection {
                 this.actualInstance = instance;
             } else {
                 RabbitmqConnection.validateJSON(instance);
+
                 this.actualInstance = RabbitmqConnection.constructFromObject(instance);
             }
             match++;
@@ -216,6 +225,7 @@ class ResourceConnection {
                 this.actualInstance = instance;
             } else {
                 RedisConnection.validateJSON(instance);
+
                 this.actualInstance = RedisConnection.constructFromObject(instance);
             }
             match++;
@@ -228,6 +238,7 @@ class ResourceConnection {
                 this.actualInstance = instance;
             } else {
                 RedisNsConnection.validateJSON(instance);
+
                 this.actualInstance = RedisNsConnection.constructFromObject(instance);
             }
             match++;
@@ -240,6 +251,7 @@ class ResourceConnection {
                 this.actualInstance = instance;
             } else {
                 RedisPinnedConnection.validateJSON(instance);
+
                 this.actualInstance = RedisPinnedConnection.constructFromObject(instance);
             }
             match++;
@@ -254,6 +266,7 @@ class ResourceConnection {
             throw new Error("No match found constructing `ResourceConnection` with oneOf schemas ChromeConnection, DemoConnection, EsConnection, HatchetConnection, MinioConnection, MysqlConnection, PgConnection, RabbitmqConnection, RedisConnection, RedisNsConnection, RedisPinnedConnection. Details: " +
                             errorMessages.join(", "));
         } else {
+
         }
     }
 

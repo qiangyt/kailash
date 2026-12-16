@@ -89,6 +89,7 @@ public interface AuditApi {
    *     occurredAt,desc})
    * @return paged result (the {@code detail} field is a structured JSON object)
    */
+
   @SuppressWarnings("PMD.ExcessiveParameterList")
   AuditEventPage auditEvents(
       String slotId,

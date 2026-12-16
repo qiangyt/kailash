@@ -7,9 +7,13 @@ import (
 type APIResponse struct {
 	*http.Response `json:"-"`
 	Message        string `json:"message,omitempty"`
+
 	Operation string `json:"operation,omitempty"`
+
 	RequestURL string `json:"url,omitempty"`
+
 	Method string `json:"method,omitempty"`
+
 	Payload []byte `json:"-"`
 }
 

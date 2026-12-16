@@ -148,6 +148,7 @@ public class AgentConnectionRegistry {
         case NOTIFY_REGISTER -> {
           agentRegistryFacade.register(
               principal, decode(request.params(), AgentMessages.RegisterRequest.class));
+
           agentReconcileFacade.reconcileOnReconnect(connectionKey);
         }
         case NOTIFY_HEARTBEAT -> {
@@ -162,6 +163,7 @@ public class AgentConnectionRegistry {
           }
         }
         case NOTIFY_AGENT_RESULTS ->
+
             agentReconcileFacade.applyAgentResults(
                 connectionKey, decodeOpReports(request.params()));
         default ->

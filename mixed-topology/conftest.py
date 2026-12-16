@@ -24,6 +24,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
 @pytest.fixture(autouse=True)
 def reset_between_cases(topology: Topology) -> Generator[None, None, None]:
+
     yield
     topology.recover_proxy()
     topology.release_all()

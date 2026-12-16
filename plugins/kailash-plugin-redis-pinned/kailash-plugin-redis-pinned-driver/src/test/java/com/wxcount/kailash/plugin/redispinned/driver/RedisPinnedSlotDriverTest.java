@@ -283,10 +283,12 @@ class RedisPinnedSlotDriverTest {
     verify(jedis).aclSetUser(eq("slot-s-rules"), rules.capture());
     assertThat(rules.getValue())
         .containsExactlyInAnyOrder(
+
             "on",
             ">" + UT_ACL_GEN_PASS,
             "~*",
             "+@all",
+
             "-swapdb",
             "-move",
             "-migrate",
@@ -309,6 +311,7 @@ class RedisPinnedSlotDriverTest {
             "-client|unpause",
             "-client|no-evict",
             "-client|no-touch",
+
             "-select",
             "-flushdb",
             "-randomkey",
@@ -320,7 +323,9 @@ class RedisPinnedSlotDriverTest {
             "-function",
             "-fcall",
             "-fcall_ro",
+
             "&1|s-rules|*");
+
     assertThat(rules.getValue()).doesNotContain("-ping");
   }
 
@@ -401,6 +406,7 @@ class RedisPinnedSlotDriverTest {
 
     verify(adminClient).deleteRoute("s-put");
     verify(jedis).aclDelUser("slot-s-put");
+
     verify(jedis, times(2)).flushDB();
   }
 
@@ -549,6 +555,7 @@ class RedisPinnedSlotDriverTest {
     doThrow(new CamelliaAdminBackendException("PUT /admin/routes/s-savefail -> 502: refused"))
         .when(adminClient)
         .putRoute(eq("s-savefail"), any(RoutePut.class));
+
     when(jedis.aclSave())
         .thenReturn("OK")
         .thenReturn("OK")
@@ -584,6 +591,7 @@ class RedisPinnedSlotDriverTest {
     doThrow(new CamelliaAdminBackendException("PUT /admin/routes/s-flushfail -> 502: refused"))
         .when(adminClient)
         .putRoute(eq("s-flushfail"), any(RoutePut.class));
+
     when(jedis.flushDB())
         .thenReturn("OK")
         .thenThrow(new JedisConnectionException("connection reset"));
@@ -602,6 +610,7 @@ class RedisPinnedSlotDriverTest {
     order.verify(jedis).aclDelUser("slot-s-dep");
     order.verify(jedis).select(6);
     order.verify(jedis).flushDB();
+
     verify(jedis, never()).aclDelUser("kailash-db-mover");
   }
 
@@ -848,6 +857,7 @@ class RedisPinnedSlotDriverTest {
     verify(jedis).restore(eq("rk:no-ttl"), eq(0L), eq(new byte[] {1}), any(RestoreParams.class));
     verify(jedis)
         .restore(eq("rk:with-ttl"), eq(5000L), eq(new byte[] {2}), any(RestoreParams.class));
+
     verify(jedis, times(1)).flushDB();
   }
 
@@ -1033,6 +1043,7 @@ class RedisPinnedSlotDriverTest {
     InstanceHealth health = driver.probeInstanceHealth(instanceHandle);
     assertThat(health.up()).isFalse();
     assertThat(health.detail()).contains("proxy");
+
     List<ILoggingEvent> warns =
         logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
     assertThat(warns).hasSize(1);
@@ -1058,6 +1069,7 @@ class RedisPinnedSlotDriverTest {
       InstanceHealth health = driver.probeInstanceHealth(handle);
       assertThat(health.up()).isFalse();
       assertThat(health.detail()).contains("PING failed");
+
       List<ILoggingEvent> warns =
           logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
       assertThat(warns).hasSize(1);
@@ -1121,6 +1133,7 @@ class RedisPinnedSlotDriverTest {
     verify(adminClient, never()).deleteRoute(anyString());
     verify(jedis, never()).aclDelUser(anyString());
     verify(jedis, never()).flushDB();
+
     verify(jedis).aclSetUser(eq("kailash-db-mover"), any(String[].class));
   }
 
@@ -1171,6 +1184,7 @@ class RedisPinnedSlotDriverTest {
     assertThat(result.deletedRouteSlotIds()).containsExactlyInAnyOrder("s-dead-1", "s-dead-2");
     verify(adminClient).deleteRoute("s-dead-1");
     verify(adminClient).deleteRoute("s-dead-2");
+
     verify(jedis, never()).flushDB();
   }
 
@@ -1184,6 +1198,7 @@ class RedisPinnedSlotDriverTest {
 
     assertThat(result.deletedAclUsernames()).containsExactly("slot-s-gone");
     verify(jedis).aclDelUser("slot-s-gone");
+
     verify(jedis, never()).aclDelUser("kailash-db-mover");
   }
 
@@ -1251,6 +1266,7 @@ class RedisPinnedSlotDriverTest {
     ReconcileResult result = driver.reconcile(instanceHandle, List.of(slot("s-live", "3")));
 
     assertThat(result.deletedRouteSlotIds()).containsExactly("s-orphan-db");
+
     verify(jedis).select(7);
     verify(jedis).flushDB();
     verify(jedis, never()).select(3);
@@ -1388,6 +1404,7 @@ class RedisPinnedSlotDriverTest {
     assertThat(second.deletedRouteSlotIds()).containsExactly("s-orphan-db");
     assertThat(admin.hasRoute("s-orphan-db")).isFalse();
     verify(recovered).select(7);
+
     assertThat(admin.trace()).containsExactly("flushDB:7", "deleteRoute:s-orphan-db");
   }
 
@@ -1407,6 +1424,7 @@ class RedisPinnedSlotDriverTest {
 
     verify(adminClient, never()).deleteRoute(anyString());
     verify(jedis, never()).aclDelUser(anyString());
+
     verify(jedis, never()).select(5);
     verify(jedis, never()).flushDB();
     assertThat(result.deletedRouteSlotIds()).isEmpty();

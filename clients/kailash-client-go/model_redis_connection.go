@@ -8,10 +8,15 @@ var _ MappedNullable = &RedisConnection{}
 
 type RedisConnection struct {
 	Category *string `json:"category,omitempty"`
+
 	ChannelPrefix *string `json:"channelPrefix,omitempty"`
+
 	Db *int32 `json:"db,omitempty"`
+
 	Host *string `json:"host,omitempty"`
+
 	Port *int32 `json:"port,omitempty"`
+
 	Scheme *string `json:"scheme,omitempty"`
 }
 

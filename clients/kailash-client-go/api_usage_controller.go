@@ -99,6 +99,7 @@ func (a *UsageControllerAPIService) UsageSummaryExecute(r ApiUsageSummaryRequest
 	if r.owner != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "owner", r.owner, "form", "")
 	}
+
 	localVarHTTPContentTypes := []string{}
 
 	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)

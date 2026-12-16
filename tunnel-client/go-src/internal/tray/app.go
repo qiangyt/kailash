@@ -99,6 +99,7 @@ func (p *appPresenter) menuLocked() MenuModel {
 		m.StartStopLabel = i18n.Tr("Stop")
 		m.StartStopStop = true
 	case "unknown":
+
 		m.StartStopLabel = i18n.Tr("Start / Stop")
 		m.ServiceUnknown = true
 		m.StartStopEnabled = false
@@ -148,6 +149,7 @@ func (p *appPresenter) observeAvailability(event AvailabilityEvent) appUpdate {
 	if !event.Available && event.Err != nil {
 		p.diagnostic = event.Err.Error()
 	}
+
 	if p.tooNew {
 		return p.finish(appUpdate{})
 	}
@@ -315,9 +317,11 @@ func (a *App) SecondInstance([]string, string) {
 func (a *App) Ready() {
 	a.window = mygo.NewWindow(mygo.WindowOptions{
 		Title: "Kailash Tunnel Client", Width: 640, Height: 560,
+
 		MinWidth: 640, MinHeight: 560, MaxWidth: 640, MaxHeight: 560,
 		Hidden: true, Content: ui.View(a.view.view),
 	})
+
 	a.ctx = a.view.ctx
 	a.window.OnClose(func(event *mygo.CloseEvent) {
 		if !a.isQuitting() && !a.noTray {

@@ -126,6 +126,7 @@ describe("KailashApiError unified error presentation", () => {
 
     expect(err.status).toBe(403);
     expect(err.messageKey).toBeUndefined();
+
     expect(err.message).toMatch(/^(Forbidden|HTTP 403)$/);
   });
 

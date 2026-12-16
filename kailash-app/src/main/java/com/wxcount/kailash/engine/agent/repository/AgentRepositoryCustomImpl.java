@@ -27,6 +27,7 @@ class AgentRepositoryCustomImpl implements AgentRepositoryCustom {
       return Optional.empty();
     }
     AgentEntity entity = rows.get(0);
+
     entityManager.refresh(entity);
     return Optional.of(entity);
   }

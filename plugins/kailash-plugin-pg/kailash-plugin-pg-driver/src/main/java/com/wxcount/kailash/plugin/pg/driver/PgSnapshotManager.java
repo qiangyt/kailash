@@ -60,10 +60,12 @@ final class PgSnapshotManager {
     String ref = SNAPSHOT_REF_PREFIX + UUID.randomUUID();
     Map<String, String> tableDumps = new ConcurrentHashMap<>();
     Map<String, PgSequenceState> sequences = new ConcurrentHashMap<>();
+
     PgFkTopoPlanner.FkTopoPlan topoPlan;
 
     InstanceHandle instance = PgInstanceConnections.requireShellInstance(req);
     JdbcTemplate jdbc = connections.forInstance(instance);
+
     String schemaDdl = schemaDdlSource.dump(instance, schema, queryServerMajor(jdbc));
 
     DataSource dataSource =
@@ -129,6 +131,7 @@ final class PgSnapshotManager {
             topoPlan.insertOrder(),
             schemaDdl,
             topoPlan.cycleBatches());
+
     try {
       snapshotStore.save(ref, PgSnapshotCodec.encode(snap));
     } catch (SnapshotStoreException e) {
@@ -230,6 +233,7 @@ final class PgSnapshotManager {
       try (Statement stmt = conn.createStatement()) {
         for (int i = snap.insertOrder().size() - 1; i >= 0; i--) {
           String table = snap.insertOrder().get(i);
+
           PgIdentifierValidator.validate(table, "table");
           String qualifiedName = schema + "." + table;
           stmt.execute("TRUNCATE TABLE " + qualifiedName + " CASCADE");
@@ -286,6 +290,7 @@ final class PgSnapshotManager {
   void restoreCrossNamespace(ShellRequest req, String snapshotRef) {
     String schema = PgIdentifierValidator.validate(req.resourceName(), "resourceName");
     PgSnapshot snap = loadSnapshot(snapshotRef);
+
     if (snap.schemaDdl() == null || snap.schemaDdl().isBlank()) {
       throw new BadRequestException(
           SlotErrorCode.SPEC_FIELD_INVALID,

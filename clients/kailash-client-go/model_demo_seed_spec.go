@@ -9,6 +9,7 @@ var _ MappedNullable = &DemoSeedSpec{}
 type DemoSeedSpec struct {
 	Category *string `json:"category,omitempty"`
 	Empty    *bool   `json:"empty,omitempty"`
+
 	Entries []string `json:"entries,omitempty"`
 }
 

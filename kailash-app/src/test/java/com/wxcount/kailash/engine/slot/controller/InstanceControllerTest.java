@@ -29,6 +29,7 @@ class InstanceControllerTest {
   @Autowired MockMvc mvc;
 
   @MockitoBean InstanceFacade facade;
+
   @MockitoBean Jackson jackson;
   @MockitoBean FrameworkExceptionProperties frameworkExceptionProperties;
   @MockitoBean TenantContext tenantContext;

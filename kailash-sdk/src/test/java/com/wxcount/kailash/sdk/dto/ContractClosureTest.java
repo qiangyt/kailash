@@ -31,6 +31,7 @@ class ContractClosureTest {
         .as(
             "ShellSpec field set is fixed — new fields require security review and updating this assertion")
         .isEqualTo(allowed);
+
     long stringFields =
         Arrays.stream(ShellSpec.class.getRecordComponents())
             .filter(c -> c.getType() == String.class)
@@ -47,6 +48,7 @@ class ContractClosureTest {
             .map(java.lang.reflect.RecordComponent::getName)
             .collect(Collectors.toSet());
     assertThat(actual).isEqualTo(allowed);
+
     assertThat(
             Arrays.stream(SeedRequest.class.getRecordComponents())
                 .anyMatch(c -> c.getType().getSimpleName().equals("ResourceConnection")))
@@ -77,6 +79,7 @@ class ContractClosureTest {
             Arrays.stream(ShellRequest.class.getRecordComponents())
                 .anyMatch(c -> c.getType().getSimpleName().equals("InstanceHandle")))
         .isTrue();
+
     assertThat(
             Arrays.stream(ShellRequest.class.getRecordComponents())
                 .anyMatch(c -> c.getType().getSimpleName().equals("SlotCredentials")))

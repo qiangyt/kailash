@@ -2,30 +2,54 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface JsonNode {
     array?: boolean;
+
     bigDecimal?: boolean;
+
     bigInteger?: boolean;
+
     binary?: boolean;
+
     _boolean?: boolean;
+
     container?: boolean;
+
     _double?: boolean;
+
     embeddedValue?: boolean;
+
     empty?: boolean;
+
     _float?: boolean;
+
     floatingPointNumber?: boolean;
+
     _int?: boolean;
+
     integralNumber?: boolean;
+
     _long?: boolean;
+
     missingNode?: boolean;
+
     nodeType?: JsonNodeNodeTypeEnum;
+
     _null?: boolean;
+
     number?: boolean;
+
     object?: boolean;
+
     pojo?: boolean;
+
     _short?: boolean;
+
     string?: boolean;
+
     textual?: boolean;
+
     valueNode?: boolean;
 }
 

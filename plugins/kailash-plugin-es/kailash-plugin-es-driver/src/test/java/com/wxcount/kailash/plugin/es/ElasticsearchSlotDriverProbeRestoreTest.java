@@ -121,6 +121,7 @@ class ElasticsearchSlotDriverProbeRestoreTest {
               Callable<?> callable = invocation.getArgument(0);
               try {
                 Object result = callable.call();
+
                 doReturn(result).when(mockFuture).get();
                 doReturn(result).when(mockFuture).get(anyLong(), any(TimeUnit.class));
               } catch (Exception e) {
@@ -212,6 +213,7 @@ class ElasticsearchSlotDriverProbeRestoreTest {
   @Test
   void restore_afterSnapshot_recreatesIndexAndBulkRestores() throws Exception {
     Slot slot = newSlotWithCredentials("ku_" + DERIVED_HEX, "kg-" + DERIVED_HEX + "-it_x");
+
     @SuppressWarnings("unchecked")
     SearchResponse<Map> searchResp = mock(SearchResponse.class);
     @SuppressWarnings("unchecked")
@@ -224,6 +226,7 @@ class ElasticsearchSlotDriverProbeRestoreTest {
     when(searchResp.hits()).thenReturn(hits);
     when(esClient.search(any(java.util.function.Function.class), any(Class.class)))
         .thenReturn(searchResp);
+
     String indexName = "kg-" + DERIVED_HEX + "-it_x";
     mockEs.removeContext("/");
     mockEs.createContext(
@@ -268,6 +271,7 @@ class ElasticsearchSlotDriverProbeRestoreTest {
 
     String createBody = requestBodies.get(requests.indexOf("PUT /" + indexName));
     assertThat(createBody).contains("number_of_shards").contains("2");
+
     assertThat(requests).anyMatch(r -> r.endsWith("/_bulk"));
     assertThat(requests).anyMatch(r -> r.endsWith("/_refresh"));
   }
@@ -275,6 +279,7 @@ class ElasticsearchSlotDriverProbeRestoreTest {
   @Test
   void restore_snapshotWithoutCapturedConfig_recreatesWithBareIndex() throws Exception {
     Slot slot = newSlotWithCredentials("ku_" + DERIVED_HEX, "kg-" + DERIVED_HEX + "-it_x");
+
     @SuppressWarnings("unchecked")
     SearchResponse<Map> searchResp = mock(SearchResponse.class);
     @SuppressWarnings("unchecked")
@@ -335,6 +340,7 @@ class ElasticsearchSlotDriverProbeRestoreTest {
   @Test
   void restore_taskThrowsBadRequest_wrapsRestoreFailed() throws Exception {
     Slot slot = newSlotWithCredentials("ku_" + DERIVED_HEX, "kg-" + DERIVED_HEX + "-it_x");
+
     @SuppressWarnings("unchecked")
     SearchResponse<Map> searchResp = mock(SearchResponse.class);
     @SuppressWarnings("unchecked")
@@ -498,6 +504,7 @@ class ElasticsearchSlotDriverProbeRestoreTest {
             null,
             null,
             instance);
+
     doAnswer(
             invocation -> {
               throw new java.io.IOException("delete boom");
@@ -601,6 +608,7 @@ class ElasticsearchSlotDriverProbeRestoreTest {
   @Test
   void snapshot_capturesIndexConfigIntoPayload() throws Exception {
     Slot slot = newSlotWithCredentials("ku_" + DERIVED_HEX, "kg-" + DERIVED_HEX + "-it_x");
+
     String indexConfigJson =
         "{\"mappings\":{\"properties\":{\"name\":{\"type\":\"keyword\"}}},\"settings\":{\"number_of_shards\":\"2\"}}";
     mockEs.createContext(

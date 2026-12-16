@@ -59,24 +59,31 @@ class MysqlSlotSpec {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));
             }
         }
+
         if (data['callerApp'] && !(typeof data['callerApp'] === 'string' || data['callerApp'] instanceof String)) {
             throw new Error("Expected the field `callerApp` to be a primitive type in the JSON string but got " + data['callerApp']);
         }
+
         if (data['callerRun'] && !(typeof data['callerRun'] === 'string' || data['callerRun'] instanceof String)) {
             throw new Error("Expected the field `callerRun` to be a primitive type in the JSON string but got " + data['callerRun']);
         }
+
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
+
         if (data['databaseName'] && !(typeof data['databaseName'] === 'string' || data['databaseName'] instanceof String)) {
             throw new Error("Expected the field `databaseName` to be a primitive type in the JSON string but got " + data['databaseName']);
         }
+
         if (data['requestedCredentials']) {
           SlotCredentials.validateJSON(data['requestedCredentials']);
         }
+
         if (data['seed']) {
           MysqlSeedSpec.validateJSON(data['seed']);
         }
+
         if (data['version'] && !(typeof data['version'] === 'string' || data['version'] instanceof String)) {
             throw new Error("Expected the field `version` to be a primitive type in the JSON string but got " + data['version']);
         }

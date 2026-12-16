@@ -21,6 +21,7 @@ class SeedSpec {
         }
         var match = 0;
         var errorMessages = [];
+
         if (instance && typeof instance === 'object' && instance['category'] !== undefined) {
             var discriminatorValue = instance['category'];
             switch (discriminatorValue) {
@@ -106,6 +107,7 @@ class SeedSpec {
                 this.actualInstance = instance;
             } else {
                 DemoSeedSpec.validateJSON(instance);
+
                 this.actualInstance = DemoSeedSpec.constructFromObject(instance);
             }
             match++;
@@ -118,6 +120,7 @@ class SeedSpec {
                 this.actualInstance = instance;
             } else {
                 EsSeedSpec.validateJSON(instance);
+
                 this.actualInstance = EsSeedSpec.constructFromObject(instance);
             }
             match++;
@@ -130,6 +133,7 @@ class SeedSpec {
                 this.actualInstance = instance;
             } else {
                 MinioSeedSpec.validateJSON(instance);
+
                 this.actualInstance = MinioSeedSpec.constructFromObject(instance);
             }
             match++;
@@ -142,6 +146,7 @@ class SeedSpec {
                 this.actualInstance = instance;
             } else {
                 MysqlSeedSpec.validateJSON(instance);
+
                 this.actualInstance = MysqlSeedSpec.constructFromObject(instance);
             }
             match++;
@@ -154,6 +159,7 @@ class SeedSpec {
                 this.actualInstance = instance;
             } else {
                 PgSeedSpec.validateJSON(instance);
+
                 this.actualInstance = PgSeedSpec.constructFromObject(instance);
             }
             match++;
@@ -166,6 +172,7 @@ class SeedSpec {
                 this.actualInstance = instance;
             } else {
                 RabbitmqSeedSpec.validateJSON(instance);
+
                 this.actualInstance = RabbitmqSeedSpec.constructFromObject(instance);
             }
             match++;
@@ -178,6 +185,7 @@ class SeedSpec {
                 this.actualInstance = instance;
             } else {
                 RedisSeedSpec.validateJSON(instance);
+
                 this.actualInstance = RedisSeedSpec.constructFromObject(instance);
             }
             match++;
@@ -190,6 +198,7 @@ class SeedSpec {
                 this.actualInstance = instance;
             } else {
                 RedisNsSeedSpec.validateJSON(instance);
+
                 this.actualInstance = RedisNsSeedSpec.constructFromObject(instance);
             }
             match++;
@@ -202,6 +211,7 @@ class SeedSpec {
                 this.actualInstance = instance;
             } else {
                 RedisPinnedSeedSpec.validateJSON(instance);
+
                 this.actualInstance = RedisPinnedSeedSpec.constructFromObject(instance);
             }
             match++;
@@ -216,6 +226,7 @@ class SeedSpec {
             throw new Error("No match found constructing `SeedSpec` with oneOf schemas DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisNsSeedSpec, RedisPinnedSeedSpec, RedisSeedSpec. Details: " +
                             errorMessages.join(", "));
         } else {
+
         }
     }
 

@@ -2,9 +2,12 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface PgSeedSpec {
     category?: string;
+
     empty?: boolean;
+
     seedSql?: Array<string>;
 }
 

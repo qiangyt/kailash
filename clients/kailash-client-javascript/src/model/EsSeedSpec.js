@@ -31,6 +31,7 @@ class EsSeedSpec {
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
+
         if (!Array.isArray(data['seedDocs'])) {
             throw new Error("Expected the field `seedDocs` to be an array in the JSON data but got " + data['seedDocs']);
         }

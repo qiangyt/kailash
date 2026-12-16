@@ -9,6 +9,7 @@ var _ MappedNullable = &MinioSeedSpec{}
 type MinioSeedSpec struct {
 	Category *string `json:"category,omitempty"`
 	Empty    *bool   `json:"empty,omitempty"`
+
 	Entries []Entry `json:"entries,omitempty"`
 }
 

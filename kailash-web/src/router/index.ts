@@ -24,6 +24,7 @@ const router = createRouter({
     { path: "/login", name: "login", component: LoginView },
     { path: "/slots", name: "slots", component: SlotsView },
     { path: "/snapshots", name: "snapshots", component: SnapshotsView },
+
     { path: "/slot-stats", name: "slot-stats", component: SlotStatsView },
     { path: "/usage", name: "usage", component: UsageSummaryView },
     { path: "/categories", name: "categories", component: CategoriesView },
@@ -49,6 +50,7 @@ router.beforeEach(async (to) => {
       if (e instanceof AuthError && e.status === 403) {
         Message.error(i18n.global.t("login.agentUiForbidden"));
       }
+
       console.warn("[router] OIDC callback handling failed; callback params cleaned up", e);
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.hash);
     }
@@ -86,6 +88,7 @@ router.beforeEach(async (to) => {
       if (e instanceof AuthError && e.status === 403) {
         Message.error(i18n.global.t("login.agentUiForbidden"));
       }
+
     }
     if (!auth.isLoggedIn) {
       return { name: "login" };

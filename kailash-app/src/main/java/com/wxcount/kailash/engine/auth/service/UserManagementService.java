@@ -93,6 +93,7 @@ public class UserManagementService {
     }
     UserEntity entity = new UserEntity();
     entity.setId(NanoIdGenerator.next());
+
     entity.setUsername(username);
     entity.setNickName(nickName);
     entity.setPasswordHash(passwordEncoder.encode(password));
@@ -138,6 +139,7 @@ public class UserManagementService {
       throw new BadRequestException(
           KailashErrorCode.INVALID_ARGUMENT, "only AGENT accounts can have an agent pool");
     }
+
     if (!tenantRegistry.isRegistered(tenantId)) {
       throw new BadRequestException(
           KailashErrorCode.INVALID_ARGUMENT,
@@ -244,6 +246,7 @@ public class UserManagementService {
           AuthErrorCode.USER_HAS_ACTIVE_SLOTS,
           "user " + user.getUsername() + " still has active slots");
     }
+
     if (snapshotRepository.countByOwner(userId) > 0) {
       throw new ConflictException(
           AuthErrorCode.USER_HAS_SNAPSHOTS, "user " + user.getUsername() + " still has snapshots");
@@ -342,6 +345,7 @@ public class UserManagementService {
     }
     UserEntity root = new UserEntity();
     root.setId(NanoIdGenerator.next());
+
     root.setUsername("root");
     root.setNickName("root");
     root.setPasswordHash(passwordEncoder.encode(rootPassword));

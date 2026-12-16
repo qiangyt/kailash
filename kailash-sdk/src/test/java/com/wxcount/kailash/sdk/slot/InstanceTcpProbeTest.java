@@ -43,6 +43,7 @@ class InstanceTcpProbeTest {
         assertThrows(
             BadRequestException.class,
             () -> InstanceTcpProbe.probe("http://db.example:not-a-port", 500));
+
     assertTrue(e.getMessage().contains("http://db.example:not-a-port"));
     assertTrue(e.getMessage().contains("db.example:not-a-port"));
   }

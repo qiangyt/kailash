@@ -173,6 +173,7 @@ class CdpWebSocketHandlerTest {
     WebSocketSession session = mock(WebSocketSession.class);
     when(session.getAttributes()).thenReturn(createAttributes());
     when(session.getId()).thenReturn("test-session");
+
     doThrow(new IllegalStateException("already closed"))
         .when(session)
         .close(any(CloseStatus.class));

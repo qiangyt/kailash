@@ -67,8 +67,10 @@ class HatchetAdminClientTest {
   @BeforeEach
   void setUp() {
     http = mock(CloseableHttpClient.class);
+
     client =
         new HatchetAdminClient(BASE, new SlotCredentials(ADMIN_EMAIL, ADMIN_PASSWORD, null), http);
+
     clientLogger = (Logger) LoggerFactory.getLogger(HatchetAdminClient.class);
     sessionLogger = (Logger) LoggerFactory.getLogger(HatchetAdminSession.class);
     logEvents = new ListAppender<>();
@@ -171,10 +173,12 @@ class HatchetAdminClientTest {
     }
 
     assertThat(id).isEqualTo("uuid-1");
+
     verify(http, times(1))
         .execute(
             argThat((ClassicHttpRequest r) -> r.getPath().endsWith("/api/v1/users/login")),
             any(HttpClientResponseHandler.class));
+
     verify(http, times(1))
         .execute(
             argThat(
@@ -204,6 +208,7 @@ class HatchetAdminClientTest {
     }
 
     assertThat(id).isEqualTo("uuid-2");
+
     verify(http, times(2))
         .execute(
             argThat((ClassicHttpRequest r) -> r.getPath().endsWith("/api/v1/users/login")),
@@ -223,6 +228,7 @@ class HatchetAdminClientTest {
       assertThatThrownBy(() -> session.createTenant("kailash-slot-abc", "n"))
           .isInstanceOf(HatchetManagementException.class);
     }
+
     verify(http, times(2))
         .execute(
             argThat((ClassicHttpRequest r) -> r.getPath().endsWith("/api/v1/users/login")),
@@ -239,6 +245,7 @@ class HatchetAdminClientTest {
         new ResponseStub("/api/v1/users/login", response(403, "{\"errors\":[\"forbidden\"]}")));
 
     assertThatThrownBy(client::openSession).isInstanceOf(HatchetManagementException.class);
+
     verify(http, times(1))
         .execute(
             argThat((ClassicHttpRequest r) -> r.getPath().endsWith("/api/v1/users/login")),
@@ -553,6 +560,7 @@ class HatchetAdminClientTest {
       assertThat(s1.createTenant("kailash-slot-a", "a")).isEqualTo("uuid-1");
       assertThat(s1.currentCookie()).isEqualTo(firstJwt);
     }
+
     try (HatchetAdminSession s2 = client.openSession()) {
       assertThat(s2.createTenant("kailash-slot-b", "b")).isEqualTo("uuid-2");
       assertThat(s2.currentCookie()).isEqualTo(secondJwt);
@@ -562,6 +570,7 @@ class HatchetAdminClientTest {
         .execute(
             argThat((ClassicHttpRequest r) -> r.getPath().endsWith("/api/v1/users/login")),
             any(HttpClientResponseHandler.class));
+
     verify(http, times(1))
         .execute(
             argThat(
@@ -584,6 +593,7 @@ class HatchetAdminClientTest {
   void concurrentTwoSessions_eachHoldsOwnCookieNoOverwrite() throws Exception {
     String jwtA = "session.concurrent.a";
     String jwtB = "session.concurrent.b";
+
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse(jwtA)),
         new ResponseStub("/api/v1/users/login", loginOkResponse(jwtB)),
@@ -605,8 +615,10 @@ class HatchetAdminClientTest {
       assertThat(sA.currentCookie()).isEqualTo(jwtA);
       assertThat(sB.currentCookie()).isEqualTo(jwtB);
       assertThat(sA.currentCookie()).isNotEqualTo(sB.currentCookie());
+
       assertThat(sA.createTenant("kailash-slot-a", "a")).isEqualTo("uuid-a");
       assertThat(sB.createTenant("kailash-slot-b", "b")).isEqualTo("uuid-b");
+
       assertThat(sA.currentCookie()).isEqualTo(jwtA);
       assertThat(sB.currentCookie()).isEqualTo(jwtB);
     }
@@ -615,6 +627,7 @@ class HatchetAdminClientTest {
         .execute(
             argThat((ClassicHttpRequest r) -> r.getPath().endsWith("/api/v1/users/login")),
             any(HttpClientResponseHandler.class));
+
     verify(http, times(1))
         .execute(
             argThat(
@@ -874,6 +887,7 @@ class HatchetAdminClientTest {
                         && cookieHeader(r) != null
                         && cookieHeader(r).contains("hatchet=" + SESSION_JWT)),
             any(HttpClientResponseHandler.class));
+
     verify(http, times(1))
         .execute(
             argThat((ClassicHttpRequest r) -> r.getPath().endsWith("/api/v1/users/login")),
@@ -904,6 +918,7 @@ class HatchetAdminClientTest {
                 (ClassicHttpRequest r) ->
                     "POST".equals(r.getMethod()) && r.getPath().equals("/api/v1/users/logout")),
             any(HttpClientResponseHandler.class));
+
     verify(http, times(1))
         .execute(
             argThat(
@@ -912,6 +927,7 @@ class HatchetAdminClientTest {
                         && cookieHeader(r) != null
                         && cookieHeader(r).contains("hatchet=" + reloginJwt)),
             any(HttpClientResponseHandler.class));
+
     verify(http, times(2))
         .execute(
             argThat((ClassicHttpRequest r) -> r.getPath().endsWith("/api/v1/users/login")),
@@ -938,6 +954,7 @@ class HatchetAdminClientTest {
         .satisfies(
             event -> {
               assertThat(event.getLevel()).isEqualTo(Level.WARN);
+
               assertThat(event.getThrowableProxy()).isNotNull();
               assertThat(event.getThrowableProxy().getMessage()).isEqualTo(failure.getMessage());
             });
@@ -960,10 +977,12 @@ class HatchetAdminClientTest {
                         && r.getPath().equals("/api/v1/users/logout")
                         && cookieHeader(r) != null),
             any(HttpClientResponseHandler.class));
+
     verify(http, times(1))
         .execute(
             argThat((ClassicHttpRequest r) -> r.getPath().endsWith("/api/v1/users/login")),
             any(HttpClientResponseHandler.class));
+
     assertThat(logoutLogEvents())
         .singleElement()
         .satisfies(
@@ -1053,6 +1072,7 @@ class HatchetAdminClientTest {
               assertThat(e.getMessage()).contains("status=500");
               assertThat(e.getSuppressed()).isEmpty();
             });
+
     assertThat(logoutLogEvents())
         .singleElement()
         .satisfies(event -> assertThat(event.getLevel()).isEqualTo(Level.WARN));

@@ -169,6 +169,7 @@ public class RedisNsSlotDriver implements SlotDriver {
           proxyPoint.detail());
       return InstanceHealth.down("proxy port unreachable: " + proxyPoint.detail());
     }
+
     try (Jedis jedis = adminJedisFactory.apply(instance)) {
       jedis.ping();
       return InstanceHealth.up("proxy port ok, backend PING ok");
@@ -187,6 +188,7 @@ public class RedisNsSlotDriver implements SlotDriver {
   @Override
   public AcquireResult acquire(ShellRequest req) {
     ShellSpec spec = req.spec();
+
     if (spec.requestedCredentials() != null) {
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT,
@@ -200,9 +202,11 @@ public class RedisNsSlotDriver implements SlotDriver {
               + " no resource entity to create)");
     }
     InstanceHandle instance = requireShellInstance(req);
+
     HostAndPort address = registeredAddress(instance);
     String aclUser = aclUserName(req.slotId());
     String prefix = AclRuleComposer.slotPrefix(req.slotId());
+
     String backendUrl = backendUrl(instance);
     String slotPassword = null;
 
@@ -212,6 +216,7 @@ public class RedisNsSlotDriver implements SlotDriver {
         clearPrefixDomain(jedis, prefix);
         slotPassword = jedis.aclGenPass();
         jedis.aclSetUser(aclUser, nsAclRules(slotPassword, prefix));
+
         AclPersistence.saveIfPersisting(jedis, instance.attributes());
         SlotCredentials slotCredentials = new SlotCredentials(aclUser, slotPassword, null);
         try {
@@ -228,6 +233,7 @@ public class RedisNsSlotDriver implements SlotDriver {
             req.slotId(),
             instance.name(),
             aclUser);
+
         return new AcquireResult(
             slotCredentials,
             req.slotId(),
@@ -261,12 +267,14 @@ public class RedisNsSlotDriver implements SlotDriver {
     if (nsSeed.entries().isEmpty()) {
       return;
     }
+
     RedisNsConnection connection = (RedisNsConnection) req.connection();
     try (Jedis jedis = new Jedis(connection.host(), connection.port())) {
       SlotCredentials cred = req.slotCredentials();
       jedis.auth(cred.username(), cred.password());
       for (RedisNsSeedSpec.SeedEntry entry : nsSeed.entries()) {
         byte[] keyBytes = entry.key().getBytes(StandardCharsets.UTF_8);
+
         if (entry.ttlSeconds() != null) {
           jedis.set(keyBytes, entry.value(), SetParams.setParams().ex(entry.ttlSeconds()));
         } else {
@@ -286,9 +294,11 @@ public class RedisNsSlotDriver implements SlotDriver {
   @Override
   public void deprovision(ShellRequest req) {
     InstanceHandle instance = requireShellInstance(req);
+
     registeredAddress(instance);
     String aclUser = aclUserName(req.slotId());
     String prefix = AclRuleComposer.slotPrefix(req.slotId());
+
     try (CamelliaAdminClient adminClient = adminClientFactory.apply(instance)) {
       List<RuntimeException> softFailures = new ArrayList<>(2);
       boolean routeDeleted;
@@ -304,6 +314,7 @@ public class RedisNsSlotDriver implements SlotDriver {
         softFailures.add(e);
         routeDeleted = false;
       }
+
       try (Jedis jedis = adminJedisFactory.apply(instance)) {
         boolean aclRemoved = aclDelUserQuietly(jedis, aclUser, req.slotId());
         if (!aclRemoved) {
@@ -314,6 +325,7 @@ public class RedisNsSlotDriver implements SlotDriver {
                       + ", aclUser="
                       + aclUser));
         }
+
         AclPersistence.saveIfPersisting(jedis, instance.attributes());
         int cleared = clearPrefixDomain(jedis, prefix);
         log.info(
@@ -345,6 +357,7 @@ public class RedisNsSlotDriver implements SlotDriver {
     InstanceHandle instance = requireShellInstance(req);
     String prefix = AclRuleComposer.slotPrefix(req.slotId());
     String ref = SNAPSHOT_REF_PREFIX + UUID.randomUUID();
+
     Map<String, KeySnapshot> data = new HashMap<>();
     long totalBytes = 0L;
 
@@ -369,6 +382,7 @@ public class RedisNsSlotDriver implements SlotDriver {
             }
             long ttlMillis = pttl == -1 ? -1L : pttl;
             data.put(logicalKey, new KeySnapshot(dumped, ttlMillis));
+
             totalBytes += (long) logicalKey.getBytes(StandardCharsets.UTF_8).length + dumped.length;
             if (totalBytes > properties.getSnapshotMaxBytes()) {
               throw new InternalErrorException(
@@ -425,6 +439,7 @@ public class RedisNsSlotDriver implements SlotDriver {
           "snapshot payload corrupt or unreadable, ref=" + snapshotRef,
           e);
     }
+
     InstanceHandle instance = requireShellInstance(req);
     String prefix = AclRuleComposer.slotPrefix(req.slotId());
     try (Jedis jedis = adminJedisFactory.apply(instance)) {
@@ -439,6 +454,7 @@ public class RedisNsSlotDriver implements SlotDriver {
                 entry.getKey());
             continue;
           }
+
           long ttlForRestore = snap.ttlMillis() < 0 ? 0L : snap.ttlMillis();
           jedis.restore(
               prefix + entry.getKey(),
@@ -454,6 +470,7 @@ public class RedisNsSlotDriver implements SlotDriver {
             prefix,
             snapshotRef,
             e);
+
         clearPrefixDomainQuietly(jedis, prefix, "restore", req.slotId());
         throw new InternalErrorException(SlotErrorCode.RESTORE_FAILED, e);
       }
@@ -663,6 +680,7 @@ public class RedisNsSlotDriver implements SlotDriver {
           jedis.aclDelUser(user);
           deletedAclUsernames.add(user);
         }
+
         if (!deletedAclUsernames.isEmpty()) {
           AclPersistence.saveIfPersisting(jedis, instance.attributes());
         }
@@ -675,6 +693,7 @@ public class RedisNsSlotDriver implements SlotDriver {
             deletedRouteSlotIds.size(),
             deletedAclUsernames.size(),
             appearedDuringRound.size());
+
         return new ReconcileResult(missing, deletedRouteSlotIds, deletedAclUsernames, false);
       } catch (RuntimeException e) {
         throw new InternalErrorException(
@@ -759,7 +778,9 @@ public class RedisNsSlotDriver implements SlotDriver {
     RuntimeException probeKeyDelFailure = null;
     try {
       jedis.set(physicalKey, value);
+
       adminClient.validate(slotId, physicalKey, value);
+
       try (Jedis proxyJedis = proxyJedisFactory.apply(proxyEndpoint)) {
         proxyJedis.auth(slotCredentials.username(), slotCredentials.password());
         String readBack = proxyJedis.get(logicalKey);

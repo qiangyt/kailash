@@ -91,7 +91,9 @@ class EmbeddedAgentHostTest {
     assertThatThrownBy(() -> host.onApplicationReady(null))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("invalid endpoint shape");
+
     verify(facade, never()).registerEmbedded(any());
+
     verify(facade, never()).heartbeatEmbedded(any());
   }
 
@@ -99,6 +101,7 @@ class EmbeddedAgentHostTest {
   @DisplayName("healthy probe reports healthy=true via the same-JVM heartbeatEmbedded channel")
   void heartbeatOnce_reportsHealthyViaDirectCall() {
     when(catalog.require(CATEGORY, INSTANCE)).thenReturn(handle());
+
     when(driver.probeInstanceHealth(any()))
         .thenReturn(new InstanceHealth(true, "SELECT 1 ok", null, Map.of("connections", 5L)));
 
@@ -118,6 +121,7 @@ class EmbeddedAgentHostTest {
       "unhealthy probe reports healthy=false (engine flips ka_instance.healthy on this feed)")
   void heartbeatOnce_reportsUnhealthy() {
     when(catalog.require(CATEGORY, INSTANCE)).thenReturn(handle());
+
     when(driver.probeInstanceHealth(any())).thenReturn(InstanceHealth.down("boom reason"));
 
     host.heartbeatOnce();
@@ -170,6 +174,7 @@ class EmbeddedAgentHostTest {
     AgentMessages.HeartbeatRequest.AgentInstanceHealth report =
         capturedHeartbeat().instances().get(0);
     assertThat(report.healthy()).isFalse();
+
     assertThat(report.detail()).isNull();
   }
 

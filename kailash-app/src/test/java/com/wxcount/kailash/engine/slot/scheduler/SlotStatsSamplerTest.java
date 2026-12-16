@@ -157,9 +157,12 @@ class SlotStatsSamplerTest {
     when(slotStatsFacade.listSampleableSlots()).thenThrow(new RuntimeException("meta db down"));
 
     assertThatCode(() -> sampler.sampleOnce()).doesNotThrowAnyException();
+
     verify(slotStatsFacade).listSampleableSlots();
+
     verify(slotStatsFacade, never()).probeStats(any());
     verify(slotStatsFacade, never()).insertSample(any(), any());
+
   }
 
   @Test
@@ -169,6 +172,7 @@ class SlotStatsSamplerTest {
     sampler.configureTasks(taskRegistrar);
 
     verify(taskRegistrar, never()).addFixedDelayTask(any(), any());
+
   }
 
   @Test

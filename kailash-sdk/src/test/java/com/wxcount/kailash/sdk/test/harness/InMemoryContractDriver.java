@@ -298,6 +298,7 @@ public class InMemoryContractDriver implements SlotDriver {
     if (!supportsTemplateDistribution) {
       throw new UnsupportedOperationException("fake driver: template distribution disabled");
     }
+
     List<String> baseline = distributed.remove(req.slotId());
     if (baseline != null) {
       List<String> rows = resources.get(req.slotId());

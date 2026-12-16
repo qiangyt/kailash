@@ -21,6 +21,7 @@
     <description>rabbitmq plugin runtime (RabbitmqSlotDriver per-instance over registered RabbitMQ instances + RabbitmqAdmin management facade + RabbitmqIdentifierValidator + assembly classes, package com.wxcount.kailash.plugin.rabbitmq.driver) — implements the kailash-sdk SlotDriver SPI (vhost isolation + credential group shared AMQP user)</description>
 
     <dependencies>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-sdk</artifactId>
@@ -28,19 +29,23 @@
             <classifier>tests</classifier>
             <scope>test</scope>
         </dependency>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-plugin-rabbitmq-sdk</artifactId>
             <version>${project.version}</version>
         </dependency>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>wxcount-common</artifactId>
         </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
+
         <dependency>
             <groupId>com.rabbitmq</groupId>
             <artifactId>http-client</artifactId>
@@ -69,6 +74,7 @@
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-client-java</artifactId>
@@ -80,6 +86,7 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers</artifactId>
@@ -95,11 +102,13 @@
             <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>wxcount-common-test</artifactId>
             <scope>test</scope>
         </dependency>
+
         <dependency>
             <groupId>com.rabbitmq</groupId>
             <artifactId>amqp-client</artifactId>
@@ -108,6 +117,7 @@
 
     <build>
         <plugins>
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
@@ -120,6 +130,7 @@
                     </excludes>
                 </configuration>
             </plugin>
+
         </plugins>
     </build>
 

@@ -82,6 +82,7 @@ public class SlotTimeoutSweeper implements SchedulingConfigurer {
               e);
         }
       }
+
       for (SlotEntity stuck :
           slotFacade.listStuckTransitional(properties.getTransitionReconcile())) {
         try {

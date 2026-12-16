@@ -61,6 +61,7 @@ class UserFacadeTest {
     AuditService auditService = mock(AuditService.class);
     UserFacade facade =
         new UserFacade(userManagementService, mock(AuthProperties.class), auditService);
+
     AuthContext.set("9", null, UserRole.USER);
 
     facade.changeOwnPassword("old-pw", "new-pw-strong");
@@ -115,6 +116,7 @@ class UserFacadeTest {
   @Test
   void externalMode_localAccountWriteSurface_rejected501() {
     UserFacade externalFacade = externalFacade();
+
     assertModeExternal(
         () -> externalFacade.create("u", "n", "pw-12345678", UserRole.USER, null, null));
     assertModeExternal(() -> externalFacade.delete("u9"));

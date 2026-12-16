@@ -131,6 +131,7 @@ class RelayVersionCheckTest {
     RelayRemoteProperties properties = new RelayRemoteProperties();
     properties.setControlPlaneUrl(baseUrl);
     properties.setControlPlaneToken(AGENT_TOKEN);
+
     properties.setControlPlaneTimeout(Duration.ofSeconds(2));
     DataplaneClient dataplaneClient =
         new DataplaneClient(baseUrl, AGENT_TOKEN, null, null, Duration.ofSeconds(2));

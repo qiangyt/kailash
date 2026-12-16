@@ -12,9 +12,13 @@ import {
 
 export interface AuditStatsResult {
     from?: Date;
+
     granularity?: AuditStatsResultGranularityEnum;
+
     groupBy?: string;
+
     groups?: Array<AuditStatsGroup>;
+
     to?: Date;
 }
 

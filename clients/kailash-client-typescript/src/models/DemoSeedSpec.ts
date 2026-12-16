@@ -2,9 +2,12 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface DemoSeedSpec {
     category?: string;
+
     empty?: boolean;
+
     entries?: Array<string>;
 }
 

@@ -124,6 +124,7 @@ public final class RelayConnection implements UpstreamConnection.Listener, Manag
     }
     log.info("[cdp-relay] closing connection: slotId={} code={} reason={}", slotId, code, reason);
     hooks.onClose(connState);
+
     UpstreamConnection connection;
     synchronized (upstreamLock) {
       connection = upstream;

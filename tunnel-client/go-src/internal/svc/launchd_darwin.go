@@ -13,6 +13,7 @@ import (
 )
 
 const (
+
 	LaunchdLabel = "com.wxcount.kailash-tunnel-client"
 
 	LaunchdUILabel = "com.wxcount.kailash-tunnel-client-ui"
@@ -28,7 +29,9 @@ func LaunchdServiceTarget(uid int, label string) string {
 
 type launchdManager struct {
 	run cmdRunner
+
 	uid int
+
 	label       string
 	plistPath   string
 	uiPlistPath string
@@ -106,6 +109,7 @@ func (m *launchdManager) Running() (bool, error) {
 	if err != nil {
 		return false, nil
 	}
+
 	return ProcessAliveState(pid, m.cliPath, m.chiselPath) == ProcessRunning, nil
 }
 
@@ -121,6 +125,7 @@ func (m *launchdManager) Enabled() (bool, error) {
 	if !bgInstalled || !uiInstalled {
 		return false, nil
 	}
+
 	bgDisabled, err := LaunchdLabelDisabled(m.run, m.uid, LaunchdLabel)
 	if err != nil || bgDisabled {
 		return false, err
@@ -182,6 +187,7 @@ func LaunchdLabelDisabled(run func(timeout time.Duration, name string, args ...s
 		case "false", "enabled":
 			return false, nil
 		}
+
 	}
 	return false, nil
 }

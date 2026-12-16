@@ -19,6 +19,7 @@ import {
 
 export interface PagedModelSnapshot {
     content?: Array<Snapshot>;
+
     page?: PageMetadata;
 }
 

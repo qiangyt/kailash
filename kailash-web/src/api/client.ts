@@ -79,6 +79,7 @@ export const api = {
   users: new UserControllerApi(configuration),
   probes: new ProbeControllerApi(configuration),
   audit: new AuditControllerApi(configuration),
+
   slotStats: new SlotStatsControllerApi(configuration),
   usage: new UsageControllerApi(configuration),
 } as const;

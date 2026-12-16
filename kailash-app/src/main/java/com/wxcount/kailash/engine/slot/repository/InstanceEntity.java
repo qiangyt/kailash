@@ -281,6 +281,7 @@ public class InstanceEntity {
     }
 
     @Override
+
     @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
     public Map<String, String> convertToEntityAttribute(String json) {
       if (json == null) {
@@ -306,6 +307,7 @@ public class InstanceEntity {
     }
 
     @Override
+
     @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
     public Map<String, Long> convertToEntityAttribute(String json) {
       if (json == null) {
@@ -333,6 +335,7 @@ public class InstanceEntity {
     }
 
     @Override
+
     @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
     public List<String> convertToEntityAttribute(String json) {
       if (json == null) {

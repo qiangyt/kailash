@@ -147,6 +147,7 @@ class ApiClient {
             case 'pipes':
                 return param.map(this.paramToString, this).join('|');
             case 'multi':
+
                 return param.map(this.paramToString, this);
             case 'passthrough':
                 return param;

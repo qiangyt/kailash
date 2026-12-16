@@ -9,6 +9,7 @@ var _ MappedNullable = &EsSeedSpec{}
 type EsSeedSpec struct {
 	Category *string `json:"category,omitempty"`
 	Empty    *bool   `json:"empty,omitempty"`
+
 	SeedDocs []map[string]map[string]interface{} `json:"seedDocs,omitempty"`
 }
 

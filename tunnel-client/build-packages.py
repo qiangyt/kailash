@@ -66,9 +66,11 @@ REPO_ROOT: Path = TUNNEL_ROOT.parent
 PINS_PATH: Path = TUNNEL_ROOT / "pins.env"
 STAGE_DIR: Path = TUNNEL_ROOT / "stage"
 BUILD_DIST_DIR: Path = TUNNEL_ROOT / "dist" / "build"
+
 DIST_DIR: Path = TUNNEL_ROOT / "dist"
 GO_SRC_DIR: Path = TUNNEL_ROOT / "go-src"
 GEN_ICONS_SCRIPT: Path = TUNNEL_ROOT / "packaging" / "icons" / "gen-icons.py"
+
 MAVEN_CONFIG_PATH: Path = REPO_ROOT / ".mvn" / "maven.config"
 BRAND_LOGO_PATH: Path = REPO_ROOT / "brand" / "kailash-logo-color.svg"
 LICENSE_PATH: Path = REPO_ROOT / "LICENSE"
@@ -91,14 +93,17 @@ class BuildTarget:
 
     @property
     def dir_name(self) -> str:
+
         return f"{self.goos}-{self.goarch}"
 
     @property
     def exe_suffix(self) -> str:
+
         return ".exe" if self.goos == "windows" else ""
 
     @property
     def is_windows(self) -> bool:
+
         return self.goos == "windows"
 
 TARGETS: tuple[BuildTarget, ...] = (
@@ -115,6 +120,7 @@ PLATFORMS: tuple[str, ...] = ("linux", "macos", "windows")
 CommandRunner = Callable[[Sequence[str], Path, Mapping[str, str]], None]
 
 def read_pins(path: Path) -> dict[str, str]:
+
     if not path.is_file():
         raise ValueError(f"pins 文件不存在：{path}")
 
@@ -141,15 +147,18 @@ def read_pins(path: Path) -> dict[str, str]:
     return values
 
 def _file_sha256(path: Path) -> str:
+
     with path.open("rb") as source:
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 def download_url(url: str, destination: Path) -> None:
+
     request: urllib.request.Request = urllib.request.Request(url, headers={"User-Agent": "kailash-build"})
     with urllib.request.urlopen(request, timeout=60) as response, destination.open("wb") as target:
         shutil.copyfileobj(response, target)
 
 def _validate_download_name(name: str) -> None:
+
     if not name or name in {".", ".."} or any(character in name for character in ("/", "\\", ":", "\x00")):
         raise ValueError(f"下载 name 必须是普通文件名，不能包含路径：{name!r}")
 
@@ -161,6 +170,7 @@ def fetch(
     *,
     download: DownloadFunc = download_url,
 ) -> Path:
+
     _validate_download_name(name)
     stage_dir.mkdir(parents=True, exist_ok=True)
     target: Path = stage_dir / name
@@ -195,6 +205,7 @@ def fetch(
         temporary.unlink(missing_ok=True)
 
 def host_arch() -> str:
+
     machine: str = platform.machine().lower()
     aliases: dict[str, str] = {
         "x86_64": "amd64",
@@ -207,6 +218,7 @@ def host_arch() -> str:
     return aliases[machine]
 
 def chisel_spec(target: BuildTarget, pins: Mapping[str, str]) -> tuple[str, str, str]:
+
     version: str = pins["CHISEL_FORK_VERSION"]
     suffix: str = target.exe_suffix
     cache_name: str = f"chisel-{version}-{target.dir_name}"
@@ -224,6 +236,7 @@ def install_chisel(
     *,
     download: DownloadFunc = download_url,
 ) -> Path:
+
     cache_name, url, sha_key = chisel_spec(target, pins)
     cached: Path = fetch(cache_name, url, pins[sha_key], stage_dir, download=download)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -233,15 +246,18 @@ def install_chisel(
     return destination
 
 def _reject_unsafe_member_name(member_name: str, archive: Path) -> None:
+
     parts: tuple[str, ...] = PurePosixPath(member_name).parts
     if member_name.startswith("/") or ".." in parts:
         raise RuntimeError(f"{archive} 包含越出解压目录的成员：{member_name}")
 
 def _reject_special_member_type(member: tarfile.TarInfo, archive: Path) -> None:
+
     if member.islnk() or member.isdev() or member.isfifo():
         raise RuntimeError(f"{archive} 包含硬链接/设备/先进先出成员：{member.name}")
 
 def _extract_tar_members(archive: Path, destination: Path) -> None:
+
     with tarfile.open(archive, "r:gz") as tar:
         members: list[tarfile.TarInfo] = tar.getmembers()
         for member in members:
@@ -257,6 +273,7 @@ def ensure_go_toolchain(
     *,
     download: DownloadFunc = download_url,
 ) -> Path:
+
     version: str = pins["GO_VERSION"]
     arch: str = host_arch()
     cache_name: str = f"go{version}-linux-{arch}.tar.gz"
@@ -286,6 +303,7 @@ def ensure_go_toolchain(
     return go_bin
 
 def run_command(argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> None:
+
     result: subprocess.CompletedProcess[str] = subprocess.run(
         list(argv), cwd=cwd, env=dict(env), capture_output=True, text=True, check=False
     )
@@ -301,6 +319,7 @@ def ensure_rsrc(
     *,
     download: DownloadFunc = download_url,
 ) -> Path:
+
     version: str = pins["RSRC_VERSION"]
     arch: str = host_arch()
     cache_name: str = f"rsrc-{version}-linux-{arch}"
@@ -311,6 +330,7 @@ def ensure_rsrc(
     return binary
 
 def syso_machine(data: bytes) -> int:
+
     if len(data) < 2:
         raise ValueError(f"不是 COFF 目标文件（只有 {len(data)} 字节）")
     return int(struct.unpack_from("<H", data)[0])
@@ -324,6 +344,7 @@ def generate_windows_syso(
     runner: CommandRunner = run_command,
     download: DownloadFunc = download_url,
 ) -> Path:
+
     icon_path: Path = dist_dir / "icons" / ICON_FILE_NAME
     if not icon_path.is_file():
         raise RuntimeError(
@@ -346,12 +367,14 @@ def generate_windows_syso(
     return syso_path
 
 def _place_syso(syso_path: Path, package_dir: Path, goarch: str) -> Path:
+
     package_dir.mkdir(parents=True, exist_ok=True)
     placed: Path = package_dir / f"rsrc_windows_{goarch}.syso"
     shutil.copyfile(syso_path, placed)
     return placed
 
 def build_stamp_now(now: datetime | None = None) -> str:
+
     moment: datetime = now if now is not None else datetime.now(timezone.utc)
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -366,12 +389,14 @@ def go_build_command(
     commit: str = "",
     build_stamp: str = "",
 ) -> list[str]:
+
     ldflags: str = (
         f"-X main.version={version}"
         f" -X main.commit={commit}"
         f" -X main.buildStamp={build_stamp}"
     )
     if windowsgui:
+
         ldflags = "-H windowsgui " + ldflags
     return [
         str(go_bin),
@@ -384,6 +409,7 @@ def go_build_command(
     ]
 
 def go_build_env(target: BuildTarget) -> dict[str, str]:
+
     env: dict[str, str] = dict(os.environ)
     env["CGO_ENABLED"] = "0"
     env["GOOS"] = target.goos
@@ -391,6 +417,7 @@ def go_build_env(target: BuildTarget) -> dict[str, str]:
     return env
 
 def generate_icons(runner: CommandRunner = run_command) -> None:
+
     runner(
         [sys.executable, str(GEN_ICONS_SCRIPT)],
         TUNNEL_ROOT,
@@ -411,12 +438,14 @@ def compile_target(
     runner: CommandRunner = run_command,
     download: DownloadFunc = download_url,
 ) -> None:
+
     out_dir: Path = dist_dir / target.dir_name
     out_dir.mkdir(parents=True, exist_ok=True)
 
     install_chisel(target, pins, stage_dir, out_dir, download=download)
 
     def go_build(package: str, output: Path, *, windowsgui: bool) -> None:
+
         argv: list[str] = go_build_command(
             go_bin,
             target,
@@ -462,10 +491,12 @@ def compile_target(
                 windowsgui=False,
             )
     finally:
+
         for path in placed_syso:
             path.unlink(missing_ok=True)
 
 def target_platform(target: BuildTarget) -> str:
+
     if target.goos == "darwin":
         return "macos"
     return target.goos
@@ -483,6 +514,7 @@ def compile_platforms(
     runner: CommandRunner = run_command,
     download: DownloadFunc = download_url,
 ) -> None:
+
     stamp: str = build_stamp if build_stamp is not None else build_stamp_now()
     generate_icons(runner)
     go_bin: Path = ensure_go_toolchain(pins, stage_dir, download=download)
@@ -516,6 +548,7 @@ def compile_all(
     runner: CommandRunner = run_command,
     download: DownloadFunc = download_url,
 ) -> None:
+
     compile_platforms(
         PLATFORMS,
         pins,
@@ -551,6 +584,7 @@ VERSION_PLACEHOLDER: str = "{{VERSION}}"
 MIN_MACOS_PLACEHOLDER: str = "{{MIN_MACOS}}"
 
 def render_info_plist(template_path: Path, version: str, min_macos: str) -> str:
+
     text: str = template_path.read_text(encoding="utf-8")
     for placeholder, value in (
         (VERSION_PLACEHOLDER, version),
@@ -564,6 +598,7 @@ def render_info_plist(template_path: Path, version: str, min_macos: str) -> str:
     return text
 
 def _assert_no_bundle_signature(app_path: Path) -> None:
+
     seal: Path = app_path / MACOS_CONTENTS_DIR_NAME / "_CodeSignature"
     if seal.exists():
         raise RuntimeError(
@@ -579,6 +614,7 @@ def assemble_macos_app(
     template_path: Path,
     out_dir: Path,
 ) -> Path:
+
     if target.goos != "darwin":
         raise RuntimeError(f"只有 darwin 目标能组装 .app，收到 {target.goos}-{target.goarch}")
 
@@ -610,6 +646,7 @@ def assemble_macos_app(
         shutil.copyfile(build_dir / name, destination)
         destination.chmod(0o755)
     shutil.copyfile(icon_source, resources_dir / MACOS_ICON_FILE_NAME)
+
     shutil.copyfile(CHISEL_LICENSE_SOURCE, macos_dir / CHISEL_LICENSE_NAME)
 
     _assert_no_bundle_signature(app_path)
@@ -628,6 +665,7 @@ def ensure_zapp(
     *,
     download: DownloadFunc = download_url,
 ) -> Path:
+
     version: str = pins["ZAPP_VERSION"]
     arch: str = host_arch()
     cache_name: str = f"zapp-{version}-linux-{ZAPP_ASSET_ARCH[arch]}.tar.gz"
@@ -667,6 +705,7 @@ def build_macos_dmg(
     runner: CommandRunner = run_command,
     download: DownloadFunc = download_url,
 ) -> Path:
+
     zapp_bin: Path = ensure_zapp(pins, stage_dir, download=download)
     output_dir.mkdir(parents=True, exist_ok=True)
     dmg_path: Path = output_dir / DMG_FILE_NAME_TEMPLATE.format(
@@ -698,6 +737,7 @@ def build_macos_dmgs(
     runner: CommandRunner = run_command,
     download: DownloadFunc = download_url,
 ) -> list[Path]:
+
     outputs: list[Path] = []
     for target in TARGETS:
         if target.goos != "darwin":
@@ -729,6 +769,7 @@ NFPM_URL_TEMPLATE: str = (
     "https://github.com/goreleaser/nfpm/releases/download/v{version}/"
     "nfpm_{version}_Linux_{asset_arch}.tar.gz"
 )
+
 NFPM_ASSET_ARCH: dict[str, str] = {"amd64": "x86_64", "arm64": "arm64"}
 
 DEB_PACKAGES: tuple[tuple[str, str], ...] = (
@@ -763,6 +804,7 @@ HOST_SYSTEMD_UNIT_DIR: Path = Path("/usr/lib/systemd/system")
 CommandOutputFunc = Callable[[Sequence[str], Path, Mapping[str, str]], str]
 
 def nfpm_spec(pins: Mapping[str, str]) -> tuple[str, str, str]:
+
     version: str = pins["NFPM_VERSION"]
     arch: str = host_arch()
     cache_name: str = f"nfpm-{version}-linux-{arch}.tar.gz"
@@ -776,6 +818,7 @@ def ensure_nfpm(
     *,
     download: DownloadFunc = download_url,
 ) -> Path:
+
     version: str = pins["NFPM_VERSION"]
     arch: str = host_arch()
     cache_name, url, sha_key = nfpm_spec(pins)
@@ -803,6 +846,7 @@ def ensure_nfpm(
     return nfpm_bin
 
 def command_output(argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> str:
+
     result: subprocess.CompletedProcess[str] = subprocess.run(
         list(argv), cwd=cwd, env=dict(env), capture_output=True, text=True, check=False
     )
@@ -814,6 +858,7 @@ def command_output(argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> st
     return result.stdout
 
 def deb_output_name(package_name: str, version: str, arch: str) -> str:
+
     return f"{package_name}_{version}_{arch}.deb"
 
 AR_MAGIC: bytes = b"!<arch>\n"
@@ -826,6 +871,7 @@ class _ArMember:
     data: bytes
 
 def _read_ar_members(data: bytes, deb: Path) -> list[_ArMember]:
+
     if not data.startswith(AR_MAGIC):
         raise RuntimeError(f"{deb} 不是 ar 归档：开头是 {data[:8]!r}，期望 {AR_MAGIC!r}")
     long_names: bytes = b""
@@ -895,6 +941,7 @@ def _read_ar_members(data: bytes, deb: Path) -> list[_ArMember]:
     return members
 
 def _decompress_deb_tar_member(deb: Path, member_name: str, data: bytes) -> bytes:
+
     suffix: str = member_name.rsplit(".", 1)[-1]
     if suffix == "gz":
         try:
@@ -913,6 +960,7 @@ def _decompress_deb_tar_member(deb: Path, member_name: str, data: bytes) -> byte
     )
 
 def _load_deb_parts(deb: Path) -> tuple[bytes, bytes]:
+
     members: list[_ArMember] = _read_ar_members(deb.read_bytes(), deb)
     binaries: list[_ArMember] = [m for m in members if m.name == "debian-binary"]
     controls: list[_ArMember] = [
@@ -934,9 +982,11 @@ def _load_deb_parts(deb: Path) -> tuple[bytes, bytes]:
     )
 
 def _deb_member_path(member_name: str) -> str:
+
     return member_name.removeprefix("./")
 
 def _deb_mode_string(member: tarfile.TarInfo) -> str:
+
     if member.issym():
         return "l---------"
     bits: int = member.mode
@@ -956,6 +1006,7 @@ def _deb_mode_string(member: tarfile.TarInfo) -> str:
     return "".join(chars)
 
 def deb_data_members(deb: Path) -> dict[str, str]:
+
     _control_tar, data_tar = _load_deb_parts(deb)
     members: dict[str, str] = {}
     try:
@@ -966,12 +1017,14 @@ def deb_data_members(deb: Path) -> dict[str, str]:
                 if member.isfile() or member.issym():
                     members[_deb_member_path(member.name)] = _deb_mode_string(member)
                 else:
+
                     _reject_special_member_type(member, deb)
     except tarfile.ReadError as error:
         raise RuntimeError(f"{deb} 的 data.tar 不是合法的 tar 归档：{error}") from None
     return members
 
 def _parse_control_field(control_text: str, field: str) -> str:
+
     values: dict[str, str] = {}
     line_of: dict[str, int] = {}
     current: str | None = None
@@ -998,6 +1051,7 @@ def _parse_control_field(control_text: str, field: str) -> str:
     return values.get(field, "")
 
 def deb_control_field(deb: Path, field: str) -> str:
+
     control_tar, _data_tar = _load_deb_parts(deb)
     try:
         with tarfile.open(fileobj=io.BytesIO(control_tar), mode="r:") as tar:
@@ -1023,6 +1077,7 @@ def deb_control_field(deb: Path, field: str) -> str:
     raise RuntimeError(f"{deb} 的 control.tar 里没有 control 文件")
 
 def _deb_symlink_stays_in_root(member_name: str, link_target: str) -> bool:
+
     link_dir_parts: tuple[str, ...] = tuple(
         part for part in PurePosixPath(member_name).parts[:-1] if part not in (".", "")
     )
@@ -1040,6 +1095,7 @@ def _deb_symlink_stays_in_root(member_name: str, link_target: str) -> bool:
     return True
 
 def _reject_path_through_symlink(root: Path, member_name: str) -> None:
+
     current: Path = root
     for part in PurePosixPath(member_name).parts:
         if part in (".", ""):
@@ -1051,6 +1107,7 @@ def _reject_path_through_symlink(root: Path, member_name: str) -> None:
             )
 
 def _deb_disk_symlink_target(root: Path, link_dir: Path, link_target: str) -> str:
+
     target: PurePosixPath = PurePosixPath(link_target)
     if not target.is_absolute():
         return link_target
@@ -1058,6 +1115,7 @@ def _deb_disk_symlink_target(root: Path, link_dir: Path, link_target: str) -> st
     return os.path.relpath(inside_root, link_dir)
 
 def extract_deb_data(deb: Path, root: Path) -> None:
+
     if not root.is_dir() or any(root.iterdir()):
         raise RuntimeError(f"解包根必须是新建的空目录：{root}")
     _control_tar, data_tar = _load_deb_parts(deb)
@@ -1093,6 +1151,7 @@ def extract_deb_data(deb: Path, root: Path) -> None:
         directory.chmod(mode)
 
 def deb_verify_contents(deb: Path, package_name: str, version: str, arch: str) -> None:
+
     expected: dict[str, str] = (
         DEB_BASE_EXPECTED_FILES if package_name == "kailash-tunnel-client" else DEB_UI_EXPECTED_FILES
     )
@@ -1128,6 +1187,7 @@ def deb_verify_contents(deb: Path, package_name: str, version: str, arch: str) -
         )
 
 def deb_verify_systemd_unit(deb: Path, *, runner: CommandRunner = run_command) -> None:
+
     root: Path = Path(tempfile.mkdtemp(prefix="deb-verify-root."))
     try:
         extract_deb_data(deb, root)
@@ -1153,6 +1213,7 @@ def package_deb(
     *,
     runner: CommandRunner = run_command,
 ) -> Path:
+
     if version.startswith("v"):
         raise ValueError(f"deb 版本不能带 v 前缀（nfpm 会把它当版本的一部分）：{version!r}")
     dist_dir.mkdir(parents=True, exist_ok=True)
@@ -1180,6 +1241,7 @@ def package_all_debs(
     runner: CommandRunner = run_command,
     download: DownloadFunc = download_url,
 ) -> list[Path]:
+
     nfpm_bin: Path = ensure_nfpm(pins, stage_dir, download=download)
     outputs: list[Path] = []
     for target in TARGETS:
@@ -1196,20 +1258,24 @@ def package_all_debs(
     return outputs
 
 TARBALL_TOP_DIR: str = "kailash-tunnel-client"
+
 TARBALL_EXECUTABLE_NAMES: tuple[str, str, str] = (
     "kailash-tunnel-client",
     "kailash-tunnel-client-ui",
     "chisel",
 )
+
 TARBALL_README_NAMES: tuple[str, str] = ("README.md", "README.zh.md")
 TARBALL_README_SOURCES: dict[str, Path] = {
     "README.md": PACKAGING_LINUX_DIR / "tarball-README.md",
     "README.zh.md": PACKAGING_LINUX_DIR / "tarball-README.zh.md",
 }
+
 CHISEL_LICENSE_NAME: str = "chisel-LICENSE.txt"
 CHISEL_LICENSE_SOURCE: Path = TUNNEL_ROOT / "packaging" / "third-party" / "chisel" / "LICENSE.txt"
 
 def targz_output_name(version: str, arch: str) -> str:
+
     return f"kailash-tunnel-client-{version}-linux-{arch}.tar.gz"
 
 def package_linux_targz(
@@ -1218,6 +1284,7 @@ def package_linux_targz(
     dist_dir: Path = BUILD_DIST_DIR,
     output_dir: Path = DIST_DIR,
 ) -> Path:
+
     build_dir: Path = dist_dir / f"linux-{arch}"
     sources: dict[str, Path] = {name: build_dir / name for name in TARBALL_EXECUTABLE_NAMES}
     sources.update(TARBALL_README_SOURCES)
@@ -1238,6 +1305,7 @@ def package_linux_targz(
         for name in (*TARBALL_EXECUTABLE_NAMES, *TARBALL_README_NAMES, CHISEL_LICENSE_NAME):
             source: Path = sources[name]
             info: tarfile.TarInfo = tar.gettarinfo(str(source), arcname=f"{TARBALL_TOP_DIR}/{name}")
+
             info.mode = 0o755 if name in TARBALL_EXECUTABLE_NAMES else 0o644
             info.uid = info.gid = 0
             info.uname = info.gname = ""
@@ -1251,6 +1319,7 @@ def package_all_targzs(
     dist_dir: Path = BUILD_DIST_DIR,
     output_dir: Path = DIST_DIR,
 ) -> list[Path]:
+
     return [
         package_linux_targz(version, target.goarch, dist_dir, output_dir)
         for target in TARGETS
@@ -1266,7 +1335,9 @@ MSI_CONFIG_DIR: Path = TUNNEL_ROOT / "packaging" / "windows"
 MSI_CONFIG_TEMPLATE: Path = MSI_CONFIG_DIR / "base.yaml"
 
 MSI_UPGRADE_CODE_PLACEHOLDER: str = "${MSI_UPGRADE_CODE}"
+
 MSI_LICENSE_SUMMARY_PLACEHOLDER: str = "${MSI_LICENSE_SUMMARY}"
+
 MSI_SHORTCUT_ICON_PLACEHOLDER: str = "${MSI_SHORTCUT_ICON_UI}"
 MSI_RENDER_DIR: Path = TUNNEL_ROOT / "dist" / "msi"
 
@@ -1279,7 +1350,9 @@ MSI_PACKAGE_EXES: tuple[str, ...] = (
 
 MSI_LICENSE_SUMMARY_NAME: str = "LICENSE-SUMMARY.txt"
 MSI_LICENSE_PARAMETERS_HEADING: str = "Parameters"
+
 MSI_LICENSE_NOTICE_HEADING: str = "Notice"
+
 MSI_LICENSE_SUMMARY_KEYS: tuple[str, ...] = (
     "Licensor:",
     "Licensed Work:",
@@ -1292,12 +1365,15 @@ MSI_LICENSE_SUMMARY_POINTER: str = (
 )
 
 def msi_license_summary(license_text: str) -> str:
+
     lines: list[str] = license_text.splitlines()
     kept: list[str] = []
+
     for line in lines:
         if not line.strip():
             break
         kept.append(line)
+
     params_index: int | None = None
     for index, line in enumerate(lines):
         if line.strip() == MSI_LICENSE_PARAMETERS_HEADING:
@@ -1310,6 +1386,7 @@ def msi_license_summary(license_text: str) -> str:
         )
     kept.append(lines[params_index])
     kept.append("")
+
     found: set[str] = set()
     last_key_kept: bool = False
     for line in lines[params_index + 1 :]:
@@ -1346,6 +1423,7 @@ def msi_render_config(
     render_dir: Path = MSI_RENDER_DIR,
     license_path: Path = LICENSE_PATH,
 ) -> Path:
+
     if arch not in MSI_UPGRADE_CODES:
         raise RuntimeError(
             f"没有架构 {arch} 的升级码（已知：{', '.join(sorted(MSI_UPGRADE_CODES))}）"
@@ -1384,6 +1462,7 @@ def msi_render_config(
     return destination
 
 def msi_output_name(version: str, arch: str) -> str:
+
     return f"kailash-tunnel-client-{version}-win-{arch}.msi"
 
 def msi_package(
@@ -1398,6 +1477,7 @@ def msi_package(
     runner: CommandRunner = run_command,
     download: DownloadFunc = download_url,
 ) -> Path:
+
     if not target.is_windows:
         raise ValueError(f"msi_package 只接受 Windows 目标，收到 {target.dir_name}")
     build_dir: Path = dist_dir / target.dir_name
@@ -1423,6 +1503,7 @@ def msi_package(
     return out_path
 
 def _load_sibling_module(name: str) -> ModuleType:
+
     path: Path = TUNNEL_ROOT / f"{name}.py"
     spec: ModuleSpec | None = importlib.util.spec_from_file_location(
         f"tunnel_client_{name}", path
@@ -1435,19 +1516,23 @@ def _load_sibling_module(name: str) -> ModuleType:
     return module
 
 if TYPE_CHECKING:
+
     from msi_reader import TableData, read_summary, read_table
 else:
+
     _msi_reader: ModuleType = _load_sibling_module("msi_reader")
     read_table = _msi_reader.read_table
     read_summary = _msi_reader.read_summary
 
 def _msi_cell_text(table: TableData, row: int, column: str) -> str:
+
     value = table.cell(row, column)
     if not isinstance(value, str):
         raise RuntimeError(f"{table.name} 第 {row} 行的 {column} 不是文本（实际 {value!r}）")
     return value
 
 def _msi_optional_text(table: TableData, row: int, column: str) -> str:
+
     value = table.cell(row, column)
     if value is None:
         return ""
@@ -1456,12 +1541,14 @@ def _msi_optional_text(table: TableData, row: int, column: str) -> str:
     return value
 
 def _msi_cell_int(table: TableData, row: int, column: str) -> int:
+
     value = table.cell(row, column)
     if not isinstance(value, int):
         raise RuntimeError(f"{table.name} 第 {row} 行的 {column} 不是整数（实际 {value!r}）")
     return value
 
 def _msi_decode_script(custom_action_target: str) -> bytes:
+
     match: re.Match[str] | None = re.search(r"-EncodedCommand\s+(\S+)", custom_action_target)
     if match is None:
         raise RuntimeError(f"自定义动作 Target 里没有 -EncodedCommand：{custom_action_target[:80]}…")
@@ -1479,6 +1566,7 @@ def msi_verify_package(
     license_path: Path,
     scripts_dir: Path = MSI_CONFIG_DIR,
 ) -> None:
+
     if arch not in MSI_UPGRADE_CODES:
         raise RuntimeError(f"未知架构 {arch}，没有对应的升级码可核对")
 
@@ -1680,6 +1768,7 @@ FINGERPRINT_FILE_TEMPLATE: str = ".inputs-{platform}.sha"
 CHECKSUMS_FILE_NAME: str = "SHA256SUMS.txt"
 
 def _assert_version_shape(version: str, source: str) -> None:
+
     if VERSION_VALUE_RE.fullmatch(version) is None:
         raise ValueError(
             f"{source} 不是 X.Y.Z 三段数字形态（如 0.10.4）；"
@@ -1687,6 +1776,7 @@ def _assert_version_shape(version: str, source: str) -> None:
         )
 
 def read_maven_version(path: Path) -> str:
+
     if not path.is_file():
         raise ValueError(
             f"版本单一源不存在：{path}（缺少 -Drevision 行就无法推导版本号；"
@@ -1713,6 +1803,7 @@ def read_maven_version(path: Path) -> str:
     return version
 
 def _directory_input_files(root: Path) -> list[Path]:
+
     if not root.is_dir():
         raise RuntimeError(f"指纹输入目录不存在：{root}")
     files: list[Path] = [
@@ -1725,6 +1816,7 @@ def _directory_input_files(root: Path) -> list[Path]:
     return files
 
 def _go_source_input_files(root: Path) -> list[Path]:
+
     if not root.is_dir():
         raise RuntimeError(f"指纹输入目录不存在：{root}")
     files: list[Path] = [
@@ -1740,6 +1832,7 @@ def platform_input_files(
     tunnel_root: Path = TUNNEL_ROOT,
     repo_root: Path = REPO_ROOT,
 ) -> list[Path]:
+
     inputs: list[Path] = [
         tunnel_root / "build-packages.py",
         tunnel_root / "msi_reader.py",
@@ -1754,6 +1847,7 @@ def platform_input_files(
     return sorted(inputs)
 
 def _fingerprint_display_path(path: Path, repo_root: Path) -> str:
+
     try:
         return path.relative_to(repo_root).as_posix()
     except ValueError:
@@ -1767,6 +1861,7 @@ def compute_platform_fingerprint(
     tunnel_root: Path = TUNNEL_ROOT,
     repo_root: Path = REPO_ROOT,
 ) -> str:
+
     lines: list[str] = []
     for path in platform_input_files(platform, tunnel_root=tunnel_root, repo_root=repo_root):
         if not path.is_file():
@@ -1783,12 +1878,15 @@ def compute_platform_fingerprint(
     return "\n".join(lines) + f"\nTOTAL  {total}\n"
 
 def fingerprint_file_path(platform: str, dist_dir: Path) -> Path:
+
     return dist_dir / FINGERPRINT_FILE_TEMPLATE.format(platform=platform)
 
 def _fingerprint_unchanged(path: Path, current_text: str) -> bool:
+
     return path.is_file() and path.read_text(encoding="utf-8") == current_text
 
 def platform_artifact_names(platform: str, version: str) -> list[str]:
+
     if platform == "linux":
         names: list[str] = [targz_output_name(version, arch) for arch in ("amd64", "arm64")]
         for arch in ("amd64", "arm64"):
@@ -1805,15 +1903,18 @@ def platform_artifact_names(platform: str, version: str) -> list[str]:
     raise RuntimeError(f"未知平台：{platform}（已知：{', '.join(PLATFORMS)}）")
 
 def all_artifact_names(version: str) -> list[str]:
+
     names: list[str] = []
     for platform in PLATFORMS:
         names.extend(platform_artifact_names(platform, version))
     return names
 
 def platform_artifacts_present(platform: str, version: str, dist_dir: Path) -> bool:
+
     return all((dist_dir / name).is_file() for name in platform_artifact_names(platform, version))
 
 def assert_built_cli_version(version: str, *, capture: CommandOutputFunc = command_output) -> None:
+
     cli: Path = BUILD_DIST_DIR / f"linux-{host_arch()}" / "kailash-tunnel-client"
     if not cli.is_file():
         raise RuntimeError(f"找不到编译产物 {cli}，无法核对 version 输出（编译步骤没跑？）")
@@ -1823,6 +1924,7 @@ def assert_built_cli_version(version: str, *, capture: CommandOutputFunc = comma
         raise RuntimeError(f"{cli} 的 version 输出是 {output!r}，期望注入的 {version!r}")
 
 def assert_app_plist_versions(version: str) -> None:
+
     for goarch in ("amd64", "arm64"):
         plist_path: Path = (
             BUILD_DIST_DIR
@@ -1850,6 +1952,7 @@ def package_platform(
     download: DownloadFunc = download_url,
     output_dir: Path = DIST_DIR,
 ) -> None:
+
     if platform == "linux":
         package_all_targzs(version, output_dir=output_dir)
         package_all_debs(pins, version, dist_dir=output_dir, runner=runner, download=download)
@@ -1883,6 +1986,7 @@ def build_selected_platforms(
     download: DownloadFunc = download_url,
     dist_dir: Path = DIST_DIR,
 ) -> list[str]:
+
     to_build: list[tuple[str, str]] = []
     for platform in selected:
         fingerprint_text: str = compute_platform_fingerprint(platform, version, commit=commit)
@@ -1915,6 +2019,7 @@ def build_selected_platforms(
     return built
 
 def write_checksums(artifact_names: Sequence[str], output_dir: Path) -> Path:
+
     lines: list[str] = [
         f"{_file_sha256(output_dir / name)}  {name}" for name in artifact_names
     ]
@@ -1925,6 +2030,7 @@ def write_checksums(artifact_names: Sequence[str], output_dir: Path) -> Path:
 def assert_release_files_complete(
     selected: Sequence[str], version: str, output_dir: Path, *, include_checksums: bool
 ) -> None:
+
     expected: list[str] = []
     for platform in selected:
         expected.extend(platform_artifact_names(platform, version))
@@ -1941,6 +2047,7 @@ def assert_release_files_complete(
 def finalize_outputs(
     selected: Sequence[str], version: str, *, output_dir: Path = DIST_DIR
 ) -> None:
+
     complete: bool = sorted(selected) == sorted(PLATFORMS)
     if complete:
         write_checksums(all_artifact_names(version), output_dir)
@@ -1948,6 +2055,7 @@ def finalize_outputs(
     assert_release_files_complete(selected, version, output_dir, include_checksums=complete)
 
 def make_arg_parser() -> argparse.ArgumentParser:
+
     parser: argparse.ArgumentParser = argparse.ArgumentParser(
         prog="build-packages.py", description="构建 tunnel-client 的全部原生安装包。"
     )
@@ -1978,6 +2086,7 @@ def make_arg_parser() -> argparse.ArgumentParser:
     return parser
 
 def selected_platforms(args: argparse.Namespace) -> list[str]:
+
     flags: Mapping[str, bool] = {
         "linux": args.linux,
         "macos": args.macos,
@@ -1997,6 +2106,7 @@ def assert_prerequisites(
     version_info: PythonVersionInfo = sys.version_info,
     path: str | None = None,
 ) -> None:
+
     problems: list[str] = []
     if version_info[:2] < MINIMUM_PYTHON_VERSION:
         actual_version: str = ".".join(str(part) for part in version_info[:3])
@@ -2023,12 +2133,15 @@ def assert_prerequisites(
         )
 
 def main(argv: Sequence[str] | None = None) -> None:
+
     args: argparse.Namespace = make_arg_parser().parse_args(argv)
     version: str = args.version if args.version else read_maven_version(MAVEN_CONFIG_PATH)
+
     _assert_version_shape(version, f"--version 的值 {version!r}")
     pins: dict[str, str] = read_pins(PINS_PATH)
     platforms: list[str] = selected_platforms(args)
     commit: str = args.commit
+
     assert_prerequisites(platforms, compile_only=args.compile_only)
 
     if args.compile_only:

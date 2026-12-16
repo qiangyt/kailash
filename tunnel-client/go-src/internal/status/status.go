@@ -15,14 +15,20 @@ import (
 )
 
 const (
+
 	ConfigValid = "valid"
+
 	ConfigMissing = "missing"
+
 	ConfigInvalid = "invalid"
 )
 
 const (
+
 	SvcRunning = "running"
+
 	SvcStopped = "stopped"
+
 	SvcUnknown = "unknown"
 )
 
@@ -71,24 +77,30 @@ func assemble(l config.Layout, alive func(pid int) svc.ProcessState, clientVersi
 	pid, err := runstate.ReadPID(l.StateDir)
 	switch {
 	case errors.Is(err, runstate.ErrNoPID):
+
 		stopped = true
 	case err != nil:
 		return Snapshot{}, i18n.Errorf("read run.pid: %w", err)
 	default:
 		switch alive(pid) {
 		case svc.ProcessRunning:
+
 		case svc.ProcessGone:
+
 			stopped = true
 		case svc.ProcessUnknown:
+
 			unknown = true
 		}
 	}
 
 	if unknown {
 		serviceState = SvcUnknown
+
 		id, err := runstate.ReadID(l.StateDir)
 		switch {
 		case errors.Is(err, runstate.ErrNoRun):
+
 		case err != nil:
 			return Snapshot{}, i18n.Errorf("read run.id: %w", err)
 		default:
@@ -97,9 +109,11 @@ func assemble(l config.Layout, alive func(pid int) svc.ProcessState, clientVersi
 		connection = ConnUnknown
 	} else if stopped {
 		serviceState = SvcStopped
+
 		id, err := runstate.ReadID(l.StateDir)
 		switch {
 		case errors.Is(err, runstate.ErrNoRun):
+
 		case err != nil:
 			return Snapshot{}, i18n.Errorf("read run.id: %w", err)
 		default:
@@ -115,6 +129,7 @@ func assemble(l config.Layout, alive func(pid int) svc.ProcessState, clientVersi
 		id, err := runstate.ReadID(l.StateDir)
 		switch {
 		case errors.Is(err, runstate.ErrNoRun):
+
 			connection = ConnUnconfigured
 		case err != nil:
 			return Snapshot{}, i18n.Errorf("read run.id: %w", err)
@@ -131,6 +146,7 @@ func assemble(l config.Layout, alive func(pid int) svc.ProcessState, clientVersi
 	rc, err := runstate.ReadRunConfig(l.StateDir)
 	switch {
 	case errors.Is(err, runstate.ErrNoConfig):
+
 	case err != nil:
 		return Snapshot{}, i18n.Errorf("read run.config: %w", err)
 	default:
@@ -149,6 +165,7 @@ func assemble(l config.Layout, alive func(pid int) svc.ProcessState, clientVersi
 		RestartPending:  restartPending,
 		ClientVersion:   clientVersion,
 		ChiselVersion:   chiselVersion,
+
 		StateChangedAt: inputChangedAt(l),
 	}
 	if configState == ConfigValid {
@@ -157,6 +174,7 @@ func assemble(l config.Layout, alive func(pid int) svc.ProcessState, clientVersi
 		snap.PasswordSet = cfg.Password != ""
 		snap.SocksPort = cfg.SocksPort
 	}
+
 	snap.LastError = lastError
 	return snap, nil
 }
@@ -207,6 +225,7 @@ func inputChangedAt(l config.Layout) time.Time {
 			newest = st.ModTime()
 		}
 	}
+
 	return newest.UTC().Truncate(time.Second)
 }
 

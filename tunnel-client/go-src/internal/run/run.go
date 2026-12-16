@@ -32,7 +32,9 @@ var aliveStateOf = svc.ProcessAliveState
 
 type Prepared struct {
 	Cmd string
+
 	Args []string
+
 	Env     []string
 	LogFile *os.File
 	RunID   string
@@ -53,6 +55,7 @@ func Prepare(ctx context.Context, l config.Layout, pid int) (*Prepared, error) {
 		case svc.ProcessUnknown:
 			return nil, i18n.Errorf("run.pid=%d refers to a process that cannot be verified (process state %s: neither confirmed to be this program nor confirmed not to be); refusing to start a second instance to avoid misjudgment", existing, st)
 		case svc.ProcessGone:
+
 		}
 	}
 	if err := runstate.Remove(l.StateDir); err != nil {
@@ -65,6 +68,7 @@ func Prepare(ctx context.Context, l config.Layout, pid int) (*Prepared, error) {
 
 	path := l.ConfigFileToRead()
 	var cfg *config.Config
+
 	lastInvalidDiag := ""
 	for {
 		var err error
@@ -74,6 +78,7 @@ func Prepare(ctx context.Context, l config.Layout, pid int) (*Prepared, error) {
 		}
 		if err := dialpolicy.ValidateConfig(cfg); err != nil {
 			lastInvalidDiag = invalidTargetDiag(os.Stderr, lastInvalidDiag, err)
+
 			if err := sleepCtx(ctx, pollInterval); err != nil {
 				return nil, err
 			}
@@ -122,6 +127,7 @@ func checkChiselExecutable(path string) error {
 		}
 		return i18n.Errorf("failed to start chisel: cannot stat %s: %w", path, err)
 	}
+
 	if err := checkExecutableForm(fi, path); err != nil {
 		return err
 	}
@@ -242,6 +248,7 @@ func startTemporaryWithResolver(ctx context.Context, cfg *config.Config, socksPo
 		Server:        cfg.Server,
 		Remotes:       []string{fmt.Sprintf("R:0.0.0.0:%d:socks", socksPort)},
 		DialAllow:     strings.Split(dialAllowValue(cfg), ","),
+
 		ResolveDialTargets: func(_ context.Context, host string) ([]string, error) {
 			return resolve(ctx, host)
 		},
@@ -317,6 +324,7 @@ func invalidTargetDiag(w io.Writer, last string, err error) string {
 	if reason == last {
 		return last
 	}
+
 	fmt.Fprintf(w, "[run] %s: %v\n", i18n.Tr("extra dial targets invalid, waiting for the config file to be fixed"), err)
 	return reason
 }

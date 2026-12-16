@@ -36,12 +36,15 @@ class RESTResponse(io.IOBase):
 
     @property
     def headers(self):
+
         return self.response.headers
 
     def getheaders(self):
+
         return self.response.headers
 
     def getheader(self, name, default=None):
+
         return self.response.headers.get(name, default)
 
 class RESTClientObject:
@@ -101,6 +104,7 @@ class RESTClientObject:
         post_params=None,
         _request_timeout=None
     ):
+
         method = method.upper()
         assert method in [
             'GET',
@@ -134,6 +138,7 @@ class RESTClientObject:
                 )
 
         try:
+
             if method in ['POST', 'PUT', 'PATCH', 'OPTIONS', 'DELETE']:
 
                 content_type = headers.get('Content-Type')
@@ -163,7 +168,9 @@ class RESTClientObject:
                         preload_content=False
                     )
                 elif content_type == 'multipart/form-data':
+
                     del headers['Content-Type']
+
                     post_params = [(a, json.dumps(b)) if isinstance(b, dict) else (a,b) for a, b in post_params]
                     r = self.pool_manager.request(
                         method,
@@ -174,6 +181,7 @@ class RESTClientObject:
                         headers=headers,
                         preload_content=False
                     )
+
                 elif isinstance(body, str) or isinstance(body, bytes):
                     r = self.pool_manager.request(
                         method,
@@ -193,10 +201,12 @@ class RESTClientObject:
                         timeout=timeout,
                         headers=headers)
                 else:
+
                     msg = """Cannot prepare a request message for provided
                              arguments. Please check that your arguments match
                              declared content type."""
                     raise ApiException(status=0, reason=msg)
+
             else:
                 r = self.pool_manager.request(
                     method,

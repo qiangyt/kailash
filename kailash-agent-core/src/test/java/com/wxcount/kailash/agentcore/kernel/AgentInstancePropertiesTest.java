@@ -114,6 +114,7 @@ class AgentInstancePropertiesTest {
     assertThat(validateMessage(valid(p -> p.setMaxConcurrentOps(-1))))
         .contains("agent.max-concurrent-ops must be a positive integer");
     assertThatCode(
+
             valid(p -> p.setMaxConcurrentOps(1))::validate)
         .doesNotThrowAnyException();
   }

@@ -140,6 +140,7 @@ public class AgentOperationService {
     Duration timeout =
         properties.resolveOperationTimeout(
             operationType, operationType == OperationType.ACQUIRE && hasSnapshotRef(payloadJson));
+
     OperationEntity sent =
         repository.save(newOperation(operationType, slotId, agentId, instanceName, payloadJson));
     String operationId = sent.getId();
@@ -172,6 +173,7 @@ public class AgentOperationService {
       markCancelled(operationId, operationType);
       throw timeoutException(operationId, operationType, timeout, exception);
     }
+
     boolean succeeded = response.error() == null;
     return finalizeFromResponse(sent, timeout, succeeded, responseResultJson(response)).result();
   }
@@ -253,6 +255,7 @@ public class AgentOperationService {
 
   public CompletableFuture<Boolean> pushSnapshotRefs(String agentId) {
     List<String> refs = snapshotRepository.findRefsByAgentId(agentId);
+
     if (embeddedProperties.getEmbeddedId().equals(agentId)) {
       return pushSnapshotRefsEmbedded(refs);
     }
@@ -289,6 +292,7 @@ public class AgentOperationService {
                   refs.size(),
                   skipped,
                   response.result());
+
               return !skipped;
             });
   }
@@ -679,6 +683,7 @@ public class AgentOperationService {
         }
       }
       case "inflight" ->
+
           log.info(
               "[agent-operation] reconcile inflight kept unresolved, operationId={}, status={},"
                   + " agentId={} (result expected via agent.results)",
@@ -885,6 +890,7 @@ public class AgentOperationService {
       return new ServiceUnavailableException(
           AgentErrorCode.DISCONNECTED, "agent disconnected in-flight: " + agentId, exception);
     }
+
     markCancelled(operationId, operationType);
     return timeoutException(operationId, operationType, timeout, exception);
   }
@@ -935,6 +941,7 @@ public class AgentOperationService {
     String key = messageKey.asString(null);
     String text = message == null || message.isNull() ? null : message.asString(null);
     Object[] args = argsOf(error.get("args"));
+
     if (UnsupportedOperationException.class.getName().equals(key)) {
       throw unsupported(text == null ? "agent operation unsupported (driver contract)" : text);
     }

@@ -143,6 +143,7 @@ class SlotDriversCompositionTest {
     AcquireResult out =
         SlotDrivers.acquireWithSnapshotComposition(driver, shellRequest(), null, "snap-ref-1");
     assertThat(out.resourceName()).isEqualTo("res-1");
+
     assertThat(driver.calls)
         .containsExactly("acquire", "restoreCrossAdmin:snap-ref-1", "restoreCrossSlot:snap-ref-1");
     assertThat(driver.calls).noneSatisfy(call -> assertThat(call).startsWith("restoreSame"));
@@ -180,6 +181,7 @@ class SlotDriversCompositionTest {
     AcquireResult out =
         SlotDrivers.acquireWithSnapshotComposition(driver, shellRequest(), payload, "snap-ref-1");
     assertThat(out.resourceName()).isEqualTo("res-1");
+
     assertThat(driver.calls)
         .containsExactly(
             "acquire", "restoreCrossAdmin:snap-ref-1", "restoreCrossSlot:snap-ref-1", "provision");

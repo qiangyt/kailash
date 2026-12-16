@@ -102,6 +102,7 @@ class MinioSlotDriverSpiExplicitTest {
   @Test
   void restoreCrossNamespace_shell_sharesSameNamespaceAdminStep() throws Exception {
     seedSnapshotPayload();
+
     io.minio.messages.Item stale = mock(io.minio.messages.Item.class);
     when(stale.objectName()).thenReturn("stale");
     when(dataClient.listObjects(any(io.minio.ListObjectsArgs.class)))
@@ -142,6 +143,7 @@ class MinioSlotDriverSpiExplicitTest {
         .isInstanceOf(com.wxcount.common.exception.InternalErrorException.class);
     ArgumentCaptor<ShellRequest> torn = ArgumentCaptor.forClass(ShellRequest.class);
     verify(spyDriver).deprovision(torn.capture());
+
     assertThat(torn.getValue().slotId()).isEqualTo("slot-1");
     assertThat(torn.getValue().resourceName()).isEqualTo("kg-abcdef01-x");
     assertThat(torn.getValue().slotUsername()).isEqualTo("u");

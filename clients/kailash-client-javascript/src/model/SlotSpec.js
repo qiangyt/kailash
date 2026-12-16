@@ -23,6 +23,7 @@ class SlotSpec {
         }
         var match = 0;
         var errorMessages = [];
+
         if (instance && typeof instance === 'object' && instance['category'] !== undefined) {
             var discriminatorValue = instance['category'];
             switch (discriminatorValue) {
@@ -124,6 +125,7 @@ class SlotSpec {
                 this.actualInstance = instance;
             } else {
                 ChromeSlotSpec.validateJSON(instance);
+
                 this.actualInstance = ChromeSlotSpec.constructFromObject(instance);
             }
             match++;
@@ -136,6 +138,7 @@ class SlotSpec {
                 this.actualInstance = instance;
             } else {
                 DemoSlotSpec.validateJSON(instance);
+
                 this.actualInstance = DemoSlotSpec.constructFromObject(instance);
             }
             match++;
@@ -148,6 +151,7 @@ class SlotSpec {
                 this.actualInstance = instance;
             } else {
                 EsSlotSpec.validateJSON(instance);
+
                 this.actualInstance = EsSlotSpec.constructFromObject(instance);
             }
             match++;
@@ -160,6 +164,7 @@ class SlotSpec {
                 this.actualInstance = instance;
             } else {
                 HatchetSlotSpec.validateJSON(instance);
+
                 this.actualInstance = HatchetSlotSpec.constructFromObject(instance);
             }
             match++;
@@ -172,6 +177,7 @@ class SlotSpec {
                 this.actualInstance = instance;
             } else {
                 MinioSlotSpec.validateJSON(instance);
+
                 this.actualInstance = MinioSlotSpec.constructFromObject(instance);
             }
             match++;
@@ -184,6 +190,7 @@ class SlotSpec {
                 this.actualInstance = instance;
             } else {
                 MysqlSlotSpec.validateJSON(instance);
+
                 this.actualInstance = MysqlSlotSpec.constructFromObject(instance);
             }
             match++;
@@ -196,6 +203,7 @@ class SlotSpec {
                 this.actualInstance = instance;
             } else {
                 PgSlotSpec.validateJSON(instance);
+
                 this.actualInstance = PgSlotSpec.constructFromObject(instance);
             }
             match++;
@@ -208,6 +216,7 @@ class SlotSpec {
                 this.actualInstance = instance;
             } else {
                 RabbitmqSlotSpec.validateJSON(instance);
+
                 this.actualInstance = RabbitmqSlotSpec.constructFromObject(instance);
             }
             match++;
@@ -220,6 +229,7 @@ class SlotSpec {
                 this.actualInstance = instance;
             } else {
                 RedisSlotSpec.validateJSON(instance);
+
                 this.actualInstance = RedisSlotSpec.constructFromObject(instance);
             }
             match++;
@@ -232,6 +242,7 @@ class SlotSpec {
                 this.actualInstance = instance;
             } else {
                 RedisNsSlotSpec.validateJSON(instance);
+
                 this.actualInstance = RedisNsSlotSpec.constructFromObject(instance);
             }
             match++;
@@ -244,6 +255,7 @@ class SlotSpec {
                 this.actualInstance = instance;
             } else {
                 RedisPinnedSlotSpec.validateJSON(instance);
+
                 this.actualInstance = RedisPinnedSlotSpec.constructFromObject(instance);
             }
             match++;
@@ -258,6 +270,7 @@ class SlotSpec {
             throw new Error("No match found constructing `SlotSpec` with oneOf schemas ChromeSlotSpec, DemoSlotSpec, EsSlotSpec, HatchetSlotSpec, MinioSlotSpec, MysqlSlotSpec, PgSlotSpec, RabbitmqSlotSpec, RedisNsSlotSpec, RedisPinnedSlotSpec, RedisSlotSpec. Details: " +
                             errorMessages.join(", "));
         } else {
+
         }
     }
 

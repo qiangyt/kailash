@@ -67,10 +67,12 @@ public final class HatchetAdminClient implements AutoCloseable {
 
   static CloseableHttpClient newHttpClient() {
     return HttpClients.custom()
+
         .disableCookieManagement()
         .setDefaultRequestConfig(
             RequestConfig.custom()
                 .setConnectTimeout(Timeout.ofSeconds(5))
+
                 .setResponseTimeout(Timeout.ofSeconds(30))
                 .build())
         .build();
@@ -242,6 +244,7 @@ public final class HatchetAdminClient implements AutoCloseable {
     if (entity == null) {
       return "";
     }
+
     return new String(EntityUtils.toByteArray(entity), StandardCharsets.UTF_8);
   }
 }

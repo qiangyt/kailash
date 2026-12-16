@@ -2,12 +2,18 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface CreateUserRequest {
     agentPool?: string;
+
     nickName: string;
+
     password: string;
+
     role: string;
+
     tenantId?: string;
+
     username: string;
 }
 

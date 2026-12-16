@@ -38,10 +38,15 @@ class PlacementEngineTest {
 
   static Stream<ScoringRow> scoringTable() {
     return Stream.of(
+
         new ScoringRow("weightedHigherWeightWins", 3.0, 6, 0, 1.0, 3, 0, "inst-a"),
+
         new ScoringRow("queuedOpsCountIntoScore", 1.0, 0, 2, 1.0, 0, 0, "inst-b"),
+
         new ScoringRow("tieBreaksByInstanceName", 1.0, 1, 0, 1.0, 1, 0, "inst-a"),
+
         new ScoringRow("missingMetaDefaultsWeightOneQueuedZero", 1.0, 0, 0, 0.5, 0, 0, "inst-a"),
+
         new ScoringRow("reregisteredWeightFlipsWinner", 0.5, 0, 0, 1.0, 0, 0, "inst-b"));
   }
 
@@ -266,6 +271,7 @@ class PlacementEngineTest {
                 .build());
     assertThat(decision.failed()).isFalse();
     assertThat(decision.providerFallback()).isTrue();
+
     assertThat(decision.rankedTargets().get(0).getName()).isEqualTo("inst-p1");
   }
 
@@ -501,6 +507,7 @@ class PlacementEngineTest {
                 .activeSlots(Map.of("inst-a", 0L, "inst-b", 0L, "inst-c", 0L))
                 .build());
     assertThat(decision.failed()).isFalse();
+
     assertThat(decision.rankedTargets()).hasSize(3);
     assertThat(decision.rankedTargets().get(0).getName()).isEqualTo("inst-a");
     assertThat(decision.providerFallback()).isFalse();
@@ -536,6 +543,7 @@ class PlacementEngineTest {
                 .activeSlots(Map.of("inst-local", 0L, "inst-x", 2L))
                 .build());
     assertThat(decision.failed()).isFalse();
+
     assertThat(decision.rankedTargets()).hasSize(2);
     assertThat(decision.rankedTargets().get(0).getName()).isEqualTo("inst-local");
   }

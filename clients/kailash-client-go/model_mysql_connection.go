@@ -8,9 +8,13 @@ var _ MappedNullable = &MysqlConnection{}
 
 type MysqlConnection struct {
 	Category *string `json:"category,omitempty"`
+
 	Database *string `json:"database,omitempty"`
+
 	Host *string `json:"host,omitempty"`
+
 	Port *int32 `json:"port,omitempty"`
+
 	Scheme *string `json:"scheme,omitempty"`
 }
 

@@ -77,6 +77,7 @@ class AuditRetentionCleanerTest {
     cleaner.configureTasks(taskRegistrar);
 
     verify( taskRegistrar, never()).addFixedDelayTask(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+
   }
 
   @Test
@@ -88,6 +89,7 @@ class AuditRetentionCleanerTest {
     cleaner.configureTasks(taskRegistrar);
 
     verify( taskRegistrar, never()).addFixedDelayTask(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+
   }
 
   @Test

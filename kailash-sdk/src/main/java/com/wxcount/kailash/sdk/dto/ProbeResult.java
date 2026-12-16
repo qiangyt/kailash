@@ -18,6 +18,7 @@ import java.util.Map;
  * @author kailash-sdk
  * @since 1.0
  */
+
 @SuppressWarnings("PMD.MissingStaticMethodInNonInstantiatableClass")
 public final class ProbeResult {
 

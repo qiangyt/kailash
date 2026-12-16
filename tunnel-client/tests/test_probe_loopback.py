@@ -22,6 +22,7 @@ import probe_loopback as pl
 
 @pytest.fixture()
 def cfg(tmp_path: Path) -> pl.ProbeConfig:
+
     cli = tmp_path / "src-cli"
     chisel = tmp_path / "src-chisel"
     cli.write_bytes(b"fake-cli")
@@ -76,6 +77,7 @@ def test_parse_status_output_maps_fields() -> None:
     assert status.server == "tunnel.example.com:49100"
 
 def test_parse_status_output_picks_json_line_from_mixed_output() -> None:
+
     mixed = f"some diagnostic line\n{_status_json()}\n"
     assert pl.parse_status_output(mixed).connection_state == "connected"
 
@@ -221,6 +223,7 @@ def test_marker_http_server_rejects_double_start() -> None:
         server.shutdown()
 
 def _sleep_tunnel(tmp_path: Path) -> pl.TunnelProcess:
+
     return pl.TunnelProcess(
         dict(os.environ),
         Path(sys.executable),
@@ -250,6 +253,7 @@ def test_tunnel_process_rejects_second_start_while_running(tmp_path: Path) -> No
         tunnel.stop()
 
 def _make_fake_cli(tmp_path: Path, stdout: str, exit_code: int) -> tuple[Path, Path]:
+
     capture = tmp_path / "stdin-capture.json"
     script = (
         "#!/usr/bin/env python3\n"
@@ -405,10 +409,12 @@ def test_parse_args_work_dir_created(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert work.is_dir()
 
 def test_pick_extra_target_ip_rejects_loopback_result() -> None:
+
     with pytest.raises(pl.ProbeError, match="回环"):
         pl.pick_extra_target_ip("127.0.0.1")
 
 def test_pick_extra_target_ip_returns_nonloopback_address() -> None:
+
     try:
         ip = pl.pick_extra_target_ip("192.0.2.1")
     except pl.ProbeError as exc:
@@ -416,10 +422,12 @@ def test_pick_extra_target_ip_returns_nonloopback_address() -> None:
     assert not ip.startswith("127.")
 
 def test_split_server_host_returns_host_for_ipv4_and_hostname() -> None:
+
     assert pl.split_server_host("10.1.2.3:49100") == "10.1.2.3"
     assert pl.split_server_host("tunnel.example.com:49100") == "tunnel.example.com"
 
 def test_split_server_host_rejects_bracketed_ipv6() -> None:
+
     with pytest.raises(pl.ProbeError) as error:
         pl.split_server_host("[2001:db8::1]:49100")
     message = str(error.value)
@@ -428,10 +436,12 @@ def test_split_server_host_rejects_bracketed_ipv6() -> None:
     assert "--extra-target-ip" in message
 
 def test_split_server_host_rejects_bare_ipv6() -> None:
+
     with pytest.raises(pl.ProbeError, match="IPv6"):
         pl.split_server_host("2001:db8::1:49100")
 
 def test_split_server_host_rejects_empty_host() -> None:
+
     with pytest.raises(pl.ProbeError, match="IPv4/主机名"):
         pl.split_server_host(":49100")
 
@@ -468,12 +478,14 @@ class FakeKailashClient:
         self.logout_calls += 1
 
 def _install_fake_kailash_client(monkeypatch: pytest.MonkeyPatch) -> None:
+
     FakeKailashClient.last_instance = None
     FakeKailashClient.preset_response = None
     FakeKailashClient.preset_acquire_error = None
     fake_package = ModuleType("kailash_client")
     fake_generated = ModuleType("kailash_client.generated")
     fake_models = ModuleType("kailash_client.generated.models")
+
     setattr(fake_models, "AcquireRequest", lambda **kw: SimpleNamespace(**kw))
     setattr(fake_models, "ChromeSlotSpec", lambda **kw: SimpleNamespace(**kw))
     setattr(fake_models, "SlotSpec", lambda **kw: SimpleNamespace(**kw))
@@ -490,6 +502,7 @@ def _slot_response(slot_id: str | None, urls: Any) -> Any:
 def test_acquire_chrome_slot_success_returns_client_slot_id_and_ws(
     monkeypatch: pytest.MonkeyPatch, cfg: pl.ProbeConfig
 ) -> None:
+
     _install_fake_kailash_client(monkeypatch)
     FakeKailashClient.preset_response = _slot_response("slot-7", {"ws": "ws://relay/x"})
 
@@ -504,6 +517,7 @@ def test_acquire_chrome_slot_success_returns_client_slot_id_and_ws(
 def test_acquire_chrome_slot_missing_slot_id_logs_out_and_raises(
     monkeypatch: pytest.MonkeyPatch, cfg: pl.ProbeConfig
 ) -> None:
+
     _install_fake_kailash_client(monkeypatch)
     FakeKailashClient.preset_response = _slot_response(None, {"ws": "ws://relay/x"})
 
@@ -518,6 +532,7 @@ def test_acquire_chrome_slot_missing_slot_id_logs_out_and_raises(
 def test_acquire_chrome_slot_missing_ws_releases_slot_and_logs_out(
     monkeypatch: pytest.MonkeyPatch, cfg: pl.ProbeConfig
 ) -> None:
+
     _install_fake_kailash_client(monkeypatch)
     FakeKailashClient.preset_response = _slot_response("slot-42", {})
 
@@ -532,6 +547,7 @@ def test_acquire_chrome_slot_missing_ws_releases_slot_and_logs_out(
 def test_acquire_chrome_slot_acquire_error_logs_out_and_reraises(
     monkeypatch: pytest.MonkeyPatch, cfg: pl.ProbeConfig
 ) -> None:
+
     _install_fake_kailash_client(monkeypatch)
     FakeKailashClient.preset_acquire_error = RuntimeError("boom")
 

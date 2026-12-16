@@ -7,10 +7,15 @@ import (
 )
 
 const (
+
 	ConnUnconfigured = "unconfigured"
+
 	ConnStarting = "starting"
+
 	ConnConnected = "connected"
+
 	ConnDisconnected = "disconnected"
+
 	ConnUnknown = "unknown"
 )
 
@@ -37,16 +42,21 @@ const (
 	msgDenied          = "[dial-policy] denied "
 	msgRetrying        = "Retrying in "
 	msgCancelled       = "Cancelled"
+
 	msgServerRejected = "server rejected client config"
 )
 
 type LogState struct {
 	Connection string
+
 	Denied int
+
 	LastError string
 
 	marker string
+
 	started bool
+
 	fixedError bool
 }
 
@@ -72,10 +82,12 @@ func (s *LogState) apply(line string) {
 		if !strings.Contains(line, s.marker) {
 			return
 		}
+
 		s.started = true
 		s.Connection = ConnStarting
 		return
 	}
+
 	if strings.Contains(line, s.marker) {
 		return
 	}
@@ -89,12 +101,14 @@ func (s *LogState) apply(line string) {
 	switch {
 	case strings.HasPrefix(msg, msgConnError):
 		s.onConnError(msg[len(msgConnError):])
+
 	case strings.HasPrefix(msg, msgAuthFailed):
 		s.disconnectFixed(i18n.Tr(fixedAuthFailed))
 	case strings.HasPrefix(msg, msgCfgVerifyFailed):
 		s.disconnectFixed(i18n.Tr(fixedServerRejected))
 	case strings.HasPrefix(msg, msgGiveUp):
 		s.disconnectFixed(i18n.Tr(fixedGiveUp))
+
 	case strings.HasPrefix(msg, msgConnected):
 		s.Connection = ConnConnected
 		s.clearError()
@@ -104,12 +118,17 @@ func (s *LogState) apply(line string) {
 	case strings.HasPrefix(msg, msgDisconnected):
 		s.Connection = ConnDisconnected
 		s.clearError()
+
 	case strings.HasPrefix(msg, msgDenied):
 		s.Denied++
+
 	case strings.HasPrefix(msg, msgRetrying):
 		s.fixedError = false
+
 	case strings.HasPrefix(msg, msgCancelled):
+
 	}
+
 }
 
 func (s *LogState) onConnError(reason string) {
@@ -126,6 +145,7 @@ func (s *LogState) onConnError(reason string) {
 		s.Connection = ConnDisconnected
 		return
 	}
+
 	s.Connection = ConnDisconnected
 	s.LastError = reason
 }

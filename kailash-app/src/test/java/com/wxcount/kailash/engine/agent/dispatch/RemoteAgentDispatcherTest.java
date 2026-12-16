@@ -66,6 +66,7 @@ class RemoteAgentDispatcherTest {
         "kg_abcd1234",
         new ShellSpec("kg-abcd1234-0", true, null, "16.4", null, null),
         handle(),
+
         new PgSlotSpec("kg-abcd1234-0", null, true));
   }
 
@@ -140,6 +141,7 @@ class RemoteAgentDispatcherTest {
     assertThat(payload.path("category").asString()).isEqualTo("postgresql");
     assertThat(payload.path("resourceName").asString()).isEqualTo("kg-abcd1234-0");
     assertThat(payload.path("slotUsername").asString()).isEqualTo("kg_abcd1234");
+
     assertThat(payload.path("spec").path("category").asString()).isEqualTo("postgresql");
     assertThat(payload.path("spec").path("schemaSuffix").asString()).isEqualTo("kg-abcd1234-0");
     assertThat(payload.path("spec").path("suffix").isMissingNode()).isTrue();
@@ -403,7 +405,9 @@ class RemoteAgentDispatcherTest {
     dispatcher.snapshot(tenantShell);
     dispatcher.restoreSameNamespace(tenantShell, "snap-1");
     dispatcher.restoreSameNamespace(tenantSeed, "snap-1");
+
     dispatcher.acquire(shellRequest());
+
     dispatcher.probeHealth(slot());
     dispatcher.probeLogs(tenantShell, 0, 10, null);
     dispatcher.probeStats(slot());
@@ -418,9 +422,11 @@ class RemoteAgentDispatcherTest {
       assertThat(node.has("tenantId")).as("op #" + i + " must have tenantId key").isTrue();
       assertThat(node.get("tenantId").asString()).isEqualTo("tenant-alpha");
     }
+
     JsonNode rootAcquire = mapper.readTree(payloads.get(6));
     assertThat(rootAcquire.has("tenantId")).isTrue();
     assertThat(rootAcquire.get("tenantId").isNull()).isTrue();
+
     for (int i = 7; i < 10; i++) {
       JsonNode probeNode = mapper.readTree(payloads.get(i));
       assertThat(probeNode.has("tenantId"))

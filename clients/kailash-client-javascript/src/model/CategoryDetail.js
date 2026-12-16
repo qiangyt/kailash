@@ -65,42 +65,53 @@ class CategoryDetail {
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
+
         if (data['description'] && !(typeof data['description'] === 'string' || data['description'] instanceof String)) {
             throw new Error("Expected the field `description` to be a primitive type in the JSON string but got " + data['description']);
         }
         if (data['gaugeFields']) {
+
             if (!Array.isArray(data['gaugeFields'])) {
                 throw new Error("Expected the field `gaugeFields` to be an array in the JSON data but got " + data['gaugeFields']);
             }
+
             for (const item of data['gaugeFields']) {
                 GaugeFieldDoc.validateJSON(item);
             };
         }
+
         if (data['sdkVersion'] && !(typeof data['sdkVersion'] === 'string' || data['sdkVersion'] instanceof String)) {
             throw new Error("Expected the field `sdkVersion` to be a primitive type in the JSON string but got " + data['sdkVersion']);
         }
         if (data['seedFields']) {
+
             if (!Array.isArray(data['seedFields'])) {
                 throw new Error("Expected the field `seedFields` to be an array in the JSON data but got " + data['seedFields']);
             }
+
             for (const item of data['seedFields']) {
                 SpecFieldDoc.validateJSON(item);
             };
         }
         if (data['specFields']) {
+
             if (!Array.isArray(data['specFields'])) {
                 throw new Error("Expected the field `specFields` to be an array in the JSON data but got " + data['specFields']);
             }
+
             for (const item of data['specFields']) {
                 SpecFieldDoc.validateJSON(item);
             };
         }
+
         if (data['specType'] && !(typeof data['specType'] === 'string' || data['specType'] instanceof String)) {
             throw new Error("Expected the field `specType` to be a primitive type in the JSON string but got " + data['specType']);
         }
+
         if (!Array.isArray(data['supportedVersions'])) {
             throw new Error("Expected the field `supportedVersions` to be an array in the JSON data but got " + data['supportedVersions']);
         }
+
         if (data['usage'] && !(typeof data['usage'] === 'string' || data['usage'] instanceof String)) {
             throw new Error("Expected the field `usage` to be a primitive type in the JSON string but got " + data['usage']);
         }

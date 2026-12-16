@@ -76,10 +76,12 @@ public final class ClasspathVersionConflictDetector {
           String groupId = props.getProperty("groupId");
           String artifactId = props.getProperty("artifactId");
           String version = props.getProperty("version");
+
           if (groupId == null || artifactId == null || version == null) {
             continue;
           }
           String ga = groupId + ":" + artifactId;
+
           artifactVersions
               .computeIfAbsent(ga, k -> new HashMap<>())
               .put(version, String.valueOf(jarPath.getFileName()));

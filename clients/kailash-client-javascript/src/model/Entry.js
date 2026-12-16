@@ -30,6 +30,7 @@ class Entry {
         if (data['contentType'] && !(typeof data['contentType'] === 'string' || data['contentType'] instanceof String)) {
             throw new Error("Expected the field `contentType` to be a primitive type in the JSON string but got " + data['contentType']);
         }
+
         if (data['objectKey'] && !(typeof data['objectKey'] === 'string' || data['objectKey'] instanceof String)) {
             throw new Error("Expected the field `objectKey` to be a primitive type in the JSON string but got " + data['objectKey']);
         }

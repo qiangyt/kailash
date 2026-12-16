@@ -31,6 +31,7 @@ record PgInstanceAddress(
     if (database.isEmpty() || database.contains("/")) {
       throw badEndpoint(instanceUrl, "database path segment missing or malformed");
     }
+
     HostAndPort address = parseHostAndPort(rest.substring(0, pathStart), instanceUrl);
     if (address.host().isEmpty()) {
       throw badEndpoint(instanceUrl, "empty host");

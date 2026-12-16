@@ -39,16 +39,20 @@ class EsSlotSpec(BaseModel):
     )
 
     def to_str(self) -> str:
+
         return pprint.pformat(self.model_dump(by_alias=True))
 
     def to_json(self) -> str:
+
         return json.dumps(to_jsonable_python(self.to_dict()))
 
     @classmethod
     def from_json(cls, json_str: str) -> Optional[Self]:
+
         return cls.from_dict(json.loads(json_str))
 
     def to_dict(self) -> Dict[str, Any]:
+
         excluded_fields: Set[str] = set([
         ])
 
@@ -57,12 +61,16 @@ class EsSlotSpec(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+
         if self.index_config:
             _dict['indexConfig'] = self.index_config.to_dict()
+
         if self.requested_credentials:
             _dict['requestedCredentials'] = self.requested_credentials.to_dict()
+
         if self.seed:
             _dict['seed'] = self.seed.to_dict()
+
         _items = []
         if self.templates:
             for _item_templates in self.templates:
@@ -73,6 +81,7 @@ class EsSlotSpec(BaseModel):
 
     @classmethod
     def from_dict(cls, obj: Optional[Dict[str, Any]]) -> Optional[Self]:
+
         if obj is None:
             return None
 

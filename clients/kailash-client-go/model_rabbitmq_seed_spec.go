@@ -10,7 +10,9 @@ type RabbitmqSeedSpec struct {
 	Bindings []BindingDecl `json:"bindings,omitempty"`
 	Category *string       `json:"category,omitempty"`
 	Empty    *bool         `json:"empty,omitempty"`
+
 	Exchanges []ExchangeDecl `json:"exchanges,omitempty"`
+
 	Queues []QueueDecl `json:"queues,omitempty"`
 }
 

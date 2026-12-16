@@ -33,6 +33,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 @Slf4j
+
 @SuppressWarnings({"PMD.CouplingBetweenObjects", "PMD.CloseResource"})
 final class EsSnapshotOps {
 
@@ -61,6 +62,7 @@ final class EsSnapshotOps {
     String snapshotRef = "es-snap-" + UUID.randomUUID();
     InstanceHandle instance = ElasticsearchSlotDriver.requireShellInstance(req);
     ElasticsearchClient client = runtime.clientFor(instance);
+
     JsonNode capturedIndexConfig = captureIndexConfigRaw(req, indexName);
     try {
       List<EsSnapshotDoc> docs =
@@ -115,6 +117,7 @@ final class EsSnapshotOps {
                   s.pit(p -> p.id(pitId).keepAlive(t -> t.time(PIT_KEEP_ALIVE)))
                       .size(DEFAULT_SNAPSHOT_SIZE)
                       .query(q -> q.matchAll(m -> m))
+
                       .sort(so -> so.field(f -> f.field(SHARD_DOC_FIELD).order(SortOrder.Asc)));
                   if (after != null) {
                     s.searchAfter(after);
@@ -128,6 +131,7 @@ final class EsSnapshotOps {
         }
         for (Hit<Map> hit : hits) {
           EsSnapshotDoc doc = new EsSnapshotDoc(hit.id(), hit.source());
+
           totalBytes += docBytes(doc);
           if (totalBytes > properties.getSnapshotMaxBytes()) {
             throw new InternalErrorException(
@@ -199,7 +203,9 @@ final class EsSnapshotOps {
           e);
     }
     List<EsSnapshotDoc> docs = bundle.docs();
+
     JsonNode indexConfig = stripAliases(bundle.indexConfig());
+
     ElasticsearchClient client = EsRuntime.slotClientFor(req);
     try {
       runtime.submitFor(
@@ -208,9 +214,11 @@ final class EsSnapshotOps {
           EsRuntime.AWAIT_LONG_IO_SECONDS,
           () -> {
             EsIndices.deleteIndexIfExists(client, req.slotId(), indexName);
+
             String body =
                 indexConfig == null ? "{\"mappings\":{},\"settings\":{}}" : indexConfig.toString();
             EsRuntime.performRawRequest(req, "PUT", "/" + indexName, body);
+
             if (!docs.isEmpty()) {
               ElasticsearchClient bulkClient =
                   EsRuntime.slotClientFor(req, EsRuntime.LONG_IO_TIMEOUT_CONFIG);
@@ -263,6 +271,7 @@ final class EsSnapshotOps {
     if (!(indexConfig instanceof ObjectNode obj) || !obj.has("aliases")) {
       return indexConfig;
     }
+
     ObjectNode copy = (ObjectNode) indexConfig.deepCopy();
     copy.remove("aliases");
     log.info("[es-driver] restore stripped snapshot aliases (consumer-owned, not restored)");

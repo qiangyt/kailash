@@ -183,6 +183,7 @@ public class AgentOperationProperties {
           "kailash.agent.heartbeat-unhealthy-strikes must be >= 1, got: "
               + heartbeatUnhealthyStrikes);
     }
+
   }
 
   private static String configurationKey(OperationType operationType) {

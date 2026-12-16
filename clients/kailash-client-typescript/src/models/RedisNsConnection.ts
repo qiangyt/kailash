@@ -2,10 +2,14 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface RedisNsConnection {
     category?: string;
+
     host?: string;
+
     port?: number;
+
     scheme?: string;
 }
 

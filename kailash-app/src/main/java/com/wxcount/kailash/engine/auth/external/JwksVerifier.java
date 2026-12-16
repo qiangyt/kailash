@@ -72,6 +72,7 @@ public class JwksVerifier {
               + authProperties.getExternal().getJwksUrl(),
           e);
     }
+
     JWKSetCache cache =
         new DefaultJWKSetCache(JWKS_CACHE_MINUTES, JWKS_CACHE_MINUTES, TimeUnit.MINUTES);
     this.jwkSource =

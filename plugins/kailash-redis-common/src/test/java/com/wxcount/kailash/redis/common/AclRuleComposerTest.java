@@ -16,14 +16,17 @@ class AclRuleComposerTest {
 
   private static final List<String> PERIOD1_RULES =
       List.of(
+
           "-swapdb",
           "-move",
           "-migrate",
           "-copy",
+
           "-monitor",
           "-sync",
           "-psync",
           "-acl",
+
           "-config",
           "-debug",
           "-module",
@@ -31,8 +34,10 @@ class AclRuleComposerTest {
           "-slaveof",
           "-replicaof",
           "-function",
+
           "-flushdb",
           "-flushall",
+
           "-client|kill",
           "-client|pause",
           "-client|unpause",

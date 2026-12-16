@@ -26,16 +26,27 @@ import {
 
 export interface Slot {
     category?: string;
+
     connection?: ResourceConnection;
+
     credentials?: SlotCredentials;
+
     expiresAt?: Date;
+
     instance?: InstanceDescriptor;
+
     provider?: boolean;
+
     resourceName?: string;
+
     site?: string;
+
     slotId?: string;
+
     status?: SlotStatusEnum;
+
     tenantId?: string;
+
     urls?: { [key: string]: string; };
 }
 

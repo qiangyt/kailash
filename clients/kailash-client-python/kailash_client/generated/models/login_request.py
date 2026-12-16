@@ -20,6 +20,7 @@ class LoginRequest(BaseModel):
 
     @field_validator('username')
     def username_validate_regular_expression(cls, value):
+
         if not isinstance(value, str):
             value = str(value)
 
@@ -35,16 +36,20 @@ class LoginRequest(BaseModel):
     )
 
     def to_str(self) -> str:
+
         return pprint.pformat(self.model_dump(by_alias=True))
 
     def to_json(self) -> str:
+
         return json.dumps(to_jsonable_python(self.to_dict()))
 
     @classmethod
     def from_json(cls, json_str: str) -> Optional[Self]:
+
         return cls.from_dict(json.loads(json_str))
 
     def to_dict(self) -> Dict[str, Any]:
+
         excluded_fields: Set[str] = set([
         ])
 
@@ -57,6 +62,7 @@ class LoginRequest(BaseModel):
 
     @classmethod
     def from_dict(cls, obj: Optional[Dict[str, Any]]) -> Optional[Self]:
+
         if obj is None:
             return None
 

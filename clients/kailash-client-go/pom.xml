@@ -31,6 +31,7 @@
 
     <build>
         <plugins>
+
             <plugin>
                 <groupId>com.mycila</groupId>
                 <artifactId>license-maven-plugin</artifactId>
@@ -64,6 +65,7 @@
                                 <exclude>**/src/api/generated/**</exclude>
                                 <exclude>kailash_client/generated/**</exclude>
                                 <exclude>tests/**</exclude>
+
                                 <exclude>api_*.go</exclude>
                                 <exclude>model_*.go</exclude>
                                 <exclude>client.go</exclude>
@@ -74,6 +76,7 @@
                     </licenseSets>
                 </configuration>
             </plugin>
+
             <plugin>
                 <groupId>org.openapitools</groupId>
                 <artifactId>openapi-generator-maven-plugin</artifactId>
@@ -88,6 +91,7 @@
                         <configuration>
                             <inputSpec>${project.basedir}/src/main/resources/kailash-api.yaml</inputSpec>
                             <generatorName>go</generatorName>
+
                             <templateDirectory>${project.basedir}/templates</templateDirectory>
                             <output>${project.basedir}/target/_generated</output>
                             <generateApis>true</generateApis>
@@ -98,12 +102,14 @@
                             <generateModelDocumentation>false</generateModelDocumentation>
                             <configOptions>
                                 <packageName>kailashclient</packageName>
+
                                 <useOneOfDiscriminatorLookup>true</useOneOfDiscriminatorLookup>
                             </configOptions>
                         </configuration>
                     </execution>
                 </executions>
             </plugin>
+
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
@@ -116,6 +122,7 @@
                             <goal>exec</goal>
                         </goals>
                         <configuration>
+
                             <skip>${skipTests}</skip>
                             <executable>go</executable>
                             <arguments>

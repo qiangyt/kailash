@@ -134,6 +134,7 @@ class SlotFacadeAcquireWaitTest {
         .hasMessageContaining("capacity full");
     assertThat(Thread.currentThread().isInterrupted()).isTrue();
     Thread.interrupted();
+
     ArgumentCaptor<Duration> slept = ArgumentCaptor.forClass(Duration.class);
     verify(sleeper).sleep(slept.capture());
     assertThat(slept.getValue()).isEqualTo(Duration.ofMillis(5));

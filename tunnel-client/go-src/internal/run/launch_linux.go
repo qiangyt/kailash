@@ -17,5 +17,6 @@ func Launch(p *Prepared) error {
 	if err := syscall.Dup3(fd, 2, 0); err != nil {
 		return i18n.Errorf("dup log file to stderr: %w", err)
 	}
+
 	return syscall.Exec(p.Cmd, append([]string{p.Cmd}, p.Args...), p.Env)
 }

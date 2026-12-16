@@ -30,6 +30,7 @@ class RabbitmqConnectionTest {
     assertEquals(List.of("amqp", "amqpAuth"), List.copyOf(urls.keySet()));
     assertEquals("amqp://db.example:15672/kg_a1b2c3d4", urls.get("amqp"));
     assertEquals("amqp://ku_x:p%40ss%20word@db.example:15672/kg_a1b2c3d4", urls.get("amqpAuth"));
+
     assertEquals("http://db.example:19672", connection.managementUrl());
   }
 

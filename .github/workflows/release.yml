@@ -33,6 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Validate release tag for Maven surfaces
+
         env:
           SURFACE: ${{ inputs.surface }}
           RELEASE_TAG: ${{ inputs.release_tag }}
@@ -55,6 +56,7 @@ jobs:
     needs: validate-release-inputs
     runs-on: ubuntu-latest
     steps:
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.release_tag }}
@@ -74,6 +76,7 @@ jobs:
           npm --version
 
       - name: Build TypeScript client dist
+
         run: |
           set -euo pipefail
           cd clients/kailash-client-typescript
@@ -113,6 +116,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: maven-central
     steps:
+
       - name: Validate dispatch ref
         run: test "$GITHUB_REF" = "refs/heads/master"
       - name: Validate tools pin
@@ -128,6 +132,7 @@ jobs:
           ref: ${{ vars.MAVEN_TOOLS_SHA }}
           path: tools-repo
       - name: Validate tag and derive SHA
+
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -142,6 +147,7 @@ jobs:
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
           echo "RELEASE_SHA=$RELEASE_SHA" >> "$GITHUB_ENV"
       - name: Rebuild Central bundle from Pages
+
         env:
           CENTRAL_TOKEN_USER: ${{ secrets.CENTRAL_TOKEN_USER }}
           CENTRAL_TOKEN_VALUE: ${{ secrets.CENTRAL_TOKEN_VALUE }}
@@ -168,6 +174,7 @@ jobs:
     needs: validate-release-inputs
     runs-on: ubuntu-latest
     steps:
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.release_tag }}
@@ -203,6 +210,7 @@ jobs:
     needs: validate-release-inputs
     runs-on: ubuntu-latest
     steps:
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.release_tag }}

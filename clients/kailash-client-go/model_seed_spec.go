@@ -73,6 +73,7 @@ func RedisSeedSpecAsSeedSpec(v *RedisSeedSpec) SeedSpec {
 
 func (dst *SeedSpec) UnmarshalJSON(data []byte) error {
 	var err error
+
 	var jsonDict map[string]interface{}
 	err = newStrictDecoder(data).Decode(&jsonDict)
 	if err != nil {

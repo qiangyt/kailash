@@ -21,6 +21,7 @@
     <description>chrome plugin DTO contract (ChromeSlotSpec/ChromeSpecModule, package com.wxcount.kailash.plugin.chrome) — consumers only need this jar to construct/deserialize chrome specs, with zero Spring/container dependencies. Chrome slot spec (a slot = one CDP browser context on a registered chrome instance; optional proxyPort for per-context SOCKS5 proxy)</description>
 
     <dependencies>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-sdk</artifactId>
@@ -32,6 +33,7 @@
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
+
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>

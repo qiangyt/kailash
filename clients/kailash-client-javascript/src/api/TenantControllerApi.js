@@ -11,6 +11,7 @@ export default class TenantControllerApi {
 
     createTenant(createTenantRequest, callback) {
       let postBody = createTenantRequest;
+
       if (createTenantRequest === undefined || createTenantRequest === null) {
         throw new Error("Missing the required parameter 'createTenantRequest' when calling createTenant");
       }
@@ -60,9 +61,11 @@ export default class TenantControllerApi {
 
     updateTenant(tenantId, updateTenantRequest, callback) {
       let postBody = updateTenantRequest;
+
       if (tenantId === undefined || tenantId === null) {
         throw new Error("Missing the required parameter 'tenantId' when calling updateTenant");
       }
+
       if (updateTenantRequest === undefined || updateTenantRequest === null) {
         throw new Error("Missing the required parameter 'updateTenantRequest' when calling updateTenant");
       }

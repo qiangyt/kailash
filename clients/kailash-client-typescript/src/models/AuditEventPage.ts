@@ -12,8 +12,11 @@ import {
 
 export interface AuditEventPage {
     items?: Array<AuditEventView>;
+
     page?: number;
+
     size?: number;
+
     total?: number;
 }
 

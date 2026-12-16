@@ -47,6 +47,7 @@ class SlotControllerWebTest {
   @Autowired MockMvc mvc;
 
   @MockitoBean SlotFacade facade;
+
   @MockitoBean FrameworkExceptionProperties frameworkExceptionProperties;
   @MockitoBean TenantContext tenantContext;
 

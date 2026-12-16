@@ -126,6 +126,7 @@ func (a *SlotStatsControllerAPIService) ListHourlyExecute(r ApiListHourlyRequest
 	if r.owner != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "owner", r.owner, "form", "")
 	}
+
 	localVarHTTPContentTypes := []string{}
 
 	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
@@ -299,6 +300,7 @@ func (a *SlotStatsControllerAPIService) ListSamplesExecute(r ApiListSamplesReque
 	if r.owner != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "owner", r.owner, "form", "")
 	}
+
 	localVarHTTPContentTypes := []string{}
 
 	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)

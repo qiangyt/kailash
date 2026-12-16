@@ -148,21 +148,33 @@ public class OperationEntity {
 
   public enum OperationType {
     ACQUIRE,
+
     PROVISION,
+
     DEPROVISION,
+
     SNAPSHOT,
+
     RESTORE,
+
     PROBE_HEALTH,
+
     PROBE_LOGS,
+
     PROBE_STATS,
+
     RECONCILE
   }
 
   public enum OperationStatus {
     SENT,
+
     DISCONNECTED,
+
     SUCCEEDED,
+
     FAILED,
+
     CANCELLED
   }
 }

@@ -18,8 +18,11 @@
         <exclude name="MethodReturnsInternalArray"/>
         <exclude name="GuardLogStatement"/>
         <exclude name="ImplicitFunctionalInterface"/>
+
         <exclude name="UnnecessaryWarningSuppression"/>
+
         <exclude name="PreserveStackTrace"/>
+
         <exclude name="UseTryWithResources"/>
     </rule>
 
@@ -40,14 +43,23 @@
         <exclude name="DataClass"/>
         <exclude name="LoosePackageCoupling"/>
         <exclude name="LawOfDemeter"/>
+
         <exclude name="AvoidCatchingGenericException"/>
+
         <exclude name="TooManyMethods"/>
+
         <exclude name="ExcessiveImports"/>
+
         <exclude name="UseObjectForClearerAPI"/>
+
         <exclude name="CyclomaticComplexity"/>
+
         <exclude name="CognitiveComplexity"/>
+
         <exclude name="GodClass"/>
+
         <exclude name="AvoidUncheckedExceptionsInSignatures"/>
+
         <exclude name="ExceptionAsFlowControl"/>
     </rule>
 
@@ -64,11 +76,14 @@
     </rule>
 
     <rule ref="category/java/multithreading.xml">
+
         <exclude name="DoNotUseThreads"/>
     </rule>
 
     <rule ref="category/java/performance.xml">
+
         <exclude name="AvoidInstantiatingObjectsInLoops"/>
+
         <exclude name="TooFewBranchesForSwitch"/>
     </rule>
 

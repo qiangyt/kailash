@@ -34,6 +34,7 @@ public final class SpecFieldIntrospector {
     if (List.class.isAssignableFrom(type)) {
       return "array";
     }
+
     return "object";
   }
 

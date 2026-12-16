@@ -39,16 +39,20 @@ class CategoryDetail(BaseModel):
     )
 
     def to_str(self) -> str:
+
         return pprint.pformat(self.model_dump(by_alias=True))
 
     def to_json(self) -> str:
+
         return json.dumps(to_jsonable_python(self.to_dict()))
 
     @classmethod
     def from_json(cls, json_str: str) -> Optional[Self]:
+
         return cls.from_dict(json.loads(json_str))
 
     def to_dict(self) -> Dict[str, Any]:
+
         excluded_fields: Set[str] = set([
         ])
 
@@ -57,18 +61,21 @@ class CategoryDetail(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+
         _items = []
         if self.gauge_fields:
             for _item_gauge_fields in self.gauge_fields:
                 if _item_gauge_fields:
                     _items.append(_item_gauge_fields.to_dict())
             _dict['gaugeFields'] = _items
+
         _items = []
         if self.seed_fields:
             for _item_seed_fields in self.seed_fields:
                 if _item_seed_fields:
                     _items.append(_item_seed_fields.to_dict())
             _dict['seedFields'] = _items
+
         _items = []
         if self.spec_fields:
             for _item_spec_fields in self.spec_fields:
@@ -79,6 +86,7 @@ class CategoryDetail(BaseModel):
 
     @classmethod
     def from_dict(cls, obj: Optional[Dict[str, Any]]) -> Optional[Self]:
+
         if obj is None:
             return None
 

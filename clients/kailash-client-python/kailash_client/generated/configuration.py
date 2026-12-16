@@ -143,6 +143,7 @@ class Configuration:
         *,
         debug: Optional[bool] = None,
     ) -> None:
+
         self._base_path = "http://localhost:18080" if host is None else host
         """Default Base url
         """
@@ -160,6 +161,7 @@ class Configuration:
         self.temp_folder_path = None
         """Temp file folder for downloading files
         """
+
         self.api_key = {}
         if api_key:
             self.api_key = api_key
@@ -249,6 +251,7 @@ class Configuration:
         self.retries = retries
         """Retry configuration
         """
+
         self.client_side_validation = client_side_validation
 
         self.socket_options = socket_options
@@ -270,7 +273,9 @@ class Configuration:
         for k, v in self.__dict__.items():
             if k not in ('logger', 'logger_file_handler'):
                 setattr(result, k, copy.deepcopy(v, memo))
+
         result.logger = copy.copy(self.logger)
+
         result.logger_file = self.logger_file
         result.debug = self.debug
         return result
@@ -280,26 +285,32 @@ class Configuration:
 
     @classmethod
     def set_default(cls, default: Optional[Self]) -> None:
+
         cls._default = default
 
     @classmethod
     def get_default_copy(cls) -> Self:
+
         return cls.get_default()
 
     @classmethod
     def get_default(cls) -> Self:
+
         if cls._default is None:
             cls._default = cls()
         return cls._default
 
     @property
     def logger_file(self) -> Optional[str]:
+
         return self.__logger_file
 
     @logger_file.setter
     def logger_file(self, value: Optional[str]) -> None:
+
         self.__logger_file = value
         if self.__logger_file:
+
             self.logger_file_handler = logging.FileHandler(self.__logger_file)
             self.logger_file_handler.setFormatter(self.logger_formatter)
             for _, logger in self.logger.items():
@@ -307,30 +318,39 @@ class Configuration:
 
     @property
     def debug(self) -> bool:
+
         return self.__debug
 
     @debug.setter
     def debug(self, value: bool) -> None:
+
         self.__debug = value
         if self.__debug:
+
             for _, logger in self.logger.items():
                 logger.setLevel(logging.DEBUG)
+
             httplib.HTTPConnection.debuglevel = 1
         else:
+
             for _, logger in self.logger.items():
                 logger.setLevel(logging.WARNING)
+
             httplib.HTTPConnection.debuglevel = 0
 
     @property
     def logger_format(self) -> str:
+
         return self.__logger_format
 
     @logger_format.setter
     def logger_format(self, value: str) -> None:
+
         self.__logger_format = value
         self.logger_formatter = logging.Formatter(self.__logger_format)
 
     def get_api_key_with_prefix(self, identifier: str, alias: Optional[str]=None) -> Optional[str]:
+
         if self.refresh_api_key_hook is not None:
             self.refresh_api_key_hook(self)
         key = self.api_key.get(identifier, self.api_key.get(alias) if alias is not None else None)
@@ -344,6 +364,7 @@ class Configuration:
         return None
 
     def get_basic_auth_token(self) -> Optional[str]:
+
         username = ""
         if self.username is not None:
             username = self.username
@@ -356,10 +377,12 @@ class Configuration:
         ).get('authorization')
 
     def auth_settings(self)-> AuthSettings:
+
         auth: AuthSettings = {}
         return auth
 
     def to_debug_report(self) -> str:
+
         return "Python SDK Debug Report:\n"\
                "OS: {env}\n"\
                "Python Version: {pyversion}\n"\
@@ -368,6 +391,7 @@ class Configuration:
                format(env=sys.platform, pyversion=sys.version)
 
     def get_host_settings(self) -> List[HostSetting]:
+
         return [
             {
                 'url': "http://localhost:18080",
@@ -381,6 +405,7 @@ class Configuration:
         variables: Optional[ServerVariablesT]=None,
         servers: Optional[List[HostSetting]]=None,
     ) -> str:
+
         if index is None:
             return self._base_path
 
@@ -415,9 +440,11 @@ class Configuration:
 
     @property
     def host(self) -> str:
+
         return self.get_host_from_settings(self.server_index, variables=self.server_variables)
 
     @host.setter
     def host(self, value: str) -> None:
+
         self._base_path = value
         self.server_index = None

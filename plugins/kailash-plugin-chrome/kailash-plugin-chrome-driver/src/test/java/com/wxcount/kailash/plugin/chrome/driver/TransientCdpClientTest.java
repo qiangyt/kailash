@@ -69,9 +69,11 @@ class TransientCdpClientTest {
     try (LoopbackWsServer server =
         LoopbackWsServer.scripted(LoopbackWsServer.Mode.DIE_ON_COMMAND)) {
       TransientCdpClient client = open(server);
+
       assertThatThrownBy(() -> client.send("Target.getTargets", null, JsonNode.class))
           .isInstanceOf(InternalErrorException.class)
           .hasMessageContaining("closed by peer");
+
       client.close();
     }
   }
@@ -204,7 +206,9 @@ class TransientCdpClientTest {
             closeQuietly(socket);
           }
         }
+
       } catch (IOException e) {
+
       }
     }
 
@@ -290,7 +294,9 @@ class TransientCdpClientTest {
             return;
           }
         }
+
       } catch (IOException e) {
+
       } finally {
         closeQuietly(socket);
       }
@@ -425,7 +431,9 @@ class TransientCdpClientTest {
     private static void closeQuietly(Socket socket) {
       try {
         socket.close();
+
       } catch (IOException e) {
+
       }
     }
 

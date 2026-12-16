@@ -19,6 +19,7 @@ import {
 
 export interface PagedModelSlotView {
     content?: Array<SlotView>;
+
     page?: PageMetadata;
 }
 

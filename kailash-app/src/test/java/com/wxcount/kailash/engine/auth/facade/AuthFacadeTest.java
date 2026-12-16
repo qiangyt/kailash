@@ -113,6 +113,7 @@ class AuthFacadeTest {
 
     assertThatThrownBy(() -> facade.loginWithIp("alice", "wrong-pass", "198.51.100.7"))
         .isInstanceOf(IpLockedException.class);
+
     assertThatThrownBy(() -> facade.loginWithIp("alice", "wrong-pass", "198.51.100.7"))
         .isInstanceOf(IpLockedException.class);
 
@@ -141,6 +142,7 @@ class AuthFacadeTest {
     AuthFacade facade = facadeWithMode("local");
     Mockito.when(authTokenService.login(Mockito.any(), Mockito.any()))
         .thenThrow(new IpLockedException());
+
     java.lang.reflect.Field ledgerField = AuthFacade.class.getDeclaredField("lastIpWarn");
     ledgerField.setAccessible(true);
     java.util.concurrent.ConcurrentMap<String, java.time.Instant> ledger =

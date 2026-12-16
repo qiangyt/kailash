@@ -166,6 +166,7 @@ class AgentStripeExecutorTest {
                     "slot-busy",
                     () -> {
                       holdStarted.countDown();
+
                       try {
                         assertThat(holdRelease.await(30, TimeUnit.SECONDS)).isTrue();
                       } catch (InterruptedException e) {
@@ -219,10 +220,12 @@ class AgentStripeExecutorTest {
                 executor.execute(slotId, () -> null);
               } catch (Exception e) {
                 thrown.set(e);
+
                 interruptFlagRestored.set(Thread.currentThread().isInterrupted());
               }
             });
     worker.start();
+
     worker.interrupt();
     worker.join(5_000);
     stripe.unlock();

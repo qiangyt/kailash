@@ -36,6 +36,7 @@ class SqliteConstraintViolationsTest {
     JpaSystemException ex =
         new JpaSystemException(new GenericJDBCException("could not execute statement", tooLong));
     assertThat(SqliteConstraintViolations.asConstraintViolation(ex)).isNull();
+
     assertThat(SqliteConstraintViolations.asConstraintViolation(new RuntimeException("plain")))
         .isNull();
   }

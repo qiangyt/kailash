@@ -130,9 +130,11 @@ class SlotStatsFacadeTest {
 
     assertThat(facade.rollupHour(hour)).isFalse();
     verify(slotStatsService).claimRollupHour(hour.minus(Duration.ofHours(1)), hour);
+
     verify(slotStatsService, never()).aggregateHour(any(Instant.class), any(Instant.class));
     verify(slotStatsService, never()).deleteHourlyByBucket(any());
     verify(slotStatsService, never()).saveHourlyRows(any());
+
   }
 
   @Test

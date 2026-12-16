@@ -37,6 +37,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Slf4j
+
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class ChromeSlotDriver implements SlotDriver {
 
@@ -132,6 +133,7 @@ public class ChromeSlotDriver implements SlotDriver {
   @Override
   public AcquireResult acquire(ShellRequest req) {
     ShellSpec spec = req.spec();
+
     if (spec.requestedCredentials() != null) {
       throw new BadRequestException(
           SlotErrorCode.SPEC_FIELD_INVALID,
@@ -151,6 +153,7 @@ public class ChromeSlotDriver implements SlotDriver {
     }
     try {
       String contextId = admin.createShell(instance.endpoint(), proxyPort);
+
       ChromeConnection connection = connectionOf(publicBaseUrlOf(instance), req.slotId());
       log.info(
           "[chrome-driver] acquire ok: slotId={}, instance={}, contextId={}",

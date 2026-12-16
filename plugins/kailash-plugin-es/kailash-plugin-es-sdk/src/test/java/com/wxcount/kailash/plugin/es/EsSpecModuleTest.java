@@ -54,6 +54,7 @@ class EsSpecModuleTest {
   @Test
   void module_toSeedPayload_twoArg_delegatesToTranslator() {
     EsSlotSpec persisted = new EsSlotSpec("logs", null, new EsSeedSpec(List.of()), null);
+
     org.assertj.core.api.Assertions.assertThat(
             new EsSpecModule().toSeedPayload(persisted, new EsSeedSpec(List.of())))
         .isNull();

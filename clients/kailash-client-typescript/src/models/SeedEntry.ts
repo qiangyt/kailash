@@ -2,9 +2,12 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface SeedEntry {
     key?: string;
+
     ttlSeconds?: number;
+
     value?: string;
 }
 

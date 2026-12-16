@@ -85,11 +85,13 @@ class SlotDtoTest {
             null);
     String json = mapper.writeValueAsString(slot);
     Slot back = mapper.readValue(json, Slot.class);
+
     assertEquals(SdkTestConnection.class, back.connection().getClass());
     assertEquals("postgresql", back.connection().scheme());
     assertEquals("h", back.connection().host());
     assertEquals(5432, back.connection().port());
     assertEquals("db", ((SdkTestConnection) back.connection()).database());
+
     assertEquals(List.of("jdbc", "jdbcAuth", "libpq"), List.copyOf(back.urls().keySet()));
     assertEquals(urls, back.urls());
   }
@@ -123,6 +125,7 @@ class SlotDtoTest {
     assertEquals("snap1", snapshot.snapshotId());
     assertEquals("s1", snapshot.slotId());
     assertEquals("2026-08-05T00:00:00Z", snapshot.createdAt().toString());
+
     assertEquals(42L, snapshot.sizeBytes());
     assertEquals("redis", snapshot.category());
     assertEquals("agent-bob", snapshot.agentId());

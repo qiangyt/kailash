@@ -43,6 +43,7 @@ class InstanceHealthTest {
   void nullContexts_normalizedToEmptySet() {
     InstanceHealth h = new InstanceHealth(true, "ok", null, null);
     assertTrue(h.discoveredContexts().isEmpty());
+
     assertNull(h.gauges());
   }
 

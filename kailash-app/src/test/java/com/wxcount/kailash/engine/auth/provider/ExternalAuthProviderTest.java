@@ -46,6 +46,7 @@ class ExternalAuthProviderTest {
     if (rootRoles.length > 0) {
       props.getExternal().setRootRoles(List.of(rootRoles));
     }
+
     return new ExternalAuthProvider(verifier, props, mock(TenantRegistryService.class));
   }
 

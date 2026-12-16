@@ -40,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
       "wxcount.i18n.additional-basenames=i18n/kailash-messages",
       "spring.ai.openai.base-url=http://localhost:4000",
       "spring.ai.openai.api-key=it-placeholder-key",
+
       "spring.datasource.url=jdbc:sqlite:target/kailash-ut/slot-stats-query-repo.db",
       "spring.datasource.driver-class-name=org.sqlite.JDBC",
       "spring.datasource.hikari.maximum-pool-size=1",
@@ -49,9 +50,12 @@ import static org.assertj.core.api.Assertions.assertThat;
       "spring.jpa.hibernate.ddl-auto=validate",
       "spring.jpa.open-in-view=false",
       "spring.jpa.properties.hibernate.dialect=org.hibernate.community.dialect.SQLiteDialect",
+
       "kailash.slot-stats.enabled=false",
+
       "kailash.slot.scan-interval=1h",
       "kailash.slot.transition-reconcile=1h",
+
       "kailash.auth.root-password=it-root-pwd-012",
       "kailash.auth.scan-interval=1h",
       "spring.autoconfigure.exclude="
@@ -111,6 +115,7 @@ class SlotStatsQueryRepositoryTest {
           sampleRepository.deleteAll();
           hourlyRepository.deleteAll();
           rollupStateRepository.deleteAll();
+
           SlotStatsRollupStateEntity idle = new SlotStatsRollupStateEntity();
           idle.setId(1L);
           idle.setLastAttemptedHour(T0.plusSeconds(3600));
@@ -334,6 +339,7 @@ class SlotStatsQueryRepositoryTest {
         slotStatsService.pageHourly(
             fullQuery(null, List.of("redis"), null, null, 0, 20, "hourBucket", false, null), ALICE);
     assertThat(redisOnly.getTotalElements()).isEqualTo(1);
+
     assertThat(redisOnly.getContent().get(0).docCountLastSum()).isNull();
     assertThat(redisOnly.getContent().get(0).docCountMax()).isNull();
     assertThat(redisOnly.getContent().get(0).slotCount()).isEqualTo(1L);

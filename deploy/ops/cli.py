@@ -91,6 +91,7 @@ _META_KEY_LENGTH_BYTES: int = 32
 _DOCKER_COMMAND_TIMEOUT_SECONDS: int = 60
 
 def find_ops_dir(stack_root: Path) -> Path:
+
     local = stack_root / OPS_DIR_NAME
     if local.is_dir():
         return local
@@ -103,6 +104,7 @@ def find_ops_dir(stack_root: Path) -> Path:
     )
 
 def _gen_password() -> str:
+
     while True:
         password = "".join(secrets.choice(_PASSWORD_ALPHABET) for _ in range(24))
         if (
@@ -191,6 +193,7 @@ def _ensure_env_file(stack_root: Path) -> None:
     print("✓ .env 已从 .env.example 复制（镜像/端口按模板默认，可按需修改）")
 
 def _write_secret_text(path: Path, text: str) -> None:
+
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
@@ -227,6 +230,7 @@ def _ensure_env_local(stack_root: Path, *, non_interactive: bool) -> dict[str, s
     for key in keys:
         current = existing.get(key, "")
         if key in ("KAILASH_TUNNEL_UID", "KAILASH_TUNNEL_GID"):
+
             desired = str(os.getuid() if key == "KAILASH_TUNNEL_UID" else os.getgid())
             if current != desired:
                 updates[key] = desired
@@ -371,6 +375,7 @@ def down(stack_root: Path, argv: list[str]) -> int:
     return 0
 
 def _image_keys(stack_root: Path, stack: dict[str, object]) -> list[tuple[str, bool]]:
+
     pins = stack_object_list(stack, "image_pins")
     if pins:
         return [
@@ -389,6 +394,7 @@ def _port_keys(stack_root: Path, stack: dict[str, object]) -> list[str]:
     return sorted(set(re.findall(r"\$\{([A-Z0-9_]+_PORT)", compose_text)))
 
 def _valid_port(raw: str) -> int | None:
+
     value = raw.strip()
     if not value.isdigit():
         return None
@@ -401,6 +407,7 @@ def _port_open(port: int) -> bool:
         return sock.connect_ex(("127.0.0.1", port)) == 0
 
 def _exercise_slot(category: str, slot: dict[str, object]) -> None:
+
     if category in ("chrome", "demo"):
         print(f"  · {category} slot 无宿主可达端点，连接验证由 /health 探测覆盖")
         return
@@ -423,8 +430,10 @@ def _exercise_slot(category: str, slot: dict[str, object]) -> None:
             with urllib.request.urlopen(endpoint, timeout=5) as response:
                 print(f"  · {category} endpoint HTTP {response.status}: {endpoint}")
         except urllib.error.HTTPError as exc:
+
             print(f"  · {category} endpoint HTTP {exc.code}（可达）: {endpoint}")
         except (URLError, OSError, TimeoutError) as exc:
+
             raise RuntimeError(f"{category} endpoint 不可达: {endpoint} ({exc})") from exc
         return
     target = endpoint.removeprefix("jdbc:")
@@ -448,6 +457,7 @@ def _smoke(stack_root: Path, stack: dict[str, object], env: dict[str, str]) -> N
         status = health.get("status")
         detail = health.get("healthDetail")
         print(f"  · slot 健康探测: status={status} detail={detail}")
+
         if status != "ALLOCATED":
             raise RuntimeError(f"无 seed 的 smoke slot 状态不是 ALLOCATED: {status}")
         healthy = detail in ("green", "yellow") or (
@@ -533,6 +543,7 @@ def check(stack_root: Path, smoke_slot: bool = False) -> int:
             image = env.get(key, "")
             if not image:
                 if local_pin:
+
                     print(f"  ⚠ {key} 未设置（local 钉点，跳过本地存在性检查）")
                 else:
                     fail(f".env 缺镜像键: {key}（先跑 python3 init.py 或补 .env）")
@@ -677,6 +688,7 @@ def _restart_tunnel(stack_root: Path, stack: dict[str, object]) -> None:
     print("  · kailash-tunnel 已 restart（在跑 chrome 会话被中断——已知会）")
 
 def _read_password_stdin() -> str:
+
     password = sys.stdin.readline()
     if not password:
         raise ValueError("--password-stdin 未读到密码（stdin 为空）")
@@ -720,6 +732,7 @@ def user(stack_root: Path, argv: list[str]) -> int:
             created = api.create_user(base, token, username, password)
         except api.ApiError as exc:
             if exc.code == "AUTH-1010":
+
                 raise ValueError(
                     f"创建失败（AUTH-1010 昵称被其他用户占用）: 昵称 {username!r} 已存在，"
                     f"无法以它作为新用户 {username} 的昵称——换用户名，或先处理占用该昵称的用户"
@@ -740,6 +753,7 @@ def user(stack_root: Path, argv: list[str]) -> int:
                     )
             print(f"  ⚠ kailash 侧密码未变更；如需改密请用: python3 user.py passwd {username} <newpassword>")
         if not created:
+
             return 0
         if has_tunnel:
             _sync_chisel_add(stack_root / "configs" / "users.json", username, password)
@@ -790,6 +804,7 @@ def _handler(command: str) -> Callable[[Path, list[str]], int]:
     return cast(Callable[[Path, list[str]], int], handler)
 
 def main(stack_root: Path, command: str, argv: list[str] | None = None) -> int:
+
     args: list[str] = list(argv if argv is not None else [])
     if command == "ops":
         if not args or args[0] in ("-h", "--help"):
@@ -812,5 +827,6 @@ def main(stack_root: Path, command: str, argv: list[str] | None = None) -> int:
             return check(stack_root, smoke_slot="--smoke-slot" in args)
         return _handler(command)(stack_root, args)
     except (RuntimeError, ValueError, TypeError, OSError, subprocess.CalledProcessError) as exc:
+
         print(f"✗ {exc}", file=sys.stderr)
         return 1

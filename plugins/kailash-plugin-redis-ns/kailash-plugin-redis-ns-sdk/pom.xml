@@ -21,6 +21,7 @@
     <description>redis-ns plugin DTO contract (RedisNsSlotSpec/RedisNsSeedSpec/RedisNsSpecModule, package com.wxcount.kailash.plugin.redisns) — consumers only need this jar to construct/deserialize redis-ns spec (resourceName = slotId itself, prefix managed by the proxy), zero Spring/container dependencies</description>
 
     <dependencies>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-sdk</artifactId>
@@ -32,6 +33,7 @@
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
+
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>

@@ -39,6 +39,7 @@ public final class EsSpecTranslator {
         spec.indexSuffix() == null || spec.indexSuffix().isEmpty()
             ? null
             : EsIndexSuffixValidator.validate(spec.indexSuffix(), "indexSuffix");
+
     if (suffix == null && Boolean.TRUE.equals(spec.precreateResource())) {
       throw new BadRequestException(
           SlotErrorCode.SPEC_FIELD_INVALID,
@@ -69,6 +70,7 @@ public final class EsSpecTranslator {
               : "elasticsearch driver: seed requires indexSuffix (seed belongs to a named index)");
     }
     List<EsTemplateDeclaration> templates = validatedTemplates(spec.templates());
+
     List<Map<String, Object>> seedDocs =
         spec.seed() == null ? List.<Map<String, Object>>of() : spec.seed().seedDocs();
     boolean noContent = spec.indexConfig() == null && seedDocs.isEmpty() && templates.isEmpty();

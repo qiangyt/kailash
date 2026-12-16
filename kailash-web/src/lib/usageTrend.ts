@@ -13,13 +13,17 @@ export interface HourlyRollupRow {
 
 export interface TrendSeries {
   name: string;
+
   data: Array<number | null>;
 }
 
 export interface HourlyTrend {
   xLabels: string[];
+
   lastSumSeries: TrendSeries[];
+
   maxSeries: TrendSeries[];
+
   sampleCountSeries: TrendSeries[];
 }
 
@@ -67,6 +71,7 @@ export function aggregateHourlyTrend(rows: HourlyRollupRow[]): HourlyTrend {
           return agg === undefined ? null : pick(agg);
         }),
       }))
+
       .filter((series) => series.data.some((value) => value !== null));
 
   return {

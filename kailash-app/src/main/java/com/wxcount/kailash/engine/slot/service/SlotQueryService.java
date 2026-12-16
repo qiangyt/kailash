@@ -119,6 +119,7 @@ public class SlotQueryService {
             query.size(),
             Sort.by(query.sortAsc() ? Direction.ASC : Direction.DESC, sortProperty));
     Page<SlotEntity> page = slotRepository.findAll(spec, pageable);
+
     List<String> ownerIds =
         page.getContent().stream()
             .map(SlotEntity::getOwner)
@@ -226,6 +227,7 @@ public class SlotQueryService {
                         s.getSlotId(),
                         s.getCreatedAt(),
                         s.isAutoDeleteOnRelease(),
+
                         s.getSizeBytes(),
                         s.getCategory(),
                         s.getAgentId(),
@@ -261,6 +263,7 @@ public class SlotQueryService {
                 + slot.getStatus()
                 + " has no persisted connection (data corruption)");
       }
+
       return new SlotView(
           slot.getSlotId(),
           slot.getCategory(),

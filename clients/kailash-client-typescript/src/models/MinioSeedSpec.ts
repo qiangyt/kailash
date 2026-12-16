@@ -12,7 +12,9 @@ import {
 
 export interface MinioSeedSpec {
     category?: string;
+
     empty?: boolean;
+
     entries?: Array<Entry>;
 }
 

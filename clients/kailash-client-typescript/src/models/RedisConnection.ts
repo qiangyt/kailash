@@ -2,12 +2,18 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface RedisConnection {
     category?: string;
+
     channelPrefix?: string;
+
     db?: number;
+
     host?: string;
+
     port?: number;
+
     scheme?: string;
 }
 

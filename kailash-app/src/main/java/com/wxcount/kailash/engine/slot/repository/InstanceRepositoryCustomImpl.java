@@ -29,6 +29,7 @@ class InstanceRepositoryCustomImpl implements InstanceRepositoryCustom {
       return Optional.empty();
     }
     InstanceEntity entity = rows.get(0);
+
     entityManager.refresh(entity);
     return Optional.of(entity);
   }

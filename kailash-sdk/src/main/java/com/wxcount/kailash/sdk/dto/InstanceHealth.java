@@ -42,6 +42,7 @@ public record InstanceHealth(
 
   public InstanceHealth {
     discoveredContexts = discoveredContexts == null ? Set.of() : Set.copyOf(discoveredContexts);
+
     if (gauges != null) {
       gauges = Map.copyOf(gauges);
     }

@@ -27,6 +27,7 @@ class UpdateOwnProfileRequest {
         if (data['nickName'] && !(typeof data['nickName'] === 'string' || data['nickName'] instanceof String)) {
             throw new Error("Expected the field `nickName` to be a primitive type in the JSON string but got " + data['nickName']);
         }
+
         if (data['username'] && !(typeof data['username'] === 'string' || data['username'] instanceof String)) {
             throw new Error("Expected the field `username` to be a primitive type in the JSON string but got " + data['username']);
         }

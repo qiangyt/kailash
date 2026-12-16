@@ -65,25 +65,31 @@ class EndpointShapeValidatorTest {
 
   private static Stream<Arguments> invalidEndpoints() {
     return Stream.of(
+
         Arguments.of("host:9000", "scheme", "must be lowercase http or https"),
         Arguments.of("ftp://host:9000", "scheme", "must be lowercase http or https"),
         Arguments.of("HTTPS://host/", "scheme", "must be lowercase http or https"),
+
         Arguments.of("https://host", "port", "explicit port 1-65535 required"),
         Arguments.of("http://host:0", "port", "explicit port 1-65535 required"),
         Arguments.of("http://host:65536", "port", "explicit port 1-65535 required"),
         Arguments.of("http://host:99999", "port", "explicit port 1-65535 required"),
+
         Arguments.of("http://root:secret@host:9000", "userinfo", "not allowed"),
+
         Arguments.of("http://host:9000/minio-tenant", "path", "no path allowed"),
         Arguments.of("http://host:9000//", "path", "no path allowed"),
         Arguments.of("http://host:9000/path/", "path", "no path allowed"),
         Arguments.of(
             "https://host:9000/" + "very-long-tenant-prefix/".repeat(8), "path", "no path allowed"),
+
         Arguments.of("http://host:9000?bucket=logs", "query", "no query allowed"),
         Arguments.of("http://host:9000?", "query", "no query allowed"),
         Arguments.of("http://host:9000/?", "query", "no query allowed"),
         Arguments.of("http://host:9000#fragment", "fragment", "no fragment allowed"),
         Arguments.of("http://host:9000#", "fragment", "no fragment allowed"),
         Arguments.of("http://host:9000/#", "fragment", "no fragment allowed"),
+
         Arguments.of("http://host:9000/%zz", "malformed", "invalid URL"),
         Arguments.of("http:///", "host", "missing host"),
         Arguments.of(null, "blank", "empty"),

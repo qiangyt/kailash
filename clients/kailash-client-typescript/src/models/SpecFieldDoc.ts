@@ -2,10 +2,14 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface SpecFieldDoc {
     description?: string;
+
     jsonType?: string;
+
     name?: string;
+
     required?: boolean;
 }
 

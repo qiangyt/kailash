@@ -66,6 +66,7 @@ public class TenantFacade implements TenantsApi {
       Boolean providerFallback,
       Integer providerSlotQuota) {
     Authz.requireRoot(AuthContext.get());
+
     Map<String, Object> previous =
         tenantRegistry
             .find(tenantId)

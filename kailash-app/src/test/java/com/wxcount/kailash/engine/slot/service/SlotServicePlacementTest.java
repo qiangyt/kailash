@@ -88,6 +88,7 @@ class SlotServicePlacementTest {
     driver = mock(SlotDriver.class);
     when(driver.categoryId()).thenReturn(CATEGORY);
     when(driver.requiresInstances()).thenReturn(true);
+
     when(driver.acquire(any(ShellRequest.class)))
         .thenAnswer(
             inv -> {
@@ -169,11 +170,13 @@ class SlotServicePlacementTest {
     SlotEntity entity = acquire(service, new AcquireRequest(spec("idx-1")), OWNER_ID);
 
     assertThat(entity.getInstanceName()).isEqualTo("pg-a");
+
     assertThat(entity.getConnection()).isInstanceOf(EngineTestConnection.class);
     Slot out = service.toSlot(entity);
     assertThat(out.instance()).isNotNull();
     assertThat(out.instance().name()).isEqualTo("pg-a");
     assertThat(out.connection()).isInstanceOf(EngineTestConnection.class);
+
     assertThat(capturedRequest).isNotNull();
     assertThat(capturedRequest.instance()).isNotNull();
     assertThat(capturedRequest.instance().name()).isEqualTo("pg-a");
@@ -298,6 +301,7 @@ class SlotServicePlacementTest {
         .isInstanceOfSatisfying(
             ServiceUnavailableException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.NO_CAPACITY));
+
     assertThat(slotStore.findAll())
         .as("capacity-full acquire must leave no residue (only the pre-seeded occupier)")
         .hasSize(1);
@@ -321,6 +325,7 @@ class SlotServicePlacementTest {
         .isInstanceOfSatisfying(
             ServiceUnavailableException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.NO_CAPACITY));
+
     assertThat(slotStore.findAll())
         .as("rejected second acquire must not add residue beyond the first slot")
         .hasSize(1);

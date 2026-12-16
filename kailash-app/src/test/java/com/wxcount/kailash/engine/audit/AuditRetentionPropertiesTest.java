@@ -17,6 +17,7 @@ class AuditRetentionPropertiesTest {
   @Test
   void defaults_passValidation() {
     AuditRetentionProperties props = new AuditRetentionProperties();
+
     assertThat(props.getRetention()).isEqualTo(Duration.ofHours(720));
     assertThat(props.getRetentionScanInterval()).isEqualTo(Duration.ofHours(1));
     assertThatCode(props::validate).doesNotThrowAnyException();

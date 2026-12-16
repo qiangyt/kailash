@@ -98,6 +98,7 @@ public class RabbitmqConnection extends ResourceConnection {
     boolean userPass = credentials != null && credentials.username() != null;
     String user = userPass ? credentials.username() : null;
     String password = userPass ? credentials.password() : null;
+
     String amqp =
         scheme()
             + "://"

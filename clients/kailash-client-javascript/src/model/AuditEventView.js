@@ -82,48 +82,63 @@ class AuditEventView {
         if (data['agentId'] && !(typeof data['agentId'] === 'string' || data['agentId'] instanceof String)) {
             throw new Error("Expected the field `agentId` to be a primitive type in the JSON string but got " + data['agentId']);
         }
+
         if (data['callerApp'] && !(typeof data['callerApp'] === 'string' || data['callerApp'] instanceof String)) {
             throw new Error("Expected the field `callerApp` to be a primitive type in the JSON string but got " + data['callerApp']);
         }
+
         if (data['callerRun'] && !(typeof data['callerRun'] === 'string' || data['callerRun'] instanceof String)) {
             throw new Error("Expected the field `callerRun` to be a primitive type in the JSON string but got " + data['callerRun']);
         }
+
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
+
         if (data['detail']) {
           JsonNode.validateJSON(data['detail']);
         }
+
         if (data['eventType'] && !(typeof data['eventType'] === 'string' || data['eventType'] instanceof String)) {
             throw new Error("Expected the field `eventType` to be a primitive type in the JSON string but got " + data['eventType']);
         }
+
         if (data['executionPool'] && !(typeof data['executionPool'] === 'string' || data['executionPool'] instanceof String)) {
             throw new Error("Expected the field `executionPool` to be a primitive type in the JSON string but got " + data['executionPool']);
         }
+
         if (data['failureReason'] && !(typeof data['failureReason'] === 'string' || data['failureReason'] instanceof String)) {
             throw new Error("Expected the field `failureReason` to be a primitive type in the JSON string but got " + data['failureReason']);
         }
+
         if (data['operator'] && !(typeof data['operator'] === 'string' || data['operator'] instanceof String)) {
             throw new Error("Expected the field `operator` to be a primitive type in the JSON string but got " + data['operator']);
         }
+
         if (data['outcome'] && !(typeof data['outcome'] === 'string' || data['outcome'] instanceof String)) {
             throw new Error("Expected the field `outcome` to be a primitive type in the JSON string but got " + data['outcome']);
         }
+
         if (data['ownerUserId'] && !(typeof data['ownerUserId'] === 'string' || data['ownerUserId'] instanceof String)) {
             throw new Error("Expected the field `ownerUserId` to be a primitive type in the JSON string but got " + data['ownerUserId']);
         }
+
         if (data['resourceName'] && !(typeof data['resourceName'] === 'string' || data['resourceName'] instanceof String)) {
             throw new Error("Expected the field `resourceName` to be a primitive type in the JSON string but got " + data['resourceName']);
         }
+
         if (data['slotId'] && !(typeof data['slotId'] === 'string' || data['slotId'] instanceof String)) {
             throw new Error("Expected the field `slotId` to be a primitive type in the JSON string but got " + data['slotId']);
         }
+
         if (data['snapshotId'] && !(typeof data['snapshotId'] === 'string' || data['snapshotId'] instanceof String)) {
             throw new Error("Expected the field `snapshotId` to be a primitive type in the JSON string but got " + data['snapshotId']);
         }
+
         if (data['tenantId'] && !(typeof data['tenantId'] === 'string' || data['tenantId'] instanceof String)) {
             throw new Error("Expected the field `tenantId` to be a primitive type in the JSON string but got " + data['tenantId']);
         }
+
         if (data['triggerSource'] && !(typeof data['triggerSource'] === 'string' || data['triggerSource'] instanceof String)) {
             throw new Error("Expected the field `triggerSource` to be a primitive type in the JSON string but got " + data['triggerSource']);
         }

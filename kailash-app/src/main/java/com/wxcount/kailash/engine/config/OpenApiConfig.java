@@ -73,10 +73,12 @@ public class OpenApiConfig {
           Map.entry(
               "/api/categories/{category}/instances/{name}",
               "com.wxcount.kailash.sdk.api.InstancesApi"),
+
           Map.entry("/api/audit/events", "com.wxcount.kailash.sdk.api.AuditApi"),
           Map.entry("/api/audit/events/export", "com.wxcount.kailash.sdk.api.AuditApi"),
           Map.entry("/api/audit/stats", "com.wxcount.kailash.sdk.api.AuditApi"),
           Map.entry("/api/slots/{slotId}/history", "com.wxcount.kailash.sdk.api.AuditApi"),
+
           Map.entry("/api/slot-stats/samples", "com.wxcount.kailash.sdk.api.SlotStatsApi"),
           Map.entry("/api/slot-stats/hourly", "com.wxcount.kailash.sdk.api.SlotStatsApi"),
           Map.entry("/api/usage/summary", "com.wxcount.kailash.sdk.api.UsageApi"));
@@ -146,11 +148,13 @@ public class OpenApiConfig {
           .forEach(
               (String path, PathItem item) -> {
                 String sdkInterface = PATH_TO_SDK_INTERFACE.get(path);
+
                 tagHttpVerb(item.getGet(), "get", false);
                 tagHttpVerb(item.getPost(), "post", true);
                 tagHttpVerb(item.getDelete(), "delete", false);
                 tagHttpVerb(item.getPut(), "put", true);
                 tagHttpVerb(item.getPatch(), "patch", true);
+
                 if (sdkInterface != null) {
                   if (!UNTAGGED_OPERATIONS.contains("GET " + path)) {
                     tagSdkInterface(item.getGet(), sdkInterface);
@@ -284,6 +288,7 @@ public class OpenApiConfig {
           modules.stream()
               .sorted(java.util.Comparator.comparing(m -> connectionTypeName(m.connectionType())))
               .toList();
+
       @SuppressWarnings("PMD.UseConcurrentHashMap")
       Map<String, String> connectionMapping = new LinkedHashMap<>();
       List<Schema> connectionOneOf = new java.util.ArrayList<>();
@@ -319,9 +324,11 @@ public class OpenApiConfig {
           schema.setProperties(props);
         }
         Schema<String> categoryProp = new Schema<>();
+
         categoryProp.addType("string");
         categoryProp.setDefault(category);
         props.put("category", categoryProp);
+
         schemas.put(entry.getKey(), schema);
       } else {
         schemas.putIfAbsent(entry.getKey(), schema);
@@ -341,9 +348,11 @@ public class OpenApiConfig {
     if (base == null) {
       return;
     }
+
     base.setType(null);
     base.setTypes(null);
     base.setProperties(null);
+
     base.setRequired(null);
     base.setOneOf(oneOf);
     Discriminator discriminator =

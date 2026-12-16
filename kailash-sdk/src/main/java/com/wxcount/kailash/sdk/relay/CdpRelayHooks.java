@@ -26,6 +26,7 @@ public interface CdpRelayHooks {
    * Callback when the downstream connection is established (after the handshake passes) —
    * implementations may initialize their own state; the default is a no-op.
    */
+
   @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
   default void onConnect(SlotRewriteContext ctx) {}
 
@@ -51,6 +52,7 @@ public interface CdpRelayHooks {
    * Callback when the downstream connection closes — implementations may clean up their own state;
    * the default is a no-op.
    */
+
   @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
   default void onClose(SlotRewriteContext ctx) {}
 }

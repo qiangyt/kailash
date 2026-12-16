@@ -21,6 +21,7 @@
     <description>demo plugin DTO contract (SlotSpec/SeedSpec/SpecModule, package com.wxcount.kailash.plugin.demo) — consumers only need this jar to construct/deserialize demo specs, zero Spring/container dependencies</description>
 
     <dependencies>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-sdk</artifactId>
@@ -32,6 +33,7 @@
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
+
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>

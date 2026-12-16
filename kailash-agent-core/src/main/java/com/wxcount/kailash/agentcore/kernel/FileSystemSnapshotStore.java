@@ -60,6 +60,7 @@ public class FileSystemSnapshotStore implements SnapshotStore {
       Files.createDirectories(dir);
       Path target = dir.resolve(snapshotRef + SUFFIX);
       Path tmp = dir.resolve(snapshotRef + TMP_INFIX + UUID.randomUUID());
+
       try (FileChannel ch =
           FileChannel.open(tmp, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
         ByteBuffer buf = ByteBuffer.wrap(payload);

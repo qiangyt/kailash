@@ -55,6 +55,7 @@ class ApiClient:
         header_value=None,
         cookie=None
     ) -> None:
+
         if configuration is None:
             configuration = Configuration.get_default()
         self.configuration = configuration
@@ -64,6 +65,7 @@ class ApiClient:
         if header_name is not None:
             self.default_headers[header_name] = header_value
         self.cookie = cookie
+
         self.user_agent = 'OpenAPI-Generator/0.2.1/python'
         self.client_side_validation = configuration.client_side_validation
 
@@ -75,6 +77,7 @@ class ApiClient:
 
     @property
     def user_agent(self):
+
         return self.default_headers['User-Agent']
 
     @user_agent.setter
@@ -88,12 +91,14 @@ class ApiClient:
 
     @classmethod
     def get_default(cls):
+
         if cls._default is None:
             cls._default = ApiClient()
         return cls._default
 
     @classmethod
     def set_default(cls, default):
+
         cls._default = default
 
     def param_serialize(
@@ -130,6 +135,7 @@ class ApiClient:
                 collection_formats
             )
             for k, v in path_params:
+
                 resource_path = resource_path.replace(
                     '{%s}' % k,
                     quote(str(v), safe=config.safe_chars_for_path_param)
@@ -161,6 +167,7 @@ class ApiClient:
         if _host is None or self.configuration.ignore_operation_servers:
             url = self.configuration.host + resource_path
         else:
+
             url = _host + resource_path
 
         if query_params:
@@ -184,6 +191,7 @@ class ApiClient:
     ) -> rest.RESTResponse:
 
         try:
+
             response_data = self.rest_client.request(
                 method, url,
                 headers=header_params,
@@ -207,6 +215,7 @@ class ApiClient:
 
         response_type = response_types_map.get(str(response_data.status), None)
         if not response_type and isinstance(response_data.status, int) and 100 <= response_data.status <= 599:
+
             response_type = response_types_map.get(str(response_data.status)[0] + "XX", None)
 
         response_text = None
@@ -240,6 +249,7 @@ class ApiClient:
         )
 
     def sanitize_for_serialization(self, obj):
+
         if obj is None:
             return None
         elif isinstance(obj, Enum):
@@ -298,6 +308,7 @@ class ApiClient:
         return self.__deserialize(data, response_type)
 
     def __deserialize(self, data, klass):
+
         if data is None:
             return None
 
@@ -339,6 +350,7 @@ class ApiClient:
             return self.__deserialize_model(data, klass)
 
     def parameters_to_tuples(self, params, collection_formats):
+
         new_params: List[Tuple[str, str]] = []
         if collection_formats is None:
             collection_formats = {}
@@ -363,6 +375,7 @@ class ApiClient:
         return new_params
 
     def parameters_to_url_query(self, params, collection_formats):
+
         new_params: List[Tuple[str, str]] = []
         if collection_formats is None:
             collection_formats = {}
@@ -399,6 +412,7 @@ class ApiClient:
         self,
         files: Dict[str, Union[str, bytes, List[str], List[bytes], Tuple[str, bytes]]],
     ):
+
         params = []
         for k, v in files.items():
             if isinstance(v, str):
@@ -426,6 +440,7 @@ class ApiClient:
         return params
 
     def select_header_accept(self, accepts: List[str]) -> Optional[str]:
+
         if not accepts:
             return None
 
@@ -436,6 +451,7 @@ class ApiClient:
         return accepts[0]
 
     def select_header_content_type(self, content_types):
+
         if not content_types:
             return None
 
@@ -455,6 +471,7 @@ class ApiClient:
         body,
         request_auth=None
     ) -> None:
+
         if not auth_settings:
             return
 
@@ -489,6 +506,7 @@ class ApiClient:
         body,
         auth_setting
     ) -> None:
+
         if auth_setting['in'] == 'cookie':
             headers['Cookie'] = auth_setting['value']
         elif auth_setting['in'] == 'header':
@@ -502,6 +520,7 @@ class ApiClient:
             )
 
     def __deserialize_file(self, response):
+
         fd, path = tempfile.mkstemp(dir=self.configuration.temp_folder_path)
         os.close(fd)
         os.remove(path)
@@ -524,6 +543,7 @@ class ApiClient:
         return path
 
     def __deserialize_primitive(self, data, klass):
+
         try:
             return klass(data)
         except UnicodeEncodeError:
@@ -532,9 +552,11 @@ class ApiClient:
             return data
 
     def __deserialize_object(self, value):
+
         return value
 
     def __deserialize_date(self, string):
+
         try:
             return parse(string).date()
         except ImportError:
@@ -546,6 +568,7 @@ class ApiClient:
             )
 
     def __deserialize_datetime(self, string):
+
         try:
             return parse(string)
         except ImportError:
@@ -560,6 +583,7 @@ class ApiClient:
             )
 
     def __deserialize_enum(self, data, klass):
+
         try:
             return klass(data)
         except ValueError:

@@ -2,10 +2,14 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface ExchangeDecl {
     arguments?: { [key: string]: object; };
+
     durable?: boolean;
+
     name: string;
+
     type: string;
 }
 

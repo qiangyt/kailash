@@ -38,6 +38,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.core.JacksonException;
 
 @Slf4j
+
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 final class MysqlSnapshotManager {
 
@@ -74,6 +75,7 @@ final class MysqlSnapshotManager {
     JdbcTemplate jdbc = connections.jdbcFor(instance);
     Map<String, TableDump> tables = new ConcurrentHashMap<>();
     Map<String, Long> autoIncrements = new ConcurrentHashMap<>();
+
     List<String> insertOrder;
     long totalBytes;
 
@@ -155,6 +157,7 @@ final class MysqlSnapshotManager {
             autoIncrements,
             null,
             new String(schemaDdlBytes, StandardCharsets.UTF_8));
+
     try {
       snapshotStore.save(ref, MysqlSnapshotCodec.encode(snap));
     } catch (SnapshotStoreException | InternalErrorException e) {
@@ -179,6 +182,7 @@ final class MysqlSnapshotManager {
   @SuppressWarnings({"PMD.UseTryWithResources", "PMD.CloseResource"})
   void restoreSameNamespace(ShellRequest req, String snapshotRef) {
     final MysqlSnapshot snap = loadSnapshotPayload(snapshotRef);
+
     if (snap.schemaDdl() == null || snap.schemaDdl().isBlank()) {
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT,
@@ -186,6 +190,7 @@ final class MysqlSnapshotManager {
               + " rollback requires a fresh snapshot, ref="
               + snapshotRef);
     }
+
     String database =
         MysqlIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
 
@@ -228,6 +233,7 @@ final class MysqlSnapshotManager {
     final MysqlSnapshot snap = loadSnapshotPayload(snapshotRef);
     String database =
         MysqlIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
+
     if (snap.schemaDdl() == null || snap.schemaDdl().isBlank()) {
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT,
@@ -235,6 +241,7 @@ final class MysqlSnapshotManager {
               + " distribution requires a fresh snapshot, ref="
               + snapshotRef);
     }
+
     String rewritten =
         MysqlSnapshotDdlRewriter.rewrite(snap.schemaDdl(), snap.database(), database);
     List<String> statements = MysqlDumpScriptSplitter.split(rewritten);
@@ -253,8 +260,11 @@ final class MysqlSnapshotManager {
     try {
       conn = adminConnections.connect(instance);
       conn.setAutoCommit(false);
+
       executeStructure(conn, database, structure);
+
       restoreDataFace(conn, snap, database);
+
       executeStatements(conn, triggers);
       conn.commit();
     } catch (java.sql.SQLException e) {
@@ -431,11 +441,13 @@ final class MysqlSnapshotManager {
     if (dump.rows().isEmpty()) {
       return;
     }
+
     guardSnapshotIdentifier(database, SlotErrorCode.RESTORE_FAILED, "database name");
     guardSnapshotIdentifier(table, SlotErrorCode.RESTORE_FAILED, "table name");
     for (String column : dump.columns()) {
       guardSnapshotIdentifier(column, SlotErrorCode.RESTORE_FAILED, "column name");
     }
+
     int columnCount = dump.columns().size();
     int capacity = 64 + database.length() + table.length();
     for (String column : dump.columns()) {
@@ -506,9 +518,11 @@ final class MysqlSnapshotManager {
     for (Map<String, Object> row : fkRows) {
       String child = (String) row.get("child_table");
       String parent = (String) row.get("parent_table");
+
       if (!tableSet.contains(child) || !tableSet.contains(parent)) {
         continue;
       }
+
       if (child.equals(parent)) {
         continue;
       }

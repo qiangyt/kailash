@@ -103,6 +103,7 @@ class UpstreamConnectionTest {
     assertThat(stage).isNull();
 
     verify(listener, never()).onFrame( any(), any());
+
     verify(webSocket).sendClose(eq(1011), eq("frame too large"));
     verify(webSocket, times(1)).request(1);
   }
@@ -114,6 +115,7 @@ class UpstreamConnectionTest {
     assertThat(stage).isNull();
 
     verify(listener, never()).onFrame( any(), any());
+
     verify(webSocket).sendClose(eq(1011), eq("invalid JSON frame"));
     verify(webSocket, times(1)).request(1);
   }
@@ -127,6 +129,7 @@ class UpstreamConnectionTest {
     assertThat(stage).isNull();
 
     verify(listener, never()).onFrame( any(), any());
+
     verify(webSocket, times(2)).request(1);
   }
 
@@ -137,6 +140,7 @@ class UpstreamConnectionTest {
     assertThat(stage).isNull();
 
     verify(listener, never()).onFrame( any(), any());
+
     verify(webSocket).sendClose(eq(1011), eq("binary frames not supported"));
     verify(webSocket, times(1)).request(1);
   }
@@ -198,7 +202,9 @@ class UpstreamConnectionTest {
     wire.dispatch(response);
 
     verify(listener, never()).onOwnResponse( anyLong(), any());
+
     verify(listener, never()).onFrame( any(), any());
+
   }
 
   @Test
@@ -210,6 +216,7 @@ class UpstreamConnectionTest {
     wire.dispatch(response);
 
     verify(listener, never()).onFrame( any(), any());
+
   }
 
   @Test
@@ -286,6 +293,7 @@ class UpstreamConnectionTest {
 
     assertThat(upstreamId).isPositive();
     assertThat(upstreamId).isLessThan(IdMap.OWN_ID_BASE);
+
     verify(webSocket, timeout(1000)).sendText(any(), eq(true));
   }
 

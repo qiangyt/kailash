@@ -8,9 +8,13 @@ var _ MappedNullable = &HatchetConnection{}
 
 type HatchetConnection struct {
 	Category *string `json:"category,omitempty"`
+
 	Host *string `json:"host,omitempty"`
+
 	ManagementUrl *string `json:"managementUrl,omitempty"`
+
 	Port *int32 `json:"port,omitempty"`
+
 	Scheme *string `json:"scheme,omitempty"`
 }
 

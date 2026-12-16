@@ -12,9 +12,13 @@ import {
 
 export interface AcquireRequest {
     clientId?: string;
+
     idempotencyKey?: string;
+
     snapshotId?: string;
+
     spec: SlotSpec;
+
     whenFull?: AcquireRequestWhenFullEnum;
 }
 

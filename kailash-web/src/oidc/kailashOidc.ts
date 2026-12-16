@@ -7,8 +7,11 @@ import { UserManager, WebStorageStateStore, type User } from "oidc-client-ts";
 
 export interface KailashOidcConfig {
   authority: string;
+
   clientId: string;
+
   redirectUri: string;
+
   scope: string;
 }
 
@@ -32,6 +35,7 @@ export function oidcConfigFromEnv(
   return {
     clientId,
     authority,
+
     redirectUri: new URL(import.meta.env.BASE_URL, window.location.origin).href,
     scope: env.VITE_KAILASH_OIDC_SCOPE ?? DEFAULT_SCOPE,
   };

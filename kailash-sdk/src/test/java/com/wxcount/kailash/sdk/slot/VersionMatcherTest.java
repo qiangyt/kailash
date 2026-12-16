@@ -43,6 +43,7 @@ class VersionMatcherTest {
   void blankPatternRejected() {
     assertThatThrownBy(() -> VersionMatcher.matches(List.of("  "), "8"))
         .isInstanceOf(BadRequestException.class);
+
     assertThatThrownBy(() -> VersionMatcher.matches(Arrays.asList((String) null), "8"))
         .isInstanceOf(BadRequestException.class);
   }

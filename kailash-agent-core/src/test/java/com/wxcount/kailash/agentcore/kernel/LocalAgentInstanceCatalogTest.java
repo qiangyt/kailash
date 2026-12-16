@@ -80,6 +80,7 @@ class LocalAgentInstanceCatalogTest {
     LocalAgentInstanceCatalog catalog = new LocalAgentInstanceCatalog(properties);
 
     assertThat(catalog.require("redis", "redis-1").adminCredentials()).isNull();
+
     assertThat(catalog.find("redis", "no-such")).isEmpty();
     assertThat(catalog.size()).isEqualTo(1);
   }

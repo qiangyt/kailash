@@ -36,6 +36,7 @@ class TableData:
     rows: tuple[tuple[Cell, ...], ...]
 
     def cell(self, row: int, column: str) -> Cell:
+
         if column not in self.columns:
             raise ValueError(f"表 {self.name} 没有列 {column}（有：{', '.join(self.columns)}）")
         if not 0 <= row < len(self.rows):
@@ -43,18 +44,22 @@ class TableData:
         return self.rows[row][self.columns.index(column)]
 
 def read_table(path: Path, name: str) -> TableData:
+
     database = _MsiDatabase(path.read_bytes())
     return database.table(name)
 
 def read_summary(path: Path) -> dict[int, str | int]:
+
     database = _MsiDatabase(path.read_bytes())
     return database.summary()
 
 def list_tables(path: Path) -> list[str]:
+
     database = _MsiDatabase(path.read_bytes())
     return database.table_names_all()
 
 def list_streams(path: Path) -> list[str]:
+
     database = _MsiDatabase(path.read_bytes())
     return database.stream_names()
 
@@ -145,6 +150,7 @@ class _CompoundFile:
         self.minifat: list[int] = self._read_minifat()
 
     def _read_sector(self, number: int) -> bytes:
+
         start = (number + 1) * SECTOR_SIZE
         chunk = self.data[start : start + SECTOR_SIZE]
         if len(chunk) != SECTOR_SIZE:
@@ -155,12 +161,14 @@ class _CompoundFile:
         return chunk
 
     def _require_sector_in_file(self, number: int, what: str) -> None:
+
         if (number + 1) * SECTOR_SIZE >= len(self.data):
             raise MsiStructureError(
                 f"{what}指向扇区 {number}，文件只有 {len(self.data)} 字节，没有这个扇区（表项坏了）"
             )
 
     def _read_chain(self, table: list[int], first: int, chain_name: str) -> list[int]:
+
         chain: list[int] = []
         sector: int = first
         limit = len(table)
@@ -178,6 +186,7 @@ class _CompoundFile:
         return chain
 
     def _read_difat_and_fat(self) -> list[int]:
+
         per_sector = SECTOR_SIZE // 4
         difat: list[int] = list(struct.unpack_from("<109I", self.data, 76))
         next_difat: int = self.first_difat_sector
@@ -217,6 +226,7 @@ class _CompoundFile:
         return fat
 
     def _read_directory_entries(self) -> list[_Entry | None]:
+
         chain = self._read_chain(self.fat, self.first_dir_sector, "目录扇区链")
         if not chain:
             raise MsiStructureError("目录链为空（复合文件坏了：头部声明没有目录区）")
@@ -237,6 +247,7 @@ class _CompoundFile:
         return entries
 
     def _read_minifat(self) -> list[int]:
+
         if self.first_minifat_sector in (ENDOFCHAIN, FREESECT) or self.num_minifat_sectors == 0:
             return []
         chain = self._read_chain(self.fat, self.first_minifat_sector, "迷你 FAT 扇区链")
@@ -249,6 +260,7 @@ class _CompoundFile:
         return list(values)
 
     def root_children(self) -> list[_Entry]:
+
         order: list[_Entry] = []
         seen: set[int] = set()
         pending: list[int] = (
@@ -273,6 +285,7 @@ class _CompoundFile:
         return order
 
     def read_regular(self, first_sector: int, size: int) -> bytes:
+
         if size == 0:
             return b""
         chain = self._read_chain(self.fat, first_sector, "流扇区链")
@@ -284,6 +297,7 @@ class _CompoundFile:
         return chunk[:size]
 
     def read_mini(self, first_unit: int, size: int) -> bytes:
+
         if size == 0:
             return b""
         chain = self._read_chain(self.minifat, first_unit, "迷你扇区链")
@@ -310,6 +324,7 @@ class _CompoundFile:
         return chunk[:size]
 
     def read_stream(self, entry: _Entry) -> bytes:
+
         if entry.size < MINI_CUTOFF:
             return self.read_mini(entry.start_sector, entry.size)
         return self.read_regular(entry.start_sector, entry.size)
@@ -318,6 +333,7 @@ NAME_ALPHABET: str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv
 TABLE_NAME_PREFIX: int = 0x4840
 
 def _decode_stream_name(encoded: str) -> tuple[str, bool]:
+
     units = [ord(char) for char in encoded]
     is_table = units[:1] == [TABLE_NAME_PREFIX]
     out: list[str] = []
@@ -335,6 +351,7 @@ def _decode_stream_name(encoded: str) -> tuple[str, bool]:
 LONG_REFS_BIT: int = 0x80000000
 
 def _codec_name(codepage: int) -> str:
+
     if codepage == 0:
         return "ascii"
     if codepage == 65001:
@@ -349,6 +366,7 @@ def _codec_name(codepage: int) -> str:
     return name
 
 def _decode_pool_bytes(chunk: bytes, codepage: int, entry_id: int, id_label: str) -> str:
+
     codec = _codec_name(codepage)
     try:
         return chunk.decode(codec)
@@ -384,6 +402,7 @@ class _StringPool:
                 self.strings.append(None)
                 continue
             if length == 0:
+
                 if position + 4 > len(rest):
                     raise MsiStructureError("_StringPool 在大字符串条目中间结束")
                 length = struct.unpack_from("<I", rest, position)[0]
@@ -405,6 +424,7 @@ class _StringPool:
             )
 
     def get(self, ref: int) -> str:
+
         if 0 < ref < len(self.strings) and self.strings[ref] is None:
             raise MsiStructureError(f"字符串编号 {ref} 指向字符串池里的空洞")
         if ref <= 0 or ref >= len(self.strings):
@@ -433,6 +453,7 @@ class _Column:
         return bool(self.bits & TYPE_KEY)
 
     def cell_size(self, ref_width: int) -> int:
+
         if self.kind == "string":
             return ref_width
         if self.kind == "int32":
@@ -441,6 +462,7 @@ class _Column:
 
     @staticmethod
     def classify(name: str, bits: int) -> "_Column":
+
         if bits & TYPE_STRING and not bits & TYPE_NONBINARY:
             kind = "binary"
         elif bits & TYPE_STRING:
@@ -470,6 +492,7 @@ class _MsiDatabase:
         self.control_entries: dict[str, _Entry] = {}
         for entry in self.cfb.root_children():
             if entry.kind == 1:
+
                 continue
             name, is_table = _decode_stream_name(entry.name)
             if is_table:
@@ -498,6 +521,7 @@ class _MsiDatabase:
         self.table_names: list[str] = self._read_table_names()
 
     def _decode_rows(self, table_name: str, columns: list[_Column], stream: bytes) -> list[list[Cell]]:
+
         if not stream:
             return []
         sizes = [column.cell_size(self.pool.ref_width) for column in columns]
@@ -518,6 +542,7 @@ class _MsiDatabase:
         return rows
 
     def _decode_cell(self, table_name: str, cell: bytes, column: _Column) -> Cell:
+
         if column.kind == "string":
             ref: int = int.from_bytes(cell, "little")
             return None if ref == 0 else self.pool.get(ref)
@@ -534,6 +559,7 @@ class _MsiDatabase:
         return [_Column.classify(name, bits) for name, bits in spec]
 
     def _read_schemas(self) -> dict[str, list[_Column]]:
+
         columns = self._system_columns(SYSTEM_TABLE_SCHEMAS["_Columns"])
         by_table: dict[str, list[tuple[int, _Column]]] = {}
         for table_ref, number, name_ref, bits in self._decode_rows(
@@ -559,6 +585,7 @@ class _MsiDatabase:
         return schemas
 
     def _read_table_names(self) -> list[str]:
+
         columns = self._system_columns(SYSTEM_TABLE_SCHEMAS["_Tables"])
         names: list[str] = []
         for row in self._decode_rows("_Tables", columns, self.table_streams["_Tables"]):
@@ -569,6 +596,7 @@ class _MsiDatabase:
         return names
 
     def schema(self, table: str) -> list[_Column]:
+
         columns = self.schemas.get(table)
         if columns is None:
             raise MsiError(
@@ -577,12 +605,14 @@ class _MsiDatabase:
         return columns
 
     def table(self, table: str) -> TableData:
+
         columns = self.schema(table)
         for column in columns:
             if column.kind == "binary":
                 raise MsiUnsupportedError(
                     f"表 {table} 的列 {column.name} 是二进制列，本模块不读二进制单元格"
                 )
+
         stream = self.table_streams.get(table, b"")
         rows = self._decode_rows(table, columns, stream)
         return TableData(
@@ -593,12 +623,15 @@ class _MsiDatabase:
         )
 
     def table_names_all(self) -> list[str]:
+
         return ["_SummaryInformation", "_ForceCodepage"] + self.table_names
 
     def stream_names(self) -> list[str]:
+
         return self.data_stream_names + self.control_stream_names
 
     def summary(self) -> dict[int, str | int]:
+
         entry = self.control_entries.get("\x05SummaryInformation")
         if entry is None:
             raise MsiError(
@@ -614,6 +647,7 @@ VT_LPSTR: int = 30
 VT_FILETIME: int = 64
 
 def _parse_summary(raw: bytes) -> dict[int, str | int]:
+
     if len(raw) < 56:
         raise MsiStructureError(
             f"摘要信息流只有 {len(raw)} 字节，连 56 字节的属性集头都不够"
@@ -639,6 +673,7 @@ def _parse_summary(raw: bytes) -> dict[int, str | int]:
         raise MsiStructureError(
             f"摘要信息段声明 {property_count} 个属性，属性表超出段长 {declared_size}"
         )
+
     stored: list[tuple[int, int, int | bytes]] = []
     for index in range(property_count):
         pid: int

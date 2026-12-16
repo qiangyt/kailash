@@ -17,6 +17,7 @@ import (
 var (
 	darwinLocaleOnce sync.Once
 	darwinLocale     string
+
 	darwinDefaults = func(key string) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()

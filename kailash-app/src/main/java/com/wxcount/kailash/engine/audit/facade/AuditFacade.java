@@ -204,12 +204,14 @@ public class AuditFacade implements AuditApi {
             null);
     ObjectMapper mapper = KailashMetaJson.mapper();
     StringBuilder sb = new StringBuilder();
+
     long exported =
         iterate(
             filter,
             (Consumer<AuditEventView>)
                 view -> sb.append(mapper.writeValueAsString(view)).append('\n'));
     queryService.recordExport(filter, exported);
+
     return new ByteArrayInputStream(sb.toString().getBytes(StandardCharsets.UTF_8));
   }
 
@@ -251,6 +253,7 @@ public class AuditFacade implements AuditApi {
     SlotEntity slot = slotService.findSlot(slotId).orElse(null);
     if (slot == null
         ? (queryService.acquiredByOwner(slotId, current.userId())
+
             || queryService.acquiredBy(slotId, current.username()))
         : current.userId().equals(slot.getOwner())) {
       return;

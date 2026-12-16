@@ -127,6 +127,7 @@ class SlotFacadeIdempotencyTest {
 
   private Slot stubSuccessfulPath() {
     Slot expected = hitSlot();
+
     SlotEntity claimed = claimedRow();
     when(selfFacade.acquireClaimInTransaction(any(), anyString(), any(), any()))
         .thenReturn(claimed);
@@ -153,6 +154,7 @@ class SlotFacadeIdempotencyTest {
                 new EngineTestSlotSpec("idx-1", null), "snap-gone", WhenFull.FAIL_FAST, null, "k"));
 
     assertThat(out).isSameAs(expected);
+
     verify(slotService, never()).findSnapshotOrThrow(any());
     verify(selfFacade, never()).acquireClaimInTransaction(any(), anyString(), any(), any());
     verify(metrics).incrementIdempotentHit();
@@ -186,6 +188,7 @@ class SlotFacadeIdempotencyTest {
 
     assertThatThrownBy(() -> facade.acquire(keyedRequest())).isSameAs(dive);
     verify(metrics, never()).incrementIdempotencyCollision();
+
     verify(slotService, times(1)).findIdempotentSlot("u1", "engine-test", "k");
     verify(selfFacade, times(1)).acquireClaimInTransaction(any(), anyString(), any(), any());
   }

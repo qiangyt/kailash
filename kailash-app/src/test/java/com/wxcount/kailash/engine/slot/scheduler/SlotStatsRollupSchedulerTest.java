@@ -82,7 +82,9 @@ class SlotStatsRollupSchedulerTest {
     scheduler.rollupOnce();
 
     verify(slotStatsFacade).initRollupState(LAST_COMPLETED_HOUR.minus(Duration.ofHours(1)));
+
     verify(slotStatsFacade, never()).rollupHour(any());
+
   }
 
   @Test
@@ -148,7 +150,9 @@ class SlotStatsRollupSchedulerTest {
     scheduler.rollupOnce();
 
     verify(slotStatsFacade).rollupHour(LAST_COMPLETED_HOUR.minus(Duration.ofHours(1)));
+
     verify(slotStatsFacade, never()).rollupHour(eq(LAST_COMPLETED_HOUR));
+
   }
 
   @Test
@@ -158,6 +162,7 @@ class SlotStatsRollupSchedulerTest {
     scheduler.rollupOnce();
 
     verify(slotStatsFacade, never()).rollupHour(any());
+
   }
 
   @Test
@@ -183,7 +188,9 @@ class SlotStatsRollupSchedulerTest {
     verify(slotStatsFacade, times(48)).rollupHour(any(Instant.class));
     verify(slotStatsFacade).rollupHour(start);
     verify(slotStatsFacade).rollupHour(start.plus(Duration.ofHours(47)));
+
     verify(slotStatsFacade, never()).rollupHour(eq(start.plus(Duration.ofHours(48))));
+
     List<String> warns =
         appender.list.stream()
             .filter(e -> e.getLevel() == Level.WARN)
@@ -257,7 +264,9 @@ class SlotStatsRollupSchedulerTest {
     when(slotStatsFacade.readRollupState()).thenThrow(new RuntimeException("meta db down"));
 
     assertThatCode(() -> scheduler.rollupOnce()).doesNotThrowAnyException();
+
     verify(slotStatsFacade, never()).rollupHour(any());
+
   }
 
   @Test

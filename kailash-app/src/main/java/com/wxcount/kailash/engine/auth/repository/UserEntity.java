@@ -36,6 +36,7 @@ public class UserEntity {
   private String nickName;
 
   @Column(name = "password_hash", nullable = false, length = 100)
+
   @JsonIgnore
   private String passwordHash;
 

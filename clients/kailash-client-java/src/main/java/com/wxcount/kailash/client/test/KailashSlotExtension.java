@@ -89,9 +89,11 @@ public final class KailashSlotExtension
     if (isNestedClass(context)) {
       return;
     }
+
     if (slot != null) {
       slot.close();
     }
+
     slot = null;
   }
 

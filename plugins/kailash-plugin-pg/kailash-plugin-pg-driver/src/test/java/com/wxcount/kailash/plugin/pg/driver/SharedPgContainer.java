@@ -43,12 +43,16 @@ public final class SharedPgContainer {
     this.container =
         new PostgreSQLContainer<>(
                 DockerImageName.parse(image).asCompatibleSubstituteFor(PG_OFFICIAL_REPO))
+
             .withImagePullPolicy(PullPolicy.defaultPolicy())
+
             .withTmpFs(java.util.Map.of("/var/lib/postgresql", "rw,size=512m"))
             .withDatabaseName(DATABASE_NAME)
             .withUsername(DATABASE_USER)
             .withPassword(DATABASE_PASSWORD)
+
             .withCommand("postgres", "-c", "max_connections=" + MAX_CONNECTIONS)
+
             .waitingFor(Wait.forLogMessage(".*database system is ready to accept connections.*", 1))
             .withStartupTimeout(Duration.ofSeconds(STARTUP_TIMEOUT_SECONDS));
   }
@@ -77,6 +81,7 @@ public final class SharedPgContainer {
       }
       container.start();
     }
+
     String jdbcUrl = container.getJdbcUrl();
     if (jdbcUrl.contains("?")) {
       jdbcUrl = jdbcUrl + "&sslmode=disable";
@@ -84,6 +89,7 @@ public final class SharedPgContainer {
       jdbcUrl = jdbcUrl + "?sslmode=disable";
     }
     waitForPostgresReady(jdbcUrl);
+
     HikariConfig config = new HikariConfig();
     config.setPoolName("shared-pg-pool");
     config.setJdbcUrl(jdbcUrl);

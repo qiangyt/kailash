@@ -92,6 +92,7 @@ class HatchetSlotDriverTest {
   @BeforeEach
   void setUp() {
     admin = mock(HatchetAdminClient.class);
+
     session = mock(HatchetAdminSession.class);
     when(admin.openSession()).thenReturn(session);
     catalog = mock(InstanceCatalog.class);
@@ -227,18 +228,23 @@ class HatchetSlotDriverTest {
 
     verify(session).createTenant("kailash-slot-s1", "kailash-slot-s1");
     verify(admin).mintToken(TENANT_ID, "kailash-slot-s1");
+
     verify(admin).openSession();
+
     assertThat(out.resourceName()).isEqualTo(TENANT_ID);
     assertThat(out.credentials().token()).isEqualTo(MINTED_JWT);
     assertThat(out.credentials().username()).isNull();
     assertThat(out.credentials().password()).isNull();
+
     assertThat(out.connection()).isInstanceOf(HatchetConnection.class);
     HatchetConnection connection = (HatchetConnection) out.connection();
     assertThat(connection.scheme()).isNull();
     assertThat(connection.host()).isEqualTo("hatchet");
     assertThat(connection.port()).isEqualTo(7077);
     assertThat(connection.managementUrl()).isEqualTo("http://hatchet:8888");
+
     verify(admin, never()).revokeToken( anyString());
+
   }
 
   @Test
@@ -256,6 +262,7 @@ class HatchetSlotDriverTest {
     assertThatThrownBy(() -> d.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("requestedCredentials");
+
     verifyNoInteractions(admin);
   }
 
@@ -326,6 +333,7 @@ class HatchetSlotDriverTest {
             "UPDATE \"Tenant\" SET \"schedulerPartitionId\" ="
                 + " (SELECT id FROM \"SchedulerPartition\" WHERE \"lastHeartbeat\" > (NOW() AT TIME"
                 + " ZONE 'UTC') - INTERVAL '1 minute' LIMIT 1) WHERE \"id\" = ?::uuid");
+
     ordered.verify(ps).setString(1, TENANT_ID);
     ordered.verify(ps).executeUpdate();
     assertThat(out.resourceName()).isEqualTo(TENANT_ID);
@@ -338,6 +346,7 @@ class HatchetSlotDriverTest {
     when(admin.mintToken(TENANT_ID, "kailash-slot-s1"))
         .thenReturn(new HatchetAdminClient.MintedToken(MINTED_JWT, MINTED_TOKEN_ID));
     when(metaPg.getConnection()).thenThrow(new SQLException("connection refused"));
+
     Logger driverLogger = (Logger) LoggerFactory.getLogger(HatchetSchedulerPartitionAssigner.class);
     ListAppender<ILoggingEvent> logEvents = new ListAppender<>();
     logEvents.start();
@@ -349,6 +358,7 @@ class HatchetSlotDriverTest {
 
       assertThat(out.resourceName()).isEqualTo(TENANT_ID);
       assertThat(out.credentials().token()).isEqualTo(MINTED_JWT);
+
       assertThat(logEvents.list)
           .anySatisfy(
               e -> {
@@ -453,7 +463,9 @@ class HatchetSlotDriverTest {
         .isInstanceOf(InternalErrorException.class)
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.DEPROVISION_FAILED);
+
     verify(admin, never()).revokeToken( anyString());
+
     verifyNoInteractions(metaPg);
   }
 
@@ -470,7 +482,9 @@ class HatchetSlotDriverTest {
         .hasRootCauseMessage("readJson: unexpected response body")
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.DEPROVISION_FAILED);
+
     verify(admin, never()).revokeToken( anyString());
+
     verifyNoInteractions(metaPg);
   }
 
@@ -519,7 +533,9 @@ class HatchetSlotDriverTest {
         .isInstanceOf(InternalErrorException.class)
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.PROVISION_FAILED);
+
     verify(admin, never()).listTokens( anyString());
+
     verifyNoInteractions(metaPg);
   }
 
@@ -533,7 +549,9 @@ class HatchetSlotDriverTest {
         .isInstanceOf(InternalErrorException.class)
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.PROVISION_FAILED);
+
     verify(admin, never()).listTokens( anyString());
+
   }
 
   @Test
@@ -625,6 +643,7 @@ class HatchetSlotDriverTest {
             null,
             null,
             descriptor());
+
     when(admin.mintToken(TENANT_ID, "kailash-slot-s-1"))
         .thenReturn(new HatchetAdminClient.MintedToken(MINTED_JWT, MINTED_TOKEN_ID));
 

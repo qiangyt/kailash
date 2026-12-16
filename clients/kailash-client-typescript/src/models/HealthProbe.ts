@@ -2,10 +2,14 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface HealthProbe {
     healthDetail?: string;
+
     probedAt?: Date;
+
     slotId?: string;
+
     status?: HealthProbeStatusEnum;
 }
 

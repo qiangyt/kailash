@@ -80,6 +80,7 @@ class RemoteErrorsTest {
     assertThat(payload.httpStatus()).isEqualTo(500);
     assertThat(payload.messageKey()).isEqualTo("java.lang.RuntimeException");
     assertThat(payload.message()).isEqualTo("unexpected failure");
+
     assertThat(payload.args()).isNull();
   }
 

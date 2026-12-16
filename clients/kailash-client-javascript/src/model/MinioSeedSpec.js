@@ -33,9 +33,11 @@ class MinioSeedSpec {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
         if (data['entries']) {
+
             if (!Array.isArray(data['entries'])) {
                 throw new Error("Expected the field `entries` to be an array in the JSON data but got " + data['entries']);
             }
+
             for (const item of data['entries']) {
                 Entry.validateJSON(item);
             };

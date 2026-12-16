@@ -9,6 +9,7 @@ export default class InstanceControllerApi {
 
     listInstances(category, callback) {
       let postBody = null;
+
       if (category === undefined || category === null) {
         throw new Error("Missing the required parameter 'category' when calling listInstances");
       }

@@ -172,6 +172,7 @@ class SlotFacadeReservedNameTest {
             StubPlacementInputs.affinityService(),
             mock(AuditQueryService.class),
             slot -> driverForUnknown);
+
     assertThatThrownBy(
             () ->
                 service2.assembleAndPersistAllocating(

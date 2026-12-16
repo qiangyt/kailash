@@ -37,6 +37,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 @Slf4j
+
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 final class MysqlSlotLifecycle {
 
@@ -57,6 +58,7 @@ final class MysqlSlotLifecycle {
             "invalid mysql instance endpoint: " + e.getMessage(),
             e);
       }
+
       if (url.query() != null) {
         throw badEndpoint(endpoint, "registration form must not carry a query string");
       }
@@ -111,6 +113,7 @@ final class MysqlSlotLifecycle {
   @SuppressWarnings("PMD.AvoidSynchronizedStatement")
   public AcquireResult acquire(ShellRequest req) {
     ShellSpec spec = req.spec();
+
     if (Boolean.FALSE.equals(spec.precreateResource())) {
       throw new BadRequestException(
           SlotErrorCode.SPEC_FIELD_INVALID,
@@ -122,8 +125,10 @@ final class MysqlSlotLifecycle {
       MysqlIdentifierValidator.validateSuffix(suffix, "suffix");
     }
     JdbcTemplate jdbc = connections.jdbcFor(connections.requireShellInstance(req));
+
     InstanceAddress address = InstanceAddress.parse(req.instance().endpoint());
     CredentialGroupRegistry groups = groupsFor(req.instance());
+
     synchronized (lock) {
       String tenantId = req.tenantId();
       CredentialGroupRegistry.GroupMembership membership =
@@ -138,6 +143,7 @@ final class MysqlSlotLifecycle {
                     userName, UUID.randomUUID().toString().replace("-", ""), null);
               },
               tenantId);
+
       String database = null;
       try {
         database =
@@ -157,13 +163,16 @@ final class MysqlSlotLifecycle {
                     + " infrastructure account): "
                     + spec.requestedCredentials().username());
           }
+
           jdbc.execute(
               "CREATE USER "
                   + userLiteral(membership.username())
                   + " IDENTIFIED BY "
                   + passwordLiteral(membership.password()));
         }
+
         jdbc.execute("GRANT ALL ON `" + database + "`.* TO " + userLiteral(membership.username()));
+
         if (Boolean.TRUE.equals(spec.createSchemaPrivilege())) {
           String hexPrefix = DATABASE_PREFIX + SlotNameDeriver.hexOf(database) + "%";
           jdbc.execute(
@@ -172,6 +181,7 @@ final class MysqlSlotLifecycle {
                   + "`.* TO "
                   + userLiteral(membership.username()));
         }
+
         groups.confirmJoin(membership.username(), tenantId);
       } catch (BadRequestException e) {
         dropDatabaseQuietly(jdbc, database);
@@ -190,6 +200,7 @@ final class MysqlSlotLifecycle {
           req.instance().name(),
           membership.username(),
           database);
+
       MysqlConnection connection =
           new MysqlConnection("mysql", address.host(), address.port(), database);
       return new AcquireResult(
@@ -236,6 +247,7 @@ final class MysqlSlotLifecycle {
           database,
           sqls.size(),
           e);
+
       if (e.getErrorCode() == 1142 || e.getErrorCode() == 1044 || e.getErrorCode() == 1227) {
         throw new InternalErrorException(
             SlotErrorCode.PROVISION_FAILED,
@@ -247,6 +259,7 @@ final class MysqlSlotLifecycle {
                 + e.getMessage(),
             e);
       }
+
       throw new InternalErrorException(SlotErrorCode.PROVISION_FAILED, e);
     }
   }
@@ -266,6 +279,7 @@ final class MysqlSlotLifecycle {
       throw new InternalErrorException(SlotErrorCode.DEPROVISION_FAILED, e);
     }
     sweepConsumerCreatedDatabases(jdbc, req.slotId(), database);
+
     synchronized (lock) {
       boolean groupEmpty;
       try {
@@ -346,6 +360,7 @@ final class MysqlSlotLifecycle {
             name);
         continue;
       }
+
       try {
         MysqlIdentifierValidator.validateIdentifier(name, "database");
       } catch (BadRequestException e) {

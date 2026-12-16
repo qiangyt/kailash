@@ -91,6 +91,7 @@ public class AuditService {
     entity.setCallerApp(record.callerApp());
     entity.setCallerRun(record.callerRun());
     entity.setOperator(abbreviate(record.operator(), OPERATOR_MAX));
+
     entity.setOwnerUserId(record.ownerUserId());
     entity.setTenantId(record.tenantId());
     entity.setAgentId(record.agentId());
@@ -102,6 +103,7 @@ public class AuditService {
     entity.setSnapshotId(record.snapshotId());
     entity.setSlotLifetimeMs(record.slotLifetimeMs());
     entity.setDetailJson(abbreviateDetailJson(record.detailJson()));
+
     entity.setClientIp(record.clientIp() != null ? record.clientIp() : ClientIpContext.get());
     return entity;
   }

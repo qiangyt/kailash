@@ -20,6 +20,7 @@ public final class PlacementEngine {
     boolean platform = request.tenantId() == null;
     List<InstanceEntity> mainPool = mainPool(request, platform);
     List<InstanceEntity> providerPool = platform ? List.of() : providerPool(request);
+
     List<String> legs =
         platform || request.sitePriority().isEmpty()
             ? Collections.singletonList(null)
@@ -31,6 +32,7 @@ public final class PlacementEngine {
         return new PlacementDecision(leg.ranked(), leg.affinityTarget(), false, null);
       }
     }
+
     if (!platform && request.providerFallbackEnabled()) {
       Leg leg = pickFromPool(request, providerPool, null, true, tracker);
       if (!leg.ranked().isEmpty()) {
@@ -88,6 +90,7 @@ public final class PlacementEngine {
     if (usable.isEmpty()) {
       return new Leg(List.of(), null);
     }
+
     if (request.affinityInstance() != null) {
       for (InstanceEntity instance : usable) {
         if (instance.getName().equals(request.affinityInstance())) {

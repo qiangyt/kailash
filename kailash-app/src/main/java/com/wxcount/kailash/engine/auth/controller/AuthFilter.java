@@ -73,6 +73,7 @@ public class AuthFilter extends OncePerRequestFilter {
       throws IOException {
     response.setStatus(HttpServletResponse.SC_FORBIDDEN);
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+
     ErrorResponse body =
         new ErrorResponse(e.getCode(), "Forbidden", e.getErrorCode().messageKey(), null);
     response.getWriter().write(objectMapper.writeValueAsString(body));

@@ -439,6 +439,7 @@ class ChromeCdpRewriterTest {
       CommandDecision decision = command("{\"id\":44,\"method\":\"" + method + "\"}");
       assertThat(decision.action()).as(method).isEqualTo(CommandDecision.Action.PASS_THROUGH);
     }
+
     org.assertj.core.api.Assertions.assertThat(ChromeCdpRewriter.ALLOWED_BROWSER_COMMANDS)
         .containsExactlyInAnyOrder(
             "Browser.getVersion",

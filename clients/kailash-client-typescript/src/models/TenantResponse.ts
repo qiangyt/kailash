@@ -2,12 +2,18 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface TenantResponse {
     createdAt?: Date;
+
     providerFallback?: boolean;
+
     providerSlotQuota?: number;
+
     sitePriority?: Array<string>;
+
     tenantId?: string;
+
     updatedAt?: Date;
 }
 

@@ -81,6 +81,7 @@ import java.util.Map;
  * @author kailash-sdk
  * @since 1.0
  */
+
 @SuppressWarnings("PMD.ExcessiveParameterList")
 public record Slot(
     String slotId,

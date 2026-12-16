@@ -60,7 +60,9 @@ class CategoryEnablementTest {
       "override written through one instance is read back through a fresh instance on the same repository (persistence semantics)")
   void overrideSurvivesInstanceRebuildOnSameStore() {
     CategoryEnablementRepository repository = LoopbackRepositories.categoryEnablementRepository();
+
     new CategoryEnablement(new MockEnvironment(), repository).setEnabled("postgresql", true);
+
     CategoryEnablement afterRestart = new CategoryEnablement(new MockEnvironment(), repository);
     assertThat(afterRestart.isEnabled("postgresql"))
         .as("override must survive an instance rebuild on the same repository (no env fallback)")

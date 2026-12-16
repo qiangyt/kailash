@@ -50,6 +50,7 @@ public final class CdpWebSocketHandler extends TextWebSocketHandler {
     SlotView slot = (SlotView) attributes.get(ATTR_SLOT);
     CdpRelayHooks hooks = (CdpRelayHooks) attributes.get(ATTR_HOOKS);
     String targetId = (String) attributes.get(ATTR_TARGET_ID);
+
     if (slot == null || hooks == null) {
       log.error(
           "[cdp-relay] session attributes missing relay entries, closing: sessionId={}",

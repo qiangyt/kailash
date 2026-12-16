@@ -8,11 +8,17 @@ var _ MappedNullable = &PgConnection{}
 
 type PgConnection struct {
 	Category *string `json:"category,omitempty"`
+
 	Database *string `json:"database,omitempty"`
+
 	Host *string `json:"host,omitempty"`
+
 	Parameters map[string]string `json:"parameters,omitempty"`
+
 	Port *int32 `json:"port,omitempty"`
+
 	Scheme *string `json:"scheme,omitempty"`
+
 	SearchPath *string `json:"searchPath,omitempty"`
 }
 

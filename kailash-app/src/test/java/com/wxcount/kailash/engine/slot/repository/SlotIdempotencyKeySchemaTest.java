@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
       "wxcount.i18n.additional-basenames=i18n/kailash-messages",
       "spring.ai.openai.base-url=http://localhost:4000",
       "spring.ai.openai.api-key=it-placeholder-key",
+
       "spring.datasource.url=jdbc:sqlite:target/kailash-ut/slot-idempotency-key.db",
       "spring.datasource.driver-class-name=org.sqlite.JDBC",
       "spring.datasource.hikari.maximum-pool-size=1",
@@ -40,8 +41,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
       "spring.jpa.hibernate.ddl-auto=validate",
       "spring.jpa.open-in-view=false",
       "spring.jpa.properties.hibernate.dialect=org.hibernate.community.dialect.SQLiteDialect",
+
       "kailash.slot.scan-interval=1h",
       "kailash.slot.transition-reconcile=1h",
+
       "kailash.auth.root-password=it-root-pwd-012",
       "kailash.auth.scan-interval=1h",
       "spring.autoconfigure.exclude="
@@ -95,15 +98,20 @@ class SlotIdempotencyKeySchemaTest {
   @DisplayName("同 (owner, category, key) 第二行被拒；行删除后键可复用；多行 NULL 共存")
   void uniqueIndexLifecycle() {
     tx().executeWithoutResult(t -> slotRepository.save(row("slot-idem-1", "k1", "u1")));
+
     assertThatThrownBy(
             () ->
                 tx().executeWithoutResult(t -> slotRepository.save(row("slot-idem-2", "k1", "u1"))))
         .isInstanceOf(JpaSystemException.class)
         .hasMessageContaining("ka_slot.owner, ka_slot.category, ka_slot.idempotency_key");
+
     tx().executeWithoutResult(t -> slotRepository.save(row("slot-idem-3", "k1", "u2")));
+
     tx().executeWithoutResult(t -> slotRepository.save(row("slot-idem-4", "K1", "u1")));
+
     tx().executeWithoutResult(t -> slotRepository.save(row("slot-idem-5", null, "u1")));
     tx().executeWithoutResult(t -> slotRepository.save(row("slot-idem-6", null, "u1")));
+
     tx().executeWithoutResult(t -> slotRepository.deleteById("slot-idem-1"));
     tx().executeWithoutResult(t -> slotRepository.save(row("slot-idem-7", "k1", "u1")));
 

@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
       "wxcount.i18n.additional-basenames=i18n/kailash-messages",
       "spring.ai.openai.base-url=http://localhost:4000",
       "spring.ai.openai.api-key=it-placeholder-key",
+
       "spring.datasource.url=jdbc:sqlite:target/kailash-ut/category-enablement-repo.db",
       "spring.datasource.driver-class-name=org.sqlite.JDBC",
       "spring.datasource.hikari.maximum-pool-size=1",
@@ -36,8 +37,11 @@ import static org.assertj.core.api.Assertions.assertThat;
       "spring.jpa.hibernate.ddl-auto=validate",
       "spring.jpa.open-in-view=false",
       "spring.jpa.properties.hibernate.dialect=org.hibernate.community.dialect.SQLiteDialect",
+
       "kailash.slot.scan-interval=1h",
+
       "kailash.slot.transition-reconcile=1h",
+
       "kailash.auth.root-password=it-root-pwd-012",
       "kailash.auth.scan-interval=1h",
       "spring.autoconfigure.exclude="

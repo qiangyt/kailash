@@ -120,6 +120,7 @@ class CdpDiscoveryControllerTest {
         .andExpect(jsonPath("$.Browser").value("Chrome/149.0.7399.0"))
         .andExpect(jsonPath("$['Protocol-Version']").value("1.3"))
         .andExpect(
+
             content().string(not(containsString("10.1.2.3"))));
   }
 

@@ -27,6 +27,7 @@ public final class VersionMatcher {
    * @throws BadRequestException a pattern is null/blank ({@code sys.invalid_argument} — invalid
    *     driver-declared metadata)
    */
+
   @SuppressWarnings("PMD.SimplifyBooleanReturns")
   public static boolean matches(List<String> patterns, String version) {
     for (String p : patterns) {

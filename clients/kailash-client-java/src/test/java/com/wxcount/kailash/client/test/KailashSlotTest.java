@@ -102,6 +102,7 @@ class KailashSlotTest {
             new Snapshot("snap-1", "slot-1", FIXED_INSTANT, true, null, null, null, null));
 
     assertThat(kailashSlot.resourceName()).isEqualTo("tenant_demo_kb");
+
     ArgumentCaptor<AcquireRequest> captor = ArgumentCaptor.forClass(AcquireRequest.class);
     verify(slotApi).acquire(captor.capture());
     assertThat(captor.getValue().spec().category()).isEqualTo(spec.category());
@@ -124,6 +125,7 @@ class KailashSlotTest {
             new Snapshot("snap-1", "slot-1", FIXED_INSTANT, true, null, null, null, null));
 
     assertThat(kailashSlot.resourceName()).isEqualTo("tenant_demo_resource");
+
     assertThat(kailashSlot.connection()).isSameAs(slotStub.connection());
     assertThat(kailashSlot.connection().scheme()).isEqualTo("http");
     assertThat(kailashSlot.connection().host()).isEqualTo("es");
@@ -151,6 +153,7 @@ class KailashSlotTest {
             null,
             Boolean.TRUE,
             null);
+
     when(slotApi.acquire(any(AcquireRequest.class))).thenReturn(slotStub);
 
     assertThatThrownBy(() -> KailashSlot.forTesting(apiClient, slotApi, snapshotApi, esSpec()))
@@ -273,6 +276,7 @@ class KailashSlotTest {
 
     ArgumentCaptor<AcquireRequest> acquired = ArgumentCaptor.forClass(AcquireRequest.class);
     verify(slotApi).acquire(acquired.capture());
+
     assertThat(acquired.getValue().spec().category()).isEqualTo(KailashSlot.CATEGORY_POSTGRESQL);
     verify(slotApi).release("slot-pg-1");
   }
@@ -376,10 +380,12 @@ class KailashSlotTest {
         KailashSlot.forTestingWithoutSnapshot(apiClient, slotApi, snapshotApi, hatchetSpec());
 
     verify(slotApi, org.mockito.Mockito.never()).snapshot( any(), any());
+
     assertThat(kailashSlot.connection().host()).isEqualTo("172.17.0.1");
     assertThat(kailashSlot.connection().port()).isEqualTo(47434);
     assertThat(kailashSlot.urls()).containsExactlyEntriesOf(Map.of("grpc", "172.17.0.1:47434"));
     assertThat(kailashSlot.resourceName()).isEqualTo("tenant-uuid-1");
+
     kailashSlot.close();
     verify(slotApi).release("slot-hatchet-1");
   }

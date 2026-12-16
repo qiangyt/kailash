@@ -33,9 +33,11 @@ class HealthProbe {
         if (data['healthDetail'] && !(typeof data['healthDetail'] === 'string' || data['healthDetail'] instanceof String)) {
             throw new Error("Expected the field `healthDetail` to be a primitive type in the JSON string but got " + data['healthDetail']);
         }
+
         if (data['slotId'] && !(typeof data['slotId'] === 'string' || data['slotId'] instanceof String)) {
             throw new Error("Expected the field `slotId` to be a primitive type in the JSON string but got " + data['slotId']);
         }
+
         if (data['status'] && !(typeof data['status'] === 'string' || data['status'] instanceof String)) {
             throw new Error("Expected the field `status` to be a primitive type in the JSON string but got " + data['status']);
         }

@@ -349,6 +349,7 @@ final class MinioGroupState {
       return persisted;
     }
     String derived = MinioSlotDriver.USER_PREFIX + SlotNameDeriver.hexOf(bucket);
+
     if (derived.matches(
         MinioSlotDriver.USER_PREFIX + "[0-9a-f]{" + MinioSlotDriver.HEX_LENGTH + "}")) {
       log.warn(

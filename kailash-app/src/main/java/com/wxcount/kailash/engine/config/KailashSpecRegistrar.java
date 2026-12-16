@@ -56,6 +56,7 @@ public class KailashSpecRegistrar {
         }
       }
       conflictDetect(Thread.currentThread().getContextClassLoader());
+
       log.info(
           "[kailash] engine control plane started (driver-free): specModules={}",
           seenByCategory.keySet().stream().sorted().toList());

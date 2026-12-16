@@ -181,9 +181,11 @@ class AuditServiceTest {
     service.record(minimalRecord());
 
     verify(repository, never()).save(any());
+
     fireAfterCompletion();
     ArgumentCaptor<AuditEventEntity> persisted = ArgumentCaptor.forClass(AuditEventEntity.class);
     verify(entityManager).persist(persisted.capture());
+
     assertThat(persisted.getValue().getEventType()).isEqualTo(AuditEventType.ACQUIRE.name());
     assertThat(persisted.getValue().getOperator()).isEqualTo("it-runner");
     assertThat(persisted.getValue().getSlotId()).isEqualTo("slot-1");
@@ -203,6 +205,7 @@ class AuditServiceTest {
 
     verify(repository, never()).save( any());
     verify(entityManager, never()).persist( any());
+
     verifyNoInteractions(entityManager, transaction);
   }
 
@@ -246,7 +249,9 @@ class AuditServiceTest {
               assertThat(e.getErrorCode()).isEqualTo(SystemErrorCode.CONFIGURATION_ERROR);
               assertThat(e.getMessage()).contains("no EntityManager bound");
             });
+
     verify(repository, never()).save(any());
+
   }
 
   @Test

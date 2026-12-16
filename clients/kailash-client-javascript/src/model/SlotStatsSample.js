@@ -49,21 +49,27 @@ class SlotStatsSample {
         if (data['agentId'] && !(typeof data['agentId'] === 'string' || data['agentId'] instanceof String)) {
             throw new Error("Expected the field `agentId` to be a primitive type in the JSON string but got " + data['agentId']);
         }
+
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
+
         if (data['extra']) {
           JsonNode.validateJSON(data['extra']);
         }
+
         if (data['owner'] && !(typeof data['owner'] === 'string' || data['owner'] instanceof String)) {
             throw new Error("Expected the field `owner` to be a primitive type in the JSON string but got " + data['owner']);
         }
+
         if (data['sizeBytes'] && !(typeof data['sizeBytes'] === 'string' || data['sizeBytes'] instanceof String)) {
             throw new Error("Expected the field `sizeBytes` to be a primitive type in the JSON string but got " + data['sizeBytes']);
         }
+
         if (data['slotId'] && !(typeof data['slotId'] === 'string' || data['slotId'] instanceof String)) {
             throw new Error("Expected the field `slotId` to be a primitive type in the JSON string but got " + data['slotId']);
         }
+
         if (data['tenantId'] && !(typeof data['tenantId'] === 'string' || data['tenantId'] instanceof String)) {
             throw new Error("Expected the field `tenantId` to be a primitive type in the JSON string but got " + data['tenantId']);
         }

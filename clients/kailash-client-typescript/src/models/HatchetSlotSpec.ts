@@ -12,11 +12,17 @@ import {
 
 export interface HatchetSlotSpec {
     callerApp: string;
+
     callerRun: string;
+
     category?: string;
+
     precreateResource?: boolean;
+
     requestedCredentials?: SlotCredentials;
+
     timeoutSeconds: number;
+
     version?: string;
 }
 

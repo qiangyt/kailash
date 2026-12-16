@@ -48,12 +48,15 @@ class CategoryInfo {
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
+
         if (data['sdkVersion'] && !(typeof data['sdkVersion'] === 'string' || data['sdkVersion'] instanceof String)) {
             throw new Error("Expected the field `sdkVersion` to be a primitive type in the JSON string but got " + data['sdkVersion']);
         }
+
         if (data['specType'] && !(typeof data['specType'] === 'string' || data['specType'] instanceof String)) {
             throw new Error("Expected the field `specType` to be a primitive type in the JSON string but got " + data['specType']);
         }
+
         if (!Array.isArray(data['supportedVersions'])) {
             throw new Error("Expected the field `supportedVersions` to be an array in the JSON data but got " + data['supportedVersions']);
         }

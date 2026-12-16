@@ -88,6 +88,7 @@ class SlotRecordTest {
     assertEquals(List.of("jdbc", "jdbcAuth", "libpq"), List.copyOf(slot.urls().keySet()));
     assertThrows(
         UnsupportedOperationException.class, () -> slot.urls().put("x", "y"), "urls 必须不可变");
+
     urls.put("late", "mutated");
     assertFalse(slot.urls().containsKey("late"));
   }

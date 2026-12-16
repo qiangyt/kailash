@@ -18,6 +18,7 @@ _KEY_RE: re.Pattern[str] = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _INLINE_COMMENT_RE: re.Pattern[str] = re.compile(r"\s#")
 
 def _parse_env_value(value: str, *, source: str, lineno: int) -> str:
+
     if value[:1] in ("'", '"'):
         quote = value[0]
         end = value.find(quote, 1)
@@ -33,6 +34,7 @@ def _parse_env_value(value: str, *, source: str, lineno: int) -> str:
     return value.strip()
 
 def parse_env_text(text: str, *, source: str) -> dict[str, str]:
+
     values: dict[str, str] = {}
     for lineno, raw in enumerate(text.splitlines(), 1):
         stripped = raw.strip()
@@ -57,6 +59,7 @@ def _parse_env_file(path: Path) -> dict[str, str]:
     return parse_env_text(text, source=str(path))
 
 def load_env(stack_root: Path) -> dict[str, str]:
+
     merged: dict[str, str] = {}
     for name in (ENV_FILE, ENV_LOCAL_FILE):
         path = stack_root / name
@@ -68,6 +71,7 @@ def load_env(stack_root: Path) -> dict[str, str]:
     return merged
 
 def env_value(stack_root: Path, key: str) -> str | None:
+
     shell = os.environ.get(key)
     if shell is not None and shell.strip():
         return shell.strip()
@@ -84,12 +88,14 @@ def env_value(stack_root: Path, key: str) -> str | None:
     return None
 
 def require_env(stack_root: Path, key: str) -> str:
+
     value = env_value(stack_root, key)
     if value is None:
         raise ValueError(f"缺少环境键 {key}（检查 .env 与 .env.local，先跑 python3 init.py）")
     return value
 
 def load_stack(stack_root: Path) -> dict[str, object]:
+
     path = stack_root / STACK_FILE
     if not path.is_file():
         raise ValueError(

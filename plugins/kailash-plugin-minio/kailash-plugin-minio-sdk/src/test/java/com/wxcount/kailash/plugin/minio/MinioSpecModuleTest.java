@@ -53,12 +53,14 @@ class MinioSpecModuleTest {
   @Test
   void module_toSeedPayload_delegatesToTranslator() {
     MinioSlotSpec spec = new MinioSlotSpec("logs-bucket", new MinioSeedSpec(List.of()));
+
     org.assertj.core.api.Assertions.assertThat(new MinioSpecModule().toSeedPayload(spec)).isNull();
   }
 
   @Test
   void module_toSeedPayload_twoArg_delegatesToTranslator() {
     MinioSlotSpec persisted = new MinioSlotSpec("logs-bucket", new MinioSeedSpec(List.of()));
+
     org.assertj.core.api.Assertions.assertThat(
             new MinioSpecModule().toSeedPayload(persisted, new MinioSeedSpec(List.of())))
         .isNull();

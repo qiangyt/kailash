@@ -12,7 +12,9 @@ import {
 
 export interface RedisSeedSpec {
     category?: string;
+
     empty?: boolean;
+
     entries?: Array<SeedEntry>;
 }
 

@@ -23,6 +23,7 @@ class MysqlDumpScriptSplitterTest {
         /*!40101 SET @saved_cs_client = @@character_set_client */;
         CREATE TABLE `t` (`id` int NOT NULL);
         """;
+
     assertThat(MysqlDumpScriptSplitter.split(script))
         .containsExactly(
             "DROP TABLE IF EXISTS `t`",
@@ -108,6 +109,7 @@ class MysqlDumpScriptSplitterTest {
   void split_emptyAndCommentOnly_yieldsNothing() {
     assertThat(MysqlDumpScriptSplitter.split("")).isEmpty();
     assertThat(MysqlDumpScriptSplitter.split("-- nothing here\n/* block */\n")).isEmpty();
+
     assertThat(MysqlDumpScriptSplitter.split("--\ttab comment\nSELECT 1;\n"))
         .containsExactly("SELECT 1");
   }
@@ -138,6 +140,7 @@ class MysqlDumpScriptSplitterTest {
             MysqlDumpScriptSplitter.isTriggerDefinition(
                 "CREATE TRIGGER `t_bi` BEFORE INSERT ON `t` FOR EACH ROW SET @x = 1"))
         .isTrue();
+
     assertThat(
             MysqlDumpScriptSplitter.isTriggerDefinition(
                 "CREATE TABLE `t` (`c` int) COMMENT='trigger table'"))

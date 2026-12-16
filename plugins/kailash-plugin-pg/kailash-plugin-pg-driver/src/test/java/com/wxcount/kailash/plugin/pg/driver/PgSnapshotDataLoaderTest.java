@@ -83,7 +83,9 @@ class PgSnapshotDataLoaderTest {
     assertThat(copySql).containsExactly(COPY_SQL.formatted("t_b"), COPY_SQL.formatted("t_a"));
     assertThat(copyCsv).containsExactly("id\n2\n", "id\n1\n");
     verify(conn, never()).createStatement();
+
     verify(conn, never()).prepareStatement( anyString());
+
   }
 
   @Test
@@ -116,9 +118,12 @@ class PgSnapshotDataLoaderTest {
     order.verify(copyManager).copyIn(eq(COPY_SQL.formatted("t_b")), any(Reader.class));
     order.verify(stmt).execute("SET CONSTRAINTS ALL IMMEDIATE");
     order.verify(copyManager).copyIn(eq(COPY_SQL.formatted("t_y")), any(Reader.class));
+
     verify(stmt, never()).execute(contains("DROP CONSTRAINT"));
     verify(stmt, never()).execute(contains("ADD CONSTRAINT"));
+
     verify(conn, never()).prepareStatement( anyString());
+
   }
 
   @Test
@@ -165,10 +170,12 @@ class PgSnapshotDataLoaderTest {
         .execute(
             "ALTER TABLE \"t_b\" ADD CONSTRAINT \"t_b_a_fkey\""
                 + " FOREIGN KEY (a_id) REFERENCES t_a(id)");
+
     verify(existsPs).setString(1, "t_a");
     verify(existsPs).setString(2, "t_a_b_fkey");
     verify(existsPs).setString(1, "t_b");
     verify(existsPs).setString(2, "t_b_a_fkey");
+
     verify(stmt, never()).execute(contains("SET CONSTRAINTS"));
   }
 
@@ -220,6 +227,7 @@ class PgSnapshotDataLoaderTest {
         .isEqualTo(SlotErrorCode.RESTORE_FAILED);
 
     verify(copyManager, never()).copyIn( anyString(), any(Reader.class));
+
   }
 
   private static String readAll(Reader reader) throws IOException {

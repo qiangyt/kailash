@@ -10,14 +10,20 @@ var _ MappedNullable = &PgSlotSpec{}
 
 type PgSlotSpec struct {
 	CallerApp string `json:"callerApp"`
+
 	CallerRun string  `json:"callerRun"`
 	Category  *string `json:"category,omitempty"`
+
 	CreateSchemaPrivilege *bool `json:"createSchemaPrivilege,omitempty"`
+
 	PrecreateResource    *bool            `json:"precreateResource,omitempty"`
 	RequestedCredentials *SlotCredentials `json:"requestedCredentials,omitempty"`
+
 	SchemaSuffix string      `json:"schemaSuffix"`
 	Seed         *PgSeedSpec `json:"seed,omitempty"`
+
 	TimeoutSeconds int32 `json:"timeoutSeconds"`
+
 	Version *string `json:"version,omitempty"`
 }
 

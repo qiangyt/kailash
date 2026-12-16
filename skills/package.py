@@ -21,13 +21,16 @@ ASSET_NAME_TEMPLATE = "kailash-skill-{version}.zip"
 REVISION_LINE_RE = re.compile(r"^-Drevision=(?P<version>\S+)\s*$")
 
 def info(message: str) -> None:
+
     print(f"==> {message}")
 
 def fail(message: str) -> NoReturn:
+
     print(f"[error] {message}", file=sys.stderr)
     sys.exit(1)
 
 def read_revision(repo_root: Path) -> str:
+
     config_path = repo_root / ".mvn" / "maven.config"
     if not config_path.is_file():
         fail(f"version source not found: {config_path} (this script must stay inside the kailash repo)")
@@ -49,11 +52,13 @@ def read_revision(repo_root: Path) -> str:
     return versions[0]
 
 def validate_version(version: str) -> str:
+
     if not version or re.search(r"\s", version):
         fail(f"invalid version '{version}': must be one non-empty token without whitespace")
     return version
 
 def _sorted_skill_files(skill_dir: Path) -> list[Path]:
+
     files: list[Path] = []
     for root, dirs, names in os.walk(skill_dir):
         dirs.sort()
@@ -61,6 +66,7 @@ def _sorted_skill_files(skill_dir: Path) -> list[Path]:
     return files
 
 def package_skill(repo_root: Path, version: str) -> Path:
+
     validate_version(version)
     skill_dir = repo_root / SKILL_SOURCE_DIR
     skill_md = skill_dir / "SKILL.md"
@@ -75,6 +81,7 @@ def package_skill(repo_root: Path, version: str) -> Path:
     return zip_path
 
 def main() -> int:
+
     repo_root = Path(__file__).resolve().parent.parent
     version = read_revision(repo_root)
     info(f"packaging the '{SKILL_NAME}' skill (version {version}, read from .mvn/maven.config)")

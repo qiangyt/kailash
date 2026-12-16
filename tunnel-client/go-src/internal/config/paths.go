@@ -124,6 +124,7 @@ func Detect() (Layout, error) {
 		if err == nil {
 			return LinuxSystem(), nil
 		}
+
 		if !errors.Is(err, os.ErrNotExist) {
 			return Layout{}, i18n.Errorf("detecting the installation layout: cannot determine whether the unit file %s exists: %w", SystemUnitPath, err)
 		}
@@ -139,6 +140,7 @@ func Detect() (Layout, error) {
 		}
 		return MacOSUser(home), nil
 	case "windows":
+
 		localAppData, err := os.UserCacheDir()
 		if err != nil {
 			return Layout{}, i18n.Errorf("detecting the installation layout: cannot get the LOCALAPPDATA directory: %w", err)

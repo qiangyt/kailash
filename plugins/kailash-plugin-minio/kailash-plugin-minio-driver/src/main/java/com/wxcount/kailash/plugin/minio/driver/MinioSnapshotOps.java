@@ -67,6 +67,7 @@ final class MinioSnapshotOps {
                   GetObjectArgs.builder().bucket(bucket).object(objectKey).build())) {
             content = object.readAllBytes();
           }
+
           totalBytes += content.length + utf8Size(userMetadata) + utf8Size(tags);
           if (totalBytes > properties.getSnapshotMaxBytes()) {
             throw new InternalErrorException(

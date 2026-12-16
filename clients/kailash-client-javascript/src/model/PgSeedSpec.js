@@ -31,6 +31,7 @@ class PgSeedSpec {
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
+
         if (!Array.isArray(data['seedSql'])) {
             throw new Error("Expected the field `seedSql` to be an array in the JSON data but got " + data['seedSql']);
         }

@@ -48,6 +48,7 @@ class AgentRpcDispatchPoolTest {
             try {
               int now = running.incrementAndGet();
               maxObserved.accumulateAndGet(now, Math::max);
+
               release.await(10, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
               Thread.currentThread().interrupt();
@@ -80,6 +81,7 @@ class AgentRpcDispatchPoolTest {
     List<String> threadNames = Collections.synchronizedList(new ArrayList<>());
     CountDownLatch twoSeen = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
+
     for (int i = 0; i < 2; i++) {
       pool.execute(
           () -> {

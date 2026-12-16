@@ -53,6 +53,7 @@ import org.springframework.context.annotation.Configuration;
   ChromePluginProperties.class,
   DemoPluginProperties.class
 })
+
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class AgentDriverConfiguration {
 

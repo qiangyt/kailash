@@ -53,6 +53,7 @@ class CategoryFacadeAuditTest {
   @BeforeEach
   void setUp() {
     AuthContext.set("1", "root", UserRole.ROOT);
+
     facade =
         new CategoryFacade(
             categoryService, instanceService, enablement, auditService, () -> facade);

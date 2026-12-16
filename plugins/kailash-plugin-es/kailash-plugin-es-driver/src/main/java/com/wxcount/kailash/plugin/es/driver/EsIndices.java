@@ -87,6 +87,7 @@ final class EsIndices {
     List<TemplateInstall> installs = new ArrayList<>(templates.size());
     for (EsTemplateDeclaration template : templates) {
       EsIndexSuffixValidator.validate(template.name(), "templates[].name");
+
       boolean usedPlaceholder =
           template.body().contains(EsTemplateDeclaration.GROUP_PREFIX_PLACEHOLDER);
       String body = template.body().replace(EsTemplateDeclaration.GROUP_PREFIX_PLACEHOLDER, prefix);
@@ -104,6 +105,7 @@ final class EsIndices {
             SlotErrorCode.SPEC_FIELD_INVALID,
             "template body requires non-empty index_patterns: name=" + template.name());
       }
+
       String replacedHint =
           usedPlaceholder
               ? " (shown after " + EsTemplateDeclaration.GROUP_PREFIX_PLACEHOLDER + " replacement)"

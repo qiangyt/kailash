@@ -113,6 +113,7 @@ class PgInstanceConnectionsTest {
     assertThat(config.getMinimumIdle()).isEqualTo(0);
     assertThat(config.getIdleTimeout()).isEqualTo(60_000L);
     assertThat(config.getPoolName()).isEqualTo("pg-" + INSTANCE_NAME + "-probe");
+
     assertThat(config.getJdbcUrl()).isEqualTo(handle.endpoint());
     assertThat(config.getUsername()).isEqualTo("kailash");
     assertThat(config.getConnectionTimeout()).isEqualTo(5_000L);
@@ -129,6 +130,7 @@ class PgInstanceConnectionsTest {
 
     assertThat(probe.getMaximumPoolSize()).isEqualTo(1);
     assertThat(admin.getMaximumPoolSize()).isEqualTo(4);
+
     assertThat(probe.getJdbcUrl()).isEqualTo(admin.getJdbcUrl());
     assertThat(probe.getUsername()).isEqualTo(admin.getUsername());
     assertThat(probe.getConnectionTimeout()).isEqualTo(admin.getConnectionTimeout());

@@ -23,6 +23,7 @@ public final class PgSchemaDdlRewriter {
     String rewritten = RESTRICT_LINE.matcher(schemaDdl).replaceAll("");
     rewritten = CREATE_SCHEMA_LINE.matcher(rewritten).replaceAll("");
     rewritten = removeLine(rewritten, SET_SEARCH_PATH_LINE);
+
     rewritten =
         rewritten
             .replace("\"" + sourceSchema + "\".", "\"" + targetSchema + "\".")

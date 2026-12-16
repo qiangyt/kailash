@@ -10,11 +10,15 @@ var _ MappedNullable = &HatchetSlotSpec{}
 
 type HatchetSlotSpec struct {
 	CallerApp string `json:"callerApp"`
+
 	CallerRun string  `json:"callerRun"`
 	Category  *string `json:"category,omitempty"`
+
 	PrecreateResource    *bool            `json:"precreateResource,omitempty"`
 	RequestedCredentials *SlotCredentials `json:"requestedCredentials,omitempty"`
+
 	TimeoutSeconds int32 `json:"timeoutSeconds"`
+
 	Version *string `json:"version,omitempty"`
 }
 

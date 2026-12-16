@@ -115,6 +115,8 @@ class RabbitmqSlotDriverSpiExplicitTest {
     order.verify(spyDriver).acquire(same(SHELL));
     order.verify(spyDriver).restoreCrossNamespace(any(ShellRequest.class), eq("ref-1"));
     order.verify(spyDriver).restoreCrossNamespace(any(SeedRequest.class), eq("ref-1"));
+
     verify(spyDriver, never()).provision( any(), any());
+
   }
 }

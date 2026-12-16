@@ -60,6 +60,7 @@ impl KailashClient {
 
     pub async fn logout(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         crate::apis::auth_controller_api::logout(&self.configuration).await?;
+
         self.configuration.client = client_with_auth(self.basic.as_deref());
         Ok(())
     }

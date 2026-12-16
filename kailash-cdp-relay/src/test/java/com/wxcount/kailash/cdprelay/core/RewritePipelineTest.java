@@ -213,6 +213,7 @@ class RewritePipelineTest {
 
     assertThat(verdict.toDownstream()).isFalse();
     assertThat(verdict.ownCommands()).isEmpty();
+
     assertThat(hooks.eventMethods)
         .containsExactly("Runtime.consoleAPICalled", "Runtime.consoleAPICalled");
   }
@@ -345,6 +346,7 @@ class RewritePipelineTest {
     assertThat(targetInfos).hasSize(2);
     assertThat(targetInfos.get(0).path("targetId").asString()).isEqualTo("T1");
     assertThat(targetInfos.get(1).path("targetId").asString()).isEqualTo("T2");
+
     RewritePipeline.UpstreamVerdict unfiltered =
         pipeline.handleUpstream(response, "Target.createTarget", state);
     assertThat(unfiltered.downstreamFrame()).isSameAs(response);

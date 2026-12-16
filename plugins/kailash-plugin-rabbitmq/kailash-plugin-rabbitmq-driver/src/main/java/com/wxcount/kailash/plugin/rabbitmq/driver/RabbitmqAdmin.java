@@ -35,9 +35,11 @@ public class RabbitmqAdmin {
                   .url(managementUrl + "/api/")
                   .username(adminCredentials.username())
                   .password(adminCredentials.password())
+
                   .httpLayerFactory(
                       JdkHttpClientHttpLayer.configure()
                           .clientBuilderConsumer(b -> b.connectTimeout(Duration.ofSeconds(5)))
+
                           .requestBuilderConsumer(
                               b -> {
                                 b.timeout(Duration.ofSeconds(10));

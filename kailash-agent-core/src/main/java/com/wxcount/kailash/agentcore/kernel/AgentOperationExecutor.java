@@ -118,6 +118,7 @@ public class AgentOperationExecutor {
     dispatcher.register(METHOD_PROBE_HEALTH, directHandlerOf(OP_PROBE_HEALTH));
     dispatcher.register(METHOD_PROBE_LOGS, directHandlerOf(OP_PROBE_LOGS));
     dispatcher.register(METHOD_PROBE_STATS, directHandlerOf(OP_PROBE_STATS));
+
     dispatcher.register(METHOD_RECONCILE, directHandlerOf(OP_RECONCILE));
   }
 
@@ -496,6 +497,7 @@ public class AgentOperationExecutor {
       out = kernel.acquireWithSnapshot(request, seedPayloadOf(payload), snapshotRef);
     } else {
       out = kernel.acquire(request);
+
       SeedPayload content = specModuleOf(category).toSeedPayload(spec);
       if (content != null) {
         log.info(

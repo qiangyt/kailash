@@ -55,6 +55,7 @@ class KailashClient:
     def login(self, username: str, password: str) -> None:
         result = self.auth.login(LoginRequest(username=username, password=password))
         if not result.token:
+
             raise RuntimeError("kailash login response missing token")
         self._api_client.default_headers["Authorization"] = f"Bearer {result.token}"
 

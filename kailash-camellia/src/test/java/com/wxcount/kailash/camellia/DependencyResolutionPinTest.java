@@ -68,6 +68,7 @@ class DependencyResolutionPinTest {
         fastjsonJars.add(fileName);
       }
     }
+
     assertThat(bootJars)
         .as("classpath 须含 spring-boot* jar（断言不空转——surefire 传 classpath 的形态变化时此处先红）")
         .isNotEmpty();

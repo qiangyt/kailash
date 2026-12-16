@@ -15,6 +15,7 @@ func init() {
 		"read standard input: %w": "读标准输入: %w",
 		"get service manager: %w": "获取服务管理器: %w",
 		"configure accepts exactly one argument --stdin (usage: configure --stdin)": "configure 只接受唯一参数 --stdin（用法：configure --stdin）",
+
 		"%s does not accept arguments (got %q)":                                    "%s 不接受参数（得到了 %q）",
 		"logs does not accept arguments (got %q)":                                  "logs 不接受参数（得到了 %q）",
 		"unknown autostart argument %q: expected on, off, or no argument to query": "不认识的 autostart 参数 %q：应为 on、off，或不带参数查询",

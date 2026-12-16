@@ -221,6 +221,7 @@ class ChromeSlotDriverTest {
     assertThat(catalog.required).isEmpty();
     assertThat(result.credentials()).isNull();
     assertThat(result.resourceName()).isEqualTo("CTX1");
+
     assertThat(result.connection()).isInstanceOf(ChromeConnection.class);
     ChromeConnection connection = (ChromeConnection) result.connection();
     assertThat(connection.scheme()).isEqualTo("http");
@@ -261,6 +262,7 @@ class ChromeSlotDriverTest {
 
     AcquireResult withoutAttribute =
         driver.acquire(shell(slotForAcquire("slot-ep2"), chromeInstance()));
+
     AcquireResult blankAttribute =
         driver.acquire(
             shell(
@@ -845,6 +847,7 @@ class ChromeSlotDriverTest {
     assertThat(health.up()).isFalse();
     assertThat(health.detail()).contains("/json/version").contains("failed");
     assertThat(health.discoveredContexts()).isEmpty();
+
     List<ILoggingEvent> warns =
         logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
     assertThat(warns).hasSize(1);
@@ -890,6 +893,7 @@ class ChromeSlotDriverTest {
     assertThat(health.up()).isFalse();
     assertThat(health.detail()).contains("getBrowserContexts").contains("ws handshake refused");
     assertThat(health.discoveredContexts()).isEmpty();
+
     List<ILoggingEvent> warns =
         logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
     assertThat(warns).hasSize(1);
@@ -931,6 +935,7 @@ class ChromeSlotDriverTest {
     assertThat(health.up()).isFalse();
     assertThat(health.detail()).isEqualTo("/json/version probe interrupted");
     assertThat(Thread.interrupted()).isTrue();
+
     List<ILoggingEvent> warns =
         logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
     assertThat(warns).hasSize(1);

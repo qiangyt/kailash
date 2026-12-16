@@ -8,10 +8,15 @@ var _ MappedNullable = &RabbitmqConnection{}
 
 type RabbitmqConnection struct {
 	Category *string `json:"category,omitempty"`
+
 	Host *string `json:"host,omitempty"`
+
 	ManagementUrl *string `json:"managementUrl,omitempty"`
+
 	Port *int32 `json:"port,omitempty"`
+
 	Scheme *string `json:"scheme,omitempty"`
+
 	Vhost *string `json:"vhost,omitempty"`
 }
 

@@ -32,6 +32,7 @@ func ValidateEntries(entries []string) error {
 			}
 			return i18n.Errorf("%sentry %d is invalid: %s", errPrefix, num, reason)
 		}
+
 		return i18n.Errorf("%sone or more entries are invalid", errPrefix)
 	}
 	return nil

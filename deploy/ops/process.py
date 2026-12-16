@@ -21,6 +21,7 @@ def run_command(
     capture_output: bool = False,
     input_text: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
+
     log.info("[deploy] 执行: %s", " ".join(args))
     try:
         return subprocess.run(
@@ -36,6 +37,7 @@ def run_command(
         raise RuntimeError(f"命令超时（{timeout}s）: {' '.join(args)}") from exc
 
 def confirm_or_exit(action: str, assume_yes: bool = False) -> None:
+
     if assume_yes:
         return
     code = f"{secrets.randbelow(10_000):04d}"

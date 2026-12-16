@@ -19,12 +19,19 @@ import {
 
 export interface RedisSlotSpec {
     callerApp: string;
+
     callerRun: string;
+
     category?: string;
+
     precreateResource?: boolean;
+
     requestedCredentials?: SlotCredentials;
+
     seed?: RedisSeedSpec;
+
     timeoutSeconds: number;
+
     version?: string;
 }
 

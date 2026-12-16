@@ -29,6 +29,7 @@ class SlotFacadeReconcileDelegateTest {
 
   private final SlotService slotService = mock(SlotService.class);
   private final InstanceService instanceService = mock(InstanceService.class);
+
   private final SlotFacade facade =
       new SlotFacade(
           slotService,

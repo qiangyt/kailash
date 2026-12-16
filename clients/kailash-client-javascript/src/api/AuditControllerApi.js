@@ -107,6 +107,7 @@ export default class AuditControllerApi {
 
     auditSlotHistory(slotId, callback) {
       let postBody = null;
+
       if (slotId === undefined || slotId === null) {
         throw new Error("Missing the required parameter 'slotId' when calling auditSlotHistory");
       }

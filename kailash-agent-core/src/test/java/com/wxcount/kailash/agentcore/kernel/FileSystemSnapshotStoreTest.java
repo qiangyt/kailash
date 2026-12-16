@@ -42,6 +42,7 @@ class FileSystemSnapshotStoreTest {
     store.delete("ref-1");
 
     assertThat(Files.exists(tempDir.resolve("ref-1.snap"))).isFalse();
+
     org.assertj.core.api.Assertions.assertThatCode(() -> store.delete("ref-1"))
         .doesNotThrowAnyException();
   }
@@ -57,6 +58,7 @@ class FileSystemSnapshotStoreTest {
     assertThatThrownBy(() -> store.delete("ref with space"))
         .isInstanceOf(SnapshotStoreException.class);
     assertThatThrownBy(() -> store.size("ref/slash")).isInstanceOf(SnapshotStoreException.class);
+
     assertThat(tempDir).isEmptyDirectory();
   }
 

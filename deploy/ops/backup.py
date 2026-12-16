@@ -38,6 +38,7 @@ def _shanghai_now() -> datetime:
 def _artifact_path(stack_root: Path, kind: str, now: datetime) -> Path:
     directory = stack_root / BACKUP_DIR / kind / now.strftime("%Y-%m")
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+
     (stack_root / BACKUP_DIR).chmod(0o700)
     (stack_root / BACKUP_DIR / kind).chmod(0o700)
     directory.chmod(0o700)
@@ -48,6 +49,7 @@ def _tool_image(stack_root: Path, stack: dict[str, object]) -> str:
     return require_env(stack_root, key)
 
 def _data_members(stack: dict[str, object]) -> list[str]:
+
     members: list[str] = []
     for rel in stack_str_list(stack, "data_dirs"):
         parts = Path(rel).parts
@@ -68,6 +70,7 @@ def _compose(stack_root: Path, args: tuple[str, ...]) -> None:
 def tar_infra_command(
     tool_image: str, stack_root: Path, out: Path, stage: Path, members: list[str]
 ) -> list[str]:
+
     uid, gid = os.getuid(), os.getgid()
     member_args = " ".join([*(f"data/{member}" for member in members), "infra-logs"])
     return [
@@ -130,6 +133,7 @@ def clear_state_command(tool_image: str, stack_root: Path, paths: list[str]) -> 
 def extract_infra_command(
     tool_image: str, stack_root: Path, file: Path, members: list[str]
 ) -> list[str]:
+
     source = file.resolve()
     return [
         "docker",
@@ -174,6 +178,7 @@ def _tar_state(out: Path, stack_root: Path, paths: list[str]) -> None:
     out.chmod(0o600)
 
 def _acquire_backup_lock(stack_root: Path) -> Path:
+
     lock_path = stack_root / BACKUP_DIR / LOCK_FILE_NAME
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -193,6 +198,7 @@ def _release_backup_lock(lock_path: Path) -> None:
         log.warning("备份锁清理失败: %s", lock_path, exc_info=True)
 
 def backup(stack_root: Path, mode: str) -> int:
+
     if mode not in ("state", "infra"):
         raise ValueError(f"备份类型必须是 state/infra: {mode}")
     stack = load_stack(stack_root)
@@ -234,6 +240,7 @@ def _backup_infra(stack_root: Path, stack: dict[str, object]) -> int:
                 cwd=stack_root,
             )
         except BaseException:
+
             try:
                 out.unlink()
             except OSError:
@@ -250,6 +257,7 @@ def _backup_infra(stack_root: Path, stack: dict[str, object]) -> int:
     return 0
 
 def _reject_prefix_conflicts(allowed_paths: list[str]) -> None:
+
     for index, first in enumerate(allowed_paths):
         first_path = Path(first)
         for second in allowed_paths[index + 1 :]:
@@ -260,6 +268,7 @@ def _reject_prefix_conflicts(allowed_paths: list[str]) -> None:
                 )
 
 def _required_roots(mode: str, allowed_paths: list[str]) -> list[tuple[str, Path]]:
+
     required: list[tuple[str, Path]] = []
     for raw in allowed_paths:
         path = Path(raw)
@@ -272,6 +281,7 @@ def _required_roots(mode: str, allowed_paths: list[str]) -> list[tuple[str, Path
 def _require_roots_covered(
     mode: str, allowed_paths: list[str], member_paths: list[Path]
 ) -> None:
+
     missing = [
         tar_name
         for tar_name, root in _required_roots(mode, allowed_paths)
@@ -281,6 +291,7 @@ def _require_roots_covered(
         raise ValueError(f"备份缺必需成员（拒绝半包恢复）: {', '.join(missing)}")
 
 def _reject_file_dir_member_conflicts(members: list[tarfile.TarInfo]) -> None:
+
     regular_names = {Path(member.name) for member in members if member.isreg()}
     for member in members:
         member_path = Path(member.name)
@@ -291,6 +302,7 @@ def _reject_file_dir_member_conflicts(members: list[tarfile.TarInfo]) -> None:
                 )
 
 def validate_archive(archive: Path, mode: str, allowed_paths: list[str]) -> None:
+
     if mode not in ("state", "infra"):
         raise ValueError(f"恢复类型必须是 state/infra: {mode}")
     prefixes: list[Path] = []
@@ -332,6 +344,7 @@ def _restore_state(stack_root: Path, stack: dict[str, object], archive: Path) ->
     )
     with tarfile.open(archive, "r:gz") as tar:
         for member in tar.getmembers():
+
             if hasattr(tarfile, "data_filter"):
                 tar.extract(member, stack_root, filter="data")
             else:
@@ -341,6 +354,7 @@ def _restore_state(stack_root: Path, stack: dict[str, object], archive: Path) ->
         if secret.exists():
             secret.chmod(0o600)
     print(f"✓ 已解包: {archive.name}")
+
     try:
         fix_data_ownership(
             stack_root, stack_object_list(stack, "ownership_fixes"), load_env(stack_root)
@@ -364,6 +378,7 @@ def _restore_infra(stack_root: Path, stack: dict[str, object], archive: Path) ->
     print(f"✓ 已解包: {archive.name}")
 
 def _restore_bring_up(stack_root: Path, stack: dict[str, object]) -> None:
+
     print("· compose up -d 并等 kailash-init 就绪……")
     _compose(stack_root, ("up", "-d"))
     init_service = stack_str(stack, "init_service", "kailash-init")
@@ -382,6 +397,7 @@ def restore(stack_root: Path, mode: str, archive: Path) -> int:
     if not archive.is_file():
         raise ValueError(f"备份文件不存在: {archive}")
     stack = load_stack(stack_root)
+
     validate_archive(
         archive, mode, _state_paths(stack) if mode == "state" else _data_members(stack)
     )
@@ -395,6 +411,7 @@ def restore(stack_root: Path, mode: str, archive: Path) -> int:
             _restore_infra(stack_root, stack, archive)
     except BaseException as exc:  # noqa: BLE001 - 先记下，把栈拉回后重新上抛
         restore_error = exc
+
     _restore_bring_up(stack_root, stack)
     if restore_error is not None:
         raise restore_error

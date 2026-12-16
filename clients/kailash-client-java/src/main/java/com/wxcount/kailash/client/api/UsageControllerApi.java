@@ -22,6 +22,7 @@ public class UsageControllerApi implements com.wxcount.kailash.sdk.api.UsageApi 
   public com.wxcount.kailash.sdk.dto.UsageSummaryPage usageSummary(
       java.time.Instant from, java.time.Instant to, int page, int size, String owner) {
     String path = "/api/usage/summary";
+
     StringBuilder queryBuilder = new StringBuilder(256);
     if (from != null) {
       queryBuilder

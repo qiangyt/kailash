@@ -30,6 +30,7 @@ class SlotJsonTest {
     assertNull(slot.connection());
     assertNull(slot.urls());
     assertNull(slot.instance());
+
     assertNull(slot.tenantId());
     assertNull(slot.site());
     assertNull(slot.provider());

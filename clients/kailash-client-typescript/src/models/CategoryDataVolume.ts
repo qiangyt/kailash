@@ -2,8 +2,10 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface CategoryDataVolume {
     category?: string;
+
     docCountLastSum?: number;
 }
 

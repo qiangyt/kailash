@@ -35,6 +35,7 @@ from msi_reader import (  # noqa: E402
 
 FIXTURES_DIR: Path = TESTS_DIR / "fixtures" / "msi"
 SAMPLE_PATH: Path = FIXTURES_DIR / "sample-win-amd64.msi"
+
 SAMPLE_SHA256: str = "6ff1737ac8a03617c3fb07a30b2d7e73e700c57ca33d96aaa6152c8d0f123375"
 SAMPLE_SIZE: int = SAMPLE_PATH.stat().st_size
 
@@ -79,6 +80,7 @@ SUMINFO_NAMES: tuple[tuple[int, str], ...] = (
     (18, "Application"),
     (19, "Security"),
 )
+
 FILETIME_PIDS: frozenset[int] = frozenset({10, 11, 12, 13})
 
 BASELINE_TZ_OFFSET_SECONDS: int = 8 * 3600
@@ -89,6 +91,7 @@ CTIME_MONTHS: tuple[str, ...] = (
 )
 
 def codec_name(codepage: int) -> str:
+
     if codepage == 0:
         return "ascii"
     if codepage == 65001:
@@ -96,6 +99,7 @@ def codec_name(codepage: int) -> str:
     return f"cp{codepage}"
 
 def column_type_string(bits: int) -> str:
+
     if bits & ~0x1000 == 0x0900:
         letter = "v"
     elif bits & 0x0200:
@@ -111,6 +115,7 @@ def column_type_string(bits: int) -> str:
     return f"{letter}{bits & 0xff}"
 
 def render_table_export(table: TableData) -> bytes:
+
     lines: list[bytes] = []
 
     def line(cells: list[str]) -> None:
@@ -127,6 +132,7 @@ def render_table_export(table: TableData) -> bytes:
     return b"".join(lines)
 
 def filetime_ctime_string(filetime: int) -> str:
+
     seconds = filetime // 10_000_000 - 134774 * 86400 + BASELINE_TZ_OFFSET_SECONDS
     parts = time.gmtime(seconds)
     return (
@@ -135,6 +141,7 @@ def filetime_ctime_string(filetime: int) -> str:
     )
 
 def filetime_export_string(filetime: int) -> str:
+
     seconds = filetime // 10_000_000 - 134774 * 86400 + BASELINE_TZ_OFFSET_SECONDS
     parts = time.gmtime(seconds)
     return (
@@ -143,12 +150,14 @@ def filetime_export_string(filetime: int) -> str:
     )
 
 def summary_codepage(summary: dict[int, str | int]) -> int:
+
     codepage = summary.get(1, 0)
     if not isinstance(codepage, int):
         raise AssertionError(f"代码页属性应是整数，实际 {codepage!r}")
     return codepage
 
 def render_suminfo(summary: dict[int, str | int]) -> bytes:
+
     codec = codec_name(summary_codepage(summary))
     lines: list[bytes] = []
     for pid, name in SUMINFO_NAMES:
@@ -166,6 +175,7 @@ def render_suminfo(summary: dict[int, str | int]) -> bytes:
     return b"".join(lines)
 
 def render_summaryinfo_export(summary: dict[int, str | int]) -> bytes:
+
     codec = codec_name(summary_codepage(summary))
     out = bytearray(b"PropertyId\tValue\r\ni2\tl255\r\n_SummaryInformation\tPropertyId\r\n")
     for pid in sorted(summary):
@@ -182,9 +192,11 @@ def render_summaryinfo_export(summary: dict[int, str | int]) -> bytes:
     return bytes(out)
 
 def render_force_codepage(pool_codepage: int) -> bytes:
+
     return f"\r\n\r\n{pool_codepage}\t_ForceCodepage\r\n\0".encode("utf-8")
 
 def read_baseline(*parts: str) -> bytes:
+
     return (FIXTURES_DIR / "msiinfo").joinpath(*parts).read_bytes()
 
 def variant_path(name: str) -> Path:
@@ -193,6 +205,7 @@ def variant_path(name: str) -> Path:
 NAME_ALPHABET: str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz._"
 
 def encode_stream_name(name: str, *, table: bool) -> str:
+
     if name.startswith("\x05"):
         return name
     units: list[int] = [0x4840] if table else []
@@ -231,6 +244,7 @@ class _DirEntry:
         return bytes(raw)
 
 def _link_bst(entries: list[_DirEntry], ids: list[int], lo: int, hi: int) -> int:
+
     if lo > hi:
         return FREESECT
     mid = (lo + hi) // 2
@@ -242,6 +256,7 @@ def build_compound_file(
     streams: dict[str, bytes],
     storages: dict[str, dict[str, bytes]] | None = None,
 ) -> bytes:
+
     storage_map = storages or {}
 
     qualified_streams: dict[str, bytes] = {}
@@ -424,6 +439,7 @@ def build_compound_file(
     return bytes(header) + b"".join(sectors)
 
 def copy_directory_name(data: bytearray, source_index: int, target_index: int) -> None:
+
     first_dir_sector: int = struct.unpack_from("<I", bytes(data), 48)[0]
     dir_base = (first_dir_sector + 1) * SECTOR_SIZE
     source = dir_base + source_index * 128
@@ -433,6 +449,7 @@ def copy_directory_name(data: bytearray, source_index: int, target_index: int) -
 def make_string_pool(
     entries: list[bytes | None], *, codepage: int = 0, long_refs: bool = False
 ) -> tuple[bytes, bytes]:
+
     header = codepage | (0x80000000 if long_refs else 0)
     pool = bytearray(struct.pack("<I", header))
     data = bytearray()
@@ -448,14 +465,17 @@ def string_ref(ref: int, *, long_refs: bool) -> bytes:
     return ref.to_bytes(3 if long_refs else 2, "little")
 
 def int16_cell(value: int) -> bytes:
+
     return struct.pack("<H", value ^ 0x8000 if value else 0)
 
 def make_tables_stream(count: int, *, long_refs: bool) -> bytes:
+
     return b"".join(string_ref(index + 1, long_refs=long_refs) for index in range(count))
 
 def make_columns_stream(
     rows: list[tuple[int, int, int, int]], *, long_refs: bool
 ) -> bytes:
+
     by_column: list[bytes] = [b"", b"", b"", b""]
     for table_ref, number, name_ref, col_type in rows:
         by_column[0] += string_ref(table_ref, long_refs=long_refs)
@@ -473,6 +493,7 @@ def make_mini_msi(
     codepage: int = 0,
     long_refs: bool = False,
 ) -> dict[str, bytes]:
+
     pool, data = make_string_pool(pool_entries, codepage=codepage, long_refs=long_refs)
     streams: dict[str, bytes] = {
         "_StringPool": pool,
@@ -484,17 +505,20 @@ def make_mini_msi(
     return streams
 
 def make_rows_msi(row_count: int) -> dict[str, bytes]:
+
     col1 = string_ref(1, long_refs=False) * row_count
     col2 = int16_cell(7) * row_count
     streams = make_mini_msi(
         pool_entries=[None, b"x", b"stream_table", b"col_a", b"col_b"],
         table_names=["stream_table"],
+
         columns_rows=[(2, 1, 3, 0x2D48), (2, 2, 4, 0x0502)],
         table_streams={"stream_table": col1 + col2},
     )
     return streams
 
 def write_streams_msi(tmp_path: Path, filename: str, streams: dict[str, bytes]) -> Path:
+
     path = tmp_path / filename
     path.write_bytes(build_compound_file(streams))
     return path
@@ -507,6 +531,7 @@ VT_FILETIME: int = 64
 SUMMARY_FMTID_HEX: str = "e0859ff2f94f6810ab9108002b27b3d9"
 
 def make_summary_stream(entries: list[tuple[int, int, int | bytes]]) -> bytes:
+
     props: list[tuple[int, int, int, bytes]] = []
     value_offset = 8 + 8 * len(entries)
     for pid, vt, value in entries:
@@ -535,6 +560,7 @@ def make_summary_stream(entries: list[tuple[int, int, int | bytes]]) -> bytes:
     return bytes(header) + section
 
 def test_sample_sha256_is_pinned() -> None:
+
     with SAMPLE_PATH.open("rb") as handle:
         digest: str = hashlib.file_digest(handle, "sha256").hexdigest()
     assert digest == SAMPLE_SHA256
@@ -543,6 +569,7 @@ BINARY_COLUMN_TABLES: frozenset[str] = frozenset({"Icon"})
 
 @pytest.mark.parametrize("table_name", BASELINE_TABLE_NAMES)
 def test_sample_table_export_matches_baseline(table_name: str) -> None:
+
     if table_name == "_SummaryInformation":
         rendered = render_summaryinfo_export(read_summary(SAMPLE_PATH))
     elif table_name == "_ForceCodepage":
@@ -556,9 +583,11 @@ def test_sample_table_export_matches_baseline(table_name: str) -> None:
     assert rendered == read_baseline("sample", f"export-{table_name}.msiinfo")
 
 def cfb_name_order(names: list[str]) -> list[str]:
+
     return sorted(names, key=lambda name: (len(name), name.upper()))
 
 def test_sample_listings_match_baseline() -> None:
+
     summary = read_summary(SAMPLE_PATH)
     assert render_suminfo(summary) == read_baseline("sample", "suminfo.msiinfo")
     tables_text = ("\n".join(list_tables(SAMPLE_PATH)) + "\n").encode("utf-8")
@@ -568,6 +597,7 @@ def test_sample_listings_match_baseline() -> None:
 
 @pytest.mark.parametrize("name", ["latin1-x64", "cjk-arm64", "bigstring-x64"])
 def test_variant_matches_baseline(name: str) -> None:
+
     path = variant_path(name)
     tables = [
         line
@@ -594,6 +624,7 @@ def test_variant_matches_baseline(name: str) -> None:
     )
 
 def test_stream_in_mini_stream(tmp_path: Path) -> None:
+
     streams = make_rows_msi(1023)
     assert len(streams["stream_table"]) == 4092
     path = tmp_path / "mini.msi"
@@ -605,6 +636,7 @@ def test_stream_in_mini_stream(tmp_path: Path) -> None:
     assert table.cell(5, "col_b") == 7
 
 def test_stream_in_regular_sector(tmp_path: Path) -> None:
+
     streams = make_rows_msi(1024)
     assert len(streams["stream_table"]) == 4096
     path = tmp_path / "regular.msi"
@@ -614,6 +646,7 @@ def test_stream_in_regular_sector(tmp_path: Path) -> None:
     assert table.rows == (("x", 7),) * 1024
 
 def test_difat_continuation_beyond_109_fat_sectors(tmp_path: Path) -> None:
+
     streams = make_rows_msi(1_792_000)
     assert len(streams["stream_table"]) == 7_168_000
     path = tmp_path / "big.msi"
@@ -630,6 +663,7 @@ def test_difat_continuation_beyond_109_fat_sectors(tmp_path: Path) -> None:
     assert table.rows == (("x", 7),) * 1_792_000
 
 def test_difat_continuation_sector_out_of_range_raises_structure(tmp_path: Path) -> None:
+
     streams = make_rows_msi(1_792_000)
     data = bytearray(build_compound_file(streams))
     header_difat_sectors: int = struct.unpack_from("<I", bytes(data), 72)[0]
@@ -642,16 +676,19 @@ def test_difat_continuation_sector_out_of_range_raises_structure(tmp_path: Path)
         read_table(path, "stream_table")
 
 def test_difat_slot_endofchain_raises_structure(tmp_path: Path) -> None:
+
     path = patched_sample(tmp_path, 76, struct.pack("<I", ENDOFCHAIN))
     with pytest.raises(MsiStructureError, match=str(ENDOFCHAIN)):
         read_table(path, "Property")
 
 def test_empty_directory_chain_raises_structure(tmp_path: Path) -> None:
+
     path = patched_sample(tmp_path, 48, struct.pack("<I", ENDOFCHAIN))
     with pytest.raises(MsiStructureError, match="目录链为空"):
         read_table(path, "Property")
 
 def test_sub_storage_streams_are_not_visible(tmp_path: Path) -> None:
+
     root_streams = make_mini_msi(
         pool_entries=[None, b"Property", b"Value", b"root value"],
         table_names=["Property"],
@@ -679,6 +716,7 @@ def test_sub_storage_streams_are_not_visible(tmp_path: Path) -> None:
     assert list_streams(path) == []
 
 def patched_sample(tmp_path: Path, offset: int, replacement: bytes) -> Path:
+
     data = bytearray(SAMPLE_PATH.read_bytes())
     data[offset : offset + len(replacement)] = replacement
     path = tmp_path / "patched.msi"
@@ -687,6 +725,7 @@ def patched_sample(tmp_path: Path, offset: int, replacement: bytes) -> Path:
 
 @pytest.mark.parametrize("offset", [1, 4, 511, 513, 1000, 8193, 20001, SAMPLE_SIZE - 1])
 def test_truncated_sample_raises_msi_truncated(tmp_path: Path, offset: int) -> None:
+
     path = tmp_path / "truncated.msi"
     path.write_bytes(SAMPLE_PATH.read_bytes()[:offset])
     with pytest.raises(MsiTruncatedError):
@@ -694,15 +733,18 @@ def test_truncated_sample_raises_msi_truncated(tmp_path: Path, offset: int) -> N
 
 @pytest.mark.parametrize("offset", [SAMPLE_SIZE - 512, SAMPLE_SIZE - 2048])
 def test_sector_aligned_truncation_still_fails_loud(tmp_path: Path, offset: int) -> None:
+
     path = tmp_path / "truncated-aligned.msi"
     path.write_bytes(SAMPLE_PATH.read_bytes()[:offset])
     with pytest.raises(MsiError):
         read_table(path, "Property")
 
 def test_fat_entry_to_sector_beyond_file_raises_truncated(tmp_path: Path) -> None:
+
     data = SAMPLE_PATH.read_bytes()
     fat_sector: int = struct.unpack_from("<I", data, 76)[0]
     num_fat_sectors: int = struct.unpack_from("<I", data, 44)[0]
+
     assert num_fat_sectors == 29
     assert len(data) // SECTOR_SIZE == 3705
     assert num_fat_sectors * (SECTOR_SIZE // 4) > 3705
@@ -721,11 +763,13 @@ def test_fat_entry_to_sector_beyond_file_raises_truncated(tmp_path: Path) -> Non
         read_table(path, "Property")
 
 def test_bad_signature_raises_msi_signature(tmp_path: Path) -> None:
+
     path = patched_sample(tmp_path, 0, b"\xff")
     with pytest.raises(MsiSignatureError):
         read_table(path, "Property")
 
 def test_fat_entry_out_of_range_raises_structure(tmp_path: Path) -> None:
+
     data = SAMPLE_PATH.read_bytes()
     fat_sector: int = struct.unpack_from("<I", data, 76)[0]
     first_dir_sector: int = struct.unpack_from("<I", data, 48)[0]
@@ -738,6 +782,7 @@ def test_fat_entry_out_of_range_raises_structure(tmp_path: Path) -> None:
         read_table(path, "Property")
 
 def test_fat_chain_self_loop_raises_structure(tmp_path: Path) -> None:
+
     data = SAMPLE_PATH.read_bytes()
     fat_sector: int = struct.unpack_from("<I", data, 76)[0]
     first_dir_sector: int = struct.unpack_from("<I", data, 48)[0]
@@ -748,9 +793,11 @@ def test_fat_chain_self_loop_raises_structure(tmp_path: Path) -> None:
         read_table(path, "Property")
 
 def test_directory_pointer_cycle_raises_structure(tmp_path: Path) -> None:
+
     data = SAMPLE_PATH.read_bytes()
     first_dir_sector: int = struct.unpack_from("<I", data, 48)[0]
     dir_base = (first_dir_sector + 1) * SECTOR_SIZE
+
     entry9, entry11 = dir_base + 9 * 128, dir_base + 11 * 128
     for offset in (entry9 + 68, entry9 + 72, entry11 + 68, entry11 + 72):
         assert struct.unpack_from("<I", data, offset)[0] == FREESECT
@@ -763,8 +810,10 @@ def test_directory_pointer_cycle_raises_structure(tmp_path: Path) -> None:
         read_table(path, "Property")
 
 def test_table_stream_length_not_multiple_of_row_width(tmp_path: Path) -> None:
+
     data = SAMPLE_PATH.read_bytes()
     first_dir_sector: int = struct.unpack_from("<I", data, 48)[0]
+
     entry_offset = (first_dir_sector + 1) * SECTOR_SIZE + 14 * 128 + 120
     assert struct.unpack_from("<Q", data, entry_offset)[0] == 40
     path = patched_sample(tmp_path, entry_offset, struct.pack("<Q", 41))
@@ -772,6 +821,7 @@ def test_table_stream_length_not_multiple_of_row_width(tmp_path: Path) -> None:
         read_table(path, "Property")
 
 def test_string_reference_beyond_pool_raises_structure(tmp_path: Path) -> None:
+
     streams = make_mini_msi(
         pool_entries=[None, b"thing", b"col_a", b"col_b", b"payload"],
         table_names=["thing"],
@@ -786,7 +836,9 @@ def test_string_reference_beyond_pool_raises_structure(tmp_path: Path) -> None:
         read_table(path, "thing")
 
 def test_string_reference_to_pool_hole_raises_structure(tmp_path: Path) -> None:
+
     streams = make_mini_msi(
+
         pool_entries=[None, b"thing", b"col_a", b"col_b", None, b"right"],
         table_names=["thing"],
         columns_rows=[(1, 1, 2, 0x2D48), (1, 2, 3, 0x0F00)],
@@ -800,9 +852,11 @@ def test_string_reference_to_pool_hole_raises_structure(tmp_path: Path) -> None:
         read_table(path, "thing")
 
 def test_binary_column_raises_unsupported(tmp_path: Path) -> None:
+
     streams = make_mini_msi(
         pool_entries=[None, b"Icon", b"col_a", b"Data"],
         table_names=["Icon"],
+
         columns_rows=[(1, 1, 2, 0x2D48), (1, 2, 3, 0x0900)],
         table_streams={"Icon": string_ref(2, long_refs=False) + string_ref(3, long_refs=False)},
     )
@@ -812,6 +866,7 @@ def test_binary_column_raises_unsupported(tmp_path: Path) -> None:
         read_table(path, "Icon")
 
 def test_version4_header_raises_unsupported(tmp_path: Path) -> None:
+
     major_offset = 26
     assert SAMPLE_PATH.read_bytes()[major_offset : major_offset + 2] == struct.pack("<H", 3)
     path = patched_sample(tmp_path, major_offset, struct.pack("<H", 4))
@@ -819,6 +874,7 @@ def test_version4_header_raises_unsupported(tmp_path: Path) -> None:
         read_table(path, "Property")
 
 def test_unknown_codepage_raises_unsupported(tmp_path: Path) -> None:
+
     streams = make_mini_msi(
         pool_entries=[None, b"thing", b"col_a"],
         table_names=["thing"],
@@ -832,6 +888,7 @@ def test_unknown_codepage_raises_unsupported(tmp_path: Path) -> None:
         read_table(path, "thing")
 
 def test_undecodable_codepage_bytes_raises_unsupported(tmp_path: Path) -> None:
+
     streams = make_mini_msi(
         pool_entries=[None, b"thing", b"col_a", b"na\xffme"],
         table_names=["thing"],
@@ -845,6 +902,7 @@ def test_undecodable_codepage_bytes_raises_unsupported(tmp_path: Path) -> None:
         read_table(path, "thing")
 
 def test_missing_table_raises_base_error_listing_existing() -> None:
+
     with pytest.raises(MsiError) as error:
         read_table(SAMPLE_PATH, "NoSuchTable")
     assert type(error.value) is MsiError
@@ -853,12 +911,14 @@ def test_missing_table_raises_base_error_listing_existing() -> None:
     assert "Property" in message
 
 def test_duplicate_table_stream_names_raise_structure(tmp_path: Path) -> None:
+
     streams = make_mini_msi(
         pool_entries=[None, b"thing", b"col_a", b"col_b", b"left"],
         table_names=["thing"],
         columns_rows=[(1, 1, 2, 0x2D48), (1, 2, 3, 0x0F00)],
         table_streams={"thing": string_ref(4, long_refs=False) + string_ref(3, long_refs=False)},
     )
+
     streams["extra"] = string_ref(3, long_refs=False) + string_ref(4, long_refs=False)
     data = bytearray(build_compound_file(streams))
     copy_directory_name(data, source_index=5, target_index=6)
@@ -868,12 +928,14 @@ def test_duplicate_table_stream_names_raise_structure(tmp_path: Path) -> None:
         read_table(path, "thing")
 
 def test_duplicate_control_stream_names_raise_structure(tmp_path: Path) -> None:
+
     streams = make_mini_msi(
         pool_entries=[None, b"thing", b"col_a", b"left"],
         table_names=["thing"],
         columns_rows=[(1, 1, 2, 0x2D48)],
         table_streams={"thing": string_ref(3, long_refs=False)},
     )
+
     streams["\x05SummaryInformation"] = b"summary-bytes"
     streams["\x05OtherDump"] = b"other-bytes"
     data = bytearray(build_compound_file(streams))
@@ -884,6 +946,7 @@ def test_duplicate_control_stream_names_raise_structure(tmp_path: Path) -> None:
         read_table(path, "thing")
 
 def test_long_string_refs_use_three_byte_cells(tmp_path: Path) -> None:
+
     streams = make_mini_msi(
         pool_entries=[None, b"thing", b"col_a", b"col_b", b"left", b"right"],
         table_names=["thing"],
@@ -907,9 +970,11 @@ def test_long_string_refs_use_three_byte_cells(tmp_path: Path) -> None:
     assert table.cell(1, "col_b") == "left"
 
 def test_row_width_follows_pool_header_bit(tmp_path: Path) -> None:
+
     streams = make_mini_msi(
         pool_entries=[None, b"thing", b"col_a", b"col_b", b"left", b"right"],
         table_names=["thing"],
+
         columns_rows=[(1, 1, 2, 0x2D48), (1, 2, 3, 0x0502)],
         table_streams={
             "thing": (
@@ -928,6 +993,7 @@ def test_row_width_follows_pool_header_bit(tmp_path: Path) -> None:
     assert table.rows == (("right", 7), ("left", 7), ("right", 7))
 
 def minimal_summary_streams() -> dict[str, bytes]:
+
     streams = make_mini_msi(
         pool_entries=[None, b"thing", b"col_a"],
         table_names=["thing"],
@@ -940,6 +1006,7 @@ def minimal_summary_streams() -> dict[str, bytes]:
     return streams
 
 def test_summary_declared_size_beyond_stream_raises_structure(tmp_path: Path) -> None:
+
     streams = minimal_summary_streams()
     raw = bytearray(streams["\x05SummaryInformation"])
     real_size: int = struct.unpack_from("<I", raw, 48)[0]
@@ -950,6 +1017,7 @@ def test_summary_declared_size_beyond_stream_raises_structure(tmp_path: Path) ->
         read_summary(path)
 
 def test_summary_wrong_fmtid_raises_structure(tmp_path: Path) -> None:
+
     streams = minimal_summary_streams()
     raw = bytearray(streams["\x05SummaryInformation"])
     raw[28] ^= 0xFF
@@ -959,6 +1027,7 @@ def test_summary_wrong_fmtid_raises_structure(tmp_path: Path) -> None:
         read_summary(path)
 
 def test_summary_property_offset_beyond_section_raises_structure(tmp_path: Path) -> None:
+
     streams = minimal_summary_streams()
     raw = bytearray(streams["\x05SummaryInformation"])
     struct.pack_into("<I", raw, 68, 65535)
@@ -968,10 +1037,12 @@ def test_summary_property_offset_beyond_section_raises_structure(tmp_path: Path)
         read_summary(path)
 
 def test_summary_unknown_property_type_raises_unsupported(tmp_path: Path) -> None:
+
     streams = minimal_summary_streams()
     streams["\x05SummaryInformation"] = make_summary_stream(
         [
             (1, VT_I2, 1252),
+
             (5, 99, struct.pack("<I", 4) + b"ab\x00\x00"),
         ]
     )
@@ -980,6 +1051,7 @@ def test_summary_unknown_property_type_raises_unsupported(tmp_path: Path) -> Non
         read_summary(path)
 
 def test_summary_without_codepage_property_raises_unsupported(tmp_path: Path) -> None:
+
     streams = minimal_summary_streams()
     streams["\x05SummaryInformation"] = make_summary_stream([(2, VT_LPSTR, b"hello")])
     path = write_streams_msi(tmp_path, "sum-no-cp.msi", streams)
@@ -987,6 +1059,7 @@ def test_summary_without_codepage_property_raises_unsupported(tmp_path: Path) ->
         read_summary(path)
 
 def test_undecodable_summary_string_is_named_as_summary_property(tmp_path: Path) -> None:
+
     data = bytearray(SAMPLE_PATH.read_bytes())
     at = data.find(b"kailash-tunnel-client")
     data[at] = 0x81
@@ -996,12 +1069,14 @@ def test_undecodable_summary_string_is_named_as_summary_property(tmp_path: Path)
         read_summary(path)
 
 def test_cfb_wrong_byte_order_raises_unsupported(tmp_path: Path) -> None:
+
     assert SAMPLE_PATH.read_bytes()[28:30] == struct.pack("<H", 0xFFFE)
     path = patched_sample(tmp_path, 28, struct.pack("<H", 0x1234))
     with pytest.raises(MsiUnsupportedError, match="字节序"):
         read_table(path, "Property")
 
 def test_cfb_wrong_sector_shift_raises_unsupported(tmp_path: Path) -> None:
+
     assert SAMPLE_PATH.read_bytes()[30:32] == struct.pack("<H", 9)
     path = patched_sample(tmp_path, 30, struct.pack("<H", 10))
     with pytest.raises(MsiUnsupportedError, match="扇区位移"):
@@ -1017,6 +1092,7 @@ def test_cfb_wrong_sector_shift_raises_unsupported(tmp_path: Path) -> None:
 def test_cfb_wrong_mini_geometry_raises_unsupported(
     tmp_path: Path, offset: int, fmt: str, value: int, phrase: str
 ) -> None:
+
     assert SAMPLE_PATH.read_bytes()[offset : offset + (2 if fmt == "<H" else 4)] == (
         struct.pack(fmt, 6 if offset == 32 else MINI_CUTOFF)
     )
@@ -1025,12 +1101,14 @@ def test_cfb_wrong_mini_geometry_raises_unsupported(
         read_table(path, "Property")
 
 def patch_stream_declared_size(data: bytearray, size: int) -> bytearray:
+
     first_dir_sector: int = struct.unpack_from("<I", bytes(data), 48)[0]
     size_offset = (first_dir_sector + 1) * SECTOR_SIZE + 5 * 128 + 120
     struct.pack_into("<Q", data, size_offset, size)
     return data
 
 def test_mini_chain_shorter_than_declared_size_raises_structure(tmp_path: Path) -> None:
+
     streams = make_rows_msi(16)
     assert len(streams["stream_table"]) == 64
     data = patch_stream_declared_size(bytearray(build_compound_file(streams)), 128)
@@ -1040,6 +1118,7 @@ def test_mini_chain_shorter_than_declared_size_raises_structure(tmp_path: Path) 
         read_table(path, "stream_table")
 
 def test_regular_chain_shorter_than_declared_size_raises_structure(tmp_path: Path) -> None:
+
     streams = make_rows_msi(1024)
     assert len(streams["stream_table"]) == 4096
     data = patch_stream_declared_size(bytearray(build_compound_file(streams)), 4608)
@@ -1049,6 +1128,7 @@ def test_regular_chain_shorter_than_declared_size_raises_structure(tmp_path: Pat
         read_table(path, "stream_table")
 
 def test_difat_fat_sector_count_mismatch_raises_structure(tmp_path: Path) -> None:
+
     num_fat_offset = 44
     assert struct.unpack_from("<I", SAMPLE_PATH.read_bytes(), num_fat_offset)[0] == 29
     path = patched_sample(tmp_path, num_fat_offset, struct.pack("<I", 30))
@@ -1056,6 +1136,7 @@ def test_difat_fat_sector_count_mismatch_raises_structure(tmp_path: Path) -> Non
         read_table(path, "Property")
 
 def test_difat_walked_sector_count_mismatch_raises_structure(tmp_path: Path) -> None:
+
     streams = make_rows_msi(1_792_000)
     data = bytearray(build_compound_file(streams))
     declared: int = struct.unpack_from("<I", bytes(data), 72)[0]
@@ -1067,6 +1148,7 @@ def test_difat_walked_sector_count_mismatch_raises_structure(tmp_path: Path) -> 
         read_table(path, "stream_table")
 
 def test_difat_chain_loop_without_honest_header_raises_structure(tmp_path: Path) -> None:
+
     header = bytearray(SECTOR_SIZE)
     header[0:8] = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
     struct.pack_into("<H", header, 24, 0x003E)
@@ -1095,6 +1177,7 @@ def test_difat_chain_loop_without_honest_header_raises_structure(tmp_path: Path)
         resource.setrlimit(resource.RLIMIT_AS, (old_soft, hard))
 
 def test_minifat_chain_length_mismatch_raises_structure(tmp_path: Path) -> None:
+
     streams = make_rows_msi(16)
     data = bytearray(build_compound_file(streams))
     assert struct.unpack_from("<I", bytes(data), 64)[0] == 1
@@ -1105,6 +1188,7 @@ def test_minifat_chain_length_mismatch_raises_structure(tmp_path: Path) -> None:
         read_table(path, "stream_table")
 
 def test_mini_chain_longer_than_declared_size_raises_structure(tmp_path: Path) -> None:
+
     streams = make_rows_msi(16)
     data = bytearray(build_compound_file(streams))
     minifat_sector: int = struct.unpack_from("<I", bytes(data), 60)[0]
@@ -1117,6 +1201,7 @@ def test_mini_chain_longer_than_declared_size_raises_structure(tmp_path: Path) -
         read_table(path, "stream_table")
 
 def test_mini_chain_unit_beyond_mini_stream_raises_structure(tmp_path: Path) -> None:
+
     streams = make_rows_msi(16)
     data = patch_stream_declared_size(bytearray(build_compound_file(streams)), 128)
     minifat_sector: int = struct.unpack_from("<I", bytes(data), 60)[0]
@@ -1132,6 +1217,7 @@ def test_mini_chain_unit_beyond_mini_stream_raises_structure(tmp_path: Path) -> 
     "required", ["_StringPool", "_StringData", "_Tables", "_Columns"]
 )
 def test_missing_required_stream_raises_structure(tmp_path: Path, required: str) -> None:
+
     streams = make_rows_msi(16)
     del streams[required]
     path = write_streams_msi(tmp_path, f"no-{required.strip('_').lower()}.msi", streams)
@@ -1139,6 +1225,7 @@ def test_missing_required_stream_raises_structure(tmp_path: Path, required: str)
         read_table(path, "stream_table")
 
 def test_column_numbers_not_continuous_raises_structure(tmp_path: Path) -> None:
+
     streams = make_mini_msi(
         pool_entries=[None, b"x", b"stream_table", b"col_a", b"col_b"],
         table_names=["stream_table"],
@@ -1150,6 +1237,7 @@ def test_column_numbers_not_continuous_raises_structure(tmp_path: Path) -> None:
         read_table(path, "stream_table")
 
 def test_string_data_trailing_bytes_raise_structure(tmp_path: Path) -> None:
+
     streams = make_rows_msi(16)
     streams["_StringData"] += b"trailing"
     path = write_streams_msi(tmp_path, "pool-trailing.msi", streams)
@@ -1157,6 +1245,7 @@ def test_string_data_trailing_bytes_raise_structure(tmp_path: Path) -> None:
         read_table(path, "stream_table")
 
 def test_directory_entry_name_length_out_of_range_raises_structure(tmp_path: Path) -> None:
+
     streams = make_rows_msi(16)
     data = bytearray(build_compound_file(streams))
     first_dir_sector: int = struct.unpack_from("<I", bytes(data), 48)[0]
@@ -1169,6 +1258,7 @@ def test_directory_entry_name_length_out_of_range_raises_structure(tmp_path: Pat
         read_table(path, "stream_table")
 
 def test_integer_column_width_not_2_or_4_raises_unsupported(tmp_path: Path) -> None:
+
     streams = make_mini_msi(
         pool_entries=[None, b"x", b"stream_table", b"col_a", b"col_b"],
         table_names=["stream_table"],
@@ -1180,6 +1270,7 @@ def test_integer_column_width_not_2_or_4_raises_unsupported(tmp_path: Path) -> N
         read_table(path, "stream_table")
 
 def test_table_with_columns_but_no_stream_reads_empty(tmp_path: Path) -> None:
+
     streams = make_mini_msi(
         pool_entries=[None, b"x", b"ghost", b"col_a"],
         table_names=["ghost"],

@@ -49,6 +49,7 @@ class EmbeddedAgentDispatcherTest {
   void setUp() {
     kernel = mock(AgentKernel.class);
     catalog = mock(com.wxcount.kailash.sdk.spi.InstanceCatalog.class);
+
     org.mockito.Mockito.when(catalog.require(any(), any()))
         .thenAnswer(inv -> handleOf(inv.getArgument(0), inv.getArgument(1)));
     dispatcher = new EmbeddedAgentDispatcher(kernel, catalog);

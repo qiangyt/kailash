@@ -27,13 +27,16 @@ class PagedModelSlotView {
 
     static validateJSON(data) {
         if (data['content']) {
+
             if (!Array.isArray(data['content'])) {
                 throw new Error("Expected the field `content` to be an array in the JSON data but got " + data['content']);
             }
+
             for (const item of data['content']) {
                 SlotView.validateJSON(item);
             };
         }
+
         if (data['page']) {
           PageMetadata.validateJSON(data['page']);
         }

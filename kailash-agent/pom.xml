@@ -27,21 +27,25 @@
     </properties>
 
     <dependencies>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-sdk</artifactId>
             <version>${project.version}</version>
         </dependency>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-agent-core</artifactId>
             <version>${project.version}</version>
         </dependency>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-cdp-relay</artifactId>
             <version>${project.version}</version>
         </dependency>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>wxcount-ijsonrpc</artifactId>
@@ -62,6 +66,7 @@
             <artifactId>kailash-plugin-redis-driver</artifactId>
             <version>${project.version}</version>
         </dependency>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-plugin-redis-pinned-driver</artifactId>
@@ -116,6 +121,7 @@
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
         </dependency>
+
         <dependency>
             <groupId>com.github.spotbugs</groupId>
             <artifactId>spotbugs-annotations</artifactId>
@@ -140,6 +146,7 @@
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-cdp-relay</artifactId>

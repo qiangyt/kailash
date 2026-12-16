@@ -138,6 +138,7 @@ func (a *SlotListControllerAPIService) ListSlotsExecute(r ApiListSlotsRequest) (
 		parameterAddToHeaderOrQuery(localVarQueryParams, "sort", defaultValue, "form", "")
 		r.sort = &defaultValue
 	}
+
 	localVarHTTPContentTypes := []string{}
 
 	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
@@ -280,6 +281,7 @@ func (a *SlotListControllerAPIService) ListSnapshotsExecute(r ApiListSnapshotsRe
 		parameterAddToHeaderOrQuery(localVarQueryParams, "sort", defaultValue, "form", "")
 		r.sort = &defaultValue
 	}
+
 	localVarHTTPContentTypes := []string{}
 
 	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)

@@ -28,6 +28,7 @@ class EsSnapshotCodecTest {
     rich.put("tags", List.of("a", "b", "café"));
     rich.put("nested", Map.of("depth", 2, "score", -7));
     Map<String, Object> plain = Map.of("content", "hello", "chunk_index", 0);
+
     tools.jackson.databind.JsonNode indexConfig =
         new tools.jackson.databind.ObjectMapper()
             .readTree("{\"settings\":{\"number_of_shards\":1},\"mappings\":{}}");

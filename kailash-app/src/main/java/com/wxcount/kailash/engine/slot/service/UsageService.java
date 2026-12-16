@@ -142,6 +142,7 @@ public class UsageService {
         owners.add(row.getOwnerUserId());
       }
     }
+
     for (SnapshotEntity row : snapshotRepository.findAll(snapshotOwnerAttributedSpec())) {
       if (row.getOwner() != null) {
         owners.add(row.getOwner());
@@ -182,6 +183,7 @@ public class UsageService {
         }
       } else if (AuditEventType.RELEASE.name().equals(eventType)) {
         releaseCount++;
+
         if (AuditEventRecord.OUTCOME_SUCCESS.equals(outcome) && row.getSlotLifetimeMs() != null) {
           totalLifetimeMs += row.getSlotLifetimeMs();
           maxLifetimeMs = Math.max(maxLifetimeMs, row.getSlotLifetimeMs());

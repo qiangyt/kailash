@@ -79,6 +79,7 @@ public record InstanceDescriptor(
    * InstanceHandle#toDescriptor}), which carry no probe-time data; only the instances list endpoint
    * fills them from the live {@code ka_instance} row.
    */
+
   @SuppressWarnings("PMD.ExcessiveParameterList")
   public InstanceDescriptor(
       String name,
@@ -126,6 +127,7 @@ public record InstanceDescriptor(
    * @param capacity capacity cap
    * @param agentId owning agent account of the instance
    */
+
   @SuppressWarnings("PMD.ExcessiveParameterList")
   public InstanceDescriptor(
       String name,

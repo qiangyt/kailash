@@ -61,6 +61,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Component
 @Slf4j
+
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class SlotFacade implements SlotApi {
 
@@ -156,6 +157,7 @@ public class SlotFacade implements SlotApi {
   private Slot acquireOnce(
       AcquireRequest request, String owner, PlacementIdentity identity, boolean idempotencyRetry) {
     long startMillis = System.currentTimeMillis();
+
     Slot idempotent = idempotentPrecheckOrNull(request, owner);
     if (idempotent != null) {
       return idempotent;
@@ -198,6 +200,7 @@ public class SlotFacade implements SlotApi {
           slot.getSlotId(),
           request.spec().category(),
           e);
+
       try {
         deprovisionWithGuard(slot);
       } catch (RuntimeException cleanupEx) {
@@ -224,6 +227,7 @@ public class SlotFacade implements SlotApi {
             hit -> {
               Slot out =
                   slotService.dispatchIdempotentHit(key, hit, request.spec(), request.snapshotId());
+
               metrics.incrementIdempotentHit();
               return out;
             })
@@ -283,7 +287,9 @@ public class SlotFacade implements SlotApi {
               + request.spec().category()
               + "]");
     }
+
     providerSnapshotGuard.requireUsableByTenant(snap.getAgentId(), requesterTenantId);
+
     return new ResolvedSnapshot(
         snap.getSnapshotRef(),
         new InstanceService.SnapshotAffinity(snap.getSourceInstanceName(), snap.getAgentId()));
@@ -335,6 +341,7 @@ public class SlotFacade implements SlotApi {
             throw e;
           }
           last = e;
+
           log.info(
               "[slot-facade] WAIT retry, category={}, capacity still full, message={}",
               request.spec().category(),
@@ -351,6 +358,7 @@ public class SlotFacade implements SlotApi {
           }
         }
       }
+
       log.warn(
           "[slot-facade] WAIT timeout after {}, category={}",
           waitProperties.getWaitTimeout(),
@@ -381,6 +389,7 @@ public class SlotFacade implements SlotApi {
           slotId,
           slot.getCategory(),
           e);
+
       try {
         deprovisionWithGuard(slot);
       } catch (RuntimeException cleanupEx) {
@@ -542,6 +551,7 @@ public class SlotFacade implements SlotApi {
         if (!self.getObject().reconcileClaimInTransaction(slotId, status)) {
           return;
         }
+
         deprovisionWithGuard(stuck);
         self.getObject().reconcileAllocatingInTransaction(slotId);
         log.info(
@@ -553,6 +563,7 @@ public class SlotFacade implements SlotApi {
         if (!self.getObject().reconcileClaimInTransaction(slotId, status)) {
           return;
         }
+
         deprovisionWithGuard(stuck);
         self.getObject()
             .releaseFinalizeInTransaction(
@@ -594,6 +605,7 @@ public class SlotFacade implements SlotApi {
             slotId,
             status);
       }
+
       default ->
           throw new InternalErrorException(
               SystemErrorCode.ILLEGAL_STATE,
@@ -636,6 +648,7 @@ public class SlotFacade implements SlotApi {
   @Override
   public Snapshot snapshot(String slotId, SnapshotCreateRequest body) {
     long startMillis = System.currentTimeMillis();
+
     boolean autoDeleteOnRelease = body == null || body.effectiveAutoDeleteOnRelease();
     SlotSnapshotClaim claim =
         self.getObject().snapshotClaimInTransaction(slotId, autoDeleteOnRelease);
@@ -663,6 +676,7 @@ public class SlotFacade implements SlotApi {
         snap.getSlotId(),
         snap.getCreatedAt(),
         snap.isAutoDeleteOnRelease(),
+
         snap.getSizeBytes(),
         snap.getCategory(),
         snap.getAgentId(),

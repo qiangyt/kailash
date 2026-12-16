@@ -113,6 +113,7 @@ public final class MysqlSnapshotCodec {
     if (v == null) {
       return new TypedValue(TAG_NULL, null);
     }
+
     return switch (v) {
       case Boolean b -> new TypedValue(TAG_BOOLEAN, b.toString());
       case Short s -> new TypedValue(TAG_SHORT, s.toString());

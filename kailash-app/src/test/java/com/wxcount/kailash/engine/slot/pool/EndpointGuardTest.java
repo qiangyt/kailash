@@ -74,6 +74,7 @@ class EndpointGuardTest {
         BadRequestException.class,
         () -> EndpointGuard.check("http:///no-host"),
         "URL with no host should be rejected");
+
     assertThrows(
         BadRequestException.class,
         () -> EndpointGuard.check("http://::1/"),

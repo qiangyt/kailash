@@ -439,6 +439,7 @@ class AuditQueryServiceTest {
     ArgumentCaptor<Specification<AuditEventEntity>> captor =
         ArgumentCaptor.forClass(Specification.class);
     verify(repository).findAll(captor.capture(), any(Pageable.class));
+
     captor
         .getValue()
         .toPredicate(mock(Root.class), mock(CriteriaQuery.class), mock(CriteriaBuilder.class));

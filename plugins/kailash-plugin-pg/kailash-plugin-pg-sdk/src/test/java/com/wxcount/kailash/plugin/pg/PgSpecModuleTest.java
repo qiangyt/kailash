@@ -66,12 +66,14 @@ class PgSpecModuleTest {
   @Test
   void module_toSeedPayload_delegatesToTranslator() {
     PgSlotSpec spec = new PgSlotSpec("logs", new PgSeedSpec(List.of()), null);
+
     org.assertj.core.api.Assertions.assertThat(new PgSpecModule().toSeedPayload(spec)).isNull();
   }
 
   @Test
   void module_toSeedPayload_twoArg_delegatesToTranslator() {
     PgSlotSpec persisted = new PgSlotSpec("logs", new PgSeedSpec(List.of()), null);
+
     org.assertj.core.api.Assertions.assertThat(
             new PgSpecModule().toSeedPayload(persisted, new PgSeedSpec(List.of())))
         .isNull();

@@ -9,6 +9,7 @@ export type QueryPatch = Record<string, string | undefined>;
 
 export interface UrlStateHandle {
   readParam(key: string): string | undefined;
+
   applyQuery(patch: QueryPatch, opts?: { mode?: "replace" | "push" }): void;
 }
 

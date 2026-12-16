@@ -98,6 +98,7 @@ class SlotFacadeTransitionTest {
     driver = mock(SlotDriver.class);
     when(driver.categoryId()).thenReturn(CATEGORY);
     InstanceService instanceService = mock(InstanceService.class);
+
     when(instanceService.selectAndLock(any(), any(), any(), any(), any()))
         .thenReturn(ServiceTestStubs.placedOn(CATEGORY, "facade-it-instance"));
     when(instanceService.findInstance(CATEGORY, "facade-it-instance"))
@@ -285,6 +286,7 @@ class SlotFacadeTransitionTest {
 
     assertThat(slotStore.findById("rel-f6a")).isEmpty();
     assertThat(slotStore.findById("rel-f6b")).isEmpty();
+
     verify(driver, times(1)).deprovision(argThat(s -> s != null && "rel-f6a".equals(s.slotId())));
     verify(driver, times(1)).deprovision(argThat(s -> s != null && "rel-f6b".equals(s.slotId())));
   }
@@ -316,7 +318,9 @@ class SlotFacadeTransitionTest {
     assertThatThrownBy(() -> facade.snapshot("snap-f8", null))
         .isInstanceOf(ForbiddenException.class)
         .hasMessageContaining("belongs to another user");
+
     verify(driver, never()).snapshot( any( ShellRequest.class));
+
     assertThat(slotStore.findById("snap-f8").orElseThrow().getStatus())
         .isEqualTo(SlotStatus.PROVISIONED);
   }
@@ -371,6 +375,7 @@ class SlotFacadeTransitionTest {
     facade.reconcileStuckSlot(stuck);
 
     verify(driver, never()).deprovision( any( ShellRequest.class));
+
     assertThat(slotStore.findById("stuck-f12").orElseThrow().getStatus())
         .isEqualTo(SlotStatus.FAILED);
   }
@@ -400,6 +405,7 @@ class SlotFacadeTransitionTest {
     facade.reconcileStuckSlot(stuck);
 
     verify(driver, never()).deprovision( any( ShellRequest.class));
+
     SlotEntity row = slotStore.findById("stuck-f14").orElseThrow();
     assertThat(row.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
     assertThat(row.getPrevStatus()).isNull();
@@ -414,6 +420,7 @@ class SlotFacadeTransitionTest {
     facade.reconcileStuckSlot(fresh);
 
     verify(driver, never()).deprovision( any( ShellRequest.class));
+
     assertThat(slotStore.findById("stuck-f15").orElseThrow().getStatus())
         .isEqualTo(SlotStatus.ALLOCATING);
   }

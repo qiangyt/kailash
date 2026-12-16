@@ -165,6 +165,7 @@ class AgentOperationServiceTest {
     assertThat(operation.getStatus()).isEqualTo(OperationStatus.SUCCEEDED);
     assertThat(operation.getResult()).isEqualTo(resultJson);
     assertThat(operation.getFinishedAt()).isNotNull();
+
     ArgumentCaptor<Object> params = ArgumentCaptor.forClass(Object.class);
     verify(jsonRpcServer)
         .invoke(
@@ -178,6 +179,7 @@ class AgentOperationServiceTest {
     assertThat(paramsNode.get("slotId").asString()).isEqualTo(SLOT_ID);
     assertThat(paramsNode.get("instanceName").asString()).isEqualTo(INSTANCE);
     assertThat(paramsNode.get("payload").asString()).isEqualTo(acquirePayload(null));
+
     InOrder writeBeforeAck = inOrder(repository, jsonRpcServer);
     writeBeforeAck
         .verify(repository)
@@ -222,6 +224,7 @@ class AgentOperationServiceTest {
             "{\"error\":{\"httpStatus\":404,\"messageKey\":\"kailash.slot.not_found\","
                 + "\"message\":\"slot missing\"}}");
     assertThat(operation.getFinishedAt()).isNotNull();
+
     verify(jsonRpcServer).sendResultAck(AGENT_A, operation.getId());
   }
 
@@ -430,6 +433,7 @@ class AgentOperationServiceTest {
     OperationEntity operation = operations.get(operationId);
     assertThat(operation.getStatus()).isEqualTo(OperationStatus.CANCELLED);
     assertThat(operation.getResult()).isEqualTo(acquireResult("kg-late", "slot-user-1"));
+
     OperationEntity compensation = onlyDeprovision();
     assertThat(compensation.getStatus()).isEqualTo(OperationStatus.SENT);
     verify(jsonRpcServer).sendResultAck(AGENT_A, operationId);
@@ -763,12 +767,14 @@ class AgentOperationServiceTest {
         .satisfies(
             exception -> {
               BaseException remote = (BaseException) exception;
+
               assertThat(remote.getHttpStatus()).isEqualTo(embedded.getHttpStatus());
               assertThat(remote.getErrorCode()).isEqualTo(embedded.getErrorCode());
               assertThat(remote.getErrorCode().messageKey())
                   .isEqualTo(embedded.getErrorCode().messageKey());
               assertThat(remote.getMessage()).isEqualTo(embedded.getMessage());
               assertThat(remote.getArgs()).containsExactly("chrome");
+
               MessageFormat template = new MessageFormat("invalid argument: {0}");
               assertThat(template.format(remote.getArgs()))
                   .isEqualTo(template.format(embedded.getArgs()))
@@ -805,9 +811,11 @@ class AgentOperationServiceTest {
     assertThat(operation.getStatus()).isEqualTo(OperationStatus.CANCELLED);
     assertThat(operation.getResult()).isEqualTo("{\"done\":true}");
     assertThat(operation.getFinishedAt()).isEqualTo(finishedAt);
+
     InOrder writeBeforeAck = inOrder(repository, jsonRpcServer);
     writeBeforeAck.verify(repository).recordCancelledResult(operation.getId(), "{\"done\":true}");
     writeBeforeAck.verify(jsonRpcServer).sendResultAck(AGENT_A, operation.getId());
+
     assertThat(operations).hasSize(1);
     verify(jsonRpcServer, never()).invoke(eq(AGENT_A), eq("slot.deprovision"), any(), any(), any());
   }
@@ -901,6 +909,7 @@ class AgentOperationServiceTest {
     String lateResult = acquireResult("kg-acquire", "slot-user-1");
 
     service.recordLateResult(AGENT_A, operation.getId(), true, lateResult);
+
     service.recordLateResult(AGENT_A, operation.getId(), true, lateResult);
 
     assertThat(operation.getStatus()).isEqualTo(OperationStatus.CANCELLED);
@@ -921,6 +930,7 @@ class AgentOperationServiceTest {
     assertThat(payload.has("snapshotRef")).isFalse();
     assertThat(payload.has("credentials")).isFalse();
     assertThat(payload.get("spec").has("credentials")).isFalse();
+
     verify(jsonRpcServer, times(1))
         .invoke(eq(AGENT_A), eq("slot.deprovision"), any(), any(Duration.class), any());
     verify(jsonRpcServer, times(2)).sendResultAck(AGENT_A, operation.getId());
@@ -1096,7 +1106,9 @@ class AgentOperationServiceTest {
     assertThat(compensation.getResult()).isEqualTo("{}");
     assertThat(compensation.getFinishedAt()).isNotNull();
     verify(jsonRpcServer).sendResultAck(AGENT_A, compensation.getId());
+
     verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1157,7 +1169,9 @@ class AgentOperationServiceTest {
     OperationEntity compensation = onlyDeprovision();
     assertThat(compensation.getStatus()).isEqualTo(OperationStatus.DISCONNECTED);
     assertThat(compensation.getFinishedAt()).isNull();
+
     verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1182,7 +1196,9 @@ class AgentOperationServiceTest {
     assertThat(compensation.getStatus())
         .as("翻 DISCONNECTED 落败（返回 0）——行保持 SENT，日志记 applied=false")
         .isEqualTo(OperationStatus.SENT);
+
     verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1204,7 +1220,9 @@ class AgentOperationServiceTest {
     assertThat(compensation.getStatus())
         .as("翻 CANCELLED 落败——行保持 SENT，日志记 applied=false")
         .isEqualTo(OperationStatus.SENT);
+
     verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1258,6 +1276,7 @@ class AgentOperationServiceTest {
     assertThat(sent.getStatus()).isEqualTo(OperationStatus.CANCELLED);
     assertThat(sent.getFinishedAt()).isNotNull();
     assertThat(displaced.getStatus()).isEqualTo(OperationStatus.CANCELLED);
+
     assertThat(terminal.getStatus()).isEqualTo(OperationStatus.SUCCEEDED);
     assertThat(terminal.getFinishedAt()).isNotNull();
   }
@@ -1278,7 +1297,9 @@ class AgentOperationServiceTest {
     assertThat(displaced.getFinishedAt()).isNull();
     assertThat(sent.getStatus()).isEqualTo(OperationStatus.SENT);
     assertThat(sent.getFinishedAt()).isNull();
+
     verify(jsonRpcServer, never()).sendResultAck( anyString(), anyString());
+
   }
 
   @Test
@@ -1291,7 +1312,9 @@ class AgentOperationServiceTest {
 
     assertThat(displaced.getStatus()).isEqualTo(OperationStatus.DISCONNECTED);
     assertThat(displaced.getFinishedAt()).isNull();
+
     verify(jsonRpcServer, never()).sendResultAck( anyString(), anyString());
+
   }
 
   @Test
@@ -1312,6 +1335,7 @@ class AgentOperationServiceTest {
     assertThat(displaced.getStatus()).isEqualTo(OperationStatus.SUCCEEDED);
     assertThat(displaced.getResult()).isEqualTo(acquireResult("kg-acquire", "slot-user-1"));
     verify(jsonRpcServer).sendResultAck(AGENT_A, displaced.getId());
+
     OperationEntity compensation = onlyDeprovision();
     assertThat(compensation.getStatus()).isEqualTo(OperationStatus.SENT);
     verify(jsonRpcServer)
@@ -1461,6 +1485,7 @@ class AgentOperationServiceTest {
     assertThat(succeeded.getStatus()).isEqualTo(OperationStatus.SUCCEEDED);
     assertThat(succeeded.getResult()).as("首个终态的 result 不被补报覆写").isEqualTo("{\"first\":true}");
     verify(jsonRpcServer, times(1)).sendResultAck(AGENT_A, succeeded.getId());
+
     verify(repository, never()).recordCancelledResult(anyString(), any());
   }
 
@@ -1496,7 +1521,9 @@ class AgentOperationServiceTest {
             new AgentMessages.OpReport(stranded.getId(), "notReceived", null, null)));
 
     assertThat(stranded.getStatus()).isEqualTo(OperationStatus.SENT);
+
     verify(jsonRpcServer, never()).sendResultAck( anyString(), anyString());
+
   }
 
   @Test
@@ -1514,7 +1541,9 @@ class AgentOperationServiceTest {
                         foreign.getId(), "completed", "SUCCEEDED", "{\"done\":true}"))));
 
     assertThat(foreign.getStatus()).isEqualTo(OperationStatus.SENT);
+
     verify(jsonRpcServer, never()).sendResultAck( anyString(), anyString());
+
   }
 
   @Test
@@ -1640,7 +1669,9 @@ class AgentOperationServiceTest {
 
     assertThat(flagged).isEqualTo(0);
     assertThat(deprovision.getStatus()).isEqualTo(OperationStatus.DISCONNECTED);
+
     verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1657,7 +1688,9 @@ class AgentOperationServiceTest {
 
     assertThat(flagged).isEqualTo(0);
     assertThat(compensation.getStatus()).isEqualTo(OperationStatus.DISCONNECTED);
+
     verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1676,7 +1709,9 @@ class AgentOperationServiceTest {
 
     assertThat(flagged).isEqualTo(0);
     assertThat(compensation.getStatus()).isEqualTo(OperationStatus.DISCONNECTED);
+
     verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1716,7 +1751,9 @@ class AgentOperationServiceTest {
     int alerted = service.alertStuckUnresolvedOperations(Instant.parse("2026-01-02T00:00:00Z"));
 
     assertThat(alerted).isZero();
+
     verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1727,7 +1764,9 @@ class AgentOperationServiceTest {
     int alerted = service.alertStuckUnresolvedOperations(Instant.parse("2026-01-02T00:00:00Z"));
 
     assertThat(alerted).isZero();
+
     verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1740,7 +1779,9 @@ class AgentOperationServiceTest {
 
     assertThat(alerted).isZero();
     assertThat(compensation.getStatus()).isEqualTo(OperationStatus.DISCONNECTED);
+
     verify(auditService, never()).record( any( AuditEventRecord.class));
+
   }
 
   @Test
@@ -1799,6 +1840,7 @@ class AgentOperationServiceTest {
     service.reconcileWithAgent(AGENT_A);
 
     verify(repository, never()).updateStatus( anyString(), any(), any(), any());
+
   }
 
   @Test
@@ -1818,6 +1860,7 @@ class AgentOperationServiceTest {
     service.reconcileWithAgent(AGENT_A);
 
     verify(repository, never()).updateStatus( anyString(), any(), any(), any());
+
   }
 
   @Test
@@ -1837,6 +1880,7 @@ class AgentOperationServiceTest {
     service.reconcileWithAgent(AGENT_A);
 
     verify(repository, never()).updateStatus( anyString(), any(), any(), any());
+
   }
 
   @Test
@@ -1857,6 +1901,7 @@ class AgentOperationServiceTest {
     service.reconcileWithAgent(AGENT_A);
 
     verify(repository, never()).updateStatus( anyString(), any(), any(), any());
+
   }
 
   @Test
@@ -1868,6 +1913,7 @@ class AgentOperationServiceTest {
                 operations.values().stream()
                     .filter(candidate -> candidate.getStatus() == OperationStatus.SENT)
                     .toList());
+
     when(jsonRpcServer.invoke(eq(AGENT_A), eq("agent.reconcileOps"), any(), any(Duration.class)))
         .thenReturn(
             CompletableFuture.completedFuture(
@@ -2012,6 +2058,7 @@ class AgentOperationServiceTest {
     assertThat(accepted).as("内嵌直调对账被接受（非忙门跳过）").isTrue();
     reconciler.reconcile(java.util.Set.of(), Instant.now().plusSeconds(120));
     assertThat(Files.exists(tempDir.resolve("ref-orphan.snap"))).as("对账器按清单（空）清掉出窗孤儿文件").isFalse();
+
     verify(jsonRpcServer, never()).invoke(anyString(), anyString(), any(), any(Duration.class));
     verify(jsonRpcServer, never())
         .invoke(anyString(), anyString(), any(), any(Duration.class), any());
@@ -2045,6 +2092,7 @@ class AgentOperationServiceTest {
     assertThat(accepted).as("自定义 embedded-id 走内嵌直调且被接受").isTrue();
     reconciler.reconcile(java.util.Set.of(), Instant.now().plusSeconds(120));
     assertThat(Files.exists(tempDir.resolve("ref-orphan.snap"))).as("对账器按清单（空）清掉出窗孤儿文件").isFalse();
+
     verify(jsonRpcServer, never()).invoke(anyString(), anyString(), any(), any(Duration.class));
     verify(jsonRpcServer, never())
         .invoke(anyString(), anyString(), any(), any(Duration.class), any());
@@ -2070,6 +2118,7 @@ class AgentOperationServiceTest {
             .get(2, TimeUnit.SECONDS);
 
     assertThat(accepted).as("缺省约定值在覆写后按普通 agent 走 WS").isTrue();
+
     verify(jsonRpcServer, times(1))
         .invoke(
             eq(AgentSlotDriverResolver.EMBEDDED_AGENT_ID),
@@ -2176,7 +2225,9 @@ class AgentOperationServiceTest {
         AGENT_A, List.of(new AgentMessages.OpReport(stranded.getId(), "completed", "WEIRD", null)));
 
     assertThat(stranded.getStatus()).isEqualTo(OperationStatus.SENT);
+
     verify(repository, never()).updateStatus( anyString(), any(), any(), any());
+
   }
 
   @Test

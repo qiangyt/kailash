@@ -27,6 +27,7 @@ func CurrentUserSID() (string, error) {
 	if err := windows.ConvertSidToStringSid(tu.User.Sid, &s); err != nil {
 		return "", i18n.Errorf("failed to convert user SID to string: %w", err)
 	}
+
 	defer windows.LocalFree((windows.Handle)(unsafe.Pointer(s)))
 	return windows.UTF16ToString((*[256]uint16)(unsafe.Pointer(s))[:]), nil
 }
@@ -41,12 +42,18 @@ func ScheduledTaskName() (string, error) {
 
 type schedtaskManager struct {
 	run cmdRunner
+
 	taskName string
+
 	stateDir      string
 	expectedPaths []string
+
 	alive func(pid int, expected ...string) bool
+
 	aliveState func(pid int, expected ...string) ProcessState
+
 	reg RegStore
+
 	uiPath string
 }
 
@@ -98,6 +105,7 @@ func ScheduledTaskXML(run func(timeout time.Duration, name string, args ...strin
 		if !exists {
 			return false, "", nil
 		}
+
 		return false, "", i18n.Errorf("schtasks /query /xml exit code %d: %s", code, strings.TrimSpace(out))
 	}
 	return true, decodeSchtasksOutput(out), nil
@@ -216,6 +224,7 @@ func (m *schedtaskManager) SetAutostart(on bool) error {
 		if err := m.runOK("/change", "/tn", m.taskName, "/enable"); err != nil {
 			return i18n.Errorf("failed to enable the scheduled task: %w", err)
 		}
+
 		if err := m.reg.SetString(WindowsRunKeyPath, UIBinName, m.uiPath, false); err != nil {
 			return i18n.Errorf("failed to write the tray autostart registry value: %w", err)
 		}
@@ -250,6 +259,7 @@ func (m *schedtaskManager) Stop() error {
 			return i18n.Errorf("failed to disable the scheduled task: %w", err)
 		}
 	}
+
 	pid, err := runstate.ReadPID(m.stateDir)
 	if err != nil {
 		return nil

@@ -31,6 +31,7 @@ class TopologyProxy:
     async def handle_forward(
         self, client_reader: asyncio.StreamReader, client_writer: asyncio.StreamWriter
     ) -> None:
+
         if self.state.cut or self.state.draining:
             logging.info("connection rejected")
             client_writer.close()
@@ -67,6 +68,7 @@ class TopologyProxy:
     async def _pump_requests(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
+
         while not self.state.cut and not self.state.draining:
             chunk = await reader.read(65536)
             if not chunk or self.state.cut or self.state.draining:
@@ -77,6 +79,7 @@ class TopologyProxy:
     async def _pump_responses(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
+
         while not self.state.cut:
             chunk = await reader.read(65536)
             if not chunk:
@@ -97,6 +100,7 @@ class TopologyProxy:
     async def handle_control(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
+
         try:
             header = await reader.readuntil(b"\r\n\r\n")
             if len(header) > 8192:
@@ -158,6 +162,7 @@ class TopologyProxy:
         return 200, self._public_state()
 
 async def async_main() -> None:
+
     target_host = os.environ.get("MIXED_PROXY_TARGET_HOST", "control")
     target_port = int(os.environ.get("MIXED_PROXY_TARGET_PORT", "18080"))
     proxy = TopologyProxy(target_host, target_port)

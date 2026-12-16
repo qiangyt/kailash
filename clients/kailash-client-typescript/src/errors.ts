@@ -9,8 +9,11 @@ export class KailashApiError extends Error {
   override name: "KailashApiError" = "KailashApiError";
 
   constructor(
+
     readonly status: number,
+
     message: string,
+
     readonly messageKey?: string,
   ) {
     super(message);

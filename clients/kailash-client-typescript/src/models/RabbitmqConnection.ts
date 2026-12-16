@@ -2,12 +2,18 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface RabbitmqConnection {
     category?: string;
+
     host?: string;
+
     managementUrl?: string;
+
     port?: number;
+
     scheme?: string;
+
     vhost?: string;
 }
 

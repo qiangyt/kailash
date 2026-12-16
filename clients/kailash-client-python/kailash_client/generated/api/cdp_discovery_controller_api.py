@@ -167,6 +167,7 @@ class CdpDiscoveryControllerApi:
 
         if slot_id is not None:
             _path_params['slotId'] = slot_id
+
         if host is not None:
             _header_params['Host'] = host
 
@@ -343,6 +344,7 @@ class CdpDiscoveryControllerApi:
 
         if slot_id is not None:
             _path_params['slotId'] = slot_id
+
         if host is not None:
             _header_params['Host'] = host
 

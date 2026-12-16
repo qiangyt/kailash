@@ -40,6 +40,7 @@ jobs:
           if ! git cat-file -e gh-pages:index.html 2>/dev/null; then
             mike set-default --push dev
           fi
+
       - name: Sync root 404 redirect
         run: python3 docs.py deploy-404 dev
       - name: Publish release line
@@ -54,4 +55,5 @@ jobs:
       - name: Request Pages build
         env:
           GH_TOKEN: ${{ github.token }}
+
         run: gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds"

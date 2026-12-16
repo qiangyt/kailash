@@ -27,6 +27,7 @@ class ChangePasswordRequest {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));
             }
         }
+
         if (data['newPassword'] && !(typeof data['newPassword'] === 'string' || data['newPassword'] instanceof String)) {
             throw new Error("Expected the field `newPassword` to be a primitive type in the JSON string but got " + data['newPassword']);
         }

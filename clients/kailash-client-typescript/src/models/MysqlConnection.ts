@@ -2,11 +2,16 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface MysqlConnection {
     category?: string;
+
     database?: string;
+
     host?: string;
+
     port?: number;
+
     scheme?: string;
 }
 

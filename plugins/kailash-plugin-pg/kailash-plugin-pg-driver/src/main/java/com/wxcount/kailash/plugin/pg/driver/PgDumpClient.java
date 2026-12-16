@@ -79,6 +79,7 @@ public final class PgDumpClient {
     long start = System.nanoTime();
     byte[] output = runProcess(command, environment, "pg_dump");
     long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
+
     log.info(
         "[pg-driver] pg_dump ok: schema={}, db={}, elapsedMs={}, bytes={}",
         schema,
@@ -195,6 +196,7 @@ public final class PgDumpClient {
     }
     ByteArrayOutputStream stdoutBuffer = new ByteArrayOutputStream();
     ByteArrayOutputStream stderrBuffer = new ByteArrayOutputStream();
+
     AtomicReference<IOException> stdoutDrainFailure = new AtomicReference<>();
     Thread stdoutDrain =
         drainThread(
@@ -208,6 +210,7 @@ public final class PgDumpClient {
       if (!finished) {
         process.destroyForcibly();
         process.waitFor(KILL_GRACE_SECONDS, TimeUnit.SECONDS);
+
         boolean drained = joinDrain(stdoutDrain) & joinDrain(stderrDrain);
         throw new InternalErrorException(
             SlotErrorCode.SNAPSHOT_FAILED,
@@ -225,6 +228,7 @@ public final class PgDumpClient {
             SlotErrorCode.SNAPSHOT_FAILED,
             label + " exited with code " + exitCode + ": " + excerpt(stderrBuffer));
       }
+
       if (stdoutDrain.isAlive() || stderrDrain.isAlive()) {
         throw new InternalErrorException(
             SlotErrorCode.SNAPSHOT_FAILED,

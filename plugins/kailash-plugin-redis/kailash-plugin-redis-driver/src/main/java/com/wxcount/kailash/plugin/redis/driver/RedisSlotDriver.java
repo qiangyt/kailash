@@ -140,6 +140,7 @@ public class RedisSlotDriver implements SlotDriver {
   @Override
   public AcquireResult acquire(ShellRequest req) {
     ShellSpec spec = req.spec();
+
     if (spec.requestedCredentials() != null) {
       throw new BadRequestException(
           SlotErrorCode.SPEC_FIELD_INVALID,
@@ -153,9 +154,12 @@ public class RedisSlotDriver implements SlotDriver {
               + " isolation, no resource entity to create)");
     }
     InstanceHandle instance = requireShellInstance(req);
+
     HostAndPort address = registeredAddress(instance);
     int dbIndex = lookupDbIndex(req.resourceName());
+
     String aclUser = aclUserName(req.slotId());
+
     String channelPrefix = SlotNameDeriver.derive(req.slotId(), null, c -> false).replace('-', '_');
     String slotPassword = null;
 
@@ -163,6 +167,7 @@ public class RedisSlotDriver implements SlotDriver {
       try {
         jedis.select(dbIndex);
         jedis.flushDB();
+
         slotPassword = jedis.aclGenPass();
         jedis.aclSetUser(aclUser, AclRuleComposer.slotAclRules(slotPassword, channelPrefix));
 
@@ -174,6 +179,7 @@ public class RedisSlotDriver implements SlotDriver {
             dbIndex,
             aclUser,
             channelPrefix);
+
         return new AcquireResult(
             new SlotCredentials(aclUser, slotPassword, null),
             String.valueOf(dbIndex),
@@ -209,9 +215,11 @@ public class RedisSlotDriver implements SlotDriver {
       return;
     }
     int dbIndex = lookupDbIndex(req.resourceName());
+
     RedisConnection connection = (RedisConnection) req.connection();
     try (Jedis jedis = new Jedis(connection.host(), connection.port())) {
       SlotCredentials cred = req.slotCredentials();
+
       jedis.auth(cred.username(), cred.password());
       jedis.select(dbIndex);
       for (RedisSeedSpec.SeedEntry entry : redisSeed.entries()) {
@@ -289,6 +297,7 @@ public class RedisSlotDriver implements SlotDriver {
     InstanceHandle instance = requireShellInstance(req);
     int dbIndex = lookupDbIndex(req.resourceName());
     String ref = SNAPSHOT_REF_PREFIX + UUID.randomUUID();
+
     Map<String, KeySnapshot> data = new HashMap<>();
     long totalBytes = 0L;
 
@@ -304,6 +313,7 @@ public class RedisSlotDriver implements SlotDriver {
             long pttl = jedis.pttl(key);
             long ttlMillis = pttl < 0 ? -1L : pttl;
             data.put(key, new KeySnapshot(dumped, ttlMillis));
+
             totalBytes += (long) key.getBytes(StandardCharsets.UTF_8).length + dumped.length;
             if (totalBytes > properties.getSnapshotMaxBytes()) {
               throw new InternalErrorException(
@@ -364,6 +374,7 @@ public class RedisSlotDriver implements SlotDriver {
           "snapshot payload corrupt or unreadable, ref=" + snapshotRef,
           e);
     }
+
     InstanceHandle instance = requireShellInstance(req);
     int dbIndex = lookupDbIndex(req.resourceName());
     try (Jedis jedis = jedisFactory.apply(instance)) {
@@ -372,6 +383,7 @@ public class RedisSlotDriver implements SlotDriver {
         jedis.flushDB();
         for (Map.Entry<String, KeySnapshot> entry : data.entrySet()) {
           KeySnapshot snap = entry.getValue();
+
           long ttlForRestore = snap.ttlMillis() < 0 ? 0L : snap.ttlMillis();
           jedis.restore(
               entry.getKey(), ttlForRestore, snap.dump(), RestoreParams.restoreParams().replace());
@@ -384,6 +396,7 @@ public class RedisSlotDriver implements SlotDriver {
             dbIndex,
             snapshotRef,
             e);
+
         flushQuietly(jedis, dbIndex, "restore", req.slotId());
         throw new InternalErrorException(SlotErrorCode.RESTORE_FAILED, e);
       }
@@ -486,6 +499,7 @@ public class RedisSlotDriver implements SlotDriver {
 
   private static Jedis adminJedis(InstanceHandle instance) {
     SlotCredentials admin = instance.adminCredentials();
+
     if (admin != null && admin.password() == null) {
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT,

@@ -68,6 +68,7 @@ class CredentialGroupV028UpgradeTest {
       assertThat(rs.getString("category")).isEqualTo("elasticsearch");
       assertThat(rs.getString("instance_name")).isEqualTo("es-1");
       assertThat(rs.getObject("tenant_id")).as("存量行 tenant_id 置 NULL（ROOT/平台口径）").isNull();
+
       String encryptedPassword = rs.getString("password");
       assertThat(encryptedPassword).startsWith("v1:").isNotEqualTo("legacy-secret");
       assertThat(MetaTextEncryptor.fromEnvironment().decrypt(encryptedPassword))
@@ -92,6 +93,7 @@ class CredentialGroupV028UpgradeTest {
             .as("同 (category, instance, tenant, username) 重复必须被新唯一索引拒绝")
             .isInstanceOf(SQLException.class);
       }
+
       try (PreparedStatement platform =
           c.prepareStatement(
               "INSERT INTO ka_credential_group (category, instance_name, tenant_id, username,"

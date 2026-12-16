@@ -48,6 +48,7 @@ class GenIcons(Protocol):
     def main(self) -> None: ...
 
 def load_module() -> ModuleType:
+
     spec: ModuleSpec | None = importlib.util.spec_from_file_location("gen_icons_under_test", GEN_ICONS_PATH)
     assert spec is not None and spec.loader is not None
     module: ModuleType = importlib.util.module_from_spec(spec)
@@ -55,14 +56,17 @@ def load_module() -> ModuleType:
     return module
 
 def png_chunk(kind: bytes, data: bytes) -> bytes:
+
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
 def make_png(width: int, height: int) -> bytes:
+
     header: bytes = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
     pixels: bytes = (b"\x00" + b"\x00" * width * 4) * height
     return b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", header) + png_chunk(b"IDAT", zlib.compress(pixels)) + png_chunk(b"IEND", b"")
 
 def test_resvg_asset_separates_versioned_cache_from_release_filename() -> None:
+
     gen: GenIcons = cast(GenIcons, load_module())
 
     assert gen.resvg_asset("0.51.0", "amd64") == (
@@ -81,6 +85,7 @@ class FakeBuildPackages:
         self.calls: list[tuple[str, str, str, Path]] = []
 
     def read_pins(self, path: Path) -> dict[str, str]:
+
         return {}
 
     def fetch(
@@ -92,6 +97,7 @@ class FakeBuildPackages:
         *,
         download: Callable[[str, Path], None] | None = None,
     ) -> Path:
+
         self.calls.append((name, url, sha256, stage_dir))
         return self.archive
 
@@ -99,6 +105,7 @@ class FakeBuildPackages:
 def test_ensure_resvg_extracts_both_host_architectures(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, arch: str
 ) -> None:
+
     module: ModuleType = load_module()
     archive: Path = tmp_path / f"resvg-{arch}.tar.gz"
     content: bytes = f"fake-resvg-{arch}".encode()
@@ -132,6 +139,7 @@ def test_ensure_resvg_extracts_both_host_architectures(
     ]
 
 def prepare_outputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[ModuleType, tuple[Path, ...]]:
+
     module: ModuleType = load_module()
     gen: GenIcons = cast(GenIcons, module)
     tray: Path = tmp_path / "tray"
@@ -153,6 +161,7 @@ def prepare_outputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Mo
     return module, gen.output_paths()
 
 def test_extract_logo_paths_preserves_source_bytes() -> None:
+
     gen: GenIcons = cast(GenIcons, load_module())
     source: bytes = LOGO_PATH.read_bytes()
 
@@ -164,18 +173,21 @@ def test_extract_logo_paths_preserves_source_bytes() -> None:
         position = source.index(path, position) + len(path)
 
 def test_extract_logo_paths_ignores_xml_comments() -> None:
+
     gen: GenIcons = cast(GenIcons, load_module())
     source: bytes = b'<svg><!-- <path d="comment"/> --><path d="real"/></svg>'
 
     assert gen.extract_logo_paths(source) == (b'<path d="real"/>',)
 
 def test_extract_logo_paths_rejects_missing_paths() -> None:
+
     gen: GenIcons = cast(GenIcons, load_module())
 
     with pytest.raises(ValueError, match="path"):
         gen.extract_logo_paths(b'<svg xmlns="http://www.w3.org/2000/svg"></svg>')
 
 def test_tray_svg_preserves_paths_and_only_state_fill_differs() -> None:
+
     gen: GenIcons = cast(GenIcons, load_module())
     template: bytes = (ICONS_DIR / "tray-template.svg").read_bytes()
     paths: tuple[bytes, ...] = gen.extract_logo_paths(LOGO_PATH.read_bytes())
@@ -195,6 +207,7 @@ def test_tray_svg_preserves_paths_and_only_state_fill_differs() -> None:
     assert len(normalized) == 1
 
 def test_tray_svg_does_not_replace_placeholders_inside_paths() -> None:
+
     gen: GenIcons = cast(GenIcons, load_module())
     template: bytes = b'<svg><circle fill="{{STATE_COLOR}}"/>{{LOGO_PATHS}}</svg>'
     path: bytes = b'<path d="M{{STATE_COLOR}} {{LOGO_PATHS}}"/>'
@@ -204,6 +217,7 @@ def test_tray_svg_does_not_replace_placeholders_inside_paths() -> None:
     assert rendered == b'<svg><circle fill="#2fb344"/><path d="M{{STATE_COLOR}} {{LOGO_PATHS}}"/></svg>'
 
 def test_write_ico_contains_all_png_sizes(tmp_path: Path) -> None:
+
     gen: GenIcons = cast(GenIcons, load_module())
     images: dict[int, bytes] = {size: make_png(size, size) for size in (16, 32, 256)}
     destination: Path = tmp_path / "icon.ico"
@@ -226,6 +240,7 @@ def test_write_ico_contains_all_png_sizes(tmp_path: Path) -> None:
     assert sizes == [16, 32, 256]
 
 def test_write_icns_uses_png_chunk_types(tmp_path: Path) -> None:
+
     gen: GenIcons = cast(GenIcons, load_module())
     images: dict[int, bytes] = {size: make_png(size, size) for size in (16, 32, 128, 256)}
     destination: Path = tmp_path / "icon.icns"
@@ -254,6 +269,7 @@ def test_write_icns_uses_png_chunk_types(tmp_path: Path) -> None:
 def test_outputs_current_rejects_truncated_artifacts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, corruption: str
 ) -> None:
+
     module: ModuleType
     module, outputs = prepare_outputs(tmp_path, monkeypatch)
     target: Path = next(
@@ -266,6 +282,7 @@ def test_outputs_current_rejects_truncated_artifacts(
     assert not cast(GenIcons, module).outputs_current((), outputs)
 
 def test_generate_rebuilds_truncated_icns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+
     module: ModuleType
     module, outputs = prepare_outputs(tmp_path, monkeypatch)
     icns: Path = next(path for path in outputs if path.suffix == ".icns")
@@ -273,6 +290,7 @@ def test_generate_rebuilds_truncated_icns(tmp_path: Path, monkeypatch: pytest.Mo
     calls: list[tuple[Path, Path, Path]] = []
 
     def fake_render(resvg: Path, source: Path, destination: Path, size: int) -> None:
+
         calls.append((resvg, source, destination))
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(make_png(size, size))
@@ -287,12 +305,15 @@ def test_generate_rebuilds_truncated_icns(tmp_path: Path, monkeypatch: pytest.Mo
     assert cast(GenIcons, module).outputs_current((), outputs)
 
 def test_main_skips_offline_when_outputs_are_current(monkeypatch: pytest.MonkeyPatch) -> None:
+
     module: ModuleType = load_module()
 
     def current(inputs: tuple[Path, ...], outputs: tuple[Path, ...]) -> bool:
+
         return True
 
     def unexpected(*args: object, **kwargs: object) -> None:
+
         raise AssertionError("最新产物不应加载或下载 resvg")
 
     monkeypatch.setattr(module, "outputs_current", current)
@@ -305,6 +326,7 @@ def test_main_skips_offline_when_outputs_are_current(monkeypatch: pytest.MonkeyP
 def test_write_icns_replaces_atomically_from_same_directory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+
     module: ModuleType = load_module()
     gen: GenIcons = cast(GenIcons, module)
     destination: Path = tmp_path / "icon.icns"
@@ -314,6 +336,7 @@ def test_write_icns_replaces_atomically_from_same_directory(
     real_replace: Callable[[Path, Path], None] = os.replace
 
     def replace(source: Path, target: Path) -> None:
+
         assert destination.read_bytes() == b"old"
         assert source.parent == destination.parent
         replacements.append((source, target))

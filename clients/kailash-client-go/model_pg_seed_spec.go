@@ -9,6 +9,7 @@ var _ MappedNullable = &PgSeedSpec{}
 type PgSeedSpec struct {
 	Category *string `json:"category,omitempty"`
 	Empty    *bool   `json:"empty,omitempty"`
+
 	SeedSql []string `json:"seedSql,omitempty"`
 }
 

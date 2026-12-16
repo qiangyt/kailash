@@ -82,6 +82,7 @@ func Parse(src []byte) (*Config, error) {
 	if !utf8.Valid(src) {
 		return nil, &ValidationError{Reason: i18n.Tr("the file is not valid UTF-8")}
 	}
+
 	if !bytes.ContainsRune(src, '\n') && bytes.ContainsRune(src, '\r') {
 		return nil, &ValidationError{Reason: i18n.Tr("the configuration file uses CR line endings (classic Mac format); use LF or CRLF instead")}
 	}
@@ -260,6 +261,7 @@ func validateServer(v string) error {
 			reason := i18n.Tr("the server address must be in host:port form; the brackets must be paired and enclose only the IPv6 address")
 			return &ValidationError{Key: KeyServer, Reason: reason}
 		}
+
 		if ip := net.ParseIP(host); ip == nil || !strings.Contains(host, ":") || strings.Contains(host, "%") {
 			reason := i18n.Tr("the server address must be in host:port form; the value inside the brackets must be an IPv6 address")
 			return &ValidationError{Key: KeyServer, Reason: reason}

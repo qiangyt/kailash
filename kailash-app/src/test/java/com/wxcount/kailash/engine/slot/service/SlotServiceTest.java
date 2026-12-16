@@ -112,12 +112,14 @@ class SlotServiceTest {
     slotStore = LoopbackRepositories.slotRepository();
     snapshotStore = LoopbackRepositories.snapshotRepository();
     instances = mock(InstanceService.class);
+
     when(instances.selectAndLock(any(), any(), any(), any(), any()))
         .thenReturn(ServiceTestStubs.placedOn("engine-test", "it-instance"));
     when(instances.findInstance("engine-test", "it-instance"))
         .thenReturn(Optional.of(ServiceTestStubs.instanceRow("engine-test", "it-instance")));
     driver = mock(SlotDriver.class);
     when(driver.categoryId()).thenReturn("engine-test");
+
     when(driver.acquire(any(ShellRequest.class)))
         .thenAnswer(
             inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
@@ -201,6 +203,7 @@ class SlotServiceTest {
     SlotEntity result = acquire(request, OWNER_ID);
 
     verify(driver, never()).provision( any(), any());
+
     assertThat(result.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
   }
 
@@ -216,7 +219,9 @@ class SlotServiceTest {
     verify(driver)
         .acquire(
             argThat((ShellRequest r) -> r != null && "idx-allocated".equals(r.resourceName())));
+
     verify(driver, never()).provision( any(), any());
+
     assertThat(result.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
     assertThat(result.getResourceName()).isEqualTo("idx-allocated");
   }
@@ -259,6 +264,7 @@ class SlotServiceTest {
   @DisplayName("provision pushes an ALLOCATED slot to PROVISIONED")
   void provision_allocatedSlot_canProvision() {
     SlotEntity allocated = acquireAllocated();
+
     EngineTestSeedSpec seed = new EngineTestSeedSpec(false);
     provision(allocated, new ProvisionRequest(seed));
 
@@ -294,6 +300,7 @@ class SlotServiceTest {
       "provision seed category mismatches slot category: 400 SPEC_FIELD_INVALID, driver not called, state unchanged")
   void provision_mismatchedSeedCategory_throwsBadRequest() {
     SlotEntity allocated = acquireAllocated();
+
     SeedSpec foreignSeed = mock(SeedSpec.class);
     when(foreignSeed.category()).thenReturn("other-category");
 
@@ -303,7 +310,9 @@ class SlotServiceTest {
             t ->
                 assertThat(((BadRequestException) t).getErrorCode())
                     .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID));
+
     verify(driver, never()).provision( any(), any());
+
     assertThat(slotStore.findById(allocated.getSlotId()).get().getStatus())
         .isEqualTo(SlotStatus.ALLOCATED);
   }
@@ -399,6 +408,7 @@ class SlotServiceTest {
     slot.setOwner(OWNER_ID);
     slot.setSpec(new EngineTestSlotSpec("order-1", null));
     slot.setStatus(SlotStatus.PROVISIONED);
+
     slot.setCreatedAt(Instant.now());
     slot.setExpiresAt(slot.getCreatedAt().plus(Duration.ofHours(1)));
     when(slotMeta.findBySlotIdForUpdate("order-1")).thenReturn(Optional.of(slot));
@@ -445,6 +455,7 @@ class SlotServiceTest {
     release(orderService, "order-1", TriggerSource.API);
 
     verify(slotMeta).deleteById("order-1");
+
     verify(snapshotMeta).deleteById("snap-base");
     verify(snapshotMeta, never()).deleteById("snap-tpl");
   }
@@ -497,8 +508,11 @@ class SlotServiceTest {
     inOrder.verify(relayLifecycle).closeSlot("order-relay", "slot returned");
     inOrder.verify(driver).deprovision(argThat(s -> s != null && "order-relay".equals(s.slotId())));
     inOrder.verify(slotMeta).deleteById("order-relay");
+
     verify(snapshotMeta).findBySlotId("order-relay");
+
     verify(snapshotMeta, never()).deleteById( anyString());
+
   }
 
   @Test
@@ -618,7 +632,9 @@ class SlotServiceTest {
     assertThatThrownBy(() -> acquire(new AcquireRequest(spec), OWNER_ID))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("timeoutSeconds");
+
     verify(driver, never()).acquire( any( ShellRequest.class));
+
   }
 
   @Test
@@ -728,6 +744,7 @@ class SlotServiceTest {
         .isInstanceOfSatisfying(
             BadRequestException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.CATEGORY_DISABLED));
+
     assertThat(slotStore.findById(slot.getSlotId())).isPresent();
   }
 
@@ -854,7 +871,9 @@ class SlotServiceTest {
       "dataplane alive: an empty input short-circuits to an empty set and does not query the repository")
   void findAliveSlotIds_emptyInputReturnsEmpty() {
     assertThat(service.findAliveSlotIds(List.of())).isEmpty();
+
     verify(slotStore, never()).findBySlotIdIn( any());
+
   }
 
   @Test

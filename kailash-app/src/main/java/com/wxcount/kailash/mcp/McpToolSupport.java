@@ -44,6 +44,7 @@ public final class McpToolSupport {
         if (user == null) {
           throw new UnauthorizedException(AuthErrorCode.UNAUTHENTICATED);
         }
+
         AuthContext.set(user);
         setHere = true;
       }
@@ -58,6 +59,7 @@ public final class McpToolSupport {
               + (e.getMessage() == null ? "" : ": " + e.getMessage()));
     } catch (Exception e) {
       LOG.warn("[kailash-mcp] tool call failed unexpectedly", e);
+
       return error("ERROR internal: unexpected failure, see server log");
     } finally {
       if (setHere) {

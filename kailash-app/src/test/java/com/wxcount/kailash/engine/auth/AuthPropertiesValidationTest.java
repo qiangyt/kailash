@@ -120,6 +120,7 @@ class AuthPropertiesValidationTest {
         .run(
             context ->
                 assertThat(context.getBean(AuthProperties.class).getMode()).isEqualTo("local"));
+
     runnerWith("kailash.auth.root-password=ut-root-pwd-012", "kailash.auth.mode=local")
         .run(
             context ->
@@ -439,6 +440,7 @@ class AuthPropertiesValidationTest {
         .run(
             context -> {
               assertThat(context).hasNotFailed();
+
               assertThat(context.getBean(AuthProperties.class).getExternal().getWebAuthority())
                   .isEmpty();
             });
@@ -559,6 +561,7 @@ class AuthPropertiesValidationTest {
     props.getExternal().setIamToken("ut-iam-token");
     props.getExternal().setIamTenantCode("t-ut");
     props.getExternal().setAgentUsers(java.util.Arrays.asList("relay-sub", null));
+
     java.util.Set<jakarta.validation.ConstraintViolation<AuthProperties>> violations =
         jakarta.validation.Validation.buildDefaultValidatorFactory().getValidator().validate(props);
     assertThat(violations)

@@ -395,10 +395,12 @@ class AuditControllerApi:
         )
         if not 200 <= response_data.status <= 299:
             response_data.read()
+
             self.api_client.response_deserialize(
                 response_data=response_data,
                 response_types_map=_response_types_map,
             )
+
         return response_data.response.stream(65536)
 
     @validate_call

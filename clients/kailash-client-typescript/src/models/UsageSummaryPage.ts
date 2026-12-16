@@ -12,8 +12,11 @@ import {
 
 export interface UsageSummaryPage {
     items?: Array<UsageSummaryView>;
+
     page?: number;
+
     size?: number;
+
     total?: number;
 }
 

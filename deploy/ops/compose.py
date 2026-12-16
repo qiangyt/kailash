@@ -25,6 +25,7 @@ _FIX_MOUNT_DST: str = "/wxfix"
 def compose_command(
     stack_root: Path, args: list[str], *, profiles: tuple[str, ...] = ()
 ) -> list[str]:
+
     command: list[str] = ["docker", "compose", "-f", str(stack_root / COMPOSE_FILE_NAME)]
     env_file = stack_root / ENV_FILE
     if env_file.is_file():
@@ -45,6 +46,7 @@ def run_compose(
     check: bool = True,
     capture_output: bool = False,
 ) -> subprocess.CompletedProcess[str]:
+
     return run_command(
         compose_command(stack_root, args, profiles=profiles),
         cwd=stack_root,
@@ -53,6 +55,7 @@ def run_compose(
     )
 
 def render_agent_config(stack_root: Path, public_host: str) -> Path:
+
     template = stack_root / AGENT_TEMPLATE_REL
     if not template.is_file():
         raise ValueError(f"agent 申报模板不存在: {template}")
@@ -87,6 +90,7 @@ DOCKER_WAIT_TIMEOUT_SECONDS: int = 600
 def wait_service_exit_code(
     stack_root: Path, service: str = "kailash-init", *, timeout: int = DOCKER_WAIT_TIMEOUT_SECONDS
 ) -> int:
+
     container_id = _service_container_id(stack_root, service)
     wait = run_command(
         ["docker", "wait", container_id],
@@ -103,6 +107,7 @@ def wait_service_exit_code(
     return exit_code
 
 def wait_tcp(host: str, port: int, *, timeout: float = 60.0) -> None:
+
     deadline = time.monotonic() + timeout
     while True:
         sock = socket.socket()
@@ -121,6 +126,7 @@ def fix_data_ownership(
     fixes: list[dict[str, object]],
     env: dict[str, str],
 ) -> None:
+
     for raw in fixes:
         rel = str(raw["path"])
         uid = int(cast(int | str, raw["uid"]))
@@ -227,6 +233,7 @@ def _decode_yaml_scalar(raw: str) -> str:
     return value
 
 def load_chrome_proxy_allowlist(path: Path) -> dict[str, list[int]]:
+
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as exc:

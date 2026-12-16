@@ -69,6 +69,7 @@ public class RemoteUserDirectory {
   RemoteUserDirectory(AuthProperties authProperties, Clock clock) {
     this.config = authProperties.getExternal();
     this.clock = clock;
+
     try {
       URI.create(config.getIamBaseUrl()).toURL();
     } catch (IllegalArgumentException | MalformedURLException e) {

@@ -58,6 +58,7 @@ class BuildPackages(Protocol):
     ) -> Path: ...
 
 def load_build_packages() -> BuildPackages:
+
     path: Path = TUNNEL_ROOT / "build-packages.py"
     spec: ModuleSpec | None = importlib.util.spec_from_file_location("tunnel_client_build_packages", path)
     if spec is None or spec.loader is None:
@@ -68,18 +69,21 @@ def load_build_packages() -> BuildPackages:
     return cast(BuildPackages, module)
 
 def extract_logo_paths(source: bytes) -> tuple[bytes, ...]:
+
     paths: tuple[bytes, ...] = tuple(PATH_RE.findall(COMMENT_RE.sub(b"", source)))
     if not paths:
         raise ValueError("彩色 logo 中没有找到 <path .../> 元素")
     return paths
 
 def render_tray_svg(template: bytes, paths: tuple[bytes, ...], state_color: str) -> bytes:
+
     if template.count(b"{{LOGO_PATHS}}") != 1 or template.count(b"{{STATE_COLOR}}") != 1:
         raise ValueError("托盘模板必须各包含一个 {{LOGO_PATHS}} 和 {{STATE_COLOR}} 占位符")
     rendered: bytes = template.replace(b"{{STATE_COLOR}}", state_color.encode("ascii"))
     return rendered.replace(b"{{LOGO_PATHS}}", b"\n    ".join(paths))
 
 def atomic_write(destination: Path, data: bytes) -> None:
+
     destination.parent.mkdir(parents=True, exist_ok=True)
     descriptor: int
     temporary_name: str
@@ -98,6 +102,7 @@ def atomic_write(destination: Path, data: bytes) -> None:
         temporary.unlink(missing_ok=True)
 
 def write_ico(images: Mapping[int, bytes], destination: Path) -> None:
+
     if not images:
         raise ValueError("ICO 至少需要一张 PNG")
     sizes: list[int] = sorted(images)
@@ -117,6 +122,7 @@ def write_ico(images: Mapping[int, bytes], destination: Path) -> None:
     )
 
 def write_icns(images: Mapping[int, bytes], destination: Path) -> None:
+
     chunks: list[bytes] = []
     for size, kind in sorted(ICNS_CHUNK_TYPES.items()):
         if size not in images:
@@ -127,6 +133,7 @@ def write_icns(images: Mapping[int, bytes], destination: Path) -> None:
     atomic_write(destination, b"icns" + struct.pack(">I", len(body) + 8) + body)
 
 def validate_png(data: bytes, expected_size: int) -> None:
+
     if not data.startswith(PNG_SIGNATURE):
         raise ValueError("PNG 签名不正确")
     offset: int = len(PNG_SIGNATURE)
@@ -185,6 +192,7 @@ def validate_png(data: bytes, expected_size: int) -> None:
             raise ValueError("PNG 扫描线滤波器编号非法")
 
 def validate_ico(data: bytes) -> None:
+
     if len(data) < 6:
         raise ValueError("ICO 头被截断")
     reserved, image_type, count = struct.unpack_from("<HHH", data)
@@ -214,6 +222,7 @@ def validate_ico(data: bytes) -> None:
         raise ValueError("ICO 图像块互相重叠")
 
 def validate_icns(data: bytes) -> None:
+
     if len(data) < 8 or data[:4] != b"icns":
         raise ValueError("ICNS 头不正确")
     if struct.unpack_from(">I", data, 4)[0] != len(data):
@@ -233,9 +242,11 @@ def validate_icns(data: bytes) -> None:
         raise ValueError("ICNS 存在多余数据")
 
 def validate_outputs(outputs: tuple[Path, ...]) -> None:
+
     for path in outputs:
         data: bytes = path.read_bytes()
         if path.suffix == ".png":
+
             if path.parent.name == "apps":
                 match: re.Match[str] | None = re.fullmatch(r"(\d+)x(\d+)", path.parent.parent.name)
                 if match is None:
@@ -253,6 +264,7 @@ def validate_outputs(outputs: tuple[Path, ...]) -> None:
             raise ValueError(f"未知产物类型：{path}")
 
 def host_arch() -> str:
+
     machine: str = platform.machine().lower()
     aliases: dict[str, str] = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
     if machine not in aliases:
@@ -260,12 +272,14 @@ def host_arch() -> str:
     return aliases[machine]
 
 def resvg_asset(version: str, arch: str) -> tuple[str, str]:
+
     release_arch: str = {"amd64": "x86_64", "arm64": "aarch64"}[arch]
     cache_name: str = f"resvg-{version}-linux-{arch}.tar.gz"
     url: str = f"https://github.com/linebender/resvg/releases/download/v{version}/resvg-linux-{release_arch}.tar.gz"
     return cache_name, url
 
 def ensure_resvg(pins: Mapping[str, str], arch: str) -> Path:
+
     version: str = pins["RESVG_VERSION"]
     filename, url = resvg_asset(version, arch)
     archive: Path = load_build_packages().fetch(
@@ -288,6 +302,7 @@ def ensure_resvg(pins: Mapping[str, str], arch: str) -> Path:
     return executable
 
 def render_png(resvg: Path, source: Path, destination: Path, size: int) -> None:
+
     destination.parent.mkdir(parents=True, exist_ok=True)
     descriptor: int
     temporary_name: str
@@ -312,6 +327,7 @@ def render_png(resvg: Path, source: Path, destination: Path, size: int) -> None:
         temporary.unlink(missing_ok=True)
 
 def output_paths() -> tuple[Path, ...]:
+
     tray: tuple[Path, ...] = tuple(
         TRAY_ASSETS_DIR / f"tray-{state}{suffix}.png"
         for state in STATE_COLORS
@@ -324,9 +340,11 @@ def output_paths() -> tuple[Path, ...]:
     return tray + hicolor + (ICON_OUTPUT_DIR / "kailash-tunnel-client.ico", ICON_OUTPUT_DIR / "kailash-tunnel-client.icns")
 
 def generation_inputs() -> tuple[Path, ...]:
+
     return (LOGO_PATH, TEMPLATE_PATH, PINS_PATH, Path(__file__).resolve())
 
 def outputs_current(inputs: tuple[Path, ...], outputs: tuple[Path, ...]) -> bool:
+
     if not all(path.is_file() for path in outputs):
         return False
     try:
@@ -337,6 +355,7 @@ def outputs_current(inputs: tuple[Path, ...], outputs: tuple[Path, ...]) -> bool
     return all(path.stat().st_mtime_ns <= oldest_output for path in inputs)
 
 def generate(resvg: Path, force: bool) -> None:
+
     inputs: tuple[Path, ...] = generation_inputs()
     outputs: tuple[Path, ...] = output_paths()
     if not force and outputs_current(inputs, outputs):
@@ -363,6 +382,7 @@ def generate(resvg: Path, force: bool) -> None:
     print(f"已生成 {len(outputs)} 个图标产物")
 
 def main() -> None:
+
     parser: argparse.ArgumentParser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--force", action="store_true", help="即使产物已是最新也重新生成")
     args: argparse.Namespace = parser.parse_args()

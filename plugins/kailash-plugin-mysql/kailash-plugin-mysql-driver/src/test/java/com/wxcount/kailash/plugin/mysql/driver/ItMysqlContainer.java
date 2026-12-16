@@ -39,11 +39,16 @@ public final class ItMysqlContainer {
     this.container =
         new MySQLContainer<>(
                 DockerImageName.parse(image).asCompatibleSubstituteFor(MYSQL_OFFICIAL_REPO))
+
             .withImagePullPolicy(PullPolicy.defaultPolicy())
+
             .withTmpFs(java.util.Map.of("/var/lib/mysql", "rw,size=512m"))
+
             .withUsername(ROOT_USER)
             .withPassword(ROOT_PASSWORD)
+
             .withCommand("--max-connections=" + MAX_CONNECTIONS)
+
             .waitingFor(Wait.forHealthcheck())
             .withStartupTimeout(Duration.ofSeconds(STARTUP_TIMEOUT_SECONDS));
   }

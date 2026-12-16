@@ -184,6 +184,7 @@ class PgConnectionTest {
         new PgConnection("postgresql", "db.example", 15432, "kailash", "kg_x,public", null);
     SlotCredentials credentials = new SlotCredentials("ku_x", "pw", null);
     assertEquals(connection.deriveUrls(credentials), module.urlsOf(connection, credentials));
+
     ResourceConnection foreign =
         new ResourceConnection(null, null, null) {
           @Override

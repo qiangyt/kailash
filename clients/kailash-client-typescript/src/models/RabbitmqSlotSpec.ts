@@ -19,13 +19,21 @@ import {
 
 export interface RabbitmqSlotSpec {
     callerApp: string;
+
     callerRun: string;
+
     category?: string;
+
     precreateResource?: boolean;
+
     requestedCredentials?: SlotCredentials;
+
     seed?: RabbitmqSeedSpec;
+
     timeoutSeconds: number;
+
     version?: string;
+
     vhostName?: string;
 }
 

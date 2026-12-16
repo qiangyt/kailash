@@ -2,13 +2,20 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface PgConnection {
     category?: string;
+
     database?: string;
+
     host?: string;
+
     parameters?: { [key: string]: string; };
+
     port?: number;
+
     scheme?: string;
+
     searchPath?: string;
 }
 

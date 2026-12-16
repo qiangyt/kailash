@@ -12,15 +12,25 @@ import {
 
 export interface UsageSummaryView {
     acquireCount?: number;
+
     acquireFailureCount?: number;
+
     avgLifetimeMs?: number;
+
     latestHour?: LatestHour;
+
     maxLifetimeMs?: number;
+
     ownerUserId?: string;
+
     releaseCount?: number;
+
     snapshotBytesTotal?: number;
+
     snapshotCount?: number;
+
     totalLifetimeMs?: number;
+
     username?: string;
 }
 

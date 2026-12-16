@@ -40,18 +40,23 @@ class AcquireRequest {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));
             }
         }
+
         if (data['clientId'] && !(typeof data['clientId'] === 'string' || data['clientId'] instanceof String)) {
             throw new Error("Expected the field `clientId` to be a primitive type in the JSON string but got " + data['clientId']);
         }
+
         if (data['idempotencyKey'] && !(typeof data['idempotencyKey'] === 'string' || data['idempotencyKey'] instanceof String)) {
             throw new Error("Expected the field `idempotencyKey` to be a primitive type in the JSON string but got " + data['idempotencyKey']);
         }
+
         if (data['snapshotId'] && !(typeof data['snapshotId'] === 'string' || data['snapshotId'] instanceof String)) {
             throw new Error("Expected the field `snapshotId` to be a primitive type in the JSON string but got " + data['snapshotId']);
         }
+
         if (data['spec']) {
           SlotSpec.validateJSON(data['spec']);
         }
+
         if (data['whenFull'] && !(typeof data['whenFull'] === 'string' || data['whenFull'] instanceof String)) {
             throw new Error("Expected the field `whenFull` to be a primitive type in the JSON string but got " + data['whenFull']);
         }

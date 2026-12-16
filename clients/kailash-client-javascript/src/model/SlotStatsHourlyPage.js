@@ -32,9 +32,11 @@ class SlotStatsHourlyPage {
 
     static validateJSON(data) {
         if (data['items']) {
+
             if (!Array.isArray(data['items'])) {
                 throw new Error("Expected the field `items` to be an array in the JSON data but got " + data['items']);
             }
+
             for (const item of data['items']) {
                 SlotStatsHourly.validateJSON(item);
             };

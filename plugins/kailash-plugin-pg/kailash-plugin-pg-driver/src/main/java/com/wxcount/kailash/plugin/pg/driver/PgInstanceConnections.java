@@ -96,6 +96,7 @@ final class PgInstanceConnections {
     config.setPassword(instance.adminCredentials().password());
     config.setMinimumIdle(0);
     config.setIdleTimeout(POOL_IDLE_TIMEOUT_MS);
+
     config.setConnectionTimeout(5000);
     config.addDataSourceProperty("connectTimeout", "5");
     config.addDataSourceProperty("socketTimeout", "10");

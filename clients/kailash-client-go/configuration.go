@@ -14,6 +14,7 @@ func (c contextKey) String() string {
 }
 
 var (
+
 	ContextServerIndex = contextKey("serverIndex")
 
 	ContextOperationServerIndices = contextKey("serverOperationIndices")

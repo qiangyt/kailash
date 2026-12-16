@@ -48,6 +48,7 @@ import org.springframework.stereotype.Service;
 
 @Slf4j
 @Service
+
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class InstanceService {
 
@@ -179,12 +180,14 @@ public class InstanceService {
     entity.setVersion(version);
     entity.setEndpoint(endpoint);
     entity.setManagementUrl(managementUrl);
+
     entity.setAdminCredentials(null);
     entity.setAttributes(null);
     entity.setCapacity(capacity);
     entity.setSupportedVersions(supportedVersions);
     entity.setHealthy(true);
     entity.setProbeFailures(0);
+
     entity.setDownSince(null);
     entity.setRegisteredAt(Instant.now());
     instanceRepository.save(entity);
@@ -296,6 +299,7 @@ public class InstanceService {
       return new HealthVerdict(true, 0);
     }
     int failures = previousFailures + 1;
+
     return new HealthVerdict(wasHealthy && failures < threshold, failures);
   }
 
@@ -401,6 +405,7 @@ public class InstanceService {
       SnapshotAffinity snapshotAffinity,
       PlacementIdentity identity) {
     String pinnedInstance = pinnedInstanceOf(snapshotAffinity);
+
     List<InstanceEntity> allInstances = instanceRepository.findByCategory(category);
     List<InstanceEntity> candidates = allInstances;
     candidates = narrowToSnapshotPinned(candidates, pinnedInstance, category);
@@ -414,14 +419,17 @@ public class InstanceService {
       throw rejectionOf(decision.rejection(), category, requestedVersion, pinnedInstance);
     }
     List<InstanceEntity> ranked = decision.rankedTargets();
+
     @SuppressWarnings("PMD.UseConcurrentHashMap")
     Map<String, Integer> rankOf = new HashMap<>();
     for (int i = 0; i < ranked.size(); i++) {
       rankOf.put(ranked.get(i).getName(), i);
     }
+
     List<InstanceEntity> lockOrder =
         ranked.stream().sorted(Comparator.comparing(InstanceEntity::getName)).toList();
     ChosenRank chosen = null;
+
     List<String> rejectedInLock = new ArrayList<>();
     for (InstanceEntity candidate : lockOrder) {
       InstanceEntity locked =
@@ -436,6 +444,7 @@ public class InstanceService {
                               + "/"
                               + candidate.getName()
                               + " disappeared during placement (re-register and retry)"));
+
       if (!enablement.isEnabled(category)) {
         throw new BadRequestException(
             SlotErrorCode.CATEGORY_DISABLED,
@@ -476,6 +485,7 @@ public class InstanceService {
                 + ")");
         continue;
       }
+
       long used = slotRepository.countByInstanceName(category, locked.getName());
       if (used >= locked.getCapacity()) {
         if (log.isDebugEnabled()) {
@@ -516,6 +526,7 @@ public class InstanceService {
                   : " (snapshot-pinned instance " + pinnedInstance + " full)")
               + " (release a slot or register a new instance, or wait with whenFull=WAIT)");
     }
+
     reverifyQuotaIfProviderLeg(decision, identity, category, requestedVersion, pinnedInstance);
     boolean affinityHit =
         decision.affinityTarget() != null

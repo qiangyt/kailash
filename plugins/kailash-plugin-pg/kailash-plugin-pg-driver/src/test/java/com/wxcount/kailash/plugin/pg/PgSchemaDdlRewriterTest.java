@@ -231,6 +231,7 @@ class PgSchemaDdlRewriterTest {
         .contains("CREATE VIEW " + TARGET + ".open_orders AS")
         .contains("CREATE INDEX idx_items_note ON " + TARGET + ".order_items")
         .contains("FROM " + TARGET + ".orders");
+
     assertThat(out)
         .contains("nextval('" + TARGET + ".order_items_id_seq'::regclass)")
         .contains("DEFAULT 'NEW'::" + TARGET + ".order_status");

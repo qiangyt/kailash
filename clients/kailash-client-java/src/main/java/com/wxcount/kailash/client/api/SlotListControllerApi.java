@@ -29,6 +29,7 @@ public class SlotListControllerApi {
       int size,
       String sort) {
     String path = "/api/slots";
+
     StringBuilder queryBuilder = new StringBuilder(256);
     if (category != null) {
       queryBuilder
@@ -94,6 +95,7 @@ public class SlotListControllerApi {
   public com.wxcount.kailash.sdk.dto.PagedModelSnapshot listSnapshots(
       String slotId, String q, int page, int size, String sort) {
     String path = "/api/snapshots";
+
     StringBuilder queryBuilder = new StringBuilder(256);
     if (slotId != null) {
       queryBuilder

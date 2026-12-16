@@ -145,11 +145,13 @@ class KailashSlotExtensionTest {
         KailashSlotExtension.forSpec(KailashSlot.DEFAULT_BASE_URL, esSpec(), "root", "it-root-pwd");
     KailashSlot slot = mock(KailashSlot.class);
     injectSlot(extension, slot);
+
     assertThat(extension.slot()).isSameAs(slot);
 
     extension.afterAll(mock(ExtensionContext.class));
 
     verify(slot).close();
+
     assertThat(extension.slot()).isNull();
     assertThat(extension.connection()).isNull();
     assertThat(extension.urls()).isNull();
@@ -198,6 +200,7 @@ class KailashSlotExtensionTest {
 
     verify(slotApi).release("slot-1");
     verify(apiClient).close();
+
     assertThat(extension.slot()).isNull();
     assertThat(extension.connection()).isNull();
     assertThat(extension.urls()).isNull();

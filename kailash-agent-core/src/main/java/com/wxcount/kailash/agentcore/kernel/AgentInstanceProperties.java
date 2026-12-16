@@ -175,6 +175,7 @@ public class AgentInstanceProperties {
       boolean partialUserPass =
           StringUtils.hasText(adminUsername) ^ StringUtils.hasText(adminPassword);
       boolean token = StringUtils.hasText(adminToken);
+
       if (partialUserPass) {
         throw configError(
             "agent.instances["

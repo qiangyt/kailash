@@ -63,27 +63,35 @@ class InstanceDescriptor {
         if (data['agentId'] && !(typeof data['agentId'] === 'string' || data['agentId'] instanceof String)) {
             throw new Error("Expected the field `agentId` to be a primitive type in the JSON string but got " + data['agentId']);
         }
+
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
+
         if (data['endpoint'] && !(typeof data['endpoint'] === 'string' || data['endpoint'] instanceof String)) {
             throw new Error("Expected the field `endpoint` to be a primitive type in the JSON string but got " + data['endpoint']);
         }
+
         if (data['lastProbeDetail'] && !(typeof data['lastProbeDetail'] === 'string' || data['lastProbeDetail'] instanceof String)) {
             throw new Error("Expected the field `lastProbeDetail` to be a primitive type in the JSON string but got " + data['lastProbeDetail']);
         }
+
         if (data['managementUrl'] && !(typeof data['managementUrl'] === 'string' || data['managementUrl'] instanceof String)) {
             throw new Error("Expected the field `managementUrl` to be a primitive type in the JSON string but got " + data['managementUrl']);
         }
+
         if (data['name'] && !(typeof data['name'] === 'string' || data['name'] instanceof String)) {
             throw new Error("Expected the field `name` to be a primitive type in the JSON string but got " + data['name']);
         }
+
         if (data['site'] && !(typeof data['site'] === 'string' || data['site'] instanceof String)) {
             throw new Error("Expected the field `site` to be a primitive type in the JSON string but got " + data['site']);
         }
+
         if (data['tenantId'] && !(typeof data['tenantId'] === 'string' || data['tenantId'] instanceof String)) {
             throw new Error("Expected the field `tenantId` to be a primitive type in the JSON string but got " + data['tenantId']);
         }
+
         if (data['version'] && !(typeof data['version'] === 'string' || data['version'] instanceof String)) {
             throw new Error("Expected the field `version` to be a primitive type in the JSON string but got " + data['version']);
         }

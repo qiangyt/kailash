@@ -52,6 +52,7 @@ PASSWORD_KEYS = (
 )
 
 def read_env(path: Path) -> dict[str, str]:
+
     values: dict[str, str] = {}
     if not path.is_file():
         return values
@@ -64,6 +65,7 @@ def read_env(path: Path) -> dict[str, str]:
     return values
 
 def write_private(path: Path, content: str) -> None:
+
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
     path.chmod(0o600)
@@ -74,6 +76,7 @@ def private_env_text(values: dict[str, str]) -> str:
     )
 
 def response_summary(response: requests.Response) -> str:
+
     try:
         payload: Any = response.json()
     except ValueError:
@@ -85,11 +88,13 @@ def response_summary(response: requests.Response) -> str:
     return f"HTTP {response.status_code} {payload}"[:500]
 
 def derived_secret(seed: str, run_id: str, purpose: str) -> str:
+
     return hmac.new(seed.encode("utf-8"), f"{run_id}:{purpose}".encode("utf-8"), hashlib.sha256).hexdigest()
 
 _WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 def _ws_connect(host: str, port: int, path: str, username: str, password: str) -> socket.socket:
+
     connection = socket.create_connection((host, port), timeout=5)
     key = base64.b64encode(secrets.token_bytes(16)).decode("ascii")
     auth = base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
@@ -119,6 +124,7 @@ def _ws_connect(host: str, port: int, path: str, username: str, password: str) -
     return connection
 
 def _ws_send_notify(connection: socket.socket, method: str, params: dict[str, Any]) -> None:
+
     payload = json.dumps({"jsonrpc": "2.0", "method": method, "params": params}).encode("utf-8")
     mask = secrets.token_bytes(4)
     frame = bytearray([0x81])
@@ -136,6 +142,7 @@ def _ws_send_notify(connection: socket.socket, method: str, params: dict[str, An
     connection.sendall(bytes(frame))
 
 def _ws_expect_close(connection: socket.socket, timeout: float) -> tuple[int, str] | None:
+
     deadline = time.monotonic() + timeout
     buffer = b""
     while time.monotonic() < deadline:
@@ -180,6 +187,7 @@ def _ws_expect_close(connection: socket.socket, timeout: float) -> tuple[int, st
     return None
 
 def prepare_environment() -> tuple[dict[str, str], str]:
+
     local_values = read_env(LOCAL_ENV)
     seed = os.environ.get("MIXED_TOPOLOGY_SECRET_SEED", "") or local_values.get(
         "MIXED_TOPOLOGY_SECRET_SEED", ""
@@ -254,6 +262,7 @@ def redis_instance(name: str, host_key: str, password_key: str, site: str | None
     return result
 
 def write_agent_configs() -> None:
+
     agents = {
         "a": {
             "account": "A",
@@ -373,6 +382,7 @@ class Topology:
         self.assert_network_shape()
 
     def stop(self) -> None:
+
         try:
             proxy_log = self.compose("logs", "--no-color", "proxy", check=False).stdout
             log_path = REPO_ROOT / "logs" / "test-mixed-topology.proxy.log"
@@ -483,6 +493,7 @@ class Topology:
     def agent_register_notify(
         self, username: str, password: str, instances: list[dict[str, Any]]
     ) -> tuple[int, str] | None:
+
         parsed = urlparse(self.base_url)
         connection = _ws_connect(
             parsed.hostname or "127.0.0.1",
@@ -515,6 +526,7 @@ class Topology:
                 if self.instance(category, name).get("healthy") is healthy:
                     return
             except AssertionError:
+
                 pass
             time.sleep(0.5)
         raise AssertionError(f"instance {category}/{name} did not become healthy={healthy} in {timeout}s")
@@ -532,6 +544,7 @@ class Topology:
         assert response.status_code == 200, response_summary(response)
 
     def cut_proxy(self) -> None:
+
         self.proxy_control(0, True, True)
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:
@@ -576,6 +589,7 @@ class Topology:
         return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
     def acquire_operation_statuses(self, suffix: str, op: str = "ACQUIRE") -> list[str]:
+
         assert suffix.isalnum(), "operation suffix must be alphanumeric"
         database = RUNTIME_DIR / "data" / "kailash.db"
         with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as connection:
@@ -627,6 +641,7 @@ class Topology:
 
 @pytest.fixture(scope="session")
 def topology() -> Any:
+
     values, tenant_id = prepare_environment()
     write_agent_configs()
     topo = Topology(values, tenant_id)

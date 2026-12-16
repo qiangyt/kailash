@@ -10,12 +10,17 @@ var _ MappedNullable = &ChromeSlotSpec{}
 
 type ChromeSlotSpec struct {
 	CallerApp string `json:"callerApp"`
+
 	CallerRun string  `json:"callerRun"`
 	Category  *string `json:"category,omitempty"`
+
 	PrecreateResource *bool `json:"precreateResource,omitempty"`
+
 	ProxyPort            *int32           `json:"proxyPort,omitempty"`
 	RequestedCredentials *SlotCredentials `json:"requestedCredentials,omitempty"`
+
 	TimeoutSeconds int32 `json:"timeoutSeconds"`
+
 	Version *string `json:"version,omitempty"`
 }
 

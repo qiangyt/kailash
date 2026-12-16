@@ -12,12 +12,19 @@ import {
 
 export interface ChromeSlotSpec {
     callerApp: string;
+
     callerRun: string;
+
     category?: string;
+
     precreateResource?: boolean;
+
     proxyPort?: number;
+
     requestedCredentials?: SlotCredentials;
+
     timeoutSeconds: number;
+
     version?: string;
 }
 

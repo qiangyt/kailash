@@ -47,6 +47,7 @@ class MinioBucketSuffixValidatorTest {
         .isInstanceOf(BadRequestException.class);
     assertThatThrownBy(() -> MinioBucketSuffixValidator.validate(null, "bucket"))
         .isInstanceOf(BadRequestException.class);
+
     assertThatThrownBy(() -> MinioBucketSuffixValidator.validate("a".repeat(52), "bucket"))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("51");

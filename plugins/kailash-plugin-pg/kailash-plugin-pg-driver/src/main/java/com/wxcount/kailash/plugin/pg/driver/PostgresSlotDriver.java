@@ -223,6 +223,7 @@ public class PostgresSlotDriver implements SlotDriver {
     try {
       Long connections = jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity", Long.class);
       String limit = jdbc.queryForObject("SHOW max_connections", String.class);
+
       if (connections == null || limit == null) {
         log.warn(
             "[pg-driver] gauge collection failed: instance={}, reason=null gauge row (SQL NULL"
@@ -261,20 +262,24 @@ public class PostgresSlotDriver implements SlotDriver {
   @Override
   public AcquireResult acquire(ShellRequest req) {
     ShellSpec spec = req.spec();
+
     if (Boolean.FALSE.equals(spec.precreateResource())) {
       throw new BadRequestException(
           SlotErrorCode.SPEC_FIELD_INVALID,
           "postgresql driver does not support precreateResource=false (acquire always creates an empty schema resource)");
     }
+
     String suffix =
         spec.suffix() == null ? null : PgIdentifierValidator.validate(spec.suffix(), "suffix");
     JdbcTemplate jdbc = connections.forInstance(PgInstanceConnections.requireShellInstance(req));
     CredentialGroupRegistry groups = groupsFor(req.instance());
+
     synchronized (lock) {
       String schema =
           SlotNameDeriver.derive(req.slotId(), suffix, c -> schemaExistsByCandidate(jdbc, c))
               .replace('-', '_');
       PgIdentifierValidator.validate(schema, "schema");
+
       String tenantId = req.tenantId();
       CredentialGroupRegistry.GroupMembership membership =
           groups.joinGroup(
@@ -289,6 +294,7 @@ public class PostgresSlotDriver implements SlotDriver {
               },
               tenantId);
       boolean newGroup = membership.newGroup();
+
       PgInstanceAddress address;
       try {
         address = PgInstanceAddress.parse(req.instance().endpoint());
@@ -298,6 +304,7 @@ public class PostgresSlotDriver implements SlotDriver {
         }
         throw endpointReject;
       }
+
       if (newGroup
           && spec.requestedCredentials() != null
           && roleAccountExists(jdbc, spec.requestedCredentials().username())) {
@@ -311,6 +318,7 @@ public class PostgresSlotDriver implements SlotDriver {
       try {
         jdbc.execute("DROP SCHEMA IF EXISTS \"" + schema + "\" CASCADE");
         jdbc.execute("CREATE SCHEMA \"" + schema + "\"");
+
         for (String ext : properties.getExtensions()) {
           jdbc.execute(
               "CREATE EXTENSION IF NOT EXISTS " + extensionLiteral(ext) + " WITH SCHEMA public");
@@ -321,20 +329,24 @@ public class PostgresSlotDriver implements SlotDriver {
                   + roleLiteral(membership.username())
                   + " LOGIN PASSWORD "
                   + passwordLiteral(membership.password()));
+
           jdbc.execute(
               "GRANT " + roleLiteral(membership.username()) + " TO CURRENT_USER WITH SET TRUE");
         }
+
         jdbc.execute(
             "GRANT USAGE, CREATE ON SCHEMA \""
                 + schema
                 + "\" TO "
                 + roleLiteral(membership.username()));
+
         if (Boolean.TRUE.equals(spec.createSchemaPrivilege())) {
           jdbc.execute(
               "GRANT CREATE ON DATABASE "
                   + roleLiteral(currentDatabase(jdbc))
                   + " TO "
                   + roleLiteral(membership.username()));
+
           Boolean granted =
               jdbc.queryForObject(
                   "SELECT has_database_privilege(?, current_database(), 'CREATE')",
@@ -344,6 +356,7 @@ public class PostgresSlotDriver implements SlotDriver {
             throw schemaGrantNotEffective(membership.username());
           }
         }
+
         jdbc.execute(
             "ALTER DEFAULT PRIVILEGES IN SCHEMA \""
                 + schema
@@ -365,6 +378,7 @@ public class PostgresSlotDriver implements SlotDriver {
           req.instance().name(),
           membership.username(),
           schema);
+
       PgConnection connection =
           new PgConnection(
               "postgresql",
@@ -399,6 +413,7 @@ public class PostgresSlotDriver implements SlotDriver {
       return;
     }
     String schema = PgIdentifierValidator.validate(req.resourceName(), "resourceName");
+
     try (Connection conn = seedConnections.connect(req);
         Statement stmt = conn.createStatement()) {
       stmt.execute("SET search_path TO \"" + schema + "\", public");
@@ -417,6 +432,7 @@ public class PostgresSlotDriver implements SlotDriver {
           schema,
           sqls.size(),
           e);
+
       if ("42501".equals(e.getSQLState())) {
         throw new InternalErrorException(
             SlotErrorCode.PROVISION_FAILED,
@@ -443,6 +459,7 @@ public class PostgresSlotDriver implements SlotDriver {
       log.error("[pg-driver] deprovision failed, slotId={}, schema={}", req.slotId(), schema, e);
       throw new InternalErrorException(SlotErrorCode.DEPROVISION_FAILED, e);
     }
+
     synchronized (lock) {
       boolean groupEmpty;
       try {
@@ -567,6 +584,7 @@ public class PostgresSlotDriver implements SlotDriver {
               + roleLiteral(currentDatabase(jdbc))
               + " FROM "
               + roleLiteral(username));
+
       jdbc.execute(
           (ConnectionCallback<Void>)
               connection -> {

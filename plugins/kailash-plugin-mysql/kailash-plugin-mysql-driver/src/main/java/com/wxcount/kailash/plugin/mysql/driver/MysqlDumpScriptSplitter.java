@@ -97,6 +97,7 @@ public final class MysqlDumpScriptSplitter {
       }
       i++;
     }
+
     if (sawCode) {
       statements.add(current.toString().trim());
     }

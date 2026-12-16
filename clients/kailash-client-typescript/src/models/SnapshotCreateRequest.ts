@@ -2,6 +2,7 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
+
 export interface SnapshotCreateRequest {
     autoDeleteOnRelease?: boolean;
 }

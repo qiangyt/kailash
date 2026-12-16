@@ -19,6 +19,7 @@ class MysqlPluginPropertiesTest {
     MysqlPluginProperties p = new MysqlPluginProperties();
     assertThat(p.getSnapshotMaxBytes()).isEqualTo(536870912L);
     assertThat(p.getMaxCapacity()).isEqualTo(50);
+
     assertThat(p.getDumpBinary()).isEqualTo("mysqldump");
   }
 

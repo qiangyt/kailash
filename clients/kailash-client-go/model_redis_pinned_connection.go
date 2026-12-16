@@ -8,9 +8,13 @@ var _ MappedNullable = &RedisPinnedConnection{}
 
 type RedisPinnedConnection struct {
 	Category *string `json:"category,omitempty"`
+
 	Db *int32 `json:"db,omitempty"`
+
 	Host *string `json:"host,omitempty"`
+
 	Port *int32 `json:"port,omitempty"`
+
 	Scheme *string `json:"scheme,omitempty"`
 }
 

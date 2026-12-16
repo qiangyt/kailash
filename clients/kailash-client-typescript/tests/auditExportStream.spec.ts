@@ -46,6 +46,7 @@ describe("audit export streaming contract (format: byte -> ReadableStream)", () 
     const text = await readAll(stream);
     const events = text.split("\n").filter((line) => line !== "").map((line) => JSON.parse(line));
     expect(events.map((e) => e.eventId)).toEqual(["e1", "e2", "e3"]);
+
     expect(String(fetchMock.mock.calls[0][0])).toBe("http://k:18080/api/audit/events/export?eventType=ACQUIRE");
   });
 

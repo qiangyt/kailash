@@ -19,20 +19,35 @@ import {
 
 export interface SlotView {
     callerApp?: string;
+
     callerRun?: string;
+
     category?: string;
+
     connection?: ResourceConnection;
+
     createdAt?: Date;
+
     credentials?: SlotCredentials;
+
     expiresAt?: Date;
+
     ownerNickName?: string;
+
     ownerUsername?: string;
+
     provider?: boolean;
+
     resourceName?: string;
+
     site?: string;
+
     slotId?: string;
+
     status?: SlotViewStatusEnum;
+
     tenantId?: string;
+
     urls?: { [key: string]: string; };
 }
 

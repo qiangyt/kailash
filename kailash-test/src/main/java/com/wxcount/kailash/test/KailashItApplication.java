@@ -22,18 +22,23 @@ import org.springframework.context.annotation.FilterType;
       @ComponentScan.Filter(
           type = FilterType.REGEX,
           pattern = "com\\.wxcount\\.kailash\\.cdprelay\\..*"),
+
       @ComponentScan.Filter(
           type = FilterType.REGEX,
           pattern = "com\\.wxcount\\.kailash\\.cdprelayapp\\..*"),
+
       @ComponentScan.Filter(
           type = FilterType.REGEX,
           pattern = "com\\.wxcount\\.kailash\\.agent\\..*"),
+
       @ComponentScan.Filter(
           type = FilterType.REGEX,
           pattern = "com\\.wxcount\\.kailash\\.cdprelayit\\..*"),
+
       @ComponentScan.Filter(
           type = FilterType.REGEX,
           pattern = "com\\.wxcount\\.kailash\\.plugin\\..*"),
+
       @ComponentScan.Filter(type = FilterType.REGEX, pattern = "com\\.wxcount\\.kailash\\.app\\..*")
     })
 @SuppressWarnings("PMD.UseUtilityClass")

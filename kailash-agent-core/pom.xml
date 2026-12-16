@@ -27,16 +27,19 @@
     </properties>
 
     <dependencies>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-sdk</artifactId>
             <version>${project.version}</version>
         </dependency>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-cdp-relay</artifactId>
             <version>${project.version}</version>
         </dependency>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>wxcount-ijsonrpc</artifactId>
@@ -51,6 +54,7 @@
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
         </dependency>
+
         <dependency>
             <groupId>com.github.spotbugs</groupId>
             <artifactId>spotbugs-annotations</artifactId>

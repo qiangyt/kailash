@@ -188,6 +188,7 @@ class AuditFacadeTest {
     facade.exportEach(exportFilter(), sinked::add);
 
     assertThat(sinked).hasSize(1000);
+
     ArgumentCaptor<AuditEventQuery> pages = ArgumentCaptor.forClass(AuditEventQuery.class);
     verify(queryService, times(3)).events(pages.capture());
     assertThat(pages.getAllValues())
@@ -227,7 +228,9 @@ class AuditFacadeTest {
                     }))
         .isInstanceOf(IOException.class)
         .hasMessageContaining("client gone");
+
     verify(queryService, never()).recordExport( any(), anyLong());
+
   }
 
   @Test

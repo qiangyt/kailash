@@ -67,6 +67,7 @@ func (a *AuthControllerAPIService) LoginExecute(r ApiLoginRequest) (*LoginResult
 	if localVarHTTPHeaderAccept != "" {
 		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
 	}
+
 	localVarPostBody = r.loginRequest
 	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
 	if err != nil {

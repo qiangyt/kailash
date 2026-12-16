@@ -19,6 +19,7 @@ func ProcessAliveState(pid int, expected ...string) ProcessState {
 	if err := windows.QueryFullProcessImageName(handle, 0, &buf[0], &size); err != nil {
 		return ProcessUnknown
 	}
+
 	actual := strings.TrimPrefix(windows.UTF16ToString(buf[:size]), `\\?\`)
 
 	for _, expect := range expected {

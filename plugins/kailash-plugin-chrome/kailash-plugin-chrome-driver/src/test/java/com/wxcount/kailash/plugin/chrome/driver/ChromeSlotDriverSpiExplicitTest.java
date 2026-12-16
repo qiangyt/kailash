@@ -73,6 +73,7 @@ class ChromeSlotDriverSpiExplicitTest {
     AcquireResult result = spyDriver.acquireWithSnapshot(SHELL, null, "ref-1");
 
     assertThat(result).isSameAs(out);
+
     InOrder order = inOrder(spyDriver);
     order.verify(spyDriver).acquire(same(SHELL));
     order.verify(spyDriver).restoreCrossNamespace(any(ShellRequest.class), eq("ref-1"));

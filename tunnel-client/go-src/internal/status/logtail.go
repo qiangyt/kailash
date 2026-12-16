@@ -89,7 +89,9 @@ func forEachLine(f *os.File, fn func(line string)) error {
 
 type logTailer struct {
 	path string
+
 	offset int64
+
 	ls *LogState
 }
 

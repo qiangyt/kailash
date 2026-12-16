@@ -8,9 +8,13 @@ var _ MappedNullable = &ChromeConnection{}
 
 type ChromeConnection struct {
 	Category *string `json:"category,omitempty"`
+
 	Host *string `json:"host,omitempty"`
+
 	Path *string `json:"path,omitempty"`
+
 	Port *int32 `json:"port,omitempty"`
+
 	Scheme *string `json:"scheme,omitempty"`
 }
 

@@ -7,15 +7,19 @@
 -->
 <FindBugsFilter>
     <Match>
+
         <Class name="~.*Test.*"/>
     </Match>
     <Match>
+
         <Class name="~.*\.gen\..*"/>
     </Match>
     <Match>
+
         <Class name="~.*_*.class"/>
     </Match>
     <Match>
+
         <Package name="~com\.hatchet\..*"/>
     </Match>
 
@@ -50,17 +54,21 @@
         <Bug pattern="DLS_DEAD_LOCAL_STORE,DLS_DEAD_INCREMENT_OF_PARAMETER"/>
     </Match>
     <Match>
+
         <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"/>
     </Match>
     <Match>
+
         <Bug pattern="REC_CATCH_EXCEPTION"/>
         <Class name="~com\.wxcount\.kailash\.engine\.slot\.scheduler\.SlotTimeoutSweeper"/>
     </Match>
     <Match>
+
         <Bug pattern="SIC_INNER_SHOULD_BE_STATIC_ANON"/>
         <Package name="~com\.wxcount\.kailash\.client\..*"/>
     </Match>
     <Match>
+
         <Bug pattern="SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE"/>
         <Class name="~com\.wxcount\.kailash\.plugin\.pg\.driver\.PostgresSlotDriver"/>
     </Match>

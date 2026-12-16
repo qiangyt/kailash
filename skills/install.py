@@ -30,6 +30,7 @@ CANONICAL_SKILL_DIR = Path.home() / ".kailash" / "skill" / SKILL_NAME
 MANIFEST_PATH = Path.home() / ".kailash" / "install-manifest.json"
 
 AGENTS: tuple[str, ...] = ("claude", "codex", "gemini", "openclaw", "cursor", "zcode")
+
 _SHARED_DOTDIR_AGENTS = frozenset({"codex", "gemini", "cursor", "openclaw"})
 _DOTDIR_BY_AGENT: dict[str, str] = {
     agent: ".agents" if agent in _SHARED_DOTDIR_AGENTS else f".{agent}" for agent in AGENTS
@@ -43,12 +44,15 @@ GITHUB_API_HEADERS = {
 DOWNLOAD_TIMEOUT_SECONDS = 120
 
 def info(message: str) -> None:
+
     print(f"==> {message}")
 
 def warn(message: str) -> None:
+
     print(f"[warn] {message}", file=sys.stderr)
 
 def fail(message: str) -> NoReturn:
+
     print(f"[error] {message}", file=sys.stderr)
     sys.exit(1)
 
@@ -60,6 +64,7 @@ class Target:
     agents: tuple[str, ...]
 
 def parse_agents(spec: str) -> list[str]:
+
     tokens = [token.strip().lower() for token in spec.split(",") if token.strip()]
     if not tokens:
         fail("--agents is empty; valid values: " + ", ".join(AGENTS) + " or all")
@@ -79,6 +84,7 @@ def parse_agents(spec: str) -> list[str]:
     return ordered
 
 def resolve_targets(agents: list[str], scope: str, repo_root: Path | None) -> list[Target]:
+
     if scope == "project":
         if repo_root is None:
             fail("project scope requires --repo-root (or run inside a git repository)")
@@ -93,6 +99,7 @@ def resolve_targets(agents: list[str], scope: str, repo_root: Path | None) -> li
     return [Target(path=path, scope=scope, agents=tuple(grouped[path])) for path in grouped]
 
 def git_repo_root() -> Path | None:
+
     try:
         result = subprocess.run(
             ["git", "rev-parse", "--show-toplevel"],
@@ -109,6 +116,7 @@ def git_repo_root() -> Path | None:
     return Path(root) if root else None
 
 def resolve_repo_root(args: argparse.Namespace) -> Path | None:
+
     if args.repo_root:
         root = Path(str(args.repo_root)).expanduser()
         if not root.is_dir():
@@ -134,12 +142,14 @@ class Manifest:
     targets: list[ManifestTarget] = field(default_factory=list)
 
     def find(self, path: Path) -> ManifestTarget | None:
+
         for target in self.targets:
             if target.path == path:
                 return target
         return None
 
     def to_dict(self) -> dict[str, Any]:
+
         return {
             "schema": 1,
             "installedVersion": self.installed_version,
@@ -158,6 +168,7 @@ class Manifest:
         }
 
 def load_manifest() -> Manifest | None:
+
     if not MANIFEST_PATH.is_file():
         return None
     try:
@@ -198,13 +209,16 @@ def load_manifest() -> Manifest | None:
     )
 
 def save_manifest(manifest: Manifest) -> None:
+
     MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
     MANIFEST_PATH.write_text(json.dumps(manifest.to_dict(), indent=2) + "\n", encoding="utf-8")
 
 def now_iso() -> str:
+
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 def version_from_zip_name(zip_path: Path) -> str:
+
     match = ASSET_RE.match(zip_path.name)
     if not match:
         fail(
@@ -214,6 +228,7 @@ def version_from_zip_name(zip_path: Path) -> str:
     return match.group(1)
 
 def http_get_json(url: str) -> dict[str, Any]:
+
     request = urllib.request.Request(url, headers=GITHUB_API_HEADERS)
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
@@ -231,6 +246,7 @@ def http_get_json(url: str) -> dict[str, Any]:
     return cast(dict[str, Any], json.loads(body.decode("utf-8")))
 
 def fetch_release(tag: str) -> dict[str, Any]:
+
     endpoint = (
         f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
         if tag == "latest"
@@ -240,6 +256,7 @@ def fetch_release(tag: str) -> dict[str, Any]:
     return http_get_json(endpoint)
 
 def skill_asset_url(release: dict[str, Any]) -> tuple[str, str]:
+
     raw_assets = release.get("assets", [])
     matches: list[tuple[str, str]] = []
     if isinstance(raw_assets, list):
@@ -260,6 +277,7 @@ def skill_asset_url(release: dict[str, Any]) -> tuple[str, str]:
     return matches[0]
 
 def download(url: str, dest: Path) -> None:
+
     info(f"downloading {url}")
     request = urllib.request.Request(url, headers={"User-Agent": GITHUB_API_HEADERS["User-Agent"]})
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -280,6 +298,7 @@ def download(url: str, dest: Path) -> None:
     info(f"downloaded {dest.stat().st_size} bytes -> {dest}")
 
 def validate_zip_layout(zip_path: Path) -> None:
+
     with zipfile.ZipFile(zip_path) as archive:
         names = archive.namelist()
     for name in names:
@@ -298,12 +317,14 @@ def validate_zip_layout(zip_path: Path) -> None:
         fail(f"{zip_path.name} contains entries outside the '{SKILL_NAME}/' top-level directory: {outside[:3]}")
 
 def remove_path(path: Path) -> None:
+
     if path.is_symlink() or path.is_file():
         path.unlink()
     elif path.is_dir():
         shutil.rmtree(path)
 
 def extract_canonical(zip_path: Path) -> None:
+
     skill_root = CANONICAL_SKILL_DIR.parent
     skill_root.mkdir(parents=True, exist_ok=True)
     staging_root = Path(tempfile.mkdtemp(prefix=".kailash-staging-", dir=skill_root))
@@ -317,6 +338,7 @@ def extract_canonical(zip_path: Path) -> None:
             fail(f"{zip_path.name} has no '{SKILL_NAME}/' directory after extraction")
         moved_aside = False
         if not CANONICAL_SKILL_DIR.is_symlink() and CANONICAL_SKILL_DIR.is_dir():
+
             CANONICAL_SKILL_DIR.rename(backup_dir)
             moved_aside = True
         else:
@@ -341,12 +363,14 @@ def extract_canonical(zip_path: Path) -> None:
     info(f"canonical copy installed: {CANONICAL_SKILL_DIR}")
 
 def extract_to_temp(zip_path: Path) -> Path:
+
     temp_root = Path(tempfile.mkdtemp(prefix="kailash-skill-"))
     with zipfile.ZipFile(zip_path) as archive:
         archive.extractall(temp_root)
     return temp_root / SKILL_NAME
 
 def link_resolves_to(target: Path, canonical: Path) -> bool:
+
     if not target.is_symlink():
         return False
     try:
@@ -355,6 +379,7 @@ def link_resolves_to(target: Path, canonical: Path) -> bool:
         return False
 
 def is_our_content(target: Path, source_skill_dir: Path) -> bool:
+
     if target.is_symlink() or not target.is_dir():
         return False
     source_skill_md = source_skill_dir / "SKILL.md"
@@ -367,6 +392,7 @@ def is_our_content(target: Path, source_skill_dir: Path) -> bool:
         return False
 
 def classify_target(target: Path, manifest: Manifest | None, source_skill_dir: Path | None) -> str:
+
     if not target.exists() and not target.is_symlink():
         return "absent"
     if manifest is not None and manifest.find(target) is not None:
@@ -379,6 +405,7 @@ def classify_target(target: Path, manifest: Manifest | None, source_skill_dir: P
     return "foreign"
 
 def copy_tree(source_skill_dir: Path, target: Path) -> None:
+
     remove_path(target)
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(source_skill_dir, target)
@@ -390,6 +417,7 @@ def ensure_target(
     canonical: Path | None,
     manifest: Manifest | None,
 ) -> str:
+
     state = classify_target(target, manifest, source_skill_dir)
     if state == "foreign":
         warn(
@@ -417,6 +445,7 @@ def already_up_to_date(
     canonical: Path | None,
     manifest: Manifest | None,
 ) -> bool:
+
     if manifest is None or manifest.installed_version != version:
         return False
     if kind == "link":
@@ -439,6 +468,7 @@ def update_manifest(
     canonical: Path | None,
     source: str,
 ) -> None:
+
     base = manifest or Manifest(
         installed_version=version,
         installed_at=now_iso(),
@@ -460,10 +490,12 @@ def update_manifest(
             for agent in target.agents:
                 if agent not in recorded.agents:
                     recorded.agents.append(agent)
+
     base.canonical_path = canonical if any(t.kind == "link" for t in base.targets) else None
     save_manifest(base)
 
 def cmd_install(args: argparse.Namespace) -> int:
+
     agents = parse_agents(str(args.agents))
     scope = str(args.scope)
     repo_root = resolve_repo_root(args)
@@ -489,6 +521,7 @@ def cmd_install(args: argparse.Namespace) -> int:
         return 0
 
     if download_url is not None:
+
         fd, temp_name = tempfile.mkstemp(prefix=f"kailash-skill-{version}-", suffix=".zip")
         os.close(fd)
         source_zip = Path(temp_name)
@@ -530,6 +563,7 @@ def cmd_install(args: argparse.Namespace) -> int:
     return 0
 
 def cmd_uninstall(args: argparse.Namespace) -> int:
+
     agents = parse_agents(str(args.agents))
     scope = str(args.scope)
     repo_root = resolve_repo_root(args)
@@ -566,6 +600,7 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
             save_manifest(manifest)
 
     if scope == "user" and (had_manifest or removed_any):
+
         remaining_links = any(t.kind == "link" for t in manifest.targets) if manifest else False
         canonical = manifest.canonical_path if (manifest and manifest.canonical_path) else CANONICAL_SKILL_DIR
         if not remaining_links and (canonical / "SKILL.md").is_file():
@@ -583,6 +618,7 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
     return 0
 
 def build_parser() -> argparse.ArgumentParser:
+
     parser = argparse.ArgumentParser(
         prog="install.py",
         description="Install the kailash agent skill for AI coding agents (Linux/macOS; Windows: install.ps1).",
@@ -620,6 +656,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 def main(argv: list[str] | None = None) -> int:
+
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.uninstall:

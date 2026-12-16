@@ -21,6 +21,7 @@
     <description>redis-pinned plugin DTO contract (RedisPinnedSlotSpec/RedisPinnedSeedSpec/RedisPinnedSeedPayload/RedisPinnedSpecModule, package com.wxcount.kailash.plugin.redispinned) — consumers only need this jar to construct/deserialize redis-pinned spec, zero Spring/container dependencies</description>
 
     <dependencies>
+
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-sdk</artifactId>
@@ -32,6 +33,7 @@
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
+
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>

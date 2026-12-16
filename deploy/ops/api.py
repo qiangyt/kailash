@@ -45,6 +45,7 @@ def basic_authorization(username: str, password: str) -> str:
     return f"Basic {token}"
 
 def parse_response(status: int, body: bytes) -> object:
+
     text = body.decode("utf-8", errors="replace")
     payload: object = None
     if text.strip():
@@ -79,6 +80,7 @@ def request_json(
     body: dict[str, object] | None = None,
     authorization: str | None = None,
 ) -> object:
+
     url = f"{base_url.rstrip('/')}{path}"
     data = None if body is None else json.dumps(body).encode("utf-8")
     headers: dict[str, str] = {"Content-Type": "application/json"}
@@ -107,6 +109,7 @@ def login(base_url: str, username: str, password: str) -> str:
     return token
 
 def list_categories(base_url: str, authorization: str) -> dict[str, dict[str, object]]:
+
     payload = request_json(base_url, "/api/categories", authorization=authorization)
     if not isinstance(payload, list):
         raise ApiError("categories 响应非数组", status=0)
@@ -145,6 +148,7 @@ def list_users(base_url: str, token: str) -> list[dict[str, object]]:
     return users
 
 def create_user(base_url: str, token: str, username: str, password: str) -> bool:
+
     try:
         request_json(
             base_url,
@@ -177,6 +181,7 @@ def change_password(base_url: str, token: str, user_id: str, new_password: str) 
     )
 
 def _spec_payload(category: str, caller_app: str, caller_run: str, timeout_seconds: int) -> dict[str, object]:
+
     spec: dict[str, object] = {
         "category": category,
         "callerApp": caller_app,
@@ -184,8 +189,10 @@ def _spec_payload(category: str, caller_app: str, caller_run: str, timeout_secon
         "timeoutSeconds": timeout_seconds,
     }
     if category == "postgresql":
+
         spec["schemaSuffix"] = f"smoke{secrets.token_hex(3)}"
     elif category == "minio":
+
         spec["bucket"] = f"smoke-{secrets.token_hex(3)}"
     return spec
 
@@ -197,6 +204,7 @@ def acquire_slot(
     caller_run: str,
     timeout_seconds: int = 60,
 ) -> dict[str, object]:
+
     payload = request_json(
         base_url,
         "/api/slots",

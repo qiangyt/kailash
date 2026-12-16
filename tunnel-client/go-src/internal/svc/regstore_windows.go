@@ -20,7 +20,9 @@ func UIBinPath(l config.Layout) string {
 
 type RegStore interface {
 	GetString(keyPath, valueName string) (data string, expand bool, exists bool, err error)
+
 	SetString(keyPath, valueName, data string, expand bool) error
+
 	DeleteValue(keyPath, valueName string) error
 }
 
@@ -34,12 +36,14 @@ func (WindowsRegStore) GetString(keyPath, valueName string) (string, bool, bool,
 		}
 		return "", false, false, fmt.Errorf("failed to open registry key HKCU\\%s: %w", keyPath, err)
 	}
+
 	defer k.Close()
 	data, typ, err := k.GetStringValue(valueName)
 	if err != nil {
 		if errors.Is(err, registry.ErrNotExist) {
 			return "", false, false, nil
 		}
+
 		return "", false, false, fmt.Errorf("failed to read registry value HKCU\\%s\\%s: %w", keyPath, valueName, err)
 	}
 	return data, typ == registry.EXPAND_SZ, true, nil

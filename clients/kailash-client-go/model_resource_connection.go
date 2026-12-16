@@ -87,6 +87,7 @@ func RedisPinnedConnectionAsResourceConnection(v *RedisPinnedConnection) Resourc
 
 func (dst *ResourceConnection) UnmarshalJSON(data []byte) error {
 	var err error
+
 	var jsonDict map[string]interface{}
 	err = newStrictDecoder(data).Decode(&jsonDict)
 	if err != nil {

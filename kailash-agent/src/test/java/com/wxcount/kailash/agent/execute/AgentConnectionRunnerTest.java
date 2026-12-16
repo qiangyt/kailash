@@ -71,6 +71,7 @@ class AgentConnectionRunnerTest {
     tokenClient = new FakeTokenClient("tok-1");
     client = mock(JsonRpcClient.class);
     executor = mock(AgentOperationExecutor.class);
+
     when(executor.drainCompletedReports()).thenReturn(java.util.List.of());
     runner = newRunner();
   }
@@ -85,11 +86,13 @@ class AgentConnectionRunnerTest {
     runner.run(null);
 
     verify(client).connect(EXPECTED_WS_URI, "Bearer tok-1");
+
     @SuppressWarnings("unchecked")
     ArgumentCaptor<Consumer<String>> ackCaptor = ArgumentCaptor.forClass(Consumer.class);
     verify(client).onAck(ackCaptor.capture());
     ackCaptor.getValue().accept("op-1");
     verify(executor).handleAck("op-1");
+
     ArgumentCaptor<Runnable> connectedCaptor = ArgumentCaptor.forClass(Runnable.class);
     verify(client).onConnected(connectedCaptor.capture());
     connectedCaptor.getValue().run();
@@ -114,7 +117,9 @@ class AgentConnectionRunnerTest {
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("invalid endpoint shape");
     verify(client, never()).connect(any(), any());
+
     verify(client, never()).notify(eq("agent.register"), any());
+
   }
 
   @Test
@@ -221,6 +226,7 @@ class AgentConnectionRunnerTest {
     AgentMessages.HeartbeatRequest sent = heartbeatPayload();
     assertThat(sent.instances().get(0).healthy()).isTrue();
     assertThat(sent.instances().get(0).discoveredContexts()).containsExactly("ctx-1");
+
     assertThat(sent.instances().get(0).detail()).isEqualTo("ok");
   }
 
@@ -243,6 +249,7 @@ class AgentConnectionRunnerTest {
         heartbeatPayload().instances().get(0);
     assertThat(report.healthy()).isFalse();
     assertThat(report.discoveredContexts()).isNull();
+
     assertThat(report.detail()).isEqualTo("SELECT 1 failed: Connection refused");
   }
 
@@ -255,6 +262,7 @@ class AgentConnectionRunnerTest {
     AgentMessages.HeartbeatRequest.AgentInstanceHealth report =
         heartbeatPayload().instances().get(0);
     assertThat(report.healthy()).isFalse();
+
     assertThat(report.detail()).isNull();
   }
 
@@ -268,6 +276,7 @@ class AgentConnectionRunnerTest {
         heartbeatPayload().instances().get(0);
     assertThat(report.name()).isEqualTo("inst-2");
     assertThat(report.healthy()).isFalse();
+
     assertThat(report.detail()).isNull();
   }
 
@@ -370,6 +379,7 @@ class AgentConnectionRunnerTest {
         Thread.sleep(20);
       }
     }
+
     verify(client, atLeastOnce()).notify(eq("agent.heartbeat"), any());
   }
 

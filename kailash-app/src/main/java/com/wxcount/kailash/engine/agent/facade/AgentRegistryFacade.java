@@ -44,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Component
 @Slf4j
+
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class AgentRegistryFacade {
 
@@ -106,6 +107,7 @@ public class AgentRegistryFacade {
 
   public void registerEmbedded(AgentMessages.RegisterRequest request) {
     PlacementDeclaration placement = resolvePlacementDeclaration(request.instances());
+
     AccountOwnership ownership = new AccountOwnership(AgentPlacementMeta.POOL_PROVIDER, null);
     requireSiteMatrix(ownership, placement.site());
     for (AgentMessages.RegisterRequest.AgentInstanceSpec spec : request.instances()) {
@@ -143,6 +145,7 @@ public class AgentRegistryFacade {
       List<AgentMessages.RegisterRequest.AgentInstanceSpec> instances) {
     Instant now = Instant.now();
     agentRegistryService.upsertAgent(agentId, pool, tenantId, site, weight, now);
+
     agentRegistryService.findAgentForUpdate(agentId);
 
     Set<String> reportedKeys = new HashSet<>();
@@ -217,6 +220,7 @@ public class AgentRegistryFacade {
     if (!SlotErrorCode.INSTANCE_AGENT_MISMATCH.equals(conflict.getErrorCode())) {
       return;
     }
+
     Optional<InstanceEntity> clash =
         instances.stream()
             .map(spec -> instanceService.findInstance(spec.category(), spec.name()).orElse(null))
@@ -365,6 +369,7 @@ public class AgentRegistryFacade {
       InstanceService.HealthVerdict verdict =
           InstanceService.resolveHeartbeatHealth(
               instance.isHealthy(), instance.getProbeFailures(), health.healthy(), threshold);
+
       int applied =
           verdict.healthy()
               ? instanceService.updateAgentInstanceHealthRecovered(
@@ -385,6 +390,7 @@ public class AgentRegistryFacade {
                   verdict.probeFailures(),
                   instance.isHealthy(),
                   instance.getProbeFailures());
+
       instanceService.updateAgentInstanceGauges(
           health.category(), health.name(), agentId, health.gauges());
       if (applied == 0) {
@@ -533,6 +539,7 @@ public class AgentRegistryFacade {
             + ")";
     Map<String, Object> downContext =
         downFlipContext(reason, agent.getLastHeartbeatAt(), staleDetail);
+
     List<InstanceEntity> instances =
         instanceService.listAgentInstances(agentId).stream()
             .sorted(

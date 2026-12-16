@@ -16,6 +16,7 @@ msi:
     /kailash-tunnel-clientw.exe: ""
     /kailash-tunnel-client-ui.exe: ""
     /chisel.exe: ""
+
   shortcuts:
     - name: Kailash Tunnel Client
       target: /kailash-tunnel-client-ui.exe
@@ -28,6 +29,7 @@ msi:
       description: Configure and monitor the Kailash reverse tunnel
 
 contents:
+
   - src: ../../dist/build/windows-${ARCH}/kailash-tunnel-client.exe
     dst: /kailash-tunnel-client.exe
     expand: true
@@ -40,12 +42,15 @@ contents:
   - src: ../../dist/build/windows-${ARCH}/chisel.exe
     dst: /chisel.exe
     expand: true
+
   - src: ../../../LICENSE
     dst: LICENSE
     expand: true
+
   - src: ../../packaging/third-party/chisel/LICENSE.txt
     dst: /chisel-LICENSE.txt
     expand: true
+
   - src: ${MSI_LICENSE_SUMMARY}
     dst: LICENSE-SUMMARY.txt
     type: license

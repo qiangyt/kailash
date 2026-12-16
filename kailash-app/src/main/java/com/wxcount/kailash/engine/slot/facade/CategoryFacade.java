@@ -85,6 +85,7 @@ public class CategoryFacade implements CategoriesApi {
   @Override
   public void disable(String category) {
     long startMillis = System.currentTimeMillis();
+
     Authz.requireRoot(AuthContext.get(), "category enable/disable");
     categoryService.requireKnown(category);
     long[] activeOut = {-1};

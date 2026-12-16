@@ -294,9 +294,11 @@ public final class ChromeCdpRewriter implements CdpRelayHooks {
     if (counters.foreign) {
       return CommandDecision.reject(REJECT_NOT_OWNED_CONTEXT);
     }
+
     if (frame.method() == null || !INJECT_METHODS.contains(frame.method())) {
       return null;
     }
+
     if (METHOD_TARGET_CREATE_TARGET.equals(frame.method())) {
       CommandDecision urlGate = createTargetUrlGate(frame.params());
       if (urlGate != null) {
@@ -415,14 +417,18 @@ public final class ChromeCdpRewriter implements CdpRelayHooks {
     return switch (method) {
       case "Target.setAutoAttach" ->
           frame.sessionId() == null
+
               ? CommandDecision.synthesize(MAPPER.createObjectNode())
+
               : CommandDecision.passThrough();
+
       case METHOD_TARGET_CREATE_TARGET -> {
         CommandDecision urlGate = createTargetUrlGate(frame.params());
         yield urlGate != null ? urlGate : CommandDecision.passThrough();
       }
       case "Target.createBrowserContext" -> synthesizedContext(ctx);
       case "Target.getBrowserContexts" -> synthesizedContextList(ctx);
+
       case "Target.disposeBrowserContext", "Browser.close" ->
           CommandDecision.synthesize(MAPPER.createObjectNode());
       case "Target.attachToBrowserTarget" ->
@@ -430,10 +436,12 @@ public final class ChromeCdpRewriter implements CdpRelayHooks {
       case "Target.sendMessageToTarget", "Target.dispatchMessageFromTarget" ->
           CommandDecision.reject("legacy non-flat message routing is not supported");
       case "Target.closeTarget", "Target.attachToTarget" -> targetGate(frame, ctx);
+
       case "Target.getTargetInfo" ->
           frame.params().path(FIELD_TARGET_ID).asString(null) == null
               ? CommandDecision.passThrough()
               : targetGate(frame, ctx);
+
       case "Target.getTargets" -> CommandDecision.passThrough();
       default -> whitelistDecision(method);
     };

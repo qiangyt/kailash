@@ -84,8 +84,11 @@ class UserManagementServiceTest {
 
     NotFoundException ex = assertThrows(NotFoundException.class, () -> service.delete("u9"));
     assertEquals("AUTH-1005", ex.getErrorCode().code());
+
     verify(authTokenService, never()).revokeAllForUser( anyString());
+
     verify(userRepository, never()).deleteById( anyString());
+
   }
 
   @Test
@@ -96,8 +99,11 @@ class UserManagementServiceTest {
 
     ConflictException ex = assertThrows(ConflictException.class, () -> service.delete("u1"));
     assertEquals("AUTH-1012", ex.getErrorCode().code());
+
     verify(authTokenService, never()).revokeAllForUser( anyString());
+
     verify(userRepository, never()).deleteById( anyString());
+
   }
 
   @Test
@@ -128,8 +134,11 @@ class UserManagementServiceTest {
     NotFoundException ex =
         assertThrows(NotFoundException.class, () -> service.changePassword("u9", "newpwd123"));
     assertEquals("AUTH-1005", ex.getErrorCode().code());
+
     verify(userRepository, never()).save(any());
+
     verify(authTokenService, never()).revokeAllForUser( anyString());
+
   }
 
   @Test
@@ -177,6 +186,7 @@ class UserManagementServiceTest {
         BadRequestException.class, () -> service.changeOwnPassword("u1", "wrong-old", "newpwd123"));
 
     verify(agentConnectionRegistry, never()).disconnect( anyString(), anyString());
+
   }
 
   @Test
@@ -195,6 +205,7 @@ class UserManagementServiceTest {
     service.seedRoot("it-root-pwd");
 
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -242,7 +253,9 @@ class UserManagementServiceTest {
             BadRequestException.class,
             () -> service.create("u1", "n1", "pw-12345678", UserRole.USER, "tenant-ghost", null));
     assertEquals("KAILASH-4001", ex.getErrorCode().code());
+
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -253,6 +266,7 @@ class UserManagementServiceTest {
     assertDoesNotThrow(() -> service.create("r3", "n3", "pw-12345678", UserRole.ROOT, null, null));
     ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
     verify(userRepository).save(saved.capture());
+
     assertEquals("r3", saved.getValue().getUsername());
     assertEquals("n3", saved.getValue().getNickName());
     assertEquals(UserRole.ROOT, saved.getValue().getRole());
@@ -269,7 +283,9 @@ class UserManagementServiceTest {
         "KAILASH-4001",
         ex.getErrorCode().code(),
         "USER referencing an unregistered tenant gets 400");
+
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -279,7 +295,9 @@ class UserManagementServiceTest {
             BadRequestException.class,
             () -> service.create("u4", "n4", "pw-12345678", UserRole.USER, null, "TENANT"));
     assertEquals("only AGENT accounts can have an agent pool", ex.getMessage());
+
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -300,7 +318,9 @@ class UserManagementServiceTest {
         "KAILASH-4001",
         ex.getErrorCode().code(),
         "ROOT is platform-level and cannot carry an agent pool");
+
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -313,7 +333,9 @@ class UserManagementServiceTest {
         "KAILASH-4001",
         ex.getErrorCode().code(),
         "ROOT is platform-level and cannot belong to a tenant");
+
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -323,7 +345,9 @@ class UserManagementServiceTest {
             BadRequestException.class,
             () -> service.create("u1", "n1", "pw-12345678", UserRole.USER, null, "TENANT"));
     assertEquals("KAILASH-4001", ex.getErrorCode().code(), "agentPool is exclusive to AGENT");
+
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -333,7 +357,9 @@ class UserManagementServiceTest {
             BadRequestException.class,
             () -> service.create("a1", "n1", "pw-12345678", UserRole.AGENT, null, null));
     assertEquals("KAILASH-4001", ex.getErrorCode().code(), "AGENT creation requires an agentPool");
+
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -343,7 +369,9 @@ class UserManagementServiceTest {
             BadRequestException.class,
             () -> service.create("a1", "n1", "pw-12345678", UserRole.AGENT, null, "SHARED"));
     assertEquals("KAILASH-4001", ex.getErrorCode().code());
+
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -353,7 +381,9 @@ class UserManagementServiceTest {
             BadRequestException.class,
             () -> service.create("a1", "n1", "pw-12345678", UserRole.AGENT, null, "TENANT"));
     assertEquals("KAILASH-4001", ex.getErrorCode().code(), "a TENANT agent must carry a tenant");
+
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -367,7 +397,9 @@ class UserManagementServiceTest {
         "KAILASH-4001",
         ex.getErrorCode().code(),
         "a PROVIDER agent is platform-shared and carries no tenant");
+
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -383,7 +415,9 @@ class UserManagementServiceTest {
         "KAILASH-4001",
         ex.getErrorCode().code(),
         "TENANT agent referencing an unregistered tenant gets 400");
+
     verify(userRepository, never()).save(any());
+
   }
 
   @Test
@@ -540,6 +574,7 @@ class UserManagementServiceTest {
                 new DirectoryUser("u-1", "zhangsan", "Zhang San", "active", List.of("KB_VIEWER")),
                 new DirectoryUser(
                     "u-2", "root-ish", "Root-ish", "inactive", List.of("KAILASH_ROOT"))));
+
     RemoteUserDirectory directory = directoryWith(snapshot);
     when(remoteUserDirectory.getIfAvailable()).thenReturn(directory);
 

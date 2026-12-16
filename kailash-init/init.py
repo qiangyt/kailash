@@ -38,9 +38,11 @@ def _fail(message: str) -> NoReturn:
 OPS_SCRIPT_DIR: Path = Path("/ops-accounts")
 
 _INSTANCE_NAME_RE: re.Pattern[str] = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
 _PG_DB_RE: re.Pattern[str] = re.compile(r"^[A-Za-z0-9_]+$")
 
 def _prefix_of(service_name: str) -> str:
+
     return service_name.upper().replace("-", "_")
 
 class OpsInstance(NamedTuple):
@@ -50,6 +52,7 @@ class OpsInstance(NamedTuple):
     endpoint: str | None
 
 def parse_ops_instances(env: Mapping[str, str]) -> tuple[OpsInstance, ...]:
+
     raw = env.get("INSTANCES", "").strip()
     if not raw:
         return ()
@@ -81,11 +84,13 @@ class RedisCommand(NamedTuple):
     stdin_text: str | None
 
 def split_sql_statements(text: str) -> list[str]:
+
     lines = [ln for ln in text.splitlines() if ln.strip() and not ln.strip().startswith("--")]
     parts = [part.strip() for part in "\n".join(lines).split(";")]
     return [part for part in parts if part]
 
 def _require_ops_env(env: Mapping[str, str], key: str, instance: str) -> str:
+
     value = env.get(key, "").strip()
     if not value:
         _fail(f"实例 {instance} 声明了 ops 建号但缺 env {key}（compose kailash-init 段注入清单核对）")
@@ -95,6 +100,7 @@ def _ops_plan_postgresql(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
     user = _require_ops_env(env, "OPS_PG_SUPERUSER_USER", spec.name)
     password = _require_ops_env(env, "OPS_PG_SUPERUSER_PASSWORD", spec.name)
     ops_password = _require_ops_env(env, "PG_OPS_PASSWORD", spec.name)
+
     if not spec.endpoint:
         _fail(
             f"实例 {spec.name} 声明了 ops 建号但缺 env {_prefix_of(spec.name)}_ENDPOINT"
@@ -127,9 +133,11 @@ def _ops_plan_mysql(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
 
 def _ops_plan_redis(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
     super_pw = _require_ops_env(env, "OPS_REDIS_SUPERUSER_PASSWORD", spec.name)
+
     ops_pw = env.get("REDIS_OPS_PASSWORD", "")
     if not ops_pw.strip():
         _fail(f"实例 {spec.name} 声明了 ops 建号但缺 env REDIS_OPS_PASSWORD（compose kailash-init 段注入清单核对）")
+
     text = (OPS_SCRIPT_DIR / "redis.txt").read_text(encoding="utf-8")
     lines = [
         line for line in text.splitlines()
@@ -152,6 +160,7 @@ def _ops_plan_redis(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
         if len(placeholder_args) > 1:
             _fail(f"实例 {spec.name} 的 redis.txt 第 {line_number} 条命令含多个密码占位符")
         token = placeholder_args[0]
+
         if token == f">{placeholder}":
             stdin_text = f">{ops_pw}"
         elif token == placeholder:
@@ -162,6 +171,7 @@ def _ops_plan_redis(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
                 f"（{placeholder} 或 >{placeholder}）"
             )
         commands.append(RedisCommand(base + ("-X", token, *args), stdin_text))
+
     return OpsTask(
         f"{spec.category}/{spec.name}", spec.name, None, None,
         {"REDISCLI_AUTH": super_pw}, tuple(commands),
@@ -180,6 +190,7 @@ def _ops_plan_minio(env: Mapping[str, str], spec: OpsInstance) -> OpsTask:
     user = _require_ops_env(env, "OPS_MINIO_SUPERUSER_USER", spec.name)
     password = _require_ops_env(env, "OPS_MINIO_SUPERUSER_PASSWORD", spec.name)
     ops_pw = _require_ops_env(env, "MINIO_OPS_PASSWORD", spec.name)
+
     argv = ("bash", str(OPS_SCRIPT_DIR / "minio.sh"))
     return OpsTask(
         f"minio/{spec.name}", spec.name, argv, None,
@@ -196,6 +207,7 @@ _OPS_BUILDERS = {
     "postgresql": _ops_plan_postgresql,
     "elasticsearch": _ops_plan_elasticsearch,
     "redis": _ops_plan_redis,
+
     "redis-pinned": _ops_plan_redis,
     "redis-ns": _ops_plan_redis,
     "minio": _ops_plan_minio,
@@ -203,6 +215,7 @@ _OPS_BUILDERS = {
 }
 
 def ops_bootstrap_plan(env: Mapping[str, str], specs: Sequence[OpsInstance]) -> list[OpsTask]:
+
     tasks: list[OpsTask] = []
     for spec in specs:
         if not _INSTANCE_NAME_RE.fullmatch(spec.name):
@@ -222,6 +235,7 @@ def ops_bootstrap_plan(env: Mapping[str, str], specs: Sequence[OpsInstance]) -> 
     return tasks
 
 def _run_ops_bootstrap(env: Mapping[str, str], specs: Sequence[OpsInstance]) -> None:
+
     if not specs:
         LOG.info("INSTANCES 未设置——跳过 ops 建号（本地 e2e 栈形态：无 ops 建号输入）")
         return
@@ -244,6 +258,7 @@ def _run_ops_bootstrap(env: Mapping[str, str], specs: Sequence[OpsInstance]) -> 
     LOG.info("ops 建号完成：%d 实例", len(tasks))
 
 def _redact_redis_output(task: OpsTask, text: str) -> str:
+
     passwords: set[str] = {task.extra_env.get("REDISCLI_AUTH", "")}
     for command in task.redis_commands or ():
         if command.stdin_text:
@@ -257,11 +272,13 @@ def _redact_redis_output(task: OpsTask, text: str) -> str:
                 json.dumps(password, ensure_ascii=False)[1:-1],
                 json.dumps(password, ensure_ascii=True)[1:-1],
             ))
+
     for variant in sorted(variants, key=len, reverse=True):
         text = text.replace(variant, "***")
     return text
 
 def _run_redis_task(task: OpsTask) -> None:
+
     assert task.redis_commands is not None
     for command in task.redis_commands:
         stdin_kwargs: dict[str, Any] = {}
@@ -282,6 +299,7 @@ def _run_redis_task(task: OpsTask) -> None:
             LOG.info("redis-cli stderr（%s）: %s", task.label, safe_stderr.strip())
 
 def _run_mysql_task(task: OpsTask) -> None:
+
     pymysql: Any = importlib.import_module("pymysql")
     assert task.sql_file is not None
     text = Path(task.sql_file).read_text(encoding="utf-8")
@@ -311,6 +329,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 def _location_param(location: str, name: str) -> str | None:
+
     query_start = location.find("?")
     if query_start < 0:
         return None
@@ -323,6 +342,7 @@ def _location_param(location: str, name: str) -> str | None:
 def _bootstrap_iam_token(
     iam_url: str, issuer_host: str, tenant: str, email: str, password: str
 ) -> str:
+
     host_header = issuer_host.split("://", 1)[-1]
     headers = {"Host": host_header}
     cookie_jar = http.cookiejar.CookieJar()
@@ -398,6 +418,7 @@ def _bootstrap_iam_token(
     return access
 
 def _jwt_exp(token: str) -> float:
+
     payload_b64 = token.split(".")[1]
     payload = json.loads(
         base64.urlsafe_b64decode(payload_b64 + "=" * (-len(payload_b64) % 4)).decode("utf-8")
@@ -423,6 +444,7 @@ class _IamTokenSource:
         return self._token
 
 def parse_expected_instances(env: Mapping[str, str]) -> dict[str, int]:
+
     raw = env.get("KAILASH_EXPECTED_INSTANCES", "").strip()
     if not raw:
         return {}
@@ -440,9 +462,11 @@ def parse_expected_instances(env: Mapping[str, str]) -> dict[str, int]:
     return expected
 
 def _request(
+
     method: str, url: str, *, body: Mapping[str, Any] | None = None,
     basic: tuple[str, str] | None = None, bearer: str | None = None,
 ) -> tuple[int, str]:
+
     headers = {"Content-Type": "application/json"}
     if basic is not None:
         import base64
@@ -473,6 +497,7 @@ def _create_local_user(
     agent_pool: str | None = None,
     tenant_id: str | None = None,
 ) -> None:
+
     status, body = _request(
         "POST", f"{base_url}/api/auth/login",
         body={"username": "root", "password": root_password},
@@ -505,6 +530,7 @@ def _create_local_user(
         LOG.info("%s 账号已创建: %s", role, user)
 
 def _category_readiness(items: object, expected: Mapping[str, int]) -> dict[str, str]:
+
     pending: dict[str, str] = {}
     if not isinstance(items, list):
         return {category: "?/0/0 → 响应非数组" for category in expected}
@@ -529,6 +555,7 @@ def _wait_ready(
     basic: tuple[str, str] | None = None,
     token_source: "_IamTokenSource | None" = None,
 ) -> None:
+
     if not expected:
         LOG.info("KAILASH_EXPECTED_INSTANCES 未设置——跳过实例就绪校验（无栈内 agent 的形态）")
         return
@@ -555,6 +582,7 @@ def _wait_ready(
         time.sleep(_READY_POLL_INTERVAL_SECONDS)
 
 def _wait_relay_ready(relay_url: str) -> None:
+
     deadline = time.monotonic() + _READY_DEADLINE_SECONDS
     status = 0
     body = ""
@@ -562,6 +590,7 @@ def _wait_relay_ready(relay_url: str) -> None:
         try:
             status, body = _request("GET", f"{relay_url}/actuator/health")
         except urllib.error.URLError as e:
+
             status, body = 0, str(e)
         if status == 200:
             try:
@@ -579,6 +608,7 @@ def _wait_relay_ready(relay_url: str) -> None:
         time.sleep(_READY_POLL_INTERVAL_SECONDS)
 
 def _e2e_credentials() -> tuple[str, str] | None:
+
     e2e_password = os.environ.get("KAILASH_CLIENT_PASSWORD", "").strip()
     if not e2e_password:
         return None
@@ -588,6 +618,7 @@ def _e2e_credentials() -> tuple[str, str] | None:
 def _create_local_accounts(
     base_url: str, root_password: str, *, no_relay: bool = False
 ) -> None:
+
     e2e_creds = _e2e_credentials()
     if e2e_creds is None:
         LOG.info("KAILASH_CLIENT_PASSWORD 未设置——跳过 e2e 用户创建（用户经运维工具管理）")
@@ -601,6 +632,7 @@ def _create_local_accounts(
     relay_agent_user = os.environ.get(
         "KAILASH_CDP_RELAY_AGENT_USERNAME", "kailash-cdp-relay"
     ).strip()
+
     _create_local_user(
         base_url,
         root_password,
@@ -609,6 +641,7 @@ def _create_local_accounts(
         "AGENT",
         agent_pool="PROVIDER",
     )
+
     public_agent_password = os.environ.get("KAILASH_PUBLIC_AGENT_PASSWORD", "").strip()
     public_agent_user = os.environ.get("KAILASH_PUBLIC_AGENT_USERNAME", "").strip()
     if public_agent_user and public_agent_password:
@@ -634,6 +667,7 @@ def main() -> None:
     base_url = os.environ.get("KAILASH_URL", "http://kailash:18080").strip()
     root_password = _require_env("KAILASH_ROOT_PASSWORD")
     expected = parse_expected_instances(os.environ)
+
     no_relay = "--no-relay" in sys.argv[1:]
 
     if "--accounts-only" in sys.argv[1:]:
@@ -659,12 +693,14 @@ def main() -> None:
             "external 模式：跳过本地建号（用户面归 wxcount-iam；公共 agent external 认证未实现），就绪校验用 iam root Bearer"
         )
     else:
+
         e2e_creds = _e2e_credentials()
         if e2e_creds is not None:
             ready_basic = e2e_creds
         else:
             LOG.info("KAILASH_CLIENT_PASSWORD 未设置——就绪校验用 root")
             ready_basic = ("root", root_password)
+
     _run_ops_bootstrap(os.environ, parse_ops_instances(os.environ))
     _wait_ready(base_url, expected, basic=ready_basic, token_source=token_source)
     if no_relay:
