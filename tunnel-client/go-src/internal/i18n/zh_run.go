@@ -7,7 +7,6 @@ package i18n
 
 func init() {
 	RegisterZh(map[string]string{
-
 		"create state dir %s: %w": "创建状态目录 %s: %w",
 		"create log dir %s: %w":   "创建日志目录 %s: %w",
 		"background program already running (run.pid=%d, process state %s), refuse to start a second one":                                                                                                   "后台程序已在运行（run.pid=%d，进程状态 %s），不能同时启动第二个",

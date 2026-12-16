@@ -31,7 +31,6 @@ if TYPE_CHECKING:
     import msi_reader as _msi_reader
 
 BUILD_PACKAGES_PATH: Path = Path(__file__).resolve().parents[1] / "build-packages.py"
-
 REPO_ROOT_FOR_TESTS: Path = Path(__file__).resolve().parents[2]
 
 REQUIRED_KEYS: tuple[str, ...] = (
@@ -387,7 +386,6 @@ class BuildPackages(Protocol):
     def main(self, argv: Sequence[str] | None = None) -> None: ...
 
 def load_module() -> ModuleType:
-
     spec: ModuleSpec | None = importlib.util.spec_from_file_location(
         "tunnel_client_build_packages_under_test", BUILD_PACKAGES_PATH
     )
@@ -405,22 +403,18 @@ class FakeDownloader:
         self.calls: list[tuple[str, Path]] = []
 
     def __call__(self, url: str, destination: Path) -> None:
-
         self.calls.append((url, destination))
         if self.error is not None:
             raise self.error
         destination.write_bytes(self.content)
 
 def sha256(content: bytes) -> str:
-
     return hashlib.sha256(content).hexdigest()
 
 def valid_pins_text() -> str:
-
     return "\n".join(f"{key}=value-{index}" for index, key in enumerate(REQUIRED_KEYS)) + "\n"
 
 def test_cache_hit_does_not_download(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     stage.mkdir()
@@ -437,7 +431,6 @@ def test_cache_hit_does_not_download(tmp_path: Path) -> None:
     assert downloader.calls == []
 
 def test_bad_cache_is_deleted_and_downloaded_again(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     stage.mkdir()
@@ -447,7 +440,6 @@ def test_bad_cache_is_deleted_and_downloaded_again(tmp_path: Path) -> None:
     calls: list[tuple[str, Path]] = []
 
     def download(url: str, destination: Path) -> None:
-
         assert not cached.exists()
         calls.append((url, destination))
         downloader(url, destination)
@@ -462,7 +454,6 @@ def test_bad_cache_is_deleted_and_downloaded_again(tmp_path: Path) -> None:
     assert len(downloader.calls) == 1
 
 def test_cache_miss_downloads(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     downloader: FakeDownloader = FakeDownloader(b"good")
@@ -476,7 +467,6 @@ def test_cache_miss_downloads(tmp_path: Path) -> None:
     assert len(downloader.calls) == 1
 
 def test_bad_download_reports_context_and_cleans_temporary_file(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     downloader: FakeDownloader = FakeDownloader(b"bad")
@@ -495,13 +485,11 @@ def test_bad_download_reports_context_and_cleans_temporary_file(tmp_path: Path) 
     assert list(stage.iterdir()) == []
 
 def test_download_failure_reports_expected_hash_and_cleans_partial_write(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     expected: str = sha256(b"good")
 
     def partial_download(url: str, destination: Path) -> None:
-
         destination.write_bytes(b"partial")
         raise OSError("connection reset")
 
@@ -523,7 +511,6 @@ def test_download_failure_reports_expected_hash_and_cleans_partial_write(tmp_pat
 
 @pytest.mark.parametrize("name", ["../outside.bin", "sub/tool.bin", "sub\\tool.bin", "", ".", ".."])
 def test_fetch_rejects_names_outside_stage(tmp_path: Path, name: str) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     stage.mkdir()
@@ -538,7 +525,6 @@ def test_fetch_rejects_names_outside_stage(tmp_path: Path, name: str) -> None:
     assert downloader.calls == []
 
 def test_fetch_rejects_absolute_name(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     outside: Path = tmp_path / "outside.bin"
@@ -552,7 +538,6 @@ def test_fetch_rejects_absolute_name(tmp_path: Path) -> None:
     assert downloader.calls == []
 
 def test_read_pins_accepts_comments_and_blank_lines(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     path: Path = tmp_path / "pins.env"
     path.write_text("# tools\n\n" + valid_pins_text(), encoding="utf-8")
@@ -563,7 +548,6 @@ def test_read_pins_accepts_comments_and_blank_lines(tmp_path: Path) -> None:
     assert pins["GO_VERSION"] == "value-7"
 
 def test_read_pins_rejects_missing_key(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     path: Path = tmp_path / "pins.env"
     lines: list[str] = valid_pins_text().splitlines()
@@ -573,7 +557,6 @@ def test_read_pins_rejects_missing_key(tmp_path: Path) -> None:
         build.read_pins(path)
 
 def test_read_pins_rejects_empty_value(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     path: Path = tmp_path / "pins.env"
     path.write_text(valid_pins_text().replace("GO_VERSION=value-7", "GO_VERSION="), encoding="utf-8")
@@ -582,7 +565,6 @@ def test_read_pins_rejects_empty_value(tmp_path: Path) -> None:
         build.read_pins(path)
 
 def test_read_pins_rejects_duplicate_key(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     path: Path = tmp_path / "pins.env"
     path.write_text(valid_pins_text() + "GO_VERSION=other\n", encoding="utf-8")
@@ -591,7 +573,6 @@ def test_read_pins_rejects_duplicate_key(tmp_path: Path) -> None:
         build.read_pins(path)
 
 def test_read_pins_rejects_invalid_line(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     path: Path = tmp_path / "pins.env"
     path.write_text(valid_pins_text() + "not an assignment\n", encoding="utf-8")
@@ -600,7 +581,6 @@ def test_read_pins_rejects_invalid_line(tmp_path: Path) -> None:
         build.read_pins(path)
 
 def test_read_pins_rejects_missing_file(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     path: Path = tmp_path / "missing.env"
 
@@ -622,7 +602,6 @@ class FakeRunner:
         self.syso_machine_override: int | None = syso_machine_override
 
     def __call__(self, argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> None:
-
         argv_list: list[str] = [str(item) for item in argv]
         self.calls.append((argv_list, cwd, dict(env)))
         if "-arch" in argv_list and "-ico" in argv_list:
@@ -631,7 +610,6 @@ class FakeRunner:
             self._check_syso_during_build(argv_list, cwd, env)
 
     def _fake_rsrc(self, argv: list[str]) -> None:
-
         if "-o" not in argv:
             return
         goarch: str = argv[argv.index("-arch") + 1]
@@ -645,7 +623,6 @@ class FakeRunner:
         output.write_bytes(struct.pack("<H", machine) + b"\x00\x00")
 
     def _check_syso_during_build(self, argv: list[str], cwd: Path, env: Mapping[str, str]) -> None:
-
         package: str = argv[-1]
         package_dir: Path = cwd / package.removeprefix("./")
         syso_files: list[Path] = sorted(package_dir.glob("*.syso"))
@@ -655,11 +632,9 @@ class FakeRunner:
             assert syso_files == [], f"非 Windows 目标编译时包目录里混进了 .syso：{package_dir}"
 
     def go_builds(self) -> list[tuple[list[str], Path, dict[str, str]]]:
-
         return [call for call in self.calls if len(call[0]) > 1 and call[0][1] == "build"]
 
     def rsrc_calls(self) -> list[tuple[list[str], Path, dict[str, str]]]:
-
         return [call for call in self.calls if "-arch" in call[0] and "-ico" in call[0]]
 
 class UrlFakeDownloader:
@@ -669,7 +644,6 @@ class UrlFakeDownloader:
         self.calls: list[str] = []
 
     def __call__(self, url: str, destination: Path) -> None:
-
         self.calls.append(url)
         for prefix, content in self.routes:
             if url.startswith(prefix):
@@ -678,7 +652,6 @@ class UrlFakeDownloader:
         raise AssertionError(f"测试没有为 {url} 准备内容")
 
 def build_fake_pins(chisel_sha: str, go_sha: str, rsrc_sha: str) -> dict[str, str]:
-
     pins: dict[str, str] = {}
     for key in REQUIRED_KEYS:
         if key.startswith("CHISEL_FORK_") and key.endswith("_SHA256"):
@@ -692,7 +665,6 @@ def build_fake_pins(chisel_sha: str, go_sha: str, rsrc_sha: str) -> dict[str, st
     return pins
 
 def make_go_tarball(*members: str) -> bytes:
-
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
         for name in members:
@@ -707,7 +679,6 @@ GO_TARBALL_FAKE_BYTES: bytes = make_go_tarball("go/VERSION", "go/bin/go")
 def full_compile_setup(
     tmp_path: Path,
 ) -> tuple[BuildPackages, Path, Path, Path, UrlFakeDownloader, FakeRunner]:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     dist: Path = tmp_path / "dist"
@@ -719,13 +690,11 @@ def full_compile_setup(
             ("https://github.com/akavel/rsrc/", RSRC_FAKE_BYTES),
         ]
     )
-
     (dist / "icons").mkdir(parents=True, exist_ok=True)
     (dist / "icons" / "kailash-tunnel-client.ico").write_bytes(b"fake-ico")
     return build, stage, dist, go_src, downloader, FakeRunner()
 
 def test_compile_all_builds_cli_and_tray_for_six_targets(tmp_path: Path) -> None:
-
     build, stage, dist, go_src, downloader, runner = full_compile_setup(tmp_path)
 
     build.compile_all(
@@ -758,14 +727,12 @@ def test_compile_all_builds_cli_and_tray_for_six_targets(tmp_path: Path) -> None
         if package.endswith("-ui"):
             expected_name: str = f"kailash-tunnel-client-ui{suffix}"
         elif output.endswith("clientw.exe"):
-
             expected_name = "kailash-tunnel-clientw.exe"
         else:
             expected_name = f"kailash-tunnel-client{suffix}"
         assert output == str(dist / f"{goos}-{goarch}" / expected_name)
 
 def test_compile_all_builds_clientw_only_for_windows(tmp_path: Path) -> None:
-
     build, stage, dist, go_src, downloader, runner = full_compile_setup(tmp_path)
 
     build.compile_all(
@@ -789,7 +756,6 @@ def test_compile_all_builds_clientw_only_for_windows(tmp_path: Path) -> None:
     }
 
 def test_windowsgui_flag_only_on_clientw_and_windows_tray(tmp_path: Path) -> None:
-
     build, stage, dist, go_src, downloader, runner = full_compile_setup(tmp_path)
 
     build.compile_all(
@@ -814,7 +780,6 @@ def test_windowsgui_flag_only_on_clientw_and_windows_tray(tmp_path: Path) -> Non
             assert output2.endswith(".exe")
 
 def test_cgo_disabled_and_ldflags_version_for_every_go_build(tmp_path: Path) -> None:
-
     build, stage, dist, go_src, downloader, runner = full_compile_setup(tmp_path)
 
     build.compile_all(
@@ -834,7 +799,6 @@ def test_cgo_disabled_and_ldflags_version_for_every_go_build(tmp_path: Path) -> 
         assert env["CGO_ENABLED"] == "0"
         ldflags: str = argv[argv.index("-ldflags") + 1]
         assert f"-X main.version={VERSION_UNDER_TEST}" in ldflags
-
         assert "-X main.commit=" in ldflags
         stamp_match = re.search(r"-X main\.buildStamp=(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)", ldflags)
         assert stamp_match is not None, f"ldflags 缺 RFC3339 形态的 buildStamp：{ldflags}"
@@ -842,7 +806,6 @@ def test_cgo_disabled_and_ldflags_version_for_every_go_build(tmp_path: Path) -> 
     assert len(stamps) == 1, f"一次构建应共用一枚时间戳，实际 {len(stamps)} 枚：{sorted(stamps)}"
 
 def test_icons_generated_once_before_first_go_build(tmp_path: Path) -> None:
-
     build, stage, dist, go_src, downloader, runner = full_compile_setup(tmp_path)
     icons_script: Path = Path(__file__).resolve().parents[1] / "packaging" / "icons" / "gen-icons.py"
 
@@ -869,7 +832,6 @@ def test_icons_generated_once_before_first_go_build(tmp_path: Path) -> None:
     assert first_go_build > 0
 
 def test_chisel_spec_urls_and_sha_keys_for_six_targets() -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     pins: dict[str, str] = build_fake_pins("0" * 64, "0" * 64, "0" * 64)
     pins["CHISEL_FORK_VERSION"] = "1.12.0-wx.2"
@@ -895,7 +857,6 @@ def test_chisel_spec_urls_and_sha_keys_for_six_targets() -> None:
         assert pins[sha_key]
 
 def test_chisel_downloaded_verified_and_placed_with_exec_bit(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     out_dir: Path = tmp_path / "out"
@@ -921,7 +882,6 @@ def test_chisel_downloaded_verified_and_placed_with_exec_bit(tmp_path: Path) -> 
     [("linux", "amd64"), ("windows", "arm64")],
 )
 def test_chisel_sha_mismatch_raises(goos: str, goarch: str, tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     out_dir: Path = tmp_path / "out"
@@ -937,7 +897,6 @@ def test_chisel_sha_mismatch_raises(goos: str, goarch: str, tmp_path: Path) -> N
     assert not out_dir.exists()
 
 def test_go_toolchain_downloaded_extracted_and_reused(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     tarball: bytes = make_go_tarball("go/VERSION", "go/bin/go")
@@ -956,7 +915,6 @@ def test_go_toolchain_downloaded_extracted_and_reused(tmp_path: Path) -> None:
     assert len(downloader.calls) == 1
 
 def test_go_toolchain_reuses_cached_tarball_after_extraction_dir_removed(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     tarball: bytes = make_go_tarball("go/VERSION", "go/bin/go")
@@ -972,7 +930,6 @@ def test_go_toolchain_reuses_cached_tarball_after_extraction_dir_removed(tmp_pat
     assert len(downloader.calls) == 1
 
 def test_go_toolchain_rejects_symlink_member(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     buffer = io.BytesIO()
@@ -991,7 +948,6 @@ def test_go_toolchain_rejects_symlink_member(tmp_path: Path) -> None:
     assert not (stage / "go-toolchain-go1.27.3").exists()
 
 def test_go_toolchain_missing_go_binary_raises(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     tarball: bytes = make_go_tarball("go/VERSION")
@@ -1005,7 +961,6 @@ def test_go_toolchain_missing_go_binary_raises(tmp_path: Path) -> None:
     assert not (stage / "go-toolchain-go1.27.3").exists()
 
 def test_syso_machine_reads_coff_machine_field() -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
 
     assert build.syso_machine(struct.pack("<H", 0x8664) + b"\x00\x00") == 0x8664
@@ -1015,7 +970,6 @@ def test_syso_machine_reads_coff_machine_field() -> None:
         build.syso_machine(b"\x64")
 
 def test_windows_targets_run_rsrc_before_their_builds(tmp_path: Path) -> None:
-
     build, stage, dist, go_src, downloader, runner = full_compile_setup(tmp_path)
 
     build.compile_all(
@@ -1039,7 +993,6 @@ def test_windows_targets_run_rsrc_before_their_builds(tmp_path: Path) -> None:
         goarch: str = argv[argv.index("-arch") + 1]
         assert argv[argv.index("-ico") + 1] == str(dist / "icons" / "kailash-tunnel-client.ico")
         assert argv[argv.index("-o") + 1] == str(dist / f"resources_windows_{goarch}.syso")
-
         first_build_index: int = next(
             index
             for index, candidate in enumerate(runner.calls)
@@ -1048,7 +1001,6 @@ def test_windows_targets_run_rsrc_before_their_builds(tmp_path: Path) -> None:
         assert runner.calls.index(call) < first_build_index
 
 def test_no_syso_residue_after_build(tmp_path: Path) -> None:
-
     build, stage, dist, go_src, downloader, runner = full_compile_setup(tmp_path)
 
     build.compile_all(
@@ -1066,7 +1018,6 @@ def test_no_syso_residue_after_build(tmp_path: Path) -> None:
     assert list(go_src.glob("**/*.syso")) == []
 
 def test_syso_machine_mismatch_errors_and_leaves_no_residue(tmp_path: Path) -> None:
-
     build, stage, dist, go_src, downloader, _ = full_compile_setup(tmp_path)
     runner = FakeRunner(syso_machine_override=0x014C)
 
@@ -1086,7 +1037,6 @@ def test_syso_machine_mismatch_errors_and_leaves_no_residue(tmp_path: Path) -> N
     assert list(go_src.glob("**/*.syso")) == []
 
 def test_missing_ico_fails_before_rsrc(tmp_path: Path) -> None:
-
     build, stage, dist, go_src, downloader, runner = full_compile_setup(tmp_path)
     (dist / "icons" / "kailash-tunnel-client.ico").unlink()
 
@@ -1106,7 +1056,6 @@ def test_missing_ico_fails_before_rsrc(tmp_path: Path) -> None:
     assert runner.rsrc_calls() == []
 
 def test_ensure_rsrc_downloads_and_sets_exec_bit(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     pins: dict[str, str] = build_fake_pins("0" * 64, "0" * 64, sha256(RSRC_FAKE_BYTES))
@@ -1145,7 +1094,6 @@ class FakeNFPMRunner:
         self.produce: bool = produce
 
     def __call__(self, argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> None:
-
         argv_list: list[str] = [str(item) for item in argv]
         self.calls.append((argv_list, Path(cwd), dict(env)))
         if not self.produce or "package" not in argv_list or "-t" not in argv_list:
@@ -1185,7 +1133,6 @@ class DebDataDir:
 DebDataEntry = DebDataFile | DebDataSymlink | DebDataDir
 
 def make_tar_bytes(entries: Sequence[DebDataEntry]) -> bytes:
-
     buffer: io.BytesIO = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w") as tar:
         for entry in entries:
@@ -1207,13 +1154,11 @@ def make_tar_bytes(entries: Sequence[DebDataEntry]) -> bytes:
     return buffer.getvalue()
 
 def make_control_tar(control_text: str, *, file_name: str = "control") -> bytes:
-
     return make_tar_bytes(
         [DebDataFile(name=f"./{file_name}", mode=0o644, content=control_text.encode("utf-8"))]
     )
 
 def compress_tar(raw: bytes, compression: str) -> bytes:
-
     if compression == "gz":
         return gzip.compress(raw)
     if compression == "xz":
@@ -1223,13 +1168,11 @@ def compress_tar(raw: bytes, compression: str) -> bytes:
     raise AssertionError(f"测试没有准备 {compression} 压缩方式")
 
 def deb_tar_member_name(base: str, compression: str) -> str:
-
     if compression == "none":
         return base
     return f"{base}.{compression}"
 
 def ar_append_member(out: bytearray, name_field: bytes, data: bytes) -> None:
-
     header: bytes = f"{0:<12}{0:<6}{0:<6}{0o644:<8o}{len(data):<10}".encode("ascii") + b"`\n"
     out.extend(name_field)
     out.extend(header)
@@ -1238,7 +1181,6 @@ def ar_append_member(out: bytearray, name_field: bytes, data: bytes) -> None:
         out.extend(b"\n")
 
 def make_ar_bytes(members: Sequence[tuple[str, bytes]], *, style: str = "short") -> bytes:
-
     out: bytearray = bytearray(b"!<arch>\n")
     if style == "short":
         for name, data in members:
@@ -1264,7 +1206,6 @@ def make_ar_bytes(members: Sequence[tuple[str, bytes]], *, style: str = "short")
     return bytes(out)
 
 def deb_member_matches(name: str, logical: str) -> bool:
-
     if logical == "debian-binary":
         return name == "debian-binary"
     return name.split(".")[0] == logical
@@ -1279,7 +1220,6 @@ def make_deb_raw(
     omit_member: str | None = None,
     duplicate_member: str | None = None,
 ) -> bytes:
-
     parts: list[tuple[str, bytes]] = [
         ("debian-binary", debian_binary),
         (deb_tar_member_name("control.tar", compression), compress_tar(control_tar_raw, compression)),
@@ -1305,7 +1245,6 @@ def make_deb(
     omit_member: str | None = None,
     duplicate_member: str | None = None,
 ) -> bytes:
-
     return make_deb_raw(
         control_tar_raw=make_control_tar(control_text, file_name=control_file_name),
         data_tar_raw=make_tar_bytes(list(data_entries)),
@@ -1317,13 +1256,11 @@ def make_deb(
     )
 
 def write_deb(tmp_path: Path, deb_bytes: bytes, name: str = "fixture.deb") -> Path:
-
     deb: Path = tmp_path / name
     deb.write_bytes(deb_bytes)
     return deb
 
 def control_text_of(package: str, version: str, arch: str, depends: str) -> str:
-
     lines: list[str] = [
         f"Package: {package}",
         f"Version: {version}",
@@ -1336,7 +1273,6 @@ def control_text_of(package: str, version: str, arch: str, depends: str) -> str:
     return "\n".join(lines) + "\n"
 
 def permission_bits_of(mode_text: str) -> int:
-
     bits: int = 0
     for index, char in enumerate(mode_text[-9:]):
         if char != "-":
@@ -1344,7 +1280,6 @@ def permission_bits_of(mode_text: str) -> int:
     return bits
 
 def entries_from_expected_table(expected: Mapping[str, str]) -> list[DebDataEntry]:
-
     entries: list[DebDataEntry] = []
     for path, mode in expected.items():
         if mode == "l---------":
@@ -1356,7 +1291,6 @@ def entries_from_expected_table(expected: Mapping[str, str]) -> list[DebDataEntr
     return entries
 
 def make_packaged_deb(build: BuildPackages, package_name: str, version: str, arch: str) -> bytes:
-
     is_ui: bool = package_name == "kailash-tunnel-client-ui"
     expected: Mapping[str, str] = (
         build.DEB_UI_EXPECTED_FILES if is_ui else build.DEB_BASE_EXPECTED_FILES
@@ -1375,7 +1309,6 @@ def make_base_layout_deb(
     omit_member: str | None = None,
     duplicate_member: str | None = None,
 ) -> bytes:
-
     return make_deb(
         control_text=control_text_of("kailash-tunnel-client", VERSION_DEB, "amd64", ""),
         data_entries=BASE_LAYOUT_ENTRIES,
@@ -1415,7 +1348,6 @@ EXTRACTION_ENTRIES: tuple[DebDataEntry, ...] = BASE_LAYOUT_ENTRIES + (
 )
 
 def assert_extraction_matches_dpkg_deb_x(root: Path) -> None:
-
     logrotate: Path = root / "etc/logrotate.d/kailash-tunnel-client"
     assert logrotate.is_file()
     assert logrotate.read_bytes() == b"logrotate config\n"
@@ -1436,11 +1368,9 @@ def assert_extraction_matches_dpkg_deb_x(root: Path) -> None:
     assert os.readlink(link) == BASE_SYMLINK_DISK_TARGET
 
 def make_nfpm_tarball() -> bytes:
-
     return make_go_tarball(*NFPM_ARCHIVE_MEMBERS)
 
 def test_nfpm_spec_urls_and_sha_keys() -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     arch: str = build.host_arch()
     pins: dict[str, str] = build_fake_pins("0" * 64, "0" * 64, "0" * 64)
@@ -1458,7 +1388,6 @@ def test_nfpm_spec_urls_and_sha_keys() -> None:
     assert sha_key == f"NFPM_LINUX_{arch.upper()}_SHA256"
 
 def test_nfpm_spec_matches_host_arch_mapping() -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     pins: dict[str, str] = build_fake_pins("0" * 64, "0" * 64, "0" * 64)
     pins["NFPM_VERSION"] = "2.49.2"
@@ -1468,7 +1397,6 @@ def test_nfpm_spec_matches_host_arch_mapping() -> None:
     assert url.endswith(f"nfpm_2.49.2_Linux_{expected_release_arch}.tar.gz")
 
 def test_ensure_nfpm_downloads_extracts_and_reuses(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     tarball: bytes = make_nfpm_tarball()
@@ -1489,7 +1417,6 @@ def test_ensure_nfpm_downloads_extracts_and_reuses(tmp_path: Path) -> None:
     assert len(downloader.calls) == 1
 
 def test_ensure_nfpm_missing_binary_raises_and_cleans_up(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     tarball: bytes = make_go_tarball("LICENSE.md")
@@ -1504,7 +1431,6 @@ def test_ensure_nfpm_missing_binary_raises_and_cleans_up(tmp_path: Path) -> None
     assert [path for path in stage.glob("nfpm-2.49.2-linux-*") if path.is_dir()] == []
 
 def test_deb_output_names_match_design() -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
 
     assert build.deb_output_name("kailash-tunnel-client", "0.10.4", "amd64") == (
@@ -1521,7 +1447,6 @@ def test_deb_output_names_match_design() -> None:
     )
 
 def test_package_deb_invokes_nfpm_with_injected_env(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     nfpm_bin: Path = tmp_path / "nfpm"
     nfpm_bin.write_bytes(b"nfpm")
@@ -1540,13 +1465,11 @@ def test_package_deb_invokes_nfpm_with_injected_env(tmp_path: Path) -> None:
     assert argv[argv.index("-f") + 1] == "base.yaml"
     assert argv[argv.index("-p") + 1] == "deb"
     assert argv[argv.index("-t") + 1] == str(dist)
-
     assert str(cwd) == str(Path(__file__).resolve().parents[1] / "packaging" / "linux")
     assert env["VERSION"] == VERSION_DEB
     assert env["ARCH"] == "amd64"
 
 def test_package_deb_rejects_version_with_v_prefix(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = tmp_path / "dist"
     runner = FakeNFPMRunner()
@@ -1560,7 +1483,6 @@ def test_package_deb_rejects_version_with_v_prefix(tmp_path: Path) -> None:
     assert runner.calls == []
 
 def test_package_deb_output_name_mismatch_raises(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = tmp_path / "dist"
     runner = FakeNFPMRunner(produce=False)
@@ -1572,7 +1494,6 @@ def test_package_deb_output_name_mismatch_raises(tmp_path: Path) -> None:
         )
 
 def test_deb_data_members_matches_dpkg_deb_listing(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(tmp_path, make_base_layout_deb())
 
@@ -1581,7 +1502,6 @@ def test_deb_data_members_matches_dpkg_deb_listing(tmp_path: Path) -> None:
     assert members == BASE_LAYOUT_EXPECTED_MEMBERS
 
 def test_deb_control_field_matches_dpkg_deb_output(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(tmp_path, make_base_layout_deb())
     wrapped: Path = write_deb(
@@ -1606,15 +1526,12 @@ def test_deb_control_field_matches_dpkg_deb_output(tmp_path: Path) -> None:
     assert build.deb_control_field(deb, "Architecture") == "amd64"
     assert build.deb_control_field(deb, "Depends") == ""
     assert build.deb_control_field(deb, "Description") == "test fixture"
-
     assert build.deb_control_field(wrapped, "Depends") == (
         f"kailash-tunnel-client (= {VERSION_DEB}), libgtk-4-1 (>= 4.14)"
     )
-
     assert build.deb_control_field(deb, "Installed-Size") == ""
 
 def test_deb_reads_xz_and_uncompressed_tar_members(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     for compression in ("xz", "none"):
         deb: Path = write_deb(
@@ -1624,7 +1541,6 @@ def test_deb_reads_xz_and_uncompressed_tar_members(tmp_path: Path) -> None:
         assert build.deb_control_field(deb, "Version") == VERSION_DEB
 
 def test_deb_reads_gnu_long_member_names(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     short: bytes = make_base_layout_deb()
     deb: Path = write_deb(tmp_path, make_base_layout_deb(ar_style="gnu"))
@@ -1634,7 +1550,6 @@ def test_deb_reads_gnu_long_member_names(tmp_path: Path) -> None:
     assert deb.read_bytes() != short
 
 def test_deb_reads_bsd_long_member_names(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(tmp_path, make_base_layout_deb(ar_style="bsd"))
 
@@ -1642,7 +1557,6 @@ def test_deb_reads_bsd_long_member_names(tmp_path: Path) -> None:
     assert build.deb_control_field(deb, "Version") == VERSION_DEB
 
 def test_deb_data_members_rejects_special_member_types(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     special_members: list[tuple[str, str]] = [
         ("hardlink", "硬链接"),
@@ -1677,7 +1591,6 @@ def test_deb_data_members_rejects_special_member_types(tmp_path: Path) -> None:
             build.deb_data_members(deb)
 
 def test_deb_rejects_unsupported_compression_suffix(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     control_zst: Path = write_deb(
         tmp_path,
@@ -1720,7 +1633,6 @@ def test_deb_rejects_unsupported_compression_suffix(tmp_path: Path) -> None:
         build.deb_data_members(unknown)
 
 def test_deb_rejects_missing_required_member(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     for logical in ("debian-binary", "control", "data"):
         deb: Path = write_deb(
@@ -1732,7 +1644,6 @@ def test_deb_rejects_missing_required_member(tmp_path: Path) -> None:
             build.deb_control_field(deb, "Version")
 
 def test_deb_rejects_duplicate_member(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(tmp_path, make_base_layout_deb(duplicate_member="data"))
 
@@ -1740,7 +1651,6 @@ def test_deb_rejects_duplicate_member(tmp_path: Path) -> None:
         build.deb_data_members(deb)
 
 def test_deb_rejects_bad_ar_header(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     good: bytes = make_base_layout_deb()
 
@@ -1762,7 +1672,6 @@ def test_deb_rejects_bad_ar_header(tmp_path: Path) -> None:
         build.deb_data_members(write_deb(tmp_path, good[:-2], name="truncated.deb"))
 
 def test_deb_rejects_wrong_debian_binary_content(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(tmp_path, make_base_layout_deb(debian_binary=b"9.9\n"))
 
@@ -1771,7 +1680,6 @@ def test_deb_rejects_wrong_debian_binary_content(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("compression", ["gz", "xz"])
 def test_deb_rejects_garbage_compressed_member(compression: str, tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -1791,7 +1699,6 @@ def test_deb_rejects_garbage_compressed_member(compression: str, tmp_path: Path)
     assert deb_tar_member_name("control.tar", compression) in message
 
 def test_deb_rejects_data_tar_that_is_not_a_tar(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -1816,7 +1723,6 @@ def test_deb_rejects_data_tar_that_is_not_a_tar(tmp_path: Path) -> None:
     assert "data.tar" in message
 
 def test_deb_rejects_non_ascii_ar_member_name(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     out: bytearray = bytearray(b"!<arch>\n")
     ar_append_member(out, b"\xff\xfe".ljust(16), b"data")
@@ -1826,7 +1732,6 @@ def test_deb_rejects_non_ascii_ar_member_name(tmp_path: Path) -> None:
     assert str(deb) in str(error.value)
 
 def test_deb_rejects_trailing_garbage_in_ar(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(tmp_path, make_base_layout_deb() + b"\x00trailing", name="trailing.deb")
 
@@ -1834,7 +1739,6 @@ def test_deb_rejects_trailing_garbage_in_ar(tmp_path: Path) -> None:
         build.deb_control_field(deb, "Version")
 
 def test_deb_rejects_bsd_long_name_longer_than_body(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     out: bytearray = bytearray(b"!<arch>\n")
     ar_append_member(out, b"#1/100".ljust(16), b"x" * 50)
@@ -1844,7 +1748,6 @@ def test_deb_rejects_bsd_long_name_longer_than_body(tmp_path: Path) -> None:
         build.deb_data_members(deb)
 
 def test_deb_control_field_requires_control_file(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -1859,7 +1762,6 @@ def test_deb_control_field_requires_control_file(tmp_path: Path) -> None:
         build.deb_control_field(deb, "Version")
 
 def test_deb_control_field_rejects_duplicate_field(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -1884,7 +1786,6 @@ def test_deb_control_field_rejects_duplicate_field(tmp_path: Path) -> None:
     assert "第 2 行" in message and "第 3 行" in message
 
 def test_deb_rejects_corrupted_gzip_body(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     good_gz: bytes = compress_tar(make_control_tar(control_text_of("p", "1", "amd64", "")), "gz")
     corrupted: bytes = bytes(
@@ -1907,7 +1808,6 @@ def test_deb_rejects_corrupted_gzip_body(tmp_path: Path) -> None:
     assert str(deb) in str(error.value)
 
 def test_deb_control_field_wraps_non_utf8_control_bytes(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     non_utf8_control_tar: bytes = make_tar_bytes(
         [
@@ -1938,7 +1838,6 @@ def test_deb_control_field_wraps_non_utf8_control_bytes(tmp_path: Path) -> None:
     assert "control" in message
 
 def test_deb_rejects_gnu_long_name_without_newline(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     out: bytearray = bytearray(b"!<arch>\n")
     ar_append_member(out, b"//".ljust(16), b"debian-binary-no-newline")
@@ -1959,7 +1858,6 @@ def test_deb_rejects_gnu_long_name_without_newline(tmp_path: Path) -> None:
 def test_deb_data_members_renders_special_permission_bits(
     mode: int, expected: str, tmp_path: Path
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -1973,7 +1871,6 @@ def test_deb_data_members_renders_special_permission_bits(
     assert build.deb_data_members(deb) == {"probe": expected}
 
 def test_deb_control_field_rejects_leading_continuation_line(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -1988,7 +1885,6 @@ def test_deb_control_field_rejects_leading_continuation_line(tmp_path: Path) -> 
         build.deb_control_field(deb, "Version")
 
 def test_deb_control_field_rejects_colonless_line(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -2003,7 +1899,6 @@ def test_deb_control_field_rejects_colonless_line(tmp_path: Path) -> None:
         build.deb_control_field(deb, "Version")
 
 def test_deb_control_field_rejects_non_regular_control_member(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -2018,7 +1913,6 @@ def test_deb_control_field_rejects_non_regular_control_member(tmp_path: Path) ->
         build.deb_control_field(deb, "Version")
 
 def test_extract_deb_data_matches_dpkg_deb_x(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -2035,7 +1929,6 @@ def test_extract_deb_data_matches_dpkg_deb_x(tmp_path: Path) -> None:
     assert_extraction_matches_dpkg_deb_x(root)
 
 def test_extract_deb_data_allows_relative_target_inside_root(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -2060,7 +1953,6 @@ def test_extract_deb_data_allows_relative_target_inside_root(tmp_path: Path) -> 
     assert (root / "opt/real").read_bytes() == b"real\n"
 
 def test_extract_deb_data_rejects_relative_target_escaping_root(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -2081,7 +1973,6 @@ def test_extract_deb_data_rejects_relative_target_escaping_root(tmp_path: Path) 
     assert not (root / "usr/bin/escape").is_symlink()
 
 def test_extract_deb_data_rejects_absolute_target_escaping_root(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -2101,7 +1992,6 @@ def test_extract_deb_data_rejects_absolute_target_escaping_root(tmp_path: Path) 
     assert not (root / "escape").is_symlink()
 
 def test_extract_deb_data_rejects_path_through_symlink_dir(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -2123,7 +2013,6 @@ def test_extract_deb_data_rejects_path_through_symlink_dir(tmp_path: Path) -> No
     assert not (root / "etc/local/evil").exists()
 
 def test_extract_deb_data_rejects_hardlink_member(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     buffer: io.BytesIO = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w") as tar:
@@ -2145,7 +2034,6 @@ def test_extract_deb_data_rejects_hardlink_member(tmp_path: Path) -> None:
         build.extract_deb_data(deb, root)
 
 def test_extract_deb_data_requires_fresh_empty_root(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(tmp_path, make_base_layout_deb())
 
@@ -2162,7 +2050,6 @@ def test_extract_deb_data_requires_fresh_empty_root(tmp_path: Path) -> None:
 def test_extract_deb_data_writes_readonly_dir_contents_then_tightens_mode(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -2185,7 +2072,6 @@ def test_extract_deb_data_writes_readonly_dir_contents_then_tightens_mode(
 def test_extract_deb_data_rewrites_absolute_symlink_target_inside_root(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -2212,7 +2098,6 @@ def test_extract_deb_data_rewrites_absolute_symlink_target_inside_root(
     assert link.read_bytes() == b"real\n"
 
 def test_extract_deb_data_keeps_host_copytree_inside_root(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -2249,7 +2134,6 @@ def test_extract_deb_data_keeps_host_copytree_inside_root(tmp_path: Path) -> Non
 
 @pytest.mark.parametrize("name", ["/etc/passwd", "../escape"])
 def test_extract_deb_data_rejects_unsafe_member_names(name: str, tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -2268,7 +2152,6 @@ def test_extract_deb_data_rejects_unsafe_member_names(name: str, tmp_path: Path)
 def test_extract_deb_data_rejects_file_member_whose_own_path_is_symlink(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -2290,7 +2173,6 @@ def test_extract_deb_data_rejects_file_member_whose_own_path_is_symlink(
 def test_extract_deb_data_rejects_absolute_target_resolved_from_root(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -2311,7 +2193,6 @@ def test_extract_deb_data_rejects_absolute_target_resolved_from_root(
     assert not (root / "a/b/link").is_symlink()
 
 def test_deb_verify_contents_accepts_matching_base_package(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -2322,7 +2203,6 @@ def test_deb_verify_contents_accepts_matching_base_package(tmp_path: Path) -> No
     build.deb_verify_contents(deb, "kailash-tunnel-client", VERSION_DEB, "amd64")
 
 def test_deb_verify_contents_accepts_matching_ui_package(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     deb: Path = write_deb(
         tmp_path,
@@ -2333,7 +2213,6 @@ def test_deb_verify_contents_accepts_matching_ui_package(tmp_path: Path) -> None
     build.deb_verify_contents(deb, "kailash-tunnel-client-ui", VERSION_DEB, "arm64")
 
 def test_deb_verify_contents_rejects_missing_and_extra_members(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     base_entries: list[DebDataEntry] = entries_from_expected_table(build.DEB_BASE_EXPECTED_FILES)
 
@@ -2373,12 +2252,10 @@ def test_deb_verify_contents_rejects_missing_and_extra_members(tmp_path: Path) -
         )
 
 def test_deb_verify_contents_rejects_wrong_mode_version_arch_depends(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     base_entries: list[DebDataEntry] = entries_from_expected_table(build.DEB_BASE_EXPECTED_FILES)
 
     def base_deb(control: str, entries: Sequence[DebDataEntry], name: str) -> Path:
-
         return write_deb(tmp_path, make_deb(control_text=control, data_entries=entries), name=name)
 
     wrong_mode: list[DebDataEntry] = [
@@ -2440,7 +2317,6 @@ class SystemdVerifyRecorder:
         self.calls: list[tuple[list[str], Path, dict[str, str]]] = []
 
     def __call__(self, argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> None:
-
         argv_list: list[str] = [str(item) for item in argv]
         self.calls.append((argv_list, Path(cwd), dict(env)))
         root: Path = Path(argv_list[2].removeprefix("--root="))
@@ -2454,7 +2330,6 @@ class SystemdVerifyRecorder:
 def test_deb_verify_systemd_unit_extracts_and_verifies(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     host_units: Path = tmp_path / "host-units"
     host_units.mkdir()
@@ -2477,7 +2352,6 @@ def test_deb_verify_systemd_unit_extracts_and_verifies(
     assert verify_argv[3] == "/usr/lib/systemd/system/kailash-tunnel-client.service"
 
 def test_package_all_debs_builds_and_verifies_four_packages(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stage: Path = tmp_path / "stage"
     dist: Path = tmp_path / "dist"
@@ -2520,7 +2394,6 @@ def test_package_all_debs_builds_and_verifies_four_packages(tmp_path: Path) -> N
 TARBALL_VERSION_UNDER_TEST: str = "0.10.4"
 
 def prepare_tarball_sources(tmp_path: Path, build: BuildPackages) -> Path:
-
     dist: Path = tmp_path / "dist"
     build_dir: Path = dist / "linux-amd64"
     build_dir.mkdir(parents=True)
@@ -2531,14 +2404,12 @@ def prepare_tarball_sources(tmp_path: Path, build: BuildPackages) -> Path:
     return dist
 
 def test_targz_output_name_matches_design() -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
 
     assert build.targz_output_name("0.10.4", "amd64") == "kailash-tunnel-client-0.10.4-linux-amd64.tar.gz"
     assert build.targz_output_name("0.10.4", "arm64") == "kailash-tunnel-client-0.10.4-linux-arm64.tar.gz"
 
 def test_package_linux_targz_members_modes_and_top_dir(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = prepare_tarball_sources(tmp_path, build)
     output_dir: Path = tmp_path / "out"
@@ -2564,11 +2435,9 @@ def test_package_linux_targz_members_modes_and_top_dir(tmp_path: Path) -> None:
         assert member.isfile() and member.mode == 0o755
     for member in members[4:7]:
         assert member.isfile() and member.mode == 0o644
-
     assert all(member.uid == 0 and member.gid == 0 for member in members)
 
 def test_package_linux_targz_readmes_come_from_packaging_dir(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = prepare_tarball_sources(tmp_path, build)
     output_dir: Path = tmp_path / "out"
@@ -2581,7 +2450,6 @@ def test_package_linux_targz_readmes_come_from_packaging_dir(tmp_path: Path) -> 
             assert payload == build.TARBALL_README_SOURCES[name].read_bytes()
 
 def test_package_linux_targz_missing_executable_fails(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = prepare_tarball_sources(tmp_path, build)
     (dist / "linux-amd64" / "chisel").unlink()
@@ -2596,10 +2464,8 @@ def test_package_linux_targz_missing_executable_fails(tmp_path: Path) -> None:
 def test_package_linux_targz_missing_readme_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, readme_name: str
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = prepare_tarball_sources(tmp_path, build)
-
     monkeypatch.setitem(build.TARBALL_README_SOURCES, readme_name, tmp_path / "missing-readme.md")
     output_dir: Path = tmp_path / "out"
 
@@ -2609,7 +2475,6 @@ def test_package_linux_targz_missing_readme_fails(
     assert not output_dir.exists()
 
 def test_package_all_targzs_builds_both_architectures(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = tmp_path / "dist"
     for arch in ("amd64", "arm64"):
@@ -2644,7 +2509,6 @@ class MsiSetup:
             [("https://github.com/goreleaser/nfpm/", NFPM_TARBALL_FAKE_BYTES)]
         )
         self.runner: FakeRunner = FakeRunner()
-
         for goarch in ("amd64", "arm64"):
             build_dir: Path = self.dist / f"windows-{goarch}"
             build_dir.mkdir(parents=True, exist_ok=True)
@@ -2652,16 +2516,13 @@ class MsiSetup:
                 (build_dir / exe).write_bytes(b"MZ")
 
     def pins(self) -> dict[str, str]:
-
         return build_fake_pins(sha256(CHISEL_FAKE_BYTES), sha256(NFPM_TARBALL_FAKE_BYTES), "0" * 64)
 
 def test_msi_upgrade_codes_are_fixed_per_arch(tmp_path: Path) -> None:
-
     setup = MsiSetup(tmp_path)
     codes: Mapping[str, str] = setup.build.MSI_UPGRADE_CODES
     assert set(codes) == {"amd64", "arm64"}
     for value in codes.values():
-
         assert value.startswith("{") and value.endswith("}") and len(value) == 38
 
     template: Path = Path(__file__).resolve().parents[1] / "packaging" / "windows" / "base.yaml"
@@ -2671,7 +2532,6 @@ def test_msi_upgrade_codes_are_fixed_per_arch(tmp_path: Path) -> None:
         assert value not in text
 
 def test_msi_template_pins_file_versions_and_no_registry(tmp_path: Path) -> None:
-
     setup = MsiSetup(tmp_path)
     template: Path = Path(__file__).resolve().parents[1] / "packaging" / "windows" / "base.yaml"
     text: str = template.read_text(encoding="utf-8")
@@ -2685,7 +2545,6 @@ def test_msi_template_pins_file_versions_and_no_registry(tmp_path: Path) -> None
     assert '  upgrade_code: "${MSI_UPGRADE_CODE}"' in text
 
 def test_msi_render_config_substitutes_upgrade_code_per_arch(tmp_path: Path) -> None:
-
     setup = MsiSetup(tmp_path)
     rendered_amd64: Path = setup.build.msi_render_config("amd64", render_dir=setup.render)
     rendered_arm64: Path = setup.build.msi_render_config("arm64", render_dir=setup.render)
@@ -2694,7 +2553,6 @@ def test_msi_render_config_substitutes_upgrade_code_per_arch(tmp_path: Path) -> 
     arm64_text: str = rendered_arm64.read_text(encoding="utf-8")
 
     def upgrade_code_line(text: str) -> str:
-
         for line in text.split("\n"):
             stripped = line.strip()
             if stripped.startswith("upgrade_code:") and "${" not in stripped:
@@ -2703,20 +2561,16 @@ def test_msi_render_config_substitutes_upgrade_code_per_arch(tmp_path: Path) -> 
 
     assert upgrade_code_line(amd64_text) == f'upgrade_code: "{setup.build.MSI_UPGRADE_CODES["amd64"]}"'
     assert upgrade_code_line(arm64_text) == f'upgrade_code: "{setup.build.MSI_UPGRADE_CODES["arm64"]}"'
-
     for text in (amd64_text, arm64_text):
         assert "${MSI_UPGRADE_CODE}" not in text
-
         assert "${VERSION}" in text and "${ARCH}" in text
 
 def test_msi_render_config_rejects_unknown_arch(tmp_path: Path) -> None:
-
     setup = MsiSetup(tmp_path)
     with pytest.raises(RuntimeError, match="升级码"):
         setup.build.msi_render_config("x86", render_dir=setup.render)
 
 def test_msi_render_config_rejects_broken_template(tmp_path: Path) -> None:
-
     setup = MsiSetup(tmp_path)
     template: Path = tmp_path / "broken.yaml"
     original: str = (
@@ -2728,7 +2582,6 @@ def test_msi_render_config_rejects_broken_template(tmp_path: Path) -> None:
         setup.build.msi_render_config("amd64", template=template, render_dir=setup.render)
 
 def test_msi_package_rejects_non_windows_target(tmp_path: Path) -> None:
-
     setup = MsiSetup(tmp_path)
     target = next(t for t in setup.build.TARGETS if (t.goos, t.goarch) == ("linux", "amd64"))
     with pytest.raises(ValueError, match="Windows"):
@@ -2740,7 +2593,6 @@ def test_msi_package_rejects_non_windows_target(tmp_path: Path) -> None:
     assert setup.runner.calls == []
 
 def test_msi_package_requires_built_exes(tmp_path: Path) -> None:
-
     setup = MsiSetup(tmp_path)
     (setup.dist / "windows-amd64" / "chisel.exe").unlink()
     target = next(t for t in setup.build.TARGETS if (t.goos, t.goarch) == ("windows", "amd64"))
@@ -2754,7 +2606,6 @@ def test_msi_package_requires_built_exes(tmp_path: Path) -> None:
     assert setup.runner.calls == []
 
 def test_msi_package_invokes_nfpm_per_arch_with_injected_env(tmp_path: Path) -> None:
-
     setup = MsiSetup(tmp_path)
 
     for goarch in ("amd64", "arm64"):
@@ -2772,7 +2623,6 @@ def test_msi_package_invokes_nfpm_per_arch_with_injected_env(tmp_path: Path) -> 
     ]
     assert len(nfpm_calls) == 2
     for goarch, (argv, cwd, env) in zip(("amd64", "arm64"), nfpm_calls):
-
         assert argv[1] == "package" and argv[2] == "-p" and argv[3] == "msi"
         rendered: str = argv[argv.index("-f") + 1]
         assert rendered.endswith(f"windows-{goarch}.nfpm.yaml")
@@ -2780,7 +2630,6 @@ def test_msi_package_invokes_nfpm_per_arch_with_injected_env(tmp_path: Path) -> 
         assert argv[argv.index("-t") + 1] == str(
             setup.output / f"kailash-tunnel-client-{VERSION_UNDER_TEST}-win-{goarch}.msi"
         )
-
         assert cwd == setup.build.MSI_CONFIG_DIR
         assert env["VERSION"] == VERSION_UNDER_TEST
         assert env["ARCH"] == goarch
@@ -2843,7 +2692,6 @@ class MacosPackaging(Protocol):
     def host_arch(self) -> str: ...
 
 def load_macos_module() -> MacosPackaging:
-
     return cast(MacosPackaging, load_module())
 
 MACOS_USER_BODY_RE: re.Pattern[str] = re.compile(r"func MacOSUser\(.*?\n\}", re.DOTALL)
@@ -2851,7 +2699,6 @@ MACOS_USER_BODY_RE: re.Pattern[str] = re.compile(r"func MacOSUser\(.*?\n\}", re.
 APP_DIR_LITERAL_RE: re.Pattern[str] = re.compile(r'"([^"]*\.app)"')
 
 def make_fake_macos_inputs(tmp_path: Path) -> tuple[Path, Path]:
-
     build_dir: Path = tmp_path / "build-darwin"
     build_dir.mkdir(parents=True)
     for name in ("kailash-tunnel-client", "kailash-tunnel-client-ui", "chisel"):
@@ -2862,14 +2709,12 @@ def make_fake_macos_inputs(tmp_path: Path) -> tuple[Path, Path]:
     return build_dir, icons_dir
 
 def darwin_target(module: MacosPackaging, goarch: str) -> Any:
-
     for target in module.TARGETS:
         if target.goos == "darwin" and target.goarch == goarch:
             return target
     raise AssertionError(f"TARGETS 里没有 darwin/{goarch}")
 
 def test_app_dir_name_matches_config_paths_go(tmp_path: Path) -> None:
-
     build: MacosPackaging = load_macos_module()
     paths_go: Path = build.GO_SRC_DIR / "internal" / "config" / "paths.go"
     text: str = paths_go.read_text(encoding="utf-8")
@@ -2882,7 +2727,6 @@ def test_app_dir_name_matches_config_paths_go(tmp_path: Path) -> None:
     assert literal.group(1) == build.MACOS_APP_DIR_NAME == "Kailash Tunnel Client.app"
 
 def test_assemble_macos_app_builds_bundle_tree(tmp_path: Path) -> None:
-
     build: MacosPackaging = load_macos_module()
     build_dir, icons_dir = make_fake_macos_inputs(tmp_path)
     out_dir: Path = tmp_path / "out"
@@ -2923,7 +2767,6 @@ def test_assemble_macos_app_builds_bundle_tree(tmp_path: Path) -> None:
     )
 
 def test_assemble_macos_app_missing_executable_raises(tmp_path: Path) -> None:
-
     build: MacosPackaging = load_macos_module()
     build_dir, icons_dir = make_fake_macos_inputs(tmp_path)
     (build_dir / "chisel").unlink()
@@ -2935,7 +2778,6 @@ def test_assemble_macos_app_missing_executable_raises(tmp_path: Path) -> None:
         )
 
 def test_assemble_macos_app_missing_icon_raises(tmp_path: Path) -> None:
-
     build: MacosPackaging = load_macos_module()
     build_dir, icons_dir = make_fake_macos_inputs(tmp_path)
     (icons_dir / "kailash-tunnel-client.icns").unlink()
@@ -2947,7 +2789,6 @@ def test_assemble_macos_app_missing_icon_raises(tmp_path: Path) -> None:
         )
 
 def test_assemble_macos_app_rejects_non_darwin_target(tmp_path: Path) -> None:
-
     build: MacosPackaging = load_macos_module()
     build_dir, icons_dir = make_fake_macos_inputs(tmp_path)
     linux_target: Any = next(t for t in build.TARGETS if t.goos == "linux")
@@ -2958,7 +2799,6 @@ def test_assemble_macos_app_rejects_non_darwin_target(tmp_path: Path) -> None:
         )
 
 def test_render_info_plist_replaces_and_rejects_leftovers(tmp_path: Path) -> None:
-
     build: MacosPackaging = load_macos_module()
     template: Path = tmp_path / "Info.plist"
 
@@ -2974,7 +2814,6 @@ def test_render_info_plist_replaces_and_rejects_leftovers(tmp_path: Path) -> Non
         build.render_info_plist(template, "1.2.3", "13.0")
 
 def test_real_template_parses_and_carries_expected_placeholders(tmp_path: Path) -> None:
-
     build: MacosPackaging = load_macos_module()
     rendered: str = build.render_info_plist(build.MACOS_INFO_PLIST_TEMPLATE, "0.10.4", "13.0")
     plist: dict[str, Any] = plistlib.loads(rendered.encode("utf-8"))
@@ -2983,7 +2822,6 @@ def test_real_template_parses_and_carries_expected_placeholders(tmp_path: Path) 
     assert plist["CFBundleExecutable"] == "kailash-tunnel-client-ui"
 
 def test_assembled_app_has_no_bundle_signature(tmp_path: Path) -> None:
-
     build: MacosPackaging = load_macos_module()
     build_dir, icons_dir = make_fake_macos_inputs(tmp_path)
     target: Any = darwin_target(build, "arm64")
@@ -3014,7 +2852,6 @@ class FakeZappRunner:
         output.write_bytes(b"fake-dmg-payload")
 
 def macos_pins(module: MacosPackaging, tmp_path: Path, stage: Path, version: str) -> dict[str, str]:
-
     pins: dict[str, str] = dict(
         build_fake_pins(sha256(CHISEL_FAKE_BYTES), sha256(GO_TARBALL_FAKE_BYTES), sha256(RSRC_FAKE_BYTES))
     )
@@ -3024,7 +2861,6 @@ def macos_pins(module: MacosPackaging, tmp_path: Path, stage: Path, version: str
     return pins
 
 def test_ensure_zapp_downloads_verifies_and_extracts(tmp_path: Path) -> None:
-
     build: MacosPackaging = load_macos_module()
     stage: Path = tmp_path / "stage"
     pins: dict[str, str] = dict(
@@ -3049,7 +2885,6 @@ def test_ensure_zapp_downloads_verifies_and_extracts(tmp_path: Path) -> None:
     assert downloader.calls == [expected_url]
 
 def test_ensure_zapp_missing_binary_raises(tmp_path: Path) -> None:
-
     build: MacosPackaging = load_macos_module()
     stage: Path = tmp_path / "stage"
     pins: dict[str, str] = dict(build_fake_pins("0" * 64, "0" * 64, "0" * 64))
@@ -3062,7 +2897,6 @@ def test_ensure_zapp_missing_binary_raises(tmp_path: Path) -> None:
         build.ensure_zapp(pins, stage, download=downloader)
 
 def test_build_macos_dmg_invokes_zapp_with_expected_flags(tmp_path: Path) -> None:
-
     build: MacosPackaging = load_macos_module()
     stage: Path = tmp_path / "stage"
     pins: dict[str, str] = macos_pins(build, tmp_path, stage, "1.7.1")
@@ -3095,7 +2929,6 @@ def test_build_macos_dmg_invokes_zapp_with_expected_flags(tmp_path: Path) -> Non
     ]
 
 def test_build_macos_dmg_missing_output_raises(tmp_path: Path) -> None:
-
     build: MacosPackaging = load_macos_module()
     stage: Path = tmp_path / "stage"
     pins: dict[str, str] = macos_pins(build, tmp_path, stage, "1.7.1")
@@ -3120,7 +2953,6 @@ def test_build_macos_dmg_missing_output_raises(tmp_path: Path) -> None:
         )
 
 def test_build_macos_dmgs_covers_both_darwin_architectures(tmp_path: Path) -> None:
-
     build: MacosPackaging = load_macos_module()
     dist_dir: Path = tmp_path / "dist-build"
     output_dir: Path = tmp_path / "dist"
@@ -3158,7 +2990,6 @@ def test_build_macos_dmgs_covers_both_darwin_architectures(tmp_path: Path) -> No
         plist: dict[str, Any] = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
         assert plist["CFBundleShortVersionString"] == "0.10.4"
         assert (app / "Contents" / "MacOS" / "chisel").is_file()
-
     assert runner.calls[0][runner.calls[0].index("--app") + 1] == str(
         dist_dir / "app-darwin-amd64" / "Kailash Tunnel Client.app"
     )
@@ -3169,7 +3000,6 @@ def test_build_macos_dmgs_covers_both_darwin_architectures(tmp_path: Path) -> No
 MAIN_VERSION_UNDER_TEST: str = "0.10.4"
 
 def test_read_maven_version_reads_revision(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     path: Path = tmp_path / "maven.config"
 
@@ -3183,14 +3013,12 @@ def test_read_maven_version_reads_revision(tmp_path: Path) -> None:
     assert build.read_maven_version(path) == "0.10.3"
 
 def test_read_maven_version_missing_file_reports_source(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
 
     with pytest.raises(ValueError, match="--version"):
         build.read_maven_version(tmp_path / "missing" / "maven.config")
 
 def test_read_maven_version_missing_revision_line(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     path: Path = tmp_path / "maven.config"
     path.write_text("-Dmaven.jar.forceCreation=true\n", encoding="utf-8")
@@ -3199,7 +3027,6 @@ def test_read_maven_version_missing_revision_line(tmp_path: Path) -> None:
         build.read_maven_version(path)
 
 def test_read_maven_version_rejects_duplicate_revision(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     path: Path = tmp_path / "maven.config"
     path.write_text("-Drevision=0.10.3\n-Drevision=0.10.4\n", encoding="utf-8")
@@ -3209,7 +3036,6 @@ def test_read_maven_version_rejects_duplicate_revision(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("bad_revision", ["abc", "1.2", "v0.10.3", "0.10.3-beta"])
 def test_read_maven_version_rejects_bad_format(tmp_path: Path, bad_revision: str) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     path: Path = tmp_path / "maven.config"
     path.write_text(f"-Drevision={bad_revision}\n", encoding="utf-8")
@@ -3222,7 +3048,6 @@ def test_read_maven_version_rejects_bad_format(tmp_path: Path, bad_revision: str
 def test_main_rejects_bad_version_before_any_build_step(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bad_version: str
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist_dir: Path = tmp_path / "dist"
     build_dist_dir: Path = tmp_path / "build-dist"
@@ -3251,7 +3076,6 @@ def test_main_rejects_bad_version_before_any_build_step(
 def test_main_accepts_valid_version_and_reaches_compile(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     monkeypatch.setattr(build, "read_pins", lambda *a, **k: {})
     seen: dict[str, object] = {}
@@ -3272,7 +3096,6 @@ PY_3_10: PythonVersionInfo = (3, 10, 14, "final", 0)
 PY_3_11: PythonVersionInfo = (3, 11, 2, "final", 0)
 
 def test_assert_prerequisites_rejects_python_below_311(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
 
     with pytest.raises(RuntimeError) as error:
@@ -3289,7 +3112,6 @@ def test_assert_prerequisites_rejects_python_below_311(tmp_path: Path) -> None:
 def test_assert_prerequisites_missing_systemd_analyze_when_linux_selected(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
 
     with pytest.raises(RuntimeError) as error:
@@ -3299,15 +3121,12 @@ def test_assert_prerequisites_missing_systemd_analyze_when_linux_selected(
 
     message: str = str(error.value)
     assert "systemd-analyze" in message
-
     assert ".deb" in message
     assert "systemd 单元文件" in message
     assert "没有标准库能替代" in message
-
     assert "Debian" in message
     assert "Ubuntu" in message
     assert "systemd 这个包" in message
-
     assert "--windows" in message
     assert "--macos" in message
     assert "hashlib.file_digest" not in message
@@ -3315,7 +3134,6 @@ def test_assert_prerequisites_missing_systemd_analyze_when_linux_selected(
 def test_assert_prerequisites_skips_systemd_analyze_check_when_linux_not_selected(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
 
     build.assert_prerequisites(
@@ -3325,7 +3143,6 @@ def test_assert_prerequisites_skips_systemd_analyze_check_when_linux_not_selecte
 def test_assert_prerequisites_reports_all_missing_prerequisites_at_once(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
 
     with pytest.raises(RuntimeError) as error:
@@ -3346,7 +3163,6 @@ def test_assert_prerequisites_reports_all_missing_prerequisites_at_once(
 def test_assert_prerequisites_compile_only_skips_systemd_analyze_check(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
 
     build.assert_prerequisites(
@@ -3356,7 +3172,6 @@ def test_assert_prerequisites_compile_only_skips_systemd_analyze_check(
 def test_assert_prerequisites_compile_only_still_rejects_python_below_311(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
 
     with pytest.raises(RuntimeError, match="3.11") as error:
@@ -3371,7 +3186,6 @@ def test_assert_prerequisites_compile_only_still_rejects_python_below_311(
 def test_assert_prerequisites_checks_systemd_analyze_when_all_platforms_selected(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
 
     with pytest.raises(RuntimeError, match="systemd-analyze"):
@@ -3385,7 +3199,6 @@ def test_assert_prerequisites_checks_systemd_analyze_when_all_platforms_selected
 def test_assert_prerequisites_passes_when_prerequisites_are_met(
     tmp_path: Path, version_info: PythonVersionInfo
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     bin_dir: Path = tmp_path / "bin"
     bin_dir.mkdir()
@@ -3400,7 +3213,6 @@ def test_assert_prerequisites_passes_when_prerequisites_are_met(
 def test_main_stops_before_build_when_prerequisites_fail(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist_dir: Path = tmp_path / "dist"
     build_dist_dir: Path = tmp_path / "build-dist"
@@ -3440,7 +3252,6 @@ def test_main_stops_before_build_when_prerequisites_fail(
 def test_main_continues_to_build_when_prerequisites_pass(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     calls: list[str] = []
 
@@ -3478,7 +3289,6 @@ def test_main_continues_to_build_when_prerequisites_pass(
 def test_main_passes_compile_only_flag_to_prerequisites(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     calls: list[str] = []
     seen: dict[str, object] = {}
@@ -3519,7 +3329,6 @@ def test_main_passes_compile_only_flag_to_prerequisites(
     assert calls == ["read_pins", "prerequisites", "compile"]
 
 def make_fingerprint_tree(tmp_path: Path) -> tuple[Path, Path]:
-
     tunnel: Path = tmp_path / "tunnel"
     repo: Path = tmp_path / "repo"
     for directory in (
@@ -3548,7 +3357,6 @@ def make_fingerprint_tree(tmp_path: Path) -> tuple[Path, Path]:
     return tunnel, repo
 
 def test_platform_fingerprint_is_deterministic(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     tunnel, repo = make_fingerprint_tree(tmp_path)
 
@@ -3563,7 +3371,6 @@ def test_platform_fingerprint_is_deterministic(tmp_path: Path) -> None:
     assert first.splitlines()[-1].startswith("TOTAL  ")
 
 def test_platform_fingerprint_changes_when_pins_value_changes(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     tunnel, repo = make_fingerprint_tree(tmp_path)
     before: str = build.compute_platform_fingerprint(
@@ -3579,7 +3386,6 @@ def test_platform_fingerprint_changes_when_pins_value_changes(tmp_path: Path) ->
     assert before != after
 
 def test_platform_fingerprint_changes_when_version_changes(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     tunnel, repo = make_fingerprint_tree(tmp_path)
 
@@ -3592,7 +3398,6 @@ def test_platform_fingerprint_changes_when_version_changes(tmp_path: Path) -> No
     assert old != new
 
 def test_platform_fingerprint_changes_when_commit_changes(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     tunnel, repo = make_fingerprint_tree(tmp_path)
 
@@ -3615,7 +3420,6 @@ def test_platform_fingerprint_changes_when_commit_changes(tmp_path: Path) -> Non
     assert "commit=" in empty
 
 def test_platform_fingerprint_license_scoped_to_linux_and_windows(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     tunnel, repo = make_fingerprint_tree(tmp_path)
     linux_before: str = build.compute_platform_fingerprint(
@@ -3645,7 +3449,6 @@ def test_platform_fingerprint_license_scoped_to_linux_and_windows(tmp_path: Path
     assert macos_before == macos_after
 
 def test_platform_fingerprint_scoped_to_platform_packaging(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     tunnel, repo = make_fingerprint_tree(tmp_path)
     linux_before: str = build.compute_platform_fingerprint(
@@ -3668,7 +3471,6 @@ def test_platform_fingerprint_scoped_to_platform_packaging(tmp_path: Path) -> No
     assert macos_before == macos_after
 
 def test_platform_fingerprint_excludes_tests_and_caches(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     tunnel, repo = make_fingerprint_tree(tmp_path)
     before: str = build.compute_platform_fingerprint(
@@ -3688,7 +3490,6 @@ def test_platform_fingerprint_excludes_tests_and_caches(tmp_path: Path) -> None:
     assert before == after
 
 def test_platform_artifact_names_match_design() -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     version: str = MAIN_VERSION_UNDER_TEST
 
@@ -3713,7 +3514,6 @@ def test_platform_artifact_names_match_design() -> None:
         build.platform_artifact_names("freebsd", version)
 
 def make_artifacts(build: BuildPackages, platforms: Sequence[str], version: str, dist: Path) -> None:
-
     dist.mkdir(parents=True, exist_ok=True)
     for platform in platforms:
         for name in build.platform_artifact_names(platform, version):
@@ -3722,7 +3522,6 @@ def make_artifacts(build: BuildPackages, platforms: Sequence[str], version: str,
 def test_skip_when_fingerprint_matches_and_all_artifacts_present(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = tmp_path / "dist"
     make_artifacts(build, ["linux"], MAIN_VERSION_UNDER_TEST, dist)
@@ -3742,13 +3541,11 @@ def test_skip_when_fingerprint_matches_and_all_artifacts_present(
 def test_rebuilds_when_one_artifact_missing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = tmp_path / "dist"
     make_artifacts(build, ["linux"], MAIN_VERSION_UNDER_TEST, dist)
     fingerprint: str = build.compute_platform_fingerprint("linux", MAIN_VERSION_UNDER_TEST)
     build.fingerprint_file_path("linux", dist).write_text(fingerprint, encoding="utf-8")
-
     (dist / f"kailash-tunnel-client-ui_{MAIN_VERSION_UNDER_TEST}_arm64.deb").unlink()
     calls: list[str] = []
     monkeypatch.setattr(build, "compile_platforms", lambda *a, **k: calls.append("compile"))
@@ -3760,13 +3557,11 @@ def test_rebuilds_when_one_artifact_missing(
 
     assert built == ["linux"]
     assert calls == ["compile", "package"]
-
     assert build.fingerprint_file_path("linux", dist).is_file()
 
 def test_rebuilds_when_fingerprint_file_missing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = tmp_path / "dist"
     make_artifacts(build, ["macos"], MAIN_VERSION_UNDER_TEST, dist)
@@ -3782,7 +3577,6 @@ def test_rebuilds_when_fingerprint_file_missing(
     assert calls == ["compile", "package"]
 
 def test_finalize_outputs_partial_platform_writes_no_checksums(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = tmp_path / "dist"
     make_artifacts(build, ["linux"], MAIN_VERSION_UNDER_TEST, dist)
@@ -3792,7 +3586,6 @@ def test_finalize_outputs_partial_platform_writes_no_checksums(tmp_path: Path) -
     assert not (dist / build.CHECKSUMS_FILE_NAME).exists()
 
 def test_finalize_outputs_complete_writes_ten_line_checksums(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = tmp_path / "dist"
     make_artifacts(build, list(build.PLATFORMS), MAIN_VERSION_UNDER_TEST, dist)
@@ -3814,7 +3607,6 @@ def test_finalize_outputs_complete_writes_ten_line_checksums(tmp_path: Path) -> 
         ), f"{name} 的 hash 与文件内容不符"
 
 def test_finalize_outputs_missing_artifact_raises(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = tmp_path / "dist"
     make_artifacts(build, ["windows"], MAIN_VERSION_UNDER_TEST, dist)
@@ -3824,7 +3616,6 @@ def test_finalize_outputs_missing_artifact_raises(tmp_path: Path) -> None:
         build.finalize_outputs(["windows"], MAIN_VERSION_UNDER_TEST, output_dir=dist)
 
 def test_write_checksums_file_hashes_match_content(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = tmp_path / "dist"
     dist.mkdir()
@@ -3840,7 +3631,6 @@ def test_write_checksums_file_hashes_match_content(tmp_path: Path) -> None:
         assert digest == hashlib.sha256(payloads[name]).hexdigest()
 
 def test_selected_platforms_defaults_to_all() -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     parser: argparse.ArgumentParser = build.make_arg_parser()
 
@@ -3859,7 +3649,6 @@ def test_selected_platforms_defaults_to_all() -> None:
     ]
 
 def test_compile_platforms_builds_only_selected_platform(tmp_path: Path) -> None:
-
     build, stage, dist, go_src, downloader, runner = full_compile_setup(tmp_path)
 
     build.compile_platforms(
@@ -3885,15 +3674,12 @@ def test_compile_platforms_builds_only_selected_platform(tmp_path: Path) -> None
 
 MSI_FIXTURES_DIR: Path = Path(__file__).resolve().parent / "fixtures" / "msi"
 SAMPLE_MSI_PATH: Path = MSI_FIXTURES_DIR / "sample-win-amd64.msi"
-
 SAMPLE_VERSION: str = "0.0.0"
 SAMPLE_ARCH: str = "amd64"
-
 SECTOR_SIZE: int = 512
 MINI_SECTOR_SIZE: int = 64
 
 def mutated_sample(tmp_path: Path, old: bytes, new: bytes) -> Path:
-
     data = bytearray(SAMPLE_MSI_PATH.read_bytes())
     occurrences = data.count(old)
     assert occurrences == 1, f"负例锚点 {old!r} 在样本里出现 {occurrences} 次，应恰好 1 次"
@@ -3905,7 +3691,6 @@ def mutated_sample(tmp_path: Path, old: bytes, new: bytes) -> Path:
     return path
 
 def _sample_database() -> "_msi_reader._MsiDatabase":
-
     tunnel_dir = BUILD_PACKAGES_PATH.parent
     if str(tunnel_dir) not in sys.path:
         sys.path.insert(0, str(tunnel_dir))
@@ -3920,7 +3705,6 @@ def mutated_sample_in_mini_stream(
     old: bytes,
     new: bytes,
 ) -> Path:
-
     data = bytearray(SAMPLE_MSI_PATH.read_bytes())
     stream: bytes = database.cfb.read_stream(entry)
     occurrences = stream.count(old)
@@ -3946,7 +3730,6 @@ def mutated_sample_in_mini_stream(
     return path
 
 def test_msi_verify_package_accepts_sample(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     build.msi_verify_package(
         SAMPLE_MSI_PATH,
@@ -3956,7 +3739,6 @@ def test_msi_verify_package_accepts_sample(tmp_path: Path) -> None:
     )
 
 def test_msi_license_summary_derived_from_repo_license() -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     license_text: str = (REPO_ROOT_FOR_TESTS / "LICENSE").read_text(encoding="utf-8")
 
@@ -3964,7 +3746,6 @@ def test_msi_license_summary_derived_from_repo_license() -> None:
 
     assert summary.startswith("License text copyright (c) 2020 MariaDB Corporation Ab")
     assert "\nParameters\n" in summary
-
     assert "Licensor: Yiting Qiang\n" in summary
     assert (
         "Licensed Work: kailash Version 0.3.0 or later. The Licensed Work is"
@@ -3975,34 +3756,25 @@ def test_msi_license_summary_derived_from_repo_license() -> None:
         in summary
     )
     assert "Change License: MPL 2.0\n" in summary
-
     assert "  " not in summary
-
     assert "Additional Use Grant" not in summary
     assert "please contact" not in summary
     assert "qiangyt@wxcount.com" not in summary
-
     assert summary.endswith(
         "The complete text of this license (Business Source License 1.1) "
         "is provided in the LICENSE file installed with this program.\n"
     )
-
     assert "\nNotice\n" not in summary
     assert "\nTerms\n" not in summary
     assert "AS IS" not in summary
-
     assert len(summary.splitlines()) == 10
     assert len(summary) < len(license_text) / 2
-
     assert build.msi_license_summary(license_text) == summary
 
 def test_msi_license_summary_rejects_license_without_anchors() -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
-
     with pytest.raises(RuntimeError, match="Parameters"):
         build.msi_license_summary("some other license layout\n")
-
     with pytest.raises(RuntimeError, match="Change License"):
         build.msi_license_summary(
             "License text copyright (c) 2020 X\n"
@@ -4017,7 +3789,6 @@ def test_msi_license_summary_rejects_license_without_anchors() -> None:
         )
 
 def test_msi_verify_package_rejects_wrong_file_list(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated = mutated_sample(tmp_path, b"LICENSELICENS~1.TXT", b"LICENSXLICENS~1.TXT")
     with pytest.raises(RuntimeError, match="（第 1 项）"):
@@ -4029,7 +3800,6 @@ def test_msi_verify_package_rejects_wrong_file_list(tmp_path: Path) -> None:
         )
 
 def test_msi_verify_package_rejects_altered_license_text(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated = mutated_sample(
         tmp_path, b"License text copyright", b"Licence text copyright"
@@ -4043,7 +3813,6 @@ def test_msi_verify_package_rejects_altered_license_text(tmp_path: Path) -> None
         )
 
 def test_msi_verify_package_rejects_license_first_line_newline(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated = mutated_sample(
         tmp_path, b"License text copyright", b"\nicense text copyright"
@@ -4057,7 +3826,6 @@ def test_msi_verify_package_rejects_license_first_line_newline(tmp_path: Path) -
         )
 
 def mutated_sample_license_prefix(tmp_path: Path) -> Path:
-
     tunnel_dir = BUILD_PACKAGES_PATH.parent
     if str(tunnel_dir) not in sys.path:
         sys.path.insert(0, str(tunnel_dir))
@@ -4086,7 +3854,6 @@ def mutated_sample_license_prefix(tmp_path: Path) -> Path:
 
     string_data = stream_entry("_StringData")
     chain = database.cfb._read_chain(database.cfb.fat, string_data.start_sector, "流扇区链")
-
     old_parts: list[bytes] = []
     for index, sector_number in enumerate(chain):
         file_off = (sector_number + 1) * 512
@@ -4103,7 +3870,6 @@ def mutated_sample_license_prefix(tmp_path: Path) -> Path:
         file_off = (sector_number + 1) * 512
         chunk = new_content[index * 512 : (index + 1) * 512]
         if len(chunk) < 512:
-
             chunk = chunk + bytes(data[file_off + len(chunk) : file_off + 512])
         data[file_off : file_off + 512] = chunk
 
@@ -4131,7 +3897,6 @@ def mutated_sample_license_prefix(tmp_path: Path) -> Path:
 def test_msi_verify_package_rejects_prefix_before_license_first_line(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated = mutated_sample_license_prefix(tmp_path)
     with pytest.raises(RuntimeError, match="（第 2 项）"):
@@ -4143,7 +3908,6 @@ def test_msi_verify_package_rejects_prefix_before_license_first_line(
         )
 
 def test_msi_verify_package_rejects_wrong_word_count(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     database = _sample_database()
     mutated = mutated_sample_in_mini_stream(
@@ -4170,7 +3934,6 @@ ACTION_SCRIPT_FILES: dict[str, str] = {
 }
 
 def mutated_msi(path: Path, tmp_path: Path, old: bytes, new: bytes) -> Path:
-
     data = bytearray(path.read_bytes())
     occurrences = data.count(old)
     assert occurrences == 1, f"负例锚点 {old!r} 在 {path.name} 里出现 {occurrences} 次，应恰好 1 次"
@@ -4184,7 +3947,6 @@ def mutated_msi(path: Path, tmp_path: Path, old: bytes, new: bytes) -> Path:
 def _table_stream_entry(
     reader: ModuleType, database: "_msi_reader._MsiDatabase", name: str
 ) -> "_msi_reader._Entry":
-
     for candidate in database.cfb.root_children():
         decoded, is_table = reader._decode_stream_name(candidate.name)
         if is_table and decoded == name and candidate.kind == 2:
@@ -4194,7 +3956,6 @@ def _table_stream_entry(
 def _rebuild_table_stream(
     database: "_msi_reader._MsiDatabase", table: str, new_row_count: int
 ) -> bytes:
-
     columns = database.schema(table)
     stream: bytes = database.table_streams[table]
     row_size = sum(column.cell_size(database.pool.ref_width) for column in columns)
@@ -4212,7 +3973,6 @@ def _rebuild_table_stream(
     return bytes(out)
 
 def mutated_sample_registry_extra_row(tmp_path: Path) -> Path:
-
     tunnel_dir = BUILD_PACKAGES_PATH.parent
     if str(tunnel_dir) not in sys.path:
         sys.path.insert(0, str(tunnel_dir))
@@ -4241,7 +4001,6 @@ def mutated_sample_registry_extra_row(tmp_path: Path) -> Path:
     return path
 
 def mutated_sample_custom_action_missing_row(tmp_path: Path) -> tuple[Path, str]:
-
     tunnel_dir = BUILD_PACKAGES_PATH.parent
     if str(tunnel_dir) not in sys.path:
         sys.path.insert(0, str(tunnel_dir))
@@ -4279,7 +4038,6 @@ def mutated_sample_custom_action_missing_row(tmp_path: Path) -> tuple[Path, str]
 def mutated_sample_custom_action_script(
     tmp_path: Path, action: str, old_fragment: bytes, new_fragment: bytes
 ) -> tuple[Path, Path]:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     assert len(old_fragment) == len(new_fragment), "bat 片段替换必须等长"
     tunnel_dir = BUILD_PACKAGES_PATH.parent
@@ -4330,7 +4088,6 @@ def mutated_sample_custom_action_script(
 def test_msi_verify_package_rejects_altered_license_after_first_line(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated = mutated_sample(
         tmp_path,
@@ -4346,7 +4103,6 @@ def test_msi_verify_package_rejects_altered_license_after_first_line(
         )
 
 def test_msi_verify_package_rejects_machine_install_property(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     with pytest.raises(RuntimeError, match="（第 3 项）"):
         build.msi_verify_package(
@@ -4357,7 +4113,6 @@ def test_msi_verify_package_rejects_machine_install_property(tmp_path: Path) -> 
         )
 
 def test_msi_verify_package_rejects_property_name_case_variant(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated = mutated_msi(VARIANT_LATIN1_PATH, tmp_path, b"ALLUSERS", b"AllUsers")
     with pytest.raises(RuntimeError, match="（第 3 项）"):
@@ -4369,7 +4124,6 @@ def test_msi_verify_package_rejects_property_name_case_variant(tmp_path: Path) -
         )
 
 def test_msi_verify_package_rejects_word_count_100(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     database = _sample_database()
     mutated = mutated_sample_in_mini_stream(
@@ -4390,7 +4144,6 @@ def test_msi_verify_package_rejects_word_count_100(tmp_path: Path) -> None:
 def test_msi_verify_package_rejects_component_outside_installfolder(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated = mutated_sample(tmp_path, b"}INSTALLFOLDERreg00", b"}INSTALLFOLDXRreg00")
     with pytest.raises(RuntimeError, match="没有全落 INSTALLFOLDER"):
@@ -4404,7 +4157,6 @@ def test_msi_verify_package_rejects_component_outside_installfolder(
 def test_msi_verify_package_rejects_wrong_installfolder_defaultdir(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated = mutated_sample(tmp_path, b"Kailash Tunnel Client", b"Kailash Tunnel Xlient")
     with pytest.raises(RuntimeError, match="（第 1 项）"):
@@ -4416,7 +4168,6 @@ def test_msi_verify_package_rejects_wrong_installfolder_defaultdir(
         )
 
 def test_msi_verify_package_rejects_extra_registry_row(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated = mutated_sample_registry_extra_row(tmp_path)
     with pytest.raises(RuntimeError, match="（第 6 项）"):
@@ -4430,7 +4181,6 @@ def test_msi_verify_package_rejects_extra_registry_row(tmp_path: Path) -> None:
 def test_msi_verify_package_rejects_registry_name_not_install_folder(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated = mutated_sample(
         tmp_path, b"InstallFolder[INSTALLFOLD", b"InstallFoldXR[INSTALLFOLD"
@@ -4446,7 +4196,6 @@ def test_msi_verify_package_rejects_registry_name_not_install_folder(
 def test_msi_verify_package_rejects_installfolder_placeholder_in_script(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated, scripts_dir = mutated_sample_custom_action_script(
         tmp_path, "NfpmPreInstall", b"prepare-upgrade", b"[INSTALLFOLDER]"
@@ -4463,7 +4212,6 @@ def test_msi_verify_package_rejects_installfolder_placeholder_in_script(
 def test_msi_verify_package_rejects_script_without_hardcoded_path(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated, scripts_dir = mutated_sample_custom_action_script(
         tmp_path, "NfpmPreInstall", b"%LOCALAPPDATA%\\Programs", b"ZLOCALAPPDATAZ\\Programs"
@@ -4478,7 +4226,6 @@ def test_msi_verify_package_rejects_script_without_hardcoded_path(
         )
 
 def test_msi_verify_package_rejects_wrong_sequence_condition(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated = mutated_sample(
         tmp_path,
@@ -4494,7 +4241,6 @@ def test_msi_verify_package_rejects_wrong_sequence_condition(tmp_path: Path) -> 
         )
 
 def test_msi_verify_package_rejects_missing_custom_action(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated, missing_action = mutated_sample_custom_action_missing_row(tmp_path)
     with pytest.raises(RuntimeError, match=f"缺 {missing_action}（第 7 项）"):
@@ -4506,7 +4252,6 @@ def test_msi_verify_package_rejects_missing_custom_action(tmp_path: Path) -> Non
         )
 
 def test_windows_bat_scripts_have_no_standalone_comment_lines() -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     for bat in sorted(build.MSI_CONFIG_DIR.glob("*.bat")):
         for line_number, line in enumerate(bat.read_text(encoding="utf-8").splitlines(), start=1):
@@ -4519,7 +4264,6 @@ def test_windows_bat_scripts_have_no_standalone_comment_lines() -> None:
             )
 
 def test_windows_bat_scripts_write_installer_log() -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     golden_strings: tuple[str, ...] = ("installer.log", "2>&1", "exit /b %RC%")
     for bat in sorted(build.MSI_CONFIG_DIR.glob("*.bat")):
@@ -4530,7 +4274,6 @@ def test_windows_bat_scripts_write_installer_log() -> None:
             assert golden in text, f"{bat} 缺安装日志关键串 {golden!r}"
 
 def test_msi_verify_package_rejects_wrong_product_version(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated = mutated_sample(tmp_path, b"0.0.0", b"0.0.1")
     with pytest.raises(RuntimeError, match="（第 4 项）"):
@@ -4542,7 +4285,6 @@ def test_msi_verify_package_rejects_wrong_product_version(tmp_path: Path) -> Non
         )
 
 def test_msi_verify_package_rejects_wrong_upgrade_code(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated = mutated_sample(
         tmp_path,
@@ -4558,7 +4300,6 @@ def test_msi_verify_package_rejects_wrong_upgrade_code(tmp_path: Path) -> None:
         )
 
 def test_msi_verify_package_rejects_wrong_registry_key(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     mutated = mutated_sample(
         tmp_path,
@@ -4576,7 +4317,6 @@ def test_msi_verify_package_rejects_wrong_registry_key(tmp_path: Path) -> None:
 def test_msi_verify_package_rejects_altered_custom_action_script(
     tmp_path: Path,
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     data = bytearray(SAMPLE_MSI_PATH.read_bytes())
     outer: bytes | None = None
@@ -4610,7 +4350,6 @@ def test_msi_verify_package_rejects_altered_custom_action_script(
         )
 
 def test_msi_verify_package_rejects_wrong_install_sequence(tmp_path: Path) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     stored_3999 = struct.pack("<H", 3999 ^ 0x8000)
     stored_3998 = struct.pack("<H", 3998 ^ 0x8000)
@@ -4638,7 +4377,6 @@ def test_msi_verify_package_rejects_wrong_install_sequence(tmp_path: Path) -> No
 def test_assert_built_cli_version_compares_version_output(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     cli_dir: Path = tmp_path / "linux-amd64"
     cli_dir.mkdir()
@@ -4673,7 +4411,6 @@ def test_assert_built_cli_version_compares_version_output(
 def test_assert_app_plist_versions_reads_bundles_back(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     for goarch in ("amd64", "arm64"):
         contents: Path = (
@@ -4701,7 +4438,6 @@ def test_assert_app_plist_versions_reads_bundles_back(
 def test_package_platform_linux_asserts_cli_version(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = tmp_path / "dist"
     tracked: list[str] = []
@@ -4730,7 +4466,6 @@ def test_package_platform_linux_asserts_cli_version(
 def test_package_platform_windows_verifies_each_msi(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     dist: Path = tmp_path / "dist"
     packaged: list[str] = []
@@ -4769,11 +4504,9 @@ def test_package_platform_windows_verifies_each_msi(
         assert name == build.msi_output_name(version, arch)
         assert version == MAIN_VERSION_UNDER_TEST
         assert arch in ("amd64", "arm64")
-
         assert other_kwargs == {"license_path"}
 
 def test_package_platform_unknown_platform_raises() -> None:
-
     build: BuildPackages = cast(BuildPackages, load_module())
     with pytest.raises(RuntimeError, match="未知平台"):
         build.package_platform("freebsd", {}, MAIN_VERSION_UNDER_TEST)

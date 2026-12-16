@@ -29,7 +29,6 @@ type JsonNode struct {
 	Pojo                *bool   `json:"pojo,omitempty"`
 	Short               *bool   `json:"short,omitempty"`
 	String              *bool   `json:"string,omitempty"`
-
 	Textual   *bool `json:"textual,omitempty"`
 	ValueNode *bool `json:"valueNode,omitempty"`
 }

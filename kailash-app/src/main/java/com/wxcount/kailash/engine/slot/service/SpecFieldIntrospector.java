@@ -34,12 +34,10 @@ public final class SpecFieldIntrospector {
     if (List.class.isAssignableFrom(type)) {
       return "array";
     }
-
     return "object";
   }
 
   public static List<SpecFieldDoc> introspect(Class<?> specType) {
-
     List<Class<?>> hierarchy = new ArrayList<>();
     for (Class<?> c = specType; c != null && c != Object.class; c = c.getSuperclass()) {
       hierarchy.add(c);
@@ -108,7 +106,6 @@ public final class SpecFieldIntrospector {
           return m;
         }
       } catch (NoSuchMethodException e) {
-
         continue;
       }
     }

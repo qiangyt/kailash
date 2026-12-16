@@ -12,7 +12,6 @@ public record MinioObjectSnapshot(
     Map<String, String> userMetadata,
     Map<String, String> tags) {
   public MinioObjectSnapshot {
-
     if (userMetadata != null && userMetadata.isEmpty()) {
       userMetadata = null;
     }

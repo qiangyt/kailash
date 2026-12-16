@@ -1,7 +1,6 @@
 import ApiClient from '../ApiClient';
 
 class BindingDecl {
-
     constructor(destination, source) {
 
         BindingDecl.initialize(this, destination, source);
@@ -33,21 +32,17 @@ class BindingDecl {
     }
 
     static validateJSON(data) {
-
         for (const property of BindingDecl.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));
             }
         }
-
         if (data['destination'] && !(typeof data['destination'] === 'string' || data['destination'] instanceof String)) {
             throw new Error("Expected the field `destination` to be a primitive type in the JSON string but got " + data['destination']);
         }
-
         if (data['routingKey'] && !(typeof data['routingKey'] === 'string' || data['routingKey'] instanceof String)) {
             throw new Error("Expected the field `routingKey` to be a primitive type in the JSON string but got " + data['routingKey']);
         }
-
         if (data['source'] && !(typeof data['source'] === 'string' || data['source'] instanceof String)) {
             throw new Error("Expected the field `source` to be a primitive type in the JSON string but got " + data['source']);
         }

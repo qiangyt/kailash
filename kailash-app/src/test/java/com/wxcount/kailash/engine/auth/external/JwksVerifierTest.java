@@ -143,7 +143,6 @@ class JwksVerifierTest {
       "token with alg=HS256 (alg confusion attack surface) -> 401 (allowlist is EdDSA only)")
   void nonEddsaAlgorithm_rejected() {
     JwksVerifier verifier = verifier();
-
     String header = base64Url("{\"alg\":\"HS256\",\"typ\":\"JWT\"}");
     String payload =
         base64Url("{\"iss\":\"" + ISSUER + "\",\"sub\":\"" + SUB() + "\",\"exp\":9999999999}");

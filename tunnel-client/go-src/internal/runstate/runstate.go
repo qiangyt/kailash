@@ -38,7 +38,6 @@ type RunConfig struct {
 
 func NewID() string {
 	var suffix [4]byte
-
 	if _, err := rand.Read(suffix[:]); err != nil {
 		panic("runstate: crypto/rand unavailable: " + err.Error())
 	}

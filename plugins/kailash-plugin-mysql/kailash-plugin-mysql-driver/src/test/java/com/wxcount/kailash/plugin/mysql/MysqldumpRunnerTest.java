@@ -77,7 +77,6 @@ class MysqldumpRunnerTest {
     assertThat(new String(out, StandardCharsets.UTF_8)).isEqualTo("-- dump output --");
     assertThat(fixture.capture()).hasSize(1);
     ProcessBuilder pb = fixture.capture().get(0);
-
     assertThat(pb.command())
         .containsExactly(
             "mysqldump",
@@ -95,7 +94,6 @@ class MysqldumpRunnerTest {
             "root",
             "kg-abcdef01");
     assertThat(String.join(" ", pb.command())).doesNotContain("s3cret-pw");
-
     assertThat(pb.environment()).containsEntry("MYSQL_PWD", "s3cret-pw");
   }
 
@@ -144,7 +142,6 @@ class MysqldumpRunnerTest {
     Process process = mock(Process.class);
     when(process.getInputStream()).thenReturn(hungStdout);
     when(process.getErrorStream()).thenReturn(new ByteArrayInputStream(new byte[0]));
-
     when(process.waitFor(anyLong(), any(TimeUnit.class))).thenReturn(false, true);
     when(process.exitValue()).thenReturn(0);
     doAnswer(
@@ -256,7 +253,6 @@ class MysqldumpRunnerTest {
     Process process = mock(Process.class);
     when(process.getInputStream()).thenReturn(hungStdout);
     when(process.getErrorStream()).thenReturn(new ByteArrayInputStream(new byte[0]));
-
     when(process.waitFor(anyLong(), any(TimeUnit.class))).thenReturn(false);
     when(process.exitValue()).thenReturn(0);
     MysqldumpRunner runner =
@@ -293,7 +289,6 @@ class MysqldumpRunnerTest {
         .hasMessageContaining("wait interrupted")
         .hasMessageContaining("kg-abcdef01");
     verify(process).destroyForcibly();
-
     assertThat(Thread.interrupted()).isTrue();
   }
 
@@ -371,16 +366,13 @@ class MysqldumpRunnerTest {
     assertThat(MysqldumpRunner.portOf("jdbc:mysql://h/")).isEqualTo(3306);
     assertThat(MysqldumpRunner.hostOf("jdbc:mysql://h:3307/db?useSSL=false")).isEqualTo("h");
     assertThat(MysqldumpRunner.portOf("jdbc:mysql://h:3307/db?useSSL=false")).isEqualTo(3307);
-
     assertThat(MysqldumpRunner.hostOf("jdbc:mysql://[::1]:3307/")).isEqualTo("::1");
     assertThat(MysqldumpRunner.portOf("jdbc:mysql://[::1]:3307/")).isEqualTo(3307);
-
     assertThat(MysqldumpRunner.hostOf("jdbc:mysql://localhost:33471/")).isEqualTo("127.0.0.1");
   }
 
   @Test
   void endpointParsing_nonMysqlUrl_failsFast() {
-
     assertThatThrownBy(() -> MysqldumpRunner.hostOf("jdbc:postgresql://h:5432/"))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("jdbc:postgresql://h:5432/");

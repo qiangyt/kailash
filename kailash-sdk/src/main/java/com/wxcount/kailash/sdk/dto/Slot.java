@@ -81,7 +81,6 @@ import java.util.Map;
  * @author kailash-sdk
  * @since 1.0
  */
-
 @SuppressWarnings("PMD.ExcessiveParameterList")
 public record Slot(
     String slotId,
@@ -99,13 +98,11 @@ public record Slot(
 
   @SuppressWarnings("PMD.NullAssignment")
   public Slot {
-
     urls = urls == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(urls));
   }
 
   @Override
   public String toString() {
-
     return "Slot[slotId="
         + slotId
         + ", category="

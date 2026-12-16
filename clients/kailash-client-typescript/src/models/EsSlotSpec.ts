@@ -32,27 +32,16 @@ import {
 } from './JsonNode';
 
 export interface EsSlotSpec {
-
     callerApp: string;
-
     callerRun: string;
-
     category?: string;
-
     indexConfig?: JsonNode;
-
     indexSuffix?: string;
-
     precreateResource?: boolean;
-
     requestedCredentials?: SlotCredentials;
-
     seed?: EsSeedSpec;
-
     templates?: Array<EsTemplateDeclaration>;
-
     timeoutSeconds: number;
-
     version?: string;
 }
 

@@ -27,7 +27,6 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-
     from kailash_client import KailashClient
 
 log = logging.getLogger("probe-loopback")
@@ -101,7 +100,6 @@ class TunnelStatus:
     schema_version: int
 
     def summary(self) -> str:
-
         return (
             f"configState={self.config_state} serviceState={self.service_state} "
             f"connectionState={self.connection_state} deniedDials={self.denied_dials} "
@@ -110,7 +108,6 @@ class TunnelStatus:
         )
 
 def parse_status_output(output: str) -> TunnelStatus:
-
     obj: dict[str, Any] | None = None
     for line in output.splitlines():
         line = line.strip()
@@ -161,7 +158,6 @@ class InstallLayout:
     state_dir: Path
 
 def expected_layout(home: Path) -> InstallLayout:
-
     if sys.platform == "linux":
         state_dir = home / ".local" / "state" / "kailash-tunnel-client"
         return InstallLayout(
@@ -191,7 +187,6 @@ def expected_layout(home: Path) -> InstallLayout:
     raise ProbeError(f"平台 {sys.platform} 不受支持（支持 linux、darwin、windows）")
 
 def stage_installed_files(cfg: ProbeConfig, home: Path) -> InstallLayout:
-
     layout = expected_layout(home)
     for dest, src in ((layout.cli, cfg.cli), (layout.chisel, cfg.chisel)):
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -200,7 +195,6 @@ def stage_installed_files(cfg: ProbeConfig, home: Path) -> InstallLayout:
     return layout
 
 def client_env(home: Path) -> dict[str, str]:
-
     env = dict(os.environ)
     env["HOME"] = str(home)
     env["USERPROFILE"] = str(home)
@@ -208,7 +202,6 @@ def client_env(home: Path) -> dict[str, str]:
     return env
 
 def assert_no_installed_instance() -> None:
-
     if sys.platform == "linux":
         probe = subprocess.run(
             ["systemctl", "--user", "cat", SYSTEMD_UNIT_NAME],
@@ -257,7 +250,6 @@ def run_cli_command(
     timeout_s: float,
     stdin_data: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
-
     return subprocess.run(
         [str(cli), *args],
         env=env,
@@ -269,7 +261,6 @@ def run_cli_command(
     )
 
 def query_status(env: dict[str, str], cli: Path) -> TunnelStatus:
-
     proc = run_cli_command(env, cli, ["status", "--json"], STATUS_CALL_TIMEOUT_S)
     if proc.returncode != 0:
         raise ProbeError(
@@ -286,7 +277,6 @@ def configure_tunnel(
     socks_port: int,
     extra_targets: list[str],
 ) -> None:
-
     payload = json.dumps(
         {
             "server": server,
@@ -300,7 +290,6 @@ def configure_tunnel(
     proc = run_cli_command(
         env, cli, ["configure", "--stdin"], CONFIGURE_CALL_TIMEOUT_S, stdin_data=payload
     )
-
     obj: dict[str, Any] | None = None
     for line in proc.stdout.splitlines():
         line = line.strip()
@@ -335,7 +324,6 @@ class TunnelProcess:
         self._proc: subprocess.Popen[bytes] | None = None
 
     def start(self) -> None:
-
         if self._proc is not None and self._proc.poll() is None:
             raise ProbeError("上一次 run 还在运行，拒绝再 spawn（设计 §3.2 第二实例守卫的探针侧等价）")
         log_fp = self._fallback_log.open("ab")
@@ -348,7 +336,6 @@ class TunnelProcess:
                 stdin=subprocess.DEVNULL,
             )
         finally:
-
             log_fp.close()
         log.info("run 已启动（pid=%s，兜底日志=%s）", self._proc.pid, self._fallback_log)
 
@@ -357,7 +344,6 @@ class TunnelProcess:
         return self._proc is not None and self._proc.poll() is None
 
     def stop(self) -> None:
-
         proc = self._proc
         if proc is None or proc.poll() is not None:
             self._proc = None
@@ -394,7 +380,6 @@ class TunnelProcess:
         self._proc = None
 
 def _make_marker(tag: str) -> str:
-
     return f"tunnel-probe-{tag}-{secrets.token_hex(8)}"
 
 def _marker_handler_class(loopback_marker: str, extra_marker: str) -> type[BaseHTTPRequestHandler]:
@@ -417,7 +402,6 @@ def _marker_handler_class(loopback_marker: str, extra_marker: str) -> type[BaseH
             self.wfile.write(body)
 
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002  基类签名
-
             log.debug("http: " + format, *args)
 
     return Handler
@@ -431,7 +415,6 @@ class MarkerHttpServer:
         self._thread: threading.Thread | None = None
 
     def start(self) -> int:
-
         if self._server is not None:
             raise ProbeError("MarkerHttpServer 已经启动过")
         server = HTTPServer(("0.0.0.0", 0), _marker_handler_class(self._loopback_marker, self._extra_marker))
@@ -449,7 +432,6 @@ class MarkerHttpServer:
         return int(self._server.server_address[1])
 
     def shutdown(self) -> None:
-
         server, self._server = self._server, None
         thread = self._thread
         self._thread = None
@@ -472,7 +454,6 @@ def wait_until(
     poll_s: float = POLL_INTERVAL_S,
     snapshot: Any = None,
 ) -> None:
-
     deadline = time.monotonic() + timeout_s
     last: str = ""
     while time.monotonic() < deadline:
@@ -496,7 +477,6 @@ def wait_until(
 SERVER_HOST_RE: re.Pattern[str] = re.compile(r"[0-9A-Za-z._-]+")
 
 def split_server_host(server: str) -> str:
-
     host: str = server.rsplit(":", 1)[0]
     if SERVER_HOST_RE.fullmatch(host) is None:
         raise ProbeError(
@@ -507,7 +487,6 @@ def split_server_host(server: str) -> str:
     return host
 
 def pick_extra_target_ip(server_host: str) -> str:
-
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         sock.settimeout(5)
@@ -522,7 +501,6 @@ def pick_extra_target_ip(server_host: str) -> str:
     return ip
 
 def acquire_chrome_slot(cfg: ProbeConfig) -> tuple[KailashClient, str, str]:
-
     try:
         from kailash_client import KailashClient
         from kailash_client.generated.models import AcquireRequest, ChromeSlotSpec, SlotSpec
@@ -549,19 +527,16 @@ def acquire_chrome_slot(cfg: ProbeConfig) -> tuple[KailashClient, str, str]:
     try:
         slot = client.slots.acquire(request)
     except Exception as exc:  # noqa: BLE001  本函数边界：先登出会话再透传原始异常
-
         log.info("chrome slot acquire 失败（%s），登出会话后透传", exc)
         logout_chrome_session(client)
         raise
     slot_id = str(slot.slot_id or "")
     if not slot_id:
-
         logout_chrome_session(client)
         raise ProbeError("acquire 响应缺 slotId（契约违约），无法继续")
     urls = slot.urls
     ws_url = str(urls.get("ws", "")) if isinstance(urls, dict) else ""
     if not ws_url:
-
         release_chrome_slot(client, slot_id)
         raise ProbeError(
             "acquire 响应缺 urls.ws（契约违约，CDP relay 地址没有来源）。"
@@ -573,14 +548,12 @@ def acquire_chrome_slot(cfg: ProbeConfig) -> tuple[KailashClient, str, str]:
     return client, slot_id, ws_url
 
 def logout_chrome_session(client: KailashClient) -> None:
-
     try:
         client.logout()
     except Exception:  # noqa: BLE001  清理路径：留痕不阻断
         log.warning("kailash logout 失败", exc_info=True)
 
 def release_chrome_slot(client: KailashClient, slot_id: str) -> None:
-
     try:
         client.slots.release(slot_id)
         log.info("chrome slot 已释放（slotId=%s）", slot_id)
@@ -597,7 +570,6 @@ def cdp_page_assert_contains(
     step: int,
     allow_failure: bool,
 ) -> None:
-
     from playwright.sync_api import Error as PlaywrightError
     from playwright.sync_api import sync_playwright
 
@@ -609,7 +581,6 @@ def cdp_page_assert_contains(
             timeout=CDP_CONNECT_TIMEOUT_MS,
         )
         try:
-
             context = browser.contexts[0]
             page = context.pages[0] if context.pages else context.new_page()
             page.set_default_timeout(PAGE_TIMEOUT_MS)
@@ -635,14 +606,12 @@ def cdp_page_assert_contains(
                 )
             log.info("第 %d 步：页面断言通过（标记命中）", step)
         finally:
-
             try:
                 browser.close()
             except Exception:  # noqa: BLE001  清理路径：留痕不阻断
                 log.warning("CDP browser.close 失败", exc_info=True)
 
 def run_probe(cfg: ProbeConfig) -> int:
-
     assert_no_installed_instance()
 
     cfg.work_dir.mkdir(parents=True, exist_ok=True)
@@ -662,7 +631,6 @@ def run_probe(cfg: ProbeConfig) -> int:
     slot_id: str | None = None
 
     try:
-
         log.info("第 1 步：起临时 HTTP 服务（标记在页面里，端口随机）")
         http_server = MarkerHttpServer(loopback_marker, extra_marker)
         http_port = http_server.start()
@@ -709,7 +677,6 @@ def run_probe(cfg: ProbeConfig) -> int:
 
         def denied_and_still_connected() -> bool:
             status = query_status(env, layout.cli)
-
             return status.denied_dials >= 1 and status.connection_state == STATE_CONNECTED
 
         wait_until(
@@ -745,7 +712,6 @@ def run_probe(cfg: ProbeConfig) -> int:
         return 0
 
     finally:
-
         log.info("第 7 步：清理（slot 释放、后台程序停止、HTTP 服务停止、临时目录删除）")
         if tunnel is not None:
             try:
@@ -766,7 +732,6 @@ def run_probe(cfg: ProbeConfig) -> int:
             log.info("--keep 生效：临时工作目录保留（%s）", cfg.work_dir)
 
 def _default_api_base() -> str:
-
     explicit = os.environ.get(ENV_BASE_URL, "")
     if explicit:
         return explicit
@@ -780,7 +745,6 @@ def _default_api_base() -> str:
     )
 
 def parse_args(argv: list[str] | None = None) -> ProbeConfig:
-
     parser = argparse.ArgumentParser(
         description="tunnel-client 端到端回环探针（七步；设计 §11.2）",
     )
@@ -827,7 +791,6 @@ def parse_args(argv: list[str] | None = None) -> ProbeConfig:
         work_dir = ns.work_dir
         work_dir.mkdir(parents=True, exist_ok=True)
     else:
-
         work_dir = Path(tempfile.gettempdir()) / f"kailash-tunnel-probe-{uuid.uuid4().hex[:8]}"
     if ns.timeout <= 0:
         raise ProbeError(f"--timeout 必须是正数，得到 {ns.timeout}")
@@ -847,7 +810,6 @@ def parse_args(argv: list[str] | None = None) -> ProbeConfig:
     )
 
 def main(argv: list[str] | None = None) -> int:
-
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",

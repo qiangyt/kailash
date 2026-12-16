@@ -43,7 +43,6 @@ class InstanceTcpProbeTest {
         assertThrows(
             BadRequestException.class,
             () -> InstanceTcpProbe.probe("http://db.example:not-a-port", 500));
-
     assertTrue(e.getMessage().contains("http://db.example:not-a-port"));
     assertTrue(e.getMessage().contains("db.example:not-a-port"));
   }
@@ -51,7 +50,6 @@ class InstanceTcpProbeTest {
   @Test
   @DisplayName("parseHostPort: redis userinfo / jdbc path / bare http forms all resolve host:port")
   void parsesAllEndpointForms() {
-
     assertEquals("db.example:6379", InstanceTcpProbe.parseHostPort("redis://:pw@db.example:6379"));
     assertEquals(
         "db.example:5432",

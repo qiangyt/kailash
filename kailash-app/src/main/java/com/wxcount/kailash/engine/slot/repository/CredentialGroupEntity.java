@@ -51,7 +51,6 @@ public class CredentialGroupEntity {
   @Column private String groupHex;
 
   public CredentialGroupEntity() {
-
   }
 
   public CredentialGroupEntity(

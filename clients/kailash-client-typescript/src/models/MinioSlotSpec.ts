@@ -18,23 +18,14 @@ import {
 } from './MinioSeedSpec';
 
 export interface MinioSlotSpec {
-
     bucket?: string;
-
     callerApp: string;
-
     callerRun: string;
-
     category?: string;
-
     precreateResource?: boolean;
-
     requestedCredentials?: SlotCredentials;
-
     seed?: MinioSeedSpec;
-
     timeoutSeconds: number;
-
     version?: string;
 }
 

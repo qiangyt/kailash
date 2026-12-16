@@ -1,7 +1,6 @@
 import ApiClient from '../ApiClient';
 
 class LoginRequest {
-
     constructor(password, username) {
 
         LoginRequest.initialize(this, password, username);
@@ -27,17 +26,14 @@ class LoginRequest {
     }
 
     static validateJSON(data) {
-
         for (const property of LoginRequest.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));
             }
         }
-
         if (data['password'] && !(typeof data['password'] === 'string' || data['password'] instanceof String)) {
             throw new Error("Expected the field `password` to be a primitive type in the JSON string but got " + data['password']);
         }
-
         if (data['username'] && !(typeof data['username'] === 'string' || data['username'] instanceof String)) {
             throw new Error("Expected the field `username` to be a primitive type in the JSON string but got " + data['username']);
         }

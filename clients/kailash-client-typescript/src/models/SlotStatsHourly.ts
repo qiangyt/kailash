@@ -2,25 +2,15 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface SlotStatsHourly {
-
     agentId?: string;
-
     category?: string;
-
     docCountLastSum?: number;
-
     docCountMax?: number;
-
     hourBucket?: Date;
-
     owner?: string;
-
     sampleCount?: number;
-
     slotCount?: number;
-
     tenantId?: string;
 }
 

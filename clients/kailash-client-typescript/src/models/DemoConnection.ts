@@ -2,15 +2,10 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface DemoConnection {
-
     category?: string;
-
     host?: string;
-
     port?: number;
-
     scheme?: string;
 }
 

@@ -96,7 +96,6 @@ import UsageControllerApi from './api/UsageControllerApi';
 import UserControllerApi from './api/UserControllerApi';
 
 export {
-
     ApiClient,
 
     AcquireRequest,

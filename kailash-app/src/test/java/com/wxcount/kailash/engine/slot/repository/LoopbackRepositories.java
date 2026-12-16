@@ -73,7 +73,6 @@ public final class LoopbackRepositories {
                                 && Objects.equals(
                                     e.getInstanceName(), inv.getArgument(1, String.class)))
                     .count());
-
     when(repository.countByTenantIdAndProvider(anyString(), anyBoolean()))
         .thenAnswer(
             inv -> {
@@ -92,7 +91,6 @@ public final class LoopbackRepositories {
                     .toList());
     when(repository.findBySlotIdForUpdate(anyString()))
         .thenAnswer(inv -> Optional.ofNullable(slots.get(inv.getArgument(0, String.class))));
-
     when(repository.findBySlotIdIn(any()))
         .thenAnswer(
             inv -> {
@@ -100,7 +98,6 @@ public final class LoopbackRepositories {
               java.util.Collection<String> slotIds = inv.getArgument(0, java.util.Collection.class);
               return slots.values().stream().filter(e -> slotIds.contains(e.getSlotId())).toList();
             });
-
     when(repository.claimTransition(anyString(), any(), any(), any(Instant.class)))
         .thenAnswer(
             inv -> {
@@ -125,7 +122,6 @@ public final class LoopbackRepositories {
                                     e.getInstanceName(), inv.getArgument(1, String.class)))
                     .map(SlotEntity::getResourceName)
                     .toList());
-
     when(repository.existsByCategoryAndInstanceNameAndStatusIn(anyString(), anyString(), any()))
         .thenAnswer(
             inv -> {
@@ -140,7 +136,6 @@ public final class LoopbackRepositories {
                                   e.getInstanceName(), inv.getArgument(1, String.class))
                               && statuses.contains(e.getStatus()));
             });
-
     when(repository.claimRelease(anyString(), any(), any(), any(Instant.class)))
         .thenAnswer(
             inv -> {
@@ -156,7 +151,6 @@ public final class LoopbackRepositories {
               row.setStateChangedAt(inv.getArgument(3, Instant.class));
               return 1;
             });
-
     when(repository.guardResourceGeneration(anyString(), anyLong()))
         .thenAnswer(
             inv -> {
@@ -165,7 +159,6 @@ public final class LoopbackRepositories {
                   ? 1
                   : 0;
             });
-
     when(repository.claimStuck(anyString(), any(), any(Instant.class), any(Instant.class)))
         .thenAnswer(
             inv -> {
@@ -179,7 +172,6 @@ public final class LoopbackRepositories {
               row.setStateChangedAt(inv.getArgument(3, Instant.class));
               return 1;
             });
-
     when(repository.findStuckTransitional(any(), any(Instant.class)))
         .thenAnswer(
             inv -> {
@@ -192,7 +184,6 @@ public final class LoopbackRepositories {
                       e -> states.contains(e.getStatus()) && e.getStateChangedAt().isBefore(cutoff))
                   .toList();
             });
-
     when(repository.markFailedIfStatusIn(anyString(), any(), any(Instant.class)))
         .thenAnswer(
             inv -> {
@@ -257,7 +248,6 @@ public final class LoopbackRepositories {
               InstanceEntity entity = inv.getArgument(0);
               InstanceEntity existing = rows.get(keyOf(entity.getCategory(), entity.getName()));
               if (entity.getId() == null) {
-
                 entity.setId(existing == null ? idGenerator.incrementAndGet() : existing.getId());
               }
               rows.put(keyOf(entity.getCategory(), entity.getName()), entity);
@@ -282,7 +272,6 @@ public final class LoopbackRepositories {
         .thenAnswer(
             inv -> {
               InstanceEntity entity = rows.get(key(inv));
-
               if (entity == null
                   || !inv.getArgument(2, String.class).equals(entity.getAgentId())
                   || !entity.isHealthy()) {
@@ -300,7 +289,6 @@ public final class LoopbackRepositories {
         .thenAnswer(
             inv -> {
               InstanceEntity entity = rows.get(key(inv));
-
               if (entity == null
                   || !inv.getArgument(2, String.class).equals(entity.getAgentId())
                   || entity.isHealthy()
@@ -323,7 +311,6 @@ public final class LoopbackRepositories {
         .thenAnswer(
             inv -> {
               InstanceEntity entity = rows.get(key(inv));
-
               if (entity == null
                   || !inv.getArgument(2, String.class).equals(entity.getAgentId())
                   || entity.isHealthy() != inv.getArgument(6, Boolean.class)
@@ -348,7 +335,6 @@ public final class LoopbackRepositories {
         .thenAnswer(
             inv -> {
               InstanceEntity entity = rows.get(key(inv));
-
               if (entity == null
                   || !inv.getArgument(2, String.class).equals(entity.getAgentId())
                   || entity.isHealthy() != inv.getArgument(6, Boolean.class)

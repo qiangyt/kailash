@@ -24,7 +24,6 @@ class MysqlSlotSpecJsonTest {
 
   @Test
   void deserialize_databaseNameAndNestedSeed_noCategory_form() throws Exception {
-
     String json =
         """
         {
@@ -44,7 +43,6 @@ class MysqlSlotSpecJsonTest {
 
   @Test
   void deserialize_databaseNameAndNestedSeed_withCategory_form() throws Exception {
-
     String json =
         """
         {
@@ -60,7 +58,6 @@ class MysqlSlotSpecJsonTest {
 
   @Test
   void deserialize_nullDatabaseName_nullSeedDefaults() throws Exception {
-
     String json =
         """
         {"category":"mysql"}
@@ -100,7 +97,6 @@ class MysqlSlotSpecJsonTest {
 
   @Test
   void deserialize_missingCreateSchemaPrivilege_defaultsNull() throws Exception {
-
     String json =
         """
         {"category":"mysql"}
@@ -117,14 +113,12 @@ class MysqlSlotSpecJsonTest {
 
   @Test
   void resourceName_isPendingPlaceholder() {
-
     MysqlSlotSpec spec = new MysqlSlotSpec(null, null, null);
     assertEquals("mysql-pending-slot-42", spec.resourceName("slot-42"));
   }
 
   @Test
   void twoArgConstructor_defaultsCreateSchemaPrivilegeNull() {
-
     MysqlSlotSpec spec = new MysqlSlotSpec("it_shared", new MysqlSeedSpec(List.of()));
     assertEquals("it_shared", spec.databaseName());
     assertNull(spec.createSchemaPrivilege());

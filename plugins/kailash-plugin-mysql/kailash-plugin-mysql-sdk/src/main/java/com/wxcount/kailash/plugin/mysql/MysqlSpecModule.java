@@ -27,7 +27,6 @@ public class MysqlSpecModule implements SpecModule {
 
   @Override
   public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
-
     return ((MysqlConnection) connection).deriveUrls(credentials);
   }
 
@@ -53,7 +52,6 @@ public class MysqlSpecModule implements SpecModule {
 
   @Override
   public SeedPayload toSeedPayload(SlotSpec persistedSpec, SeedSpec requestSeed) {
-
     return MysqlSpecTranslator.toSeedPayload((MysqlSeedSpec) requestSeed);
   }
 

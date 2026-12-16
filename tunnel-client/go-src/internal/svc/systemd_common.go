@@ -9,14 +9,11 @@ import (
 const UnitName = "kailash-tunnel-client.service"
 
 type systemdCore struct {
-
 	run cmdRunner
-
 	scope []string
 }
 
 func (m *systemdCore) systemctl(sub string, args ...string) (int, string, error) {
-
 	full := make([]string, 0, len(m.scope)+1+len(args))
 	full = append(full, m.scope...)
 	full = append(full, sub)

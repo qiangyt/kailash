@@ -29,14 +29,12 @@ class InstanceControllerTest {
   @Autowired MockMvc mvc;
 
   @MockitoBean InstanceFacade facade;
-
   @MockitoBean Jackson jackson;
   @MockitoBean FrameworkExceptionProperties frameworkExceptionProperties;
   @MockitoBean TenantContext tenantContext;
 
   @Test
   void getListRedacted() throws Exception {
-
     when(facade.listInstances("postgresql"))
         .thenReturn(
             List.of(

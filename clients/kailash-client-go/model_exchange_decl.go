@@ -145,7 +145,6 @@ func (o ExchangeDecl) ToMap() (map[string]interface{}, error) {
 }
 
 func (o *ExchangeDecl) UnmarshalJSON(data []byte) (err error) {
-
 	requiredProperties := []string{
 		"name",
 		"type",

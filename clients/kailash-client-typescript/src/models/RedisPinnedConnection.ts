@@ -2,17 +2,11 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface RedisPinnedConnection {
-
     category?: string;
-
     db?: number;
-
     host?: string;
-
     port?: number;
-
     scheme?: string;
 }
 

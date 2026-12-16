@@ -54,7 +54,6 @@ func SaveSystemConfig(path string, cfg *Config) error {
 }
 
 func saveFile(target string, cfg *Config, manageDirPerm bool) error {
-
 	if err := Validate(cfg); err != nil {
 		return err
 	}

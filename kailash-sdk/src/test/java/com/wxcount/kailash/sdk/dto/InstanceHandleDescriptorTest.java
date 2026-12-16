@@ -35,7 +35,6 @@ class InstanceHandleDescriptorTest {
     assertTrue(desc.healthy());
     assertEquals(3L, desc.activeSlots());
     assertEquals(10, desc.capacity());
-
     assertNull(desc.lastProbedAt());
     assertNull(desc.lastProbeDetail());
     assertNull(desc.gauges());

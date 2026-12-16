@@ -73,7 +73,6 @@ def _looks_like_host(segment: str) -> bool:
     return "." in segment or ":" in segment or segment == "localhost"
 
 def parse_image_ref(ref: str) -> ImageReference:
-
     value = ref.strip()
     if not value:
         raise RegistryError("镜像引用为空")
@@ -112,7 +111,6 @@ def parse_image_ref(ref: str) -> ImageReference:
     )
 
 def _credentials(host: str) -> tuple[str, str] | None:
-
     if host not in _PUBLIC_REGISTRY_HOSTS:
         user = os.environ.get("REGISTRY_USERNAME", "").strip()
         password = os.environ.get("REGISTRY_PASSWORD", "").strip()
@@ -130,7 +128,6 @@ def _credentials(host: str) -> tuple[str, str] | None:
     return None
 
 def _opener(host: str) -> urllib.request.OpenerDirector:
-
     no_proxy = {
         item.strip()
         for item in os.environ.get("REGISTRY_NO_PROXY_HOSTS", "").split(",")
@@ -150,7 +147,6 @@ def _url_host(url: str) -> str:
     return (urllib.parse.urlsplit(url).hostname or "").lower()
 
 def _require_same_host(client_host: str, url: str, *, what: str) -> None:
-
     if urllib.parse.urlsplit(url).scheme != "https":
         raise RegistryError(f"{client_host} 的 {what} 非 https（拒绝降级）: 跨源校验失败")
     target_host = _url_host(url)
@@ -161,7 +157,6 @@ def _require_same_host(client_host: str, url: str, *, what: str) -> None:
         )
 
 def _version_key(version: str) -> tuple[tuple[int, int, tuple[tuple[int, int, str], ...]], ...]:
-
     segments: list[tuple[int, int, tuple[tuple[int, int, str], ...]]] = []
     for segment in version.lower().split("."):
         digits = ""
@@ -195,7 +190,6 @@ class RegistryClient:
         return f"https://{self.host}/v2"
 
     def image_ref(self, tag: str, digest: str | None = None) -> str:
-
         ref = f"{self.reference.name}:{tag}"
         return f"{ref}@{digest}" if digest else ref
 
@@ -213,7 +207,6 @@ class RegistryClient:
         headers = {"User-Agent": "kailash-deploy-update-deps"}
         credentials = _credentials(self.host)
         if credentials is not None:
-
             _require_same_host(self.host, url, what="token realm")
             headers["Authorization"] = _basic_header(*credentials)
         request = urllib.request.Request(url, headers=headers, method="GET")
@@ -232,7 +225,6 @@ class RegistryClient:
     def _request(
         self, url: str, *, method: str = "GET", accept: str | None = None
     ) -> tuple[bytes, dict[str, str]]:
-
         headers: dict[str, str] = {"User-Agent": "kailash-deploy-update-deps"}
         if accept is not None:
             headers["Accept"] = accept
@@ -309,7 +301,6 @@ class RegistryClient:
             raise RegistryError(f"{method} {url} 失败: {exc}") from exc
 
     def tags(self) -> list[str]:
-
         tags: list[str] = []
         url = f"{self.base_url}/{self.repo}/tags/list?n={_PAGE_SIZE}"
         seen_pages = 0
@@ -339,7 +330,6 @@ class RegistryClient:
                     f"{self.repo} 的 tags/list 超过 {_MAX_PAGES} 页仍有下一页——拒绝静默漏读"
                 )
             joined = urllib.parse.urljoin(f"https://{self.host}/", next_url.group(1))
-
             _require_same_host(self.host, joined, what="Link rel=next")
             url = joined
         if not tags:
@@ -347,12 +337,10 @@ class RegistryClient:
         return sorted(tags, key=lambda tag: _version_key(tag.lower()))
 
     def manifest_digest(self, tag: str) -> str:
-
         url = f"{self.base_url}/{self.repo}/manifests/{tag}"
         try:
             _body, headers = self._request(url, method="HEAD", accept=_MANIFEST_ACCEPT)
         except RegistryMethodNotAllowedError:
-
             _body, headers = self._request(url, accept=_MANIFEST_ACCEPT)
         digest = headers.get("docker-content-digest", "")
         if not digest:
@@ -424,7 +412,6 @@ class ImageStatus:
     newer_tags: tuple[str, ...]
 
 def _is_stable_tag(tag: str) -> bool:
-
     value = tag.lower()
     if re.search(r"(?:alpha|beta|rc|snapshot|preview)", value):
         return False
@@ -461,12 +448,10 @@ def _newer_tags(
     return newer
 
 def collect_statuses(env: dict[str, str], pins: list[ImagePin]) -> list[ImageStatus]:
-
     statuses: list[ImageStatus] = []
     tags_cache: dict[tuple[str, str], list[str]] = {}
     for pin in pins:
         if pin.local:
-
             continue
         ref = env.get(pin.env_key, "").strip()
         if not ref:
@@ -578,7 +563,6 @@ def _check_lockstep(
             )
 
 def _updated_env_text(path: Path, updates: dict[str, str]) -> str:
-
     old = path.read_text(encoding="utf-8")
     new = old
     for key, value in updates.items():
@@ -607,14 +591,12 @@ def _apply(
         _validate_target(status_by_key[key], target)
     _check_lockstep(status_by_key, selections)
     env_path = stack_root / ".env"
-
     updates: dict[str, str] = {}
     for key, target in selections.items():
         status = status_by_key[key]
         digest = status.client.manifest_digest(target)
         updates[status.pin.env_key] = status.client.image_ref(target, digest)
     new_text = _updated_env_text(env_path, updates)
-
     fd, temp_name = tempfile.mkstemp(prefix=".env.update-", dir=env_path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -676,7 +658,6 @@ def _parse_update_args(argv: list[str]) -> tuple[bool, list[tuple[str, str]], bo
     return choices, pairs, assume_yes
 
 def update_deps(stack_root: Path, argv: list[str]) -> int:
-
     choices, pairs, assume_yes = _parse_update_args(argv)
     stack = load_stack(stack_root)
     pins = pins_from_stack(stack)

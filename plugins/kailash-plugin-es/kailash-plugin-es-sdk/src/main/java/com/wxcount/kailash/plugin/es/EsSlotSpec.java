@@ -146,7 +146,6 @@ public class EsSlotSpec extends SlotSpec {
       @JsonProperty("seed") EsSeedSpec seed,
       @JsonProperty("templates") List<EsTemplateDeclaration> templates) {
     this.indexSuffix = indexSuffix;
-
     this.indexConfig = indexConfig == null || indexConfig.isNull() ? null : indexConfig;
     this.seed = seed == null ? new EsSeedSpec(List.of()) : seed;
     this.templates = normalizeTemplates(templates);
@@ -222,7 +221,6 @@ public class EsSlotSpec extends SlotSpec {
    * null = no structure (see the constructor comment) and the null↔empty symmetry precedent of
    * {@code InstanceEntity.AttributesConverter}.
    */
-
   @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
   private static List<EsTemplateDeclaration> normalizeTemplates(
       List<EsTemplateDeclaration> templates) {

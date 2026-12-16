@@ -35,7 +35,6 @@ public class PgSpecModule implements SpecModule {
 
   @Override
   public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
-
     return ((PgConnection) connection).deriveUrls(credentials);
   }
 
@@ -61,7 +60,6 @@ public class PgSpecModule implements SpecModule {
 
   @Override
   public SeedPayload toSeedPayload(SlotSpec persistedSpec, SeedSpec requestSeed) {
-
     return PgSpecTranslator.toSeedPayload((PgSeedSpec) requestSeed);
   }
 

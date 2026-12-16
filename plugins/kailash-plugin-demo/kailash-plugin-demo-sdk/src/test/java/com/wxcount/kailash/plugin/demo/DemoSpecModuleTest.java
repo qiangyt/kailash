@@ -58,7 +58,6 @@ class DemoSpecModuleTest {
 
   @Test
   void payloadType_isDemoSeedPayload() {
-
     assertEquals(DemoSeedPayload.class, module.payloadType());
     assertTrue(SeedPayload.class.isAssignableFrom(module.payloadType()));
   }

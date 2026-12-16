@@ -142,7 +142,6 @@ public class RabbitmqSlotDriver implements SlotDriver {
   @Override
   public AcquireResult acquire(ShellRequest req) {
     ShellSpec spec = req.spec();
-
     if (Boolean.FALSE.equals(spec.precreateResource())) {
       throw new BadRequestException(
           SlotErrorCode.SPEC_FIELD_INVALID,
@@ -155,30 +154,24 @@ public class RabbitmqSlotDriver implements SlotDriver {
     }
     String normalizedSuffix = hasSuffix ? suffix : null;
     InstanceHandle instance = requireShellInstance(req);
-
     AmqpEndpoint address = AmqpEndpoint.parse(instance.endpoint());
     RabbitmqAdmin admin = adminFor(instance);
     CredentialGroupRegistry groups = groupsFor(req.instance());
-
     synchronized (lock) {
       String tenantId = req.tenantId();
       CredentialGroupRegistry.GroupMembership membership =
           joinGroupOrReuse(admin, groups, req, spec, tenantId);
-
       String vhost = null;
       try {
-
         ensureForeignAccountAbsent(membership, admin, spec);
         vhost = deriveVhostShell(admin, req, normalizedSuffix);
         createVhostShell(admin, vhost);
         ensureGroupUser(membership, admin);
         grantAndConfirm(membership, admin, groups, vhost, tenantId);
       } catch (BadRequestException e) {
-
         abandonNewGroupRow(groups, membership, tenantId);
         throw e;
       } catch (RuntimeException e) {
-
         rollbackAcquire(admin, groups, req.slotId(), vhost, membership, tenantId, e);
         throw new InternalErrorException(SlotErrorCode.PROVISION_FAILED, e);
       }
@@ -188,7 +181,6 @@ public class RabbitmqSlotDriver implements SlotDriver {
           req.instance().name(),
           membership.username(),
           vhost);
-
       return new AcquireResult(
           new SlotCredentials(membership.username(), membership.password(), null),
           vhost,
@@ -278,7 +270,6 @@ public class RabbitmqSlotDriver implements SlotDriver {
           "[rabbitmq-driver] deprovision failed: slotId={}, vhost={}", req.slotId(), vhost, e);
       throw new InternalErrorException(SlotErrorCode.DEPROVISION_FAILED, e);
     }
-
     synchronized (lock) {
       boolean groupEmpty;
       try {
@@ -291,7 +282,6 @@ public class RabbitmqSlotDriver implements SlotDriver {
         try {
           admin.deleteUserIfExists(username);
         } catch (RuntimeException e) {
-
           log.error(
               "[rabbitmq-driver] deprovision delete user failed (orphan user may remain, manual cleanup required): user={}",
               username,
@@ -346,7 +336,6 @@ public class RabbitmqSlotDriver implements SlotDriver {
     }
     String vhost =
         RabbitmqIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
-
     try {
       applier.apply(req, RabbitmqTopologyApplier.topologyOf(rabbitSeed));
       log.info(
@@ -358,7 +347,6 @@ public class RabbitmqSlotDriver implements SlotDriver {
           rabbitSeed.bindings().size());
     } catch (Exception e) {
       log.error("[rabbitmq-driver] provision failed: slotId={}, vhost={}", req.slotId(), vhost, e);
-
       if (e instanceof RuntimeException re) {
         throw re;
       }
@@ -399,7 +387,6 @@ public class RabbitmqSlotDriver implements SlotDriver {
 
   @Override
   public void restoreSameNamespace(ShellRequest req, String snapshotRef) {
-
     decodeSnapshot(snapshotRef);
     String vhost =
         RabbitmqIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
@@ -433,7 +420,6 @@ public class RabbitmqSlotDriver implements SlotDriver {
     String vhost =
         RabbitmqIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
     try {
-
       applier.apply(req, new RabbitmqTopology(snap.exchanges(), snap.queues(), snap.bindings()));
       log.info(
           "[rabbitmq-driver] restore (slot step) ok: slotId={}, vhost={}, ref={}, identity=slot",
@@ -474,7 +460,6 @@ public class RabbitmqSlotDriver implements SlotDriver {
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT, "snapshot does not exist: " + snapshotRef);
     } catch (JacksonException | IllegalStateException | SnapshotStoreException e) {
-
       throw new InternalErrorException(
           SlotErrorCode.RESTORE_FAILED,
           "snapshot payload corrupt or unreadable, ref=" + snapshotRef,

@@ -16,7 +16,6 @@ pub enum VersionError {
 }
 
 pub async fn list(configuration: &configuration::Configuration, slot_id: &str, host: &str) -> Result<models::JsonNode, Error<ListError>> {
-
     let p_path_slot_id = slot_id;
     let p_header_host = host;
 
@@ -54,7 +53,6 @@ pub async fn list(configuration: &configuration::Configuration, slot_id: &str, h
 }
 
 pub async fn version(configuration: &configuration::Configuration, slot_id: &str, host: &str) -> Result<models::JsonNode, Error<VersionError>> {
-
     let p_path_slot_id = slot_id;
     let p_header_host = host;
 

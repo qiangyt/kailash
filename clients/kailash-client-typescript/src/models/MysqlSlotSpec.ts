@@ -18,25 +18,15 @@ import {
 } from './SlotCredentials';
 
 export interface MysqlSlotSpec {
-
     callerApp: string;
-
     callerRun: string;
-
     category?: string;
-
     createSchemaPrivilege?: boolean;
-
     databaseName?: string;
-
     precreateResource?: boolean;
-
     requestedCredentials?: SlotCredentials;
-
     seed?: MysqlSeedSpec;
-
     timeoutSeconds: number;
-
     version?: string;
 }
 

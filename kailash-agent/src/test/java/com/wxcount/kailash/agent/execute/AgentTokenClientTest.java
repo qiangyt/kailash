@@ -44,7 +44,6 @@ class AgentTokenClientTest {
     server.expiresAt = Instant.now().plus(Duration.ofHours(12));
 
     assertThat(client.authorizationHeader()).isEqualTo("Bearer tok-1");
-
     assertThat(client.authorizationHeader()).isEqualTo("Bearer tok-1");
     assertThat(client.authorizationHeader()).isEqualTo("Bearer tok-1");
     assertThat(server.loginCount.get()).isEqualTo(1);

@@ -65,7 +65,6 @@ class SecretDtoToStringTest {
     assertTrue(new LoginRequest(null, null).toString().contains("null"));
     assertTrue(new ChangePasswordRequest(null).toString().contains("null"));
     assertTrue(new LoginResult(null, null).toString().contains("null"));
-
     assertTrue(new ChangeOwnPasswordRequest(null, null).toString().contains("null"));
     assertTrue(
         new CreateUserRequest(null, null, null, null, null, null).toString().contains("null"));
@@ -95,12 +94,10 @@ class SecretDtoToStringTest {
                 null)
             .toString();
     assertFalse(text.contains(SECRET), "Slot.toString 泄漏密码: " + text);
-
     assertTrue(text.contains("libpqAuth=postgresql://***@h:5432/db"), text);
     assertTrue(text.contains("user=***&password=***"), text);
     assertTrue(
         text.contains("jdbc=jdbc:postgresql://h:5432/db?options=-c%20search_path%3Dkg%2Cpublic"));
-
     assertTrue(text.contains("credentials=SlotCredentials(username=***, password=***"));
   }
 

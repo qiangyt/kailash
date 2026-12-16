@@ -39,7 +39,6 @@ class RedisPinnedSlotSpecTest {
 
   @Test
   void resourceName_isPinnedDbPlaceholder() {
-
     assertEquals("redis-pinned-db-slot-7", new RedisPinnedSlotSpec(null).resourceName("slot-7"));
   }
 

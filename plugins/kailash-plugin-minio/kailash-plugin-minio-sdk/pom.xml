@@ -21,7 +21,6 @@
     <description>minio plugin DTO contract (MinioSlotSpec/MinioSeedSpec/MinioSpecModule/MinioBucketSuffixValidator, package com.wxcount.kailash.plugin.minio) — consumers only need this jar to construct/deserialize minio specs, with zero Spring/container dependencies. MinioBucketSuffixValidator ships in the sdk alongside the DTO closure (invoked directly by the MinioSlotSpec constructor)</description>
 
     <dependencies>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-sdk</artifactId>
@@ -33,7 +32,6 @@
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
-
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>

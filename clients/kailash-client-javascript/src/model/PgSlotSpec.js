@@ -3,7 +3,6 @@ import PgSeedSpec from './PgSeedSpec';
 import SlotCredentials from './SlotCredentials';
 
 class PgSlotSpec {
-
     constructor(callerApp, callerRun, schemaSuffix, timeoutSeconds) {
 
         PgSlotSpec.initialize(this, callerApp, callerRun, schemaSuffix, timeoutSeconds);
@@ -56,37 +55,29 @@ class PgSlotSpec {
     }
 
     static validateJSON(data) {
-
         for (const property of PgSlotSpec.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));
             }
         }
-
         if (data['callerApp'] && !(typeof data['callerApp'] === 'string' || data['callerApp'] instanceof String)) {
             throw new Error("Expected the field `callerApp` to be a primitive type in the JSON string but got " + data['callerApp']);
         }
-
         if (data['callerRun'] && !(typeof data['callerRun'] === 'string' || data['callerRun'] instanceof String)) {
             throw new Error("Expected the field `callerRun` to be a primitive type in the JSON string but got " + data['callerRun']);
         }
-
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
-
         if (data['requestedCredentials']) {
           SlotCredentials.validateJSON(data['requestedCredentials']);
         }
-
         if (data['schemaSuffix'] && !(typeof data['schemaSuffix'] === 'string' || data['schemaSuffix'] instanceof String)) {
             throw new Error("Expected the field `schemaSuffix` to be a primitive type in the JSON string but got " + data['schemaSuffix']);
         }
-
         if (data['seed']) {
           PgSeedSpec.validateJSON(data['seed']);
         }
-
         if (data['version'] && !(typeof data['version'] === 'string' || data['version'] instanceof String)) {
             throw new Error("Expected the field `version` to be a primitive type in the JSON string but got " + data['version']);
         }

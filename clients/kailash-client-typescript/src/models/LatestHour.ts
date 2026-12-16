@@ -11,9 +11,7 @@ import {
 } from './CategoryDataVolume';
 
 export interface LatestHour {
-
     categories?: Array<CategoryDataVolume>;
-
     hourBucket?: Date;
 }
 

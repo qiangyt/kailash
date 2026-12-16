@@ -10,7 +10,6 @@ export default class AuthControllerApi {
 
     login(loginRequest, callback) {
       let postBody = loginRequest;
-
       if (loginRequest === undefined || loginRequest === null) {
         throw new Error("Missing the required parameter 'loginRequest' when calling login");
       }

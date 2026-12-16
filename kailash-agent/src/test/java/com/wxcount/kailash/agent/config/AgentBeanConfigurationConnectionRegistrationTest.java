@@ -17,7 +17,6 @@ class AgentBeanConfigurationConnectionRegistrationTest {
 
   @Test
   void acquireResultJsonRestoresConcreteConnectionSubtype() {
-
     AgentSpecModules modules = new AgentSpecModules();
     assertThat(modules.data()).as("agent test classpath 应经 ServiceLoader 发现真实插件报到单").isNotEmpty();
     assertThat(modules.data().stream().map(SpecModule::connectionType))

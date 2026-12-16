@@ -59,7 +59,6 @@ class AgentRegistryFacadeTest {
 
   @BeforeAll
   static void installMapper() {
-
     KailashMetaJson.install(JsonMapper.builder().build());
   }
 
@@ -94,7 +93,6 @@ class AgentRegistryFacadeTest {
   }
 
   private AgentRegistryFacade facade(AgentOperationProperties properties) {
-
     when(instanceService.updateAgentInstanceHealthGuarded(
             anyString(),
             anyString(),
@@ -115,11 +113,9 @@ class AgentRegistryFacadeTest {
             anyBoolean(),
             anyInt()))
         .thenReturn(1);
-
     when(instanceService.markAgentInstanceDown(
             anyString(), anyString(), anyString(), any(Instant.class), anyString()))
         .thenReturn(1);
-
     when(instanceService.persistAgentInstance(
             anyString(),
             anyString(),
@@ -135,7 +131,6 @@ class AgentRegistryFacadeTest {
     java.util.concurrent.atomic.AtomicReference<AgentRegistryFacade> holder =
         new java.util.concurrent.atomic.AtomicReference<>();
     org.springframework.beans.factory.ObjectFactory<AgentRegistryFacade> self = holder::get;
-
     AgentRegistryFacade facade =
         new AgentRegistryFacade(
             agentRegistryService,
@@ -146,7 +141,6 @@ class AgentRegistryFacadeTest {
             auditService,
             self);
     holder.set(facade);
-
     return facade;
   }
 
@@ -221,9 +215,7 @@ class AgentRegistryFacadeTest {
                   .contains("[agent-registry] probe strike 2/3 (still in placement)")
                   .contains("instance=postgresql/pg-1");
             });
-
     verify(auditService, never()).record( any());
-
   }
 
   @Test
@@ -335,9 +327,7 @@ class AgentRegistryFacadeTest {
                 event.getLevel() == Level.WARN
                     || (event.getLevel() == Level.INFO
                         && event.getFormattedMessage().contains("[agent-registry]")));
-
     verify(auditService, never()).record( any());
-
   }
 
   @Test
@@ -373,7 +363,6 @@ class AgentRegistryFacadeTest {
     AgentRegistryFacade facade = facade();
     when(instanceService.findInstance("postgresql", "pg-1"))
         .thenReturn(Optional.of(instanceRow(true, 2)));
-
     when(instanceService.updateAgentInstanceHealthGuarded(
             eq("postgresql"),
             eq("pg-1"),
@@ -411,10 +400,8 @@ class AgentRegistryFacadeTest {
                 event.getFormattedMessage().contains("probe strike")
                     || event.getFormattedMessage().contains("marked unhealthy by heartbeat")
                     || event.getFormattedMessage().contains("marked healthy by heartbeat"));
-
     verify(instanceService, never()).reconcileHeartbeatContexts( anyString(), anyString(), any());
     verify(auditService, never()).record( any());
-
   }
 
   @Test
@@ -424,7 +411,6 @@ class AgentRegistryFacadeTest {
         .thenReturn(Optional.of(instanceRowNamed("pg-c", true, 0)));
     when(instanceService.findInstance("postgresql", "pg-a"))
         .thenReturn(Optional.of(instanceRowNamed("pg-a", true, 0)));
-
     AgentMessages.HeartbeatRequest request =
         new AgentMessages.HeartbeatRequest(
             List.of(
@@ -465,7 +451,6 @@ class AgentRegistryFacadeTest {
     AgentRegistryFacade facade = facade();
     when(instanceService.findInstance("postgresql", "pg-1"))
         .thenReturn(Optional.of(instanceRow(true, 1)));
-
     when(instanceService.updateAgentInstanceHealthRecovered(
             anyString(),
             anyString(),
@@ -483,9 +468,7 @@ class AgentRegistryFacadeTest {
     verify(instanceService)
         .updateAgentInstanceGauges(
             eq("postgresql"), eq("pg-1"), eq("agent-a"), eq(Map.of("connections", 42L)));
-
     verify(instanceService, never()).reconcileHeartbeatContexts( anyString(), anyString(), any());
-
     assertThat(facadeLogEvents.list)
         .anySatisfy(
             event -> {
@@ -556,7 +539,6 @@ class AgentRegistryFacadeTest {
     AgentRegistryFacade facade = facade();
     when(instanceService.findInstance("postgresql", "pg-1"))
         .thenReturn(Optional.of(instanceRow(true, 2)));
-
     String oversized = "x".repeat(300);
 
     facade.heartbeatInTransaction(
@@ -659,7 +641,6 @@ class AgentRegistryFacadeTest {
 
     verify(instanceService, never()).listAgentInstances( anyString());
     verify(auditService, never()).record( any());
-
   }
 
   @Test
@@ -682,11 +663,9 @@ class AgentRegistryFacadeTest {
     facade.applyAgentDown("agent-a", "ws closed: 1001");
 
     verify(instanceService).findInstanceForUpdate("postgresql", "pg-1");
-
     verify(instanceService, never()).markAgentInstanceDown( anyString(), anyString(), anyString(), any(Instant.class), anyString());
     verify(instanceService, never()).markAgentInstanceDownStaleDetail( anyString(), anyString(), anyString(), any(Instant.class), anyString());
     verify(auditService, never()).record( any());
-
   }
 
   @Test
@@ -707,11 +686,9 @@ class AgentRegistryFacadeTest {
     facade.applyAgentDown("agent-a", "ws closed: 1008");
 
     verify(instanceService).findInstanceForUpdate("postgresql", "pg-ghost");
-
     verify(instanceService, never()).markAgentInstanceDown( anyString(), anyString(), anyString(), any(Instant.class), anyString());
     verify(instanceService, never()).markAgentInstanceDownStaleDetail( anyString(), anyString(), anyString(), any(Instant.class), anyString());
     verify(auditService, never()).record( any());
-
   }
 
   @Test
@@ -729,7 +706,6 @@ class AgentRegistryFacadeTest {
     a.setCategory("postgresql");
     a.setName("pg-a");
     a.setAgentId("agent-a");
-
     when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of(c, a));
     when(instanceService.findInstanceForUpdate("postgresql", "pg-c")).thenReturn(Optional.of(c));
     when(instanceService.findInstanceForUpdate("postgresql", "pg-a")).thenReturn(Optional.of(a));
@@ -761,7 +737,6 @@ class AgentRegistryFacadeTest {
     up.setHealthy(true);
     up.setProbeFailures(2);
     when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of(up));
-
     when(instanceService.findInstanceForUpdate("postgresql", "pg-1")).thenReturn(Optional.of(up));
 
     facade.applyAgentDown("agent-a", "ws closed: 1006");
@@ -773,9 +748,7 @@ class AgentRegistryFacadeTest {
             eq("agent-a"),
             any(Instant.class),
             argThat(detail -> detail.contains("agent down") && detail.contains("1006")));
-
     verify(instanceService, never()).markAgentInstanceDownStaleDetail( anyString(), anyString(), anyString(), any(Instant.class), anyString());
-
     ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
     verify(auditService, org.mockito.Mockito.times(2)).record(captor.capture());
     assertThat(captor.getAllValues())
@@ -816,7 +789,6 @@ class AgentRegistryFacadeTest {
     alreadyDownByHeartbeat.setAgentId("agent-a");
     alreadyDownByHeartbeat.setHealthy(false);
     when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of(alreadyDownByHeartbeat));
-
     when(instanceService.findInstanceForUpdate("postgresql", "pg-1"))
         .thenReturn(Optional.of(alreadyDownByHeartbeat));
     when(instanceService.markAgentInstanceDown(
@@ -852,7 +824,6 @@ class AgentRegistryFacadeTest {
     up.setAgentId("agent-a");
     up.setHealthy(true);
     when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of(up));
-
     when(instanceService.findInstanceForUpdate("postgresql", "pg-1")).thenReturn(Optional.of(up));
     when(instanceService.markAgentInstanceDown(
             eq("postgresql"), eq("pg-1"), eq("agent-a"), any(Instant.class), anyString()))
@@ -864,7 +835,6 @@ class AgentRegistryFacadeTest {
     facade.applyAgentDown("agent-a", "ws closed: 1007");
 
     verify(auditService, never()).record( any());
-
   }
 
   @Test
@@ -878,7 +848,6 @@ class AgentRegistryFacadeTest {
     restored.setAgentId("agent-a");
     restored.setHealthy(true);
     when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of(restored));
-
     when(instanceService.persistAgentInstance(
             eq("postgresql"),
             eq("pg-1"),
@@ -939,7 +908,6 @@ class AgentRegistryFacadeTest {
         request);
 
     verify(auditService, never()).record( argThat(record -> record != null && AuditEventType.AGENT_UP.equals(record.eventType())));
-
     verify(auditService, org.mockito.Mockito.times(1)).record(any(AuditEventRecord.class));
   }
 
@@ -954,7 +922,6 @@ class AgentRegistryFacadeTest {
     restored.setAgentId("agent-a");
     restored.setHealthy(true);
     when(instanceService.listAgentInstances("agent-a")).thenReturn(List.of(restored));
-
     when(instanceService.persistAgentInstance(
             eq("postgresql"),
             eq("pg-1"),
@@ -1264,7 +1231,6 @@ class AgentRegistryFacadeTest {
             eq("agent-a"),
             isNull(),
             isNull());
-
     InstanceEntity owned = new InstanceEntity();
     owned.setCategory("postgresql");
     owned.setName("pg-own");
@@ -1343,7 +1309,6 @@ class AgentRegistryFacadeTest {
 
   @Test
   void alertLongDownAgent_missingRow_noOp() {
-
     when(agentRegistryService.findAgent("ghost")).thenReturn(java.util.Optional.empty());
 
     org.assertj.core.api.Assertions.assertThatCode(
@@ -1354,7 +1319,6 @@ class AgentRegistryFacadeTest {
 
   @Test
   void register_ownershipConflict_conflictInstanceNotLocatable_warnsAndAuditsFailure() {
-
     AgentRegistryFacade facade = facade();
     when(userManagementService.requireByUsername("agent-a"))
         .thenReturn(agentAccount("agent-a", "PROVIDER", null));
@@ -1393,7 +1357,6 @@ class AgentRegistryFacadeTest {
         .anyMatch(
             event ->
                 event.getFormattedMessage().contains("ownership-conflict instance not locatable"));
-
     org.mockito.ArgumentCaptor<com.wxcount.kailash.engine.audit.service.AuditEventRecord>
         clashCaptor =
             org.mockito.ArgumentCaptor.forClass(

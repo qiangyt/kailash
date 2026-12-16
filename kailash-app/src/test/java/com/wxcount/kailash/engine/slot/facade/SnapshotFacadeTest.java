@@ -62,7 +62,6 @@ class SnapshotFacadeTest {
             })
         .when(slotFacade)
         .withInstanceReadLock(any(), any(), any(Runnable.class));
-
     AtomicReference<SnapshotFacade> self = new AtomicReference<>();
     facade =
         new SnapshotFacade(
@@ -165,11 +164,8 @@ class SnapshotFacadeTest {
     login(ALICE);
 
     assertThatThrownBy(() -> facade.restore("ghost")).isInstanceOf(NotFoundException.class);
-
     verify(slotService, never()).lockSlotOrThrow( anyString());
-
     verify(slotService, never()).driverRestore( any(), any());
-
   }
 
   @Test
@@ -182,9 +178,7 @@ class SnapshotFacadeTest {
     login(ALICE);
 
     assertThatThrownBy(() -> facade.restore("snap-1")).isInstanceOf(NotFoundException.class);
-
     verify(slotService, never()).driverRestore( any(), any());
-
   }
 
   @Test
@@ -197,13 +191,9 @@ class SnapshotFacadeTest {
 
     assertThatThrownBy(() -> facade.restore("snap-1"))
         .isInstanceOf(NotFoundException.class)
-
         .hasMessage("snapshot not found: snap-1");
-
     verify(slotService, never()).lockSlotOrThrow( anyString());
-
     verify(slotService, never()).driverRestore( any(), any());
-
   }
 
   @Test
@@ -215,9 +205,7 @@ class SnapshotFacadeTest {
     when(slotService.lockSlotOrThrow("slot-x")).thenReturn(slot);
 
     assertThatThrownBy(() -> facade.restore("snap-1")).isInstanceOf(UnauthorizedException.class);
-
     verify(slotService, never()).driverRestore( any(), any());
-
   }
 
   @Test
@@ -233,11 +221,8 @@ class SnapshotFacadeTest {
     login(ALICE);
 
     assertThatThrownBy(() -> facade.restore("snap-1")).isSameAs(infraDown);
-
     verify(slotService).revertRestore(eq("slot-x"), eq("snap-1"), same(infraDown), anyLong());
-
     verify(slotService, never()).finalizeRestore( anyString(), anyString(), anyLong());
-
   }
 
   @Test

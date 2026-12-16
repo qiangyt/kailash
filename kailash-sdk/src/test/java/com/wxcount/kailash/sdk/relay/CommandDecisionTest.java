@@ -44,7 +44,6 @@ class CommandDecisionTest {
   void passWithRewrite_deepCopyIndependence() {
     ObjectNode params = mapper.createObjectNode().put("browserContextId", "ctx-1");
     CommandDecision decision = CommandDecision.passWithRewrite(params);
-
     params.put("browserContextId", "MUTATED");
     params.put("extra", "leak");
     assertThat(decision.rewrittenParams().path("browserContextId").asString()).isEqualTo("ctx-1");

@@ -136,7 +136,6 @@ class PostgresSlotDriverGuardTest {
     catalog = mock(InstanceCatalog.class);
     when(catalog.require("postgresql", INSTANCE_NAME)).thenReturn(INSTANCE_HANDLE);
     store = new InMemorySnapshotStore();
-
     when(jdbc.queryForObject("SELECT current_setting('server_version_num')::int", Integer.class))
         .thenReturn(180004);
     driver =
@@ -180,9 +179,7 @@ class PostgresSlotDriverGuardTest {
                         null)))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
-
     verify(jdbc, never()).execute( anyString());
-
   }
 
   @Test
@@ -201,9 +198,7 @@ class PostgresSlotDriverGuardTest {
                         null)))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
-
     verify(jdbc, never()).execute( anyString());
-
   }
 
   @Test
@@ -218,7 +213,6 @@ class PostgresSlotDriverGuardTest {
     Statement stmt = mock(Statement.class);
     when(conn.createStatement()).thenReturn(stmt);
     doThrow(new SQLException("seed boom")).when(stmt).execute(anyString());
-
     PostgresSlotDriver seedConnDriver =
         new PostgresSlotDriver(
             catalog,
@@ -290,7 +284,6 @@ class PostgresSlotDriverGuardTest {
 
   @Test
   void deprovision_restartRecovery_dropRoleFails_throwsDeprovisionFailed() {
-
     Slot slot =
         provisionedSlot(
             SLOT_ID, "kg_" + DERIVED_HEX + "_it_x", new SlotCredentials("ku_x", "pw", null));
@@ -315,7 +308,6 @@ class PostgresSlotDriverGuardTest {
         .isInstanceOf(InternalErrorException.class);
 
     String schema = "kg_" + DERIVED_HEX + "_it_x";
-
     verify(jdbc, times(2)).execute("DROP SCHEMA IF EXISTS \"" + schema + "\" CASCADE");
     verify(jdbc).execute("DROP ROLE IF EXISTS \"ku_" + DERIVED_HEX + "\"");
   }
@@ -386,7 +378,6 @@ class PostgresSlotDriverGuardTest {
 
     assertThat(ref).startsWith("pg-snap-");
     PgSnapshot snap = PgSnapshotCodec.decode(store.load(ref));
-
     assertThat(snap.insertOrder()).containsExactly("t_a", "t_b");
     assertThat(snap.cycleBatches()).hasSize(1);
     FkCycleBatch batch = snap.cycleBatches().get(0);
@@ -436,7 +427,6 @@ class PostgresSlotDriverGuardTest {
     assertThat(snap.insertOrder()).containsExactly("t_a", "t_b");
     assertThat(snap.cycleBatches()).hasSize(1);
     FkCycleBatch batch = snap.cycleBatches().get(0);
-
     assertThat(batch.constraintsDeferrable()).isFalse();
     assertThat(batch.constraints()).hasSize(2);
   }
@@ -665,7 +655,6 @@ class PostgresSlotDriverGuardTest {
         .execute(
             "ALTER TABLE \"t_b\" ADD CONSTRAINT \"t_b_a_id_fkey\""
                 + " FOREIGN KEY (a_id) REFERENCES t_a(id)");
-
     verify(existsPs).setString(1, "t_a");
     verify(existsPs).setString(2, "t_a_b_id_fkey");
     verify(conn).commit();
@@ -781,7 +770,6 @@ class PostgresSlotDriverGuardTest {
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("pre-pg_dump format")
         .hasMessageContaining("requires re-snapshot");
-
     verify(jdbc, never()).getDataSource();
   }
 
@@ -818,7 +806,6 @@ class PostgresSlotDriverGuardTest {
     org.mockito.InOrder order = org.mockito.Mockito.inOrder(stmt, copyManager, conn);
     order.verify(conn).setAutoCommit(false);
     order.verify(stmt).execute("SET search_path TO \"tenant_cross_target\", public");
-
     org.mockito.ArgumentCaptor<String> ddlCaptor =
         org.mockito.ArgumentCaptor.forClass(String.class);
     order.verify(stmt).execute(ddlCaptor.capture());
@@ -830,7 +817,6 @@ class PostgresSlotDriverGuardTest {
         .doesNotContain("kg_source01")
         .contains("CREATE TABLE tenant_cross_target.t (id int);")
         .contains("ADD CONSTRAINT t_pkey PRIMARY KEY (id)");
-
     order
         .verify(copyManager)
         .copyIn(
@@ -858,7 +844,6 @@ class PostgresSlotDriverGuardTest {
                 "CREATE TABLE kg_source02.t (id int);\n")));
     Statement stmt = mock(Statement.class);
     when(conn.createStatement()).thenReturn(stmt);
-
     doReturn(true)
         .doThrow(new SQLException("syntax error in dump"))
         .when(stmt)
@@ -926,7 +911,6 @@ class PostgresSlotDriverGuardTest {
     when(dataSource.getConnection()).thenReturn(conn);
     when(conn.unwrap(PGConnection.class)).thenReturn(pgConnection);
     when(pgConnection.getCopyAPI()).thenReturn(copyManager);
-
     try {
       lenient().doReturn(0L).when(copyManager).copyOut(anyString(), any(java.io.Writer.class));
     } catch (java.io.IOException neverThrownByMock) {
@@ -1030,7 +1014,6 @@ class PostgresSlotDriverGuardTest {
                     shell(slot, new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null))))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("invalid extension name");
-
     verify(jdbc, times(1)).execute(startsWith("CREATE EXTENSION"));
   }
 
@@ -1050,7 +1033,6 @@ class PostgresSlotDriverGuardTest {
         .isEqualTo(SlotErrorCode.PROVISION_FAILED);
 
     String schema = "kg_" + DERIVED_HEX + "_it_x";
-
     verify(jdbc, times(2)).execute("DROP SCHEMA IF EXISTS \"" + schema + "\" CASCADE");
     verify(jdbc).execute("DROP ROLE IF EXISTS \"ku_" + DERIVED_HEX + "\"");
   }
@@ -1064,7 +1046,6 @@ class PostgresSlotDriverGuardTest {
     driver.provision(seedReq(slot), new PgSeedPayload(List.of()));
 
     verify(jdbc, never()).execute( anyString());
-
   }
 
   @Test
@@ -1129,7 +1110,6 @@ class PostgresSlotDriverGuardTest {
                     "constraint_name", "c_ba",
                     "is_deferrable", Boolean.TRUE,
                     "constraint_def", "FOREIGN KEY (a_id) REFERENCES t_a(id)"),
-
                 Map.of(
                     "child_table", "t_a",
                     "parent_table", "t_c",
@@ -1436,7 +1416,6 @@ class PostgresSlotDriverGuardTest {
                 "CREATE TABLE kg_source05.t (id int);\n")));
     Statement stmt = mock(Statement.class);
     when(conn.createStatement()).thenReturn(stmt);
-
     doReturn(true)
         .doThrow(new SQLException("syntax error in dump"))
         .when(stmt)
@@ -1486,7 +1465,6 @@ class PostgresSlotDriverGuardTest {
     for (int i = 0; i < tables.size(); i++) {
       tableIndex.put(tables.get(i), i);
     }
-
     List<List<Integer>> sccMembers = List.of(List.of(1), List.of(1, 2));
 
     Throwable thrown =

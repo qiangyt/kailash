@@ -22,21 +22,17 @@
     <description>Kailash Web - embedded admin UI build-chain module (pom packaging): pnpm install/build/lint/vitest produce the dist zip (classifier=dist) attached as an artifact; kailash-app depends on the zip and unpacks it into BOOT-INF/classes/static/ (pure maven chain); TS client consumed from the workspace kailash-client-ts, no codegen in this module</description>
 
     <properties>
-
         <maven.deploy.skip>true</maven.deploy.skip>
-
         <ui.tests.skip>false</ui.tests.skip>
     </properties>
 
     <build>
         <plugins>
-
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>${exec-maven-plugin.version}</version>
                 <executions>
-
                     <execution>
                         <id>pnpm-install</id>
                         <phase>generate-resources</phase>
@@ -52,7 +48,6 @@
                             <skip>${kailash.ui.skip}</skip>
                         </configuration>
                     </execution>
-
                     <execution>
                         <id>pnpm-build</id>
                         <phase>compile</phase>
@@ -67,7 +62,6 @@
                             <skip>${kailash.ui.skip}</skip>
                         </configuration>
                     </execution>
-
                     <execution>
                         <id>pnpm-audit</id>
                         <phase>test</phase>
@@ -96,7 +90,6 @@
                             <skip>${ui.tests.skip}</skip>
                         </configuration>
                     </execution>
-
                     <execution>
                         <id>pnpm-lint</id>
                         <phase>test</phase>
@@ -111,7 +104,6 @@
                             <skip>${ui.tests.skip}</skip>
                         </configuration>
                     </execution>
-
                     <execution>
                         <id>pnpm-test-unit</id>
                         <phase>test</phase>

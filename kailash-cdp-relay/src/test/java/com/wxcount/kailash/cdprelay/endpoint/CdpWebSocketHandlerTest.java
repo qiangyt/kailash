@@ -140,7 +140,6 @@ class CdpWebSocketHandlerTest {
     WebSocketSession session = pageBridgeSession("https://chrome:9222");
 
     try (MockedStatic<UpstreamConnection> upstream = mockStatic(UpstreamConnection.class)) {
-
       upstream
           .when(() -> UpstreamConnection.open(any(), any(), anyLong()))
           .thenReturn(new CompletableFuture<>());
@@ -174,7 +173,6 @@ class CdpWebSocketHandlerTest {
     WebSocketSession session = mock(WebSocketSession.class);
     when(session.getAttributes()).thenReturn(createAttributes());
     when(session.getId()).thenReturn("test-session");
-
     doThrow(new IllegalStateException("already closed"))
         .when(session)
         .close(any(CloseStatus.class));

@@ -17,7 +17,6 @@ class SlotStatsPropertiesTest {
   @Test
   void defaults_passValidation() {
     SlotStatsProperties props = new SlotStatsProperties();
-
     assertThat(props.getSampleInterval()).isEqualTo(Duration.ofMinutes(5));
     assertThat(props.isEnabled()).isTrue();
     assertThat(props.getRetention()).isEqualTo(Duration.ofDays(30));
@@ -59,7 +58,6 @@ class SlotStatsPropertiesTest {
 
   @Test
   void retentionZero_permanent_isLegal() {
-
     SlotStatsProperties props = new SlotStatsProperties();
     props.setRetention(Duration.ZERO);
     assertThatCode(props::validate).doesNotThrowAnyException();

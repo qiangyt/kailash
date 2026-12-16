@@ -76,7 +76,6 @@ class UsageServiceTest {
             hourlyRepository,
             userRepository,
             emptyProvider());
-
   }
 
   @Test
@@ -119,7 +118,6 @@ class UsageServiceTest {
     assertThat(row.totalLifetimeMs()).isEqualTo(1000);
     assertThat(row.snapshotCount()).isEqualTo(2);
     assertThat(row.snapshotBytesTotal()).isEqualTo(400);
-
     LatestHour latest = row.latestHour();
     assertThat(latest).isNotNull();
     assertThat(latest.hourBucket()).isEqualTo(h2);
@@ -134,7 +132,6 @@ class UsageServiceTest {
   @DisplayName("ROOT 按 owner_user_id 分页全量，owner 参数精确过滤")
   void rootSummary_paginatesUnion_andOwnerFilter() {
     Instant h = T0.truncatedTo(ChronoUnit.HOURS);
-
     when(auditEventRepository.findAll(any(Specification.class)))
         .thenReturn(List.of(auditRow(AuditEventType.ACQUIRE, "SUCCESS", "u2", "u2", null, T0)));
     when(snapshotRepository.findAll(any(Specification.class)))
@@ -164,7 +161,6 @@ class UsageServiceTest {
     when(auditEventRepository.findAll(any(Specification.class)))
         .thenReturn(
             List.of(
-
                 auditRow(AuditEventType.RELEASE, "SUCCESS", "u1", "system", 5000L, T0)));
     UsageSummaryPage page = service.usageSummary(ROOT, null, null, 0, 20, "u1");
 
@@ -184,7 +180,6 @@ class UsageServiceTest {
         .thenReturn(
             List.of(auditRow(AuditEventType.ACQUIRE, "SUCCESS", "u-gone", "u-gone", null, T0)));
     when(hourlyRepository.findAll()).thenReturn(List.of());
-
     when(userRepository.findAllById(anyCollection())).thenReturn(List.of());
 
     UsageSummaryPage page = service.usageSummary(ROOT, null, null, 0, 20, null);
@@ -202,9 +197,7 @@ class UsageServiceTest {
     Instant h = T0.truncatedTo(ChronoUnit.HOURS);
     when(auditEventRepository.findAll(any(Specification.class))).thenReturn(List.of());
     when(snapshotRepository.findAll(any(Specification.class))).thenReturn(List.of());
-
     when(hourlyRepository.findAll()).thenReturn(List.of(hourlyRow(h, "u1", "redis", 3L)));
-
     when(snapshotRepository.countByOwner("u1")).thenReturn(2L);
     when(snapshotRepository.sumSizeByOwner("u1")).thenReturn(100L);
 
@@ -234,9 +227,7 @@ class UsageServiceTest {
 
     UsageSummaryView row = page.items().get(0);
     assertThat(row.acquireCount()).isEqualTo(1);
-
     assertThat(page.total()).isEqualTo(1);
-
     assertThat(row.snapshotCount()).isEqualTo(1);
     assertThat(row.snapshotBytesTotal()).isEqualTo(7);
     assertThat(row.latestHour()).isNotNull();
@@ -272,7 +263,6 @@ class UsageServiceTest {
                 auditRow(AuditEventType.ACQUIRE, "SUCCESS", "u1", "u1", null, T0),
                 auditRow(AuditEventType.ACQUIRE, "SUCCESS", "u-gone", "u-gone", null, T0)));
     when(hourlyRepository.findAll()).thenReturn(List.of(hourlyRow(h, "u1", "redis", 1L)));
-
     RemoteUserDirectory.DirectoryUser alice =
         new RemoteUserDirectory.DirectoryUser("u1", "alice-name", "Alice", "active", List.of());
     RemoteUserDirectory.DirectorySnapshot snapshot =
@@ -295,7 +285,6 @@ class UsageServiceTest {
         .containsExactly(
             org.assertj.core.groups.Tuple.tuple("u-gone", null),
             org.assertj.core.groups.Tuple.tuple("u1", "alice-name"));
-
     verify(userRepository, never()).findAllById(anyCollection());
   }
 
@@ -320,7 +309,6 @@ class UsageServiceTest {
   @DisplayName("ROOT 页码越界（page = totalPages）返回空 items，total 不变")
   void rootSummary_pageBeyondLast_emptyItems() {
     Instant h = T0.truncatedTo(ChronoUnit.HOURS);
-
     when(auditEventRepository.findAll(any(Specification.class)))
         .thenReturn(List.of(auditRow(AuditEventType.ACQUIRE, "SUCCESS", "u2", "u2", null, T0)));
     when(snapshotRepository.findAll(any(Specification.class)))
@@ -380,16 +368,13 @@ class UsageServiceTest {
               .anyMatch(
                   invocation -> "greaterThanOrEqualTo".equals(invocation.getMethod().getName()));
       if (windowed) {
-
         windowedLegSeen = true;
         verify(cb).greaterThanOrEqualTo(eq(root.<Instant>get("occurredAt")), eq(from));
         verify(cb).lessThanOrEqualTo(eq(root.<Instant>get("occurredAt")), eq(to));
-
         ArgumentCaptor<Collection<Object>> inValues = ArgumentCaptor.forClass(Collection.class);
         verify(root.<Object>get("eventType")).in(inValues.capture());
         assertThat(inValues.getValue()).containsExactlyInAnyOrder("ACQUIRE", "RELEASE");
       } else {
-
         unwindowedLegSeen = true;
       }
     }
@@ -404,9 +389,7 @@ class UsageServiceTest {
     when(auditEventRepository.findAll(any(Specification.class)))
         .thenReturn(
             List.of(
-
                 auditRow(AuditEventType.ACQUIRE, "FAILURE", "u-self", "self-name", null, T0),
-
                 auditRow(
                     AuditEventType.ACQUIRE,
                     "SUCCESS",
@@ -414,9 +397,7 @@ class UsageServiceTest {
                     "self-name",
                     null,
                     T0.plusSeconds(120)),
-
                 auditRow(AuditEventType.ACQUIRE, "FAILURE", null, "self-name", null, T0)));
-
     when(hourlyRepository.findByOwner("u-self"))
         .thenReturn(List.of(hourlyRow(h, "u-self", "redis", 7L), hourlyRow(h, null, "redis", 99L)));
 
@@ -427,7 +408,6 @@ class UsageServiceTest {
     assertThat(row.ownerUserId()).isEqualTo("u-self");
     assertThat(row.acquireCount()).isZero();
     assertThat(row.acquireFailureCount()).isEqualTo(1);
-
     assertThat(row.latestHour().categories()).containsExactly(new CategoryDataVolume("redis", 7L));
   }
 
@@ -440,7 +420,6 @@ class UsageServiceTest {
     CriteriaBuilder cb = mock(CriteriaBuilder.class, Answers.RETURNS_DEEP_STUBS);
     captor.getValue().toPredicate(root, mock(CriteriaQuery.class), cb);
     ArgumentCaptor<Object> valueCaptor = ArgumentCaptor.forClass(Object.class);
-
     verify(cb).equal(eq((Expression<Object>) root.get("ownerUserId")), valueCaptor.capture());
     return String.valueOf(valueCaptor.getValue());
   }

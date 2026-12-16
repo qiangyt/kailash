@@ -63,7 +63,6 @@ public final class MysqldumpRunner {
             instance.adminCredentials().username(),
             database);
     ProcessBuilder processBuilder = new ProcessBuilder(command);
-
     processBuilder.environment().put("MYSQL_PWD", instance.adminCredentials().password());
     Process process;
     try {
@@ -75,7 +74,6 @@ public final class MysqldumpRunner {
           e);
     }
     StringBuilder stderr = new StringBuilder();
-
     ByteArrayOutputStream stdoutBuffer = new ByteArrayOutputStream();
     AtomicReference<IOException> stdoutDrainFailure = new AtomicReference<>();
     Thread stdoutDrainer =
@@ -89,9 +87,7 @@ public final class MysqldumpRunner {
     stdoutDrainer.start();
     stderrDrainer.start();
     try {
-
       if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
-
         process.destroyForcibly();
         process.waitFor(DRAIN_JOIN_LIMIT_SECONDS, TimeUnit.SECONDS);
         boolean drained = joinDrain(stdoutDrainer) & joinDrain(stderrDrainer);
@@ -116,7 +112,6 @@ public final class MysqldumpRunner {
           "mysqldump wait interrupted (database=" + database + ")",
           e);
     }
-
     if (stdoutDrainer.isAlive() || stderrDrainer.isAlive()) {
       throw new InternalErrorException(
           SlotErrorCode.SNAPSHOT_FAILED,
@@ -146,7 +141,6 @@ public final class MysqldumpRunner {
               + stderr);
     }
     if (!stderr.toString().isBlank()) {
-
       throw new InternalErrorException(
           SlotErrorCode.SNAPSHOT_FAILED,
           "mysqldump emitted warnings on stderr (database=" + database + "): " + stderr);
@@ -176,7 +170,6 @@ public final class MysqldumpRunner {
   @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
   public static String hostOf(String endpoint) {
     String host = parseEndpoint(endpoint).host();
-
     return "localhost".equals(host) ? "127.0.0.1" : host;
   }
 

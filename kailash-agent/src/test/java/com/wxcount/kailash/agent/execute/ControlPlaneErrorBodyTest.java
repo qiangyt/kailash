@@ -35,7 +35,6 @@ class ControlPlaneErrorBodyTest {
 
   @Test
   void malformedBodyReturnsNullInsteadOfThrowing() {
-
     assertThat(ControlPlaneErrorBody.message(bodyOf("<html>proxy error</html>"), STATUS)).isNull();
     assertThat(ControlPlaneErrorBody.message(bodyOf("{\"message\":\"trunc"), STATUS)).isNull();
     assertThat(ControlPlaneErrorBody.message(bodyOf(""), STATUS)).isNull();
@@ -65,7 +64,6 @@ class ControlPlaneErrorBodyTest {
 
       @Override
       public void close() {
-
       }
     };
   }

@@ -32,7 +32,6 @@ class CamelliaAdminClientTest {
   void setUp() throws Exception {
     server = new MockWebServer();
     server.start();
-
     client = new CamelliaAdminClient(server.url("/").toString(), API_KEY);
   }
 
@@ -287,7 +286,6 @@ class CamelliaAdminClientTest {
         new CamelliaAdminClient(server.url("/").toString(), API_KEY)) {
       assertThat(closable.getRoutes()).isEmpty();
     }
-
     CamelliaAdminClient second = new CamelliaAdminClient("http://localhost:1", API_KEY);
     second.close();
     second.close();

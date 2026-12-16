@@ -21,7 +21,6 @@ public final class RemoteRelayAuthorizer implements RelayAuthorizer {
   @Override
   public SlotView authorize(String slotId) {
     RelayAuthorization authorization = client.authorize(slotId, RelayCredentials.get());
-
     AuthContext.set(
         new AuthContext.CurrentUser(
             authorization.userId(), authorization.username(), authorization.role(), null));

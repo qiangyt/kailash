@@ -76,11 +76,9 @@ public class AgentInstanceProperties {
       throw configError("agent.pong-timeout must be a positive duration");
     }
     if (pongTimeout.compareTo(pingInterval) < 0) {
-
       throw configError("agent.pong-timeout must be >= agent.ping-interval");
     }
     if (maxConcurrentOps < 1) {
-
       throw configError("agent.max-concurrent-ops must be a positive integer");
     }
   }
@@ -177,7 +175,6 @@ public class AgentInstanceProperties {
       boolean partialUserPass =
           StringUtils.hasText(adminUsername) ^ StringUtils.hasText(adminPassword);
       boolean token = StringUtils.hasText(adminToken);
-
       if (partialUserPass) {
         throw configError(
             "agent.instances["

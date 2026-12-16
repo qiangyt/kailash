@@ -16,7 +16,6 @@ pub enum LogoutError {
 }
 
 pub async fn login(configuration: &configuration::Configuration, login_request: models::LoginRequest) -> Result<models::LoginResult, Error<LoginError>> {
-
     let p_body_login_request = login_request;
 
     let uri_str = format!("{}/api/auth/login", configuration.base_path);

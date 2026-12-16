@@ -35,7 +35,6 @@ class PluginManifestReaderTest {
 
   @Test
   void readsSdkVersionFromNestedJarUrlSpec(@TempDir Path tmp) throws Exception {
-
     Path inner = tmp.resolve("fake-sdk.jar");
     Manifest mf = new Manifest();
     mf.getMainAttributes().putValue("Manifest-Version", "1.0");
@@ -72,7 +71,6 @@ class PluginManifestReaderTest {
 
   @Test
   void readsSdkVersionFromPlainJarUrlSpec(@TempDir Path tmp) throws Exception {
-
     Path jar = tmp.resolve("plain.jar");
     Manifest mf = new Manifest();
     mf.getMainAttributes().putValue("Manifest-Version", "1.0");
@@ -99,28 +97,24 @@ class PluginManifestReaderTest {
 
   @Test
   void nonJarSpecYieldsEmpty() throws Exception {
-
     assertThat(PluginManifestReader.readSdkVersionFromJarUrl(new URL("http://localhost/x.jar")))
         .isEmpty();
   }
 
   @Test
   void nestedSpecWithoutEntrySeparatorYieldsEmpty() throws Exception {
-
     URL jarUrl = new URL("jar", null, -1, "nested:/app/app.jar!/", passthroughHandler());
     assertThat(PluginManifestReader.readSdkVersionFromJarUrl(jarUrl)).isEmpty();
   }
 
   @Test
   void jarSpecWithUnknownInnerProtocolYieldsEmpty() throws Exception {
-
     URL jarUrl = new URL("jar", null, -1, "https://localhost/x.jar!/", passthroughHandler());
     assertThat(PluginManifestReader.readSdkVersionFromJarUrl(jarUrl)).isEmpty();
   }
 
   @Test
   void nestedEntryMissingFromOuterJarYieldsEmpty(@TempDir Path tmp) throws Exception {
-
     Path outer = tmp.resolve("app.jar");
     try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(outer))) {
       out.putNextEntry(new JarEntry("other.txt"));
@@ -139,7 +133,6 @@ class PluginManifestReaderTest {
 
   @Test
   void sdkVersionOfBootstrapClassYieldsEmpty() {
-
     assertThat(PluginManifestReader.sdkVersionOf(Object.class)).isEmpty();
   }
 }

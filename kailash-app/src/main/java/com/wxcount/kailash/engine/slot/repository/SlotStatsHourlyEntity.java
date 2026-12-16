@@ -52,7 +52,6 @@ public class SlotStatsHourlyEntity {
   @Column private Long docCountMax;
 
   public SlotStatsHourlyEntity() {
-
   }
 
   public Long getId() {

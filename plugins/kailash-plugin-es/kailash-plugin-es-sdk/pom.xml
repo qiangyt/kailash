@@ -21,13 +21,11 @@
     <description>es plugin DTO contract (EsSlotSpec/EsSeedSpec/EsSpecModule, package com.wxcount.kailash.plugin.es) - consumers only need this jar to construct/deserialize elasticsearch spec, zero Spring/container dependency</description>
 
     <dependencies>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-sdk</artifactId>
             <version>${project.version}</version>
         </dependency>
-
         <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
@@ -38,13 +36,11 @@
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
-
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
             <scope>test</scope>
         </dependency>
-
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>

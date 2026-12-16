@@ -195,7 +195,6 @@ class ChromeCdpAdminTest {
       "disposeBrowserContext: the three \"context not found\" message variants → ALREADY_GONE,"
           + " goneReason carries the original exception message")
   void disposeBrowserContext_goneFamily_alreadyGone() {
-
     List<String> goneMessages =
         List.of(
             "Failed to find context with id ABCD",

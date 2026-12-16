@@ -43,7 +43,6 @@ class HatchetInstanceClientsTest {
     org.mockito.Mockito.doThrow(new java.io.IOException("already closed")).when(a1).close();
     HatchetInstanceClients clients =
         new HatchetInstanceClients(h -> h.equals(HANDLE) ? a1 : a2, h -> probe);
-
     clients.adminFor(HANDLE);
     clients.adminFor(HANDLE2);
     clients.probeFor(HANDLE);

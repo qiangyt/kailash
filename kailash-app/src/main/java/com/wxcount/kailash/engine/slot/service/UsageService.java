@@ -72,7 +72,6 @@ public class UsageService {
     List<SlotStatsHourlyEntity> hourlyRows;
     List<String> rowset;
     if (isRoot) {
-
       hourlyRows = hourlyRepository.findAll();
       auditRows = auditEventRepository.findAll(auditOwnerAttributedSpec());
       auditMetricRows =
@@ -81,7 +80,6 @@ public class UsageService {
               : auditEventRepository.findAll(auditMetricsSpec(from, to));
       rowset = rootRowset(auditRows, hourlyRows, ownerFilter);
     } else {
-
       hourlyRows = hourlyRepository.findByOwner(current.userId());
       rowset = List.of(current.userId());
       auditRows = auditEventRepository.findAll(auditOwnerEqualsSpec(current.userId()));
@@ -144,7 +142,6 @@ public class UsageService {
         owners.add(row.getOwnerUserId());
       }
     }
-
     for (SnapshotEntity row : snapshotRepository.findAll(snapshotOwnerAttributedSpec())) {
       if (row.getOwner() != null) {
         owners.add(row.getOwner());
@@ -185,7 +182,6 @@ public class UsageService {
         }
       } else if (AuditEventType.RELEASE.name().equals(eventType)) {
         releaseCount++;
-
         if (AuditEventRecord.OUTCOME_SUCCESS.equals(outcome) && row.getSlotLifetimeMs() != null) {
           totalLifetimeMs += row.getSlotLifetimeMs();
           maxLifetimeMs = Math.max(maxLifetimeMs, row.getSlotLifetimeMs());

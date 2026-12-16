@@ -39,10 +39,8 @@ public class AuthFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
     try {
-
       ClientIpContext.set(request.getRemoteAddr());
       if (LOGIN_PATH.equals(request.getRequestURI())) {
-
         chain.doFilter(request, response);
         return;
       }
@@ -50,7 +48,6 @@ public class AuthFilter extends OncePerRequestFilter {
       AuthContext.set(current);
       chain.doFilter(request, response);
     } catch (UnauthorizedException e) {
-
       log.warn(
           "[auth] 401: errorCode={}, channel={}, remoteAddr={}, path={}",
           e.getErrorCode().messageKey(),
@@ -59,7 +56,6 @@ public class AuthFilter extends OncePerRequestFilter {
           request.getRequestURI());
       writeUnauthorized(response, e);
     } catch (ForbiddenException e) {
-
       log.warn(
           "[auth] 403: errorCode={}, channel={}, remoteAddr={}, path={}",
           e.getErrorCode().messageKey(),
@@ -77,7 +73,6 @@ public class AuthFilter extends OncePerRequestFilter {
       throws IOException {
     response.setStatus(HttpServletResponse.SC_FORBIDDEN);
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-
     ErrorResponse body =
         new ErrorResponse(e.getCode(), "Forbidden", e.getErrorCode().messageKey(), null);
     response.getWriter().write(objectMapper.writeValueAsString(body));

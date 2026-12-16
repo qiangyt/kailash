@@ -21,7 +21,6 @@ class MysqlSnapshotDdlRewriterTest {
   void rewritesAllBackquotedOccurrences() {
     String out = MysqlSnapshotDdlRewriter.rewrite(DDL, "kg-aaaabbbb-src", "kg-ccccdddd-dst");
     assertThat(out).doesNotContain("kg-aaaabbbb-src");
-
     assertThat(out.indexOf("`kg-ccccdddd-dst`.`t`")).isGreaterThan(0);
     assertThat(out).contains("REFERENCES `kg-ccccdddd-dst`.`parent`");
     assertThat(out).contains("SELECT `kg-ccccdddd-dst`.`t`.`id` FROM `kg-ccccdddd-dst`.`t`");

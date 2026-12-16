@@ -39,7 +39,6 @@ class ProbeMcpToolsTest {
   void setUp() {
     probeApi = mock(ProbeApi.class);
     context = mock(McpTransportContext.class);
-
     AuthContext.set("user-1", "tester", UserRole.USER);
   }
 
@@ -67,7 +66,6 @@ class ProbeMcpToolsTest {
     assertThat(text)
         .isEqualTo(
             "ERROR KAILASH-4001 (kailash.invalid_argument): size must be between 1 and 200, got: 201");
-
     verifyNoInteractions(probeApi);
   }
 

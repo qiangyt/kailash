@@ -9,20 +9,14 @@ import (
 var _ MappedNullable = &DemoSlotSpec{}
 
 type DemoSlotSpec struct {
-
 	CallerApp string `json:"callerApp"`
-
 	CallerRun string  `json:"callerRun"`
 	Category  *string `json:"category,omitempty"`
-
 	Label *string `json:"label,omitempty"`
-
 	PrecreateResource    *bool            `json:"precreateResource,omitempty"`
 	RequestedCredentials *SlotCredentials `json:"requestedCredentials,omitempty"`
 	Seed                 *DemoSeedSpec    `json:"seed,omitempty"`
-
 	TimeoutSeconds int32 `json:"timeoutSeconds"`
-
 	Version *string `json:"version,omitempty"`
 }
 
@@ -302,7 +296,6 @@ func (o DemoSlotSpec) ToMap() (map[string]interface{}, error) {
 }
 
 func (o *DemoSlotSpec) UnmarshalJSON(data []byte) (err error) {
-
 	requiredProperties := []string{
 		"callerApp",
 		"callerRun",

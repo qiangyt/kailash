@@ -36,7 +36,6 @@ public class UserEntity {
   private String nickName;
 
   @Column(name = "password_hash", nullable = false, length = 100)
-
   @JsonIgnore
   private String passwordHash;
 
@@ -57,7 +56,6 @@ public class UserEntity {
   private Instant updatedAt;
 
   public UserEntity() {
-
   }
 
   public String getId() {

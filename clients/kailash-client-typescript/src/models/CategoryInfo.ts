@@ -2,25 +2,15 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface CategoryInfo {
-
     category?: string;
-
     enabled?: boolean;
-
     healthyCount?: number;
-
     instanceCount?: number;
-
     sdkVersion?: string;
-
     specType?: string;
-
     supportedVersions?: Array<string>;
-
     totalCapacity?: number;
-
     totalUsed?: number;
 }
 

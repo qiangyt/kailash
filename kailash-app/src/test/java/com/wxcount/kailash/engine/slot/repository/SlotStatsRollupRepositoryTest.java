@@ -30,7 +30,6 @@ import static org.assertj.core.api.Assertions.assertThat;
       "wxcount.i18n.additional-basenames=i18n/kailash-messages",
       "spring.ai.openai.base-url=http://localhost:4000",
       "spring.ai.openai.api-key=it-placeholder-key",
-
       "spring.datasource.url=jdbc:sqlite:target/kailash-ut/slot-stats-rollup-repo.db",
       "spring.datasource.driver-class-name=org.sqlite.JDBC",
       "spring.datasource.hikari.maximum-pool-size=1",
@@ -40,10 +39,8 @@ import static org.assertj.core.api.Assertions.assertThat;
       "spring.jpa.hibernate.ddl-auto=validate",
       "spring.jpa.open-in-view=false",
       "spring.jpa.properties.hibernate.dialect=org.hibernate.community.dialect.SQLiteDialect",
-
       "kailash.slot.scan-interval=1h",
       "kailash.slot.transition-reconcile=1h",
-
       "kailash.auth.root-password=it-root-pwd-012",
       "kailash.auth.scan-interval=1h",
       "spring.autoconfigure.exclude="
@@ -69,7 +66,6 @@ class SlotStatsRollupRepositoryTest {
   private static final Instant H2 = BASE.plusSeconds(7200);
 
   static {
-
     try {
       Files.createDirectories(DB_PATH.getParent());
       Files.deleteIfExists(DB_PATH);
@@ -95,13 +91,11 @@ class SlotStatsRollupRepositoryTest {
   @BeforeEach
   void setUp() {
     transactionTemplate = new TransactionTemplate(transactionManager);
-
     transactionTemplate.executeWithoutResult(
         tx -> {
           sampleRepository.deleteAll();
           hourlyRepository.deleteAll();
           rollupStateRepository.deleteAll();
-
           SlotStatsRollupStateEntity idle = new SlotStatsRollupStateEntity();
           idle.setId(1L);
           idle.setLastAttemptedHour(BASE);
@@ -168,7 +162,6 @@ class SlotStatsRollupRepositoryTest {
   @Test
   @DisplayName("initRollupState: first run creates the single row (id=1) at baseline")
   void initRollupStateCreatesSingleRow() {
-
     transactionTemplate.executeWithoutResult(tx -> rollupStateRepository.deleteAll());
     assertThat(rollupStateRepository.count()).isZero();
 
@@ -181,7 +174,6 @@ class SlotStatsRollupRepositoryTest {
   @Test
   @DisplayName("rollupHour on empty hour: no hourly rows, watermark advances, re-claim rejected")
   void emptyHourAdvancesWatermarkWithNoRows() {
-
     seedStateAt(H0);
 
     boolean claimed = transactionTemplate.execute(tx -> slotStatsFacade.rollupHour(H1));
@@ -198,7 +190,6 @@ class SlotStatsRollupRepositoryTest {
   @DisplayName(
       "rollupHour: groups per (hour, owner, tenant, agent, category); redo of same hour is idempotent")
   void rollupGroupsRowsAndRedoIsIdempotent() {
-
     transactionTemplate.executeWithoutResult(
         tx -> {
           sampleRepository.save(
@@ -207,7 +198,6 @@ class SlotStatsRollupRepositoryTest {
               sample("slot-a", "u1", "t1", "a1", "postgresql", H1.plusSeconds(600), 20L));
           sampleRepository.save(
               sample("slot-b", "u1", "t1", "a1", "postgresql", H1.plusSeconds(420), 5L));
-
           sampleRepository.save(
               sample("slot-c", "u2", null, null, "redis", H1.plusSeconds(900), -1L));
           sampleRepository.save(
@@ -248,7 +238,6 @@ class SlotStatsRollupRepositoryTest {
         .as("all-sentinel group must fall null, not 0")
         .isNull();
     assertThat(redisRow.getDocCountMax()).as("all-sentinel group must fall null, not 0").isNull();
-
     List<SlotStatsHourlyEntity> hour2Rows = hourlyRepository.findByHourBucket(H2);
     assertThat(hour2Rows).hasSize(1);
     assertThat(hour2Rows.get(0).getDocCountLastSum()).isEqualTo(30L);
@@ -280,7 +269,6 @@ class SlotStatsRollupRepositoryTest {
   @DisplayName(
       "rollupHour window is [hour, hour+1h): exact next-hour sample excluded from previous hour")
   void aggregationWindowHalfOpenOnNextHour() {
-
     transactionTemplate.executeWithoutResult(
         tx -> {
           sampleRepository.save(
@@ -311,7 +299,6 @@ class SlotStatsRollupRepositoryTest {
   @Test
   @DisplayName("deleteByHourBucket: removes exactly that hour's rows, other hours untouched")
   void deleteByHourBucketKeepsOtherHours() {
-
     transactionTemplate.executeWithoutResult(
         tx -> {
           SlotStatsHourlyEntity hour1 = new SlotStatsHourlyEntity();

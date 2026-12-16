@@ -2,15 +2,10 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface MinioConnection {
-
     category?: string;
-
     host?: string;
-
     port?: number;
-
     scheme?: string;
 }
 

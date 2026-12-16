@@ -84,7 +84,6 @@ class LoginRateLimiterTest {
   @Test
   void periodicCleanupRemovesStaleEmptyQueues() throws Exception {
     Map<String, Deque<Instant>> failures = mapField(limiter, "failures");
-
     putEmptyQueue(failures, "10.9.9.1:stale");
     limiter.recordFailure("10.9.9.2", "live");
     for (int i = 0; i < 1000; i++) {

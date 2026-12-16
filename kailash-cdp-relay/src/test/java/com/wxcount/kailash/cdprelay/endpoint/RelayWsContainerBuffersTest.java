@@ -44,7 +44,6 @@ class RelayWsContainerBuffersTest {
   void mockServletEnvironment_skips() {
     RelayWsContainerBuffers buffers = new RelayWsContainerBuffers(MAX_BUFFER);
     buffers.setServletContext(new MockServletContext());
-
     assertDoesNotThrow(buffers::afterPropertiesSet);
   }
 
@@ -52,7 +51,6 @@ class RelayWsContainerBuffersTest {
   @DisplayName("③ non-servlet environment (servletContext null) → fail-fast IllegalStateException")
   void noServletContext_failsFast() {
     RelayWsContainerBuffers buffers = new RelayWsContainerBuffers(MAX_BUFFER);
-
     assertThatThrownBy(buffers::afterPropertiesSet)
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("ServletContext");

@@ -46,7 +46,6 @@ public class AuditController implements AuditApi {
 
   @Operation(operationId = "auditEvents")
   @GetMapping("/audit/events")
-
   @SuppressWarnings("PMD.ExcessiveParameterList")
   public AuditEventPage eventsEndpoint(
       @RequestParam(required = false) String slotId,
@@ -199,7 +198,6 @@ public class AuditController implements AuditApi {
                       mediaType = "application/x-ndjson",
                       schema = @Schema(type = "string", format = "byte"))))
   @GetMapping("/audit/events/export")
-
   @SuppressWarnings("PMD.ExcessiveParameterList")
   public void exportEndpoint(
       @RequestParam(required = false) String slotId,
@@ -235,7 +233,6 @@ public class AuditController implements AuditApi {
             null);
     response.setContentType("application/x-ndjson");
     ObjectMapper mapper = KailashMetaJson.mapper();
-
     auditFacade.exportEach(
         filter,
         view -> {

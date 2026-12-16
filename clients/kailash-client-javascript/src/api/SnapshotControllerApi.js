@@ -8,7 +8,6 @@ export default class SnapshotControllerApi {
 
     deleteSnapshot(snapshotId, callback) {
       let postBody = null;
-
       if (snapshotId === undefined || snapshotId === null) {
         throw new Error("Missing the required parameter 'snapshotId' when calling deleteSnapshot");
       }
@@ -36,7 +35,6 @@ export default class SnapshotControllerApi {
 
     restore(snapshotId, callback) {
       let postBody = null;
-
       if (snapshotId === undefined || snapshotId === null) {
         throw new Error("Missing the required parameter 'snapshotId' when calling restore");
       }

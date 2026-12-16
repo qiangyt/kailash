@@ -49,14 +49,12 @@ class MysqlSpecModuleTest {
   @Test
   void module_toSeedPayload_delegatesToTranslator() {
     MysqlSlotSpec spec = new MysqlSlotSpec("logsdb", new MysqlSeedSpec(List.of()), null);
-
     org.assertj.core.api.Assertions.assertThat(new MysqlSpecModule().toSeedPayload(spec)).isNull();
   }
 
   @Test
   void module_toSeedPayload_twoArg_delegatesToTranslator() {
     MysqlSlotSpec persisted = new MysqlSlotSpec("logsdb", new MysqlSeedSpec(List.of()), null);
-
     org.assertj.core.api.Assertions.assertThat(
             new MysqlSpecModule().toSeedPayload(persisted, new MysqlSeedSpec(List.of())))
         .isNull();
@@ -64,7 +62,6 @@ class MysqlSpecModuleTest {
 
   @Test
   void payloadType_isMysqlSeedPayload() {
-
     assertEquals(MysqlSeedPayload.class, module.payloadType());
     assertTrue(SeedPayload.class.isAssignableFrom(module.payloadType()));
   }

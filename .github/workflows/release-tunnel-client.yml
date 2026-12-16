@@ -28,14 +28,12 @@ concurrency:
 jobs:
   release-tunnel-client:
     name: Native packages (Linux/macOS/Windows)
-
     runs-on: ubuntu-26.04
     steps:
       - name: Validate dispatch ref
         run: test "$GITHUB_REF" = "refs/heads/master"
 
       - name: Validate tag and derive commit SHA
-
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -53,12 +51,10 @@ jobs:
       - name: Checkout release source
         uses: actions/checkout@v4
         with:
-
           ref: ${{ inputs.release_tag }}
           fetch-depth: 0
 
       - name: Verify checkout is the tagged commit and the version matches
-
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
@@ -67,23 +63,19 @@ jobs:
           test "$(sed -n 's/^-Drevision=//p' .mvn/maven.config)" = "${RELEASE_TAG#v}"
 
       - name: Install package verification tools
-
         run: |
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y p7zip-full
 
       - name: Build all native packages
-
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
-
         run: |
           set -euo pipefail
           python3 tunnel-client/build-packages.py --version "${RELEASE_TAG#v}" --commit "${GITHUB_SHA}"
 
       - name: Verify release file set and recompute checksums
-
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
@@ -111,7 +103,6 @@ jobs:
           sha256sum --check SHA256SUMS.txt
 
       - name: Verify tar.gz and DMG contents
-
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
@@ -146,7 +137,6 @@ jobs:
 
       - name: Upload to the GitHub Release
         if: ${{ inputs.dry_run == false }}
-
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
@@ -171,7 +161,6 @@ jobs:
 
       - name: Verify uploaded assets by re-downloading
         if: ${{ inputs.dry_run == false }}
-
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}

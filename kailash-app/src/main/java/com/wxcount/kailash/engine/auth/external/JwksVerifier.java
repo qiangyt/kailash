@@ -66,14 +66,12 @@ public class JwksVerifier {
     try {
       jwksUrl = URI.create(authProperties.getExternal().getJwksUrl()).toURL();
     } catch (IllegalArgumentException | MalformedURLException e) {
-
       throw new InternalErrorException(
           SystemErrorCode.CONFIGURATION_ERROR,
           "kailash.auth.external.jwks-url is not a valid URL: "
               + authProperties.getExternal().getJwksUrl(),
           e);
     }
-
     JWKSetCache cache =
         new DefaultJWKSetCache(JWKS_CACHE_MINUTES, JWKS_CACHE_MINUTES, TimeUnit.MINUTES);
     this.jwkSource =
@@ -122,7 +120,6 @@ public class JwksVerifier {
     try {
       keys = jwkSource.get(ALL_KEYS, null);
     } catch (KeySourceException e) {
-
       log.warn(
           "[auth-external] JWKS source unreachable, rejecting as unauthenticated: url={}, cause={}",
           jwkSource.getJWKSetURL(),
@@ -137,7 +134,6 @@ public class JwksVerifier {
             .filter(k -> kid == null || kid.equals(k.getKeyID()))
             .map(
                 k -> {
-
                   OctetKeyPair okp = (OctetKeyPair) k;
                   return okp.isPrivate() ? okp.toPublicJWK() : okp;
                 })

@@ -35,7 +35,6 @@ class KailashEngineBeansTest {
 
   @Test
   void emfWithExistingDependsOn_appendsKeepingFlyway() {
-
     GenericBeanDefinition emf = emfDefinition();
     emf.setDependsOn("flywayInitializer");
     KailashEngineBeans.kailashMetaJsonInitializerBeforeJpa()

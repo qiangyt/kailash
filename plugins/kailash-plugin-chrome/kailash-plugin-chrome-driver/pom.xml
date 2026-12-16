@@ -21,7 +21,6 @@
     <description>chrome plugin runtime (ChromeSlotDriver + auto-configuration, package com.wxcount.kailash.plugin.chrome.driver) — implements the kailash-sdk SlotDriver SPI (per-slot CDP browser context on registered chrome instances; slot endpoint = kailash-side relay proxy address, verb verbs land in Task 8)</description>
 
     <dependencies>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-sdk</artifactId>
@@ -29,18 +28,15 @@
             <classifier>tests</classifier>
             <scope>test</scope>
         </dependency>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-plugin-chrome-sdk</artifactId>
             <version>${project.version}</version>
         </dependency>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>wxcount-common</artifactId>
         </dependency>
-
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
@@ -75,7 +71,6 @@
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-client-java</artifactId>
@@ -92,7 +87,6 @@
             <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>wxcount-common-test</artifactId>
@@ -102,7 +96,6 @@
 
     <build>
         <plugins>
-
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
@@ -115,7 +108,6 @@
                     </excludes>
                 </configuration>
             </plugin>
-
         </plugins>
     </build>
 

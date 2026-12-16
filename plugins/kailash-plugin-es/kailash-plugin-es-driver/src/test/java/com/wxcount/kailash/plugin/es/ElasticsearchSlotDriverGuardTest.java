@@ -138,14 +138,12 @@ class ElasticsearchSlotDriverGuardTest {
               runCapturedFunction(inv, new ExistsRequest.Builder());
               return new BooleanResponse(false);
             });
-
     when(indicesClient.get(any(Function.class)))
         .thenAnswer(
             inv -> {
               runCapturedFunction(inv, new GetIndexRequest.Builder());
               return GetIndexResponse.of(b -> b.indices(Map.of()));
             });
-
     when(indicesClient.getIndexTemplate(any(Function.class)))
         .thenAnswer(
             inv -> {
@@ -169,7 +167,6 @@ class ElasticsearchSlotDriverGuardTest {
 
     bulkResponse = mock(BulkResponse.class);
     when(bulkResponse.errors()).thenReturn(false);
-
     when(bulkResponse.items()).thenReturn(List.of());
     when(esClient.bulk(any(BulkRequest.class))).thenReturn(bulkResponse);
 
@@ -189,7 +186,6 @@ class ElasticsearchSlotDriverGuardTest {
               Callable<?> callable = invocation.getArgument(0);
               try {
                 Object result = callable.call();
-
                 doReturn(result).when(mockFuture).get();
                 doReturn(result).when(mockFuture).get(anyLong(), any(TimeUnit.class));
               } catch (Exception e) {
@@ -324,9 +320,7 @@ class ElasticsearchSlotDriverGuardTest {
     driver.provision(seedReq(slot), null);
 
     verify(esClient, times(0)).bulk(any(BulkRequest.class));
-
     verify(indicesClient, times(0)).refresh(any(Function.class));
-
     assertThat(requests).isEmpty();
   }
 
@@ -386,7 +380,6 @@ class ElasticsearchSlotDriverGuardTest {
   @Test
   void acquire_legacyGroupWithoutHexAnywhere_throwsSystemException() throws Exception {
     InMemoryCredentialGroupStore sharedStore = new InMemoryCredentialGroupStore();
-
     sharedStore.create("elasticsearch", INSTANCE_NAME, null, "u_legacy", "p1");
     ElasticsearchSlotDriver driver = newDriver(sharedStore);
     EsSlotSpec spec = new EsSlotSpec("it_a", null, null);
@@ -410,7 +403,6 @@ class ElasticsearchSlotDriverGuardTest {
                         (JsonNode) null, new EsSeedSpec(List.of(Map.of("k", "v"))))))
         .isInstanceOf(InternalErrorException.class)
         .hasStackTraceContaining("bulk provision failed");
-
     assertThat(requests.stream().noneMatch(r -> r.contains("_security"))).isTrue();
   }
 
@@ -427,7 +419,6 @@ class ElasticsearchSlotDriverGuardTest {
                         (JsonNode) null, new EsSeedSpec(List.of(Map.of("k", "v"))))))
         .isInstanceOf(InternalErrorException.class)
         .hasStackTraceContaining("bulk");
-
     assertThat(requests.stream().noneMatch(r -> r.contains("_security"))).isTrue();
   }
 
@@ -548,7 +539,6 @@ class ElasticsearchSlotDriverGuardTest {
             () -> driver.acquire(shell(newSlot(SLOT_ID, "placeholder"), newEsSpec("it_x"))))
         .isInstanceOf(InternalErrorException.class)
         .hasStackTraceContaining("put role failed");
-
     assertThat(requests.stream().filter(r -> r.startsWith("DELETE /_security/")).count())
         .isEqualTo(2);
   }
@@ -583,7 +573,6 @@ class ElasticsearchSlotDriverGuardTest {
             () -> driver.acquire(shell(newSlot(SLOT_ID, "placeholder"), newEsSpec("it_x"))))
         .isInstanceOf(InternalErrorException.class)
         .hasStackTraceContaining("put role failed");
-
     assertThat(requests.stream().filter(r -> r.startsWith("DELETE /_security/")).count())
         .isEqualTo(2);
   }
@@ -770,7 +759,6 @@ class ElasticsearchSlotDriverGuardTest {
       code = body.isEmpty() ? 404 : 200;
       out = body;
     }
-
     exchange.getResponseHeaders().add("Content-Type", "application/json");
     exchange.getResponseHeaders().add("X-Elastic-Product", "Elasticsearch");
     byte[] bytes = out.getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -863,7 +851,6 @@ class ElasticsearchSlotDriverGuardTest {
   }
 
   private SeedRequest seedReq(Slot slot) {
-
     java.net.URI uri = java.net.URI.create(instanceHandle.endpoint());
     return new SeedRequest(
         slot.slotId(),

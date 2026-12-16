@@ -48,7 +48,6 @@ public class JpaCredentialGroupStore implements CredentialGroupStore {
     try {
       entityManager.persist(
           new CredentialGroupEntity(category, instanceName, tenantId, username, password, 0));
-
       entityManager.flush();
     } catch (RuntimeException ex) {
       DataIntegrityViolationException violation =

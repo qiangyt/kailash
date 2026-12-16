@@ -205,7 +205,6 @@ public final class ConnectionUrls {
    */
   @SuppressWarnings({"PMD.ReturnEmptyCollectionRatherThanNull", "PMD.UseConcurrentHashMap"})
   public static Map<String, String> maskAuthUrls(Map<String, String> urls) {
-
     if (urls == null) {
       return null;
     }

@@ -37,7 +37,6 @@ public class RedisSpecModule implements SpecModule {
 
   @Override
   public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
-
     return ((RedisConnection) connection).deriveUrls(credentials);
   }
 
@@ -68,7 +67,6 @@ public class RedisSpecModule implements SpecModule {
 
   @Override
   public SeedPayload toSeedPayload(SlotSpec persistedSpec, SeedSpec requestSeed) {
-
     return RedisSpecTranslator.toSeedPayload((RedisSeedSpec) requestSeed);
   }
 

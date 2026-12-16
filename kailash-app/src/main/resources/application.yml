@@ -7,9 +7,7 @@ kailash:
   meta:
     store: ${KAILASH_META_STORE:sqlite}
   auth:
-
     root-password: ${KAILASH_ROOT_PASSWORD:}
-
     basic-enabled: ${KAILASH_AUTH_BASIC_ENABLED:true}
 
 management:
@@ -17,7 +15,6 @@ management:
     web:
       exposure:
         include: health,metrics,prometheus
-
   tracing:
     sampling:
       probability: 1.0
@@ -28,10 +25,8 @@ spring:
   threads:
     virtual:
       enabled: true
-
   profiles:
     active: ${kailash.meta.store:sqlite}
-
   datasource:
     url: jdbc:sqlite:${KAILASH_META_DB_PATH:/data/kailash.db}
     driver-class-name: org.sqlite.JDBC
@@ -44,7 +39,6 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.community.dialect.SQLiteDialect
-
   autoconfigure:
     exclude:
       - org.springframework.boot.elasticsearch.autoconfigure.ElasticsearchRestClientAutoConfiguration
@@ -62,7 +56,6 @@ wxcount:
     hub:
       enabled: false
   i18n:
-
     additional-basenames: i18n/kailash-messages
 
 spring.ai:
@@ -76,10 +69,8 @@ logging:
 server:
   port: 18080
   tomcat:
-
     max-swallow-size: 64MB
 ---
-
 spring:
   config:
     activate:
@@ -90,10 +81,8 @@ spring:
       data-source-properties:
         journal_mode: WAL
         busy_timeout: "5000"
-
         transaction_mode: IMMEDIATE
 ---
-
 spring:
   config:
     activate:
@@ -104,7 +93,6 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
-
       transaction-isolation: TRANSACTION_READ_COMMITTED
   flyway:
     locations: classpath:db/migration/mysql

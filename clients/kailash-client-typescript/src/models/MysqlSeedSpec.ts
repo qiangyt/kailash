@@ -2,13 +2,9 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface MysqlSeedSpec {
-
     category?: string;
-
     empty?: boolean;
-
     seedSql?: Array<string>;
 }
 

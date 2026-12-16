@@ -33,7 +33,6 @@ public interface TransientCdpClient extends AutoCloseable {
 
     @Override
     protected void validateHttpStatus(com.wxcount.common.error.ErrorCode errorCode) {
-
     }
   }
 }

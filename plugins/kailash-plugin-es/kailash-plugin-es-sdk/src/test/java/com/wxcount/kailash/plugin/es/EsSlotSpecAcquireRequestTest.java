@@ -42,7 +42,6 @@ class EsSlotSpecAcquireRequestTest {
 
   @Test
   void slotSpec_oneOfDeserialization() throws Exception {
-
     String json =
         """
         {"category":"elasticsearch","indexSuffix":"tenant_demo_knowledge","indexConfig":{}}

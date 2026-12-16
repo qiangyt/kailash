@@ -74,7 +74,6 @@ public abstract class ResourceConnection {
 
   /** No-argument constructor — the Jackson deserialization entry point. */
   protected ResourceConnection() {
-
   }
 
   /**

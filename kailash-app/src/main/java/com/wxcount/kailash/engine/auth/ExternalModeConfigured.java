@@ -81,7 +81,6 @@ public @interface ExternalModeConfigured {
               props.getExternal().getIamTenantCode(),
               "KAILASH_AUTH_EXTERNAL_IAM_TENANT_CODE",
               "M2-P6 directory endpoint is tenant-scoped by path parameter (/api/iam/tenants/{code}/users)");
-
       valid &= validateWebAuthority(context, props.getExternal().getWebAuthority());
       valid &= validateAgentUsers(context, props.getExternal().getAgentUsers());
       return valid;
@@ -132,7 +131,6 @@ public @interface ExternalModeConfigured {
         String protocol = URI.create(value).toURL().getProtocol();
         return "http".equals(protocol) || "https".equals(protocol);
       } catch (IllegalArgumentException | MalformedURLException e) {
-
         return false;
       }
     }

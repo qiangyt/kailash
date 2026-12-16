@@ -34,7 +34,6 @@ class ExternalAuthProviderAssemblyTest {
 
   private static ApplicationContextRunner runnerWith(
       AuthProperties props, String... propertyValues) {
-
     return new ApplicationContextRunner()
         .withBean(AuthTokenService.class, () -> mock(AuthTokenService.class))
         .withBean(AuthProperties.class, () -> props)

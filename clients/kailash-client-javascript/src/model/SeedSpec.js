@@ -14,7 +14,6 @@ import RedisSeedSpec from './RedisSeedSpec';
 import SeedEntry from './SeedEntry';
 
 class SeedSpec {
-
     constructor(instance = null) {
         if (instance === null) {
             this.actualInstance = null;
@@ -22,7 +21,6 @@ class SeedSpec {
         }
         var match = 0;
         var errorMessages = [];
-
         if (instance && typeof instance === 'object' && instance['category'] !== undefined) {
             var discriminatorValue = instance['category'];
             switch (discriminatorValue) {
@@ -107,14 +105,11 @@ class SeedSpec {
             if (instance instanceof DemoSeedSpec) {
                 this.actualInstance = instance;
             } else {
-
                 DemoSeedSpec.validateJSON(instance);
-
                 this.actualInstance = DemoSeedSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct DemoSeedSpec: " + err)
         }
 
@@ -122,14 +117,11 @@ class SeedSpec {
             if (instance instanceof EsSeedSpec) {
                 this.actualInstance = instance;
             } else {
-
                 EsSeedSpec.validateJSON(instance);
-
                 this.actualInstance = EsSeedSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct EsSeedSpec: " + err)
         }
 
@@ -137,14 +129,11 @@ class SeedSpec {
             if (instance instanceof MinioSeedSpec) {
                 this.actualInstance = instance;
             } else {
-
                 MinioSeedSpec.validateJSON(instance);
-
                 this.actualInstance = MinioSeedSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct MinioSeedSpec: " + err)
         }
 
@@ -152,14 +141,11 @@ class SeedSpec {
             if (instance instanceof MysqlSeedSpec) {
                 this.actualInstance = instance;
             } else {
-
                 MysqlSeedSpec.validateJSON(instance);
-
                 this.actualInstance = MysqlSeedSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct MysqlSeedSpec: " + err)
         }
 
@@ -167,14 +153,11 @@ class SeedSpec {
             if (instance instanceof PgSeedSpec) {
                 this.actualInstance = instance;
             } else {
-
                 PgSeedSpec.validateJSON(instance);
-
                 this.actualInstance = PgSeedSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct PgSeedSpec: " + err)
         }
 
@@ -182,14 +165,11 @@ class SeedSpec {
             if (instance instanceof RabbitmqSeedSpec) {
                 this.actualInstance = instance;
             } else {
-
                 RabbitmqSeedSpec.validateJSON(instance);
-
                 this.actualInstance = RabbitmqSeedSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct RabbitmqSeedSpec: " + err)
         }
 
@@ -197,14 +177,11 @@ class SeedSpec {
             if (instance instanceof RedisSeedSpec) {
                 this.actualInstance = instance;
             } else {
-
                 RedisSeedSpec.validateJSON(instance);
-
                 this.actualInstance = RedisSeedSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct RedisSeedSpec: " + err)
         }
 
@@ -212,14 +189,11 @@ class SeedSpec {
             if (instance instanceof RedisNsSeedSpec) {
                 this.actualInstance = instance;
             } else {
-
                 RedisNsSeedSpec.validateJSON(instance);
-
                 this.actualInstance = RedisNsSeedSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct RedisNsSeedSpec: " + err)
         }
 
@@ -227,14 +201,11 @@ class SeedSpec {
             if (instance instanceof RedisPinnedSeedSpec) {
                 this.actualInstance = instance;
             } else {
-
                 RedisPinnedSeedSpec.validateJSON(instance);
-
                 this.actualInstance = RedisPinnedSeedSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct RedisPinnedSeedSpec: " + err)
         }
 
@@ -245,7 +216,6 @@ class SeedSpec {
             throw new Error("No match found constructing `SeedSpec` with oneOf schemas DemoSeedSpec, EsSeedSpec, MinioSeedSpec, MysqlSeedSpec, PgSeedSpec, RabbitmqSeedSpec, RedisNsSeedSpec, RedisPinnedSeedSpec, RedisSeedSpec. Details: " +
                             errorMessages.join(", "));
         } else {
-
         }
     }
 

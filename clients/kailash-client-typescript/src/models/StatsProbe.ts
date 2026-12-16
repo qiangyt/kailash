@@ -2,15 +2,10 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface StatsProbe {
-
     docCount?: number;
-
     extra?: { [key: string]: any; };
-
     sizeBytes?: string;
-
     slotId?: string;
 }
 

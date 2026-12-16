@@ -63,7 +63,6 @@ class UpstreamConnectionTest {
   @DisplayName(
       "open: handshake failure completes exceptionally and releases the underlying HttpClient")
   void open_handshakeFailureCompletesExceptionally() throws Exception {
-
     CompletableFuture<UpstreamConnection> future =
         UpstreamConnection.open(URI.create("ws://127.0.0.1:1/devtools/page/x"), listener, 1024);
 
@@ -81,7 +80,6 @@ class UpstreamConnectionTest {
   @Test
   @DisplayName("onText: fragments aggregated normally then dispatches the event frame")
   void onText_normalFramingDispatches() {
-
     CompletionStage<?> stage1 = wire.onText(webSocket, "{\"method\":\"Target.attached\"", false);
     assertThat(stage1).isNull();
 
@@ -105,7 +103,6 @@ class UpstreamConnectionTest {
     assertThat(stage).isNull();
 
     verify(listener, never()).onFrame( any(), any());
-
     verify(webSocket).sendClose(eq(1011), eq("frame too large"));
     verify(webSocket, times(1)).request(1);
   }
@@ -117,7 +114,6 @@ class UpstreamConnectionTest {
     assertThat(stage).isNull();
 
     verify(listener, never()).onFrame( any(), any());
-
     verify(webSocket).sendClose(eq(1011), eq("invalid JSON frame"));
     verify(webSocket, times(1)).request(1);
   }
@@ -125,14 +121,12 @@ class UpstreamConnectionTest {
   @Test
   @DisplayName("onText: fragments arriving during closeInitiated are dropped, only delivery kept")
   void onText_duringCloseDropsFrames() {
-
     wire.onBinary(webSocket, ByteBuffer.allocate(0), true);
 
     CompletionStage<?> stage = wire.onText(webSocket, "{\"method\":\"Test\"}", true);
     assertThat(stage).isNull();
 
     verify(listener, never()).onFrame( any(), any());
-
     verify(webSocket, times(2)).request(1);
   }
 
@@ -143,7 +137,6 @@ class UpstreamConnectionTest {
     assertThat(stage).isNull();
 
     verify(listener, never()).onFrame( any(), any());
-
     verify(webSocket).sendClose(eq(1011), eq("binary frames not supported"));
     verify(webSocket, times(1)).request(1);
   }
@@ -205,9 +198,7 @@ class UpstreamConnectionTest {
     wire.dispatch(response);
 
     verify(listener, never()).onOwnResponse( anyLong(), any());
-
     verify(listener, never()).onFrame( any(), any());
-
   }
 
   @Test
@@ -219,7 +210,6 @@ class UpstreamConnectionTest {
     wire.dispatch(response);
 
     verify(listener, never()).onFrame( any(), any());
-
   }
 
   @Test
@@ -244,7 +234,6 @@ class UpstreamConnectionTest {
   @Test
   @DisplayName("initiateClose: first call sends Close, later repeats only keep delivery going")
   void initiateClose_firstCallSendsCloseRepeatOnlyRequests() {
-
     wire.onBinary(webSocket, ByteBuffer.allocate(0), true);
     verify(webSocket).sendClose(eq(1011), any());
     verify(webSocket, times(1)).request(1);
@@ -297,7 +286,6 @@ class UpstreamConnectionTest {
 
     assertThat(upstreamId).isPositive();
     assertThat(upstreamId).isLessThan(IdMap.OWN_ID_BASE);
-
     verify(webSocket, timeout(1000)).sendText(any(), eq(true));
   }
 

@@ -37,7 +37,6 @@ class RabbitmqIdentifierValidatorTest {
         .isInstanceOf(BadRequestException.class);
     assertThatThrownBy(() -> RabbitmqIdentifierValidator.validateSuffix("a/b", "vhostName"))
         .isInstanceOf(BadRequestException.class);
-
     assertThatThrownBy(
             () -> RabbitmqIdentifierValidator.validateSuffix("a".repeat(52), "vhostName"))
         .isInstanceOf(BadRequestException.class);
@@ -64,7 +63,6 @@ class RabbitmqIdentifierValidatorTest {
         .isInstanceOf(BadRequestException.class);
     assertThatThrownBy(() -> RabbitmqIdentifierValidator.validateIdentifier("kg/x", "resourceName"))
         .isInstanceOf(BadRequestException.class);
-
     assertThatThrownBy(
             () -> RabbitmqIdentifierValidator.validateIdentifier("a".repeat(64), "resourceName"))
         .isInstanceOf(BadRequestException.class);

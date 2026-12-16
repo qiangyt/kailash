@@ -33,7 +33,6 @@ public final class AgentHandshakeInterceptor implements HandshakeInterceptor {
       Map<String, Object> attributes) {
     AuthContext.CurrentUser current;
     try {
-
       current = AuthContext.get();
     } catch (UnauthorizedException e) {
       log.warn("[agent-ws] handshake denied: no authenticated context, path={}", request.getURI());

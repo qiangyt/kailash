@@ -44,9 +44,7 @@ public class RabbitmqTopologyApplier {
   public void apply(SeedRequest req, RabbitmqTopology topology) throws Exception {
     ConnectionFactory factory = new ConnectionFactory();
     RabbitmqConnection slotConnection = (RabbitmqConnection) req.connection();
-
     factory.setUri(slotConnection.deriveUrls(null).get("amqp"));
-
     factory.setUsername(req.slotCredentials().username());
     factory.setPassword(req.slotCredentials().password());
     try (Connection connection = factory.newConnection();

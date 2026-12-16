@@ -56,7 +56,6 @@ class RabbitmqSlotSpecJsonTest {
 
   @Test
   void deserialize_nestedSeed_withCategory_form() throws Exception {
-
     String json =
         """
         {

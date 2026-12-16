@@ -145,7 +145,6 @@ func (o BindingDecl) ToMap() (map[string]interface{}, error) {
 }
 
 func (o *BindingDecl) UnmarshalJSON(data []byte) (err error) {
-
 	requiredProperties := []string{
 		"destination",
 		"source",

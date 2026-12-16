@@ -4,7 +4,6 @@ import ResourceConnection from './ResourceConnection';
 import SlotCredentials from './SlotCredentials';
 
 class Slot {
-
     constructor() {
 
         Slot.initialize(this);
@@ -58,39 +57,30 @@ class Slot {
     }
 
     static validateJSON(data) {
-
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
-
         if (data['connection']) {
           ResourceConnection.validateJSON(data['connection']);
         }
-
         if (data['credentials']) {
           SlotCredentials.validateJSON(data['credentials']);
         }
-
         if (data['instance']) {
           InstanceDescriptor.validateJSON(data['instance']);
         }
-
         if (data['resourceName'] && !(typeof data['resourceName'] === 'string' || data['resourceName'] instanceof String)) {
             throw new Error("Expected the field `resourceName` to be a primitive type in the JSON string but got " + data['resourceName']);
         }
-
         if (data['site'] && !(typeof data['site'] === 'string' || data['site'] instanceof String)) {
             throw new Error("Expected the field `site` to be a primitive type in the JSON string but got " + data['site']);
         }
-
         if (data['slotId'] && !(typeof data['slotId'] === 'string' || data['slotId'] instanceof String)) {
             throw new Error("Expected the field `slotId` to be a primitive type in the JSON string but got " + data['slotId']);
         }
-
         if (data['status'] && !(typeof data['status'] === 'string' || data['status'] instanceof String)) {
             throw new Error("Expected the field `status` to be a primitive type in the JSON string but got " + data['status']);
         }
-
         if (data['tenantId'] && !(typeof data['tenantId'] === 'string' || data['tenantId'] instanceof String)) {
             throw new Error("Expected the field `tenantId` to be a primitive type in the JSON string but got " + data['tenantId']);
         }

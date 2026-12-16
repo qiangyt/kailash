@@ -31,7 +31,6 @@
 
     <build>
         <plugins>
-
             <plugin>
                 <groupId>com.mycila</groupId>
                 <artifactId>license-maven-plugin</artifactId>
@@ -65,7 +64,6 @@
                                 <exclude>**/src/api/generated/**</exclude>
                                 <exclude>kailash_client/generated/**</exclude>
                                 <exclude>tests/**</exclude>
-
                                 <exclude>src/apis/**</exclude>
                                 <exclude>src/models/**</exclude>
                             </excludes>
@@ -73,7 +71,6 @@
                     </licenseSets>
                 </configuration>
             </plugin>
-
             <plugin>
                 <groupId>org.openapitools</groupId>
                 <artifactId>openapi-generator-maven-plugin</artifactId>
@@ -88,7 +85,6 @@
                         <configuration>
                             <inputSpec>${project.basedir}/src/main/resources/kailash-api.yaml</inputSpec>
                             <generatorName>rust</generatorName>
-
                             <templateDirectory>${project.basedir}/templates</templateDirectory>
                             <output>${project.basedir}/target/generated</output>
                             <generateApis>true</generateApis>
@@ -104,7 +100,6 @@
                     </execution>
                 </executions>
             </plugin>
-
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
@@ -112,7 +107,6 @@
                 <executions>
                     <execution>
                         <id>cargo-clippy</id>
-
                         <phase>test</phase>
                         <goals>
                             <goal>exec</goal>

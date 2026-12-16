@@ -82,7 +82,6 @@ func Parse(src []byte) (*Config, error) {
 	if !utf8.Valid(src) {
 		return nil, &ValidationError{Reason: i18n.Tr("the file is not valid UTF-8")}
 	}
-
 	if !bytes.ContainsRune(src, '\n') && bytes.ContainsRune(src, '\r') {
 		return nil, &ValidationError{Reason: i18n.Tr("the configuration file uses CR line endings (classic Mac format); use LF or CRLF instead")}
 	}
@@ -102,7 +101,6 @@ func Parse(src []byte) (*Config, error) {
 		key := line[:eq]
 		val := line[eq+1:]
 		if !knownKeys[key] {
-
 			reason := i18n.Trf("line %d has an unrecognized configuration key", i+1)
 			return nil, &ValidationError{Reason: reason}
 		}
@@ -147,7 +145,6 @@ func Parse(src []byte) (*Config, error) {
 }
 
 func Validate(cfg *Config) error {
-
 	if cfg.Server == "" {
 		return &ValidationError{Key: KeyServer, Reason: i18n.Tr("the value must not be empty")}
 	}
@@ -163,7 +160,6 @@ func Validate(cfg *Config) error {
 	}
 
 	if strings.Contains(cfg.User, ":") {
-
 		return &ValidationError{Key: KeyUser, Reason: i18n.Tr("the user name must not contain a colon")}
 	}
 	if strings.ContainsAny(cfg.User, "\r\n\x00") {
@@ -264,7 +260,6 @@ func validateServer(v string) error {
 			reason := i18n.Tr("the server address must be in host:port form; the brackets must be paired and enclose only the IPv6 address")
 			return &ValidationError{Key: KeyServer, Reason: reason}
 		}
-
 		if ip := net.ParseIP(host); ip == nil || !strings.Contains(host, ":") || strings.Contains(host, "%") {
 			reason := i18n.Tr("the server address must be in host:port form; the value inside the brackets must be an IPv6 address")
 			return &ValidationError{Key: KeyServer, Reason: reason}

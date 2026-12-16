@@ -9,18 +9,13 @@ import (
 var _ MappedNullable = &RedisSlotSpec{}
 
 type RedisSlotSpec struct {
-
 	CallerApp string `json:"callerApp"`
-
 	CallerRun string  `json:"callerRun"`
 	Category  *string `json:"category,omitempty"`
-
 	PrecreateResource    *bool            `json:"precreateResource,omitempty"`
 	RequestedCredentials *SlotCredentials `json:"requestedCredentials,omitempty"`
 	Seed                 *RedisSeedSpec   `json:"seed,omitempty"`
-
 	TimeoutSeconds int32 `json:"timeoutSeconds"`
-
 	Version *string `json:"version,omitempty"`
 }
 
@@ -270,7 +265,6 @@ func (o RedisSlotSpec) ToMap() (map[string]interface{}, error) {
 }
 
 func (o *RedisSlotSpec) UnmarshalJSON(data []byte) (err error) {
-
 	requiredProperties := []string{
 		"callerApp",
 		"callerRun",

@@ -81,7 +81,6 @@ class RedisNsSlotDriverSpiExplicitTest {
     RedisNsSlotDriver driver = newDriver();
 
     assertThat(driver.pickResourceSlot(List.of())).isEmpty();
-
     assertThat(driver.pickResourceSlot(List.of("0", "1", "15"))).isEmpty();
   }
 

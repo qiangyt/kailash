@@ -26,7 +26,6 @@ class KailashRedisSupportTest {
 
   @Test
   void parseDatabase_nonNumeric_throwsNumberFormat() {
-
     assertThrows(
         NumberFormatException.class, () -> KailashRedisSupport.parseDatabase("not-a-number"));
   }

@@ -85,7 +85,6 @@ import tools.jackson.databind.node.ObjectNode;
 
 @Service
 @Slf4j
-
 @SuppressWarnings({"PMD.CouplingBetweenObjects", "PMD.ExcessivePublicCount"})
 public class SlotService {
 
@@ -226,15 +225,12 @@ public class SlotService {
       String owner,
       InstanceService.SnapshotAffinity snapshotAffinity,
       PlacementIdentity identity) {
-
     SlotSpec spec = request.spec();
     if (spec == null) {
       throw new BadRequestException(
           SlotErrorCode.SPEC_FIELD_INVALID, "acquire request must contain spec");
     }
-
     validateIdempotencyKey(request.idempotencyKey());
-
     String category = spec.category();
     validateTimeout(spec);
     requireKnownCategory(
@@ -242,9 +238,7 @@ public class SlotService {
     validateVersion(spec, category);
     seedLimitValidator.validate(spec);
     checkTotalCapacity(category);
-
     checkEnabled(category);
-
     SlotCredentials requested = spec.requestedCredentials();
     if (requested != null && ReservedSlotNames.isReserved(requested.username())) {
       throw new BadRequestException(
@@ -259,20 +253,17 @@ public class SlotService {
     slot.setIdempotencyKey(request.idempotencyKey());
     slot.setStatus(SlotStatus.ALLOCATING);
     slot.setStateChangedAt(Instant.now());
-
     try {
       slotRepository.save(slot);
     } catch (RuntimeException ex) {
       DataIntegrityViolationException normalized =
           SqliteConstraintViolations.asConstraintViolation(ex);
-
       if (normalized != null) {
         throw normalized;
       }
       throw ex;
     }
     if (placed.providerFallback() && !identity.platform()) {
-
       String fallbackAgentId = agentIdOf(slot);
       auditService.record(
           AuditEventRecord.builder()
@@ -372,7 +363,6 @@ public class SlotService {
               + hit.getSlotId()
               + " first");
     }
-
     if (!java.util.Objects.equals(requestSnapshotId, hit.getBoundSnapshotId())) {
       log.info(
           "[slot-service] idempotent acquire snapshot binding mismatch: key={}, slotId={},"
@@ -418,7 +408,6 @@ public class SlotService {
 
   public AcquireResult driverAcquire(SlotEntity slot, String snapshotRef) {
     SlotDriver driver = driverResolver.resolve(slot);
-
     SeedPayload payload = assembler.payloadOf(slot.getSpec());
     ShellRequest shellReq = assembler.shellRequestOf(slot);
     log.info(
@@ -432,9 +421,7 @@ public class SlotService {
             : driver.acquire(shellReq);
     slot.setCredentials(out.credentials());
     slot.setResourceName(out.resourceName());
-
     assembler.applyConnection(slot, out);
-
     if (snapshotRef == null && payload != null && !driver.performsInlineSeedProvision()) {
       log.info(
           "[slot-service] driver provision slotId={}, category={}, resource={}, identity=slot",
@@ -456,17 +443,13 @@ public class SlotService {
     SlotEntity slot = requireStatus(slotId, SlotStatus.ALLOCATING, "finalize");
     slot.setCredentials(out.credentials());
     slot.setResourceName(out.resourceName());
-
     assembler.applyConnection(slot, out);
     slot.setStatus(seeded ? SlotStatus.PROVISIONED : SlotStatus.ALLOCATED);
     slot.setPrevStatus(null);
     slot.setStateChangedAt(Instant.now());
-
     slot.setBoundSnapshotId(snapshotId);
-
     slot.setResourceGeneration(slot.getResourceGeneration() + 1);
     slotRepository.save(slot);
-
     auditService.record(
         auditRecord(
                 AuditEventType.ACQUIRE,
@@ -476,7 +459,6 @@ public class SlotService {
                 startMillis)
             .detailJson(acquireDetailJson(slot.getSpec(), slot, snapshotId))
             .build());
-
     if (!identity.platform() && identity.clientId() != null && slot.getInstanceName() != null) {
       affinityService.remember(
           identity.tenantId(),
@@ -495,7 +477,6 @@ public class SlotService {
   }
 
   public void abortAcquire(SlotEntity slot, RuntimeException cause, long startMillis) {
-
     auditService.record(
         auditRecord(
                 AuditEventType.ACQUIRE,
@@ -582,25 +563,20 @@ public class SlotService {
     SlotEntity slot = new SlotEntity();
     slot.setSlotId(slotId);
     slot.setCategory(spec.category());
-
     slot.setCallerApp(spec.callerApp());
     slot.setCallerRun(spec.callerRun());
-
     slot.setOwner(owner);
-
     slot.setTenantId(identity.tenantId());
     if (placed != null) {
       slot.setSite(placed.entity().getSite());
       slot.setProvider(placed.providerFallback());
     }
     slot.setCreatedAt(Instant.now());
-
     slot.setExpiresAt(slot.getCreatedAt().plus(Duration.ofSeconds(spec.timeoutSeconds())));
     slot.setResourceName(spec.resourceName(slotId));
     slot.setSpec(spec);
     if (placed != null) {
       slot.setInstanceName(placed.entity().getName());
-
       int slotCount =
           specModules.byCategory(spec.category()).map(SpecModule::resourceSlotCount).orElse(0);
       if (slotCount > 0) {
@@ -617,7 +593,6 @@ public class SlotService {
   public void claimProvisioning(SlotEntity slot, ProvisionRequest request) {
     String slotId = slot.getSlotId();
     checkEnabled(slot.getCategory());
-
     SeedSpec seed = request == null ? null : request.spec();
     if (seed != null && !seed.category().equals(slot.getCategory())) {
       throw new BadRequestException(
@@ -637,7 +612,6 @@ public class SlotService {
   }
 
   public void driverProvision(SlotEntity slot, SeedSpec seed) {
-
     SeedPayload payload = assembler.payloadOf(slot, seed);
     if (payload == null) {
       return;
@@ -685,7 +659,6 @@ public class SlotService {
                     "[slot-failure] slot {} already deleted by concurrent return, skip FAILED"
                         + " marking",
                     slotId));
-
     auditService.record(
         auditRecord(
                 AuditEventType.PROVISION,
@@ -763,10 +736,8 @@ public class SlotService {
       String slotId, RuntimeException cause, TriggerSource triggerSource, long startMillis) {
     SlotEntity slot = lockSlotOrThrow(slotId);
     reinstatePrevStatus(slot);
-
     slot.setExpiresAt(Instant.now().plus(timeoutProperties.getScanInterval()));
     slotRepository.save(slot);
-
     log.error(
         "[slot-service] cleanup threw, slot {} resource {} may still exist",
         slot.getSlotId(),
@@ -957,7 +928,6 @@ public class SlotService {
       return EXECUTION_POOL_EMBEDDED;
     }
     String pool = agentRepository.findById(agentId).map(AgentEntity::getPool).orElse(null);
-
     return AgentEntity.POOL_TENANT.equals(pool) || AgentPlacementMeta.POOL_PROVIDER.equals(pool)
         ? pool
         : null;
@@ -972,12 +942,10 @@ public class SlotService {
     snap.setSlotId(slot.getSlotId());
     snap.setOwner(slot.getOwner());
     snap.setCategory(slot.getCategory());
-
     snap.setTenantId(slot.getTenantId());
     snap.setSnapshotRef(null);
     snap.setAutoDeleteOnRelease(
         autoDeleteOnRelease);
-
     snap.setSourceInstanceName(slot.getInstanceName());
     snap.setCreatedAt(Instant.now());
     snapshotRepository.save(snap);
@@ -1006,18 +974,14 @@ public class SlotService {
                         "PENDING snapshot row missing at finalize (manually deleted from DB?): "
                             + snapId));
     snap.setSnapshotRef(ref);
-
     snap.setAgentId(agentIdOf(slot));
     if (agentSizeBytes != null) {
-
       snap.setSizeBytes(agentSizeBytes);
     } else if (snapshotStoreProvider.getIfAvailable() != null) {
-
       try {
         snap.setSizeBytes(
             snapshotStoreProvider.getIfAvailable().size(ref));
       } catch (SnapshotStoreException e) {
-
         log.warn(
             "[slot-service] snapshot size unavailable (driver not store-backed or payload missing),"
                 + " sizeBytes=null, slotId={}, ref={}",
@@ -1047,7 +1011,6 @@ public class SlotService {
     reinstatePrevStatus(slot);
     slotRepository.save(slot);
     snapshotRepository.deleteById(snapId);
-
     log.warn("[slot-service] snapshot failed, slotId={}", slotId, cause);
     auditService.record(
         auditRecord(
@@ -1067,7 +1030,6 @@ public class SlotService {
 
   public void driverRestore(SlotEntity slot, String ref) {
     SlotDriver driver = driverResolver.resolve(slot);
-
     driver.restoreSameNamespace(assembler.shellRequestOf(slot), ref);
     driver.restoreSameNamespace(assembler.seedRequestOf(slot), ref);
   }
@@ -1113,7 +1075,6 @@ public class SlotService {
     SlotEntity slot = lockSlotOrThrow(slotId);
     reinstatePrevStatus(slot);
     slotRepository.save(slot);
-
     log.warn("[slot-service] restore failed, snapshotId={}", snapshotId, cause);
     auditService.record(
         auditRecord(
@@ -1253,7 +1214,6 @@ public class SlotService {
 
   public void reconcileAllocating(String slotId) {
     SlotEntity slot = requireStatus(slotId, SlotStatus.ALLOCATING, "reconcile");
-
     deleteSlotRow(slot, TriggerSource.SWEEPER);
   }
 
@@ -1286,7 +1246,6 @@ public class SlotService {
   private String acquireDetailJson(SlotSpec spec, SlotEntity slot, String snapshotId) {
     ObjectMapper mapper = KailashMetaJson.mapper();
     Map<String, Object> detail = new LinkedHashMap<>();
-
     JsonNode specNode = mapper.readTree(mapper.writerFor(SlotSpec.class).writeValueAsString(spec));
     JsonNode rc = specNode.path("requestedCredentials");
     if (rc.isObject()) {

@@ -78,7 +78,6 @@ public final class HatchetSnapshotSupport implements AutoCloseable {
   }
 
   String takeSnapshot(ShellRequest req) {
-
     String tenantId = req.resourceName();
     HatchetAdminClient admin = instanceClients.adminFor(req.instance());
     HatchetAdminClient.MintedToken minted = admin.mintToken(tenantId, slugOf(req));
@@ -122,7 +121,6 @@ public final class HatchetSnapshotSupport implements AutoCloseable {
       throw new InternalErrorException(
           SlotErrorCode.RESTORE_FAILED, "snapshot not found, ref=" + snapshotRef);
     } catch (JacksonException | IllegalStateException | SnapshotStoreException e) {
-
       throw new InternalErrorException(
           SlotErrorCode.RESTORE_FAILED,
           "snapshot payload corrupt or unreadable, ref=" + snapshotRef,
@@ -131,15 +129,11 @@ public final class HatchetSnapshotSupport implements AutoCloseable {
     String tenantId = req.resourceName();
     HatchetAdminClient admin =
         instanceClients.adminFor(HatchetInstanceClients.requireShellInstance(req));
-
     HatchetAdminClient.MintedToken minted = admin.mintToken(tenantId, slugOf(req));
     HatchetClient client =
         slotClientFactory.create(restUrlOf(req.instance()), tenantId, minted.token());
-
     try (HatchetAdminSession session = admin.openSession()) {
-
       session.cancelInFlightRuns(tenantId);
-
       deleteOutsideBaseline(
           client.crons().list().stream().map(CronDto::id).toList(),
           baseline.cronIds(),
@@ -164,7 +158,6 @@ public final class HatchetSnapshotSupport implements AutoCloseable {
           tenantId,
           snapshotRef,
           e);
-
       if (e instanceof InternalErrorException iee
           && SlotErrorCode.RESTORE_FAILED.equals(iee.getErrorCode())) {
         throw iee;

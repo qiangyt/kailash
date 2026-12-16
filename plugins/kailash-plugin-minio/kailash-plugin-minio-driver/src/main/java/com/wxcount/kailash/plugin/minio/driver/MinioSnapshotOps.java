@@ -67,7 +67,6 @@ final class MinioSnapshotOps {
                   GetObjectArgs.builder().bucket(bucket).object(objectKey).build())) {
             content = object.readAllBytes();
           }
-
           totalBytes += content.length + utf8Size(userMetadata) + utf8Size(tags);
           if (totalBytes > properties.getSnapshotMaxBytes()) {
             throw new InternalErrorException(
@@ -95,7 +94,6 @@ final class MinioSnapshotOps {
           totalBytes);
       return ref;
     } catch (Exception e) {
-
       if (e instanceof InternalErrorException iee
           && iee.getErrorCode() == SlotErrorCode.SNAPSHOT_FAILED) {
         throw iee;
@@ -164,7 +162,6 @@ final class MinioSnapshotOps {
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT, "snapshot does not exist: " + snapshotRef);
     } catch (JacksonException | IllegalStateException | SnapshotStoreException e) {
-
       throw new InternalErrorException(
           SlotErrorCode.RESTORE_FAILED,
           "snapshot payload corrupt or unreadable, ref=" + snapshotRef,
@@ -174,7 +171,6 @@ final class MinioSnapshotOps {
 
   @SuppressWarnings("PMD.UseConcurrentHashMap")
   private static Map<String, String> userMetadataOf(StatObjectResponse stat) {
-
     Map<String, String> out = new LinkedHashMap<>();
     for (Map.Entry<String, String> entry : stat.userMetadata()) {
       out.put(entry.getKey(), entry.getValue());

@@ -126,7 +126,6 @@ class SlotQueryServiceTest {
   void pageSlots_nullConnectionPassedThrough_unknownCategoryFailsFast() {
     SlotEntity noConnection = slotEntity("kg-nocx", null);
     noConnection.setConnection(null);
-
     noConnection.setStatus(SlotStatus.ALLOCATING);
     SlotEntity corrupted = slotEntity("kg-corrupt", null);
     corrupted.setConnection(null);
@@ -366,12 +365,10 @@ class SlotQueryServiceTest {
     CriteriaQuery<SnapshotEntity> cq = deepCq();
     CriteriaBuilder cb = mock(CriteriaBuilder.class, Answers.RETURNS_DEEP_STUBS);
     spec.getValue().toPredicate(root, cq, cb);
-
     Path<?> ownerPath = root.get("owner");
 
     verify(cb).equal(ownerPath, USER.userId());
     verify(cq, never()).subquery(String.class);
-
     verify(cb).equal(root.get("slotId"), "s-1");
   }
 
@@ -394,11 +391,8 @@ class SlotQueryServiceTest {
         root.get("owner");
 
     verify(cb).equal(ownerPath, USER.userId());
-
     verify(cb, never()).isNull( any());
-
     verify(cb, never()).or( any(), any());
-
     verify(cq, never()).subquery(String.class);
   }
 
@@ -431,7 +425,6 @@ class SlotQueryServiceTest {
     spec.getValue().toPredicate(root, cq, cb);
 
     verify(cb, never()).equal( any(), any());
-
     verify(cq, never()).subquery(String.class);
   }
 
@@ -499,9 +492,7 @@ class SlotQueryServiceTest {
 
     assertThat(page.getContent().get(0).ownerUsername()).isEqualTo("dev-1");
     assertThat(page.getContent().get(0).ownerNickName()).isEqualTo("Dev One");
-
     verify(userRepository, never()).findAllById( any());
-
   }
 
   @Test
@@ -606,9 +597,7 @@ class SlotQueryServiceTest {
         .toPredicate(root, deepCq(), mock(CriteriaBuilder.class, Answers.RETURNS_DEEP_STUBS));
 
     verify(root.get("owner")).in(Set.of("u5"));
-
     verify(userRepository, never()).findByUsername( any());
-
   }
 
   private Page<SlotView> pageSlotsAsUser() {
@@ -627,11 +616,9 @@ class SlotQueryServiceTest {
     Page<SlotView> page = pageSlotsAsUser();
 
     SlotView view = page.getContent().get(0);
-
     assertThat(view.connection()).isInstanceOf(RedisConnection.class);
     assertThat(view.connection().host()).isEqualTo("127.0.0.1");
     assertThat(((RedisConnection) view.connection()).channelPrefix()).isEqualTo("kg_ab12cd34");
-
     assertThat(view.urls().keySet()).containsExactly("redis", "redisAuth");
     assertThat(view.urls().get("redis")).isEqualTo("redis://127.0.0.1:6379/3");
     assertThat(view.urls().get("redisAuth")).isEqualTo("redis://u:p@127.0.0.1:6379/3");

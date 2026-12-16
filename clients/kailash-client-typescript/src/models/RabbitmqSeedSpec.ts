@@ -25,15 +25,10 @@ import {
 } from './BindingDecl';
 
 export interface RabbitmqSeedSpec {
-
     bindings?: Array<BindingDecl>;
-
     category?: string;
-
     empty?: boolean;
-
     exchanges?: Array<ExchangeDecl>;
-
     queues?: Array<QueueDecl>;
 }
 

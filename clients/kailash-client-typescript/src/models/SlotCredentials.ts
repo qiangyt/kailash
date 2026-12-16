@@ -2,13 +2,9 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface SlotCredentials {
-
     password?: string;
-
     token?: string;
-
     username?: string;
 }
 

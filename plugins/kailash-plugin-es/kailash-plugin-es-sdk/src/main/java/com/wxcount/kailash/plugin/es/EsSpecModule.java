@@ -27,7 +27,6 @@ public class EsSpecModule implements SpecModule {
 
   @Override
   public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
-
     return ((EsConnection) connection).deriveUrls(credentials);
   }
 

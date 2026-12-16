@@ -21,7 +21,6 @@
     <description>hatchet plugin runtime (HatchetSlotDriver per-instance admin client/meta-pg pool + HatchetAdminClient + wiring classes, package com.wxcount.kailash.plugin.hatchet.driver; admin endpoint trio in package com.wxcount.kailash.plugin.hatchet.admin) — implements the kailash-sdk SlotDriver SPI (tenant/token slot lifecycle; instance pool 2026-09-03: hatchet engine from registered instances, containers only in src/it)</description>
 
     <dependencies>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-sdk</artifactId>
@@ -29,24 +28,20 @@
             <classifier>tests</classifier>
             <scope>test</scope>
         </dependency>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-plugin-hatchet-sdk</artifactId>
             <version>${project.version}</version>
         </dependency>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>wxcount-common</artifactId>
         </dependency>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>wxcount-hatchet</artifactId>
             <version>${wxcount.version}</version>
         </dependency>
-
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers</artifactId>
@@ -57,22 +52,18 @@
             <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
-
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
         </dependency>
-
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
-
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
         </dependency>
-
         <dependency>
             <groupId>com.zaxxer</groupId>
             <artifactId>HikariCP</artifactId>
@@ -111,7 +102,6 @@
             <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>wxcount-common-test</artifactId>
@@ -121,7 +111,6 @@
 
     <build>
         <plugins>
-
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
@@ -134,7 +123,6 @@
                     </excludes>
                 </configuration>
             </plugin>
-
         </plugins>
     </build>
 

@@ -28,7 +28,6 @@ class MysqlSnapshotCodecTest {
 
   @Test
   void roundtrip_allMappedTypes_classAndValueBothEqual() {
-
     List<Object> values =
         Arrays.asList(
             null,
@@ -87,7 +86,6 @@ class MysqlSnapshotCodecTest {
 
   @Test
   void encode_unmappedType_failFastWithTypeName() {
-
     TableDump dump = new TableDump(List.of("c"), List.of(List.of(UUID.randomUUID())));
     MysqlSnapshot snap =
         new MysqlSnapshot("s", "db", List.of("t"), Map.of("t", dump), Map.of(), null, null);
@@ -97,7 +95,6 @@ class MysqlSnapshotCodecTest {
 
   @Test
   void decode_unknownTag_failFastWithTagName() {
-
     byte[] tampered =
         "{\"slotId\":\"s\",\"database\":\"d\",\"insertOrder\":[],\"tables\":{\"t\":{\"columns\":[\"c\"],\"rows\":[[{\"type\":\"WHATEVER\",\"value\":null}]]}},\"autoIncrements\":{}}"
             .getBytes();
@@ -115,7 +112,6 @@ class MysqlSnapshotCodecTest {
     TableDump t1 =
         new TableDump(
             List.of("id", "name"),
-
             List.of(Arrays.asList(1, "a"), Arrays.asList(2, null), Arrays.asList(3, "café")));
     TableDump t2 = new TableDump(List.of("b"), List.of(List.of(new byte[] {9})));
     MysqlSnapshot snap =
@@ -181,7 +177,6 @@ class MysqlSnapshotCodecTest {
     MysqlSnapshot back = MysqlSnapshotCodec.decode(MysqlSnapshotCodec.encode(snap));
     List<List<Object>> backRows = back.tables().get("t").rows();
     assertThat(backRows).hasSize(2000);
-
     for (int i = 0; i < 2000; i++) {
       List<Object> want = rows.get(i);
       List<Object> got = backRows.get(i);

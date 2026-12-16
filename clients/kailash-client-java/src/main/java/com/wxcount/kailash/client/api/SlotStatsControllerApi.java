@@ -29,10 +29,8 @@ public class SlotStatsControllerApi implements com.wxcount.kailash.sdk.api.SlotS
       String sort,
       String owner) {
     String path = "/api/slot-stats/hourly";
-
     StringBuilder queryBuilder = new StringBuilder(256);
     if (category != null) {
-
       for (String item : category) {
         queryBuilder
             .append(queryBuilder.length() == 0 ? "?category=" : "&category=")
@@ -91,7 +89,6 @@ public class SlotStatsControllerApi implements com.wxcount.kailash.sdk.api.SlotS
       String sort,
       String owner) {
     String path = "/api/slot-stats/samples";
-
     StringBuilder queryBuilder = new StringBuilder(256);
     if (slotId != null) {
       queryBuilder
@@ -101,7 +98,6 @@ public class SlotStatsControllerApi implements com.wxcount.kailash.sdk.api.SlotS
                   .replace("+", "%20"));
     }
     if (category != null) {
-
       for (String item : category) {
         queryBuilder
             .append(queryBuilder.length() == 0 ? "?category=" : "&category=")

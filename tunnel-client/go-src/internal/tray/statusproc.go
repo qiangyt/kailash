@@ -108,7 +108,6 @@ type statusSourceState struct {
 
 func (s *StatusSource) Run(ctx context.Context) {
 	defer close(s.events)
-
 	defer s.startWG.Wait()
 
 	state := statusSourceState{delay: s.backoff.Initial}
@@ -144,7 +143,6 @@ func (s *StatusSource) startWatcher(ctx context.Context) (watcherResult, bool) {
 		result := watcherResult{out: out, wait: wait, stop: stop, err: err}
 		select {
 		case results <- result:
-
 		case <-abandoned:
 			cleanupWatcherResult(result)
 		}
@@ -266,7 +264,6 @@ func (s *StatusSource) notifyAvailability(ctx context.Context, state *statusSour
 	if err != nil {
 		errText = err.Error()
 	}
-
 	if state.availabilitySet && state.available == available && (available || state.availabilityErr == errText) {
 		return true
 	}
@@ -301,7 +298,6 @@ func waitForBackoff(ctx context.Context, delay time.Duration) bool {
 }
 
 func newLimitedLineReader(reader io.Reader) *bufio.Reader {
-
 	return bufio.NewReaderSize(reader, maxStatusLineBytes+1)
 }
 
@@ -347,7 +343,6 @@ func (w *ProcessWatcher) Start() (io.Reader, func() error, func(), error) {
 		command = newCommand
 	}
 	cmd := command(w.CLIPath, []string{"status", "--watch", "--json"}, nil)
-
 	if cmd.Env == nil {
 		cmd.Env = os.Environ()
 	}

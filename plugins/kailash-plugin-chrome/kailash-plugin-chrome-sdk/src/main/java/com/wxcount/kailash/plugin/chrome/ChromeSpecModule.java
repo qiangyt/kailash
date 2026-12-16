@@ -30,7 +30,6 @@ public class ChromeSpecModule implements SpecModule {
 
   @Override
   public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
-
     return ((ChromeConnection) connection).deriveUrls(credentials);
   }
 

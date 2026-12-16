@@ -40,7 +40,6 @@ class SlotTimeoutSweeperTest {
             slotFacade,
             new SlotTimeoutProperties(),
             org.mockito.Mockito.mock(KailashMetrics.class));
-
     when(slotFacade.listStuckTransitional(any())).thenReturn(List.of());
   }
 
@@ -75,9 +74,7 @@ class SlotTimeoutSweeperTest {
     sweeper.sweep();
 
     verify(slotFacade).releaseInternal("slot-x", TriggerSource.SWEEPER);
-
     verify(slotFacade, never()).release( anyString());
-
   }
 
   @Test
@@ -112,9 +109,7 @@ class SlotTimeoutSweeperTest {
     sweeper.sweep();
 
     verify(slotFacade).listExpiredSlots();
-
     verify(slotFacade, never()).releaseInternal( anyString(), any());
-
   }
 
   @Test

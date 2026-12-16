@@ -48,9 +48,7 @@ class RelayAlivePollerTest {
 
     assertThat(client.aliveCalls).isEqualTo(1);
     assertThat(client.requestedSlotIds).containsExactlyInAnyOrder("slot-a", "slot-b");
-
     verify(slotA, never()).closeBoth( anyInt(), anyString());
-
     verify(slotB).closeBoth(1000, "slot released");
   }
 
@@ -71,11 +69,8 @@ class RelayAlivePollerTest {
     assertThatCode(poller::pollOnce).doesNotThrowAnyException();
 
     assertThat(client.aliveCalls).isEqualTo(1);
-
     verify(slotA, never()).closeBoth( anyInt(), anyString());
-
     verify(slotB, never()).closeBoth( anyInt(), anyString());
-
   }
 
   @Test

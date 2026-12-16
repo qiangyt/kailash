@@ -66,14 +66,12 @@ class PgSpecModuleTest {
   @Test
   void module_toSeedPayload_delegatesToTranslator() {
     PgSlotSpec spec = new PgSlotSpec("logs", new PgSeedSpec(List.of()), null);
-
     org.assertj.core.api.Assertions.assertThat(new PgSpecModule().toSeedPayload(spec)).isNull();
   }
 
   @Test
   void module_toSeedPayload_twoArg_delegatesToTranslator() {
     PgSlotSpec persisted = new PgSlotSpec("logs", new PgSeedSpec(List.of()), null);
-
     org.assertj.core.api.Assertions.assertThat(
             new PgSpecModule().toSeedPayload(persisted, new PgSeedSpec(List.of())))
         .isNull();
@@ -81,14 +79,12 @@ class PgSpecModuleTest {
 
   @Test
   void payloadType_isPgSeedPayload() {
-
     assertEquals(PgSeedPayload.class, module.payloadType());
     assertTrue(SeedPayload.class.isAssignableFrom(module.payloadType()));
   }
 
   @Test
   void gaugeFields_documentsConnectionWatermarkKeys() {
-
     List<GaugeFieldDoc> fields = module.gaugeFields();
     assertEquals(2, fields.size());
     assertEquals("connections", fields.get(0).name());

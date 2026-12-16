@@ -56,7 +56,6 @@ public class SlotStatsSampleEntity {
   private String extraJson;
 
   public SlotStatsSampleEntity() {
-
   }
 
   public Long getId() {

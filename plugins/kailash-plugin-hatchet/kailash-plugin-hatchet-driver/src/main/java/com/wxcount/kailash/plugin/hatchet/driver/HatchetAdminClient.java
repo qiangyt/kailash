@@ -67,12 +67,10 @@ public final class HatchetAdminClient implements AutoCloseable {
 
   static CloseableHttpClient newHttpClient() {
     return HttpClients.custom()
-
         .disableCookieManagement()
         .setDefaultRequestConfig(
             RequestConfig.custom()
                 .setConnectTimeout(Timeout.ofSeconds(5))
-
                 .setResponseTimeout(Timeout.ofSeconds(30))
                 .build())
         .build();
@@ -225,12 +223,10 @@ public final class HatchetAdminClient implements AutoCloseable {
   }
 
   static boolean isSlugConflict(ClassicHttpResponse resp) {
-
     try {
       String body = readBody(resp.getEntity());
       return body.contains("already exists");
     } catch (IOException e) {
-
       log.warn(
           "[hatchet-admin] slug conflict detection failed to read body, treating as generic 400",
           e);
@@ -246,7 +242,6 @@ public final class HatchetAdminClient implements AutoCloseable {
     if (entity == null) {
       return "";
     }
-
     return new String(EntityUtils.toByteArray(entity), StandardCharsets.UTF_8);
   }
 }

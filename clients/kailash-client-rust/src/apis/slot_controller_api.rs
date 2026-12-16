@@ -28,7 +28,6 @@ pub enum SnapshotError {
 }
 
 pub async fn acquire(configuration: &configuration::Configuration, acquire_request: models::AcquireRequest) -> Result<models::Slot, Error<AcquireError>> {
-
     let p_body_acquire_request = acquire_request;
 
     let uri_str = format!("{}/api/slots", configuration.base_path);
@@ -65,7 +64,6 @@ pub async fn acquire(configuration: &configuration::Configuration, acquire_reque
 }
 
 pub async fn provision(configuration: &configuration::Configuration, slot_id: &str, provision_request: models::ProvisionRequest) -> Result<(), Error<ProvisionError>> {
-
     let p_path_slot_id = slot_id;
     let p_body_provision_request = provision_request;
 
@@ -92,7 +90,6 @@ pub async fn provision(configuration: &configuration::Configuration, slot_id: &s
 }
 
 pub async fn release(configuration: &configuration::Configuration, slot_id: &str) -> Result<(), Error<ReleaseError>> {
-
     let p_path_slot_id = slot_id;
 
     let uri_str = format!("{}/api/slots/{slotId}", configuration.base_path, slotId=crate::apis::urlencode(p_path_slot_id));
@@ -117,7 +114,6 @@ pub async fn release(configuration: &configuration::Configuration, slot_id: &str
 }
 
 pub async fn snapshot(configuration: &configuration::Configuration, slot_id: &str, snapshot_create_request: Option<models::SnapshotCreateRequest>) -> Result<models::Snapshot, Error<SnapshotError>> {
-
     let p_path_slot_id = slot_id;
     let p_body_snapshot_create_request = snapshot_create_request;
 

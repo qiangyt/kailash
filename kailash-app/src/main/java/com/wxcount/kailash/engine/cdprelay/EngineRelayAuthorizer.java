@@ -19,7 +19,6 @@ public final class EngineRelayAuthorizer implements RelayAuthorizer {
 
   @Override
   public SlotView authorize(String slotId) {
-
     return slotFacade.relaySlotView(slotFacade.relayCheckConnect(slotId, AuthContext.get()));
   }
 }

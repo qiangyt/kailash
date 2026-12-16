@@ -64,7 +64,6 @@ public class CategoryFacade implements CategoriesApi {
   @Override
   @Transactional
   public void enable(String category) {
-
     long startMillis = System.currentTimeMillis();
     Authz.requireRoot(AuthContext.get(), "category enable/disable");
     categoryService.requireKnown(category);
@@ -85,17 +84,13 @@ public class CategoryFacade implements CategoriesApi {
 
   @Override
   public void disable(String category) {
-
     long startMillis = System.currentTimeMillis();
-
     Authz.requireRoot(AuthContext.get(), "category enable/disable");
     categoryService.requireKnown(category);
     long[] activeOut = {-1};
     try {
-
       self.getObject().disableInTransaction(category, activeOut, startMillis);
     } catch (ConflictException e) {
-
       auditService.record(
           AuditEventRecord.builder()
               .eventType(AuditEventType.CATEGORY_DISABLE)

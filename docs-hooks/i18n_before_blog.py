@@ -8,7 +8,6 @@ from collections.abc import Callable
 from mkdocs.config.defaults import MkDocsConfig
 
 def on_config(config: MkDocsConfig) -> MkDocsConfig:
-
     events: list[Callable[..., object]] = config.plugins.events["files"]
     for method in list(events):
         owner: object = getattr(method, "__self__", None)

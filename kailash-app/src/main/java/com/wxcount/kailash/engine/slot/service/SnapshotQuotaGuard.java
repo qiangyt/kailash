@@ -53,7 +53,6 @@ public class SnapshotQuotaGuard {
                 + " (kailash.snapshot.max-per-owner)");
       }
     }
-
     Long maxBytesPerOwner =
         environment.getProperty("kailash.snapshot.max-bytes-per-owner", Long.class, null);
     if (maxBytesPerOwner != null) {

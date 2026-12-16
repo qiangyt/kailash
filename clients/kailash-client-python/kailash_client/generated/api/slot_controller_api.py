@@ -352,7 +352,6 @@ class SlotControllerApi:
 
         if slot_id is not None:
             _path_params['slotId'] = slot_id
-
         if provision_request is not None:
             _body_params = provision_request
 
@@ -695,7 +694,6 @@ class SlotControllerApi:
 
         if slot_id is not None:
             _path_params['slotId'] = slot_id
-
         if snapshot_create_request is not None:
             _body_params = snapshot_create_request
 

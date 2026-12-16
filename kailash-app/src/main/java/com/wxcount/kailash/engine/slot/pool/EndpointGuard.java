@@ -19,7 +19,6 @@ public final class EndpointGuard {
     if (endpointOrUrl == null || endpointOrUrl.isBlank()) {
       return;
     }
-
     if (endpointOrUrl.startsWith("stub://")) {
       return;
     }
@@ -35,7 +34,6 @@ public final class EndpointGuard {
     try {
       addresses = InetAddress.getAllByName(host);
     } catch (Exception e) {
-
       if (log.isDebugEnabled()) {
         log.debug("[endpoint-guard] DNS resolution failed for host={}, passing to probe", host, e);
       }

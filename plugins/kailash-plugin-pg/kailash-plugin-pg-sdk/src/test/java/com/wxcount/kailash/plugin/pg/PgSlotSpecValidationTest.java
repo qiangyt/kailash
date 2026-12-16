@@ -47,7 +47,6 @@ class PgSlotSpecValidationTest {
 
   @Test
   void pgSlotSpec_nestedSeedCascadesValidation() {
-
     PgSlotSpec spec = new PgSlotSpec("s1", new PgSeedSpec(null), null);
     spec.setCallerApp("kailash-it");
     spec.setTimeoutSeconds(600);

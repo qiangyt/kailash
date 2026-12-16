@@ -108,10 +108,8 @@ class MysqlSlotDriverSpiExplicitTest {
 
     assertThatThrownBy(() -> spyDriver.acquireWithSnapshot(SHELL, null, "mysql-snap-nonexistent"))
         .isInstanceOf(BadRequestException.class);
-
     ArgumentCaptor<ShellRequest> torn = ArgumentCaptor.forClass(ShellRequest.class);
     verify(spyDriver).deprovision(torn.capture());
-
     assertThat(torn.getValue().slotId()).isEqualTo("slot-1");
     assertThat(torn.getValue().resourceName()).isEqualTo("kg-abcdef01-x");
     assertThat(torn.getValue().slotUsername()).isEqualTo("u");

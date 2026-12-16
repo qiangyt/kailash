@@ -50,9 +50,7 @@ class ClasspathVersionConflictDetectorTest {
   @Test
   void skipsNonFileAndUnparseableUrls(@TempDir Path tmp) throws Exception {
     URL[] urls = {
-
       new URL("http://example.invalid/lib-a-9.9.jar"),
-
       new URL("file://" + tmp.resolve("bad jar.jar")),
       miniJar(tmp, "com.example", "lib-a", "1.0").toUri().toURL(),
     };
@@ -61,7 +59,6 @@ class ClasspathVersionConflictDetectorTest {
 
   @Test
   void nonUrlClassLoaderYieldsEmpty() {
-
     assertThat(ClasspathVersionConflictDetector.detect(ClassLoader.getPlatformClassLoader()))
         .isEmpty();
   }
@@ -74,7 +71,6 @@ class ClasspathVersionConflictDetectorTest {
 
   @Test
   void incompleteCoordinatesSkipped(@TempDir Path tmp) throws Exception {
-
     Path jar = tmp.resolve("broken-coords-1.0.jar");
     try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
       out.putNextEntry(new JarEntry("META-INF/maven/com.example/broken-coords/pom.properties"));
@@ -89,7 +85,6 @@ class ClasspathVersionConflictDetectorTest {
 
   @Test
   void corruptJarSkipped(@TempDir Path tmp) throws Exception {
-
     Path jar = tmp.resolve("corrupt-1.0.jar");
     Files.writeString(jar, "this is not a zip archive");
     assertThat(

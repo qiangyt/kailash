@@ -10,7 +10,6 @@ import { KailashClient } from "../src/client";
 import { KailashApiError } from "../src/errors";
 
 function jsonResponse(status: number, body: unknown): Response {
-
   const bodyText = status === 204 ? null : JSON.stringify(body);
   return new Response(bodyText, {
     status,
@@ -127,7 +126,6 @@ describe("KailashApiError unified error presentation", () => {
 
     expect(err.status).toBe(403);
     expect(err.messageKey).toBeUndefined();
-
     expect(err.message).toMatch(/^(Forbidden|HTTP 403)$/);
   });
 

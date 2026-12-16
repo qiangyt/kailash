@@ -54,7 +54,6 @@ public final class PgIdentifierValidator {
   private static final Pattern PG_IDENTIFIER = Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]{0,62}$");
 
   private PgIdentifierValidator() {
-
   }
 
   /**

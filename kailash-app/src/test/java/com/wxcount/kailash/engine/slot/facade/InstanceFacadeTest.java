@@ -41,7 +41,6 @@ class InstanceFacadeTest {
     when(instanceService.list("mysql", null)).thenReturn(List.of());
 
     assertThat(facade.listInstances("mysql")).isEmpty();
-
     verify(instanceService).list("mysql", null);
   }
 

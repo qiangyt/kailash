@@ -31,7 +31,6 @@ func (m *Monitor) Alive() bool {
 	defer windows.CloseHandle(h)
 	created, err := processCreationTime(h)
 	if err != nil {
-
 		return true
 	}
 	return parentPresent(true, created, m.childCreated)

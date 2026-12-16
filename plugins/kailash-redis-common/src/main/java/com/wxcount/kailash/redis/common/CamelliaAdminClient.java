@@ -82,7 +82,6 @@ public class CamelliaAdminClient implements AutoCloseable {
     try {
       return MAPPER.readValue(body, ROUTE_SUMMARIES);
     } catch (JacksonException e) {
-
       throw new CamelliaAdminException(
           200, "GET /admin/routes -> 200 but body is not a parseable route list: " + body, e);
     }
@@ -133,7 +132,6 @@ public class CamelliaAdminClient implements AutoCloseable {
     try {
       response = http.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
     } catch (IOException e) {
-
       throw new CamelliaAdminBackendException(
           "camellia admin api unreachable: " + method + " " + path, e);
     } catch (InterruptedException e) {

@@ -18,25 +18,15 @@ import {
 } from './SlotCredentials';
 
 export interface PgSlotSpec {
-
     callerApp: string;
-
     callerRun: string;
-
     category?: string;
-
     createSchemaPrivilege?: boolean;
-
     precreateResource?: boolean;
-
     requestedCredentials?: SlotCredentials;
-
     schemaSuffix: string;
-
     seed?: PgSeedSpec;
-
     timeoutSeconds: number;
-
     version?: string;
 }
 

@@ -17,7 +17,6 @@ func ProcessAliveState(pid int, expected ...string) ProcessState {
 	}
 	comm, ok := commandOf(pid)
 	if !ok {
-
 		return ProcessUnknown
 	}
 	for _, expect := range expected {

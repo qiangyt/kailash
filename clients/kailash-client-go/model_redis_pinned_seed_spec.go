@@ -9,7 +9,6 @@ var _ MappedNullable = &RedisPinnedSeedSpec{}
 type RedisPinnedSeedSpec struct {
 	Category *string `json:"category,omitempty"`
 	Empty    *bool   `json:"empty,omitempty"`
-
 	Entries []SeedEntry `json:"entries,omitempty"`
 }
 

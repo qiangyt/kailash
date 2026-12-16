@@ -32,7 +32,6 @@ class IdMapTest {
 
     assertThat(idMap.takeCommand(upstreamId))
         .isEqualTo(new IdMap.PendingCommand(42L, "Target.getTargets"));
-
     assertThat(idMap.takeCommand(upstreamId)).isNull();
   }
 
@@ -63,7 +62,6 @@ class IdMapTest {
     assertThat(own2).isGreaterThan(own1);
 
     assertThat(idMap.registerCommand(1L, "Page.enable")).isLessThan(IdMap.OWN_ID_BASE);
-
     assertThat(idMap.takeCommand(own1)).isNull();
   }
 

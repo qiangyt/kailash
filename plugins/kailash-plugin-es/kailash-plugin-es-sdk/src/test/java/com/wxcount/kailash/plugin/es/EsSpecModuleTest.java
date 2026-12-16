@@ -54,7 +54,6 @@ class EsSpecModuleTest {
   @Test
   void module_toSeedPayload_twoArg_delegatesToTranslator() {
     EsSlotSpec persisted = new EsSlotSpec("logs", null, new EsSeedSpec(List.of()), null);
-
     org.assertj.core.api.Assertions.assertThat(
             new EsSpecModule().toSeedPayload(persisted, new EsSeedSpec(List.of())))
         .isNull();
@@ -62,7 +61,6 @@ class EsSpecModuleTest {
 
   @Test
   void payloadType_isEsSeedPayload() {
-
     org.assertj.core.api.Assertions.assertThat(module.payloadType()).isEqualTo(EsSeedPayload.class);
     org.assertj.core.api.Assertions.assertThat(
             com.wxcount.kailash.sdk.dto.SeedPayload.class.isAssignableFrom(module.payloadType()))

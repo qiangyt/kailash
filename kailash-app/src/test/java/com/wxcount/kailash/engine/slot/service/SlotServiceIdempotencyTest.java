@@ -56,7 +56,6 @@ class SlotServiceIdempotencyTest {
 
   @BeforeAll
   static void installMapper() {
-
     KailashMetaJson.install(
         JsonMapper.builder()
             .registerSubtypes(EngineTestSlotSpec.class, SeedOrderTestSpec.class)
@@ -182,7 +181,6 @@ class SlotServiceIdempotencyTest {
   @Test
   @DisplayName("sameSpec：树比较字段序无关（嵌套 Map 同值不同键序等价）；不同值不等；null 语义")
   void sameSpecNormalization() {
-
     SlotSpec a = new EngineTestSlotSpec("idx-1", null);
     SlotSpec b = new EngineTestSlotSpec("idx-1", null);
     SlotSpec c = new EngineTestSlotSpec("idx-2", null);
@@ -190,7 +188,6 @@ class SlotServiceIdempotencyTest {
     assertThat(service.sameSpec(a, c)).isFalse();
     assertThat(service.sameSpec(null, null)).isTrue();
     assertThat(service.sameSpec(a, null)).isFalse();
-
     Map<String, Object> docA = new LinkedHashMap<>();
     docA.put("host", "h1");
     docA.put("port", 9200);
@@ -203,14 +200,12 @@ class SlotServiceIdempotencyTest {
                 new SeedOrderTestSpec(List.of(docAReordered))))
         .as("同值不同键序的嵌套 Map 文档必须判等价（字段序无关）")
         .isTrue();
-
     Map<String, Object> docB = new LinkedHashMap<>(docA);
     docB.put("port", 9201);
     assertThat(
             service.sameSpec(
                 new SeedOrderTestSpec(List.of(docA)), new SeedOrderTestSpec(List.of(docB))))
         .isFalse();
-
     assertThat(KailashMetaJson.mapper().writeValueAsString(a))
         .isEqualTo(KailashMetaJson.mapper().writeValueAsString(a));
   }

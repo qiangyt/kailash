@@ -28,7 +28,6 @@ class EsSeedPayloadTest {
     assertThat(payload.indexConfig()).isEqualTo(indexConfig);
     assertThat(payload.seedDocs()).isNull();
     assertThat(payload.templates()).isEmpty();
-
     assertThat(payload.templates()).isNotNull();
   }
 

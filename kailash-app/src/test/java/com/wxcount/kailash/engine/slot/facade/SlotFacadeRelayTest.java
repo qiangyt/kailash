@@ -50,7 +50,6 @@ class SlotFacadeRelayTest {
 
   private final SlotService slotService = mock(SlotService.class);
   private final InstanceService instanceService = mock(InstanceService.class);
-
   private final SlotFacade facade =
       new SlotFacade(
           slotService,
@@ -95,7 +94,6 @@ class SlotFacadeRelayTest {
       "404: slot missing NotFoundException(SLOT_NOT_FOUND) (ahead of the ownership check to prevent enumeration)")
   void relayCheckConnect_missingSlot_notFound404() {
     when(slotService.findSlot("no-such-slot")).thenReturn(Optional.empty());
-
     when(slotService.slotNotFound("no-such-slot"))
         .thenReturn(
             new NotFoundException(SlotErrorCode.SLOT_NOT_FOUND, "slot not found: no-such-slot"));
@@ -301,9 +299,7 @@ class SlotFacadeRelayTest {
               assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.FORBIDDEN);
               assertThat(e.getMessage()).contains("requires AGENT or ROOT");
             });
-
     verify(slotService, never()).findAliveSlotIds( any());
-
   }
 
   @Test

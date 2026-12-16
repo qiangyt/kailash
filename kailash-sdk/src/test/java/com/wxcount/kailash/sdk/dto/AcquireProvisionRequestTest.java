@@ -28,7 +28,6 @@ class AcquireProvisionRequestTest {
 
   @Test
   void acquireRequest_specWhenFullConstructor_snapshotIdNull() {
-
     AcquireRequest req = new AcquireRequest(null, WhenFull.WAIT);
     assertNull(req.spec());
     assertNull(req.snapshotId());
@@ -37,7 +36,6 @@ class AcquireProvisionRequestTest {
 
   @Test
   void acquireRequest_fourArgsConstructor_idempotencyKeyNull() {
-
     AcquireRequest req = new AcquireRequest(null, "snap-1", WhenFull.WAIT, "client-1");
     assertNull(req.spec());
     assertEquals("snap-1", req.snapshotId());

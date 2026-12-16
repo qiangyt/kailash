@@ -36,7 +36,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
       int size,
       String sort) {
     String path = "/api/audit/events";
-
     StringBuilder queryBuilder = new StringBuilder(256);
     if (slotId != null) {
       queryBuilder
@@ -140,7 +139,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
       java.time.Instant from,
       java.time.Instant to) {
     String path = "/api/audit/events/export";
-
     StringBuilder queryBuilder = new StringBuilder(256);
     if (slotId != null) {
       queryBuilder
@@ -213,7 +211,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
     if (queryBuilder.length() > 0) {
       path = path + queryBuilder;
     }
-
     return apiClient.exchange().getStream(path);
   }
 
@@ -221,7 +218,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
   @Override
   public long auditPurge(java.time.Instant before) {
     String path = "/api/audit/events";
-
     StringBuilder queryBuilder = new StringBuilder(256);
     if (before != null) {
       queryBuilder
@@ -233,7 +229,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
     if (queryBuilder.length() > 0) {
       path = path + queryBuilder;
     }
-
     Long boxed = apiClient.exchange().delete(path, Long.class);
     return boxed == null ? 0L : boxed;
   }
@@ -255,7 +250,6 @@ public class AuditControllerApi implements com.wxcount.kailash.sdk.api.AuditApi 
   public com.wxcount.kailash.sdk.dto.audit.AuditStatsResult auditStats(
       String groupBy, java.time.Instant from, java.time.Instant to, String granularity) {
     String path = "/api/audit/stats";
-
     StringBuilder queryBuilder = new StringBuilder(256);
     if (groupBy != null) {
       queryBuilder

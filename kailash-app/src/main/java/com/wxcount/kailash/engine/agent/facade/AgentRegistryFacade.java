@@ -44,7 +44,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Component
 @Slf4j
-
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class AgentRegistryFacade {
 
@@ -100,7 +99,6 @@ public class AgentRegistryFacade {
               placement.weight(),
               request.instances());
     } catch (ConflictException e) {
-
       auditInstanceOwnershipConflict(principal.username(), request.instances(), e);
       throw e;
     }
@@ -108,7 +106,6 @@ public class AgentRegistryFacade {
 
   public void registerEmbedded(AgentMessages.RegisterRequest request) {
     PlacementDeclaration placement = resolvePlacementDeclaration(request.instances());
-
     AccountOwnership ownership = new AccountOwnership(AgentPlacementMeta.POOL_PROVIDER, null);
     requireSiteMatrix(ownership, placement.site());
     for (AgentMessages.RegisterRequest.AgentInstanceSpec spec : request.instances()) {
@@ -131,7 +128,6 @@ public class AgentRegistryFacade {
               placement.weight(),
               request.instances());
     } catch (ConflictException e) {
-
       auditInstanceOwnershipConflict(embeddedProperties.getEmbeddedId(), request.instances(), e);
       throw e;
     }
@@ -147,7 +143,6 @@ public class AgentRegistryFacade {
       List<AgentMessages.RegisterRequest.AgentInstanceSpec> instances) {
     Instant now = Instant.now();
     agentRegistryService.upsertAgent(agentId, pool, tenantId, site, weight, now);
-
     agentRegistryService.findAgentForUpdate(agentId);
 
     Set<String> reportedKeys = new HashSet<>();
@@ -191,7 +186,6 @@ public class AgentRegistryFacade {
               registerFlipContext(prior.previousAgentId()));
         }
         if (prior.wasDownMarked()) {
-
           recoveredFromDown.add(instanceKey(spec.category(), spec.name()));
         }
         auditService.record(
@@ -223,14 +217,12 @@ public class AgentRegistryFacade {
     if (!SlotErrorCode.INSTANCE_AGENT_MISMATCH.equals(conflict.getErrorCode())) {
       return;
     }
-
     Optional<InstanceEntity> clash =
         instances.stream()
             .map(spec -> instanceService.findInstance(spec.category(), spec.name()).orElse(null))
             .filter(row -> row != null && !agentId.equals(row.getAgentId()))
             .findFirst();
     if (clash.isEmpty()) {
-
       log.warn(
           "[agent-registry] ownership-conflict instance not locatable for audit (row deleted"
               + " concurrently between rollback and lookup), agentId={}, conflict={}",
@@ -329,7 +321,6 @@ public class AgentRegistryFacade {
   @Transactional
   public void heartbeatInTransaction(
       String agentId, List<AgentMessages.HeartbeatRequest.AgentInstanceHealth> instances) {
-
     List<InstanceEntity> owned = new ArrayList<>(instances.size());
     for (AgentMessages.HeartbeatRequest.AgentInstanceHealth health : instances) {
       InstanceEntity instance =
@@ -374,7 +365,6 @@ public class AgentRegistryFacade {
       InstanceService.HealthVerdict verdict =
           InstanceService.resolveHeartbeatHealth(
               instance.isHealthy(), instance.getProbeFailures(), health.healthy(), threshold);
-
       int applied =
           verdict.healthy()
               ? instanceService.updateAgentInstanceHealthRecovered(
@@ -395,11 +385,9 @@ public class AgentRegistryFacade {
                   verdict.probeFailures(),
                   instance.isHealthy(),
                   instance.getProbeFailures());
-
       instanceService.updateAgentInstanceGauges(
           health.category(), health.name(), agentId, health.gauges());
       if (applied == 0) {
-
         log.warn(
             "[agent-registry] heartbeat superseded by concurrent state change (verdict dropped,"
                 + " next beat re-evaluates), instance={}/{}, agentId={},"
@@ -545,7 +533,6 @@ public class AgentRegistryFacade {
             + ")";
     Map<String, Object> downContext =
         downFlipContext(reason, agent.getLastHeartbeatAt(), staleDetail);
-
     List<InstanceEntity> instances =
         instanceService.listAgentInstances(agentId).stream()
             .sorted(
@@ -577,7 +564,6 @@ public class AgentRegistryFacade {
           instanceService.markAgentInstanceDownStaleDetail(
               row.getCategory(), row.getName(), agentId, now, staleDetail);
       if (markedEpisode > 0) {
-
         markedDown.add(row.getCategory() + "/" + row.getName());
       }
     }

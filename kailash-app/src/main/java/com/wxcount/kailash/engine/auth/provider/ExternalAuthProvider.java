@@ -65,7 +65,6 @@ public class ExternalAuthProvider implements AuthProvider {
   public AuthContext.CurrentUser authenticate(HttpServletRequest request) {
     String header = request.getHeader(HttpHeaders.AUTHORIZATION);
     if (header == null || !header.startsWith("Bearer ")) {
-
       log.warn(
           "[auth-external] non-Bearer channel rejected: hasHeader={}, scheme={}, path={}",
           header != null,
@@ -76,7 +75,6 @@ public class ExternalAuthProvider implements AuthProvider {
     JWTClaimsSet claims = jwksVerifier.verify(header.substring("Bearer ".length()));
     String sub = claims.getSubject();
     if (sub == null || sub.isBlank()) {
-
       log.warn("[auth-external] token missing sub (identity anchor): iss={}", claims.getIssuer());
       throw new UnauthorizedException(AuthErrorCode.UNAUTHENTICATED);
     }
@@ -101,7 +99,6 @@ public class ExternalAuthProvider implements AuthProvider {
     try {
       name = claims.getStringClaim(NAME_CLAIM);
     } catch (ParseException e) {
-
       return sub;
     }
     return name == null || name.isBlank() ? sub : name;
@@ -121,7 +118,6 @@ public class ExternalAuthProvider implements AuthProvider {
     try {
       value = claims.getStringClaim(tenantClaim);
     } catch (ParseException e) {
-
       log.warn(
           "[auth-external] tenant claim is not a string, rejecting (fail-closed): sub={}, claim={}",
           sub,
@@ -130,7 +126,6 @@ public class ExternalAuthProvider implements AuthProvider {
           AuthErrorCode.FORBIDDEN, "tenant claim is not verifiable against the tenant registry");
     }
     if (value == null || value.isBlank()) {
-
       return TenantRegistryService.DEFAULT_TENANT_ID;
     }
     if (!tenantRegistry.isRegistered(value)) {

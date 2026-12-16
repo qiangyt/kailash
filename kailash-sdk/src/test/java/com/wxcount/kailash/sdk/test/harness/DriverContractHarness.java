@@ -141,7 +141,6 @@ public final class DriverContractHarness {
               "step1 metadata", "supportedVersions contains blank pattern: " + versions, null);
           return;
         }
-
         String probe =
             pattern.endsWith(".*") ? pattern.substring(0, pattern.length() - 1) + "0" : pattern;
         if (!VersionMatcher.matches(versions, probe)) {
@@ -179,7 +178,6 @@ public final class DriverContractHarness {
             null);
         return;
       }
-
       OptionalInt third = driver.pickResourceSlot(List.of("0", "1"));
       if (third.isPresent() && (third.getAsInt() == 0 || third.getAsInt() == 1)) {
         report.failure(
@@ -200,7 +198,6 @@ public final class DriverContractHarness {
       return;
     }
     try {
-
       if (catalog.find(driver.categoryId(), instance.name()).isEmpty()) {
         report.failure(
             "step3 probeInstanceHealth",
@@ -238,7 +235,6 @@ public final class DriverContractHarness {
             "step4 acquire", "credentials must contain exactly one group: " + credentials, null);
       }
     }
-
   }
 
   private void step5Provision(
@@ -255,7 +251,6 @@ public final class DriverContractHarness {
     } else {
       report.step("step5 provision skipped (spec seed empty -> engine translates to null payload)");
     }
-
     driver.provision(seedReq, null);
     report.step("step5 provision (null payload) ok (no-op)");
   }
@@ -278,7 +273,6 @@ public final class DriverContractHarness {
         report.failure("step6 probes", "probeStats must return non-null result", null);
         return;
       }
-
       if (stats.docCount() < 0) {
         report.failure(
             "step6 probes",
@@ -389,7 +383,6 @@ public final class DriverContractHarness {
       }
       SequenceRecorder recorder = SequenceRecorder.wrap(driver);
       SlotDriver proxied = recorder.proxy();
-
       proxied.restoreSameNamespace(materializedShellOf(shellReq, out), snapshotRef);
       proxied.restoreSameNamespace(seedReq, snapshotRef);
       if (!recorder.callNamesForSlot(slotId).equals(TwoPhaseSequence.RESTORE_SAME_PAIR)) {
@@ -429,7 +422,6 @@ public final class DriverContractHarness {
       return;
     }
     if (snapshotRef == null) {
-
       report.step("step9 distribution skipped (no snapshot ref — see step7 failure)");
       return;
     }
@@ -503,7 +495,6 @@ public final class DriverContractHarness {
         report.step(
             "step11 poison provision failed as expected: " + expected.getClass().getSimpleName());
       }
-
       driver.deprovision(materializedShellOf(shellReq, out));
       report.step("step11 abort-leg deprovision ok");
       runHook(report, "step11 onDeprovisioned", onDeprovisioned, slotId, out);

@@ -55,7 +55,6 @@ public class RouteReconcileScheduler implements SchedulingConfigurer {
     AuthContext.set("system", "system", UserRole.ROOT);
     try {
       if (!roundLock.tryLock()) {
-
         log.info("[route-reconcile] previous round still running, skip this trigger");
         return;
       }
@@ -69,7 +68,6 @@ public class RouteReconcileScheduler implements SchedulingConfigurer {
         roundLock.unlock();
       }
     } catch (Exception e) {
-
       log.error("[route-reconcile] round failed unexpectedly", e);
     } finally {
       AuthContext.clear();
@@ -93,7 +91,6 @@ public class RouteReconcileScheduler implements SchedulingConfigurer {
             consumeResult(instance, result);
           });
     } catch (Exception e) {
-
       log.warn(
           "[route-reconcile] instance failed this round, skip: category={}, instance={}",
           category,

@@ -36,7 +36,6 @@ class AuthFacadeTest {
 
   @BeforeAll
   static void installMapper() {
-
     KailashMetaJson.install(JsonMapper.builder().build());
   }
 
@@ -79,7 +78,6 @@ class AuthFacadeTest {
       "local (default control): gate not triggered -- passes through to authTokenService.login"
           + " (rate limiting lives inside authenticateBasic, pinned by its own UT/IT)")
   void localMode_gateNotTriggered() {
-
     Mockito.when(authTokenService.login(Mockito.any(), Mockito.any()))
         .thenReturn(new LoginResult("tok-local", Instant.parse("2026-10-07T00:00:00Z")));
 
@@ -115,7 +113,6 @@ class AuthFacadeTest {
 
     assertThatThrownBy(() -> facade.loginWithIp("alice", "wrong-pass", "198.51.100.7"))
         .isInstanceOf(IpLockedException.class);
-
     assertThatThrownBy(() -> facade.loginWithIp("alice", "wrong-pass", "198.51.100.7"))
         .isInstanceOf(IpLockedException.class);
 
@@ -144,7 +141,6 @@ class AuthFacadeTest {
     AuthFacade facade = facadeWithMode("local");
     Mockito.when(authTokenService.login(Mockito.any(), Mockito.any()))
         .thenThrow(new IpLockedException());
-
     java.lang.reflect.Field ledgerField = AuthFacade.class.getDeclaredField("lastIpWarn");
     ledgerField.setAccessible(true);
     java.util.concurrent.ConcurrentMap<String, java.time.Instant> ledger =

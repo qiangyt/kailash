@@ -1,7 +1,6 @@
 import ApiClient from '../ApiClient';
 
 class SlotCredentials {
-
     constructor() {
 
         SlotCredentials.initialize(this);
@@ -28,15 +27,12 @@ class SlotCredentials {
     }
 
     static validateJSON(data) {
-
         if (data['password'] && !(typeof data['password'] === 'string' || data['password'] instanceof String)) {
             throw new Error("Expected the field `password` to be a primitive type in the JSON string but got " + data['password']);
         }
-
         if (data['token'] && !(typeof data['token'] === 'string' || data['token'] instanceof String)) {
             throw new Error("Expected the field `token` to be a primitive type in the JSON string but got " + data['token']);
         }
-
         if (data['username'] && !(typeof data['username'] === 'string' || data['username'] instanceof String)) {
             throw new Error("Expected the field `username` to be a primitive type in the JSON string but got " + data['username']);
         }

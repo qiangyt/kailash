@@ -38,7 +38,6 @@ export interface SnapshotView {
   snapshotId: string;
   slotId: string;
   createdAt: string;
-
   sizeBytes: number | null;
 }
 
@@ -70,7 +69,6 @@ export interface LatestHourView {
 
 export interface UsageSummaryRow {
   ownerUserId: string;
-
   username: string;
   acquireCount: number;
   acquireFailureCount: number;

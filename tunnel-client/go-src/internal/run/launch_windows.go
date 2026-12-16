@@ -17,7 +17,6 @@ func Launch(p *Prepared) error {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
 		os.Exit(1)
 	}
-
 	job, err := createKillOnCloseJob()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
@@ -35,9 +34,7 @@ func Launch(p *Prepared) error {
 		fmt.Fprintf(os.Stderr, "%s: %v\n", i18n.Tr("failed to start chisel"), err)
 		os.Exit(1)
 	}
-
 	if err := assignChildToJob(job, cmd.Process.Pid); err != nil {
-
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		windows.CloseHandle(job)
@@ -46,17 +43,14 @@ func Launch(p *Prepared) error {
 	}
 
 	err = cmd.Wait()
-
 	_ = windows.CloseHandle(job)
 	if err == nil {
 		os.Exit(0)
 	}
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
-
 		os.Exit(exitErr.ExitCode())
 	}
-
 	fmt.Fprintf(os.Stderr, "%s: %v\n", i18n.Tr("failed to wait for chisel to exit"), err)
 	os.Exit(1)
 	return nil

@@ -68,7 +68,6 @@ class SlotStatsRollupSchedulerTest {
 
   @Test
   void configureTasks_registersTaskWithRollupInterval() {
-
     properties.setRollupInterval(Duration.ofSeconds(30));
 
     scheduler.configureTasks(taskRegistrar);
@@ -78,15 +77,12 @@ class SlotStatsRollupSchedulerTest {
 
   @Test
   void rollupOnce_stateAbsent_initializesWatermarkOneExtraHourBack() {
-
     when(slotStatsFacade.readRollupState()).thenReturn(null);
 
     scheduler.rollupOnce();
 
     verify(slotStatsFacade).initRollupState(LAST_COMPLETED_HOUR.minus(Duration.ofHours(1)));
-
     verify(slotStatsFacade, never()).rollupHour(any());
-
   }
 
   @Test
@@ -117,7 +113,6 @@ class SlotStatsRollupSchedulerTest {
 
   @Test
   void rollupOnce_stateAbsent_nextRoundCoversDeploymentHour() {
-
     when(slotStatsFacade.readRollupState()).thenReturn(null);
     scheduler.rollupOnce();
     verify(slotStatsFacade).initRollupState(LAST_COMPLETED_HOUR.minus(Duration.ofHours(1)));
@@ -132,7 +127,6 @@ class SlotStatsRollupSchedulerTest {
 
   @Test
   void rollupOnce_processesEachPendingHour_inOrder() {
-
     when(slotStatsFacade.readRollupState())
         .thenReturn(stateAt(LAST_COMPLETED_HOUR.minus(Duration.ofHours(2))));
     when(slotStatsFacade.rollupHour(any(Instant.class))).thenReturn(true);
@@ -146,7 +140,6 @@ class SlotStatsRollupSchedulerTest {
 
   @Test
   void rollupOnce_claimLostAtFirstHour_stopsRound() {
-
     when(slotStatsFacade.readRollupState())
         .thenReturn(stateAt(LAST_COMPLETED_HOUR.minus(Duration.ofHours(2))));
     when(slotStatsFacade.rollupHour(LAST_COMPLETED_HOUR.minus(Duration.ofHours(1))))
@@ -155,25 +148,20 @@ class SlotStatsRollupSchedulerTest {
     scheduler.rollupOnce();
 
     verify(slotStatsFacade).rollupHour(LAST_COMPLETED_HOUR.minus(Duration.ofHours(1)));
-
     verify(slotStatsFacade, never()).rollupHour(eq(LAST_COMPLETED_HOUR));
-
   }
 
   @Test
   void rollupOnce_watermarkCaughtUp_noAttempt() {
-
     when(slotStatsFacade.readRollupState()).thenReturn(stateAt(LAST_COMPLETED_HOUR));
 
     scheduler.rollupOnce();
 
     verify(slotStatsFacade, never()).rollupHour(any());
-
   }
 
   @Test
   void rollupOnce_moreThan48HoursBehind_cappedAt48AndWarns() {
-
     Instant start = LAST_COMPLETED_HOUR.minus(Duration.ofHours(49));
     when(slotStatsFacade.readRollupState())
         .thenReturn(stateAt(LAST_COMPLETED_HOUR.minus(Duration.ofHours(50))));
@@ -186,7 +174,6 @@ class SlotStatsRollupSchedulerTest {
     appender.start();
     logger.addAppender(appender);
     try {
-
       scheduler.rollupOnce();
     } finally {
       logger.detachAppender(appender);
@@ -196,9 +183,7 @@ class SlotStatsRollupSchedulerTest {
     verify(slotStatsFacade, times(48)).rollupHour(any(Instant.class));
     verify(slotStatsFacade).rollupHour(start);
     verify(slotStatsFacade).rollupHour(start.plus(Duration.ofHours(47)));
-
     verify(slotStatsFacade, never()).rollupHour(eq(start.plus(Duration.ofHours(48))));
-
     List<String> warns =
         appender.list.stream()
             .filter(e -> e.getLevel() == Level.WARN)
@@ -209,7 +194,6 @@ class SlotStatsRollupSchedulerTest {
 
   @Test
   void rollupOnce_retentionGap_warnsAndStillAdvances() {
-
     properties.setRetention(Duration.ofHours(1));
     when(slotStatsFacade.readRollupState())
         .thenReturn(stateAt(LAST_COMPLETED_HOUR.minus(Duration.ofHours(3))));
@@ -222,7 +206,6 @@ class SlotStatsRollupSchedulerTest {
     appender.start();
     logger.addAppender(appender);
     try {
-
       scheduler.rollupOnce();
     } finally {
       logger.detachAppender(appender);
@@ -242,7 +225,6 @@ class SlotStatsRollupSchedulerTest {
 
   @Test
   void rollupOnce_permanentRetention_noGapWarn() {
-
     properties.setRetention(Duration.ZERO);
     when(slotStatsFacade.readRollupState())
         .thenReturn(stateAt(LAST_COMPLETED_HOUR.minus(Duration.ofHours(3))));
@@ -272,18 +254,14 @@ class SlotStatsRollupSchedulerTest {
 
   @Test
   void rollupOnce_readStateFails_roundAbortedNotThrown() {
-
     when(slotStatsFacade.readRollupState()).thenThrow(new RuntimeException("meta db down"));
 
     assertThatCode(() -> scheduler.rollupOnce()).doesNotThrowAnyException();
-
     verify(slotStatsFacade, never()).rollupHour(any());
-
   }
 
   @Test
   void rollupOnce_hourLegFails_roundAbortedNotThrownAndLaterHoursUntouched() {
-
     when(slotStatsFacade.readRollupState())
         .thenReturn(stateAt(LAST_COMPLETED_HOUR.minus(Duration.ofHours(1))));
     when(slotStatsFacade.rollupHour(LAST_COMPLETED_HOUR))

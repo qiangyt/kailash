@@ -1,7 +1,6 @@
 import ApiClient from '../ApiClient';
 
 class ExchangeDecl {
-
     constructor(name, type) {
 
         ExchangeDecl.initialize(this, name, type);
@@ -33,17 +32,14 @@ class ExchangeDecl {
     }
 
     static validateJSON(data) {
-
         for (const property of ExchangeDecl.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));
             }
         }
-
         if (data['name'] && !(typeof data['name'] === 'string' || data['name'] instanceof String)) {
             throw new Error("Expected the field `name` to be a primitive type in the JSON string but got " + data['name']);
         }
-
         if (data['type'] && !(typeof data['type'] === 'string' || data['type'] instanceof String)) {
             throw new Error("Expected the field `type` to be a primitive type in the JSON string but got " + data['type']);
         }

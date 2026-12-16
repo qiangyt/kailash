@@ -168,7 +168,6 @@ class ElasticsearchSlotDriverTest {
               Callable<?> callable = invocation.getArgument(0);
               try {
                 Object result = callable.call();
-
                 doReturn(result).when(mockFuture).get();
                 doReturn(result).when(mockFuture).get(anyLong(), any(TimeUnit.class));
               } catch (Exception e) {
@@ -190,7 +189,6 @@ class ElasticsearchSlotDriverTest {
             null,
             new SlotCredentials("elastic", "kailash-es-it-password", null),
             null);
-
     instance =
         new InstanceDescriptor(
             INSTANCE_NAME, "elasticsearch", "9.4.2", mockEsEndpoint, null, true, 0L, 1, null);
@@ -290,9 +288,7 @@ class ElasticsearchSlotDriverTest {
                         null)))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
-
     verify(indicesClient, never()).delete( any( java.util.function.Function.class));
-
     assertThat(requests).isEmpty();
   }
 
@@ -311,7 +307,6 @@ class ElasticsearchSlotDriverTest {
     InstanceHealth health = driver.probeInstanceHealth(instanceHandle);
     assertThat(health.up()).isFalse();
     assertThat(health.detail()).contains("cluster health failed").contains("connection refused");
-
     List<ILoggingEvent> warns =
         logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
     assertThat(warns).hasSize(1);
@@ -384,7 +379,6 @@ class ElasticsearchSlotDriverTest {
     assertThat(health.up()).isFalse();
     assertThat(health.detail()).contains("interrupted");
     assertThat(Thread.interrupted()).isTrue();
-
     List<ILoggingEvent> warns =
         logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
     assertThat(warns).hasSize(1);
@@ -414,9 +408,7 @@ class ElasticsearchSlotDriverTest {
 
     assertThat(health.up()).isFalse();
     assertThat(health.detail()).contains("timed out after 10s");
-
     verify(hangingFuture).cancel(true);
-
     List<ILoggingEvent> warns =
         logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
     assertThat(warns).hasSize(1);
@@ -472,9 +464,7 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void acquire_rejectsNonEsSpec() throws Exception {
-
     verify(indicesClient, never()).delete( any( java.util.function.Function.class));
-
     assertThat(requests).isEmpty();
   }
 
@@ -523,7 +513,6 @@ class ElasticsearchSlotDriverTest {
     AcquireResult out = driver.acquire(shell(slot, spec));
 
     assertThat(out.resourceName()).matches("kg-[0-9a-f]{8}-it_x");
-
     assertThat(out.connection()).isInstanceOf(EsConnection.class);
     EsConnection connection = (EsConnection) out.connection();
     assertThat(connection.scheme()).isEqualTo("http");
@@ -545,9 +534,7 @@ class ElasticsearchSlotDriverTest {
 
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class);
-
     verify(indicesClient, never()).delete( any( java.util.function.Function.class));
-
     assertThat(requests).isEmpty();
   }
 
@@ -560,22 +547,17 @@ class ElasticsearchSlotDriverTest {
     AcquireResult out = driver.acquire(shell(slot, spec));
 
     assertThat(requests).noneMatch(r -> r.startsWith("PUT /kg-") || r.startsWith("DELETE /kg-"));
-
     String rolePut = firstRequestStartingWith("PUT /_security/role/kr_");
     String userPut = firstRequestStartingWith("PUT /_security/user/ku_");
-
     String roleBody = requestBodies.get(requests.indexOf(rolePut));
     assertThat(roleBody).contains("kg-" + DERIVED_HEX + "-*").contains("all");
-
     String roleName = rolePut.substring("PUT /_security/role/".length());
     String userBody = requestBodies.get(requests.indexOf(userPut));
     assertThat(userBody).contains(roleName).contains("password");
-
     assertThat(out.resourceName()).matches("kg-[0-9a-f]{8}-it_x");
     assertThat(out.credentials().username()).matches("ku_[0-9a-f]{8}");
     assertThat(out.credentials().password()).isNotBlank();
     assertThat(out.credentials().token()).isNull();
-
     assertThat(userPut).isEqualTo("PUT /_security/user/" + out.credentials().username());
   }
 
@@ -606,10 +588,8 @@ class ElasticsearchSlotDriverTest {
 
     assertThat(out1.resourceName()).isEqualTo("kg-" + DERIVED_HEX + "-it_x");
     assertThat(out2.resourceName()).isEqualTo("kg-" + DERIVED_HEX + "-it_y");
-
     assertThat(requests.stream().filter(r -> r.equals("PUT /_security/user/u1")).count())
         .isEqualTo(1);
-
     assertThat(requests.stream().filter(r -> r.startsWith("PUT /_security/role/")).count())
         .isEqualTo(1);
     String roleBody =
@@ -624,7 +604,6 @@ class ElasticsearchSlotDriverTest {
     EsSlotSpec spec1 = new EsSlotSpec("it_x", null, null);
     spec1.setRequestedCredentials(group);
     AcquireResult out1 = driver.acquire(shell(newSlot(SLOT_ID, "placeholder"), spec1));
-
     assertThat(out1.resourceName()).isEqualTo("kg-" + DERIVED_HEX + "-it_x");
 
     when(indicesClient.exists(any(java.util.function.Function.class)))
@@ -751,7 +730,6 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void deprovision_afterProcessRestart_registryEmpty_deletesIdempotently() throws Exception {
-
     String index = "kg-" + DERIVED_HEX + "-it_x";
     SlotCredentials persisted = new SlotCredentials("ku_" + DERIVED_HEX, "somepass", null);
     Slot slot =
@@ -787,7 +765,6 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void deprovision_pureNamespaceGroupEmpty_sweepsConsumerCreatedIndices() throws Exception {
-
     List<String> consumerCreated =
         List.of(
             "kg-" + DERIVED_HEX + "-tenant_yuncui_knowledge",
@@ -800,7 +777,6 @@ class ElasticsearchSlotDriverTest {
                       consumerCreated.forEach(name -> b.indices(name, IndexState.of(i -> i)));
                       return b;
                     }));
-
     List<String> swept = new CopyOnWriteArrayList<>();
     when(indicesClient.delete(any(java.util.function.Function.class)))
         .thenAnswer(
@@ -840,7 +816,6 @@ class ElasticsearchSlotDriverTest {
 
     assertThat(swept).containsAll(consumerCreated);
     assertThat(swept.getFirst()).isEqualTo("kg-" + DERIVED_HEX + "-");
-
     assertThat(requests).contains("DELETE /_security/user/ku_" + DERIVED_HEX);
     assertThat(requests).contains(firstRequestStartingWith("DELETE /_security/role/kr_"));
   }
@@ -880,7 +855,6 @@ class ElasticsearchSlotDriverTest {
         (org.mockito.ArgumentCaptor)
             org.mockito.ArgumentCaptor.forClass(java.util.function.Function.class);
     verify(indicesClient, times(1)).delete(delCaptor.capture());
-
     assertThat(buildDeleteIndexRequest(delCaptor.getValue()).index())
         .containsExactly("kg-" + DERIVED_HEX + "-it_x");
     assertThat(requests).contains("DELETE /_security/user/ku_" + DERIVED_HEX);
@@ -944,10 +918,8 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void deprovision_groupHexParseFailure_throwsDeprovisionFailed() throws Exception {
-
     assertThatThrownBy(() -> driver.deprovision(shell(recoverySlot("not-a-namespace"))))
         .isInstanceOf(InternalErrorException.class);
-
     assertThatThrownBy(() -> driver.deprovision(shell(recoverySlot("kg-"))))
         .isInstanceOf(InternalErrorException.class);
   }
@@ -969,7 +941,6 @@ class ElasticsearchSlotDriverTest {
     driver.provision(seedReq(slot), new EsSeedPayload(null, List.of(), null));
 
     assertThat(requests).noneMatch(r -> r.endsWith("/_bulk") || r.endsWith("/_refresh"));
-
     assertThat(requests).anyMatch(r -> r.startsWith("PUT /kg-"));
   }
 
@@ -992,10 +963,8 @@ class ElasticsearchSlotDriverTest {
     driver.provision(seedReq(slot), EsSpecTranslator.toSeedPayload(MAP_CONFIG, seed));
 
     assertThat(requests).anyMatch(r -> r.startsWith("PUT /placeholder"));
-
     String createBody = requestBodies.get(requests.indexOf("PUT /placeholder"));
     assertThat(createBody).contains("mappings");
-
     assertThat(requests).anyMatch(r -> r.endsWith("/_bulk"));
   }
 
@@ -1003,7 +972,6 @@ class ElasticsearchSlotDriverTest {
   void provision_indexAlreadyExists_skipsMaterialization() throws Exception {
     Slot slot = newSlotWithCredentials("ku_" + DERIVED_HEX, "placeholder");
     EsSeedSpec seed = new EsSeedSpec(List.of(Map.of("content", "x")));
-
     mockEs.removeContext("/");
     mockEs.createContext(
         "/",
@@ -1025,9 +993,7 @@ class ElasticsearchSlotDriverTest {
     driver.acquire(shell(slot, new EsSlotSpec("it_x", null, null)));
 
     verify(indicesClient, never()).putIndexTemplate( any( java.util.function.Function.class));
-
     verify( indicesClient, never()).putIndexTemplate( any(co.elastic.clients.elasticsearch.indices.PutIndexTemplateRequest.class));
-
   }
 
   @Test
@@ -1089,16 +1055,13 @@ class ElasticsearchSlotDriverTest {
     String ref = driver.snapshot(shell(slot));
 
     assertThat(ref).startsWith("es-snap-");
-
     verify(esExecutor, atLeastOnce()).submit(any(Callable.class));
-
     verifyPitLifecycle("kg-" + DERIVED_HEX + "-it_x");
   }
 
   @Test
   void snapshot_missingIndex_returnsEmptySnapshot() throws Exception {
     Slot slot = newSlot(SLOT_ID, "missing-index-name");
-
     co.elastic.clients.elasticsearch._types.ErrorResponse errResp =
         co.elastic.clients.elasticsearch._types.ErrorResponse.of(
             b ->
@@ -1123,9 +1086,7 @@ class ElasticsearchSlotDriverTest {
 
     assertThatThrownBy(() -> driver.snapshot(shell(slot)))
         .isInstanceOf(InternalErrorException.class);
-
     verify(esClient, never()).closePointInTime( any( java.util.function.Function.class));
-
   }
 
   @Test
@@ -1162,7 +1123,6 @@ class ElasticsearchSlotDriverTest {
     var decoded = EsSnapshotCodec.decode(snapshotStore.load(ref));
     assertThat(decoded.docs()).hasSize(batchSize + 1);
     assertThat(decoded.docs().get(batchSize).id()).isEqualTo("doc-tail");
-
     @SuppressWarnings({"unchecked", "rawtypes"})
     org.mockito.ArgumentCaptor<
             java.util.function.Function<
@@ -1172,14 +1132,11 @@ class ElasticsearchSlotDriverTest {
         searchCaptor =
             (org.mockito.ArgumentCaptor)
                 org.mockito.ArgumentCaptor.forClass(java.util.function.Function.class);
-
     verify(esClient, times(2)).search(searchCaptor.capture(), any(Class.class));
     co.elastic.clients.elasticsearch.core.SearchRequest secondRequest =
         buildRequest(searchCaptor.getAllValues().get(1));
     assertThat(secondRequest.searchAfter()).hasSize(1);
-
     assertThat(secondRequest.searchAfter().get(0)._get()).isEqualTo(9_999L);
-
     verifyClosePitTargetsOpenedId();
   }
 
@@ -1196,7 +1153,6 @@ class ElasticsearchSlotDriverTest {
             h -> esClient,
             h -> esExecutor);
     Slot slot = newSlot(SLOT_ID, "kg-" + DERIVED_HEX + "-it_x");
-
     Hit<Map> big =
         Hit.of(
             h ->
@@ -1204,7 +1160,6 @@ class ElasticsearchSlotDriverTest {
                     .id("big-doc")
                     .source(Map.of("payload", "x".repeat(500)))
                     .sort(List.of(FieldValue.of(1L))));
-
     co.elastic.clients.elasticsearch.core.SearchResponse<Map> bigPage =
         searchResponseOf(List.of(big));
     when(esClient.search(any(java.util.function.Function.class), any(Class.class)))
@@ -1220,7 +1175,6 @@ class ElasticsearchSlotDriverTest {
     assertThatThrownBy(() -> snapshotStore.load("any-ref"))
         .as("fail-fast must not leave a payload in the store")
         .isInstanceOf(com.wxcount.kailash.sdk.spi.SnapshotNotFoundException.class);
-
     verifyClosePitTargetsOpenedId();
   }
 
@@ -1268,7 +1222,6 @@ class ElasticsearchSlotDriverTest {
   @Test
   void snapshot_captureIndexConfig_ioFailure_returnsNullConfig() throws Exception {
     Slot slot = newSlot(SLOT_ID, "kg-" + DERIVED_HEX + "-it_x");
-
     int deadPort;
     try (ServerSocket socket = new ServerSocket(0)) {
       deadPort = socket.getLocalPort();
@@ -1300,14 +1253,12 @@ class ElasticsearchSlotDriverTest {
     assertThat(EsSnapshotCodec.decode(snapshotStore.load(ref)).indexConfig())
         .as("structure capture failure must tolerate to bare-create null config")
         .isNull();
-
     verifyPitLifecycle("kg-" + DERIVED_HEX + "-it_x");
   }
 
   @Test
   void snapshot_storeSaveFails_wrapsSnapshotFailed() throws Exception {
     Slot slot = newSlot(SLOT_ID, "kg-" + DERIVED_HEX + "-it_x");
-
     Hit<Map> doc =
         Hit.of(
             h ->
@@ -1357,14 +1308,12 @@ class ElasticsearchSlotDriverTest {
     when(interrupted.get()).thenThrow(new InterruptedException("ut-interrupted"));
     when(interrupted.get(anyLong(), any(TimeUnit.class)))
         .thenThrow(new InterruptedException("ut-interrupted"));
-
     doReturn(interrupted).when(esExecutor).submit(any(Callable.class));
 
     assertThatThrownBy(() -> driver.snapshot(shell(slot)))
         .isInstanceOf(InternalErrorException.class)
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.SNAPSHOT_FAILED);
-
     assertThat(Thread.interrupted()).isTrue();
   }
 
@@ -1486,7 +1435,6 @@ class ElasticsearchSlotDriverTest {
         .as("rebuilt index body must carry mappings but no aliases section")
         .contains("mappings")
         .doesNotContain("aliases");
-
     assertThat(putBody).contains("integer");
   }
 
@@ -1573,11 +1521,8 @@ class ElasticsearchSlotDriverTest {
     driver.restoreSameNamespace(seedReq(slot), "es-snap-x");
 
     assertThat(requests).isEmpty();
-
     verify(indicesClient, never()).delete( any( java.util.function.Function.class));
-
     verify(esClient, never()).bulk( any( BulkRequest.class));
-
   }
 
   @Test
@@ -1591,7 +1536,6 @@ class ElasticsearchSlotDriverTest {
         new EsSlotSpec("it_x", null, null, List.of(new EsTemplateDeclaration("my_tmpl", body)));
 
     AcquireResult out = driver.acquire(shell(slot, spec));
-
     Slot provisioned =
         new Slot(
             SLOT_ID,
@@ -1612,7 +1556,6 @@ class ElasticsearchSlotDriverTest {
         firstRequestStartingWith("PUT /_index_template/kg-" + DERIVED_HEX + "-my_tmpl");
     String templateBody = requestBodies.get(requests.indexOf(templatePut));
     assertThat(templateBody).isEqualTo(body);
-
     String roleBody =
         requestBodies.get(requests.indexOf(firstRequestStartingWith("PUT /_security/role/kr_")));
     assertThat(roleBody).doesNotContain("cluster").contains("kg-" + DERIVED_HEX + "-*");
@@ -1759,9 +1702,7 @@ class ElasticsearchSlotDriverTest {
     String templatePut =
         firstRequestStartingWith("PUT /_index_template/kg-" + DERIVED_HEX + "-my_tmpl");
     String templateBody = requestBodies.get(requests.indexOf(templatePut));
-
     assertThat(templateBody).isEqualTo(expectedBody).doesNotContain("{GROUP_PREFIX}");
-
     String roleBody =
         requestBodies.get(requests.indexOf(firstRequestStartingWith("PUT /_security/role/kr_")));
     assertThat(roleBody).doesNotContain("cluster").contains("kg-" + DERIVED_HEX + "-*");
@@ -1841,7 +1782,6 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void deprovision_groupZero_sweepsGroupTemplates_outOfNamespaceSkipped() throws Exception {
-
     when(indicesClient.getIndexTemplate(any(java.util.function.Function.class)))
         .thenAnswer(
             inv ->
@@ -1866,7 +1806,6 @@ class ElasticsearchSlotDriverTest {
                                     t.name("kg-99999999-rogue")
                                         .indexTemplate(
                                             i -> i.indexPatterns("kg-x-*").composedOf("c"))))));
-
     List<String> deletedTemplates = new CopyOnWriteArrayList<>();
     when(indicesClient.deleteIndexTemplate(any(java.util.function.Function.class)))
         .thenAnswer(
@@ -1893,7 +1832,6 @@ class ElasticsearchSlotDriverTest {
 
     assertThat(deletedTemplates)
         .containsExactlyInAnyOrder("kg-" + DERIVED_HEX + "-t1", "kg-" + DERIVED_HEX + "-t2");
-
     assertThat(requests).contains("DELETE /_security/user/ku_" + DERIVED_HEX);
     assertThat(requests).contains(firstRequestStartingWith("DELETE /_security/role/kr_"));
   }
@@ -1929,7 +1867,6 @@ class ElasticsearchSlotDriverTest {
     driver.deprovision(shell(recoverySlot("kg-" + DERIVED_HEX + "-it_x")));
 
     verify(indicesClient, never()).deleteIndexTemplate( any( java.util.function.Function.class));
-
     assertThat(requests).contains("DELETE /_security/user/ku_" + DERIVED_HEX);
   }
 
@@ -1960,7 +1897,6 @@ class ElasticsearchSlotDriverTest {
   @Test
   void deprovision_groupTemplateSweep_delete404_idempotentSkip() throws Exception {
     stubTwoGroupTemplates();
-
     List<String> deletedTemplates = new java.util.concurrent.CopyOnWriteArrayList<>();
     when(indicesClient.deleteIndexTemplate(any(java.util.function.Function.class)))
         .thenAnswer(
@@ -2016,19 +1952,16 @@ class ElasticsearchSlotDriverTest {
   @Test
   void acquire_putRoleFails_rollbackIndexAndUserDeleteAlsoFail_continuesAndThrows()
       throws Exception {
-
     installStatusOverride(
         (method, path) -> {
           if ("PUT".equals(method) && path.startsWith("/_security/role/")) {
             return 500;
           }
-
           if ("DELETE".equals(method) && path.startsWith("/_security/user/")) {
             return 500;
           }
           return null;
         });
-
     when(indicesClient.delete(any(java.util.function.Function.class)))
         .thenThrow(new RuntimeException("index delete blew up"));
 
@@ -2038,7 +1971,6 @@ class ElasticsearchSlotDriverTest {
                     shell(newSlot(SLOT_ID, "placeholder"), new EsSlotSpec("it_x", null, null))))
         .isInstanceOf(InternalErrorException.class)
         .hasStackTraceContaining("put role failed");
-
     assertThat(requests).contains(firstRequestStartingWith("DELETE /_security/user/ku_"));
     assertThat(requests).contains(firstRequestStartingWith("DELETE /_security/role/kr_"));
   }
@@ -2092,9 +2024,7 @@ class ElasticsearchSlotDriverTest {
                 instance)));
 
     verify(indicesClient, never()).getIndexTemplate( any( java.util.function.Function.class));
-
     verify(indicesClient, never()).deleteIndexTemplate( any( java.util.function.Function.class));
-
   }
 
   @Test
@@ -2109,7 +2039,6 @@ class ElasticsearchSlotDriverTest {
     JsonNode parsed = new ObjectMapper().readTree(userBody);
     assertThat(parsed.get("password").asString()).isEqualTo("a\nb\"c\\");
     assertThat(parsed.get("roles").get(0).asString()).isEqualTo("kr_u1");
-
     assertThat(userBody.indexOf("\"password\"")).isLessThan(userBody.indexOf("\"roles\""));
   }
 
@@ -2127,7 +2056,6 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void acquire_requestedCredentialsForeignUserConflict_badRequest() throws Exception {
-
     mockEs.createContext(
         "/_security/user/foreign-acc",
         exchange -> {
@@ -2144,9 +2072,7 @@ class ElasticsearchSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("already exists");
-
     assertThat(requests).noneMatch(r -> r.equals("PUT /_security/user/foreign-acc"));
-
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .as("retry after rejection must re-run check 2 (group row must not remain)")
         .isInstanceOf(BadRequestException.class)
@@ -2155,7 +2081,6 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void acquire_requestedCredentialsGroupReuse_skipsForeignUserProbe() throws Exception {
-
     java.util.concurrent.atomic.AtomicBoolean userCreated =
         new java.util.concurrent.atomic.AtomicBoolean(false);
     mockEs.createContext(
@@ -2165,7 +2090,6 @@ class ElasticsearchSlotDriverTest {
           requests.add(method + " " + exchange.getRequestURI().getPath());
           exchange.getResponseHeaders().add("Content-Type", "application/json");
           exchange.getResponseHeaders().add("X-Elastic-Product", "Elasticsearch");
-
           int code = "GET".equals(method) && !userCreated.get() ? 404 : 200;
           byte[] out = "{\"acknowledged\":true}".getBytes(StandardCharsets.UTF_8);
           exchange.sendResponseHeaders(code, "GET".equals(method) ? -1 : out.length);
@@ -2180,7 +2104,6 @@ class ElasticsearchSlotDriverTest {
     AcquireResult r1 = driver.acquire(shell(newSlot(SLOT_ID, "placeholder"), spec1));
     assertThat(r1.credentials().username()).isEqualTo("shared-user");
     userCreated.set(true);
-
     assertThat(requests.stream().filter(r -> r.equals("GET /_security/user/shared-user")).count())
         .isEqualTo(1);
 

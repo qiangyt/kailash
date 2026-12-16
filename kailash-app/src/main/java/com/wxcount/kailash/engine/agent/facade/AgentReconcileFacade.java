@@ -149,7 +149,6 @@ public class AgentReconcileFacade implements DisposableBean {
     try {
       operationService.recordLateResult(agentId, correlation, response);
     } catch (BaseException | UnsupportedOperationException e) {
-
       log.warn(
           "[agent-reconcile] late result recording failed, agentId={}, operationId={}",
           agentId,

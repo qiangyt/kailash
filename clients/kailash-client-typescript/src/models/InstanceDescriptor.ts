@@ -2,35 +2,20 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface InstanceDescriptor {
-
     activeSlots?: number;
-
     agentId?: string;
-
     capacity?: number;
-
     category?: string;
-
     endpoint?: string;
-
     gauges?: { [key: string]: number; };
-
     healthy?: boolean;
-
     lastProbeDetail?: string;
-
     lastProbedAt?: Date;
-
     managementUrl?: string;
-
     name?: string;
-
     site?: string;
-
     tenantId?: string;
-
     version?: string;
 }
 

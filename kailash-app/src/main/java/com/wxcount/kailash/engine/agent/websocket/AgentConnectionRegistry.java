@@ -148,11 +148,9 @@ public class AgentConnectionRegistry {
         case NOTIFY_REGISTER -> {
           agentRegistryFacade.register(
               principal, decode(request.params(), AgentMessages.RegisterRequest.class));
-
           agentReconcileFacade.reconcileOnReconnect(connectionKey);
         }
         case NOTIFY_HEARTBEAT -> {
-
           if (agentRegistryFacade.isAgentIdentityValid(principal)) {
             agentRegistryFacade.heartbeat(
                 principal, decode(request.params(), AgentMessages.HeartbeatRequest.class));
@@ -164,7 +162,6 @@ public class AgentConnectionRegistry {
           }
         }
         case NOTIFY_AGENT_RESULTS ->
-
             agentReconcileFacade.applyAgentResults(
                 connectionKey, decodeOpReports(request.params()));
         default ->
@@ -181,7 +178,6 @@ public class AgentConnectionRegistry {
           e.getErrorCode().messageKey(),
           e.getMessage());
       if (NOTIFY_REGISTER.equals(request.method())) {
-
         disconnect(connectionKey, "register rejected: " + e.getMessage());
       }
     } catch (Exception e) {

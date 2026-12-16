@@ -1,7 +1,6 @@
 import ApiClient from '../ApiClient';
 
 class CreateTenantRequest {
-
     constructor(providerFallback, tenantId) {
 
         CreateTenantRequest.initialize(this, providerFallback, tenantId);
@@ -33,17 +32,14 @@ class CreateTenantRequest {
     }
 
     static validateJSON(data) {
-
         for (const property of CreateTenantRequest.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));
             }
         }
-
         if (!Array.isArray(data['sitePriority'])) {
             throw new Error("Expected the field `sitePriority` to be an array in the JSON data but got " + data['sitePriority']);
         }
-
         if (data['tenantId'] && !(typeof data['tenantId'] === 'string' || data['tenantId'] instanceof String)) {
             throw new Error("Expected the field `tenantId` to be a primitive type in the JSON string but got " + data['tenantId']);
         }

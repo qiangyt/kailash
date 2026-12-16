@@ -134,7 +134,6 @@ public class SlotEntity {
   private String boundSnapshotId;
 
   public SlotEntity() {
-
   }
 
   public Long getId() {

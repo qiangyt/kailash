@@ -46,7 +46,6 @@ pub enum UpdateOwnProfileError {
 }
 
 pub async fn change_own_password(configuration: &configuration::Configuration, change_own_password_request: models::ChangeOwnPasswordRequest) -> Result<(), Error<ChangeOwnPasswordError>> {
-
     let p_body_change_own_password_request = change_own_password_request;
 
     let uri_str = format!("{}/api/users/me/password", configuration.base_path);
@@ -72,7 +71,6 @@ pub async fn change_own_password(configuration: &configuration::Configuration, c
 }
 
 pub async fn change_password(configuration: &configuration::Configuration, id: &str, change_password_request: models::ChangePasswordRequest) -> Result<(), Error<ChangePasswordError>> {
-
     let p_path_id = id;
     let p_body_change_password_request = change_password_request;
 
@@ -99,7 +97,6 @@ pub async fn change_password(configuration: &configuration::Configuration, id: &
 }
 
 pub async fn create_user(configuration: &configuration::Configuration, create_user_request: models::CreateUserRequest) -> Result<models::UserResponse, Error<CreateUserError>> {
-
     let p_body_create_user_request = create_user_request;
 
     let uri_str = format!("{}/api/users", configuration.base_path);
@@ -136,7 +133,6 @@ pub async fn create_user(configuration: &configuration::Configuration, create_us
 }
 
 pub async fn delete_user(configuration: &configuration::Configuration, id: &str) -> Result<(), Error<DeleteUserError>> {
-
     let p_path_id = id;
 
     let uri_str = format!("{}/api/users/{id}", configuration.base_path, id=crate::apis::urlencode(p_path_id));
@@ -229,7 +225,6 @@ pub async fn list_users(configuration: &configuration::Configuration, ) -> Resul
 }
 
 pub async fn update_own_profile(configuration: &configuration::Configuration, update_own_profile_request: models::UpdateOwnProfileRequest) -> Result<models::UserResponse, Error<UpdateOwnProfileError>> {
-
     let p_body_update_own_profile_request = update_own_profile_request;
 
     let uri_str = format!("{}/api/users/me", configuration.base_path);

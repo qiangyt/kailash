@@ -11,45 +11,25 @@ import {
 } from './JsonNode';
 
 export interface AuditEventView {
-
     agentId?: string;
-
     callerApp?: string;
-
     callerRun?: string;
-
     category?: string;
-
     detail?: JsonNode;
-
     durationMs?: number;
-
     eventType?: string;
-
     executionPool?: string;
-
     failureReason?: string;
-
     id?: number;
-
     occurredAt?: Date;
-
     operator?: string;
-
     outcome?: string;
-
     ownerUserId?: string;
-
     resourceName?: string;
-
     slotId?: string;
-
     slotLifetimeMs?: number;
-
     snapshotId?: string;
-
     tenantId?: string;
-
     triggerSource?: string;
 }
 

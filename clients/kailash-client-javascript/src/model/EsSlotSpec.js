@@ -5,7 +5,6 @@ import JsonNode from './JsonNode';
 import SlotCredentials from './SlotCredentials';
 
 class EsSlotSpec {
-
     constructor(callerApp, callerRun, timeoutSeconds) {
 
         EsSlotSpec.initialize(this, callerApp, callerRun, timeoutSeconds);
@@ -60,51 +59,40 @@ class EsSlotSpec {
     }
 
     static validateJSON(data) {
-
         for (const property of EsSlotSpec.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));
             }
         }
-
         if (data['callerApp'] && !(typeof data['callerApp'] === 'string' || data['callerApp'] instanceof String)) {
             throw new Error("Expected the field `callerApp` to be a primitive type in the JSON string but got " + data['callerApp']);
         }
-
         if (data['callerRun'] && !(typeof data['callerRun'] === 'string' || data['callerRun'] instanceof String)) {
             throw new Error("Expected the field `callerRun` to be a primitive type in the JSON string but got " + data['callerRun']);
         }
-
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
-
         if (data['indexConfig']) {
           JsonNode.validateJSON(data['indexConfig']);
         }
-
         if (data['indexSuffix'] && !(typeof data['indexSuffix'] === 'string' || data['indexSuffix'] instanceof String)) {
             throw new Error("Expected the field `indexSuffix` to be a primitive type in the JSON string but got " + data['indexSuffix']);
         }
-
         if (data['requestedCredentials']) {
           SlotCredentials.validateJSON(data['requestedCredentials']);
         }
-
         if (data['seed']) {
           EsSeedSpec.validateJSON(data['seed']);
         }
         if (data['templates']) {
-
             if (!Array.isArray(data['templates'])) {
                 throw new Error("Expected the field `templates` to be an array in the JSON data but got " + data['templates']);
             }
-
             for (const item of data['templates']) {
                 EsTemplateDeclaration.validateJSON(item);
             };
         }
-
         if (data['version'] && !(typeof data['version'] === 'string' || data['version'] instanceof String)) {
             throw new Error("Expected the field `version` to be a primitive type in the JSON string but got " + data['version']);
         }

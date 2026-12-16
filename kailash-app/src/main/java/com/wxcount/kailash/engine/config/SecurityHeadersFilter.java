@@ -58,7 +58,6 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
   }
 
   private static String originOf(String webAuthority) {
-
     URL url;
     try {
       url = URI.create(webAuthority).toURL();

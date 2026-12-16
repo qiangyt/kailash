@@ -82,7 +82,6 @@ public class AgentSnapshotReconciler {
       return;
     }
     if (busyGate.getAsBoolean()) {
-
       pendingRefs.set(refs);
       return;
     }
@@ -118,7 +117,6 @@ public class AgentSnapshotReconciler {
     List<String> deleted = new ArrayList<>();
     try (Stream<Path> files = Files.list(dir)) {
       for (Path file : (Iterable<Path>) files::iterator) {
-
         Path fileName = file.getFileName();
         if (fileName == null) {
           continue;
@@ -134,7 +132,6 @@ public class AgentSnapshotReconciler {
           continue;
         }
         if (isModifiedAfter(file, recentCutoff)) {
-
           if (log.isDebugEnabled()) {
             log.debug(
                 "[agent-snapshot-reconcile] skip recently modified file (in-flight?): {}", name);

@@ -237,9 +237,7 @@ class RabbitmqAdminTest {
     admin.checkHealthy();
 
     verify(client).getOverview();
-
     verify(client, never()).healthCheckVirtualHosts();
-
   }
 
   @Test

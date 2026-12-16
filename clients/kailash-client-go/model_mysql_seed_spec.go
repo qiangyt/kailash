@@ -9,7 +9,6 @@ var _ MappedNullable = &MysqlSeedSpec{}
 type MysqlSeedSpec struct {
 	Category *string `json:"category,omitempty"`
 	Empty    *bool   `json:"empty,omitempty"`
-
 	SeedSql []string `json:"seedSql,omitempty"`
 }
 

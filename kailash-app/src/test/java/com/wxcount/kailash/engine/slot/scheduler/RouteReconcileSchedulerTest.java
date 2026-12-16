@@ -62,7 +62,6 @@ class RouteReconcileSchedulerTest {
     scheduler = new RouteReconcileScheduler(slotFacade, new RouteReconcileProperties());
     when(slotFacade.resolveInstanceDriver("redis-pinned", "rp-1")).thenReturn(pinnedDriver);
     when(slotFacade.resolveInstanceDriver("redis-ns", "ns-1")).thenReturn(nsDriver);
-
     doAnswer(
             inv -> {
               Runnable action = inv.getArgument(2);
@@ -196,7 +195,6 @@ class RouteReconcileSchedulerTest {
         .thenReturn(List.of(slotRow("redis-pinned", "rp-bad", "slot-bad")));
     when(pinnedDriver.reconcile(eq(handle("redis-pinned", "rp-bad")), anyCollection()))
         .thenReturn(new ReconcileResult(Set.of("slot-bad"), Set.of(), Set.of(), false));
-
     when(slotFacade.markMissingResourceFailed("slot-bad"))
         .thenThrow(new IllegalStateException("meta db down"));
 
@@ -228,7 +226,6 @@ class RouteReconcileSchedulerTest {
           + " delegate throws): instance skipped quietly; other instances still reconciled")
   void resolverThrows_instanceSkipped() {
     stubSteadyRound();
-
     when(slotFacade.resolveInstanceDriver("redis-pinned", "rp-1"))
         .thenThrow(new IllegalStateException("bound instance row missing"));
 

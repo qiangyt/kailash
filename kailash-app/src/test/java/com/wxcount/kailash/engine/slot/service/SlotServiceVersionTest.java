@@ -61,7 +61,6 @@ class SlotServiceVersionTest {
 
   @BeforeAll
   static void installMapper() {
-
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
   }
@@ -73,7 +72,6 @@ class SlotServiceVersionTest {
 
   @BeforeEach
   void setUp() {
-
     AuthContext.set("7", "it-runner", UserRole.USER);
     instances = mock(InstanceService.class);
     when(instances.selectAndLock(any(), any(), any(), any(), any()))
@@ -140,9 +138,7 @@ class SlotServiceVersionTest {
                 assertThat(((BadRequestException) t).getErrorCode())
                     .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID))
         .hasMessageContaining("does not support version selection");
-
     verify(driver, never()).acquire( any( ShellRequest.class));
-
     assertThat(slotStore.findAll()).isEmpty();
   }
 
@@ -207,9 +203,7 @@ class SlotServiceVersionTest {
                     .isEqualTo(SlotErrorCode.SPEC_FIELD_INVALID))
         .hasMessageContaining("[8.*, 9.*]")
         .hasMessageContaining("5.7");
-
     verify(driver, never()).acquire( any( ShellRequest.class));
-
     assertThat(slotStore.findAll()).isEmpty();
   }
 

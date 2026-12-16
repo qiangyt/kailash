@@ -24,9 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class OpenApiConfigTest {
 
   static final class NoAnnotationConnectionSpecModule implements SpecModule {
-
     public static final class UnnamedConnection extends ResourceConnection {
-
       public UnnamedConnection() {
         super(null, null, null);
       }

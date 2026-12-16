@@ -128,7 +128,6 @@ func contains(haystack []string, needle string) bool {
 }
 
 func typeCheckParameter(obj interface{}, expected string, name string) error {
-
 	if obj == nil {
 		return nil
 	}
@@ -445,7 +444,6 @@ func (c *APIClient) prepareRequest(
 		}
 		body = &bytes.Buffer{}
 		body.WriteString(formParams.Encode())
-
 		headerParams["Content-Length"] = fmt.Sprintf("%d", body.Len())
 	}
 
@@ -495,7 +493,6 @@ func (c *APIClient) prepareRequest(
 	localVarRequest.Header.Add("User-Agent", c.cfg.UserAgent)
 
 	if ctx != nil {
-
 		localVarRequest = localVarRequest.WithContext(ctx)
 
 	}
@@ -518,7 +515,6 @@ func (c *APIClient) decode(v interface{}, b []byte, contentType string) (err err
 		*r = bytes.NewReader(b)
 		return nil
 	}
-
 	if p, ok := v.(*[]byte); ok {
 		*p = b
 		return nil
@@ -663,7 +659,6 @@ func parseCacheControl(headers http.Header) cacheControl {
 }
 
 func CacheExpires(r *http.Response) time.Time {
-
 	var expires time.Time
 	now, err := time.Parse(time.RFC1123, r.Header.Get("date"))
 	if err != nil {

@@ -28,7 +28,6 @@ public final class PluginManifestReader {
       }
       return Optional.empty();
     } catch (URISyntaxException | IOException | RuntimeException e) {
-
       return Optional.empty();
     }
   }
@@ -38,7 +37,6 @@ public final class PluginManifestReader {
       return Optional.ofNullable(jf.getManifest())
           .map(m -> m.getMainAttributes().getValue("Kailash-Sdk-Version"));
     } catch (IOException | RuntimeException e) {
-
       return Optional.empty();
     }
   }

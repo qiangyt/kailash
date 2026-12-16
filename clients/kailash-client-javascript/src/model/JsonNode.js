@@ -1,7 +1,6 @@
 import ApiClient from '../ApiClient';
 
 class JsonNode {
-
     constructor() {
 
         JsonNode.initialize(this);
@@ -91,7 +90,6 @@ class JsonNode {
     }
 
     static validateJSON(data) {
-
         if (data['nodeType'] && !(typeof data['nodeType'] === 'string' || data['nodeType'] instanceof String)) {
             throw new Error("Expected the field `nodeType` to be a primitive type in the JSON string but got " + data['nodeType']);
         }

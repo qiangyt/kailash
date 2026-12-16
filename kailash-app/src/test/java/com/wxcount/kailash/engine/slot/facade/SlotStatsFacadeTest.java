@@ -44,7 +44,6 @@ class SlotStatsFacadeTest {
 
   @BeforeAll
   static void installMapper() {
-
     KailashMetaJson.install(JsonMapper.builder().build());
   }
 
@@ -59,7 +58,6 @@ class SlotStatsFacadeTest {
 
   @Test
   void insertSample_attributionColumnsFixedFromSlotRow() {
-
     SlotEntity slotA = slot("slot-a");
     when(slotService.agentIdOf(slotA)).thenReturn("agent-1");
     ProbeResult.StatsProbe stats =
@@ -84,7 +82,6 @@ class SlotStatsFacadeTest {
 
   @Test
   void insertSample_sentinelsStoredAsIs_neverZeroed() {
-
     SlotEntity slotB = slot("slot-b");
     when(slotService.agentIdOf(slotB)).thenReturn(null);
     ProbeResult.StatsProbe stats = new ProbeResult.StatsProbe("slot-b", -1L, "unknown", null);
@@ -103,7 +100,6 @@ class SlotStatsFacadeTest {
 
   @Test
   void probeStats_delegatesToSlotService() {
-
     SlotEntity slotA = slot("slot-a");
     ProbeResult.StatsProbe stats = new ProbeResult.StatsProbe("slot-a", 5L, "1kb", null);
     when(slotService.probeStats(slotA)).thenReturn(stats);
@@ -113,7 +109,6 @@ class SlotStatsFacadeTest {
 
   @Test
   void listSampleableSlots_delegatesToService() {
-
     List<SlotEntity> expected = List.of(slot("slot-a"));
     when(slotStatsService.findSampleableSlots()).thenReturn(expected);
 
@@ -122,7 +117,6 @@ class SlotStatsFacadeTest {
 
   @Test
   void sweepRetention_delegatesWithCutoffAndReturnsCount() {
-
     Instant cutoff = Instant.now();
     when(slotStatsService.deleteExpiredBefore(cutoff)).thenReturn(7L);
 
@@ -131,22 +125,18 @@ class SlotStatsFacadeTest {
 
   @Test
   void rollupHour_claimLost_skipsAllWriteLegsAndReturnsFalse() {
-
     Instant hour = Instant.parse("2026-11-28T07:00:00Z");
     when(slotStatsService.claimRollupHour(hour.minus(Duration.ofHours(1)), hour)).thenReturn(false);
 
     assertThat(facade.rollupHour(hour)).isFalse();
     verify(slotStatsService).claimRollupHour(hour.minus(Duration.ofHours(1)), hour);
-
     verify(slotStatsService, never()).aggregateHour(any(Instant.class), any(Instant.class));
     verify(slotStatsService, never()).deleteHourlyByBucket(any());
     verify(slotStatsService, never()).saveHourlyRows(any());
-
   }
 
   @Test
   void rollupHour_claimed_runsAggregateDeleteInsertInOrder() {
-
     Instant hour = Instant.parse("2026-11-28T07:00:00Z");
     when(slotStatsService.claimRollupHour(hour.minus(Duration.ofHours(1)), hour)).thenReturn(true);
     List<SlotStatsHourlyEntity> rows =
@@ -165,7 +155,6 @@ class SlotStatsFacadeTest {
 
   @Test
   void rollupHour_emptyHourStillCommitsAdvance() {
-
     Instant hour = Instant.parse("2026-11-28T07:00:00Z");
     when(slotStatsService.claimRollupHour(hour.minus(Duration.ofHours(1)), hour)).thenReturn(true);
     when(slotStatsService.aggregateHour(hour, hour.plus(Duration.ofHours(1))))
@@ -178,7 +167,6 @@ class SlotStatsFacadeTest {
 
   @Test
   void readRollupState_delegatesToService() {
-
     SlotStatsRollupStateEntity state = new SlotStatsRollupStateEntity();
     when(slotStatsService.readRollupState()).thenReturn(state);
 
@@ -187,7 +175,6 @@ class SlotStatsFacadeTest {
 
   @Test
   void initRollupState_delegatesToService() {
-
     Instant baseline = Instant.parse("2026-11-28T06:00:00Z");
 
     facade.initRollupState(baseline);

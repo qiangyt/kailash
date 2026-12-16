@@ -9,7 +9,6 @@ site_url: https://qiangyt.github.io/kailash/
 repo_url: https://github.com/qiangyt/kailash
 docs_dir: docs-site
 site_dir: docs-site-dist
-
 exclude_docs: |
   README.md
   overrides/

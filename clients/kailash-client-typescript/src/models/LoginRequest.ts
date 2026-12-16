@@ -2,11 +2,8 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface LoginRequest {
-
     password: string;
-
     username: string;
 }
 

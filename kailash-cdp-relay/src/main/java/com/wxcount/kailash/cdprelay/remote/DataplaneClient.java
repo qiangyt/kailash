@@ -29,7 +29,6 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 @Slf4j
-
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class DataplaneClient {
 

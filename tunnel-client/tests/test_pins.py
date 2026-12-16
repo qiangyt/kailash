@@ -55,7 +55,6 @@ SHA256_RE: re.Pattern[str] = re.compile(r"[0-9a-f]{64}")
 
 @pytest.fixture
 def pins() -> dict[str, str]:
-
     values: dict[str, str] = {}
     lines: list[str] = PINS_PATH.read_text(encoding="utf-8").splitlines()
     for line_number, raw_line in enumerate(lines, 1):
@@ -73,26 +72,21 @@ def pins() -> dict[str, str]:
     return values
 
 def test_contains_exactly_the_required_keys(pins: dict[str, str]) -> None:
-
     assert set(pins) == EXPECTED_KEYS
 
 def test_values_are_present_and_not_abbreviated(pins: dict[str, str]) -> None:
-
     for key, value in pins.items():
         assert value, f"{key} 为空"
         assert "..." not in value and "…" not in value, f"{key} 含省略号：{value!r}"
 
 @pytest.mark.parametrize("key", sorted(EXPECTED_CHISEL_SHA256))
 def test_chisel_hashes_match_design(pins: dict[str, str], key: str) -> None:
-
     assert pins[key] == EXPECTED_CHISEL_SHA256[key]
 
 @pytest.mark.parametrize("key", sorted(key for key in EXPECTED_KEYS if key.endswith("_SHA256")))
 def test_all_sha256_values_are_complete_lowercase_hex(pins: dict[str, str], key: str) -> None:
-
     assert SHA256_RE.fullmatch(pins[key]), f"{key} 不是 64 位小写十六进制：{pins[key]!r}"
 
 @pytest.mark.parametrize("key", sorted(VERSION_KEYS))
 def test_versions_have_no_v_prefix(pins: dict[str, str], key: str) -> None:
-
     assert not pins[key].startswith("v"), f"{key} 不应以 v 开头：{pins[key]!r}"

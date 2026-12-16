@@ -21,33 +21,27 @@
     <description>Kailash App - always-on TIS service (KailashApplication launcher + engine core sub-package: audit/auth/slot domains in a four-layer controller/facade/service/repository layout + config/cdprelay; driver-free control plane since agent-only C2 Task 6a - plugin sdk contracts compile-scope, drivers live only in the agent image)</description>
 
     <properties>
-
         <maven.deploy.skip>true</maven.deploy.skip>
-
         <maven.source.skip>true</maven.source.skip>
         <maven.javadoc.skip>true</maven.javadoc.skip>
     </properties>
 
     <dependencies>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-sdk</artifactId>
             <version>${project.version}</version>
         </dependency>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-cdp-relay</artifactId>
             <version>${project.version}</version>
         </dependency>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-agent-core</artifactId>
             <version>${project.version}</version>
         </dependency>
-
         <dependency>
             <groupId>com.wxcount</groupId>
             <artifactId>kailash-plugin-pg-sdk</artifactId>
@@ -118,7 +112,6 @@
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
         </dependency>
-
         <dependency>
             <groupId>com.nimbusds</groupId>
             <artifactId>nimbus-jose-jwt</artifactId>
@@ -191,7 +184,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
-
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-flyway</artifactId>
@@ -217,7 +209,6 @@
             <artifactId>mysql-connector-j</artifactId>
             <scope>runtime</scope>
         </dependency>
-
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers</artifactId>
@@ -228,13 +219,11 @@
             <artifactId>testcontainers-mysql</artifactId>
             <scope>test</scope>
         </dependency>
-
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
-
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
@@ -275,7 +264,6 @@
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
-
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-restclient</artifactId>
@@ -290,7 +278,6 @@
 
     <build>
         <plugins>
-
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
@@ -303,19 +290,15 @@
                     </excludes>
                 </configuration>
             </plugin>
-
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-
                     <classifier>exec</classifier>
-
                     <layout>ZIP</layout>
                 </configuration>
                 <executions>
                     <execution>
-
                         <id>build-info</id>
                         <goals>
                             <goal>build-info</goal>
@@ -333,7 +316,6 @@
     </build>
 
     <profiles>
-
         <profile>
             <id>ui-skip</id>
             <activation>
@@ -356,7 +338,6 @@
                                 </goals>
                                 <configuration>
                                     <target>
-
                                         <delete dir="${project.build.outputDirectory}/static" quiet="true"/>
                                     </target>
                                 </configuration>
@@ -366,7 +347,6 @@
                 </plugins>
             </build>
         </profile>
-
         <profile>
             <id>ui</id>
             <activation>
@@ -375,7 +355,6 @@
                 </property>
             </activation>
             <dependencies>
-
                 <dependency>
                     <groupId>com.wxcount</groupId>
                     <artifactId>kailash-web</artifactId>
@@ -392,7 +371,6 @@
                         <artifactId>maven-dependency-plugin</artifactId>
                         <version>${maven-dependency-plugin.version}</version>
                         <executions>
-
                             <execution>
                                 <id>unpack-web-dist</id>
                                 <phase>process-resources</phase>

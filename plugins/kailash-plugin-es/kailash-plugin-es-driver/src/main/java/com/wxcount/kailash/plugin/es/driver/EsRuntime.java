@@ -284,7 +284,6 @@ final class EsRuntime {
       conn = (java.net.HttpURLConnection) url.openConnection();
       conn.setRequestMethod(method);
       conn.setRequestProperty("Content-Type", "application/json");
-
       Header basicAuth = basicAuthHeader(credentials);
       conn.setRequestProperty(basicAuth.getName(), basicAuth.getValue());
       conn.setConnectTimeout(10_000);

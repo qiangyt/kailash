@@ -82,7 +82,6 @@ class SlotFacadeWaitTest {
 
   @BeforeAll
   static void installMapper() {
-
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
   }
@@ -94,7 +93,6 @@ class SlotFacadeWaitTest {
 
   @BeforeEach
   void setUp() {
-
     AuthContext.set("7", "it-runner", UserRole.USER);
     slotStore = LoopbackRepositories.slotRepository();
     instanceStore = LoopbackRepositories.instanceRepository();
@@ -120,7 +118,6 @@ class SlotFacadeWaitTest {
         new CategoryEnablement(
             new MockEnvironment().withProperty("kailash.plugin." + CATEGORY + ".enabled", "true"),
             LoopbackRepositories.categoryEnablementRepository());
-
     InstanceService instanceService =
         new InstanceService(
             pool,
@@ -206,7 +203,6 @@ class SlotFacadeWaitTest {
               firstSleep.countDown();
             },
             false);
-
     AtomicBoolean reachedFirstSleep = new AtomicBoolean(false);
     Thread releaser =
         new Thread(
@@ -218,7 +214,6 @@ class SlotFacadeWaitTest {
               }
               AuthContext.set("u1", "test-user", UserRole.USER);
               try {
-
                 facade.release(OCCUPIER_ID);
               } finally {
                 AuthContext.clear();
@@ -247,7 +242,6 @@ class SlotFacadeWaitTest {
   void waitTimeoutThrowsWithElapsed() {
     waitProperties.setWaitTimeout(Duration.ofMillis(80));
     waitProperties.setWaitPollInterval(Duration.ofMillis(10));
-
     SlotFacade facade = newFacade(Thread::sleep, false);
 
     long start = System.nanoTime();
@@ -291,7 +285,6 @@ class SlotFacadeWaitTest {
   @DisplayName("acquire entry: reads AuthContext owner and delegates to the WAIT orchestration")
   void acquireEntryDelegatesWithAuthContextOwner() {
     SlotFacade facade = newFacade(d -> {}, false);
-
     AuthContext.set("u1", "test-user", UserRole.USER);
     facade.release(OCCUPIER_ID);
     AuthContext.set("7", "it-runner", UserRole.USER);
@@ -303,7 +296,6 @@ class SlotFacadeWaitTest {
     assertThat(slotStore.findAll())
         .as("occupier returned, only the newly acquired slot remains")
         .hasSize(1);
-
     verify(metrics).recordAcquire(longThat(d -> d >= 0L && d < 60_000L));
   }
 

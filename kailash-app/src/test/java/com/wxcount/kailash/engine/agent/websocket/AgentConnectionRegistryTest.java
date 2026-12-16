@@ -59,7 +59,6 @@ class AgentConnectionRegistryTest {
   private final AgentConnectionRegistry registry;
 
   AgentConnectionRegistryTest() {
-
     doAnswer(
             invocation -> {
               notifySlot.set(invocation.getArgument(0));
@@ -233,7 +232,6 @@ class AgentConnectionRegistryTest {
 
   @Test
   void handshakeFailedCleanup_isConditionalOnLiveSession() throws Exception {
-
     registry.principalConnected(agentPrincipal());
     registry.principalHandshakeFailed(AGENT_ID);
     assertThat(registry.isConnected(AGENT_ID)).isFalse();

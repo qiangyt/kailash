@@ -10,7 +10,6 @@ pub enum UsageSummaryError {
 }
 
 pub async fn usage_summary(configuration: &configuration::Configuration, from: Option<chrono::DateTime<chrono::FixedOffset>>, to: Option<chrono::DateTime<chrono::FixedOffset>>, page: Option<i32>, size: Option<i32>, owner: Option<&str>) -> Result<models::UsageSummaryPage, Error<UsageSummaryError>> {
-
     let p_query_from = from;
     let p_query_to = to;
     let p_query_page = page;

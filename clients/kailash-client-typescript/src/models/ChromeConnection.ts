@@ -2,17 +2,11 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface ChromeConnection {
-
     category?: string;
-
     host?: string;
-
     path?: string;
-
     port?: number;
-
     scheme?: string;
 }
 

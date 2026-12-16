@@ -65,7 +65,6 @@ public final class EndpointShapeValidator {
     }
 
     String scheme = uri.getScheme();
-
     if (!"http".equals(scheme) && !"https".equals(scheme)) {
       throw rejected(endpoint, category, instanceName, "scheme", "must be lowercase http or https");
     }
@@ -84,7 +83,6 @@ public final class EndpointShapeValidator {
     if (path != null && !path.isEmpty() && !"/".equals(path)) {
       throw rejected(endpoint, category, instanceName, "path", "no path allowed");
     }
-
     if (uri.getRawQuery() != null) {
       throw rejected(endpoint, category, instanceName, "query", "no query allowed");
     }

@@ -16,7 +16,6 @@ pub enum RestoreError {
 }
 
 pub async fn delete_snapshot(configuration: &configuration::Configuration, snapshot_id: &str) -> Result<(), Error<DeleteSnapshotError>> {
-
     let p_path_snapshot_id = snapshot_id;
 
     let uri_str = format!("{}/api/snapshots/{snapshotId}", configuration.base_path, snapshotId=crate::apis::urlencode(p_path_snapshot_id));
@@ -41,7 +40,6 @@ pub async fn delete_snapshot(configuration: &configuration::Configuration, snaps
 }
 
 pub async fn restore(configuration: &configuration::Configuration, snapshot_id: &str) -> Result<(), Error<RestoreError>> {
-
     let p_path_snapshot_id = snapshot_id;
 
     let uri_str = format!("{}/api/snapshots/{snapshotId}/restore", configuration.base_path, snapshotId=crate::apis::urlencode(p_path_snapshot_id));

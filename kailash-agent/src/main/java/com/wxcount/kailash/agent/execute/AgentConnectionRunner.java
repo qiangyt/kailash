@@ -34,7 +34,6 @@ import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 public class AgentConnectionRunner implements ApplicationRunner, DisposableBean {
 
@@ -76,17 +75,14 @@ public class AgentConnectionRunner implements ApplicationRunner, DisposableBean 
     this.tokenClient = tokenClient;
     this.client = client;
     this.wsUri = deriveWsUri(properties.getControlPlaneUrl());
-
     executor.resultsSink(reports -> client.notify(NOTIFY_AGENT_RESULTS, reports));
   }
 
   @Override
   public void run(ApplicationArguments args) {
-
     AgentInstanceDeclarationValidator.validateDeclarations(properties, registry, catalog);
     client.onAck(executor::handleAck);
     client.onConnected(this::onConnected);
-
     String authorization = tokenClient.authorizationHeader();
     client.connect(wsUri, authorization);
     startScheduler();

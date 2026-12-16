@@ -184,7 +184,6 @@ func (o QueueDecl) ToMap() (map[string]interface{}, error) {
 }
 
 func (o *QueueDecl) UnmarshalJSON(data []byte) (err error) {
-
 	requiredProperties := []string{
 		"name",
 	}

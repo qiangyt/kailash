@@ -118,7 +118,6 @@ export class BaseAPI {
     private async createFetchParams(context: RequestOpts, initOverrides?: RequestInit | InitOverrideFunction) {
         let url = this.configuration.basePath + context.path;
         if (context.query !== undefined && Object.keys(context.query).length !== 0) {
-
             url += '?' + this.configuration.queryParamsStringify(context.query);
         }
 

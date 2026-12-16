@@ -81,7 +81,6 @@ class DefaultAgentKernelTest {
     assertThat(driver.acquireWithSnapshotCalls.get(0).payload()).isSameAs(payload);
     assertThat(driver.acquireWithSnapshotCalls.get(0).snapshotRef()).isEqualTo("ref-2");
     assertThat(out).isSameAs(driver.acquireResult);
-
     assertThat(driver.acquireCalls).isEmpty();
   }
 
@@ -108,7 +107,6 @@ class DefaultAgentKernelTest {
         .containsExactly(new RecordingDriver.RefCall<>(shellReq, "ref-4"));
     assertThat(driver.restoreSeedCalls)
         .containsExactly(new RecordingDriver.RefCall<>(seedReq, "ref-4"));
-
     assertThat(driver.orderedCalls).containsExactly("restore:shell", "restore:seed");
   }
 
@@ -155,7 +153,6 @@ class DefaultAgentKernelTest {
   void probeMethodsDirectCall() throws Exception {
     CountDownLatch holdStarted = new CountDownLatch(1);
     CountDownLatch holdRelease = new CountDownLatch(1);
-
     Future<?> hold =
         testThreads.submit(
             () ->

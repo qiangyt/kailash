@@ -32,7 +32,6 @@ class TransientCdpClientTest {
   void sendPairsResponseByIdAndIgnoresEventFrames() throws Exception {
     try (LoopbackWsServer server = LoopbackWsServer.scripted(LoopbackWsServer.Mode.ECHO)) {
       try (TransientCdpClient client = open(server)) {
-
         JsonNode first = client.send("Target.getTargets", null, JsonNode.class);
         assertThat(first.path("echo").asLong()).isEqualTo(1);
         JsonNode second = client.send("Browser.getVersion", null, JsonNode.class);
@@ -70,11 +69,9 @@ class TransientCdpClientTest {
     try (LoopbackWsServer server =
         LoopbackWsServer.scripted(LoopbackWsServer.Mode.DIE_ON_COMMAND)) {
       TransientCdpClient client = open(server);
-
       assertThatThrownBy(() -> client.send("Target.getTargets", null, JsonNode.class))
           .isInstanceOf(InternalErrorException.class)
           .hasMessageContaining("closed by peer");
-
       client.close();
     }
   }
@@ -83,7 +80,6 @@ class TransientCdpClientTest {
   void garbageFrameFailsPendingViaOnError() throws Exception {
     try (LoopbackWsServer server = LoopbackWsServer.scripted(LoopbackWsServer.Mode.GARBAGE)) {
       try (TransientCdpClient client = open(server)) {
-
         assertThatThrownBy(() -> client.send("Target.getTargets", null, JsonNode.class))
             .isInstanceOf(InternalErrorException.class);
       }
@@ -92,7 +88,6 @@ class TransientCdpClientTest {
 
   @Test
   void openFailsFastOnDeadPort() {
-
     int deadPort = deadPort();
     assertThatThrownBy(
             () ->
@@ -124,7 +119,6 @@ class TransientCdpClientTest {
   @Test
   void interruptedWhileAwaitingThrowsAndRestoresFlag() throws Exception {
     try (LoopbackWsServer server = LoopbackWsServer.scripted(LoopbackWsServer.Mode.SILENT)) {
-
       try (TransientCdpClient client =
           TransientCdpClient.open(server.httpBase(), CONNECT_TIMEOUT, Duration.ofSeconds(10))) {
         AtomicBoolean interrupted = new AtomicBoolean();
@@ -207,13 +201,10 @@ class TransientCdpClientTest {
           try {
             handle(socket);
           } catch (Exception e) {
-
             closeQuietly(socket);
           }
         }
-
       } catch (IOException e) {
-
       }
     }
 
@@ -299,9 +290,7 @@ class TransientCdpClientTest {
             return;
           }
         }
-
       } catch (IOException e) {
-
       } finally {
         closeQuietly(socket);
       }
@@ -436,9 +425,7 @@ class TransientCdpClientTest {
     private static void closeQuietly(Socket socket) {
       try {
         socket.close();
-
       } catch (IOException e) {
-
       }
     }
 

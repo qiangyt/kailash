@@ -33,7 +33,6 @@ final class PgSnapshotDataLoader {
       Connection conn, CopyManager copyManager, String schema, PgSnapshot snap)
       throws SQLException, IOException {
     if (snap.cycleBatches() == null || snap.cycleBatches().isEmpty()) {
-
       for (String table : snap.insertOrder()) {
         copyInTable(copyManager, schema, snap, table);
       }
@@ -79,11 +78,9 @@ final class PgSnapshotDataLoader {
   private static void copyInTable(
       CopyManager copyManager, String schema, PgSnapshot snap, String table)
       throws SQLException, IOException {
-
     PgIdentifierValidator.validate(table, "table");
     String csv = snap.tableDumps().get(table);
     if (csv == null) {
-
       throw new InternalErrorException(
           SlotErrorCode.RESTORE_FAILED, "insertOrder references missing dump, table=" + table);
     }
@@ -102,21 +99,18 @@ final class PgSnapshotDataLoader {
   private static void restoreCycleBatch(
       Connection conn, CopyManager copyManager, String schema, PgSnapshot snap, FkCycleBatch batch)
       throws SQLException, IOException {
-
     for (String table : batch.tables()) {
       PgIdentifierValidator.validate(table, "table");
     }
     List<FkConstraint> reAdd = new ArrayList<>();
     try (Statement stmt = conn.createStatement()) {
       if (batch.constraintsDeferrable()) {
-
         stmt.execute("SET CONSTRAINTS ALL DEFERRED");
         for (String table : batch.tables()) {
           copyInTable(copyManager, schema, snap, table);
         }
         stmt.execute("SET CONSTRAINTS ALL IMMEDIATE");
       } else {
-
         for (FkConstraint fk : batch.constraints()) {
           PgIdentifierValidator.validate(fk.constraintName(), "constraint");
           if (constraintExists(conn, fk.table(), fk.constraintName())) {
@@ -159,7 +153,6 @@ final class PgSnapshotDataLoader {
       ps.setString(1, table);
       ps.setString(2, constraintName);
       try (ResultSet rs = ps.executeQuery()) {
-
         if (!rs.next()) {
           throw new InternalErrorException(
               SystemErrorCode.ILLEGAL_STATE,

@@ -172,7 +172,6 @@ func (a *AuditControllerAPIService) AuditEventsExecute(r ApiAuditEventsRequest) 
 	if r.sort != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "sort", r.sort, "form", "")
 	}
-
 	localVarHTTPContentTypes := []string{}
 
 	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
@@ -348,7 +347,6 @@ func (a *AuditControllerAPIService) AuditEventsExportExecute(r ApiAuditEventsExp
 	if r.to != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "to", r.to, "form", "")
 	}
-
 	localVarHTTPContentTypes := []string{}
 
 	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
@@ -437,7 +435,6 @@ func (a *AuditControllerAPIService) AuditPurgeExecute(r ApiAuditPurgeRequest) (i
 	if r.before != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "before", r.before, "form", "")
 	}
-
 	localVarHTTPContentTypes := []string{}
 
 	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
@@ -647,7 +644,6 @@ func (a *AuditControllerAPIService) AuditStatsExecute(r ApiAuditStatsRequest) (*
 	if r.granularity != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "granularity", r.granularity, "form", "")
 	}
-
 	localVarHTTPContentTypes := []string{}
 
 	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)

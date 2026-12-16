@@ -77,11 +77,9 @@ public class UserManagementService {
     String normalizedTenant = normalizeOptional(tenantId);
     String normalizedPool = normalizeOptional(agentPool);
     if (normalizedPool != null) {
-
       normalizedPool = normalizedPool.toUpperCase(Locale.ROOT);
     }
     if (role == UserRole.USER && normalizedTenant == null) {
-
       normalizedTenant = TenantRegistryService.DEFAULT_TENANT_ID;
     }
     validateOwnership(role, normalizedTenant, normalizedPool);
@@ -95,7 +93,6 @@ public class UserManagementService {
     }
     UserEntity entity = new UserEntity();
     entity.setId(NanoIdGenerator.next());
-
     entity.setUsername(username);
     entity.setNickName(nickName);
     entity.setPasswordHash(passwordEncoder.encode(password));
@@ -141,7 +138,6 @@ public class UserManagementService {
       throw new BadRequestException(
           KailashErrorCode.INVALID_ARGUMENT, "only AGENT accounts can have an agent pool");
     }
-
     if (!tenantRegistry.isRegistered(tenantId)) {
       throw new BadRequestException(
           KailashErrorCode.INVALID_ARGUMENT,
@@ -170,7 +166,6 @@ public class UserManagementService {
             "unknown tenantId: " + tenantId + " (not in the tenant registry)");
       }
     } else if (tenantId != null) {
-
       throw new BadRequestException(
           KailashErrorCode.INVALID_ARGUMENT, "PROVIDER agent accounts must not have a tenantId");
     }
@@ -193,7 +188,6 @@ public class UserManagementService {
         directory.current().orElseThrow(() -> directoryUnavailable("GET /api/users/me"));
     Optional<DirectoryUser> found = findDirectoryUser(snapshot, userId);
     if (found.isEmpty()) {
-
       snapshot =
           directory
               .currentFresh(snapshot)
@@ -213,7 +207,6 @@ public class UserManagementService {
   private RemoteUserDirectory requireRemoteDirectory(String operation) {
     RemoteUserDirectory directory = remoteUserDirectory.getIfAvailable();
     if (directory == null) {
-
       throw new InternalErrorException(
           SystemErrorCode.ILLEGAL_STATE,
           "RemoteUserDirectory not wired (should be present when kailash.auth.mode=external) - "
@@ -251,7 +244,6 @@ public class UserManagementService {
           AuthErrorCode.USER_HAS_ACTIVE_SLOTS,
           "user " + user.getUsername() + " still has active slots");
     }
-
     if (snapshotRepository.countByOwner(userId) > 0) {
       throw new ConflictException(
           AuthErrorCode.USER_HAS_SNAPSHOTS, "user " + user.getUsername() + " still has snapshots");
@@ -350,7 +342,6 @@ public class UserManagementService {
     }
     UserEntity root = new UserEntity();
     root.setId(NanoIdGenerator.next());
-
     root.setUsername("root");
     root.setNickName("root");
     root.setPasswordHash(passwordEncoder.encode(rootPassword));

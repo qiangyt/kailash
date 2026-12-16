@@ -1,7 +1,6 @@
 import ApiClient from '../ApiClient';
 
 class AuditStatsBucket {
-
     constructor() {
 
         AuditStatsBucket.initialize(this);

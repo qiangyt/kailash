@@ -20,7 +20,6 @@ class SlotSpecJsonConverterTest {
 
   @BeforeAll
   static void installMapper() {
-
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
     MetaTextEncryptor.install(

@@ -1,7 +1,6 @@
 import ApiClient from '../ApiClient';
 
 class TenantResponse {
-
     constructor() {
 
         TenantResponse.initialize(this);
@@ -37,11 +36,9 @@ class TenantResponse {
     }
 
     static validateJSON(data) {
-
         if (!Array.isArray(data['sitePriority'])) {
             throw new Error("Expected the field `sitePriority` to be an array in the JSON data but got " + data['sitePriority']);
         }
-
         if (data['tenantId'] && !(typeof data['tenantId'] === 'string' || data['tenantId'] instanceof String)) {
             throw new Error("Expected the field `tenantId` to be a primitive type in the JSON string but got " + data['tenantId']);
         }

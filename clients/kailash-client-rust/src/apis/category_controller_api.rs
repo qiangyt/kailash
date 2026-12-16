@@ -28,7 +28,6 @@ pub enum ListCategoriesError {
 }
 
 pub async fn disable(configuration: &configuration::Configuration, category: &str) -> Result<(), Error<DisableError>> {
-
     let p_path_category = category;
 
     let uri_str = format!("{}/api/categories/{category}/disable", configuration.base_path, category=crate::apis::urlencode(p_path_category));
@@ -53,7 +52,6 @@ pub async fn disable(configuration: &configuration::Configuration, category: &st
 }
 
 pub async fn enable(configuration: &configuration::Configuration, category: &str) -> Result<(), Error<EnableError>> {
-
     let p_path_category = category;
 
     let uri_str = format!("{}/api/categories/{category}/enable", configuration.base_path, category=crate::apis::urlencode(p_path_category));
@@ -78,7 +76,6 @@ pub async fn enable(configuration: &configuration::Configuration, category: &str
 }
 
 pub async fn get_category_detail(configuration: &configuration::Configuration, category: &str) -> Result<models::CategoryDetail, Error<GetCategoryDetailError>> {
-
     let p_path_category = category;
 
     let uri_str = format!("{}/api/categories/{category}", configuration.base_path, category=crate::apis::urlencode(p_path_category));

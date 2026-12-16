@@ -29,7 +29,6 @@ class HatchetConnectionTest {
     assertEquals(List.of("grpc"), List.copyOf(urls.keySet()));
     assertEquals("db.example:17077", urls.get("grpc"));
     assertFalse(String.valueOf(urls).contains("jwt-token"));
-
     assertNull(connection.scheme());
     assertEquals("http://db.example:18888", connection.managementUrl());
   }

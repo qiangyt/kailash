@@ -9,7 +9,6 @@ class OpenApiException(Exception):
 class ApiTypeError(OpenApiException, TypeError):
     def __init__(self, msg, path_to_item=None, valid_classes=None,
                  key_type=None) -> None:
-
         self.path_to_item = path_to_item
         self.valid_classes = valid_classes
         self.key_type = key_type
@@ -29,7 +28,6 @@ class ApiValueError(OpenApiException, ValueError):
 
 class ApiAttributeError(OpenApiException, AttributeError):
     def __init__(self, msg, path_to_item=None) -> None:
-
         self.path_to_item = path_to_item
         full_msg = msg
         if path_to_item:
@@ -38,7 +36,6 @@ class ApiAttributeError(OpenApiException, AttributeError):
 
 class ApiKeyError(OpenApiException, KeyError):
     def __init__(self, msg, path_to_item=None) -> None:
-
         self.path_to_item = path_to_item
         full_msg = msg
         if path_to_item:
@@ -105,7 +102,6 @@ class ApiException(OpenApiException):
         raise ApiException(http_resp=http_resp, body=body, data=data)
 
     def __str__(self):
-
         error_message = "({0})\n"\
                         "Reason: {1}\n".format(self.status, self.reason)
         if self.headers:
@@ -136,15 +132,12 @@ class ServiceException(ApiException):
     pass
 
 class ConflictException(ApiException):
-
     pass
 
 class UnprocessableEntityException(ApiException):
-
     pass
 
 def render_path(path_to_item):
-
     result = ""
     for pth in path_to_item:
         if isinstance(pth, int):

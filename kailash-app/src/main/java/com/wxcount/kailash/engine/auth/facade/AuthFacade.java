@@ -64,7 +64,6 @@ public class AuthFacade implements AuthApi {
     }
     try {
       LoginResult result = authTokenService.login(username, password);
-
       auditService.record(
           AuditEventRecord.builder()
               .eventType(AuditEventType.LOGIN)
@@ -76,11 +75,9 @@ public class AuthFacade implements AuthApi {
               .build());
       return result;
     } catch (IpLockedException e) {
-
       warnIpLockedThrottled(clientIp);
       throw e;
     } catch (UnauthorizedException e) {
-
       auditService.record(
           AuditEventRecord.builder()
               .eventType(AuditEventType.LOGIN_FAILED)
@@ -99,7 +96,6 @@ public class AuthFacade implements AuthApi {
   @Transactional
   public void logout(String token) {
     authTokenService.logout(token);
-
     String operator;
     try {
       operator = AuthContext.get().username();

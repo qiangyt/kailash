@@ -18,33 +18,19 @@ import {
 } from './SpecFieldDoc';
 
 export interface CategoryDetail {
-
     category?: string;
-
     description?: string;
-
     enabled?: boolean;
-
     gaugeFields?: Array<GaugeFieldDoc>;
-
     healthyCount?: number;
-
     instanceCount?: number;
-
     sdkVersion?: string;
-
     seedFields?: Array<SpecFieldDoc>;
-
     specFields?: Array<SpecFieldDoc>;
-
     specType?: string;
-
     supportedVersions?: Array<string>;
-
     totalCapacity?: number;
-
     totalUsed?: number;
-
     usage?: string;
 }
 

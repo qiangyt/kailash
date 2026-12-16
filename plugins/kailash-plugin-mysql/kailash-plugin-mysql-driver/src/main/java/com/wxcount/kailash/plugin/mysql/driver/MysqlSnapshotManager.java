@@ -38,7 +38,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.core.JacksonException;
 
 @Slf4j
-
 @SuppressWarnings("PMD.CouplingBetweenObjects")
 final class MysqlSnapshotManager {
 
@@ -75,7 +74,6 @@ final class MysqlSnapshotManager {
     JdbcTemplate jdbc = connections.jdbcFor(instance);
     Map<String, TableDump> tables = new ConcurrentHashMap<>();
     Map<String, Long> autoIncrements = new ConcurrentHashMap<>();
-
     List<String> insertOrder;
     long totalBytes;
 
@@ -99,7 +97,6 @@ final class MysqlSnapshotManager {
                     "JdbcTemplate DataSource is null (instance connection not initialized?)")
                 .getConnection();
         java.sql.Statement stmt = conn.createStatement()) {
-
       List<String> tableNames =
           jdbc.queryForList(
               "SELECT table_name FROM information_schema.tables"
@@ -158,7 +155,6 @@ final class MysqlSnapshotManager {
             autoIncrements,
             null,
             new String(schemaDdlBytes, StandardCharsets.UTF_8));
-
     try {
       snapshotStore.save(ref, MysqlSnapshotCodec.encode(snap));
     } catch (SnapshotStoreException | InternalErrorException e) {
@@ -183,7 +179,6 @@ final class MysqlSnapshotManager {
   @SuppressWarnings({"PMD.UseTryWithResources", "PMD.CloseResource"})
   void restoreSameNamespace(ShellRequest req, String snapshotRef) {
     final MysqlSnapshot snap = loadSnapshotPayload(snapshotRef);
-
     if (snap.schemaDdl() == null || snap.schemaDdl().isBlank()) {
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT,
@@ -191,7 +186,6 @@ final class MysqlSnapshotManager {
               + " rollback requires a fresh snapshot, ref="
               + snapshotRef);
     }
-
     String database =
         MysqlIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
 
@@ -227,7 +221,6 @@ final class MysqlSnapshotManager {
   }
 
   void restoreSameNamespace(SeedRequest req, String snapshotRef) {
-
   }
 
   @SuppressWarnings("PMD.CloseResource")
@@ -235,7 +228,6 @@ final class MysqlSnapshotManager {
     final MysqlSnapshot snap = loadSnapshotPayload(snapshotRef);
     String database =
         MysqlIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
-
     if (snap.schemaDdl() == null || snap.schemaDdl().isBlank()) {
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT,
@@ -243,7 +235,6 @@ final class MysqlSnapshotManager {
               + " distribution requires a fresh snapshot, ref="
               + snapshotRef);
     }
-
     String rewritten =
         MysqlSnapshotDdlRewriter.rewrite(snap.schemaDdl(), snap.database(), database);
     List<String> statements = MysqlDumpScriptSplitter.split(rewritten);
@@ -262,11 +253,8 @@ final class MysqlSnapshotManager {
     try {
       conn = adminConnections.connect(instance);
       conn.setAutoCommit(false);
-
       executeStructure(conn, database, structure);
-
       restoreDataFace(conn, snap, database);
-
       executeStatements(conn, triggers);
       conn.commit();
     } catch (java.sql.SQLException e) {
@@ -293,7 +281,6 @@ final class MysqlSnapshotManager {
   }
 
   void restoreCrossNamespace(SeedRequest req, String snapshotRef) {
-
   }
 
   private MysqlSnapshot loadSnapshotPayload(String snapshotRef) {
@@ -353,7 +340,6 @@ final class MysqlSnapshotManager {
     try (java.sql.Statement stmt = conn.createStatement()) {
       stmt.execute("SET FOREIGN_KEY_CHECKS=0");
       try {
-
         for (int i = snap.insertOrder().size() - 1; i >= 0; i--) {
           guardSnapshotIdentifier(
               snap.insertOrder().get(i), SlotErrorCode.RESTORE_FAILED, "table name");
@@ -363,7 +349,6 @@ final class MysqlSnapshotManager {
         for (String table : snap.insertOrder()) {
           TableDump dump = snap.tables().get(table);
           if (dump == null) {
-
             throw new InternalErrorException(
                 SlotErrorCode.RESTORE_FAILED,
                 "insertOrder references missing dump, table=" + table);
@@ -382,7 +367,6 @@ final class MysqlSnapshotManager {
                   + entry.getValue());
         }
       } finally {
-
         stmt.execute("SET FOREIGN_KEY_CHECKS=1");
       }
     }
@@ -406,7 +390,6 @@ final class MysqlSnapshotManager {
       java.sql.ResultSetMetaData meta = rs.getMetaData();
       int columnCount = meta.getColumnCount();
       for (int c = 1; c <= columnCount; c++) {
-
         guardSnapshotIdentifier(
             meta.getColumnLabel(c), SlotErrorCode.SNAPSHOT_FAILED, "column name");
         columns.add(meta.getColumnLabel(c));
@@ -448,13 +431,11 @@ final class MysqlSnapshotManager {
     if (dump.rows().isEmpty()) {
       return;
     }
-
     guardSnapshotIdentifier(database, SlotErrorCode.RESTORE_FAILED, "database name");
     guardSnapshotIdentifier(table, SlotErrorCode.RESTORE_FAILED, "table name");
     for (String column : dump.columns()) {
       guardSnapshotIdentifier(column, SlotErrorCode.RESTORE_FAILED, "column name");
     }
-
     int columnCount = dump.columns().size();
     int capacity = 64 + database.length() + table.length();
     for (String column : dump.columns()) {
@@ -510,7 +491,6 @@ final class MysqlSnapshotManager {
       Set<String> tableSet,
       Map<String, Set<String>> parentsOf,
       Map<String, Set<String>> childrenOf) {
-
     List<Map<String, Object>> fkRows =
         jdbc.queryForList(
             "SELECT kcu.table_name AS child_table, kcu.referenced_table_name AS parent_table"
@@ -526,11 +506,9 @@ final class MysqlSnapshotManager {
     for (Map<String, Object> row : fkRows) {
       String child = (String) row.get("child_table");
       String parent = (String) row.get("parent_table");
-
       if (!tableSet.contains(child) || !tableSet.contains(parent)) {
         continue;
       }
-
       if (child.equals(parent)) {
         continue;
       }
@@ -554,7 +532,6 @@ final class MysqlSnapshotManager {
     Set<String> processed = new HashSet<>();
 
     while (!ready.isEmpty()) {
-
       String table = ready.pollFirst();
       processed.add(table);
       order.add(table);
@@ -568,7 +545,6 @@ final class MysqlSnapshotManager {
     }
 
     if (order.size() != tables.size()) {
-
       throw new InternalErrorException(
           SlotErrorCode.SNAPSHOT_FAILED,
           "FK cycle detected in database "

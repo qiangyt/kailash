@@ -26,13 +26,10 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/__tests__/*.spec.ts"],
     passWithNoTests: true,
-
     testTimeout: 30000,
     coverage: {
       provider: "v8",
-
       reportsDirectory: "target/coverage",
-
       thresholds: {
         statements: 25.24,
         branches: 24.19,

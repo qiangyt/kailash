@@ -38,7 +38,6 @@ public final class ClasspathVersionConflictDetector {
       try {
         p = Path.of(url.toURI());
       } catch (Exception e) {
-
         if (log.isDebugEnabled()) {
           log.debug("[classpath-conflict] skip unparseable classpath url: {}", url, e);
         }
@@ -77,19 +76,16 @@ public final class ClasspathVersionConflictDetector {
           String groupId = props.getProperty("groupId");
           String artifactId = props.getProperty("artifactId");
           String version = props.getProperty("version");
-
           if (groupId == null || artifactId == null || version == null) {
             continue;
           }
           String ga = groupId + ":" + artifactId;
-
           artifactVersions
               .computeIfAbsent(ga, k -> new HashMap<>())
               .put(version, String.valueOf(jarPath.getFileName()));
         }
       }
     } catch (IOException | RuntimeException ex) {
-
       if (log.isDebugEnabled()) {
         log.debug("jar scan skipped: {}", jarPath, ex);
       }

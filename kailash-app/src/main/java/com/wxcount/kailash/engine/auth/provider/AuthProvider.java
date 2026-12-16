@@ -35,7 +35,6 @@ public interface AuthProvider {
         try {
           token = java.net.URLDecoder.decode(rawValue, java.nio.charset.StandardCharsets.UTF_8);
         } catch (IllegalArgumentException e) {
-
           return null;
         }
       }

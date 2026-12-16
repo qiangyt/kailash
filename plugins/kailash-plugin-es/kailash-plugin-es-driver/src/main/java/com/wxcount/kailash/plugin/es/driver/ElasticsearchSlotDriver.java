@@ -56,7 +56,6 @@ import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.JsonNode;
 
 @Slf4j
-
 @SuppressWarnings({"PMD.CouplingBetweenObjects", "PMD.CloseResource"})
 public class ElasticsearchSlotDriver implements SlotDriver {
 
@@ -140,9 +139,7 @@ public class ElasticsearchSlotDriver implements SlotDriver {
 
   @Override
   public InstanceHealth probeInstanceHealth(InstanceHandle instance) {
-
     EsRuntime.requireParseableEndpoint(instance);
-
     Future<HealthStatus> future = null;
     try {
       future =
@@ -152,7 +149,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
       HealthStatus status = future.get(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
       return InstanceHealth.up("cluster health: " + status.jsonValue());
     } catch (TimeoutException e) {
-
       if (future != null) {
         future.cancel(true);
       }
@@ -164,10 +160,8 @@ public class ElasticsearchSlotDriver implements SlotDriver {
       return InstanceHealth.down(
           "cluster health failed: timed out after " + PROBE_TIMEOUT_SECONDS + "s");
     } catch (BadRequestException e) {
-
       throw e;
     } catch (InterruptedException e) {
-
       Thread.currentThread().interrupt();
       log.warn(
           "[es-driver] instance probe failed: instance={}, reason={}",
@@ -218,20 +212,15 @@ public class ElasticsearchSlotDriver implements SlotDriver {
   @Override
   public AcquireResult acquire(ShellRequest req) {
     ShellSpec spec = req.spec();
-
     String suffix =
         spec.suffix() == null ? null : EsIndexSuffixValidator.validate(spec.suffix(), "suffix");
-
     InstanceHandle instance = requireShellInstance(req);
-
     EsConnection connection = EsRuntime.connectionOf(instance);
     ElasticsearchClient client = runtime.clientFor(instance);
     CredentialGroupRegistry groups = groupState.groupsFor(instance);
     ConcurrentMap<String, String> groupHexes = groupState.groupHexesFor(instance.name());
-
     return groupState.withLock(
         () -> {
-
           String tenantId = req.tenantId();
           String[] derivedHex = new String[1];
           CredentialGroupRegistry.GroupMembership membership =
@@ -241,12 +230,10 @@ public class ElasticsearchSlotDriver implements SlotDriver {
                   tenantId);
           boolean newGroup = membership.newGroup();
           String username = membership.username();
-
           EsSecurity.validateSecurityName(username, "username");
           String role =
               EsSecurity.validateSecurityName(EsSecurity.roleNameOf(username), "role name");
           rejectForeignUserIfExists(spec, groups, instance, membership, tenantId);
-
           String groupHex;
           if (newGroup) {
             groupHex =
@@ -257,7 +244,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
             groupHex =
                 groupState.resolveReuseGroupHex(instance.name(), tenantId, username, groupHexes);
           }
-
           String index = EsIndices.deriveIndexName(groupHex, suffix);
           indices.rejectIndexNameCollision(instance, client, index, suffix);
           applySecurityObjectsOrRollback(
@@ -273,7 +259,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
               username,
               role,
               index);
-
           return new AcquireResult(
               new SlotCredentials(username, membership.password(), null), index, connection);
         });
@@ -328,7 +313,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
           SlotErrorCode.PROVISION_FAILED,
           EsRuntime.AWAIT_LIGHT_SECONDS,
           () -> {
-
             if (membership.newGroup()) {
               security.putRole(
                   instance, role, Set.of(SlotNameDeriver.GROUP_PREFIX + groupHex + "-*"));
@@ -356,9 +340,7 @@ public class ElasticsearchSlotDriver implements SlotDriver {
     }
     String indexName = req.resourceName();
     List<Map<String, Object>> docs = esSeed.seedDocs();
-
     JsonNode indexConfig = esSeed.indexConfig();
-
     final List<EsIndices.TemplateInstall> templateInstalls;
     if (esSeed.templates().isEmpty()) {
       templateInstalls = List.of();
@@ -372,7 +354,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
           EsIndices.validateTemplateInstalls(
               EsIndices.groupHexOf(req.resourceName()), esSeed.templates());
     }
-
     ElasticsearchClient client = EsRuntime.slotClientFor(req);
     try {
       runtime.submitFor(
@@ -380,7 +361,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
           SlotErrorCode.PROVISION_FAILED,
           EsRuntime.AWAIT_LONG_IO_SECONDS,
           () -> {
-
             for (EsIndices.TemplateInstall install : templateInstalls) {
               int code =
                   EsRuntime.performRawRequest(
@@ -395,12 +375,10 @@ public class ElasticsearchSlotDriver implements SlotDriver {
               }
               log.info("[es-driver] template installed (admin): template={}", install.finalName());
             }
-
             EsIndices.ensureIndex(indexName, indexConfig, client, req);
             if (docs.isEmpty()) {
               return null;
             }
-
             ElasticsearchClient bulkClient =
                 EsRuntime.slotClientFor(req, EsRuntime.LONG_IO_TIMEOUT_CONFIG);
             List<BulkOperation> operations = new ArrayList<>(docs.size());
@@ -426,7 +404,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
           esSeed.templates().size());
     } catch (Exception e) {
       log.error("[es-driver] provision failed, slotId={}, index={}", req.slotId(), indexName, e);
-
       throw new InternalErrorException(SlotErrorCode.PROVISION_FAILED, e);
     }
   }
@@ -453,7 +430,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
       log.error("[es-driver] deprovision failed, slotId={}, index={}", req.slotId(), index, e);
       throw new InternalErrorException(SlotErrorCode.DEPROVISION_FAILED, e);
     }
-
     boolean recoveryPath =
         groupState.withLock(
             () -> {
@@ -462,7 +438,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
               try {
                 groupEmpty = groups.leaveGroup(username, tenantId);
               } catch (SystemException groupMissing) {
-
                 log.info(
                     "[es-driver] deprovision group-row-missing recovery: group {} not in store (e.g. meta DB rebuilt while broker user/role remains), idempotent DELETE user/role",
                     username);
@@ -495,7 +470,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
                     index);
                 return Boolean.TRUE;
               }
-
               if (groupEmpty) {
                 try {
                   runtime.submitFor(
@@ -538,7 +512,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
 
   @Override
   public void restoreSameNamespace(ShellRequest req, String snapshotRef) {
-
   }
 
   @Override
@@ -564,7 +537,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
 
   @Override
   public ProbeResult.HealthProbe probeHealth(Slot slot) {
-
     Future<ProbeResult.HealthProbe> future = null;
     try {
       InstanceHandle instance = requireInstance(slot);
@@ -588,7 +560,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
       log.warn("[es-driver] probeHealth timed out, slotId={}", slot.slotId());
       return new ProbeResult.HealthProbe(slot.slotId(), slot.status(), "red", Instant.now());
     } catch (BadRequestException | InternalErrorException e) {
-
       throw e;
     } catch (Exception e) {
       log.warn("[es-driver] probeHealth failed, slotId={}", slot.slotId(), e);
@@ -598,13 +569,11 @@ public class ElasticsearchSlotDriver implements SlotDriver {
 
   @Override
   public ProbeResult.LogsProbe probeLogs(ShellRequest req, int page, int size, String query) {
-
     return new ProbeResult.LogsProbe(req.slotId(), page, size, 0, List.of());
   }
 
   @Override
   public ProbeResult.StatsProbe probeStats(Slot slot) {
-
     Future<ProbeResult.StatsProbe> future = null;
     try {
       InstanceHandle instance = requireInstance(slot);
@@ -625,7 +594,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
       log.warn("[es-driver] probeStats timed out, slotId={}", slot.slotId());
       return new ProbeResult.StatsProbe(slot.slotId(), -1, "unknown", Map.of());
     } catch (BadRequestException | InternalErrorException e) {
-
       throw e;
     } catch (Exception e) {
       log.warn("[es-driver] probeStats failed, slotId={}", slot.slotId(), e);
@@ -639,7 +607,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
     if (security.userExists(instance, EsSecurity.USER_PREFIX + hex)) {
       return true;
     }
-
     try {
       return runtime.submitFor(
           instance,
@@ -689,7 +656,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
           cleanupFailure);
     }
     if (membership.newGroup()) {
-
       try {
         runtime.submitFor(
             instance,
@@ -723,7 +689,6 @@ public class ElasticsearchSlotDriver implements SlotDriver {
       groups.abandonGroup(membership.username(), tenantId);
       groupState.removeGroupHex(instance.name(), tenantId, membership.username());
     }
-
   }
 
   private static String slotIdPlaceholder() {

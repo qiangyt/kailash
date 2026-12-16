@@ -84,7 +84,6 @@ public class TenantRegistryService {
       boolean providerFallback,
       Integer providerSlotQuota) {
     String serialized = normalizeSitePriority(sitePriority);
-
     String normalizedId = tenantId == null ? null : tenantId.trim();
     TenantEntity entity =
         tenantRepository

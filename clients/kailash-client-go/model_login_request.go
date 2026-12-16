@@ -83,7 +83,6 @@ func (o LoginRequest) ToMap() (map[string]interface{}, error) {
 }
 
 func (o *LoginRequest) UnmarshalJSON(data []byte) (err error) {
-
 	requiredProperties := []string{
 		"password",
 		"username",

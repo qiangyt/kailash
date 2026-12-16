@@ -65,7 +65,6 @@ public class AgentStripeExecutor {
     try {
       return task.run();
     } finally {
-
       held.decrementAndGet();
       lock.unlock();
       if (held.get() == 0) {

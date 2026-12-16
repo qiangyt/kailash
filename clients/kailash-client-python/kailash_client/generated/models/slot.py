@@ -33,7 +33,6 @@ class Slot(BaseModel):
 
     @field_validator('status')
     def status_validate_enum(cls, value):
-
         if value is None:
             return value
 
@@ -49,20 +48,16 @@ class Slot(BaseModel):
     )
 
     def to_str(self) -> str:
-
         return pprint.pformat(self.model_dump(by_alias=True))
 
     def to_json(self) -> str:
-
         return json.dumps(to_jsonable_python(self.to_dict()))
 
     @classmethod
     def from_json(cls, json_str: str) -> Optional[Self]:
-
         return cls.from_dict(json.loads(json_str))
 
     def to_dict(self) -> Dict[str, Any]:
-
         excluded_fields: Set[str] = set([
         ])
 
@@ -71,20 +66,16 @@ class Slot(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-
         if self.connection:
             _dict['connection'] = self.connection.to_dict()
-
         if self.credentials:
             _dict['credentials'] = self.credentials.to_dict()
-
         if self.instance:
             _dict['instance'] = self.instance.to_dict()
         return _dict
 
     @classmethod
     def from_dict(cls, obj: Optional[Dict[str, Any]]) -> Optional[Self]:
-
         if obj is None:
             return None
 

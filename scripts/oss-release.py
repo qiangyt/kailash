@@ -18,10 +18,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MAVEN_CONFIG = ROOT / ".mvn" / "maven.config"
 CHISEL_VERSION = "1.12.0-wx.2"
-
 CHISEL_AMD64_SHA256 = "58236b516869dec75daff60cc3e9cd850d50b40817d51d6631044f96a56cfe9b"
 CHISEL_ARM64_SHA256 = "0efb423774dd11c6e5d97969dee0549232ed3ebb5f9fd1b171ec8dd5f0e53960"
-
 CHROME_ZIP_SHA256 = "13113b963ac22fffdad898a677591028e4397c46c1daa9e61811258eed6e35b5"
 CHROME_ZIP_MIN_BYTES = 100 * 1024 * 1024
 
@@ -35,7 +33,6 @@ STAGED_JAR_CLASSIFIERS: dict[str, str | None] = {
 CAMELLIA_CORE_JAR_RE = re.compile(r"^BOOT-INF/lib/camellia-redis-proxy-core-.+-wx\.\d+[^/]*\.jar$")
 CAMELLIA_NETTY_VERSION = "4.2.19.Final"
 CAMELLIA_NETTY_JAR_RE = re.compile(r"^BOOT-INF/lib/netty-[^/]+\.jar$")
-
 CAMELLIA_NETTY_PINNED_RE = re.compile(
     rf"^BOOT-INF/lib/netty-.+?-{re.escape(CAMELLIA_NETTY_VERSION)}(?:-[^/]+)?\.jar$"
 )
@@ -48,7 +45,6 @@ def read_revision() -> str:
     return match.group(1)
 
 def _module_jar(module: str, version: str) -> Path:
-
     classifier = STAGED_JAR_CLASSIFIERS.get(module)
     classifier_suffix = f"-{classifier}" if classifier else ""
     jar = ROOT / module / "target" / f"{module}-{version}{classifier_suffix}.jar"
@@ -74,13 +70,11 @@ def _stage_license(context: str) -> None:
     shutil.copyfile(ROOT / "LICENSE", dest)
 
 def _stage_camellia_mit_license(context: str) -> None:
-
     dest = ROOT / context / "target" / "docker" / "camellia-MIT"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / context / "camellia-MIT", dest)
 
 def assert_camellia_jar_contents(camellia_jar: Path) -> None:
-
     with zipfile.ZipFile(camellia_jar) as zf:
         entries = zf.namelist()
     core_hits = [e for e in entries if CAMELLIA_CORE_JAR_RE.match(e)]
@@ -110,7 +104,6 @@ def assert_camellia_jar_contents(camellia_jar: Path) -> None:
     )
 
 def verify_staged_jars() -> None:
-
     for module in STAGED_JAR_CLASSIFIERS:
         jar = ROOT / module / "target" / "docker" / "app.jar"
         if not jar.is_file():
@@ -128,7 +121,6 @@ def stage_jars(version: str) -> None:
     for module in ("kailash-app", "kailash-cdp-relay-app", "kailash-agent"):
         _stage_jar(module, version)
         print(f"[oss-release] staged {module}/target/docker/app.jar", flush=True)
-
     camellia_jar = _stage_jar("kailash-camellia", version)
     assert_camellia_jar_contents(camellia_jar)
     print("[oss-release] staged kailash-camellia/target/docker/app.jar", flush=True)
@@ -142,7 +134,6 @@ def stage_jars(version: str) -> None:
         "kailash-camellia",
     ):
         _stage_license(context)
-
     _stage_camellia_mit_license("kailash-camellia")
 
 def _download(url: str, dest: Path) -> None:
@@ -154,7 +145,6 @@ def _download(url: str, dest: Path) -> None:
         raise SystemExit(f"[oss-release] ERROR: downloaded empty file from {url}")
 
 def _verify_sha256(path: Path, expected: str, label: str) -> None:
-
     digest = hashlib.sha256()
     with path.open("rb") as source:
         while chunk := source.read(1024 * 1024):

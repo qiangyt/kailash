@@ -1,7 +1,6 @@
 import ApiClient from '../ApiClient';
 
 class Snapshot {
-
     constructor() {
 
         Snapshot.initialize(this);
@@ -43,23 +42,18 @@ class Snapshot {
     }
 
     static validateJSON(data) {
-
         if (data['agentId'] && !(typeof data['agentId'] === 'string' || data['agentId'] instanceof String)) {
             throw new Error("Expected the field `agentId` to be a primitive type in the JSON string but got " + data['agentId']);
         }
-
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
-
         if (data['slotId'] && !(typeof data['slotId'] === 'string' || data['slotId'] instanceof String)) {
             throw new Error("Expected the field `slotId` to be a primitive type in the JSON string but got " + data['slotId']);
         }
-
         if (data['snapshotId'] && !(typeof data['snapshotId'] === 'string' || data['snapshotId'] instanceof String)) {
             throw new Error("Expected the field `snapshotId` to be a primitive type in the JSON string but got " + data['snapshotId']);
         }
-
         if (data['tenantId'] && !(typeof data['tenantId'] === 'string' || data['tenantId'] instanceof String)) {
             throw new Error("Expected the field `tenantId` to be a primitive type in the JSON string but got " + data['tenantId']);
         }

@@ -45,7 +45,6 @@ public record PlacementRequest(
     private Map<String, Long> activeSlotsByInstance = Map.of();
 
     private Builder() {
-
     }
 
     public Builder tenantId(String tenantId) {

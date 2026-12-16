@@ -73,7 +73,6 @@ class AuthFilterTest {
   @BeforeEach
   void setUp() {
     authTokenService = mock(AuthTokenService.class);
-
     filter = seamFilter(authTokenService, new AuthProperties());
     downstreamUser.set(null);
     downstreamIp.set(null);
@@ -192,9 +191,7 @@ class AuthFilterTest {
     MockHttpServletResponse response = run(request);
 
     assertThat(response.getStatus()).isEqualTo(200);
-
     verify(authTokenService, never()).authenticateBearer( anyString());
-
     assertThat(request.getAttribute(AuthProvider.CHANNEL_ATTRIBUTE))
         .isEqualTo(AuthProvider.CHANNEL_BASIC);
   }
@@ -232,7 +229,6 @@ class AuthFilterTest {
   @Test
   @DisplayName("401: malformed percent-escaped token (% / %zz) -> 401 as invalid token, not 500")
   void malformedEncodedToken_unauthorized() throws Exception {
-
     for (String query : new String[] {"token=%", "token=%zz"}) {
       downstreamUser.set(null);
       MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/slots/s1/cdp");
@@ -283,9 +279,7 @@ class AuthFilterTest {
 
     assertThat(response.getStatus()).isEqualTo(401);
     assertThat(downstreamUser.get()).isNull();
-
     verify(authTokenService, never()).authenticateBasic( anyString(), anyString());
-
   }
 
   @Test
@@ -385,7 +379,6 @@ class AuthFilterTest {
       "m4: non-CDP path (/api/categories) with a valid ?token= and no header -> 401"
           + " UNAUTHENTICATED + the token in the URL is not consumed")
   void m4_queryToken_nonCdpPath_rejected() throws Exception {
-
     when(authTokenService.authenticateBearer("tok-query")).thenReturn(principal());
 
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/categories");
@@ -395,9 +388,7 @@ class AuthFilterTest {
 
     assertThat(response.getStatus()).isEqualTo(401);
     assertThat(downstreamUser.get()).isNull();
-
     verify(authTokenService, never()).authenticateBearer( anyString());
-
     assertThat(response.getHeader("WWW-Authenticate")).isEqualTo("Basic realm=\"kailash\"");
   }
 
@@ -415,9 +406,7 @@ class AuthFilterTest {
 
     assertThat(response.getStatus()).isEqualTo(401);
     assertThat(downstreamUser.get()).isNull();
-
     verify(authTokenService, never()).authenticateBearer( anyString());
-
   }
 
   @Test
@@ -434,9 +423,7 @@ class AuthFilterTest {
 
     assertThat(response.getStatus()).isEqualTo(401);
     assertThat(downstreamUser.get()).isNull();
-
     verify(authTokenService, never()).authenticateBearer( anyString());
-
   }
 
   @Test
@@ -496,11 +483,8 @@ class AuthFilterTest {
     assertThat(downstreamIp.get()).isEqualTo("10.9.9.9");
     assertThat(ClientIpContext.get()).isNull();
     assertThatThrownBy(AuthContext::get).isInstanceOf(UnauthorizedException.class);
-
     verify(authTokenService, never()).authenticateBasic( anyString(), anyString());
-
     verify(authTokenService, never()).authenticateBearer( anyString());
-
   }
 
   @Test
@@ -511,7 +495,6 @@ class AuthFilterTest {
     AuthFilter stubFilter =
         new AuthFilter(
             request -> {
-
               request.setAttribute(AuthProvider.CHANNEL_ATTRIBUTE, AuthProvider.CHANNEL_BASIC);
               return principal();
             },
@@ -583,7 +566,6 @@ class AuthFilterTest {
           + " Filter's 401 response uses the provider's challenge header (Bearer), no longer"
           + " hardcoded Basic")
   void stubProvider_customChallenge_filterUsesIt() throws Exception {
-
     AuthProvider bearerChallengeProvider =
         new AuthProvider() {
           @Override

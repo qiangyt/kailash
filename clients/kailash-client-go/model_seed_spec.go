@@ -73,7 +73,6 @@ func RedisSeedSpecAsSeedSpec(v *RedisSeedSpec) SeedSpec {
 
 func (dst *SeedSpec) UnmarshalJSON(data []byte) error {
 	var err error
-
 	var jsonDict map[string]interface{}
 	err = newStrictDecoder(data).Decode(&jsonDict)
 	if err != nil {
@@ -81,7 +80,6 @@ func (dst *SeedSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "demo" {
-
 		err = newStrictDecoder(data).Decode(&dst.DemoSeedSpec)
 		if err == nil {
 			return nil
@@ -92,7 +90,6 @@ func (dst *SeedSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "elasticsearch" {
-
 		err = newStrictDecoder(data).Decode(&dst.EsSeedSpec)
 		if err == nil {
 			return nil
@@ -103,7 +100,6 @@ func (dst *SeedSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "minio" {
-
 		err = newStrictDecoder(data).Decode(&dst.MinioSeedSpec)
 		if err == nil {
 			return nil
@@ -114,7 +110,6 @@ func (dst *SeedSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "mysql" {
-
 		err = newStrictDecoder(data).Decode(&dst.MysqlSeedSpec)
 		if err == nil {
 			return nil
@@ -125,7 +120,6 @@ func (dst *SeedSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "postgresql" {
-
 		err = newStrictDecoder(data).Decode(&dst.PgSeedSpec)
 		if err == nil {
 			return nil
@@ -136,7 +130,6 @@ func (dst *SeedSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "rabbitmq" {
-
 		err = newStrictDecoder(data).Decode(&dst.RabbitmqSeedSpec)
 		if err == nil {
 			return nil
@@ -147,7 +140,6 @@ func (dst *SeedSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "redis" {
-
 		err = newStrictDecoder(data).Decode(&dst.RedisSeedSpec)
 		if err == nil {
 			return nil
@@ -158,7 +150,6 @@ func (dst *SeedSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "redis-ns" {
-
 		err = newStrictDecoder(data).Decode(&dst.RedisNsSeedSpec)
 		if err == nil {
 			return nil
@@ -169,7 +160,6 @@ func (dst *SeedSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "redis-pinned" {
-
 		err = newStrictDecoder(data).Decode(&dst.RedisPinnedSeedSpec)
 		if err == nil {
 			return nil

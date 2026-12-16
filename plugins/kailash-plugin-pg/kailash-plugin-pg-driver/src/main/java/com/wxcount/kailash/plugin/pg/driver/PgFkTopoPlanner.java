@@ -27,7 +27,6 @@ final class PgFkTopoPlanner {
   static FkTopoPlan plan(JdbcTemplate jdbc, String schema, List<String> tables) {
     Set<String> tableSet = new HashSet<>(tables);
     List<FkEdge> edges = loadFkRelations(jdbc, schema, tableSet);
-
     Map<String, Set<String>> childrenOf = new ConcurrentHashMap<>();
     for (String table : tables) {
       childrenOf.put(table, new HashSet<>());
@@ -42,7 +41,6 @@ final class PgFkTopoPlanner {
     List<List<Integer>> sccMembers = tarjanScc(tables, tableIndex, childrenOf);
     List<List<Integer>> batchOrder =
         kahnTopSortBatches(schema, tables, tableIndex, edges, sccMembers);
-
     List<String> insertOrder = new ArrayList<>(tables.size());
     List<FkCycleBatch> cycleBatches = null;
     for (List<Integer> batch : batchOrder) {
@@ -93,11 +91,9 @@ final class PgFkTopoPlanner {
     for (Map<String, Object> row : fkRows) {
       String child = (String) row.get("child_table");
       String parent = (String) row.get("parent_table");
-
       if (!tableSet.contains(child) || !tableSet.contains(parent)) {
         continue;
       }
-
       if (child.equals(parent)) {
         continue;
       }
@@ -115,7 +111,6 @@ final class PgFkTopoPlanner {
   private static List<List<Integer>> tarjanScc(
       List<String> tables, Map<String, Integer> tableIndex, Map<String, Set<String>> childrenOf) {
     int n = tables.size();
-
     int[][] adj = new int[n][];
     for (int i = 0; i < n; i++) {
       Set<String> children = childrenOf.get(tables.get(i));
@@ -132,7 +127,6 @@ final class PgFkTopoPlanner {
     boolean[] onStack = new boolean[n];
     Arrays.fill(index, -1);
     Deque<Integer> tarjanStack = new ArrayDeque<>();
-
     Deque<int[]> frames = new ArrayDeque<>();
     List<List<Integer>> sccMembers = new ArrayList<>();
     int counter = 0;
@@ -153,7 +147,6 @@ final class PgFkTopoPlanner {
           int w = adj[v][frame[1]];
           frame[1]++;
           if (index[w] == -1) {
-
             index[w] = counter;
             lowlink[w] = counter;
             counter++;
@@ -161,13 +154,11 @@ final class PgFkTopoPlanner {
             onStack[w] = true;
             frames.push(new int[] {w, 0});
           } else if (onStack[w]) {
-
             lowlink[v] = Math.min(lowlink[v], index[w]);
           }
         } else {
           frames.pop();
           if (lowlink[v] == index[v]) {
-
             List<Integer> scc = new ArrayList<>();
             int w;
             do {
@@ -178,7 +169,6 @@ final class PgFkTopoPlanner {
             Collections.sort(scc);
             sccMembers.add(scc);
           }
-
           if (!frames.isEmpty()) {
             int parent = frames.peek()[0];
             lowlink[parent] = Math.min(lowlink[parent], lowlink[v]);
@@ -200,7 +190,6 @@ final class PgFkTopoPlanner {
     List<List<Integer>> order = traverseBatchesInTopoOrder(tables, sccMembers, batchEdges);
 
     if (order.size() != batchCount) {
-
       throw new InternalErrorException(
           SlotErrorCode.SNAPSHOT_FAILED,
           "topological order invariant violated: sorted "
@@ -243,7 +232,6 @@ final class PgFkTopoPlanner {
   private static List<List<Integer>> traverseBatchesInTopoOrder(
       List<String> tables, List<List<Integer>> sccMembers, BatchEdges batchEdges) {
     int batchCount = sccMembers.size();
-
     Map<String, Integer> batchByName = new ConcurrentHashMap<>();
     for (int b = 0; b < batchCount; b++) {
       batchByName.put(tables.get(sccMembers.get(b).get(0)), b);

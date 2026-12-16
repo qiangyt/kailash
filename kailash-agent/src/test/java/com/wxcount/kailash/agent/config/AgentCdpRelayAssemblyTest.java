@@ -48,22 +48,17 @@ class AgentCdpRelayAssemblyTest {
             "kailash.cdp-relay.remote.control-plane-password=agent-pass")
         .run(
             context -> {
-
               assertThat(context).hasSingleBean(CdpWebSocketHandler.class);
               assertThat(context).hasSingleBean(CdpHandshakeInterceptor.class);
               assertThat(context).hasSingleBean(CdpDiscoveryController.class);
-
               assertThat(context).hasSingleBean(DataplaneClient.class);
               assertThat(context).hasSingleBean(RemoteRelayAuthorizer.class);
               assertThat(context).hasSingleBean(RelayAlivePoller.class);
               assertThat(context).hasSingleBean(RelayExpirySweeper.class);
-
               assertThat(context)
                   .getBean(RelayAuthorizer.class)
                   .isInstanceOf(RemoteRelayAuthorizer.class);
-
               assertThat(context).hasBean("relayCredentialFilterRegistration");
-
               Object resolverBean = context.getBean("cdpRelayHooksResolver");
               assertThat(resolverBean).isInstanceOf(Function.class);
               Function<String, ?> resolver = (Function<String, ?>) resolverBean;
@@ -92,7 +87,6 @@ class AgentCdpRelayAssemblyTest {
       assertThat(relay.getControlPlaneUrl()).isEqualTo("http://cp-probe:18080");
       assertThat(relay.getControlPlaneUsername()).isEqualTo("agent-u");
       assertThat(relay.getControlPlanePassword()).isEqualTo("agent-pw");
-
       AgentInstanceProperties agent = context.getBean(AgentInstanceProperties.class);
       assertThat(agent.getControlPlaneUrl()).isEqualTo("http://cp-probe:18080");
       assertThat(agent.getInstances()).hasSize(1);

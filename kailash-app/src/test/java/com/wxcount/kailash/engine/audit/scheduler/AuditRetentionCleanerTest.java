@@ -39,7 +39,6 @@ class AuditRetentionCleanerTest {
 
   @Test
   void cleaner_deletesExpiredEvents() {
-
     properties.setRetention(Duration.ofHours(720));
     properties.setRetentionScanInterval(Duration.ofSeconds(1));
 
@@ -71,7 +70,6 @@ class AuditRetentionCleanerTest {
 
   @Test
   void cleaner_retentionZero_noTaskRegistered() {
-
     properties.setRetention(Duration.ZERO);
 
     AuditRetentionCleaner cleaner = new AuditRetentionCleaner(auditFacade, properties);
@@ -79,12 +77,10 @@ class AuditRetentionCleanerTest {
     cleaner.configureTasks(taskRegistrar);
 
     verify( taskRegistrar, never()).addFixedDelayTask(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
-
   }
 
   @Test
   void cleaner_retentionNegative_noTaskRegistered() {
-
     properties.setRetention(Duration.ofSeconds(-1));
 
     AuditRetentionCleaner cleaner = new AuditRetentionCleaner(auditFacade, properties);
@@ -92,12 +88,10 @@ class AuditRetentionCleanerTest {
     cleaner.configureTasks(taskRegistrar);
 
     verify( taskRegistrar, never()).addFixedDelayTask(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
-
   }
 
   @Test
   void cleaner_sweepFailure_loggedNotThrown() {
-
     properties.setRetention(Duration.ofHours(720));
 
     AuditRetentionCleaner cleaner = new AuditRetentionCleaner(auditFacade, properties);
@@ -110,7 +104,6 @@ class AuditRetentionCleanerTest {
 
   @Test
   void cleaner_normalRetention_taskRegistered() {
-
     properties.setRetention(Duration.ofHours(720));
     properties.setRetentionScanInterval(Duration.ofSeconds(1));
 

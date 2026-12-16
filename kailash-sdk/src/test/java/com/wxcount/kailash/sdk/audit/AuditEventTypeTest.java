@@ -29,7 +29,6 @@ class AuditEventTypeTest {
     assertEquals(AuditEventType.RELEASE, AuditEventType.valueOf("RELEASE"));
     assertEquals(AuditEventType.SNAPSHOT_CREATE, AuditEventType.valueOf("SNAPSHOT_CREATE"));
     assertEquals(AuditEventType.SNAPSHOT_RESTORE, AuditEventType.valueOf("SNAPSHOT_RESTORE"));
-
     assertEquals(AuditEventType.SNAPSHOT_DELETE, AuditEventType.valueOf("SNAPSHOT_DELETE"));
     assertEquals(AuditEventType.CATEGORY_ENABLE, AuditEventType.valueOf("CATEGORY_ENABLE"));
     assertEquals(AuditEventType.CATEGORY_DISABLE, AuditEventType.valueOf("CATEGORY_DISABLE"));
@@ -49,13 +48,11 @@ class AuditEventTypeTest {
     assertEquals(
         AuditEventType.AGENT_COMPENSATION_FAILED,
         AuditEventType.valueOf("AGENT_COMPENSATION_FAILED"));
-
     assertEquals(
         AuditEventType.AGENT_OPERATION_STUCK, AuditEventType.valueOf("AGENT_OPERATION_STUCK"));
     assertEquals(AuditEventType.AGENT_DOWN, AuditEventType.valueOf("AGENT_DOWN"));
     assertEquals(AuditEventType.AGENT_UP, AuditEventType.valueOf("AGENT_UP"));
     assertEquals(AuditEventType.AGENT_DOWN_ALERT, AuditEventType.valueOf("AGENT_DOWN_ALERT"));
-
     assertEquals(
         AuditEventType.TENANT_FALLBACK_PROVIDER,
         AuditEventType.valueOf("TENANT_FALLBACK_PROVIDER"));

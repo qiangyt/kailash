@@ -89,7 +89,6 @@ class SlotViewTest {
     assertEquals(original.callerApp(), back.callerApp());
     assertEquals(original.callerRun(), back.callerRun());
     assertEquals(original.createdAt(), back.createdAt());
-
     assertEquals(List.copyOf(original.urls().keySet()), List.copyOf(back.urls().keySet()));
     assertEquals(original.urls(), back.urls());
   }
@@ -101,7 +100,6 @@ class SlotViewTest {
     String text = v.toString();
     assertFalse(text.contains("pw"), "SlotView.toString 泄漏 urls 带密值: " + text);
     assertTrue(text.contains("user=***&password=***"));
-
     assertTrue(text.contains("jdbc:postgresql://h:5432/db,"));
     assertTrue(text.contains("libpq=postgresql://h:5432/db"));
   }

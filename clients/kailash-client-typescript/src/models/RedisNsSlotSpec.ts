@@ -18,21 +18,13 @@ import {
 } from './RedisNsSeedSpec';
 
 export interface RedisNsSlotSpec {
-
     callerApp: string;
-
     callerRun: string;
-
     category?: string;
-
     precreateResource?: boolean;
-
     requestedCredentials?: SlotCredentials;
-
     seed?: RedisNsSeedSpec;
-
     timeoutSeconds: number;
-
     version?: string;
 }
 

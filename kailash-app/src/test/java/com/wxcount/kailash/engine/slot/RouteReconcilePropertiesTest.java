@@ -17,7 +17,6 @@ class RouteReconcilePropertiesTest {
   @Test
   void defaults_passValidation() {
     RouteReconcileProperties props = new RouteReconcileProperties();
-
     assertThat(props.getInterval()).isEqualTo(Duration.ofSeconds(60));
     assertThatCode(props::validate).doesNotThrowAnyException();
   }

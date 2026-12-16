@@ -55,22 +55,18 @@ public class AuthTokenService {
   }
 
   public UserEntity authenticateBasic(String username, String password) {
-
     String clientIp = ClientIpContext.get();
     if (clientIp != null) {
-
       loginRateLimiter.checkIp(clientIp);
       try {
         loginRateLimiter.check(clientIp, username);
       } catch (UnauthorizedException e) {
-
         loginRateLimiter.recordIpFailure(clientIp);
         throw e;
       }
     }
     UserEntity user = userRepository.findByUsername(username).orElse(null);
     if (user == null) {
-
       passwordEncoder.matches(password, DUMMY_PASSWORD_HASH);
       if (clientIp != null) {
         loginRateLimiter.recordFailure(clientIp, username);
@@ -158,7 +154,6 @@ public class AuthTokenService {
           .formatHex(
               MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8)));
     } catch (NoSuchAlgorithmException e) {
-
       throw new InternalErrorException(SystemErrorCode.INTERNAL_ERROR, "SHA-256 not available", e);
     }
   }

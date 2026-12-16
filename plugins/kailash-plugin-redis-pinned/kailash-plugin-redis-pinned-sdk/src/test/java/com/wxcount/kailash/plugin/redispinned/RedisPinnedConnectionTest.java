@@ -29,7 +29,6 @@ class RedisPinnedConnectionTest {
     assertEquals("redis://db.example:16380", urls.get("redis"));
     assertFalse(urls.get("redis").contains("/5"), "pinned 的 redis 键不带 db 段: " + urls.get("redis"));
     assertEquals("redis://slot-abc:p%40ss%20word@db.example:16380", urls.get("redisAuth"));
-
     assertEquals(5, connection.db());
   }
 

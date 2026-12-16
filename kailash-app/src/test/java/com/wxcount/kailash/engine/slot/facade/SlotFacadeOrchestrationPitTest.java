@@ -203,7 +203,6 @@ class SlotFacadeOrchestrationPitTest {
                   .isEqualTo(SlotErrorCode.TEMPLATE_DISTRIBUTION_UNSUPPORTED);
               assertThat(e.getMessage()).contains("engine-test");
             });
-
     verify(slotService).driverDeprovision(claimed);
     verify(self).acquireAbortInTransaction(eq(claimed), any(RuntimeException.class), anyLong());
   }
@@ -329,7 +328,6 @@ class SlotFacadeOrchestrationPitTest {
         .isInstanceOfSatisfying(
             ConflictException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.SLOT_TRANSITIONAL));
-
     verify(sleeper, times(2)).sleep(new SlotTimeoutProperties().getClaimRetryBackoff());
   }
 

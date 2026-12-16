@@ -12,7 +12,6 @@ import (
 )
 
 type Manager interface {
-
 	Running() (bool, error)
 
 	Enabled() (bool, error)
@@ -51,7 +50,6 @@ func RunCommand(timeout time.Duration, name string, args ...string) (code int, o
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.SysProcAttr = procattr.ProcessAttr()
-
 	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.CombinedOutput()
 	var exitErr *exec.ExitError
@@ -59,10 +57,8 @@ func RunCommand(timeout time.Duration, name string, args ...string) (code int, o
 	case err == nil:
 		return 0, string(out), nil
 	case ctx.Err() != nil:
-
 		return -1, string(out), i18n.Errorf("service manager did not respond within %v (command %s)", timeout, name)
 	case errors.As(err, &exitErr):
-
 		return exitErr.ExitCode(), string(out), nil
 	case errors.Is(err, exec.ErrNotFound):
 		return -1, string(out), i18n.Errorf("%w: %s", errNotInstalled, name)

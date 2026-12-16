@@ -111,7 +111,6 @@ class AgentOperationExecutorTest {
     assertThat(handle.category()).isEqualTo("testcat");
     assertThat(driver.reconcileCalls.get(0).slots()).hasSize(1);
     assertThat(driver.reconcileCalls.get(0).slots().iterator().next().slotId()).isEqualTo("s-rec");
-
     var view = resultOf(response);
     assertThat(view.status()).isEqualTo("SUCCEEDED");
     JsonNode result = MAPPER.readTree(view.result());
@@ -146,25 +145,19 @@ class AgentOperationExecutorTest {
     assertThat(req.resourceName()).isEqualTo("kg-place-1");
     assertThat(req.slotUsername()).isNull();
     assertThat(req.tenantId()).isNull();
-
     assertThat(req.spec().suffix()).isEqualTo("test-suffix");
-
     assertThat(req.instance().name()).isEqualTo("inst-1");
     assertThat(req.instance().adminCredentials().username()).isEqualTo("admin");
-
     assertThat(driver.provisionCalls).hasSize(1);
     SeedRequest seedReq = driver.provisionCalls.get(0).request();
     assertThat(seedReq.resourceName()).isEqualTo("kg-final");
     assertThat(seedReq.slotCredentials().username()).isEqualTo("slot-user");
-
     assertThat(seedReq.connection()).isNull();
-
     var result = resultOf(response);
     assertThat(result.status()).isEqualTo("SUCCEEDED");
     JsonNode resultJson = MAPPER.readTree(result.result());
     assertThat(resultJson.get("resourceName").asString()).isEqualTo("kg-final");
     assertThat(resultJson.get("credentials").get("username").asString()).isEqualTo("slot-user");
-
     assertThat(executor.reconcileReport("op-1").state())
         .isEqualTo(AgentOperationExecutor.ReconcileState.COMPLETED);
     assertThat(executor.reconcileReport("op-1").outcome().status()).isEqualTo("SUCCEEDED");
@@ -212,12 +205,9 @@ class AgentOperationExecutorTest {
 
     assertThat(driver.acquireWithSnapshotCalls).hasSize(1);
     assertThat(driver.acquireWithSnapshotCalls.get(0).snapshotRef()).isEqualTo("ref-1");
-
     assertThat(driver.acquireWithSnapshotCalls.get(0).payload())
         .isInstanceOf(TestSeedPayload.class);
-
     assertThat(snapshotStore.load("ref-1")).isEqualTo(stored);
-
     assertThat(driver.acquireCalls).isEmpty();
     assertThat(driver.provisionCalls).isEmpty();
     assertThat(resultOf(response).status()).isEqualTo("SUCCEEDED");
@@ -233,7 +223,6 @@ class AgentOperationExecutorTest {
     assertThat(result.status()).isEqualTo("SUCCEEDED");
     JsonNode resultJson = MAPPER.readTree(result.result());
     assertThat(resultJson.get("snapshotRef").asString()).isEqualTo("test-snap-ref");
-
     assertThat(resultJson.has("sizeBytes")).isFalse();
   }
 
@@ -405,7 +394,6 @@ class AgentOperationExecutorTest {
       var result = resultOf(response);
       assertThat(result.status()).isEqualTo("SUCCEEDED");
     }
-
     assertThat(executor.reconcileReport("op-9").state())
         .isEqualTo(AgentOperationExecutor.ReconcileState.COMPLETED);
     assertThat(executor.reconcileReport("op-9").outcome().status()).isEqualTo("SUCCEEDED");
@@ -429,9 +417,7 @@ class AgentOperationExecutorTest {
     assertThat(probed.category()).isEqualTo("testcat");
     assertThat(probed.resourceName()).isEqualTo("kg-final");
     assertThat(probed.status()).isEqualTo(SlotStatus.PROVISIONED);
-
     assertThat(probed.credentials()).isEqualTo(new SlotCredentials("slot-user", "slot-pass", null));
-
     assertThat(probed.instance().name()).isEqualTo("inst-1");
     assertThat(probed.instance().endpoint()).isEqualTo("inst-1:5432");
     JsonNode resultJson = MAPPER.readTree(resultOf(response).result());
@@ -561,7 +547,6 @@ class AgentOperationExecutorTest {
   void probeBypassesSlotLockWhileLockHeld() throws Exception {
     CountDownLatch holdStarted = new CountDownLatch(1);
     CountDownLatch holdRelease = new CountDownLatch(1);
-
     Thread holder =
         new Thread(
             () ->
@@ -616,7 +601,6 @@ class AgentOperationExecutorTest {
 
     probeRelease.countDown();
     assertThat(resultOf(probe.get(5, TimeUnit.SECONDS)).status()).isEqualTo("SUCCEEDED");
-
     assertThat(executor.reconcileReport("op-ph-busy").state())
         .isEqualTo(AgentOperationExecutor.ReconcileState.COMPLETED);
     executor.handleAck("op-ph-busy");
@@ -636,7 +620,6 @@ class AgentOperationExecutorTest {
         CompletableFuture.supplyAsync(
             () -> dispatcher.dispatch(probeHealthRequest("op-probe-r", "slot-probe-r", 43L)));
     assertThat(driver.probeHealthStarted.await(5, TimeUnit.SECONDS)).isTrue();
-
     dispatcher.dispatch(JsonRpcRequest.call("agent.reconcileOps", List.of("op-probe-r"), 16L));
 
     probeRelease.countDown();
@@ -679,7 +662,6 @@ class AgentOperationExecutorTest {
                     "slot-lock-to",
                     () -> {
                       holdStarted.countDown();
-
                       awaitLatch(holdRelease, 30);
                       return null;
                     }),
@@ -714,9 +696,7 @@ class AgentOperationExecutorTest {
     assertThat(error.get("httpStatus").asInt()).isEqualTo(400);
     assertThat(error.get("messageKey").asString()).isEqualTo("kailash.invalid_argument");
     assertThat(error.get("message").asString()).contains("slot busy on agent");
-
     assertThat(driver.acquireCalls).isEmpty();
-
     assertThat(executor.reconcileReport("op-lock-to").state())
         .isEqualTo(AgentOperationExecutor.ReconcileState.NOT_RECEIVED);
   }
@@ -781,14 +761,12 @@ class AgentOperationExecutorTest {
 
     assertThat(executor.reconcileReport("op-ack-1").state())
         .isEqualTo(AgentOperationExecutor.ReconcileState.NOT_RECEIVED);
-
     assertThatCode(() -> executor.handleAck("op-ack-1")).doesNotThrowAnyException();
     assertThatCode(() -> executor.handleAck("op-unknown")).doesNotThrowAnyException();
   }
 
   @Test
   void reconcileReportReflectsInFlightAndUnknownOps() throws Exception {
-
     assertThat(executor.reconcileReport("op-never").state())
         .isEqualTo(AgentOperationExecutor.ReconcileState.NOT_RECEIVED);
 
@@ -840,9 +818,7 @@ class AgentOperationExecutorTest {
   @Test
   void reconcileOpsHandlerAnswersThreeStatesWithWireContract() {
     executor.registerReconcileHandler(dispatcher);
-
     dispatch("slot.deprovision", "op-done", "slot-1", shellPayload());
-
     driver.acquireFailure = new BusinessException(SlotErrorCode.SLOT_TTL_EXPIRED, "pg boom");
     dispatch("slot.acquire", "op-fail", "slot-2", acquirePayload());
 
@@ -864,7 +840,6 @@ class AgentOperationExecutorTest {
     JsonNode failed = reportOf(reports, "op-fail");
     assertThat(failed.get("state").asString()).isEqualTo("completed");
     assertThat(failed.get("outcome").asString()).isEqualTo("FAILED");
-
     RemoteErrors.ErrorPayload expected = RemoteErrors.fromException(driver.acquireFailure);
     JsonNode error = MAPPER.readTree(failed.get("result").asString()).get("error");
     assertThat(error.get("httpStatus").asInt()).isEqualTo(expected.httpStatus());
@@ -1116,7 +1091,6 @@ class AgentOperationExecutorTest {
 
   @Test
   void unknownOperationReportsFailed() throws Exception {
-
     JsonRpcResponse response =
         (JsonRpcResponse)
             executor.dispatchToStripe(
@@ -1572,12 +1546,10 @@ class AgentOperationExecutorTest {
 
     @Override
     public void restoreCrossNamespace(ShellRequest req, String snapshotRef) {
-
     }
 
     @Override
     public void restoreCrossNamespace(SeedRequest req, String snapshotRef) {
-
     }
 
     @Override

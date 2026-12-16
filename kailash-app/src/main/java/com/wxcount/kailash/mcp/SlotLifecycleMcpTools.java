@@ -163,7 +163,6 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
     if (timeout instanceof Number number) {
       specNode.put("timeoutSeconds", number.intValue());
     }
-
     specNode.put("callerApp", CALLER_APP);
     Object callerRun = args.get("callerRun");
     specNode.put(
@@ -293,7 +292,6 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
                             mapper,
                             slotApi.snapshot(
                                 (String) request.arguments().get("slotId"),
-
                                 new SnapshotCreateRequest(
                                     (Boolean) request.arguments().get("autoDeleteOnRelease"))))))
         .build();

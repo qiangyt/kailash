@@ -72,13 +72,11 @@ import java.util.Map;
  * @author kailash-sdk
  * @since 1.0
  */
-
 @SuppressWarnings("PMD.ExcessiveParameterList")
 public record SlotView(
     String slotId,
     String category,
     String resourceName,
-
     @JsonInclude(JsonInclude.Include.NON_NULL) ResourceConnection connection,
     Map<String, String> urls,
     SlotCredentials credentials,
@@ -95,13 +93,11 @@ public record SlotView(
 
   @SuppressWarnings("PMD.NullAssignment")
   public SlotView {
-
     urls = urls == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(urls));
   }
 
   @Override
   public String toString() {
-
     return "SlotView[slotId="
         + slotId
         + ", category="

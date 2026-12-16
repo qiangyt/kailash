@@ -19,7 +19,6 @@ class KailashApiError(Exception):
 
     @classmethod
     def from_api_exception(cls, exc: ApiException) -> KailashApiError:
-
         status: int = exc.status if isinstance(exc.status, int) else 0
         body = _parse_error_body(exc.body)
         if body is not None:
@@ -33,7 +32,6 @@ class KailashApiError(Exception):
         return cls(status=status, message=_fallback(status, exc.reason))
 
 def _parse_error_body(body: str | None) -> dict[str, object] | None:
-
     if not body:
         return None
     try:
@@ -43,5 +41,4 @@ def _parse_error_body(body: str | None) -> dict[str, object] | None:
     return parsed if isinstance(parsed, dict) else None
 
 def _fallback(status: int, reason: str | None) -> str:
-
     return reason if reason else f"HTTP {status}"

@@ -39,7 +39,6 @@ class PgIdentifierValidatorTest {
 
   @Test
   void validate_at63CharsBoundary_passes() {
-
     String name63 = "a".repeat(63);
     assertThatCode(() -> PgIdentifierValidator.validate(name63, "schemaSuffix"))
         .doesNotThrowAnyException();
@@ -47,7 +46,6 @@ class PgIdentifierValidatorTest {
 
   @Test
   void validate_at64CharsOverflow_rejects() {
-
     String name64 = "a".repeat(64);
     assertThatThrownBy(() -> PgIdentifierValidator.validate(name64, "schemaSuffix"))
         .isInstanceOf(BadRequestException.class)
@@ -57,7 +55,6 @@ class PgIdentifierValidatorTest {
 
   @Test
   void validate_sqlInjection_rejects() {
-
     assertThatThrownBy(() -> PgIdentifierValidator.validate("' OR 1=1", "schemaSuffix"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
@@ -66,7 +63,6 @@ class PgIdentifierValidatorTest {
 
   @Test
   void validate_multiStatementSeparator_rejects() {
-
     assertThatThrownBy(() -> PgIdentifierValidator.validate("a;b", "schemaSuffix"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
@@ -93,7 +89,6 @@ class PgIdentifierValidatorTest {
 
   @Test
   void validate_startsWithDigit_rejects() {
-
     assertThatThrownBy(() -> PgIdentifierValidator.validate("1abc", "schemaSuffix"))
         .isInstanceOf(BadRequestException.class)
         .extracting("errorCode")
@@ -102,7 +97,6 @@ class PgIdentifierValidatorTest {
 
   @Test
   void validate_containsHyphen_rejectsWithThreePartMessage() {
-
     assertThatThrownBy(() -> PgIdentifierValidator.validate("relay-cp-it", "schemaSuffix"))
         .isInstanceOf(BadRequestException.class)
         .hasMessage(
@@ -114,7 +108,6 @@ class PgIdentifierValidatorTest {
 
   @Test
   void validate_fieldNameFlowsIntoMessage() {
-
     assertThatThrownBy(() -> PgIdentifierValidator.validate("tenant-demo", "suffix"))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("suffix 'tenant-demo' is invalid:");

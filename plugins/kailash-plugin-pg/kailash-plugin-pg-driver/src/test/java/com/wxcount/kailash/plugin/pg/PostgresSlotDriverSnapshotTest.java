@@ -66,7 +66,6 @@ class PostgresSlotDriverSnapshotTest {
     SharedPgContainer pg = SharedPgContainer.getInstance();
     pg.start();
     this.jdbc = new JdbcTemplate(pg.getDataSource());
-
     jdbc.execute("DROP ROLE IF EXISTS " + TEST_SLOT_ROLE);
     jdbc.execute("CREATE ROLE " + TEST_SLOT_ROLE);
     this.handle =
@@ -81,7 +80,6 @@ class PostgresSlotDriverSnapshotTest {
     InstanceCatalog catalog = mock(InstanceCatalog.class);
     when(catalog.require("postgresql", INSTANCE_NAME)).thenReturn(handle);
     this.snapshotStore = new InMemorySnapshotStore();
-
     this.properties = new PgPluginProperties();
     this.properties.setDumpBinary(PgDump18BinaryFixture.bootstrap());
     this.driver =
@@ -167,7 +165,6 @@ class PostgresSlotDriverSnapshotTest {
     jdbc.execute("CREATE SCHEMA " + schema);
     jdbc.execute("CREATE TABLE " + schema + ".t (id INT)");
     jdbc.execute("CREATE SEQUENCE " + schema + ".my_seq START 1");
-
     jdbc.queryForObject("SELECT nextval('" + schema + ".my_seq')", Long.class);
     jdbc.queryForObject("SELECT nextval('" + schema + ".my_seq')", Long.class);
     jdbc.queryForObject("SELECT nextval('" + schema + ".my_seq')", Long.class);
@@ -230,7 +227,6 @@ class PostgresSlotDriverSnapshotTest {
             + ".a ADD FOREIGN KEY (b_id) REFERENCES "
             + schema
             + ".b(id) DEFERRABLE INITIALLY DEFERRED");
-
     insertInSingleDeferredTxn(
         "INSERT INTO " + schema + ".a VALUES (1, 1)", "INSERT INTO " + schema + ".b VALUES (1, 1)");
 
@@ -270,7 +266,6 @@ class PostgresSlotDriverSnapshotTest {
             + ".p_parent ADD FOREIGN KEY (c_id) REFERENCES "
             + schema
             + ".c_child(id) DEFERRABLE INITIALLY IMMEDIATE");
-
     insertInSingleDeferredTxn(
         "INSERT INTO " + schema + ".p_parent VALUES (1, 1)",
         "INSERT INTO " + schema + ".c_child VALUES (1, 1)");
@@ -311,7 +306,6 @@ class PostgresSlotDriverSnapshotTest {
             + ".a ADD CONSTRAINT fk_a_b FOREIGN KEY (b_id) REFERENCES "
             + schema
             + ".b(id)");
-
     jdbc.update("INSERT INTO " + schema + ".a (id, b_id) VALUES (1, NULL)");
     jdbc.update("INSERT INTO " + schema + ".b (id, a_id) VALUES (1, 1)");
     jdbc.update("UPDATE " + schema + ".a SET b_id = 1 WHERE id = 1");
@@ -354,7 +348,6 @@ class PostgresSlotDriverSnapshotTest {
     String schema = "test_schema_cyc_multi";
     cleanupSchema(schema);
     jdbc.execute("CREATE SCHEMA " + schema);
-
     jdbc.execute("CREATE TABLE " + schema + ".a1 (id INT PRIMARY KEY, a2_id INT)");
     jdbc.execute(
         "CREATE TABLE "
@@ -368,7 +361,6 @@ class PostgresSlotDriverSnapshotTest {
             + ".a1 ADD FOREIGN KEY (a2_id) REFERENCES "
             + schema
             + ".a2(id) DEFERRABLE INITIALLY DEFERRED");
-
     jdbc.execute("CREATE TABLE " + schema + ".c1 (id INT PRIMARY KEY, c2_id INT)");
     jdbc.execute(
         "CREATE TABLE "
@@ -382,7 +374,6 @@ class PostgresSlotDriverSnapshotTest {
             + ".c1 ADD FOREIGN KEY (c2_id) REFERENCES "
             + schema
             + ".c2(id) DEFERRABLE INITIALLY DEFERRED");
-
     jdbc.execute(
         "CREATE TABLE "
             + schema
@@ -395,13 +386,11 @@ class PostgresSlotDriverSnapshotTest {
             + ".f (id INT PRIMARY KEY, e_id INT REFERENCES "
             + schema
             + ".e(id))");
-
     insertInSingleDeferredTxn(
         "INSERT INTO " + schema + ".a1 VALUES (1, 1)",
         "INSERT INTO " + schema + ".a2 VALUES (1, 1)",
         "INSERT INTO " + schema + ".c1 VALUES (5, 5)",
         "INSERT INTO " + schema + ".c2 VALUES (5, 5)");
-
     jdbc.update("INSERT INTO " + schema + ".e VALUES (10, 1)");
     jdbc.update("INSERT INTO " + schema + ".f VALUES (100, 10)");
 
@@ -501,7 +490,6 @@ class PostgresSlotDriverSnapshotTest {
     snapshotStore.save("pg-snap-legacy-ut", legacyJson.getBytes(StandardCharsets.UTF_8));
 
     Slot slot = newSlot("s-legacy-1", schema);
-
     jdbc.update("INSERT INTO " + schema + ".t VALUES (3, 'dirty')");
 
     driver.restoreSameNamespace(shell(slot), "pg-snap-legacy-ut");

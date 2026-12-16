@@ -1,7 +1,6 @@
 import ApiClient from '../ApiClient';
 
 class StatsProbe {
-
     constructor() {
 
         StatsProbe.initialize(this);
@@ -31,11 +30,9 @@ class StatsProbe {
     }
 
     static validateJSON(data) {
-
         if (data['sizeBytes'] && !(typeof data['sizeBytes'] === 'string' || data['sizeBytes'] instanceof String)) {
             throw new Error("Expected the field `sizeBytes` to be a primitive type in the JSON string but got " + data['sizeBytes']);
         }
-
         if (data['slotId'] && !(typeof data['slotId'] === 'string' || data['slotId'] instanceof String)) {
             throw new Error("Expected the field `slotId` to be a primitive type in the JSON string but got " + data['slotId']);
         }

@@ -24,7 +24,6 @@ class AcquireRequest(BaseModel):
 
     @field_validator('client_id')
     def client_id_validate_regular_expression(cls, value):
-
         if value is None:
             return value
 
@@ -37,7 +36,6 @@ class AcquireRequest(BaseModel):
 
     @field_validator('idempotency_key')
     def idempotency_key_validate_regular_expression(cls, value):
-
         if value is None:
             return value
 
@@ -50,7 +48,6 @@ class AcquireRequest(BaseModel):
 
     @field_validator('when_full')
     def when_full_validate_enum(cls, value):
-
         if value is None:
             return value
 
@@ -66,20 +63,16 @@ class AcquireRequest(BaseModel):
     )
 
     def to_str(self) -> str:
-
         return pprint.pformat(self.model_dump(by_alias=True))
 
     def to_json(self) -> str:
-
         return json.dumps(to_jsonable_python(self.to_dict()))
 
     @classmethod
     def from_json(cls, json_str: str) -> Optional[Self]:
-
         return cls.from_dict(json.loads(json_str))
 
     def to_dict(self) -> Dict[str, Any]:
-
         excluded_fields: Set[str] = set([
         ])
 
@@ -88,14 +81,12 @@ class AcquireRequest(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-
         if self.spec:
             _dict['spec'] = self.spec.to_dict()
         return _dict
 
     @classmethod
     def from_dict(cls, obj: Optional[Dict[str, Any]]) -> Optional[Self]:
-
         if obj is None:
             return None
 

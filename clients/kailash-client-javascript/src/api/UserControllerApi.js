@@ -13,7 +13,6 @@ export default class UserControllerApi {
 
     changeOwnPassword(changeOwnPasswordRequest, callback) {
       let postBody = changeOwnPasswordRequest;
-
       if (changeOwnPasswordRequest === undefined || changeOwnPasswordRequest === null) {
         throw new Error("Missing the required parameter 'changeOwnPasswordRequest' when calling changeOwnPassword");
       }
@@ -40,11 +39,9 @@ export default class UserControllerApi {
 
     changePassword(id, changePasswordRequest, callback) {
       let postBody = changePasswordRequest;
-
       if (id === undefined || id === null) {
         throw new Error("Missing the required parameter 'id' when calling changePassword");
       }
-
       if (changePasswordRequest === undefined || changePasswordRequest === null) {
         throw new Error("Missing the required parameter 'changePasswordRequest' when calling changePassword");
       }
@@ -72,7 +69,6 @@ export default class UserControllerApi {
 
     createUser(createUserRequest, callback) {
       let postBody = createUserRequest;
-
       if (createUserRequest === undefined || createUserRequest === null) {
         throw new Error("Missing the required parameter 'createUserRequest' when calling createUser");
       }
@@ -99,7 +95,6 @@ export default class UserControllerApi {
 
     deleteUser(id, callback) {
       let postBody = null;
-
       if (id === undefined || id === null) {
         throw new Error("Missing the required parameter 'id' when calling deleteUser");
       }
@@ -173,7 +168,6 @@ export default class UserControllerApi {
 
     updateOwnProfile(updateOwnProfileRequest, callback) {
       let postBody = updateOwnProfileRequest;
-
       if (updateOwnProfileRequest === undefined || updateOwnProfileRequest === null) {
         throw new Error("Missing the required parameter 'updateOwnProfileRequest' when calling updateOwnProfile");
       }

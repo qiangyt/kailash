@@ -72,19 +72,16 @@ class SlotFacadeProvisionFailureTest {
 
   @BeforeAll
   static void installMapper() {
-
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSeedSpec.class).build());
   }
 
   @BeforeEach
   void setUp() {
-
     AuthContext.set("1", "test-root", UserRole.ROOT);
     slotStore = LoopbackRepositories.slotRepository();
     driver = mock(SlotDriver.class);
     when(driver.categoryId()).thenReturn(CATEGORY);
-
     InstanceService instanceService = mock(InstanceService.class);
     when(instanceService.selectAndLock(any(), any(), any(), any(), any()))
         .thenReturn(ServiceTestStubs.placedOn(CATEGORY, "facade-it-instance"));
@@ -148,7 +145,6 @@ class SlotFacadeProvisionFailureTest {
         .as("FAILED must be committed by the fail leg transaction")
         .isPresent()
         .satisfies(slot -> assertThat(slot.get().getStatus()).isEqualTo(SlotStatus.FAILED));
-
     verify(driver).deprovision(argThat(s -> s != null && slotId.equals(s.slotId())));
   }
 
@@ -195,9 +191,7 @@ class SlotFacadeProvisionFailureTest {
     assertThat(slotStore.findById(slotId).orElseThrow().getStatus())
         .as("a failed precondition does not go through the FAILED chain")
         .isEqualTo(SlotStatus.ALLOCATED);
-
     verify(driver, never()).provision( any(), any());
-
   }
 
   private String seedAllocatedSlot(String slotId) {
@@ -231,7 +225,6 @@ class SlotFacadeProvisionFailureTest {
     assertThatThrownBy(() -> facade.acquire(acquireWithSeed("x1")))
         .isInstanceOf(IllegalStateException.class)
         .isSameAs(seedBoom);
-
     ArgumentCaptor<ShellRequest> abort = ArgumentCaptor.forClass(ShellRequest.class);
     verify(driver).deprovision(abort.capture());
     assertThat(slotStore.findById(abort.getValue().slotId()))

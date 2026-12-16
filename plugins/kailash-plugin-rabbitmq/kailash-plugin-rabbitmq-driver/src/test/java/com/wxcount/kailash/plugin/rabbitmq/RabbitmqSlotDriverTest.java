@@ -75,10 +75,8 @@ class RabbitmqSlotDriverTest {
   @BeforeEach
   void setUp() {
     admin = mock(RabbitmqAdmin.class);
-
     catalog = mock(InstanceCatalog.class);
     when(catalog.require("rabbitmq", INSTANCE_NAME)).thenReturn(INSTANCE_HANDLE);
-
     adminFactoryCalls = new AtomicInteger();
     groupStore = new InMemoryCredentialGroupStore();
     driver =
@@ -119,16 +117,12 @@ class RabbitmqSlotDriverTest {
                         null)))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
-
     verify(admin, never()).createVhost( anyString());
-
   }
 
   @Test
   void acquire_wrongSpecType_guardRemoved() {
-
     verify(admin, never()).createVhost( anyString());
-
   }
 
   @Test
@@ -137,9 +131,7 @@ class RabbitmqSlotDriverTest {
     spec.setPrecreateResource(false);
     assertThatThrownBy(() -> driver.acquire(shell(newSlot(SLOT_ID, "placeholder"), spec)))
         .isInstanceOf(BadRequestException.class);
-
     verify(admin, never()).createVhost( anyString());
-
   }
 
   @Test
@@ -150,9 +142,7 @@ class RabbitmqSlotDriverTest {
                     shell(
                         newSlot(SLOT_ID, "placeholder"), new RabbitmqSlotSpec("BAD/SUFFIX", null))))
         .isInstanceOf(BadRequestException.class);
-
     verify(admin, never()).createVhost( anyString());
-
   }
 
   @Test
@@ -164,7 +154,6 @@ class RabbitmqSlotDriverTest {
     assertThat(result.resourceName()).isEqualTo("kg-" + DERIVED_HEX + "-it_x");
     assertThat(result.credentials().username()).isEqualTo("ku_" + DERIVED_HEX);
     assertThat(result.credentials().password()).isNotBlank();
-
     assertThat(result.connection()).isInstanceOf(RabbitmqConnection.class);
     RabbitmqConnection connection = (RabbitmqConnection) result.connection();
     assertThat(connection.scheme()).isEqualTo("amqp");
@@ -194,11 +183,9 @@ class RabbitmqSlotDriverTest {
     assertThat(r1.credentials().username()).isEqualTo("shared-user");
     assertThat(r2.credentials().username()).isEqualTo("shared-user");
     assertThat(r2.resourceName()).isNotEqualTo(r1.resourceName());
-
     verify(admin).createUser(eq("shared-user"), any(char[].class));
     verify(admin).grantFullPermissions(r1.resourceName(), "shared-user");
     verify(admin).grantFullPermissions(r2.resourceName(), "shared-user");
-
     assertThat(adminFactoryCalls.get())
         .as("admin factory should be invoked exactly once per instance (cache hit on 2nd acquire)")
         .isEqualTo(1);
@@ -230,13 +217,9 @@ class RabbitmqSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(newSlot(SLOT_ID, "placeholder"), spec)))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("already exists");
-
     verify(admin, never()).createVhost( anyString());
-
     verify(admin, never()).createUser( anyString(), any(char[].class));
-
     verify(admin, never()).deleteUserIfExists( anyString());
-
     assertThat(groupStore.list("rabbitmq", INSTANCE_NAME))
         .as("rejected acquire must abandon the count=0 group row")
         .isEmpty();
@@ -288,11 +271,8 @@ class RabbitmqSlotDriverTest {
                 driver.acquire(
                     shell(newSlot(SLOT_ID, "placeholder"), new RabbitmqSlotSpec(null, null))))
         .isInstanceOf(InternalErrorException.class);
-
     verify(admin, never()).createVhost( anyString());
-
     verify(admin, never()).deleteVhostIfExists( anyString());
-
     verify(admin).deleteUserIfExists("ku_" + DERIVED_HEX);
     assertThat(groupStore.list("rabbitmq", INSTANCE_NAME))
         .as("new group row must be rolled back when vhost name derivation fails")
@@ -350,15 +330,12 @@ class RabbitmqSlotDriverTest {
 
     assertThatThrownBy(() -> driver.deprovision(shell(persistedSlot(SLOT_ID, result))))
         .isInstanceOf(InternalErrorException.class);
-
     verify(admin, never()).deleteUserIfExists( anyString());
-
   }
 
   @Test
   void deprovision_noCredentials_systemException() {
     Slot slot = newSlot(SLOT_ID, "kg-aaaabbbb");
-
     assertThatThrownBy(() -> driver.deprovision(shell(slot))).isInstanceOf(SystemException.class);
   }
 
@@ -400,7 +377,6 @@ class RabbitmqSlotDriverTest {
   }
 
   private Slot newSlot(String id, String resourceName) {
-
     return new Slot(
         id,
         "rabbitmq",

@@ -30,7 +30,6 @@ public final class RelayWsContainerBuffers implements ServletContextAware, Initi
   @Override
   public void afterPropertiesSet() {
     if (servletContext == null) {
-
       throw new InternalErrorException(
           SystemErrorCode.ILLEGAL_STATE, "RelayWsContainerBuffers requires a ServletContext");
     }

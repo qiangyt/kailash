@@ -4,17 +4,13 @@
 #
 
 agent:
-
   control-plane-url: ${AGENT_CONTROL_PLANE_URL:http://kailash:18080}
-
   username: ${KAILASH_PUBLIC_AGENT_USERNAME}
   password: ${KAILASH_PUBLIC_AGENT_PASSWORD}
-
   snapshot:
     dir: /data/agent-snapshots
 
   instances:
-
     - name: pg-1
       category: postgresql
       version: "18"
@@ -54,7 +50,6 @@ agent:
       capacity: 500
       site: site-public
       admin-username: kailash_ops
-
       admin-password: ${MINIO_1_OPS_PASSWORD}
 
     - name: mysql-8
@@ -64,7 +59,6 @@ agent:
       capacity: 100
       site: site-public
       admin-username: kailash_ops
-
       admin-password: ${MYSQL_8_OPS_PASSWORD}
 
     - name: rabbitmq-1
@@ -73,7 +67,6 @@ agent:
       management-url: http://${KAILASH_PUBLIC_HOST}:${RABBITMQ_MANAGEMENT_PORT}
       capacity: 100
       site: site-public
-
       admin-username: ${RABBITMQ_1_ADMIN_USERNAME}
       admin-password: ${RABBITMQ_1_ADMIN_PASSWORD}
 
@@ -83,5 +76,4 @@ agent:
       capacity: 40
       site: site-public
       attributes:
-
         proxy-port-allowlist: '{"tenant-default": [1080, 1081, 1082, 1083, 1084, 1085, 1086, 1087, 1088, 1089, 19080, 19081, 19082, 19083, 19084, 19085, 19086, 19087, 19088, 19089]}'

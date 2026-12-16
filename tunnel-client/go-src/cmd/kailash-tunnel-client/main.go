@@ -50,10 +50,8 @@ func run(args []string) (string, error) {
 	switch command {
 	case "version":
 		if len(rest) > 0 {
-
 			return "", i18n.Errorf("version does not accept arguments (got %q)", rest[0])
 		}
-
 		lines := []string{version}
 		if commit != "" {
 			lines = append(lines, "commit="+commit)
@@ -143,7 +141,6 @@ func watchParentMonitor(diag io.Writer) func() bool {
 	}
 	monitor, err := parentmon.New()
 	if err != nil {
-
 		fmt.Fprintf(diag, "[status-watch] %s: %v\n", i18n.Tr("parent monitor could not start; continuing without it"), err)
 		return nil
 	}
@@ -171,7 +168,6 @@ func runRun(args []string) (string, error) {
 	prepared, err := runpkg.Prepare(ctx, layout, os.Getpid())
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
-
 			return "", nil
 		}
 		return "", err
@@ -209,7 +205,6 @@ func runCheck(args []string) (string, error) {
 	result, err := checkpkg.Run(ctx, input)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
-
 			os.Exit(130)
 		}
 		return "", err
@@ -283,7 +278,6 @@ func runConfigure(args []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-
 	fmt.Print(out)
 	if exitCode != 0 {
 		os.Exit(exitCode)
@@ -336,7 +330,6 @@ func configureRun(l config.Layout, input []byte) (string, int, error) {
 		res := svc.ConfigureResult{FailStep: "validate", Err: errors.New(i18n.Tr("invalid input JSON"))}
 		return configureResultJSON(res)
 	}
-
 	if draft.Password == "" {
 		kept, err := keptPassword(l)
 		if err != nil {
@@ -392,7 +385,6 @@ func runAutostart(args []string) (string, error) {
 		return "", err
 	}
 	if exitCode != 0 {
-
 		fmt.Print(out)
 		os.Exit(exitCode)
 	}
@@ -402,7 +394,6 @@ func runAutostart(args []string) (string, error) {
 func autostartRun(l config.Layout, args []string) (string, int, error) {
 	switch len(args) {
 	case 0:
-
 		on, err := autostartQueryFn(l)
 		if err != nil {
 			return "", 0, err
@@ -504,7 +495,6 @@ func runUninstall(args []string) (string, error) {
 	uerr := uninstallFn(layout, opt)
 	release()
 	if uerr == nil && opt.Purge {
-
 		_ = os.Remove(layout.LockFile)
 		_ = os.Remove(filepath.Dir(layout.LockFile))
 	}
@@ -533,7 +523,6 @@ func parseInstallFlags(args []string) (install.Options, error) {
 	for _, arg := range args {
 		switch arg {
 		case "--user":
-
 		case "--linger":
 			opt.Linger = true
 		case "--system":

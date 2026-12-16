@@ -9,20 +9,14 @@ import (
 var _ MappedNullable = &MinioSlotSpec{}
 
 type MinioSlotSpec struct {
-
 	Bucket *string `json:"bucket,omitempty"`
-
 	CallerApp string `json:"callerApp"`
-
 	CallerRun string  `json:"callerRun"`
 	Category  *string `json:"category,omitempty"`
-
 	PrecreateResource    *bool            `json:"precreateResource,omitempty"`
 	RequestedCredentials *SlotCredentials `json:"requestedCredentials,omitempty"`
 	Seed                 *MinioSeedSpec   `json:"seed,omitempty"`
-
 	TimeoutSeconds int32 `json:"timeoutSeconds"`
-
 	Version *string `json:"version,omitempty"`
 }
 
@@ -302,7 +296,6 @@ func (o MinioSlotSpec) ToMap() (map[string]interface{}, error) {
 }
 
 func (o *MinioSlotSpec) UnmarshalJSON(data []byte) (err error) {
-
 	requiredProperties := []string{
 		"callerApp",
 		"callerRun",

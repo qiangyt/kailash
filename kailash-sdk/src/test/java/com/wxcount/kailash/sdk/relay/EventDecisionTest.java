@@ -41,7 +41,6 @@ class EventDecisionTest {
     EventDecision decision = EventDecision.forwardWithRewrite(params);
     assertThat(decision.action()).isEqualTo(EventDecision.Action.FORWARD_WITH_REWRITE);
     assertThat(decision.rewrittenParams()).isNotSameAs(params);
-
     params.set("targetInfo", mapper.createObjectNode().put("targetId", "MUTATED"));
     assertThat(decision.rewrittenParams().path("targetInfo").path("targetId").asString())
         .isEqualTo("t1");

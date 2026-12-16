@@ -44,7 +44,6 @@ class PgFkTopoPlannerTest {
 
     assertThat(plan.insertOrder()).containsExactly("t_a", "t_b", "t_c");
     assertThat(plan.cycleBatches()).isNull();
-
     verify(jdbc).queryForList(FK_SQL, SCHEMA);
   }
 
@@ -85,9 +84,7 @@ class PgFkTopoPlannerTest {
     assertThat(plan.cycleBatches()).hasSize(1);
     FkCycleBatch batch = plan.cycleBatches().get(0);
     assertThat(batch.tables()).containsExactly("t_a", "t_b");
-
     assertThat(batch.constraintsDeferrable()).isTrue();
-
     assertThat(batch.constraints())
         .containsExactlyInAnyOrder(
             new FkConstraint(

@@ -154,7 +154,6 @@ public class AgentOperationProperties {
     }
     operationTimeouts.forEach(
         (operation, timeout) -> {
-
           try {
             OperationType.valueOf(operation.toUpperCase(Locale.ROOT));
           } catch (IllegalArgumentException exception) {
@@ -184,7 +183,6 @@ public class AgentOperationProperties {
           "kailash.agent.heartbeat-unhealthy-strikes must be >= 1, got: "
               + heartbeatUnhealthyStrikes);
     }
-
   }
 
   private static String configurationKey(OperationType operationType) {

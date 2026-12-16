@@ -30,9 +30,7 @@ public final class PgProbe {
   public static ProbeResult.HealthProbe health(JdbcTemplate jdbc, Slot slot) {
     String schema = slot.resourceName();
     try {
-
       jdbc.queryForObject(SQL_PING, Integer.class);
-
       Integer tableCount = jdbc.queryForObject(SQL_TABLE_COUNT, Integer.class, schema);
       int tables = tableCount == null ? 0 : tableCount;
       String color = tables > 0 ? "green" : "yellow";
@@ -47,7 +45,6 @@ public final class PgProbe {
     String schema = slot.resourceName();
     Integer tableCount = jdbc.queryForObject(SQL_TABLE_COUNT, Integer.class, schema);
     Long totalRows = jdbc.queryForObject(SQL_TOTAL_ROWS, Long.class, schema);
-
     @SuppressWarnings("PMD.UseConcurrentHashMap")
     Map<String, Object> extra = new HashMap<>();
     extra.put("schema", schema);

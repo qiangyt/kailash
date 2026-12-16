@@ -19,7 +19,6 @@ final class ChromeUpstreamException extends BaseException {
 
   @Override
   protected void validateHttpStatus(ErrorCode errorCode) {
-
   }
 
   String detail() {

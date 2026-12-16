@@ -16,7 +16,6 @@ func ProcessAliveState(pid int, expected ...string) ProcessState {
 
 	actual, err := os.Readlink("/proc/" + strconv.Itoa(pid) + "/exe")
 	if err != nil {
-
 		return ProcessGone
 	}
 

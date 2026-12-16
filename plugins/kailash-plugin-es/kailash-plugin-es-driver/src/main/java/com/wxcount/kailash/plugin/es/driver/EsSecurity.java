@@ -29,7 +29,6 @@ final class EsSecurity {
   }
 
   Void putRole(InstanceHandle instance, String role, Set<String> indexes) {
-
     StringBuilder sb = new StringBuilder(128);
     sb.append("{\"indices\":[{\"names\":[");
     boolean first = true;

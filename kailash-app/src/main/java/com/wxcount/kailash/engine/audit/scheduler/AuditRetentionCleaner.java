@@ -26,7 +26,6 @@ public class AuditRetentionCleaner implements SchedulingConfigurer {
 
   @Override
   public void configureTasks(ScheduledTaskRegistrar taskRegistrar) {
-
     if (properties.getRetention().compareTo(java.time.Duration.ZERO) <= 0) {
       log.info(
           "[audit-retention] retention={} (permanent), no cleanup task registered",

@@ -83,7 +83,6 @@ class KailashApiClientTest {
   @Test
   @DisplayName("反向钉：裸 ApiClient.builder()（无 kailash serializer）仍硬抛——工厂存在的理由")
   void bareApiClientBuilder_stillThrows_whyTheFactoryExists() {
-
     ApiClient apiClient =
         ApiClient.builder().baseUrl(baseUrl).basicAuth("user", "password").build();
 

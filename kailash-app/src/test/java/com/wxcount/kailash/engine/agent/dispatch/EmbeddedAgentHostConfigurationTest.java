@@ -291,7 +291,6 @@ class EmbeddedAgentHostConfigurationTest {
               assertThat(context).hasSingleBean(SnapshotStore.class);
               assertThat(context).hasSingleBean(AgentSnapshotReconciler.class);
               assertThat(context).hasSingleBean(EmbeddedAgentHost.class);
-
               assertThat(context).doesNotHaveBean(AgentInstanceProperties.class);
             });
 
@@ -318,7 +317,6 @@ class EmbeddedAgentHostConfigurationTest {
               Path orphan = dir.resolve("orphan-ref.snap");
               Files.writeString(keep, "keep");
               Files.writeString(orphan, "orphan");
-
               FileTime stale = FileTime.from(Instant.now().minusSeconds(120));
               Files.setLastModifiedTime(keep, stale);
               Files.setLastModifiedTime(orphan, stale);

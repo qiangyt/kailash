@@ -19,7 +19,6 @@ public class V027__encrypt_meta_secrets_mysql extends BaseJavaMigration {
   public void migrate(Context context) throws Exception {
     String encodedKey = System.getenv("KAILASH_META_ENCRYPTION_KEY");
     new MetaTextEncryptor(encodedKey);
-
     try (Statement statement = context.getConnection().createStatement()) {
       statement.execute("ALTER TABLE ka_slot MODIFY credentials_password VARCHAR(1536) NULL");
       statement.execute("ALTER TABLE ka_slot MODIFY credentials_token VARCHAR(6144) NULL");

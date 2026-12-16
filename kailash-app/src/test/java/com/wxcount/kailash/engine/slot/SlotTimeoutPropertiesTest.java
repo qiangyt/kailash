@@ -17,7 +17,6 @@ class SlotTimeoutPropertiesTest {
   @Test
   void defaults_passValidation() {
     SlotTimeoutProperties props = new SlotTimeoutProperties();
-
     assertThat(props.getMaxTimeout()).isEqualTo(Duration.ofHours(1));
     assertThat(props.getScanInterval()).isEqualTo(Duration.ofSeconds(60));
     assertThat(props.getTransitionReconcile()).isEqualTo(Duration.ofMinutes(10));

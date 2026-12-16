@@ -59,7 +59,6 @@ class DemoSeedSpecTest {
 
   @Test
   void deserializeNullElement_rejectedWithClearMessage() {
-
     ObjectMapper mapper = new ObjectMapper().rebuild().registerSubtypes(DemoSeedSpec.class).build();
     String json = "{\"category\":\"demo\",\"entries\":[\"a\",null]}";
 

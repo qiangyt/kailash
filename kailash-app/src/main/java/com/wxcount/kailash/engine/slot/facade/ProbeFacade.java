@@ -39,7 +39,6 @@ public class ProbeFacade implements ProbeApi {
     try {
       return slotService.probeLogs(slot, page, size, query);
     } catch (UnsupportedOperationException e) {
-
       throw new SystemException(
           SlotErrorCode.PROBE_LOGS_UNSUPPORTED,
           "category " + slot.getCategory() + " does not support logs: " + e.getMessage(),

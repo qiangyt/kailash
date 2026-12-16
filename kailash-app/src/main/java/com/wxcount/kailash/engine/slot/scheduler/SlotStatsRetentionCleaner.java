@@ -28,7 +28,6 @@ public class SlotStatsRetentionCleaner implements SchedulingConfigurer {
 
   @Override
   public void configureTasks(ScheduledTaskRegistrar taskRegistrar) {
-
     if (properties.getRetention().compareTo(Duration.ZERO) <= 0) {
       log.info(
           "[slot-stats-retention] retention={} (permanent), no cleanup task registered",

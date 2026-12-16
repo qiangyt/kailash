@@ -10,7 +10,6 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
 @EnableCamelliaRedisProxyServer
-
 @SuppressWarnings("PMD.UseUtilityClass")
 public class Application {
 

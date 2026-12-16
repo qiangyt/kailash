@@ -82,7 +82,6 @@ jobs:
       - name: Checkout release source
         uses: actions/checkout@v4
         with:
-
           ref: ${{ inputs.release_tag }}
           fetch-depth: 0
       - name: Validate tag and revision
@@ -132,7 +131,6 @@ jobs:
           distribution: liberica
           cache: maven
       - name: Set up Node.js (pnpm for client modules' exec)
-
         uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -154,7 +152,6 @@ jobs:
             -Dmaven.repo.local="$RUNNER_TEMP/m2" \
             -Prelease deploy -DskipTests -Dkailash.ui.skip=true -DskipUpload=true
       - name: Prepare Pages staging
-
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |

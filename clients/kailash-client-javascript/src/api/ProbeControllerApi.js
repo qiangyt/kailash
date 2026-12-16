@@ -11,7 +11,6 @@ export default class ProbeControllerApi {
 
     health(slotId, callback) {
       let postBody = null;
-
       if (slotId === undefined || slotId === null) {
         throw new Error("Missing the required parameter 'slotId' when calling health");
       }
@@ -40,7 +39,6 @@ export default class ProbeControllerApi {
     logs(slotId, opts, callback) {
       opts = opts || {};
       let postBody = null;
-
       if (slotId === undefined || slotId === null) {
         throw new Error("Missing the required parameter 'slotId' when calling logs");
       }
@@ -71,7 +69,6 @@ export default class ProbeControllerApi {
 
     stats(slotId, callback) {
       let postBody = null;
-
       if (slotId === undefined || slotId === null) {
         throw new Error("Missing the required parameter 'slotId' when calling stats");
       }

@@ -82,13 +82,11 @@ class HatchetSlotDriverProbeTest {
   @BeforeEach
   void setUp() {
     admin = mock(HatchetAdminClient.class);
-
     session = mock(HatchetAdminSession.class);
     when(admin.openSession()).thenReturn(session);
     InstanceCatalog catalog = mock(InstanceCatalog.class);
     when(catalog.require("hatchet", INSTANCE_NAME)).thenReturn(HANDLE);
     HatchetInstanceClients clients = new HatchetInstanceClients(h -> admin, h -> admin);
-
     snapshotSupport = new HatchetSnapshotSupport(new InMemorySnapshotStore(), clients);
     driver =
         new HatchetSlotDriver(
@@ -106,7 +104,6 @@ class HatchetSlotDriverProbeTest {
   @AfterEach
   void tearDown() {
     driverLogger.detachAppender(logEvents);
-
     snapshotSupport.close();
   }
 
@@ -152,7 +149,6 @@ class HatchetSlotDriverProbeTest {
 
   @Test
   void probeHealth_tenant404_DOWN() {
-
     when(session.findTenant(TENANT_ID)).thenReturn(Optional.empty());
     Slot slot = slotOf("s1");
 
@@ -171,7 +167,6 @@ class HatchetSlotDriverProbeTest {
     ProbeResult.HealthProbe probe = driver.probeHealth(slot);
 
     assertThat(probe.healthDetail()).isEqualTo("DOWN");
-
     List<ILoggingEvent> errors =
         logEvents.list.stream().filter(e -> e.getLevel() == Level.ERROR).toList();
     assertThat(errors).hasSize(1);
@@ -183,7 +178,6 @@ class HatchetSlotDriverProbeTest {
 
   @Test
   void probeHealth_instanceNotRegistered_propagatesBadRequest() {
-
     InstanceCatalog catalog = mock(InstanceCatalog.class);
     when(catalog.require("hatchet", INSTANCE_NAME))
         .thenThrow(
@@ -194,7 +188,6 @@ class HatchetSlotDriverProbeTest {
                     + " is not declared in this agent's"
                     + " configuration"));
     HatchetInstanceClients clients = new HatchetInstanceClients(h -> admin, h -> admin);
-
     try (HatchetSnapshotSupport snapshotSupport =
         new HatchetSnapshotSupport(new InMemorySnapshotStore(), clients)) {
       HatchetSlotDriver isolated =
@@ -209,7 +202,6 @@ class HatchetSlotDriverProbeTest {
       assertThatThrownBy(() -> isolated.probeHealth(slot))
           .isInstanceOf(BadRequestException.class)
           .hasMessageContaining("not declared");
-
       verifyNoInteractions(admin);
     }
   }
@@ -246,7 +238,6 @@ class HatchetSlotDriverProbeTest {
 
   @Test
   void probeStats_aggregatesQueueAndTaskStats() {
-
     when(session.queueMetrics(TENANT_ID))
         .thenReturn(
             MAPPER.readTree(
@@ -259,9 +250,7 @@ class HatchetSlotDriverProbeTest {
     ProbeResult.StatsProbe probe = driver.probeStats(slot);
 
     assertThat(probe.slotId()).isEqualTo("s1");
-
     assertThat(probe.docCount()).isEqualTo(6L);
-
     assertThat(probe.extra()).containsKey("queueMetrics").containsKey("taskStats");
     @SuppressWarnings("unchecked")
     Map<String, Object> queueMetrics = (Map<String, Object>) probe.extra().get("queueMetrics");
@@ -294,9 +283,7 @@ class HatchetSlotDriverProbeTest {
     Function<InstanceHandle, HatchetAdminClient> verbFactory = mock(Function.class);
     Function<InstanceHandle, HatchetAdminClient> probeFactory = mock(Function.class);
     when(probeFactory.apply(any())).thenReturn(probeClient);
-
     HatchetInstanceClients clients = new HatchetInstanceClients(verbFactory, probeFactory);
-
     try (HatchetSnapshotSupport snapshotSupport =
         new HatchetSnapshotSupport(new InMemorySnapshotStore(), clients)) {
       HatchetSlotDriver isolated =
@@ -310,11 +297,8 @@ class HatchetSlotDriverProbeTest {
       InstanceHealth health = isolated.probeInstanceHealth(HANDLE);
 
       assertThat(health.up()).isTrue();
-
       verify(probeFactory).apply(HANDLE);
-
       verify(verbFactory, never()).apply( any());
-
     }
   }
 
@@ -364,7 +348,6 @@ class HatchetSlotDriverProbeTest {
       assertThat(health.detail())
           .contains("management plane login failed")
           .contains("management plane connection failed");
-
       List<ILoggingEvent> warns =
           logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
       assertThat(warns).hasSize(1);
@@ -378,7 +361,6 @@ class HatchetSlotDriverProbeTest {
   @Test
   void probeInstanceHealth_logoutFailure_staysUp() throws Exception {
     CloseableHttpClient http = mock(CloseableHttpClient.class);
-
     when(http.execute(any(ClassicHttpRequest.class), any(HttpClientResponseHandler.class)))
         .thenAnswer(
             inv -> {
@@ -409,14 +391,12 @@ class HatchetSlotDriverProbeTest {
         InstanceHealth health = isolated.probeInstanceHealth(HANDLE);
 
         assertThat(health.up()).isTrue();
-
         verify(http, times(1))
             .execute(
                 argThat(
                     (ClassicHttpRequest r) ->
                         "POST".equals(r.getMethod()) && r.getPath().equals("/api/v1/users/logout")),
                 any(HttpClientResponseHandler.class));
-
         assertThat(logEvents.list).isEmpty();
       }
     }

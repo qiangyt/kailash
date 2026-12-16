@@ -9,23 +9,16 @@ import (
 var _ MappedNullable = &EsSlotSpec{}
 
 type EsSlotSpec struct {
-
 	CallerApp string `json:"callerApp"`
-
 	CallerRun   string    `json:"callerRun"`
 	Category    *string   `json:"category,omitempty"`
 	IndexConfig *JsonNode `json:"indexConfig,omitempty"`
-
 	IndexSuffix *string `json:"indexSuffix,omitempty"`
-
 	PrecreateResource    *bool            `json:"precreateResource,omitempty"`
 	RequestedCredentials *SlotCredentials `json:"requestedCredentials,omitempty"`
 	Seed                 *EsSeedSpec      `json:"seed,omitempty"`
-
 	Templates []EsTemplateDeclaration `json:"templates,omitempty"`
-
 	TimeoutSeconds int32 `json:"timeoutSeconds"`
-
 	Version *string `json:"version,omitempty"`
 }
 
@@ -365,7 +358,6 @@ func (o EsSlotSpec) ToMap() (map[string]interface{}, error) {
 }
 
 func (o *EsSlotSpec) UnmarshalJSON(data []byte) (err error) {
-
 	requiredProperties := []string{
 		"callerApp",
 		"callerRun",

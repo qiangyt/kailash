@@ -35,11 +35,9 @@ public class RabbitmqAdmin {
                   .url(managementUrl + "/api/")
                   .username(adminCredentials.username())
                   .password(adminCredentials.password())
-
                   .httpLayerFactory(
                       JdkHttpClientHttpLayer.configure()
                           .clientBuilderConsumer(b -> b.connectTimeout(Duration.ofSeconds(5)))
-
                           .requestBuilderConsumer(
                               b -> {
                                 b.timeout(Duration.ofSeconds(10));
@@ -52,7 +50,6 @@ public class RabbitmqAdmin {
     } catch (java.net.MalformedURLException
         | java.net.URISyntaxException
         | IllegalArgumentException e) {
-
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT,
           "invalid rabbitmq management url: " + managementUrl + " (instance=" + handle.name() + ")",

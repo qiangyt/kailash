@@ -42,7 +42,6 @@ const authLocaleMiddleware: Middleware = {
     if (response.status === 401) {
       const auth = useAuthStore();
       if (auth.isLoggedIn) {
-
         auth.clearAuth().catch((e) => {
           console.warn(
             "[client] oidc session cleanup failed during 401 state clear (local state already cleared; login redirect unaffected)",
@@ -80,7 +79,6 @@ export const api = {
   users: new UserControllerApi(configuration),
   probes: new ProbeControllerApi(configuration),
   audit: new AuditControllerApi(configuration),
-
   slotStats: new SlotStatsControllerApi(configuration),
   usage: new UsageControllerApi(configuration),
 } as const;

@@ -1,7 +1,6 @@
 import ApiClient from '../ApiClient';
 
 class EsTemplateDeclaration {
-
     constructor() {
 
         EsTemplateDeclaration.initialize(this);
@@ -25,11 +24,9 @@ class EsTemplateDeclaration {
     }
 
     static validateJSON(data) {
-
         if (data['body'] && !(typeof data['body'] === 'string' || data['body'] instanceof String)) {
             throw new Error("Expected the field `body` to be a primitive type in the JSON string but got " + data['body']);
         }
-
         if (data['name'] && !(typeof data['name'] === 'string' || data['name'] instanceof String)) {
             throw new Error("Expected the field `name` to be a primitive type in the JSON string but got " + data['name']);
         }

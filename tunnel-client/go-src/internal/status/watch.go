@@ -16,18 +16,12 @@ import (
 const maxConsecutiveFailures = 10
 
 type WatchOptions struct {
-
 	Interval time.Duration
-
 	Heartbeat time.Duration
-
 	Out io.Writer
-
 	Err io.Writer
-
 	ClientVersion string
 	ChiselVersion string
-
 	ParentAlive func() bool
 }
 
@@ -71,7 +65,6 @@ func Watch(ctx context.Context, l config.Layout, alive func(pid int) svc.Process
 		have       bool
 		lastOutput time.Time
 		failCount  int
-
 		lastFailReason string
 	)
 
@@ -94,7 +87,6 @@ func Watch(ctx context.Context, l config.Layout, alive func(pid int) svc.Process
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-ticker.C:
-
 			if opt.ParentAlive != nil && !opt.ParentAlive() {
 				diag.Printf("%s", i18n.Tr("parent process (the launcher) has exited, watch ending"))
 				return errors.New(i18n.Tr("parent process (the launcher) has exited, status --watch ends"))
@@ -104,18 +96,15 @@ func Watch(ctx context.Context, l config.Layout, alive func(pid int) svc.Process
 			case err != nil:
 				failCount++
 				if reason := err.Error(); reason != lastFailReason {
-
 					diag.Printf("%s", fmt.Sprintf(i18n.Tr("failed to compute status (%d consecutive failures), keeping the last output and continuing: %v"), failCount, err))
 					lastFailReason = reason
 				}
 				if failCount >= maxConsecutiveFailures {
 					return i18n.Errorf("%d consecutive failures computing status: %w", failCount, err)
 				}
-
 			default:
 				failCount = 0
 				if !have || !sameContent(cur, snap) {
-
 					snap.StateChangedAt = time.Now().UTC().Truncate(time.Second)
 					if err := emit(snap); err != nil {
 						return i18n.Errorf("emit status: %w", err)
@@ -123,7 +112,6 @@ func Watch(ctx context.Context, l config.Layout, alive func(pid int) svc.Process
 					cur, have, lastOutput = snap, true, time.Now()
 				}
 			}
-
 			if have && time.Since(lastOutput) >= opt.Heartbeat {
 				if err := emit(cur); err != nil {
 					return i18n.Errorf("emit heartbeat: %w", err)

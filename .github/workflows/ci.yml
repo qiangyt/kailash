@@ -20,7 +20,6 @@ on:
 jobs:
   maven:
     name: Maven build (all modules, web UI, java client)
-
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,7 +50,6 @@ jobs:
           node-version: '22'
       - name: Enable pnpm (corepack)
         run: corepack enable
-
       - name: Install pg_dump runtime libraries
         run: |
           sudo apt-get update
@@ -141,7 +139,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Read pinned Go version
         id: pins
         run: echo "go=$(sed -n 's/^GO_VERSION=//p' tunnel-client/pins.env)" >> "$GITHUB_OUTPUT"
@@ -149,7 +146,6 @@ jobs:
         with:
           go-version: ${{ steps.pins.outputs.go }}
           cache-dependency-path: tunnel-client/go-src/go.sum
-
       - name: Generate tray and app icons
         run: python3 tunnel-client/packaging/icons/gen-icons.py
       - name: gofmt check
@@ -161,7 +157,6 @@ jobs:
             echo "$unformatted"
             exit 1
           fi
-
       - name: Vet and test
         working-directory: tunnel-client/go-src
         env:
@@ -169,7 +164,6 @@ jobs:
         run: |
           go vet ./...
           go test -race ./...
-
       - name: Cross-compile six targets
         working-directory: tunnel-client/go-src
         env:
@@ -189,11 +183,9 @@ jobs:
 
   tunnel-client-python-tests:
     name: Tunnel client Python tests (build script + msi_reader)
-
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

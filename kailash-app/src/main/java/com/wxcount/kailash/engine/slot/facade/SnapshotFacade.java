@@ -51,14 +51,12 @@ public class SnapshotFacade implements SnapshotApi {
           slot.getInstanceName(),
           () -> slotService.driverRestore(slot, claim.snapshot().getSnapshotRef()));
     } catch (UnsupportedOperationException e) {
-
       RuntimeException translated =
           SlotFacade.templateDistributionUnsupported(slot.getCategory(), e);
       self.getObject()
           .restoreRevertInTransaction(slot.getSlotId(), snapshotId, translated, startMillis);
       throw translated;
     } catch (RuntimeException e) {
-
       self.getObject().restoreRevertInTransaction(slot.getSlotId(), snapshotId, e, startMillis);
       throw e;
     }

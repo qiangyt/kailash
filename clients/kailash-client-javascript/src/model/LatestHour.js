@@ -2,7 +2,6 @@ import ApiClient from '../ApiClient';
 import CategoryDataVolume from './CategoryDataVolume';
 
 class LatestHour {
-
     constructor() {
 
         LatestHour.initialize(this);
@@ -27,11 +26,9 @@ class LatestHour {
 
     static validateJSON(data) {
         if (data['categories']) {
-
             if (!Array.isArray(data['categories'])) {
                 throw new Error("Expected the field `categories` to be an array in the JSON data but got " + data['categories']);
             }
-
             for (const item of data['categories']) {
                 CategoryDataVolume.validateJSON(item);
             };

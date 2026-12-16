@@ -26,7 +26,6 @@ class AuditServiceTruncateTest {
 
   @org.junit.jupiter.api.BeforeAll
   static void installMetaJson() {
-
     com.wxcount.kailash.engine.config.KailashMetaJson.install(
         tools.jackson.databind.json.JsonMapper.builder().build());
   }
@@ -53,7 +52,6 @@ class AuditServiceTruncateTest {
     assertThat(AuditService.OPERATOR_MAX).isEqualTo(255);
     assertThat(AuditService.DETAIL_JSON_MAX).isEqualTo(65_536);
     assertThat(saved.getOperator()).hasSize(255).isEqualTo(longOperator.substring(0, 255));
-
     String detail = saved.getDetailJson();
     assertThat(detail).hasSizeLessThanOrEqualTo(AuditService.DETAIL_JSON_MAX);
     tools.jackson.databind.JsonNode node =

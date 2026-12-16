@@ -1,7 +1,6 @@
 package install
 
 import (
-
 	_ "embed"
 	"errors"
 	"fmt"
@@ -242,7 +241,6 @@ func UninstallLinuxUser(l config.Layout, opt Options, m svc.Manager) error {
 		removedAny = removedAny || removed
 	}
 	if err := os.Remove(shareDir); err != nil && !os.IsNotExist(err) {
-
 		stepTrace(op, 5, total, "remove program files", "failed")
 		return fmt.Errorf("failed to remove share directory %s (not empty?): %w", shareDir, err)
 	}

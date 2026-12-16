@@ -108,7 +108,6 @@ class RedisNsSlotDriverTest {
   void setUp() {
     jedis = mock(Jedis.class);
     when(jedis.aclGenPass()).thenReturn(UT_ACL_GEN_PASS);
-
     when(jedis.scan(anyString(), any(ScanParams.class)))
         .thenReturn(new ScanResult<>(ScanParams.SCAN_POINTER_START, List.of()));
 
@@ -263,12 +262,10 @@ class RedisNsSlotDriverTest {
     String prefix = "1|s-acl|";
     assertThat(rulesCaptor.getValue())
         .containsExactlyInAnyOrder(
-
             "on",
             ">" + UT_ACL_GEN_PASS,
             "~" + prefix + "*",
             "+@all",
-
             "-swapdb",
             "-move",
             "-migrate",
@@ -291,7 +288,6 @@ class RedisNsSlotDriverTest {
             "-client|unpause",
             "-client|no-evict",
             "-client|no-touch",
-
             "-select",
             "-flushdb",
             "-randomkey",
@@ -303,7 +299,6 @@ class RedisNsSlotDriverTest {
             "-function",
             "-fcall",
             "-fcall_ro",
-
             "&" + prefix + "*");
   }
 
@@ -360,7 +355,6 @@ class RedisNsSlotDriverTest {
     assertThatThrownBy(() -> broken.acquire(shell(newSlot("s-nofac"), null)))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("missing camellia admin keys");
-
     verify(jedis, never()).scan(anyString(), any(ScanParams.class));
     verify(jedis, never()).aclGenPass();
     verify(jedis, never()).aclSetUser(anyString(), any(String[].class));
@@ -381,7 +375,6 @@ class RedisNsSlotDriverTest {
 
     InOrder order = inOrder(adminClient, jedis);
     order.verify(adminClient).putRoute(eq("s-putfail"), any(RoutePut.class));
-
     order.verify(adminClient).deleteRoute("s-putfail");
     order.verify(jedis).aclDelUser("slot-s-putfail");
     verify(adminClient, never()).validate(anyString(), anyString(), anyString());
@@ -406,10 +399,8 @@ class RedisNsSlotDriverTest {
     order.verify(adminClient).validate(eq("s-valfail"), anyString(), anyString());
     order.verify(adminClient).deleteRoute("s-valfail");
     order.verify(jedis).aclDelUser("slot-s-valfail");
-
     verify(proxyJedis, never()).auth(anyString(), anyString());
     verify(proxyJedis, never()).get(anyString());
-
     ArgumentCaptor<String> setKey = ArgumentCaptor.forClass(String.class);
     verify(jedis).set(setKey.capture(), anyString());
     verify(jedis).del(setKey.getValue());
@@ -432,7 +423,6 @@ class RedisNsSlotDriverTest {
     order.verify(proxyJedis).get(anyString());
     order.verify(adminClient).deleteRoute("s-pmismatch");
     order.verify(jedis).aclDelUser("slot-s-pmismatch");
-
     ArgumentCaptor<String> setKey = ArgumentCaptor.forClass(String.class);
     verify(jedis).set(setKey.capture(), anyString());
     verify(jedis).del(setKey.getValue());
@@ -443,7 +433,6 @@ class RedisNsSlotDriverTest {
     doThrow(new CamelliaAdminBackendException("PUT /admin/routes/s-savefail -> 502: backend"))
         .when(adminClient)
         .putRoute(eq("s-savefail"), any(RoutePut.class));
-
     when(jedis.aclSave()).thenReturn("OK").thenThrow(new RuntimeException("ACL SAVE refused"));
 
     assertThatThrownBy(() -> driver.acquire(shell(newSlot("s-savefail"), null, persistingHandle())))
@@ -497,13 +486,11 @@ class RedisNsSlotDriverTest {
         .hasCauseInstanceOf(CamelliaAdminBackendException.class)
         .satisfies(
             e -> {
-
               assertThat(e.getCause().getSuppressed())
                   .anySatisfy(
                       suppressed ->
                           assertThat(suppressed).isInstanceOf(JedisConnectionException.class));
             });
-
     verify(adminClient).deleteRoute("s-bothfail");
     verify(jedis).aclDelUser("slot-s-bothfail");
     verify(jedis).del(anyString());
@@ -590,7 +577,6 @@ class RedisNsSlotDriverTest {
                     new RedisNsSeedPayload(
                         List.of(new RedisNsSeedSpec.SeedEntry("k", "v".getBytes(), null)))))
         .isInstanceOf(InternalErrorException.class);
-
     verify(jedis, never()).set(any(byte[].class), any(byte[].class));
     verify(jedis, never()).select(anyInt());
   }
@@ -721,7 +707,6 @@ class RedisNsSlotDriverTest {
     assertThat(thrown).isInstanceOf(InternalErrorException.class);
     assertThat(((InternalErrorException) thrown).getErrorCode())
         .isEqualTo(SlotErrorCode.DEPROVISION_FAILED);
-
     assertThat(thrown).hasCauseInstanceOf(IllegalStateException.class);
     assertThat(thrown.getCause())
         .hasMessageContaining("DELUSER")
@@ -775,7 +760,6 @@ class RedisNsSlotDriverTest {
     assertThat(decoded.get("app:key1").dump()).isEqualTo(new byte[] {1, 2, 3});
     assertThat(decoded.get("app:key1").ttlMillis()).isEqualTo(5000L);
     assertThat(decoded.get("app:key2").ttlMillis()).isEqualTo(-1L);
-
     verify(jedis, never()).select(anyInt());
   }
 
@@ -847,7 +831,6 @@ class RedisNsSlotDriverTest {
         .hasMessageContaining("not silently truncated")
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.SNAPSHOT_FAILED);
-
     verify(jedis, times(1)).dump(anyString());
     assertThat(recording.saves).isZero();
   }
@@ -887,7 +870,6 @@ class RedisNsSlotDriverTest {
     driver.restoreSameNamespace(shell(slot, null), "ref-r1");
 
     InOrder order = inOrder(jedis);
-
     ArgumentCaptor<ScanParams> scanParams = ArgumentCaptor.forClass(ScanParams.class);
     order.verify(jedis).scan(eq(ScanParams.SCAN_POINTER_START), scanParams.capture());
     assertThat(scanParams.getValue().match()).isEqualTo("1|s-restore|*");
@@ -900,7 +882,6 @@ class RedisNsSlotDriverTest {
     order
         .verify(jedis)
         .restore(eq("1|s-restore|app:k2"), eq(0L), eq(new byte[] {2}), params2.capture());
-
     assertThat(params1.getValue())
         .usingRecursiveComparison()
         .isEqualTo(RestoreParams.restoreParams().replace());
@@ -974,7 +955,6 @@ class RedisNsSlotDriverTest {
     Map<String, byte[]> dumps = new LinkedHashMap<>();
     dumps.put("k1", new byte[] {1});
     saveSnapshot("ref-cc", dumps);
-
     when(jedis.scan(anyString(), any(ScanParams.class)))
         .thenReturn(new ScanResult<>(ScanParams.SCAN_POINTER_START, List.of()))
         .thenThrow(new JedisConnectionException("backend gone"));
@@ -1142,7 +1122,6 @@ class RedisNsSlotDriverTest {
 
       assertThat(health.up()).isFalse();
       assertThat(health.detail()).contains("PING failed");
-
       List<ILoggingEvent> warns =
           logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
       assertThat(warns).hasSize(1);
@@ -1167,7 +1146,6 @@ class RedisNsSlotDriverTest {
 
     assertThat(health.up()).isFalse();
     assertThat(health.detail()).contains("proxy");
-
     List<ILoggingEvent> warns =
         logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
     assertThat(warns).hasSize(1);
@@ -1235,7 +1213,6 @@ class RedisNsSlotDriverTest {
     assertThat(result.helperUserRestored()).isFalse();
 
     InOrder order = inOrder(adminClient, jedis);
-
     order.verify(adminClient).getRoutes();
     order.verify(jedis).aclUsers();
     order.verify(adminClient).getRoutes();
@@ -1244,7 +1221,6 @@ class RedisNsSlotDriverTest {
     order.verify(jedis).scan(eq(ScanParams.SCAN_POINTER_START), matchOf("1|s-ghost-acl|*"));
     order.verify(adminClient).deleteRoute("s-ghost-route");
     order.verify(jedis).aclDelUser("slot-s-ghost-acl");
-
     verify(jedis, never()).scan(anyString(), matchOf("1|s-live|*"));
   }
 
@@ -1264,7 +1240,6 @@ class RedisNsSlotDriverTest {
 
     verify(adminClient, never()).deleteRoute(anyString());
     verify(jedis, never()).aclDelUser(anyString());
-
     verify(jedis, never()).scan(anyString(), matchOf("1|s-new|*"));
     assertThat(result.deletedRouteSlotIds()).isEmpty();
     assertThat(result.deletedAclUsernames()).isEmpty();
@@ -1326,7 +1301,6 @@ class RedisNsSlotDriverTest {
 
     assertThat(second.deletedRouteSlotIds()).containsExactly("s-orphan");
     assertThat(admin.hasRoute("s-orphan")).isFalse();
-
     assertThat(admin.trace()).containsExactly("clearPrefix:1|s-orphan|*", "deleteRoute:s-orphan");
   }
 
@@ -1413,7 +1387,6 @@ class RedisNsSlotDriverTest {
     onceDriver.reconcile(instanceHandle, List.of());
 
     assertThat(builds[0]).isEqualTo(1);
-
     verify(delegate, times(2)).getRoutes();
     verify(delegate).deleteRoute("s-ghost-once");
   }
@@ -1529,7 +1502,6 @@ class RedisNsSlotDriverTest {
                 try (Socket socket = server.accept()) {
                   serve(socket, denyCommand);
                 } catch (IOException ignored) {
-
                 }
               },
               "mini-resp-stub");

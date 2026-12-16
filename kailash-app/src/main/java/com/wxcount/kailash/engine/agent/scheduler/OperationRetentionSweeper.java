@@ -28,10 +28,8 @@ public class OperationRetentionSweeper implements SchedulingConfigurer {
 
   @Override
   public void configureTasks(ScheduledTaskRegistrar taskRegistrar) {
-
     taskRegistrar.addFixedDelayTask(
         this::alertStuckOnce, properties.getOperationRetentionScanInterval());
-
     if (properties.getOperationRetention().compareTo(Duration.ZERO) <= 0) {
       log.info(
           "[agent-operation-retention] retention={} (permanent), cleanup task not registered,"

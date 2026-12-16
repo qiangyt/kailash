@@ -74,7 +74,6 @@ class HatchetSlotDriverConnectionOfGuardTest {
     assertThat(connection.port()).isEqualTo(7077);
     assertThat(connection.scheme()).isNull();
     assertThat(connection.managementUrl()).isEqualTo("http://mgmt:18888");
-
     assertThat(connection.deriveUrls(null)).containsExactly(entry("grpc", "[::1]:7077"));
   }
 

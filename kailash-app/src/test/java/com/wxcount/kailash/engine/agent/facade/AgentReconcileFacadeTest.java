@@ -223,7 +223,6 @@ class AgentReconcileFacadeTest {
   }
 
   private void awaitDirectExecutor() {
-
     try {
       directExecutor.submit(() -> {}).get();
     } catch (Exception e) {

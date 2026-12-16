@@ -1,7 +1,6 @@
 import ApiClient from '../ApiClient';
 
 class CategoryDataVolume {
-
     constructor() {
 
         CategoryDataVolume.initialize(this);
@@ -25,7 +24,6 @@ class CategoryDataVolume {
     }
 
     static validateJSON(data) {
-
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }

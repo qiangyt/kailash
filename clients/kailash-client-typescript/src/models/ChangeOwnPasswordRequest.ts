@@ -2,11 +2,8 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface ChangeOwnPasswordRequest {
-
     newPassword: string;
-
     oldPassword: string;
 }
 

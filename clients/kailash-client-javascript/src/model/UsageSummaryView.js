@@ -2,7 +2,6 @@ import ApiClient from '../ApiClient';
 import LatestHour from './LatestHour';
 
 class UsageSummaryView {
-
     constructor() {
 
         UsageSummaryView.initialize(this);
@@ -53,15 +52,12 @@ class UsageSummaryView {
     }
 
     static validateJSON(data) {
-
         if (data['latestHour']) {
           LatestHour.validateJSON(data['latestHour']);
         }
-
         if (data['ownerUserId'] && !(typeof data['ownerUserId'] === 'string' || data['ownerUserId'] instanceof String)) {
             throw new Error("Expected the field `ownerUserId` to be a primitive type in the JSON string but got " + data['ownerUserId']);
         }
-
         if (data['username'] && !(typeof data['username'] === 'string' || data['username'] instanceof String)) {
             throw new Error("Expected the field `username` to be a primitive type in the JSON string but got " + data['username']);
         }

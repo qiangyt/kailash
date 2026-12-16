@@ -124,7 +124,6 @@ public final class CredentialGroupRegistry {
    *     repeated failures), weak password on new group creation, or requested missing
    *     username/password
    */
-
   @SuppressWarnings("PMD.AvoidSynchronizedStatement")
   public GroupMembership joinGroup(
       SlotCredentials requested, Supplier<SlotCredentials> newGroupCredentials, String tenantId) {
@@ -189,7 +188,6 @@ public final class CredentialGroupRegistry {
    * @throws com.wxcount.common.exception.SystemException the username has no group in this tenant
    *     scope (dirty state — fail-fast)
    */
-
   @SuppressWarnings("PMD.AvoidSynchronizedStatement")
   public boolean leaveGroup(String username, String tenantId) {
     synchronized (this) {
@@ -206,7 +204,6 @@ public final class CredentialGroupRegistry {
    * @throws com.wxcount.common.exception.SystemException the username has no group (thrown by the
    *     store)
    */
-
   @SuppressWarnings("PMD.AvoidSynchronizedStatement")
   public void confirmJoin(String username, String tenantId) {
     synchronized (this) {
@@ -221,7 +218,6 @@ public final class CredentialGroupRegistry {
    * @param username the group username
    * @param tenantId the slot's tenant identifier ({@code null} = platform / ROOT scope)
    */
-
   @SuppressWarnings("PMD.AvoidSynchronizedStatement")
   public void abandonGroup(String username, String tenantId) {
     synchronized (this) {

@@ -52,7 +52,6 @@ export const useAuthStore = defineStore("auth", {
     isRoot: (state): boolean => state.user?.role === "ROOT",
   },
   actions: {
-
     async login(username: string, password: string): Promise<void> {
       const { token } = await loginApi(username, password);
       this.token = token;
@@ -101,7 +100,6 @@ export const useAuthStore = defineStore("auth", {
         this.user = await fetchMeApi(this.token);
       } catch (e) {
         if (e instanceof AuthError && (e.status === 401 || e.status === 403)) {
-
           this.clearAuth().catch((clearErr) => {
             console.warn("[auth] oidc session cleanup failed during 401 state clear (local state already cleared)", clearErr);
           });

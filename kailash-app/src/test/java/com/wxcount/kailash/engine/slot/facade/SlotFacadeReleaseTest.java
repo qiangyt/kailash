@@ -72,14 +72,12 @@ class SlotFacadeReleaseTest {
 
   @BeforeAll
   static void installMapper() {
-
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
   }
 
   @BeforeEach
   void setUp() {
-
     AuthContext.set("1", "test-root", UserRole.ROOT);
     slotStore = LoopbackRepositories.slotRepository();
     driver = mock(SlotDriver.class);
@@ -191,9 +189,7 @@ class SlotFacadeReleaseTest {
     assertThat(row.getPrevStatus())
         .as("always-null invariant for non-transitional status")
         .isNull();
-
     verify(driver, never()).deprovision( any( ShellRequest.class));
-
   }
 
   @Test
@@ -207,9 +203,7 @@ class SlotFacadeReleaseTest {
         .hasMessageContaining("belongs to another user");
 
     assertThat(slotStore.findById(slotId)).isPresent();
-
     verify(driver, never()).deprovision( any( ShellRequest.class));
-
   }
 
   @Test
@@ -236,9 +230,7 @@ class SlotFacadeReleaseTest {
     SlotEntity row = slotStore.findById(slotId).orElseThrow();
     assertThat(row.getStatus()).isEqualTo(SlotStatus.PROVISIONING);
     assertThat(row.getPrevStatus()).isEqualTo(SlotStatus.ALLOCATED);
-
     verify(driver, never()).deprovision( any( ShellRequest.class));
-
   }
 
   @Test
@@ -250,7 +242,6 @@ class SlotFacadeReleaseTest {
         buildFacade(
             sleeper -> {
               if (!rivalCommitted.getAndSet(true)) {
-
                 SlotEntity row = slotStore.findById(slotId).orElseThrow();
                 row.setStatus(SlotStatus.ALLOCATED);
                 slotStore.save(row);
@@ -282,9 +273,7 @@ class SlotFacadeReleaseTest {
     assertThat(Thread.interrupted()).as("interrupt flag restored for caller").isTrue();
     assertThat(slotStore.findById(slotId).orElseThrow().getStatus())
         .isEqualTo(SlotStatus.RELEASING);
-
     verify(driver, never()).deprovision( any( ShellRequest.class));
-
   }
 
   private String seedSlot(String slotId, SlotStatus status, String owner, SlotStatus prevStatus) {

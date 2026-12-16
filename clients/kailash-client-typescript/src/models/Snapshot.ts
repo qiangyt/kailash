@@ -2,23 +2,14 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface Snapshot {
-
     agentId?: string;
-
     autoDeleteOnRelease?: boolean;
-
     category?: string;
-
     createdAt?: Date;
-
     sizeBytes?: number;
-
     slotId?: string;
-
     snapshotId?: string;
-
     tenantId?: string;
 }
 

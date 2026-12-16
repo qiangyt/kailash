@@ -95,7 +95,6 @@ class SlotServiceTransitionTest {
 
   @BeforeAll
   static void installMapper() {
-
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
   }
@@ -112,7 +111,6 @@ class SlotServiceTransitionTest {
     snapshotStore = LoopbackRepositories.snapshotRepository();
     snapshotPayloadStore = mock(SnapshotStore.class);
     instanceService = mock(InstanceService.class);
-
     org.mockito.Mockito.lenient()
         .when(instanceService.selectAndLock(any(), any(), any(), any(), any()))
         .thenReturn(ServiceTestStubs.placedOn(CATEGORY, "engine-1"));
@@ -168,9 +166,7 @@ class SlotServiceTransitionTest {
     slot.setSlotId(slotId);
     slot.setCategory(CATEGORY);
     slot.setResourceName("idx-" + slotId);
-
     slot.setSpec(new EngineTestSlotSpec("idx-" + slotId, null));
-
     slot.setConnection(new EngineTestConnection());
     slot.setStatus(status);
     slot.setPrevStatus(prevStatus);
@@ -416,7 +412,6 @@ class SlotServiceTransitionTest {
     assertThat(row.getStatus()).isEqualTo(SlotStatus.FAILED);
     assertThat(row.getPrevStatus()).isNull();
     assertThat(row.getStateChangedAt()).isAfter(staleStamp);
-
     verify(slotStore, times(2)).save(slot);
     AuditEventRecord audit = lastAudit();
     assertThat(audit.eventType()).isEqualTo(AuditEventType.PROVISION);
@@ -516,7 +511,6 @@ class SlotServiceTransitionTest {
     assertThat(row.getStatus()).isEqualTo(SlotStatus.PROVISIONED);
     assertThat(row.getPrevStatus()).isNull();
     assertThat(row.getStateChangedAt()).isAfter(staleStamp);
-
     assertThat(row.getExpiresAt())
         .as("revert must extend expiresAt by one scan-interval (60s default)")
         .isAfter(before.plusSeconds(55))
@@ -540,7 +534,6 @@ class SlotServiceTransitionTest {
     assertThat(snap.getSnapshotRef()).as("a PENDING row has ref=NULL; tx2 backfills it").isNull();
     assertThat(snapshotStore.findById(snap.getSnapshotId())).isPresent();
     assertThat(snap.getSlotId()).isEqualTo("snap-14");
-
     assertThat(snap.getOwner()).isEqualTo(OWNER_ID);
     assertThat(snap.getCategory()).isEqualTo(CATEGORY);
   }
@@ -584,7 +577,6 @@ class SlotServiceTransitionTest {
   @Test
   @DisplayName("claimStateNeutral: claim misses (0 rows) -> requireClaimable split throws")
   void claimStateNeutral_claimMiss_fallsToRequireClaimable() {
-
     when(slotStore.claimTransition(anyString(), any(), any(), any(Instant.class))).thenReturn(0);
     SlotEntity slot = seedSlot("snap-17", SlotStatus.ALLOCATED, null);
 
@@ -603,7 +595,6 @@ class SlotServiceTransitionTest {
     Instant staleStamp = Instant.now().minusSeconds(60);
     slot.setStateChangedAt(staleStamp);
     seedSnapshot("snap-18-p", "snap-18", null);
-
     when(snapshotPayloadStore.size("ref-1")).thenReturn(42L);
 
     SnapshotEntity snap =
@@ -782,7 +773,6 @@ class SlotServiceTransitionTest {
     assertThat(row.getStatus()).isEqualTo(SlotStatus.FAILED);
     assertThat(row.getPrevStatus()).isNull();
     assertThat(row.getStateChangedAt()).isAfter(staleStamp);
-
     verify(slotStore, times(2)).save(slot);
   }
 
@@ -923,7 +913,6 @@ class SlotServiceTransitionTest {
   @DisplayName("assembleAndPersistAllocating: credential group username forwarded to placement")
   void assembleAndPersistAllocating_groupUsernameForwardedToPlacement() {
     when(driver.requiresInstances()).thenReturn(true);
-
     InstanceEntity placedEntity = new InstanceEntity();
     placedEntity.setCategory(CATEGORY);
     placedEntity.setName("placed");

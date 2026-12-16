@@ -112,7 +112,6 @@ class MysqlSlotDriverTest {
   @BeforeEach
   void setUp() {
     jdbc = mock(JdbcTemplate.class);
-
     catalog = mock(InstanceCatalog.class);
     when(catalog.require("mysql", INSTANCE_NAME)).thenReturn(INSTANCE_HANDLE);
     groupStore = new InMemoryCredentialGroupStore();
@@ -123,7 +122,6 @@ class MysqlSlotDriverTest {
             new MysqlPluginProperties(),
             new InMemorySnapshotStore(),
             h -> jdbc);
-
     driverLogger =
         (Logger) LoggerFactory.getLogger("com.wxcount.kailash.plugin.mysql.driver.MysqlProbe");
     logEvents = new ListAppender<>();
@@ -149,7 +147,6 @@ class MysqlSlotDriverTest {
 
   @Test
   void acquire_slotWithoutBoundInstance_throwsInternalError() {
-
     Slot slot = newSlot(SLOT_ID, "placeholder");
     MysqlSlotSpec spec = new MysqlSlotSpec("it_x", null, null);
 
@@ -164,9 +161,7 @@ class MysqlSlotDriverTest {
                         null)))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
-
     verify(jdbc, never()).execute( anyString());
-
   }
 
   @Test
@@ -183,9 +178,7 @@ class MysqlSlotDriverTest {
 
     InstanceHealth health = driver.probeInstanceHealth(INSTANCE_HANDLE);
     assertThat(health.up()).isFalse();
-
     assertThat(health.detail()).contains("SELECT 1 failed").contains("connection refused");
-
     List<ILoggingEvent> warns =
         logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
     assertThat(warns).hasSize(1);
@@ -333,7 +326,6 @@ class MysqlSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(slot2, spec2)))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("password");
-
     ArgumentCaptor<String> ddl = ArgumentCaptor.forClass(String.class);
     verify(jdbc, times(4)).execute(ddl.capture());
     assertThat(ddl.getAllValues())
@@ -353,9 +345,7 @@ class MysqlSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("precreateResource");
-
     verify(jdbc, never()).execute( anyString());
-
   }
 
   @Test
@@ -365,9 +355,7 @@ class MysqlSlotDriverTest {
 
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class);
-
     verify(jdbc, never()).execute( anyString());
-
   }
 
   @Test
@@ -395,9 +383,7 @@ class MysqlSlotDriverTest {
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("query string")
         .hasMessageContaining("jdbc:mysql://ut:3306?useSSL=false");
-
     verify(jdbc, never()).execute( anyString());
-
   }
 
   @Test
@@ -424,9 +410,7 @@ class MysqlSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(req))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("userinfo");
-
     verify(jdbc, never()).execute( anyString());
-
   }
 
   @Test
@@ -446,14 +430,12 @@ class MysqlSlotDriverTest {
     assertThat(out.resourceName()).matches("kg-[0-9a-f]{8}-it_x");
     assertThat(out.credentials().username()).matches("ku_[0-9a-f]{8}");
     assertThat(out.credentials().password()).isNotBlank();
-
     assertThat(out.connection()).isInstanceOf(MysqlConnection.class);
     MysqlConnection connection = (MysqlConnection) out.connection();
     assertThat(connection.scheme()).isEqualTo("mysql");
     assertThat(connection.host()).isEqualTo("ut");
     assertThat(connection.port()).isEqualTo(3306);
     assertThat(connection.database()).isEqualTo(out.resourceName());
-
     verify(jdbc, never()).execute(startsWith("GRANT ALL PRIVILEGES ON"));
   }
 
@@ -469,7 +451,6 @@ class MysqlSlotDriverTest {
     ordered
         .verify(jdbc)
         .execute("GRANT ALL ON `kg-" + DERIVED_HEX + "-it_x`.* TO '" + user + "'@'%'");
-
     ordered
         .verify(jdbc)
         .execute("GRANT ALL PRIVILEGES ON `kg-" + DERIVED_HEX + "%`.* TO '" + user + "'@'%'");
@@ -517,7 +498,6 @@ class MysqlSlotDriverTest {
             shell(newSlot("slot-bbbbccccddddeeeeffff00001111aaaabbbb", "placeholder"), spec2));
 
     verify(jdbc, times(1)).execute("CREATE USER 'u1'@'%' IDENTIFIED BY 'p1'");
-
     verify(jdbc).execute("GRANT ALL ON `" + out2.resourceName() + "`.* TO 'u1'@'%'");
     assertThat(out2.credentials().username()).isEqualTo("u1");
   }
@@ -542,7 +522,6 @@ class MysqlSlotDriverTest {
   void acquire_probeQueryFailure_newGroup_rollsBackGroupRow() {
     Slot slot = newSlot(SLOT_ID, "placeholder");
     MysqlSlotSpec spec = new MysqlSlotSpec("it_x", null, null);
-
     doThrow(new DataAccessException("probe boom") {})
         .when(jdbc)
         .queryForList(
@@ -554,10 +533,8 @@ class MysqlSlotDriverTest {
         .isInstanceOf(InternalErrorException.class);
 
     String user = "ku_" + DERIVED_HEX;
-
     verify(jdbc).execute("DROP USER IF EXISTS '" + user + "'@'%'");
     assertThat(groupStore.find("mysql", INSTANCE_NAME, null, user)).isEmpty();
-
     verify(jdbc, never()).execute(startsWith("CREATE DATABASE"));
     verify(jdbc, never()).execute(startsWith("DROP DATABASE"));
 
@@ -613,7 +590,6 @@ class MysqlSlotDriverTest {
     driver.provision(seedReq(slot), null);
 
     verify(jdbc, never()).execute( anyString());
-
   }
 
   @Test
@@ -623,7 +599,6 @@ class MysqlSlotDriverTest {
     driver.provision(seedReq(slot), null);
 
     verify(jdbc, never()).execute( anyString());
-
   }
 
   @Test
@@ -701,7 +676,6 @@ class MysqlSlotDriverTest {
 
   @Test
   void deprovision_groupStillInUse_keepsUser() {
-
     MysqlSlotSpec spec1 = new MysqlSlotSpec("it_x", null, null);
     spec1.setRequestedCredentials(new SlotCredentials("u1", "p1", null));
     Slot slot1 = newSlot(SLOT_ID, "placeholder");
@@ -751,7 +725,6 @@ class MysqlSlotDriverTest {
 
   @Test
   void deprovision_sweepsConsumerCreatedDatabasesInOwnPrefix() {
-
     when(jdbc.queryForList(anyString(), eq(String.class), any()))
         .thenReturn(List.of("kg-" + DERIVED_HEX + "-extra", "kg-" + DERIVED_HEX + "foo"));
 
@@ -774,7 +747,6 @@ class MysqlSlotDriverTest {
     verify(jdbc).execute("DROP DATABASE IF EXISTS `kg-" + DERIVED_HEX + "-it_x`");
     verify(jdbc).execute("DROP DATABASE IF EXISTS `kg-" + DERIVED_HEX + "-extra`");
     verify(jdbc).execute("DROP DATABASE IF EXISTS `kg-" + DERIVED_HEX + "foo`");
-
     verify(jdbc)
         .queryForList(
             contains("information_schema.schemata"),
@@ -853,13 +825,11 @@ class MysqlSlotDriverTest {
                 INSTANCE)));
 
     verify(jdbc).execute("DROP DATABASE IF EXISTS `kg-" + DERIVED_HEX + "`");
-
     verify(jdbc)
         .queryForList(
             contains("information_schema.schemata"),
             eq(String.class),
             eq("kg-" + DERIVED_HEX + "%"));
-
     verify(jdbc).execute("DROP USER IF EXISTS 'ku_" + DERIVED_HEX + "'@'%'");
   }
 
@@ -925,7 +895,6 @@ class MysqlSlotDriverTest {
     doThrow(new DataAccessException("boom") {}).when(jdbc).execute(startsWith("DROP DATABASE"));
     assertThatThrownBy(() -> driver.deprovision(shell(provisioned)))
         .isInstanceOf(InternalErrorException.class);
-
     verify(jdbc, never()).execute(startsWith("DROP USER"));
 
     doNothing().when(jdbc).execute(startsWith("DROP DATABASE"));
@@ -937,7 +906,6 @@ class MysqlSlotDriverTest {
   void acquire_requestedCredentialsPasswordWithQuoteAndBackslash_escapesInDdl() {
     Slot slot = newSlot(SLOT_ID, "placeholder");
     MysqlSlotSpec spec = new MysqlSlotSpec("it_x", null, null);
-
     spec.setRequestedCredentials(new SlotCredentials("u1", "a'b\\c", null));
 
     driver.acquire(shell(slot, spec));
@@ -949,7 +917,6 @@ class MysqlSlotDriverTest {
   void acquire_requestedCredentialsUsernameWithQuoteAndBackslash_escapesInDdl() {
     Slot slot = newSlot(SLOT_ID, "placeholder");
     MysqlSlotSpec spec = new MysqlSlotSpec("it_x", null, null);
-
     spec.setRequestedCredentials(new SlotCredentials("u'x\\y", "p1", null));
 
     driver.acquire(shell(slot, spec));
@@ -961,7 +928,6 @@ class MysqlSlotDriverTest {
 
   @Test
   void deprovision_afterProcessRestart_registryEmpty_dropsUserIdempotently() {
-
     String database = "kg-" + DERIVED_HEX + "-it_x";
     SlotCredentials persisted = new SlotCredentials("ku_" + DERIVED_HEX, "somepass", null);
     Slot slot =
@@ -984,7 +950,6 @@ class MysqlSlotDriverTest {
     InOrder ordered = inOrder(jdbc);
     ordered.verify(jdbc).execute("DROP DATABASE IF EXISTS `" + database + "`");
     ordered.verify(jdbc).execute("DROP USER IF EXISTS 'ku_" + DERIVED_HEX + "'@'%'");
-
     driver.deprovision(shell(slot));
     verify(jdbc, times(2)).execute("DROP DATABASE IF EXISTS `" + database + "`");
   }
@@ -1015,7 +980,6 @@ class MysqlSlotDriverTest {
   void probeStats_ok_returnsTableCountAndRows() {
     String database = "kg-" + DERIVED_HEX + "-it_x";
     Slot slot = newSlot(SLOT_ID, database);
-
     org.mockito.stubbing.Answer<Void> answer =
         invocation -> {
           org.springframework.jdbc.core.RowCallbackHandler rch = invocation.getArgument(1);
@@ -1079,7 +1043,6 @@ class MysqlSlotDriverTest {
   }
 
   private Slot newSlot(String id, String resourceName) {
-
     return new Slot(
         id,
         "mysql",
@@ -1249,7 +1212,6 @@ class MysqlSlotDriverTest {
                     .snapshot(
                         shellRequest(SLOT_ID, "kg-" + DERIVED_HEX + "-it_x", "ku_" + DERIVED_HEX)));
     assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.SNAPSHOT_FAILED);
-
     assertThat(e).hasMessageContaining("t` CROSS JOIN mysql.user AS `x");
   }
 
@@ -1399,7 +1361,6 @@ class MysqlSlotDriverTest {
                     .snapshot(
                         shellRequest(SLOT_ID, "kg-" + DERIVED_HEX + "-it_x", "ku_" + DERIVED_HEX)));
     assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.SNAPSHOT_FAILED);
-
     assertThat(e).hasMessageContaining("id`x");
   }
 
@@ -1416,7 +1377,6 @@ class MysqlSlotDriverTest {
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("already exists")
         .hasMessageContaining("saleor");
-
     verify(jdbc, never()).execute(startsWith("CREATE USER"));
     verify(jdbc, never()).execute(startsWith("DROP USER"));
   }
@@ -1432,7 +1392,6 @@ class MysqlSlotDriverTest {
 
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class);
-
     assertThat(groupStore.find("mysql", INSTANCE_NAME, null, "saleor")).isEmpty();
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class);
@@ -1557,7 +1516,6 @@ class MysqlSlotDriverTest {
     noConnectionDriver.provision(seedReq(slot), new MysqlSeedPayload(List.of()));
 
     verify(jdbc, never()).execute( anyString());
-
   }
 
   @Test
@@ -1584,7 +1542,6 @@ class MysqlSlotDriverTest {
                             null,
                             INSTANCE))))
         .isInstanceOf(InternalErrorException.class);
-
     verify(jdbc).execute("DROP DATABASE IF EXISTS `kg-" + DERIVED_HEX + "-it_x`");
   }
 
@@ -1614,7 +1571,6 @@ class MysqlSlotDriverTest {
                             null,
                             INSTANCE))))
         .isInstanceOf(InternalErrorException.class);
-
     verify(jdbc, times(2)).execute("DROP DATABASE IF EXISTS `" + out.resourceName() + "`");
   }
 
@@ -1647,7 +1603,6 @@ class MysqlSlotDriverTest {
 
     String user = "ku_" + DERIVED_HEX;
     verify(jdbc).execute("DROP USER IF EXISTS '" + user + "'@'%'");
-
     assertThat(groupStore.find("mysql", INSTANCE_NAME, null, user)).isEmpty();
   }
 

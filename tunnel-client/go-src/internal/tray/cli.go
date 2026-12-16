@@ -214,7 +214,6 @@ func (c *Client) run(args []string, in ConfigureInput, password string, withStdi
 	}
 	code, stdout, err := c.Run.Run(args, stdin)
 	if err != nil {
-
 		err = errors.New(redact(err.Error(), password))
 	}
 	return code, stdout, err

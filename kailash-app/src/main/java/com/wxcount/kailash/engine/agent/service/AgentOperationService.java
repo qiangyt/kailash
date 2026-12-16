@@ -140,7 +140,6 @@ public class AgentOperationService {
     Duration timeout =
         properties.resolveOperationTimeout(
             operationType, operationType == OperationType.ACQUIRE && hasSnapshotRef(payloadJson));
-
     OperationEntity sent =
         repository.save(newOperation(operationType, slotId, agentId, instanceName, payloadJson));
     String operationId = sent.getId();
@@ -173,7 +172,6 @@ public class AgentOperationService {
       markCancelled(operationId, operationType);
       throw timeoutException(operationId, operationType, timeout, exception);
     }
-
     boolean succeeded = response.error() == null;
     return finalizeFromResponse(sent, timeout, succeeded, responseResultJson(response)).result();
   }
@@ -255,7 +253,6 @@ public class AgentOperationService {
 
   public CompletableFuture<Boolean> pushSnapshotRefs(String agentId) {
     List<String> refs = snapshotRepository.findRefsByAgentId(agentId);
-
     if (embeddedProperties.getEmbeddedId().equals(agentId)) {
       return pushSnapshotRefsEmbedded(refs);
     }
@@ -292,7 +289,6 @@ public class AgentOperationService {
                   refs.size(),
                   skipped,
                   response.result());
-
               return !skipped;
             });
   }
@@ -338,7 +334,6 @@ public class AgentOperationService {
     try {
       return objectMapper.convertValue(result, new TypeReference<>() {});
     } catch (JacksonException exception) {
-
       log.warn(
           "[agent-operation] reconcile report payload malformed, kept unresolved, entries={},"
               + " firstOperationId={}, error={}",
@@ -396,7 +391,6 @@ public class AgentOperationService {
       return;
     }
     if (operation.getStatus() == OperationStatus.SENT) {
-
       int converged =
           repository.updateStatus(
               operationId, UNRESOLVED_STATES, OperationStatus.CANCELLED, Instant.now());
@@ -407,7 +401,6 @@ public class AgentOperationService {
           converged == 1);
       operation = repository.findById(operationId).orElse(null);
       if (operation == null) {
-
         log.warn(
             "[agent-operation] late result row vanished during convergence, operationId={}",
             operationId);
@@ -416,7 +409,6 @@ public class AgentOperationService {
     }
     if (operation.getStatus() == OperationStatus.SENT
         || operation.getStatus() == OperationStatus.DISCONNECTED) {
-
       log.warn(
           "[agent-operation] late result for unresolved operation ignored (reconcile owns it),"
               + " operationId={}, status={}",
@@ -425,7 +417,6 @@ public class AgentOperationService {
       return;
     }
     if (operation.getStatus() != OperationStatus.CANCELLED) {
-
       jsonRpcServer.sendResultAck(operation.getAgentId(), operationId);
       return;
     }
@@ -439,7 +430,6 @@ public class AgentOperationService {
     if (recorded == 1 && succeeded) {
       maybeCompensateAcquire(operation, resultJson);
       if (operation.getOp() == OperationType.SNAPSHOT) {
-
         pushSnapshotRefs(operation.getAgentId());
       }
     }
@@ -659,7 +649,6 @@ public class AgentOperationService {
     }
     if (current.getStatus() == OperationStatus.SUCCEEDED
         || current.getStatus() == OperationStatus.FAILED) {
-
       jsonRpcServer.sendResultAck(current.getAgentId(), current.getId());
       log.info(
           "[agent-operation] result already finalized, operationId={}, status={}",
@@ -690,7 +679,6 @@ public class AgentOperationService {
         }
       }
       case "inflight" ->
-
           log.info(
               "[agent-operation] reconcile inflight kept unresolved, operationId={}, status={},"
                   + " agentId={} (result expected via agent.results)",
@@ -724,11 +712,9 @@ public class AgentOperationService {
       Finalization finalization =
           finalizeFromResponse(operation, timeout, succeeded, report.result());
       if (finalization.applied() && succeeded && operation.getOp() == OperationType.ACQUIRE) {
-
         maybeCompensateAcquire(operation, report.result());
       }
     } catch (BaseException | UnsupportedOperationException exception) {
-
       log.warn(
           "[agent-operation] reconcile completed with failure, operationId={}, agentId={}",
           operation.getId(),
@@ -765,7 +751,6 @@ public class AgentOperationService {
     compensationPayload.put("resourceName", resourceName);
     JsonNode tenantIdNode = acquirePayload.get("tenantId");
     if (tenantIdNode == null || !tenantIdNode.isString()) {
-
       compensationPayload.putNull("tenantId");
     } else {
       compensationPayload.put("tenantId", tenantIdNode.asString());
@@ -826,7 +811,6 @@ public class AgentOperationService {
             boolean succeeded = response.error() == null;
             finalizeFromResponse(compensation, timeout, succeeded, responseResultJson(response));
           } catch (BaseException | UnsupportedOperationException exception) {
-
             log.warn(
                 "[agent-operation] compensation dispatch finished with failure,"
                     + " operationId={}, agentId={}",
@@ -860,7 +844,6 @@ public class AgentOperationService {
         repository.updateStatus(
             compensation.getId(), UNRESOLVED_STATES, OperationStatus.CANCELLED, Instant.now());
     if (cancelled == 1) {
-
       auditCompensationFailure(compensation, DISPATCH_TIMEOUT_REASON, TriggerSource.API);
     }
     log.warn(
@@ -882,7 +865,6 @@ public class AgentOperationService {
       Throwable exception) {
     IjsonrpcErrorCode code = rpcErrorCode(exception);
     if (code == IjsonrpcErrorCode.NO_CONNECTION) {
-
       repository.deleteById(operationId);
       log.warn(
           "[agent-operation] dispatch rejected, agent not connected, operationId={}, agentId={}",
@@ -892,7 +874,6 @@ public class AgentOperationService {
           AgentErrorCode.DISCONNECTED, "agent not connected: " + agentId);
     }
     if (code == IjsonrpcErrorCode.CONNECTION_FAILED) {
-
       int disconnected =
           repository.updateStatus(
               operationId, List.of(OperationStatus.SENT), OperationStatus.DISCONNECTED, null);
@@ -904,7 +885,6 @@ public class AgentOperationService {
       return new ServiceUnavailableException(
           AgentErrorCode.DISCONNECTED, "agent disconnected in-flight: " + agentId, exception);
     }
-
     markCancelled(operationId, operationType);
     return timeoutException(operationId, operationType, timeout, exception);
   }
@@ -955,7 +935,6 @@ public class AgentOperationService {
     String key = messageKey.asString(null);
     String text = message == null || message.isNull() ? null : message.asString(null);
     Object[] args = argsOf(error.get("args"));
-
     if (UnsupportedOperationException.class.getName().equals(key)) {
       throw unsupported(text == null ? "agent operation unsupported (driver contract)" : text);
     }
@@ -978,7 +957,6 @@ public class AgentOperationService {
               + "返回 null 是 remoteFailure 的构造形态分流信号，返回零长数组会翻转保真语义")
   private Object[] argsOf(JsonNode args) {
     if (args == null || args.isNull() || !args.isArray()) {
-
       return null;
     }
     return objectMapper.convertValue(args, Object[].class);
@@ -1154,7 +1132,6 @@ public class AgentOperationService {
   }
 
   private static IjsonrpcErrorCode rpcErrorCode(Throwable throwable) {
-
     Throwable current = throwable;
     for (int depth = 0; current != null && depth < 8; depth++) {
       if (current instanceof JsonRpcException jsonRpcException
@@ -1184,7 +1161,6 @@ public class AgentOperationService {
   }
 
   private static OperationType parseOperationType(String op) {
-
     if (op == null) {
       throw new BadRequestException(
           KailashErrorCode.INVALID_ARGUMENT, "unknown agent operation: null");

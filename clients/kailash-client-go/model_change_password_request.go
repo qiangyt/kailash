@@ -60,7 +60,6 @@ func (o ChangePasswordRequest) ToMap() (map[string]interface{}, error) {
 }
 
 func (o *ChangePasswordRequest) UnmarshalJSON(data []byte) (err error) {
-
 	requiredProperties := []string{
 		"newPassword",
 	}

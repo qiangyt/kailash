@@ -2,13 +2,9 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface UpdateTenantRequest {
-
     providerFallback: boolean;
-
     providerSlotQuota?: number;
-
     sitePriority?: Array<string>;
 }
 

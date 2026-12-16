@@ -22,7 +22,6 @@ class ChromeSlotSpecTest {
 
   @Test
   void resourceName_shouldBeCtxPrefixedPlaceholder() {
-
     assertThat(new ChromeSlotSpec().resourceName("slot-123")).isEqualTo("ctx-slot-123");
   }
 
@@ -61,7 +60,6 @@ class ChromeSlotSpecTest {
 
   @Test
   void proxyPort_shouldDefaultToNull() {
-
     assertThat(new ChromeSlotSpec().proxyPort()).isNull();
   }
 

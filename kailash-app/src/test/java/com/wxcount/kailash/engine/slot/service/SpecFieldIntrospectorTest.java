@@ -27,7 +27,6 @@ class SpecFieldIntrospectorTest {
   @Test
   void pgSlotSpecFields() {
     Map<String, SpecFieldDoc> fields = byName(SpecFieldIntrospector.introspect(PgSlotSpec.class));
-
     assertTrue(
         fields.get("timeoutSeconds").required(), "timeoutSeconds should be required (@NotNull)");
     assertEquals("integer", fields.get("timeoutSeconds").jsonType());
@@ -38,13 +37,11 @@ class SpecFieldIntrospectorTest {
     assertFalse(fields.get("precreateResource").required());
     assertEquals("boolean", fields.get("precreateResource").jsonType());
     assertFalse(fields.get("version").required());
-
     assertTrue(
         fields.get("schemaSuffix").required(), "schemaSuffix should be required (@NotBlank)");
     assertEquals("string", fields.get("schemaSuffix").jsonType());
     assertFalse(fields.get("createSchemaPrivilege").required());
     assertEquals("boolean", fields.get("createSchemaPrivilege").jsonType());
-
     List<String> names =
         SpecFieldIntrospector.introspect(PgSlotSpec.class).stream()
             .map(SpecFieldDoc::name)
@@ -73,11 +70,9 @@ class SpecFieldIntrospectorTest {
   @Test
   void descriptionFromSchemaAnnotation() {
     Map<String, SpecFieldDoc> fields = byName(SpecFieldIntrospector.introspect(PgSlotSpec.class));
-
     assertFalse(
         fields.get("precreateResource").description().isBlank(),
         "@Schema(description) should be read");
-
     assertFalse(
         fields.get("timeoutSeconds").description().isBlank(),
         "base-class field descriptions should be filled in");

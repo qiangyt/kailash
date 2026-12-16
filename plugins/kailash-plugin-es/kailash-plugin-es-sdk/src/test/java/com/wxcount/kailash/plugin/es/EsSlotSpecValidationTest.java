@@ -60,7 +60,6 @@ class EsSlotSpecValidationTest {
 
   @Test
   void esSlotSpec_nullIndexConfig_isAllowed() {
-
     EsSlotSpec spec = new EsSlotSpec("idx", null, null);
     spec.setCallerApp("kailash-it");
     spec.setTimeoutSeconds(600);
@@ -72,7 +71,6 @@ class EsSlotSpecValidationTest {
 
   @Test
   void acquireRequest_nestedValidSpecCascadesToEsSlotSpec() {
-
     AcquireRequest req =
         new AcquireRequest(new EsSlotSpec(null, new ObjectMapper().createObjectNode(), null));
     Set<ConstraintViolation<AcquireRequest>> violations = validator.validate(req);

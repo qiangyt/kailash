@@ -77,7 +77,6 @@ class HatchetSchedulerPartitionAssignerTest {
     assigner.metaPgFor(HANDLE);
 
     assertThatCode(assigner::close).doesNotThrowAnyException();
-
     verifyNoInteractions(plain);
   }
 

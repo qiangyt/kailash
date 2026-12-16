@@ -2,7 +2,6 @@ import ApiClient from '../ApiClient';
 import AuditStatsGroup from './AuditStatsGroup';
 
 class AuditStatsResult {
-
     constructor() {
 
         AuditStatsResult.initialize(this);
@@ -35,20 +34,16 @@ class AuditStatsResult {
     }
 
     static validateJSON(data) {
-
         if (data['granularity'] && !(typeof data['granularity'] === 'string' || data['granularity'] instanceof String)) {
             throw new Error("Expected the field `granularity` to be a primitive type in the JSON string but got " + data['granularity']);
         }
-
         if (data['groupBy'] && !(typeof data['groupBy'] === 'string' || data['groupBy'] instanceof String)) {
             throw new Error("Expected the field `groupBy` to be a primitive type in the JSON string but got " + data['groupBy']);
         }
         if (data['groups']) {
-
             if (!Array.isArray(data['groups'])) {
                 throw new Error("Expected the field `groups` to be an array in the JSON data but got " + data['groups']);
             }
-
             for (const item of data['groups']) {
                 AuditStatsGroup.validateJSON(item);
             };

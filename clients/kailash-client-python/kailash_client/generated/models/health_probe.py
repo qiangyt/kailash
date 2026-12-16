@@ -22,7 +22,6 @@ class HealthProbe(BaseModel):
 
     @field_validator('status')
     def status_validate_enum(cls, value):
-
         if value is None:
             return value
 
@@ -38,20 +37,16 @@ class HealthProbe(BaseModel):
     )
 
     def to_str(self) -> str:
-
         return pprint.pformat(self.model_dump(by_alias=True))
 
     def to_json(self) -> str:
-
         return json.dumps(to_jsonable_python(self.to_dict()))
 
     @classmethod
     def from_json(cls, json_str: str) -> Optional[Self]:
-
         return cls.from_dict(json.loads(json_str))
 
     def to_dict(self) -> Dict[str, Any]:
-
         excluded_fields: Set[str] = set([
         ])
 
@@ -64,7 +59,6 @@ class HealthProbe(BaseModel):
 
     @classmethod
     def from_dict(cls, obj: Optional[Dict[str, Any]]) -> Optional[Self]:
-
         if obj is None:
             return None
 

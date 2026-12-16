@@ -18,23 +18,14 @@ import {
 } from './DemoSeedSpec';
 
 export interface DemoSlotSpec {
-
     callerApp: string;
-
     callerRun: string;
-
     category?: string;
-
     label?: string;
-
     precreateResource?: boolean;
-
     requestedCredentials?: SlotCredentials;
-
     seed?: DemoSeedSpec;
-
     timeoutSeconds: number;
-
     version?: string;
 }
 

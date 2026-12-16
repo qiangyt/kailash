@@ -25,16 +25,13 @@ func (nopLogger) Infof(string, ...any)  {}
 func (nopLogger) Debugf(string, ...any) {}
 
 func ValidateEntries(entries []string) error {
-
 	if err := validateByFork(entries); err != nil {
 		if num, reason, ok := locateBadEntry(entries); ok {
 			if reason == "" {
-
 				reason = i18n.Tr("the entry is invalid")
 			}
 			return i18n.Errorf("%sentry %d is invalid: %s", errPrefix, num, reason)
 		}
-
 		return i18n.Errorf("%sone or more entries are invalid", errPrefix)
 	}
 	return nil
@@ -46,11 +43,9 @@ func validateByFork(entries []string) error {
 		placeholderServerHost,
 		nopLogger{},
 		func(context.Context, string) ([]string, error) {
-
 			return []string{placeholderServerAddr}, nil
 		},
 		func() ([]netip.Addr, error) {
-
 			return nil, nil
 		},
 	)

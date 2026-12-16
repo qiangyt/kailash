@@ -97,7 +97,6 @@ class MinioSlotDriverTest {
   @BeforeEach
   void setUp() throws io.minio.errors.MinioException {
     dataClient = mock(MinioClient.class);
-
     when(dataClient.bucketExists(any(io.minio.BucketExistsArgs.class))).thenReturn(true);
     adminClient = mock(MinioAdminClient.class);
     catalog = mock(InstanceCatalog.class);
@@ -184,11 +183,8 @@ class MinioSlotDriverTest {
                         null)))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");
-
     verify(adminClient, never()).addCannedPolicy( anyString(), anyString());
-
     verify(dataClient, never()).makeBucket( any( io.minio.MakeBucketArgs.class));
-
   }
 
   @Test
@@ -204,7 +200,6 @@ class MinioSlotDriverTest {
     } finally {
       server.stop(0);
     }
-
     assertThat(paths).containsExactly("/minio/health/live", "/minio/health/live");
   }
 
@@ -224,7 +219,6 @@ class MinioSlotDriverTest {
 
   @Test
   void probeInstanceHealth_connectionFailure_returnsDownAndWarns() throws Exception {
-
     int deadPort;
     HttpServer portHolder = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     try {
@@ -371,7 +365,6 @@ class MinioSlotDriverTest {
             exchange.sendResponseHeaders(200, -1);
             exchange.close();
           } catch (Exception e) {
-
           }
         });
     server.start();
@@ -506,9 +499,7 @@ class MinioSlotDriverTest {
   @Test
   void acquire_rejectsNonMinioSpec() throws Exception {
     Slot slot = newSlot("s-wrong");
-
     verify(dataClient, never()).putObject( any( io.minio.PutObjectArgs.class));
-
   }
 
   @Test
@@ -528,7 +519,6 @@ class MinioSlotDriverTest {
             isNull());
     verify(adminClient).setPolicy(eq(userCaptor.getValue()), eq(false), anyString());
     assertThat(userCaptor.getValue()).matches("ku-[0-9a-f]{8}");
-
     ArgumentCaptor<String> policyCaptor = ArgumentCaptor.forClass(String.class);
     verify(adminClient).addCannedPolicy(anyString(), policyCaptor.capture());
     String bucket = out.resourceName();
@@ -536,13 +526,10 @@ class MinioSlotDriverTest {
     assertThat(policyCaptor.getValue())
         .contains("\"arn:aws:s3:::" + bucket + "\"", "\"arn:aws:s3:::" + bucket + "/*\"")
         .doesNotContain("\"*\"", "arn:aws:s3:::*");
-
     assertThat(out.credentials()).isNotNull();
     assertThat(out.credentials().username()).isEqualTo(userCaptor.getValue());
     assertThat(out.credentials().token()).isNull();
-
     verify(dataClient, never()).makeBucket( any( io.minio.MakeBucketArgs.class));
-
   }
 
   @Test
@@ -558,7 +545,6 @@ class MinioSlotDriverTest {
     verify(dataClient).makeBucket(bucketCaptor.capture());
     assertThat(bucketCaptor.getValue().bucket()).isEqualTo(out.resourceName());
     assertThat(out.resourceName()).matches("kg-[0-9a-f]{8}-main");
-
     assertThat(out.connection()).isInstanceOf(MinioConnection.class);
     MinioConnection connection = (MinioConnection) out.connection();
     assertThat(connection.scheme()).isEqualTo("http");
@@ -576,24 +562,19 @@ class MinioSlotDriverTest {
     AcquireResult out = driver.acquire(shell(slot, spec));
 
     verify(dataClient, never()).bucketExists( any( io.minio.BucketExistsArgs.class));
-
     verify(dataClient, never()).putObject( any( io.minio.PutObjectArgs.class));
-
     assertThat(out.resourceName()).matches("kg-[0-9a-f]{8}-main");
   }
 
   @Test
   void acquire_precreateDefaultFalse_noBucketNoObject() throws Exception {
-
     Slot slot = newSlot("slot-acquire-default");
     MinioSlotSpec spec = new MinioSlotSpec("main", null);
 
     driver.acquire(shell(slot, spec));
 
     verify(dataClient, never()).makeBucket( any( io.minio.MakeBucketArgs.class));
-
     verify(dataClient, never()).bucketExists( any( io.minio.BucketExistsArgs.class));
-
   }
 
   @Test
@@ -612,7 +593,6 @@ class MinioSlotDriverTest {
 
     verify(adminClient, times(1))
         .addUser(eq("g-u"), any(io.minio.admin.Status.class), eq("g-p"), isNull(), isNull());
-
     ArgumentCaptor<String> policyCaptor = ArgumentCaptor.forClass(String.class);
     verify(adminClient, times(2)).addCannedPolicy(anyString(), policyCaptor.capture());
     String union = policyCaptor.getAllValues().get(1);
@@ -621,12 +601,10 @@ class MinioSlotDriverTest {
         .contains("\"arn:aws:s3:::" + out1.resourceName() + "/*\"")
         .contains("\"arn:aws:s3:::" + out2.resourceName() + "\"")
         .contains("\"arn:aws:s3:::" + out2.resourceName() + "/*\"");
-
     assertThat(out1.resourceName()).matches("kg-[0-9a-f]{8}-main");
     assertThat(out2.resourceName())
         .startsWith(out1.resourceName().substring(0, "kg-xxxxxxxx".length()));
     assertThat(out2.resourceName()).endsWith("-tenant-a");
-
     verify(adminClient, times(1))
         .setPolicy(eq(out1.credentials().username()), eq(false), anyString());
   }
@@ -674,7 +652,6 @@ class MinioSlotDriverTest {
   @Test
   void acquire_legacyGroupWithoutHexAnywhere_throwsSystemException() throws Exception {
     InMemoryCredentialGroupStore sharedStore = new InMemoryCredentialGroupStore();
-
     sharedStore.create("minio", INSTANCE_NAME, null, "g-legacy", "g-p");
     MinioSlotDriver driver = newDriver(sharedStore);
     MinioSlotSpec spec = new MinioSlotSpec("main", null);
@@ -712,7 +689,6 @@ class MinioSlotDriverTest {
         .contains("\"arn:aws:s3:::" + out1.resourceName() + "/*\"")
         .contains("\"arn:aws:s3:::" + out2.resourceName() + "\"")
         .contains("\"arn:aws:s3:::" + out2.resourceName() + "/*\"");
-
     assertThat(out2.resourceName())
         .startsWith(out1.resourceName().substring(0, "kg-xxxxxxxx".length()))
         .endsWith("-tenant-a");
@@ -736,7 +712,6 @@ class MinioSlotDriverTest {
         .isInstanceOf(InternalErrorException.class)
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.PROVISION_FAILED);
-
     ArgumentCaptor<String> polName = ArgumentCaptor.forClass(String.class);
     ArgumentCaptor<String> polJson = ArgumentCaptor.forClass(String.class);
     verify(adminClient, times(1)).addCannedPolicy(polName.capture(), polJson.capture());
@@ -747,7 +722,6 @@ class MinioSlotDriverTest {
 
   @Test
   void acquire_requestedCredentialsForeignUserConflict_badRequest() throws Exception {
-
     when(adminClient.listUsers())
         .thenReturn(
             Map.of(
@@ -760,17 +734,11 @@ class MinioSlotDriverTest {
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("already exists");
-
     verify(adminClient, never()).addCannedPolicy( anyString(), anyString());
-
     verify( adminClient, never()).addUser(anyString(), any(io.minio.admin.Status.class), anyString(), any(), any());
-
     verify(adminClient, never()).setPolicy( anyString(), anyBoolean(), anyString());
-
     verify(adminClient, never()).deleteUser( anyString());
-
     verify(dataClient, never()).makeBucket( any( io.minio.MakeBucketArgs.class));
-
     assertThatThrownBy(() -> driver.acquire(shell(newSlot("slot-foreign-conflict-2"), spec)))
         .as("retry after rejection must re-run check 2 (group row must not remain)")
         .isInstanceOf(BadRequestException.class)
@@ -806,9 +774,7 @@ class MinioSlotDriverTest {
         .isInstanceOf(InternalErrorException.class);
 
     verify(dataClient, never()).makeBucket( any( io.minio.MakeBucketArgs.class));
-
     verify( adminClient, never()).addUser(anyString(), any(io.minio.admin.Status.class), anyString(), any(), any());
-
     assertThat(driver.debugGroupsByAccessKey()).isEmpty();
     assertThat(driver.debugSlotToBucket()).isEmpty();
     assertThat(driver.debugSlotToGroup()).isEmpty();
@@ -816,7 +782,6 @@ class MinioSlotDriverTest {
 
   @Test
   void acquire_hexCollisionAcrossBuckets_rollsForward() throws Exception {
-
     Bucket window0 = mock(Bucket.class);
     when(window0.name()).thenReturn("kg-01234567-existing");
     Bucket window1 = mock(Bucket.class);
@@ -833,7 +798,6 @@ class MinioSlotDriverTest {
 
   @Test
   void acquire_allFourWindowsCollide_failsFast() throws Exception {
-
     Bucket w0 = mock(Bucket.class);
     when(w0.name()).thenReturn("kg-01234567-existing");
     Bucket w1 = mock(Bucket.class);
@@ -845,9 +809,7 @@ class MinioSlotDriverTest {
 
     assertThatThrownBy(() -> driver.acquire(shell(slot, spec)))
         .isInstanceOf(SystemException.class)
-
         .hasMessageContaining("all 4 candidate windows");
-
     assertThat(driver.debugGroupsByAccessKey()).isEmpty();
   }
 
@@ -860,7 +822,6 @@ class MinioSlotDriverTest {
     when(dataClient.removeObjects(any(io.minio.RemoveObjectsArgs.class)))
         .thenAnswer(inv -> List.of());
     when(dataClient.bucketExists(any(io.minio.BucketExistsArgs.class))).thenReturn(true);
-
     org.mockito.Mockito.doThrow(new RuntimeException("bucket down"))
         .when(dataClient)
         .makeBucket(org.mockito.ArgumentMatchers.any(io.minio.MakeBucketArgs.class));
@@ -882,9 +843,7 @@ class MinioSlotDriverTest {
         .isInstanceOf(InternalErrorException.class);
 
     verify( dataClient, org.mockito.Mockito.never()).bucketExists(any(io.minio.BucketExistsArgs.class));
-
     verify( dataClient, org.mockito.Mockito.never()).removeBucket(any(io.minio.RemoveBucketArgs.class));
-
     ArgumentCaptor<String> deletedUser = ArgumentCaptor.forClass(String.class);
     ArgumentCaptor<String> removedPolicy = ArgumentCaptor.forClass(String.class);
     verify(adminClient).deleteUser(deletedUser.capture());
@@ -898,7 +857,6 @@ class MinioSlotDriverTest {
 
   @Test
   void acquire_reuseGroupFailure_restoresPolicyToOriginalArnUnion() throws Exception {
-
     SlotCredentials cred = new SlotCredentials("g-u", "g-p", null);
     MinioSlotSpec spec1 = new MinioSlotSpec("main", null);
     spec1.setRequestedCredentials(cred);
@@ -915,27 +873,22 @@ class MinioSlotDriverTest {
         .isInstanceOf(InternalErrorException.class);
 
     ArgumentCaptor<String> policyCaptor = ArgumentCaptor.forClass(String.class);
-
     verify(adminClient, times(3)).addCannedPolicy(anyString(), policyCaptor.capture());
     String restored = policyCaptor.getAllValues().get(2);
     assertThat(restored)
         .contains("\"arn:aws:s3:::" + out1.resourceName() + "\"")
         .doesNotContain("tenant-b");
-
     verify(adminClient, never()).deleteUser( anyString());
-
     assertThat(driver.debugGroupsByAccessKey()).containsKey("g-u");
   }
 
   @Test
   void deprovision_recoveryPath_withSlotCredentials_usesPersistedUsername()
       throws io.minio.errors.MinioException {
-
     SlotCredentials cred = new SlotCredentials("g-u", "g-p", null);
     MinioSlotSpec spec = new MinioSlotSpec("main", null);
     spec.setRequestedCredentials(cred);
     Slot slot = newSlot("slot-recover-cred");
-
     String bucket = "kg-abcd1234-main";
     Slot recovered =
         new Slot(
@@ -962,7 +915,6 @@ class MinioSlotDriverTest {
   @Test
   void deprovision_recoveryPath_cannotLocateGroup_failsFast()
       throws io.minio.errors.MinioException {
-
     Slot recovered =
         new Slot(
             "slot-recover-x",
@@ -981,16 +933,12 @@ class MinioSlotDriverTest {
     assertThatThrownBy(() -> driver.deprovision(shell(recovered)))
         .isInstanceOf(SystemException.class)
         .hasMessageContaining("cannot locate credential group");
-
     verify(adminClient, never()).deleteUser( anyString());
-
     verify(adminClient, never()).removeCannedPolicy( anyString());
-
   }
 
   @Test
   void deprovision_deleteUserFailure_keepsDirtyMappingAndThrows() throws Exception {
-
     Slot slot = acquiredSlot("slot-dep-admin-fail", "main");
     org.mockito.Mockito.doThrow(new RuntimeException("admin down"))
         .when(adminClient)
@@ -1006,7 +954,6 @@ class MinioSlotDriverTest {
 
   @Test
   void deprovision_retryAfterAdminFailure_isIdempotent() throws Exception {
-
     Slot slot = acquiredSlot("slot-dep-retry", "main");
     org.mockito.Mockito.doThrow(new RuntimeException("admin down"))
         .doNothing()
@@ -1025,7 +972,6 @@ class MinioSlotDriverTest {
 
   @Test
   void deprovision_minioNoSuchUserOrPolicy_toleratedAsTargetStateReached() throws Exception {
-
     Slot slot = acquiredSlot("slot-dep-missing", "main");
     org.mockito.Mockito.doThrow(
             new io.minio.errors.MinioException(
@@ -1057,7 +1003,6 @@ class MinioSlotDriverTest {
     driver.provision(seedReq(slot), null);
 
     verify(dataClient, never()).putObject( any( io.minio.PutObjectArgs.class));
-
   }
 
   @Test
@@ -1067,7 +1012,6 @@ class MinioSlotDriverTest {
     driver.provision(seedReq(slot), new MinioSeedPayload(List.of()));
 
     verify(dataClient, never()).putObject( any( io.minio.PutObjectArgs.class));
-
   }
 
   @Test
@@ -1077,9 +1021,7 @@ class MinioSlotDriverTest {
 
     assertThatThrownBy(() -> driver.provision(seedReq(slot), nonMinioPayload))
         .isInstanceOf(InternalErrorException.class);
-
     verify(dataClient, never()).putObject( any( io.minio.PutObjectArgs.class));
-
   }
 
   @Test
@@ -1099,11 +1041,8 @@ class MinioSlotDriverTest {
         .isInstanceOf(InternalErrorException.class);
 
     verify(dataClient, never()).removeBucket( any( io.minio.RemoveBucketArgs.class));
-
     verify(adminClient, never()).deleteUser( anyString());
-
     verify(adminClient, never()).removeCannedPolicy( anyString());
-
     assertThat(driver.debugSlotToBucket()).containsKey("slot-prov-fail");
     assertThat(driver.debugSlotToGroup()).containsKey("slot-prov-fail");
   }
@@ -1111,7 +1050,6 @@ class MinioSlotDriverTest {
   @Test
   void deprovision_lastSlotOfGroup_deletesUserAndPolicy() throws Exception {
     Slot slot = acquiredSlot("slot-dep-last", "main");
-
     String bucket = driver.debugSlotToBucket().get("slot-dep-last");
     String accessKey = driver.debugGroupsByAccessKey().keySet().iterator().next();
 
@@ -1124,7 +1062,6 @@ class MinioSlotDriverTest {
     verify(adminClient).deleteUser(eq(accessKey));
     verify(adminClient)
         .removeCannedPolicy(eq("kp-" + bucket.substring("kg-".length(), "kg-".length() + 8)));
-
     assertThat(driver.debugSlotToBucket()).isEmpty();
     assertThat(driver.debugSlotToGroup()).isEmpty();
     assertThat(driver.debugGroupsByAccessKey()).isEmpty();
@@ -1143,15 +1080,11 @@ class MinioSlotDriverTest {
     driver.deprovision(shell(withResource(newSlot("slot-dep-keep-1"), out1.resourceName())));
 
     ArgumentCaptor<String> policyCaptor = ArgumentCaptor.forClass(String.class);
-
     verify(adminClient, times(3)).addCannedPolicy(anyString(), policyCaptor.capture());
     String rewritten = policyCaptor.getAllValues().get(2);
     assertThat(rewritten).contains("-tenant-a", "-tenant-a/*").doesNotContain("main");
-
     verify(adminClient, never()).deleteUser( anyString());
-
     verify(adminClient, never()).removeCannedPolicy( anyString());
-
   }
 
   @Test
@@ -1166,9 +1099,7 @@ class MinioSlotDriverTest {
 
     assertThat(driver.debugSlotToBucket()).containsKey("slot-dep-fail");
     assertThat(driver.debugSlotToGroup()).containsKey("slot-dep-fail");
-
     verify(adminClient, never()).deleteUser( anyString());
-
   }
 
   @Test
@@ -1265,14 +1196,11 @@ class MinioSlotDriverTest {
     driver.restoreSameNamespace(shell(slot), ref);
 
     verify(dataClient, never()).makeBucket( any( io.minio.MakeBucketArgs.class));
-
     ArgumentCaptor<io.minio.RemoveObjectsArgs> cleared =
         ArgumentCaptor.forClass(io.minio.RemoveObjectsArgs.class);
     verify(dataClient).removeObjects(cleared.capture());
     assertThat(cleared.getValue().bucket()).isEqualTo(slot.resourceName());
-
     verify(dataClient, never()).putObject( any( io.minio.PutObjectArgs.class));
-
   }
 
   @Test
@@ -1311,7 +1239,6 @@ class MinioSlotDriverTest {
 
   @Test
   void snapshot_exceedsCap_failsFast_withoutSilentTruncation() throws Exception {
-
     MinioPluginProperties props = new MinioPluginProperties();
     props.setSnapshotMaxBytes(10);
     driver = newDriver(props);
@@ -1331,14 +1258,12 @@ class MinioSlotDriverTest {
 
   @Test
   void snapshot_bucketNotExists_emptySnapshot_restoreRecreatesBucket() throws Exception {
-
     Slot slot = acquiredSlot("slot-snap-empty", "main");
     when(dataClient.bucketExists(any(io.minio.BucketExistsArgs.class))).thenReturn(false);
 
     String ref = driver.snapshot(shell(slot));
 
     assertThat(ref).startsWith("minio-snap-");
-
     when(dataClient.listObjects(any(io.minio.ListObjectsArgs.class))).thenAnswer(inv -> List.of());
     driver.restoreSameNamespace(shell(slot), ref);
     driver.restoreSameNamespace(seedReq(slot), ref);
@@ -1346,9 +1271,7 @@ class MinioSlotDriverTest {
         ArgumentCaptor.forClass(io.minio.MakeBucketArgs.class);
     verify(dataClient).makeBucket(recreated.capture());
     assertThat(recreated.getValue().bucket()).isEqualTo(slot.resourceName());
-
     verify(dataClient, never()).putObject( any( io.minio.PutObjectArgs.class));
-
   }
 
   @Test
@@ -1448,9 +1371,7 @@ class MinioSlotDriverTest {
             "no metadata → builder sets no metadata header (minio-java field stays null), zero"
                 + " write-back")
         .isNull();
-
     verify(slotClient, never()).setObjectTags( any( io.minio.SetObjectTagsArgs.class));
-
   }
 
   @Test
@@ -1506,7 +1427,6 @@ class MinioSlotDriverTest {
 
   @Test
   void probeStats_countsObjectsBytesAndBucket() throws Exception {
-
     Slot slot = acquiredSlot("slot-stats2", "main");
     stubListOnly(slot.resourceName(), new long[] {3, 2048});
 
@@ -1526,7 +1446,6 @@ class MinioSlotDriverTest {
 
   @Test
   void probeHealth_instanceLevel_listBuckets() throws Exception {
-
     Slot slot = acquiredSlot("slot-health", "main");
     when(dataClient.bucketExists(any(io.minio.BucketExistsArgs.class))).thenReturn(false);
     when(dataClient.listBuckets()).thenReturn(List.of());

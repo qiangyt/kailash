@@ -8,11 +8,8 @@ var _ MappedNullable = &DemoConnection{}
 
 type DemoConnection struct {
 	Category *string `json:"category,omitempty"`
-
 	Host *string `json:"host,omitempty"`
-
 	Port *int32 `json:"port,omitempty"`
-
 	Scheme *string `json:"scheme,omitempty"`
 }
 

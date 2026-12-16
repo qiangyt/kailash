@@ -53,7 +53,6 @@ class AuditDtoJsonTest {
     assertTrue(tree.get("detail").isObject(), "detail must serialize as a JSON object");
     assertEquals("es", tree.get("detail").get("seedSummary").asString());
     assertEquals(3, tree.get("detail").get("docCount").asInt());
-
     assertEquals("u7", tree.get("ownerUserId").asString());
     assertEquals("tenant-a", tree.get("tenantId").asString());
     assertEquals("agent-bob", tree.get("agentId").asString());
@@ -94,7 +93,6 @@ class AuditDtoJsonTest {
     assertFalse(viewTree.has("durationMs"), "durationMs=null must be omitted");
     assertFalse(viewTree.has("detail"), "detail=null must be omitted");
     assertFalse(viewTree.has("callerApp"), "callerApp=null must be omitted");
-
     assertFalse(viewTree.has("ownerUserId"), "ownerUserId=null must be omitted");
     assertFalse(viewTree.has("tenantId"), "tenantId=null must be omitted");
     assertFalse(viewTree.has("agentId"), "agentId=null must be omitted");

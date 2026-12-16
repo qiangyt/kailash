@@ -27,7 +27,6 @@ public class RabbitmqSpecModule implements SpecModule {
 
   @Override
   public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
-
     return ((RabbitmqConnection) connection).deriveUrls(credentials);
   }
 
@@ -53,7 +52,6 @@ public class RabbitmqSpecModule implements SpecModule {
 
   @Override
   public SeedPayload toSeedPayload(SlotSpec persistedSpec, SeedSpec requestSeed) {
-
     return RabbitmqSpecTranslator.toSeedPayload((RabbitmqSeedSpec) requestSeed);
   }
 

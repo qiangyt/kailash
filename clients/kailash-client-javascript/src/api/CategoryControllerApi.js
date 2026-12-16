@@ -10,7 +10,6 @@ export default class CategoryControllerApi {
 
     disable(category, callback) {
       let postBody = null;
-
       if (category === undefined || category === null) {
         throw new Error("Missing the required parameter 'category' when calling disable");
       }
@@ -38,7 +37,6 @@ export default class CategoryControllerApi {
 
     enable(category, callback) {
       let postBody = null;
-
       if (category === undefined || category === null) {
         throw new Error("Missing the required parameter 'category' when calling enable");
       }
@@ -66,7 +64,6 @@ export default class CategoryControllerApi {
 
     getCategoryDetail(category, callback) {
       let postBody = null;
-
       if (category === undefined || category === null) {
         throw new Error("Missing the required parameter 'category' when calling getCategoryDetail");
       }

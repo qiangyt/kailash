@@ -13,7 +13,6 @@ const projectDir = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   plugins: [vue()],
   base: "./",
-
   publicDir: path.resolve(projectDir, "../brand"),
   resolve: {
     alias: {
@@ -24,7 +23,6 @@ export default defineConfig({
     proxy: {
       "/api": "http://localhost:18080",
     },
-
     fs: {
       allow: [path.resolve(projectDir, "..")],
     },

@@ -9,20 +9,14 @@ import (
 var _ MappedNullable = &RabbitmqSlotSpec{}
 
 type RabbitmqSlotSpec struct {
-
 	CallerApp string `json:"callerApp"`
-
 	CallerRun string  `json:"callerRun"`
 	Category  *string `json:"category,omitempty"`
-
 	PrecreateResource    *bool             `json:"precreateResource,omitempty"`
 	RequestedCredentials *SlotCredentials  `json:"requestedCredentials,omitempty"`
 	Seed                 *RabbitmqSeedSpec `json:"seed,omitempty"`
-
 	TimeoutSeconds int32 `json:"timeoutSeconds"`
-
 	Version *string `json:"version,omitempty"`
-
 	VhostName *string `json:"vhostName,omitempty"`
 }
 
@@ -302,7 +296,6 @@ func (o RabbitmqSlotSpec) ToMap() (map[string]interface{}, error) {
 }
 
 func (o *RabbitmqSlotSpec) UnmarshalJSON(data []byte) (err error) {
-
 	requiredProperties := []string{
 		"callerApp",
 		"callerRun",

@@ -8,7 +8,6 @@ on:
         required: true
         default: true
         type: boolean
-
       allow_existing_tags:
         description: "Skip the existing-tag preflight (re-entry only, e.g. post-push step failed)"
         required: false

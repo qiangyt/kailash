@@ -22,7 +22,6 @@ class EndpointGuardTest {
 
   @Test
   void linkLocalAddressRejected() {
-
     assertThrows(
         BadRequestException.class,
         () -> EndpointGuard.check("http://[fe80::1]/"),
@@ -31,7 +30,6 @@ class EndpointGuardTest {
 
   @Test
   void loopbackV6Allowed() {
-
     assertDoesNotThrow(
         () -> EndpointGuard.check("http://[::1]:8080/"),
         "::1 (IPv6 loopback) should be allowed, consistent with 127/8");
@@ -76,7 +74,6 @@ class EndpointGuardTest {
         BadRequestException.class,
         () -> EndpointGuard.check("http:///no-host"),
         "URL with no host should be rejected");
-
     assertThrows(
         BadRequestException.class,
         () -> EndpointGuard.check("http://::1/"),
@@ -85,7 +82,6 @@ class EndpointGuardTest {
 
   @Test
   void unresolvableHostPassedToProbe() {
-
     assertDoesNotThrow(
         () -> EndpointGuard.check("stub://no-such-host.invalid"),
         "unresolvable host should pass guard (connectivity is the probe's call, not SSRF's)");
@@ -93,7 +89,6 @@ class EndpointGuardTest {
 
   @Test
   void stubSchemeSkipsDnsFastPath() {
-
     assertDoesNotThrow(
         () -> EndpointGuard.check("stub://it-stub-mysql-race"),
         "stub:// endpoint is a non-network address, passes without DNS resolution");
@@ -101,7 +96,6 @@ class EndpointGuardTest {
 
   @Test
   void schemelessHostPortHandled() {
-
     assertDoesNotThrow(
         () -> EndpointGuard.check("localhost:7077"),
         "schemeless host:port (gRPC endpoint) should be handled");

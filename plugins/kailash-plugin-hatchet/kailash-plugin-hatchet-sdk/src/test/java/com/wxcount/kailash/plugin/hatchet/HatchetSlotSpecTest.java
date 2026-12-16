@@ -24,13 +24,11 @@ class HatchetSlotSpecTest {
 
   @Test
   void resourceName_isSlotIdPlaceholder() {
-
     assertEquals("kailash-slot-slot-123", new HatchetSlotSpec().resourceName("slot-123"));
   }
 
   @Test
   void seed_defaultNull() {
-
     org.junit.jupiter.api.Assertions.assertNull(new HatchetSlotSpec().seed());
   }
 

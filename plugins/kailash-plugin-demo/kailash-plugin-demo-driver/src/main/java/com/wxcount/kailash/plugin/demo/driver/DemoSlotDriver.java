@@ -90,7 +90,6 @@ public class DemoSlotDriver implements SlotDriver {
   @Override
   public AcquireResult acquire(ShellRequest req) {
     ShellSpec spec = req.spec();
-
     if (spec.requestedCredentials() != null) {
       throw new BadRequestException(
           SlotErrorCode.SPEC_FIELD_INVALID,
@@ -104,7 +103,6 @@ public class DemoSlotDriver implements SlotDriver {
               + " resource entity to create)");
     }
     slotData.put(req.slotId(), new ArrayList<>());
-
     return new AcquireResult(null, req.resourceName(), new DemoConnection());
   }
 
@@ -147,7 +145,6 @@ public class DemoSlotDriver implements SlotDriver {
 
   @Override
   public void restoreSameNamespace(SeedRequest req, String snapshotRef) {
-
   }
 
   @Override

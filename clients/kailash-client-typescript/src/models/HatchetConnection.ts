@@ -2,17 +2,11 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface HatchetConnection {
-
     category?: string;
-
     host?: string;
-
     managementUrl?: string;
-
     port?: number;
-
     scheme?: string;
 }
 

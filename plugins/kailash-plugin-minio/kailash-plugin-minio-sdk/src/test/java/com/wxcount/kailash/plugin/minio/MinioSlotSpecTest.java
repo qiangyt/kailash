@@ -46,7 +46,6 @@ class MinioSlotSpecTest {
 
   @Test
   void nestedSeed_withoutCategoryDiscriminator_deserializes() {
-
     String json =
         "{\"category\":\"minio\",\"bucket\":\"main\",\"seed\":{\"entries\":"
             + "[{\"objectKey\":\"k\",\"content\":\"aGk=\"}]}}";

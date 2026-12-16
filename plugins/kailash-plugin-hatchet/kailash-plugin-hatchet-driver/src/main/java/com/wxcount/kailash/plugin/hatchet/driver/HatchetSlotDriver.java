@@ -100,7 +100,6 @@ public class HatchetSlotDriver implements SlotDriver {
     try (HatchetAdminSession _ = instanceClients.probeFor(instance).openSession()) {
       return InstanceHealth.up("management plane login ok: " + instance.managementUrl());
     } catch (BadRequestException e) {
-
       throw e;
     } catch (RuntimeException e) {
       log.warn(
@@ -115,7 +114,6 @@ public class HatchetSlotDriver implements SlotDriver {
   @Override
   public AcquireResult acquire(ShellRequest req) {
     ShellSpec spec = req.spec();
-
     if (spec.requestedCredentials() != null) {
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT,
@@ -128,32 +126,25 @@ public class HatchetSlotDriver implements SlotDriver {
           "hatchet driver does not support precreateResource=false (acquire always creates an empty tenant resource shell)");
     }
     InstanceHandle instance = HatchetInstanceClients.requireShellInstance(req);
-
     HatchetConnection connection = connectionOf(instance);
     HatchetAdminClient admin = instanceClients.adminFor(instance);
     String slug = "kailash-slot-" + req.slotId();
-
     String tenantId = null;
     try (HatchetAdminSession session = admin.openSession()) {
       tenantId = createTenantReusingOwnPartial(session, admin, slug);
-
       String token = admin.mintToken(tenantId, slug).token();
-
       partitionAssigner.assignSchedulerPartition(req, tenantId);
       log.info(
           "[hatchet-driver] acquire ok: slotId={}, slug={}, tenantId={}",
           req.slotId(),
           slug,
           tenantId);
-
       return new AcquireResult(new SlotCredentials(null, null, token), tenantId, connection);
     } catch (InternalErrorException e) {
       if (SlotErrorCode.PROVISION_FAILED.equals(e.getErrorCode())) {
-
         cleanupPartialTenantQuietly(req, admin, tenantId, "acquire");
         throw e;
       }
-
       log.error("[hatchet-driver] acquire failed: slotId={}, slug={}", req.slotId(), slug, e);
       cleanupPartialTenantQuietly(req, admin, tenantId, "acquire");
       throw new InternalErrorException(SlotErrorCode.PROVISION_FAILED, e);
@@ -220,13 +211,11 @@ public class HatchetSlotDriver implements SlotDriver {
 
   @Override
   public void provision(SeedRequest req, SeedPayload payload) {
-
   }
 
   @Override
   public void deprovision(ShellRequest req) {
     String tenantId = req.resourceName();
-
     HatchetAdminClient admin =
         instanceClients.adminFor(HatchetInstanceClients.requireShellInstance(req));
     revokeAllTokens(admin, req.slotId(), tenantId);
@@ -259,7 +248,6 @@ public class HatchetSlotDriver implements SlotDriver {
         throw new InternalErrorException(SlotErrorCode.DEPROVISION_FAILED, e);
       }
     } catch (RuntimeException e) {
-
       log.error(
           "[hatchet-driver] list tokens failed (non-HME): slotId={}, tenantId={}",
           slotId,
@@ -272,7 +260,6 @@ public class HatchetSlotDriver implements SlotDriver {
         admin.revokeToken(t.id());
       }
     } catch (RuntimeException e) {
-
       log.error(
           "[hatchet-driver] revoke tokens failed: slotId={}, tenantId={}", slotId, tenantId, e);
       throw new InternalErrorException(SlotErrorCode.DEPROVISION_FAILED, e);
@@ -306,7 +293,6 @@ public class HatchetSlotDriver implements SlotDriver {
 
   @Override
   public void restoreSameNamespace(SeedRequest req, String snapshotRef) {
-
   }
 
   @Override
@@ -332,7 +318,6 @@ public class HatchetSlotDriver implements SlotDriver {
   @Override
   public ProbeResult.HealthProbe probeHealth(Slot slot) {
     String tenantId = slot.resourceName();
-
     HatchetAdminClient admin = instanceClients.adminFor(requireInstance(slot));
     try (HatchetAdminSession session = admin.openSession()) {
       boolean present = session.findTenant(tenantId).isPresent();
@@ -356,12 +341,10 @@ public class HatchetSlotDriver implements SlotDriver {
   @Override
   public ProbeResult.StatsProbe probeStats(Slot slot) {
     String tenantId = slot.resourceName();
-
     try (HatchetAdminSession session =
         instanceClients.adminFor(requireInstance(slot)).openSession()) {
       JsonNode queueMetrics = session.queueMetrics(tenantId);
       JsonNode taskStats = session.taskStats(tenantId);
-
       long backlog = 0;
       JsonNode queues = queueMetrics.path("queues");
       if (queues.isObject()) {
@@ -407,7 +390,6 @@ public class HatchetSlotDriver implements SlotDriver {
     String host;
     int portFrom;
     if (endpoint.startsWith("[")) {
-
       int bracketEnd = endpoint.indexOf(']');
       if (bracketEnd < 0) {
         throw new BadRequestException(

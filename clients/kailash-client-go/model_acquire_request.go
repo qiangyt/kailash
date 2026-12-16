@@ -184,7 +184,6 @@ func (o AcquireRequest) ToMap() (map[string]interface{}, error) {
 }
 
 func (o *AcquireRequest) UnmarshalJSON(data []byte) (err error) {
-
 	requiredProperties := []string{
 		"spec",
 	}

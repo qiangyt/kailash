@@ -50,7 +50,6 @@ class RelayConnectionTest {
     connection.onFrame(foreignAttach, null);
 
     verify(session, never()).sendMessage(any());
-
     assertThat(connection.slotId()).isEqualTo("slot-1");
 
     connection.closeBoth(1011, "test done");
@@ -77,11 +76,8 @@ class RelayConnectionTest {
     connection.upstreamReady(upstream);
 
     verify(upstream).close(1000, "bridge closed before upstream ready");
-
     verify( upstream, never()).sendOwn(any(), any());
-
     verify(upstream, never()).sendCommand( anyLong(), any());
-
     verify(session).close(eq(new CloseStatus(1000, "slot returned")));
     ArgumentCaptor<SlotRewriteContext> closed = ArgumentCaptor.forClass(SlotRewriteContext.class);
     verify(hooks).onClose(closed.capture());
@@ -123,9 +119,7 @@ class RelayConnectionTest {
     verify(session2).sendMessage(sent2.capture());
     assertThat(Json.MAPPER.readTree(sent2.getValue().getPayload()))
         .isEqualTo(Json.MAPPER.readTree("{\"id\":10,\"result\":{}}"));
-
     verify(session2, never()).close( any( CloseStatus.class));
-
     connection2.closeBoth(1000, "test done");
   }
 
@@ -142,9 +136,7 @@ class RelayConnectionTest {
     ArgumentCaptor<SlotRewriteContext> closed = ArgumentCaptor.forClass(SlotRewriteContext.class);
     verify(hooks).onClose(closed.capture());
     assertThat(closed.getValue().slotId()).isEqualTo("slot-1");
-
     verify(hooks, never()).rewriteCommand( any(), any());
-
   }
 
   @Test
@@ -178,7 +170,6 @@ class RelayConnectionTest {
     connection.onOwnResponse(42L, Json.MAPPER.readTree("{\"error\":{\"message\":\"boom\"}}"));
 
     verify(session, never()).close( any( CloseStatus.class));
-
     connection.closeBoth(1000, "test done");
   }
 
@@ -207,7 +198,6 @@ class RelayConnectionTest {
   void downstreamSendFailure_closes1011() throws IOException {
     WebSocketSession session = mock(WebSocketSession.class);
     CdpRelayHooks hooks = mock(CdpRelayHooks.class);
-
     when(hooks.rewriteCommand(any(), any()))
         .thenReturn(CommandDecision.synthesize(Json.MAPPER.createObjectNode()));
     doThrow(new IllegalStateException("session broken"))

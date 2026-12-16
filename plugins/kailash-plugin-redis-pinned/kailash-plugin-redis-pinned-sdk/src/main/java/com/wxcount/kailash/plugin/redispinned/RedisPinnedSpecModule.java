@@ -27,7 +27,6 @@ public class RedisPinnedSpecModule implements SpecModule {
 
   @Override
   public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
-
     return ((RedisPinnedConnection) connection).deriveUrls(credentials);
   }
 

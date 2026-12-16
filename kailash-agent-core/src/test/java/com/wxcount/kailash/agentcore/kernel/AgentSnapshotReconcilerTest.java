@@ -31,7 +31,6 @@ class AgentSnapshotReconcilerTest {
 
   @BeforeEach
   void setUp() {
-
     reconciler = new AgentSnapshotReconciler(dir);
   }
 
@@ -41,7 +40,6 @@ class AgentSnapshotReconcilerTest {
     Files.writeString(dir.resolve("orphan-ref.snap"), "orphan");
     Files.writeString(dir.resolve("writing.snap.tmp-uuid-1"), "tmp");
     Files.writeString(dir.resolve("unrelated.txt"), "keep");
-
     Instant fetchedAt = Instant.now().plus(AgentSnapshotReconciler.RECENT_WINDOW.multipliedBy(2));
 
     List<String> deleted = reconciler.reconcile(Set.of("live-ref"), fetchedAt);
@@ -66,7 +64,6 @@ class AgentSnapshotReconcilerTest {
   void recentlyModifiedOrphanSkipped_inFlightProtection() throws IOException {
     Path orphan = dir.resolve("in-flight-ref.snap");
     Files.writeString(orphan, "payload");
-
     Instant fetchedAt = Instant.now();
 
     List<String> deleted = reconciler.reconcile(Set.of(), fetchedAt);
@@ -79,7 +76,6 @@ class AgentSnapshotReconcilerTest {
   void oldOrphanDeleted_outsideRecentWindow() throws IOException {
     Path orphan = dir.resolve("stale-orphan.snap");
     Files.writeString(orphan, "payload");
-
     Instant fetchedAt = Instant.now().plus(AgentSnapshotReconciler.RECENT_WINDOW.multipliedBy(2));
 
     List<String> deleted = reconciler.reconcile(Set.of(), fetchedAt);
@@ -117,7 +113,6 @@ class AgentSnapshotReconcilerTest {
 
       assertThat(lockedReconciler.reconcile(Set.of(), Instant.now())).isEmpty();
     } finally {
-
       Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwx------"));
     }
   }
@@ -142,7 +137,6 @@ class AgentSnapshotReconcilerTest {
     JsonRpcDispatcher dispatcher = registerWith(() -> false);
     Files.writeString(dir.resolve("orphan-ref.snap"), "orphan");
     Files.writeString(dir.resolve("live-ref.snap"), "live");
-
     Files.setLastModifiedTime(
         dir.resolve("orphan-ref.snap"),
         java.nio.file.attribute.FileTime.from(Instant.now().minusSeconds(120)));
@@ -205,7 +199,6 @@ class AgentSnapshotReconcilerTest {
     reconciler.reconcilePendingIfIdle(() -> false);
 
     assertThat(Files.exists(dir.resolve("drain-orphan.snap"))).as("忙门期间被跳过的清单在归零后本地重跑清理").isFalse();
-
     reconciler.reconcilePendingIfIdle(() -> false);
   }
 

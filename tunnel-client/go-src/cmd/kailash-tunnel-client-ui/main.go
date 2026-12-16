@@ -13,7 +13,6 @@ import (
 var version = "dev"
 
 func main() {
-
 	if err := os.Setenv("MYGO_GPU", "0"); err != nil {
 		log.Fatal(err)
 	}

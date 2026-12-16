@@ -165,7 +165,6 @@ export function toSlotStatsSampleRow(sample: SlotStatsSample): SlotStatsSampleRo
     owner: sample.owner ?? "",
     agentId: sample.agentId ?? "",
     sampledAt: iso(sample.sampledAt),
-
     docCount: sample.docCount ?? null,
     sizeBytes: sample.sizeBytes ?? null,
   };
@@ -184,7 +183,6 @@ export function toSlotStatsHourlyRow(row: SlotStatsHourly): SlotStatsHourlyRow {
     category: row.category ?? "",
     owner: row.owner ?? "",
     agentId: row.agentId ?? "",
-
     slotCount: row.slotCount ?? null,
     sampleCount: row.sampleCount ?? null,
     docCountLastSum: row.docCountLastSum ?? null,
@@ -215,7 +213,6 @@ function toLatestHour(latest: LatestHour | undefined): LatestHourView | null {
 export function toUsageSummaryRow(row: GenUsageSummaryView): UsageSummaryRow {
   return {
     ownerUserId: row.ownerUserId ?? "",
-
     username: row.username ?? "",
     acquireCount: row.acquireCount ?? 0,
     acquireFailureCount: row.acquireFailureCount ?? 0,
@@ -224,7 +221,6 @@ export function toUsageSummaryRow(row: GenUsageSummaryView): UsageSummaryRow {
     maxLifetimeMs: row.maxLifetimeMs ?? 0,
     totalLifetimeMs: row.totalLifetimeMs ?? 0,
     snapshotCount: row.snapshotCount ?? 0,
-
     snapshotBytesTotal: row.snapshotBytesTotal ?? null,
     latestHour: toLatestHour(row.latestHour),
   };

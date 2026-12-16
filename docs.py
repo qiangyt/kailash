@@ -20,7 +20,6 @@ from urllib.parse import urlparse
 
 REPO_ROOT: Path = Path(__file__).resolve().parent
 DOCS_DIR: Path = REPO_ROOT / "docs-site"
-
 DOCS_VENV: Path = REPO_ROOT / "docs-site-venv"
 REQUIREMENTS: Path = DOCS_DIR / "requirements.txt"
 REQUIREMENTS_STAMP: Path = DOCS_VENV / ".requirements-sha256"
@@ -28,26 +27,19 @@ MKDOCS_YML: Path = REPO_ROOT / "mkdocs.yml"
 SITE_DIST: Path = REPO_ROOT / "docs-site-dist"
 
 FORBIDDEN_PATTERNS: tuple[str, ...] = (
-
     "192.168.", "gitea2.wxcount.com", "proxy.wxcount.com", "sk-tangka-",
-
     "wxcount-iam", "tangka", "wxcount-java",
-
     "ka_instance", "ka_slot", "ka_snapshot", "ka_user", "ka_audit_event",
     "ka_credential_group",
-
     "JpaCredentialGroupStore", "SlotDriverRegistry", "PluginManifestReader",
     "ClasspathVersionConflictDetector", "KailashItApplication", "SlotTimeoutSweeper",
-
     "kailash-prod-init", "kailash_ops", "kailash-instance.py",
     "configs/ops-accounts", "configs/users.json",
 )
-
 FORBIDDEN_PATTERNS_RE: tuple[str, ...] = (
     r"\b10\.\d+\.\d+\.\d+\b",
     r"\b172\.(1[6-9]|2\d|3[01])\.\d+\.\d+\b",
 )
-
 PAIRING_EXEMPT: frozenset[str] = frozenset({"README.md"})
 
 def _venv_python() -> Path:
@@ -57,13 +49,11 @@ def _requirements_digest() -> str:
     return hashlib.sha256(REQUIREMENTS.read_bytes()).hexdigest()
 
 def _bootstrap() -> None:
-
     if shutil.which("uv") is None:
         sys.exit("[docs] ✗ uv not found — install uv first (https://docs.astral.sh/uv/) or fix your PATH")
     if _venv_python().exists() and REQUIREMENTS_STAMP.exists() and REQUIREMENTS_STAMP.read_text().strip() == _requirements_digest():
         return
     print(f"[docs] bootstrapping {DOCS_VENV} (uv venv + uv pip install -r {REQUIREMENTS.name})")
-
     env: dict[str, str] = _child_env()
     subprocess.run(["uv", "venv", str(DOCS_VENV)], check=True, env=env)
     subprocess.run(
@@ -71,7 +61,6 @@ def _bootstrap() -> None:
         check=True,
         env=env,
     )
-
     probe: int = subprocess.run(
         [str(_venv_python()), "-c", "import cairosvg"],
         capture_output=True,
@@ -82,7 +71,6 @@ def _bootstrap() -> None:
     REQUIREMENTS_STAMP.write_text(_requirements_digest())
 
 def _fail_if_port_busy(port: int) -> None:
-
     probe: socket.socket = socket.socket()
     try:
         probe.bind(("0.0.0.0", port))
@@ -95,7 +83,6 @@ def _fail_if_port_busy(port: int) -> None:
         probe.close()
 
 def _child_env() -> dict[str, str]:
-
     env: dict[str, str] = dict(os.environ)
     for key in ("HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"):
         value = _env_file_value(key)
@@ -104,7 +91,6 @@ def _child_env() -> dict[str, str]:
     return env
 
 def _env_file_value(key: str) -> str:
-
     for name in (".env", ".env.local"):
         path: Path = REPO_ROOT / name
         if not path.is_file():
@@ -128,7 +114,6 @@ def _run_mkdocs(args: list[str]) -> int:
     ).returncode
 
 def _content_pages() -> list[Path]:
-
     return [
         p
         for p in sorted(DOCS_DIR.rglob("*.md"))
@@ -136,7 +121,6 @@ def _content_pages() -> list[Path]:
     ]
 
 def _check_pairing() -> list[str]:
-
     problems: list[str] = []
     for page in _content_pages():
         if page.name.endswith(".zh.md"):
@@ -157,7 +141,6 @@ def _check_pairing() -> list[str]:
     return problems
 
 def _check_forbidden() -> list[str]:
-
     hits: list[str] = []
     for target in [*_content_pages(), MKDOCS_YML]:
         text: str = target.read_text(encoding="utf-8")
@@ -174,10 +157,8 @@ def _check_forbidden() -> list[str]:
 
 CONTROLLERS_GLOBS: tuple[str, ...] = (
     "kailash-app/src/main/java/com/wxcount/kailash/engine/**/controller/*.java",
-
     "kailash-cdp-relay/src/main/java/**/endpoint/*.java",
 )
-
 SERVLET_ENDPOINT_SPECS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     (
         "kailash-app/src/main/java/com/wxcount/kailash/mcp/McpServerConfiguration.java",
@@ -191,20 +172,16 @@ _CLASS_PREFIX_RE: re.Pattern[str] = re.compile(r'@RequestMapping\("([^"]+)"\)')
 _METHOD_RE: re.Pattern[str] = re.compile(
     r"@(Get|Post|Put|Patch|Delete)Mapping(?:\(\s*(?:value\s*=\s*)?\"([^\"]*)\")?"
 )
-
 _DOC_ROW_RE: re.Pattern[str] = re.compile(r"^\| (`[^`|]+`(?: / `[^`|]+`)*) \| `(/api/[^`]+)` \|")
 _METHOD_CELL_RE: re.Pattern[str] = re.compile(r"[A-Z]+")
 
 def _normalize_path(path: str) -> str:
-
     return re.sub(r"\{[^}]*\}", "{}", path.split("?", 1)[0])
 
 def _code_endpoints() -> set[str]:
-
     endpoints: set[str] = set()
     for pattern in CONTROLLERS_GLOBS:
         for src in sorted(REPO_ROOT.glob(pattern)):
-
             text: str = re.sub(r"/\*\*.*?\*/", "", src.read_text(encoding="utf-8"), flags=re.DOTALL)
             prefix_match = _CLASS_PREFIX_RE.search(text)
             prefix: str = prefix_match.group(1) if prefix_match else ""
@@ -213,7 +190,6 @@ def _code_endpoints() -> set[str]:
     return endpoints
 
 def _servlet_endpoints() -> set[str]:
-
     endpoints: set[str] = set()
     for rel_path, constant, methods in SERVLET_ENDPOINT_SPECS:
         src: Path = REPO_ROOT / rel_path
@@ -229,7 +205,6 @@ def _servlet_endpoints() -> set[str]:
     return endpoints
 
 def _doc_endpoints(page: Path) -> set[str]:
-
     endpoints: set[str] = set()
     for line in page.read_text(encoding="utf-8").splitlines():
         row = _DOC_ROW_RE.match(line.strip())
@@ -239,7 +214,6 @@ def _doc_endpoints(page: Path) -> set[str]:
     return endpoints
 
 def _check_endpoints() -> list[str]:
-
     problems: list[str] = []
     code: set[str] = _code_endpoints() | _servlet_endpoints()
     for page in (API_REFERENCE, API_REFERENCE_ZH):
@@ -251,7 +225,6 @@ def _check_endpoints() -> list[str]:
     return problems
 
 def _check_conflict_markers() -> list[str]:
-
     boundary = re.compile(r"^(?:<{7}|>{7})(?:\s|$)")
     separator = re.compile(r"^(?:={7}|\|{7})(?:\s|$)")
     problems: list[str] = []
@@ -260,7 +233,6 @@ def _check_conflict_markers() -> list[str]:
         lines = text.splitlines()
         in_conflict = any(boundary.match(line) for line in lines)
         for line_number, line in enumerate(lines, 1):
-
             if boundary.match(line) or (in_conflict and separator.match(line)):
                 problems.append(
                     f"{target.relative_to(REPO_ROOT)}:{line_number} contains a Git conflict marker: {line}"
@@ -278,14 +250,12 @@ _SITE_LINK_RE: re.Pattern[str] = re.compile(
 _SITE_VERSION_SEG_RE: re.Pattern[str] = re.compile(r"^(?:dev|latest|v?\d+\.\d+)/")
 
 def _resolve_site_link(link_path: str) -> Path:
-
     stripped: str = link_path.split("#", 1)[0].split("?", 1)[0].lstrip("/")
     stripped = _SITE_VERSION_SEG_RE.sub("", stripped, count=1)
     target: Path = SITE_DIST / stripped
     return target if target.is_file() else target / "index.html"
 
 def _check_site_links() -> list[str]:
-
     problems: list[str] = []
     for path in [*_content_pages(), *SITE_LINK_FILES]:
         if not path.is_file():
@@ -352,7 +322,6 @@ FALLBACK_404_TEMPLATE: str = """<!DOCTYPE html>
 """
 
 def _site_base_path() -> str:
-
     match: re.Match[str] | None = re.search(
         r"^site_url:\s*(\S+)\s*$", MKDOCS_YML.read_text(encoding="utf-8"), re.MULTILINE
     )
@@ -370,7 +339,6 @@ def _fallback_404_html(version: str) -> str:
     )
 
 def _sync_ghpages_404(repo: Path, version: str, remote: str = "origin") -> None:
-
     fetch: subprocess.CompletedProcess[str] = subprocess.run(
         ["git", "fetch", remote, GH_PAGES_BRANCH],
         cwd=str(repo),

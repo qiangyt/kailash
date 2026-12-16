@@ -81,7 +81,6 @@ public final class SlotDrivers {
   public static AcquireResult acquireWithSnapshotComposition(
       SlotDriver driver, ShellRequest req, SeedPayload payload, String snapshotRef) {
     AcquireResult out = driver.acquire(req);
-
     ShellRequest materialized =
         new ShellRequest(
             req.slotId(),

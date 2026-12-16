@@ -345,7 +345,6 @@ class UserControllerApi:
 
         if id is not None:
             _path_params['id'] = id
-
         if change_password_request is not None:
             _body_params = change_password_request
 

@@ -79,10 +79,8 @@ class HatchetSnapshotSupportTest {
   @BeforeEach
   void setUp() {
     admin = mock(HatchetAdminClient.class);
-
     session = mock(HatchetAdminSession.class);
     when(admin.openSession()).thenReturn(session);
-
     when(admin.mintToken(anyString(), anyString()))
         .thenReturn(new HatchetAdminClient.MintedToken(SLOT_TOKEN, TOKEN_ID));
 
@@ -174,7 +172,6 @@ class HatchetSnapshotSupportTest {
     String ref = support.takeSnapshot(shell(slot));
 
     verify(slotClientFactory).create(REST_URL, TENANT_ID, SLOT_TOKEN);
-
     HatchetBaseline b = HatchetBaselineCodec.decode(snapshotStore.load(ref));
     assertThat(b.cronIds()).containsExactly("c1", "c2");
     assertThat(b.scheduleIds()).containsExactly("s1");
@@ -185,12 +182,10 @@ class HatchetSnapshotSupportTest {
   void restore_deletesNamedEntitiesOutsideBaseline_keepsInside() {
     HatchetSnapshotSupport support = newSupport();
     Slot slot = acquiredSlot("s1");
-
     when(crons.list()).thenReturn(List.of(cron("c1", "n1")));
     when(schedules.list()).thenReturn(List.of(schedule("s1", "n1")));
     when(rateLimits.list()).thenReturn(List.of(new RateLimitDto("r1", 1, 1)));
     String ref = support.takeSnapshot(shell(slot));
-
     when(crons.list()).thenReturn(List.of(cron("c1", "n1"), cron("c2", "n2"), cron("c3", "n3")));
     when(schedules.list()).thenReturn(List.of(schedule("s1", "n1"), schedule("s2", "n2")));
     when(rateLimits.list())
@@ -203,11 +198,8 @@ class HatchetSnapshotSupportTest {
     verify(crons).delete("c2");
     verify(crons).delete("c3");
     verify(schedules).bulkDelete(List.of("s2"));
-
     verify(schedules, never()).delete( anyString());
-
     verify(session).deleteRateLimit(TENANT_ID, "r2");
-
     verify(crons, never()).delete("c1");
     verify(session, never()).deleteRateLimit(eq(TENANT_ID), eq("r1"));
   }
@@ -224,14 +216,11 @@ class HatchetSnapshotSupportTest {
     support.restoreSame(shell(slot), ref);
 
     verify(schedules, never()).bulkDelete( anyList());
-
     verify(schedules, never()).delete( anyString());
-
   }
 
   @Test
   void restore_schedulesMoreThanBatch_splitsIntoBatches() {
-
     HatchetSnapshotSupport support = newSupport();
     Slot slot = acquiredSlot("s1");
     when(crons.list()).thenReturn(List.of());
@@ -276,7 +265,6 @@ class HatchetSnapshotSupportTest {
     String ref = support.takeSnapshot(shell(slot));
 
     when(schedules.list()).thenReturn(List.of(schedule("s2", "n2"), schedule("s3", "n3")));
-
     when(schedules.bulkDelete(List.of("s2", "s3")))
         .thenReturn(
             new ScheduleBulkDeleteResult(
@@ -286,11 +274,8 @@ class HatchetSnapshotSupportTest {
         .isInstanceOf(InternalErrorException.class)
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.RESTORE_FAILED);
-
     verify(schedules, times(1)).bulkDelete(List.of("s2", "s3"));
-
     verify(schedules, never()).delete( anyString());
-
   }
 
   @Test
@@ -305,14 +290,11 @@ class HatchetSnapshotSupportTest {
     support.restoreSame(shell(slot), ref);
 
     verify(session, times(1)).cancelInFlightRuns(TENANT_ID);
-
     verify(session, never()).deleteRateLimit( anyString(), anyString());
-
   }
 
   @Test
   void restore_cancelPrecedesNamedEntityDeletion() {
-
     when(crons.list()).thenReturn(List.of());
     when(schedules.list()).thenReturn(List.of());
     when(rateLimits.list()).thenReturn(List.of());
@@ -342,7 +324,6 @@ class HatchetSnapshotSupportTest {
 
   @Test
   void restore_corruptPayload_throwsRestoreFailed() {
-
     snapshotStore.save("hatchet-snap-corrupt", new byte[] {1, 2, 3});
     HatchetSnapshotSupport support = newSupport();
     Slot slot = acquiredSlot("s-restore-corrupt");
@@ -356,7 +337,6 @@ class HatchetSnapshotSupportTest {
 
   @Test
   void restore_partialFailure_throwsRESTORE_FAILED_succeededPartNotRolledBack() {
-
     when(crons.list()).thenReturn(List.of());
     when(schedules.list()).thenReturn(List.of());
     when(rateLimits.list()).thenReturn(List.of());
@@ -372,14 +352,10 @@ class HatchetSnapshotSupportTest {
         .isInstanceOf(InternalErrorException.class)
         .extracting(e -> ((InternalErrorException) e).getErrorCode())
         .isEqualTo(SlotErrorCode.RESTORE_FAILED);
-
     verify(crons).delete("c2");
     verify(crons).delete("c3");
-
     verify(schedules, never()).bulkDelete( anyList());
-
     verify(session, never()).deleteRateLimit( anyString(), anyString());
-
   }
 
   @Test
@@ -393,7 +369,6 @@ class HatchetSnapshotSupportTest {
     support.takeSnapshot(shell(slot));
 
     verify(admin, times(1)).revokeToken(TOKEN_ID);
-
     InOrder ordered = inOrder(crons, admin);
     ordered.verify(crons).list();
     ordered.verify(admin).revokeToken(TOKEN_ID);

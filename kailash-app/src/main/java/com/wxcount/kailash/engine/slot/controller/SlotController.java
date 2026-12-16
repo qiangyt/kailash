@@ -58,7 +58,6 @@ public class SlotController implements SlotApi {
 
   @Override
   public Slot acquire(AcquireRequest request) {
-
     return facade.acquireWithWait(request, AuthContext.get().userId());
   }
 

@@ -46,7 +46,6 @@ public final class CdpDiscoveryController {
       ObjectNode rewritten = upstreamVersion.deepCopy();
       String wsDebuggerUrl = upstreamVersion.path("webSocketDebuggerUrl").asString(null);
       if (wsDebuggerUrl == null) {
-
         throw new ChromeUpstreamException(
             "upstream /json/version missing webSocketDebuggerUrl", slot.chromeHttpBase(), null);
       }

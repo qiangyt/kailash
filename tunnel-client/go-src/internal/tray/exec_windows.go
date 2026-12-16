@@ -15,7 +15,6 @@ func installedCLIPath() string { return "" }
 
 func newCommand(path string, args []string, stdin []byte) *exec.Cmd {
 	cmd := exec.Command(path, args...)
-
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)

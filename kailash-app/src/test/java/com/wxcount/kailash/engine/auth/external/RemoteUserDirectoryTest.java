@@ -125,15 +125,12 @@ class RemoteUserDirectoryTest {
         exchange -> {
           HITS.incrementAndGet();
           SEEN_AUTH.set(exchange.getRequestHeaders().getFirst("Authorization"));
-
           Behavior serving = behavior;
           if (serving == Behavior.HOLD) {
             handlerEntered.countDown();
             try {
-
               releaseHandler.await();
             } catch (InterruptedException e) {
-
               Thread.currentThread().interrupt();
               return;
             }

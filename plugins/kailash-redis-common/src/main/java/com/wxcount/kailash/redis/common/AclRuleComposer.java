@@ -13,17 +13,14 @@ public final class AclRuleComposer {
 
   public static final List<String> SHARED_BASE =
       List.of(
-
           "-swapdb",
           "-move",
           "-migrate",
           "-copy",
-
           "-monitor",
           "-sync",
           "-psync",
           "-acl",
-
           "-config",
           "-debug",
           "-module",
@@ -31,10 +28,8 @@ public final class AclRuleComposer {
           "-slaveof",
           "-replicaof",
           "-function",
-
           "-flushdb",
           "-flushall",
-
           "-client|kill",
           "-client|pause",
           "-client|unpause",

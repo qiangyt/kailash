@@ -2,7 +2,6 @@ import ApiClient from '../ApiClient';
 import AuditStatsBucket from './AuditStatsBucket';
 
 class AuditStatsGroup {
-
     constructor() {
 
         AuditStatsGroup.initialize(this);
@@ -45,16 +44,13 @@ class AuditStatsGroup {
 
     static validateJSON(data) {
         if (data['buckets']) {
-
             if (!Array.isArray(data['buckets'])) {
                 throw new Error("Expected the field `buckets` to be an array in the JSON data but got " + data['buckets']);
             }
-
             for (const item of data['buckets']) {
                 AuditStatsBucket.validateJSON(item);
             };
         }
-
         if (data['key'] && !(typeof data['key'] === 'string' || data['key'] instanceof String)) {
             throw new Error("Expected the field `key` to be a primitive type in the JSON string but got " + data['key']);
         }

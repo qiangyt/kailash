@@ -125,7 +125,6 @@ public class PgConnection extends ResourceConnection {
    */
   @SuppressWarnings("PMD.UseConcurrentHashMap")
   public Map<String, String> deriveUrls(SlotCredentials credentials) {
-
     boolean userPass = credentials != null && credentials.username() != null;
     String user = userPass ? credentials.username() : null;
     String password = userPass ? credentials.password() : null;
@@ -166,7 +165,6 @@ public class PgConnection extends ResourceConnection {
    */
   @SuppressWarnings("PMD.UseConcurrentHashMap")
   private Map<String, String> queryOf(String user, String password) {
-
     Map<String, String> query = new LinkedHashMap<>();
     if (user != null) {
       query.put("user", user);

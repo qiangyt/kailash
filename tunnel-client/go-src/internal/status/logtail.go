@@ -23,7 +23,6 @@ func feedRotationChain(ls *LogState, marker string, l config.Layout) error {
 			return err
 		}
 		if found {
-
 			for j := i - 1; j >= 0; j-- {
 				if err := feedWholeFile(ls, l.LogFile+rotationSuffixes[j]); err != nil {
 					return err
@@ -89,11 +88,8 @@ func forEachLine(f *os.File, fn func(line string)) error {
 }
 
 type logTailer struct {
-
 	path string
-
 	offset int64
-
 	ls *LogState
 }
 

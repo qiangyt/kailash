@@ -47,15 +47,12 @@ class CategoryFacadeAuditTest {
 
   @BeforeAll
   static void installMapper() {
-
     KailashMetaJson.install(JsonMapper.builder().build());
   }
 
   @BeforeEach
   void setUp() {
-
     AuthContext.set("1", "root", UserRole.ROOT);
-
     facade =
         new CategoryFacade(
             categoryService, instanceService, enablement, auditService, () -> facade);

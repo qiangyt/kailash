@@ -111,7 +111,6 @@ final class WsTransientCdpClient implements TransientCdpClient {
       return MAPPER.treeToValue(reply.path("result"), resultType);
     } catch (ExecutionException e) {
       Throwable cause = e.getCause() == null ? e : e.getCause();
-
       if (cause instanceof RuntimeException runtime) {
         throw runtime;
       }

@@ -33,7 +33,6 @@ public class DemoSpecModule implements SpecModule {
 
   @Override
   public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
-
     return ((DemoConnection) connection).deriveUrls(credentials);
   }
 

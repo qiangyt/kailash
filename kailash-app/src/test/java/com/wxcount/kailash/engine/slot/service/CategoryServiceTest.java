@@ -101,7 +101,6 @@ class CategoryServiceTest {
     when(specModules.data()).thenReturn(List.of(new FakeSpecModule()));
     when(instanceService.supportedVersionsOf("fake-cat")).thenReturn(Optional.of(List.of("18")));
     when(enablement.isEnabled("fake-cat")).thenReturn(true);
-
     when(instanceService.list("fake-cat", null))
         .thenReturn(
             List.of(
@@ -120,7 +119,6 @@ class CategoryServiceTest {
     assertThat(info.category()).isEqualTo("fake-cat");
     assertThat(info.specType()).isEqualTo(FakeSpec.class.getName());
     assertThat(info.supportedVersions()).containsExactly("18");
-
     assertThat(info.sdkVersion()).isNull();
     assertThat(info.enabled()).isTrue();
     assertThat(info.instanceCount()).isEqualTo(2);
@@ -143,7 +141,6 @@ class CategoryServiceTest {
 
     assertThat(out).hasSize(1);
     assertThat(out.get(0).instanceCount()).isZero();
-
     verify(instanceService).list("fake-cat", "tenant-a");
   }
 
@@ -164,7 +161,6 @@ class CategoryServiceTest {
     assertThat(info.supportedVersions()).isEmpty();
     assertThat(info.sdkVersion()).isNull();
     assertThat(info.enabled()).isFalse();
-
     assertThat(info.instanceCount()).isZero();
     assertThat(info.healthyCount()).isZero();
     assertThat(info.totalCapacity()).isZero();

@@ -4,7 +4,6 @@
  */
 
 export class KailashApiError extends Error {
-
   constructor(status, message, messageKey = undefined) {
     super(message);
     this.name = "KailashApiError";

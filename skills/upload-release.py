@@ -45,34 +45,28 @@ UPLOAD_TIMEOUT_SECONDS = 300
 GH_TIMEOUT_SECONDS = 120
 
 def info(message: str) -> None:
-
     print(f"==> {message}")
 
 def fail(message: str) -> NoReturn:
-
     print(f"[error] {message}", file=sys.stderr)
     sys.exit(1)
 
 def resolve_tag(version_arg: str, repo_root: Path) -> str:
-
     if version_arg != DEFAULT_VERSION:
         return version_arg
     return TAG_PREFIX + read_revision(repo_root)
 
 def version_from_tag(tag: str) -> str:
-
     version = tag[len(TAG_PREFIX):] if tag.startswith(TAG_PREFIX) else tag
     if not version or re.search(r"\s", version):
         fail(f"invalid release tag '{tag}': must be one non-empty token without whitespace")
     return version
 
 def asset_path(repo_root: Path, tag: str) -> Path:
-
     version = version_from_tag(tag)
     return repo_root / TARGET_DIR / ASSET_NAME_TEMPLATE.format(version=version)
 
 def missing_tag_message(tag: str) -> str:
-
     return (
         f"tag '{tag}' does not exist on https://github.com/{GITHUB_REPO}; this script never "
         "creates tags -- publish the commit and the tag first via the export-github.py flow "
@@ -81,7 +75,6 @@ def missing_tag_message(tag: str) -> str:
     )
 
 def api_token() -> str:
-
     token = os.environ.get("GITHUB_TOKEN")
     if not token:
         fail(
@@ -92,7 +85,6 @@ def api_token() -> str:
     return token
 
 def api_get(url: str, headers: dict[str, str]) -> tuple[int, dict[str, Any]]:
-
     request = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=API_TIMEOUT_SECONDS) as response:
@@ -111,19 +103,16 @@ def api_get(url: str, headers: dict[str, str]) -> tuple[int, dict[str, Any]]:
         )
 
 def ensure_remote_tag(headers: dict[str, str], tag: str) -> None:
-
     info(f"checking that tag {tag} exists on https://github.com/{GITHUB_REPO}")
     status, _ = api_get(f"{GITHUB_API_BASE_URL}/repos/{GITHUB_REPO}/git/ref/tags/{tag}", headers)
     if status == 404:
         fail(missing_tag_message(tag))
 
 def fetch_release(headers: dict[str, str], tag: str) -> dict[str, Any] | None:
-
     status, release = api_get(f"{GITHUB_API_BASE_URL}/repos/{GITHUB_REPO}/releases/tags/{tag}", headers)
     return None if status == 404 else release
 
 def create_release(headers: dict[str, str], tag: str) -> dict[str, Any]:
-
     payload = {"tag_name": tag, "name": f"kailash {version_from_tag(tag)}", "body": RELEASE_NOTES}
     request = urllib.request.Request(
         f"{GITHUB_API_BASE_URL}/repos/{GITHUB_REPO}/releases",
@@ -141,7 +130,6 @@ def create_release(headers: dict[str, str], tag: str) -> dict[str, Any]:
         fail(f"cannot reach {GITHUB_API_BASE_URL}: {exc.reason}. Check your network and retry")
 
 def upload_asset_api(headers: dict[str, str], release: dict[str, Any], zip_path: Path) -> None:
-
     upload_url = str(release.get("upload_url", "")).split("{")[0]
     if not upload_url:
         fail(
@@ -168,7 +156,6 @@ def upload_asset_api(headers: dict[str, str], release: dict[str, Any], zip_path:
         info(f"asset available at {browser_url}")
 
 def upload_with_api(tag: str, zip_path: Path) -> None:
-
     headers = {**GITHUB_API_HEADERS, "Authorization": f"Bearer {api_token()}"}
     ensure_remote_tag(headers, tag)
     release = fetch_release(headers, tag)
@@ -177,7 +164,6 @@ def upload_with_api(tag: str, zip_path: Path) -> None:
     upload_asset_api(headers, release, zip_path)
 
 def run_gh(gh: str, gh_args: list[str], allow_failure: bool = False) -> subprocess.CompletedProcess[str]:
-
     try:
         result = subprocess.run(
             [gh, *gh_args], capture_output=True, text=True, timeout=GH_TIMEOUT_SECONDS, check=False
@@ -190,7 +176,6 @@ def run_gh(gh: str, gh_args: list[str], allow_failure: bool = False) -> subproce
     return result
 
 def upload_with_gh(gh: str, tag: str, zip_path: Path) -> None:
-
     info(f"using the gh CLI ({gh})")
     repo_args = ["--repo", GITHUB_REPO]
     tag_ref = run_gh(gh, ["api", f"repos/{GITHUB_REPO}/git/ref/tags/{tag}"], allow_failure=True)
@@ -210,7 +195,6 @@ def upload_with_gh(gh: str, tag: str, zip_path: Path) -> None:
     _ = run_gh(gh, ["release", "upload", tag, str(zip_path), "--clobber", *repo_args])
 
 def build_parser() -> argparse.ArgumentParser:
-
     parser = argparse.ArgumentParser(
         prog="upload-release.py",
         description=(
@@ -237,7 +221,6 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 def main(argv: list[str] | None = None) -> int:
-
     args = build_parser().parse_args(argv)
     tag = resolve_tag(str(args.version), REPO_ROOT)
     zip_path = asset_path(REPO_ROOT, tag)

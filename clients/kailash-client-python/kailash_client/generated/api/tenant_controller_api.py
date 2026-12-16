@@ -507,7 +507,6 @@ class TenantControllerApi:
 
         if tenant_id is not None:
             _path_params['tenantId'] = tenant_id
-
         if update_tenant_request is not None:
             _body_params = update_tenant_request
 

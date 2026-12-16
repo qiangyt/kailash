@@ -33,7 +33,6 @@ public class TokenEntity {
   private Instant revokedAt;
 
   public TokenEntity() {
-
   }
 
   public String getTokenHash() {

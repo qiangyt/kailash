@@ -1,7 +1,6 @@
 import ApiClient from '../ApiClient';
 
 class LoginResult {
-
     constructor() {
 
         LoginResult.initialize(this);
@@ -25,7 +24,6 @@ class LoginResult {
     }
 
     static validateJSON(data) {
-
         if (data['token'] && !(typeof data['token'] === 'string' || data['token'] instanceof String)) {
             throw new Error("Expected the field `token` to be a primitive type in the JSON string but got " + data['token']);
         }

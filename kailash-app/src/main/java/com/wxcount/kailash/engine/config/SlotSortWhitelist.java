@@ -32,11 +32,9 @@ public final class SlotSortWhitelist {
       Set.of("hourBucket", "owner", "category", "id");
 
   private SlotSortWhitelist() {
-
   }
 
   public static String validateSort(String field, Set<String> whitelist) {
-
     if (field == null || !whitelist.contains(field)) {
       throw new BadRequestException(
           KailashErrorCode.INVALID_ARGUMENT,

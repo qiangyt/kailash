@@ -191,7 +191,6 @@ func (o CreateUserRequest) ToMap() (map[string]interface{}, error) {
 }
 
 func (o *CreateUserRequest) UnmarshalJSON(data []byte) (err error) {
-
 	requiredProperties := []string{
 		"nickName",
 		"password",

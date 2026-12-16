@@ -40,10 +40,8 @@ public class SlotTimeoutSweeper implements SchedulingConfigurer {
   }
 
   void sweep() {
-
     AuthContext.set("system", "system", UserRole.ROOT);
     try {
-
       List<SlotEntity> expired = slotFacade.listExpiredSlots();
       List<SlotEntity> batch =
           expired.subList(0, Math.min(expired.size(), properties.getSweepBatchSize()));
@@ -70,7 +68,6 @@ public class SlotTimeoutSweeper implements SchedulingConfigurer {
                 "[slot-timeout] slot already returned concurrently: slotId={}", slot.getSlotId());
           }
         } catch (ConflictException e) {
-
           if (log.isDebugEnabled()) {
             log.debug(
                 "[slot-timeout] slot in transitional state, skip this round: slotId={}",
@@ -85,20 +82,17 @@ public class SlotTimeoutSweeper implements SchedulingConfigurer {
               e);
         }
       }
-
       for (SlotEntity stuck :
           slotFacade.listStuckTransitional(properties.getTransitionReconcile())) {
         try {
           slotFacade.reconcileStuckSlot(stuck);
         } catch (NotFoundException e) {
-
           if (log.isDebugEnabled()) {
             log.debug(
                 "[slot-timeout] stuck slot already reconciled concurrently: slotId={}",
                 stuck.getSlotId());
           }
         } catch (ConflictException e) {
-
           if (log.isDebugEnabled()) {
             log.debug(
                 "[slot-timeout] stuck slot state conflict, skip this round: slotId={}",
@@ -106,7 +100,6 @@ public class SlotTimeoutSweeper implements SchedulingConfigurer {
                 e);
           }
         } catch (Exception e) {
-
           log.warn(
               "[slot-timeout] reconcile failed, will retry next round: slotId={}, status={}",
               stuck.getSlotId(),

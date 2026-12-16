@@ -1,7 +1,6 @@
 import ApiClient from '../ApiClient';
 
 class UpdateTenantRequest {
-
     constructor(providerFallback) {
 
         UpdateTenantRequest.initialize(this, providerFallback);
@@ -29,13 +28,11 @@ class UpdateTenantRequest {
     }
 
     static validateJSON(data) {
-
         for (const property of UpdateTenantRequest.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));
             }
         }
-
         if (!Array.isArray(data['sitePriority'])) {
             throw new Error("Expected the field `sitePriority` to be an array in the JSON data but got " + data['sitePriority']);
         }

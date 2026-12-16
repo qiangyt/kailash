@@ -100,7 +100,6 @@ class RabbitmqProbeTest {
     InstanceHealth health = RabbitmqProbe.probeInstanceHealth(INSTANCE_HANDLE, h -> admin);
     assertThat(health.up()).isFalse();
     assertThat(health.detail()).contains("connection refused");
-
     List<ILoggingEvent> warns =
         logEvents.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
     assertThat(warns).hasSize(1);

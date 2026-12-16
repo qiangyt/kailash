@@ -113,7 +113,6 @@ class RabbitmqSlotDriverSnapshotTest {
             List.of(new ExchangeDecl("ex1", "topic", true, Map.of())),
             List.of(new QueueDecl("q1", true, false, false, Map.of())),
             List.of(new BindingDecl("ex1", "q1", "k.#", Map.of())));
-
     clearInvocations(admin);
 
     driver.provision(seedReq(slot), seed);
@@ -141,18 +140,14 @@ class RabbitmqSlotDriverSnapshotTest {
 
     assertThatThrownBy(() -> driver.provision(seedReq(slot), seed))
         .isInstanceOf(InternalErrorException.class);
-
     verify(admin, never()).deleteVhostIfExists( anyString());
-
     verify(admin, never()).deleteUserIfExists( anyString());
-
   }
 
   @Test
   void snapshotThenRestore_adminStepClearsCurrentTopology_slotStepReplaysSnapshotViaApplier()
       throws Exception {
     Slot slot = acquireOk();
-
     when(admin.listDeclaredExchanges(VHOST))
         .thenReturn(
             List.of(
@@ -178,7 +173,6 @@ class RabbitmqSlotDriverSnapshotTest {
     driver.restoreSameNamespace(shell(slot), ref);
 
     InOrder order = inOrder(admin);
-
     order.verify(admin).deleteQueue(VHOST, "q1");
     order.verify(admin).deleteQueue(VHOST, "q2");
     order.verify(admin).deleteExchange(VHOST, "ex1");
@@ -210,9 +204,7 @@ class RabbitmqSlotDriverSnapshotTest {
     driver.restoreCrossNamespace(shell(slot), ref);
 
     verify(admin, never()).deleteQueue( anyString(), anyString());
-
     verify(admin, never()).deleteExchange( anyString(), anyString());
-
   }
 
   @Test

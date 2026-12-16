@@ -67,14 +67,12 @@ public class KailashEngineBeans {
       for (String name :
           beanFactory.getBeanNamesForType(
               LocalContainerEntityManagerFactoryBean.class, false, false)) {
-
         BeanDefinition definition =
             beanFactory.getBeanDefinition(BeanFactoryUtils.transformedBeanName(name));
         String[] existing = definition.getDependsOn();
         if (existing == null) {
           definition.setDependsOn("kailashMetaJsonInitializer");
         } else if (!Arrays.asList(existing).contains("kailashMetaJsonInitializer")) {
-
           String[] merged = Arrays.copyOf(existing, existing.length + 1);
           merged[existing.length] = "kailashMetaJsonInitializer";
           definition.setDependsOn(merged);

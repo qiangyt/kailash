@@ -73,11 +73,8 @@ public final class HatchetSchedulerPartitionAssigner implements AutoCloseable {
     config.setJdbcUrl(jdbcUrl);
     config.setUsername(username);
     config.setPassword(password);
-
     config.setMaximumPoolSize(2);
-
     config.setInitializationFailTimeout(0);
-
     config.setMinimumIdle(0);
     config.setIdleTimeout(META_PG_IDLE_TIMEOUT_MS);
     return new HikariDataSource(config);
@@ -91,7 +88,6 @@ public final class HatchetSchedulerPartitionAssigner implements AutoCloseable {
     try (Connection c = metaPgFor(req.instance()).getConnection();
         PreparedStatement ps = c.prepareStatement(ASSIGN_SCHEDULER_PARTITION_SQL)) {
       ps.setString(1, tenantId);
-
       int affected = ps.executeUpdate();
       if (log.isDebugEnabled()) {
         log.debug(
@@ -102,7 +98,6 @@ public final class HatchetSchedulerPartitionAssigner implements AutoCloseable {
             affected);
       }
     } catch (SQLException | RuntimeException e) {
-
       log.error(
           "[hatchet-driver] assign scheduler partition failed (engine 1-minute rebalance cron will"
               + " backfill the partition; first-task latency degrades to the 0-60s baseline, acquire"

@@ -26,7 +26,6 @@ public class HatchetManagementException extends InternalErrorException {
   }
 
   public HatchetManagementException(String message, Integer status, Throwable cause) {
-
     super(SystemErrorCode.INTERNAL_ERROR, message, cause);
     this.status = status;
   }

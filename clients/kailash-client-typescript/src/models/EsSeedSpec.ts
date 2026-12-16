@@ -2,13 +2,9 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface EsSeedSpec {
-
     category?: string;
-
     empty?: boolean;
-
     seedDocs?: Array<{ [key: string]: object; }>;
 }
 

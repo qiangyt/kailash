@@ -127,7 +127,6 @@ class SlotFacadeIdempotencyTest {
 
   private Slot stubSuccessfulPath() {
     Slot expected = hitSlot();
-
     SlotEntity claimed = claimedRow();
     when(selfFacade.acquireClaimInTransaction(any(), anyString(), any(), any()))
         .thenReturn(claimed);
@@ -140,7 +139,6 @@ class SlotFacadeIdempotencyTest {
   @Test
   @DisplayName("预检查先于快照校验：带已删除 snapshotId 的重试仍返回既有 slot")
   void precheckBeforeSnapshotResolution() {
-
     when(slotService.findSnapshotOrThrow(any()))
         .thenThrow(new NotFoundException(SlotErrorCode.SNAPSHOT_NOT_FOUND, "snapshot not found"));
     when(slotService.findIdempotentSlot("u1", "engine-test", "k"))
@@ -155,7 +153,6 @@ class SlotFacadeIdempotencyTest {
                 new EngineTestSlotSpec("idx-1", null), "snap-gone", WhenFull.FAIL_FAST, null, "k"));
 
     assertThat(out).isSameAs(expected);
-
     verify(slotService, never()).findSnapshotOrThrow(any());
     verify(selfFacade, never()).acquireClaimInTransaction(any(), anyString(), any(), any());
     verify(metrics).incrementIdempotentHit();
@@ -189,7 +186,6 @@ class SlotFacadeIdempotencyTest {
 
     assertThatThrownBy(() -> facade.acquire(keyedRequest())).isSameAs(dive);
     verify(metrics, never()).incrementIdempotencyCollision();
-
     verify(slotService, times(1)).findIdempotentSlot("u1", "engine-test", "k");
     verify(selfFacade, times(1)).acquireClaimInTransaction(any(), anyString(), any(), any());
   }
@@ -231,7 +227,6 @@ class SlotFacadeIdempotencyTest {
   @Test
   @DisplayName("WAIT：每个 attempt 重跑预检查；NO_CAPACITY 不占键（异常在 save 之前，结构保证）")
   void waitModeReRunsPrecheckPerAttempt() {
-
     Slot expected = stubSuccessfulPath();
     SlotEntity claimed = claimedRow();
     when(selfFacade.acquireClaimInTransaction(any(), anyString(), any(), any()))

@@ -100,14 +100,11 @@ class InstanceServiceTest {
     instanceStore = LoopbackRepositories.instanceRepository();
     slotRepository = LoopbackRepositories.slotRepository();
     groupStore = new InMemoryCredentialGroupStore();
-
     driver = new StubDriver(List.of("8.*", "9.*"), 16);
-
     enablement =
         new CategoryEnablement(
             new MockEnvironment().withProperty("kailash.plugin.postgresql.enabled", "true"),
             LoopbackRepositories.categoryEnablementRepository());
-
     specModules = new SpecModuleRegistry(List.of(new PgStubSpecModule(), new MinioSpecModule()));
     service =
         new InstanceService(
@@ -118,7 +115,6 @@ class InstanceServiceTest {
             enablement,
             StubPlacementInputs.over(slotRepository),
             StubPlacementInputs.lenientTenantRegistry());
-
     serviceLogger = (Logger) LoggerFactory.getLogger(InstanceService.class);
     serviceLoggerOriginalLevel = serviceLogger.getLevel();
     serviceLogger.setLevel(Level.DEBUG);
@@ -267,7 +263,6 @@ class InstanceServiceTest {
   @DisplayName(
       "validateAgentInstance: non-null version on versionless driver -> 400; null version passes")
   void versionlessDriverRejectsNonNullVersion() {
-
     assertThatThrownBy(
             () ->
                 service.validateAgentInstance(
@@ -282,7 +277,6 @@ class InstanceServiceTest {
             BadRequestException.class,
             e ->
                 assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.INSTANCE_VERSION_UNSUPPORTED));
-
     service.validateAgentInstance(
         CATEGORY, "pg-1", null, "jdbc:postgresql://agent:15432/db", null, 10, List.of());
   }
@@ -369,7 +363,6 @@ class InstanceServiceTest {
                   .getName())
           .isEqualTo("pg-a");
     }
-
     assertThat(
             service
                 .selectAndLock(CATEGORY, "9.*", null, null, PlacementIdentity.PLATFORM)
@@ -457,7 +450,6 @@ class InstanceServiceTest {
                 .entity()
                 .getName())
         .isEqualTo("pg-b");
-
     assertThat(slotRepository.countByInstanceName(CATEGORY, "pg-a")).isEqualTo(1);
   }
 
@@ -473,7 +465,6 @@ class InstanceServiceTest {
     when(store.findByCategoryAndNameForUpdate(CATEGORY, "pg-a"))
         .thenAnswer(
             inv -> {
-
               instanceStore.markAgentDown(
                   CATEGORY,
                   "pg-a",
@@ -519,7 +510,6 @@ class InstanceServiceTest {
     when(store.findByCategoryAndNameForUpdate(CATEGORY, "pg-a"))
         .thenAnswer(
             inv -> {
-
               instanceStore.markAgentDown(
                   CATEGORY,
                   "pg-a",
@@ -528,7 +518,6 @@ class InstanceServiceTest {
                   "flipped during lock wait");
               return instanceStore.findByCategoryAndNameForUpdate(CATEGORY, "pg-a");
             });
-
     when(store.findByCategoryAndNameForUpdate(CATEGORY, "pg-b"))
         .thenAnswer(inv -> instanceStore.findByCategoryAndNameForUpdate(CATEGORY, "pg-b"));
     InstanceService overMockStore =
@@ -562,12 +551,10 @@ class InstanceServiceTest {
     when(store.findByCategoryAndNameForUpdate(CATEGORY, "pg-a"))
         .thenAnswer(
             inv -> {
-
               var locked = instanceStore.findByCategoryAndNameForUpdate(CATEGORY, "pg-a");
               locked.ifPresent(e -> e.setVersion("9.1"));
               return locked;
             });
-
     when(store.findByCategoryAndNameForUpdate(CATEGORY, "pg-b"))
         .thenAnswer(inv -> instanceStore.findByCategoryAndNameForUpdate(CATEGORY, "pg-b"));
     InstanceService overMockStore =
@@ -600,7 +587,6 @@ class InstanceServiceTest {
     when(store.findByCategoryAndNameForUpdate(CATEGORY, "pg-a"))
         .thenAnswer(
             inv -> {
-
               slotRepository.save(fakeSlot(CATEGORY, "pg-a"));
               return instanceStore.findByCategoryAndNameForUpdate(CATEGORY, "pg-a");
             });
@@ -693,7 +679,6 @@ class InstanceServiceTest {
         service.selectAndLock(CATEGORY, null, null, null, PlacementIdentity.PLATFORM);
 
     assertThat(placed.entity().getName()).isEqualTo("pg-b");
-
     assertThat(placed.existingResourceNames()).containsExactly(resourceOfB);
   }
 
@@ -710,7 +695,6 @@ class InstanceServiceTest {
         .isInstanceOfSatisfying(
             ServiceUnavailableException.class,
             e -> {
-
               assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.NO_CAPACITY);
               assertThat(e.getErrorCode().code()).isEqualTo("SLOT-1015");
             });
@@ -722,7 +706,6 @@ class InstanceServiceTest {
           + " pinned instance DOWN -> 409 GROUP_BOUND_UNAVAILABLE; unknown group -> normal"
           + " least-slots")
   void selectAndLockGroupAffinityPinsToGroupInstance() {
-
     register(service, CATEGORY, "pg-a", "8.4");
     register(service, CATEGORY, "pg-b", "8.4");
     slotRepository.save(fakeSlot(CATEGORY, "pg-a"));
@@ -768,7 +751,6 @@ class InstanceServiceTest {
     tenant.setTenantId(tenantId);
     tenant.setProviderFallback(true);
     when(tenantRepository.findByTenantId(tenantId)).thenReturn(Optional.of(tenant));
-
     when(tenantRepository.findByTenantIdForUpdate(tenantId)).thenReturn(Optional.of(tenant));
 
     AgentRepository agentRepository = mock(AgentRepository.class);
@@ -821,7 +803,6 @@ class InstanceServiceTest {
     tenant.setTenantId(tenantId);
     tenant.setProviderFallback(true);
     tenant.setProviderSlotQuota(16);
-
     when(tenantRepository.findByTenantId(tenantId)).thenReturn(Optional.of(tenant));
     when(tenantRepository.findByTenantIdForUpdate(tenantId)).thenReturn(Optional.of(tenant));
 
@@ -1047,7 +1028,6 @@ class InstanceServiceTest {
 
     InstanceRepository store = mock(InstanceRepository.class);
     when(store.findByCategory(CATEGORY)).thenAnswer(inv -> instanceStore.findByCategory(CATEGORY));
-
     for (String name : List.of("pg-a", "pg-b")) {
       when(store.findByCategoryAndNameForUpdate(CATEGORY, name))
           .thenAnswer(
@@ -1267,13 +1247,11 @@ class InstanceServiceTest {
         "agent-1",
         "tenant-default",
         null);
-
     Instant staleRegisteredAt = Instant.parse("2020-01-01T00:00:00Z");
     instanceStore
         .findByCategoryAndName(CATEGORY, "pg-1")
         .orElseThrow()
         .setRegisteredAt(staleRegisteredAt);
-
     InstanceEntity before = instanceStore.findByCategoryAndName(CATEGORY, "pg-1").orElseThrow();
     before.setAdminCredentials(
         new com.wxcount.kailash.sdk.dto.SlotCredentials("legacy-admin", "legacy-secret", null));
@@ -1293,7 +1271,6 @@ class InstanceServiceTest {
             "site-main");
 
     assertThat(prior.wasHealthy()).as("既有行原本 healthy，覆盖不产生健康翻转").isTrue();
-
     assertThat(prior.previousAgentId()).as("返回锁内读出的原归属 agentId").isEqualTo("agent-1");
     InstanceEntity row = instanceStore.findByCategoryAndName(CATEGORY, "pg-1").orElseThrow();
     assertThat(row.getTenantId())
@@ -1461,7 +1438,6 @@ class InstanceServiceTest {
   @DisplayName(
       "retireUnreportedInstance: missing row noop; zero slots delete; active slots 409 (row kept, no health write)")
   void retireUnreportedInstance_threeBranches() {
-
     assertThatCode(() -> service.retireUnreportedInstance(CATEGORY, "ghost", "agent-1"))
         .doesNotThrowAnyException();
 
@@ -1592,11 +1568,9 @@ class InstanceServiceTest {
   @Test
   @DisplayName("resolveHeartbeatHealth: asymmetric debounce matrix across every branch")
   void resolveHeartbeatHealth_coversEveryBranch() {
-
     assertThat(InstanceService.resolveHeartbeatHealth(false, 7, true, 3))
         .satisfies(v -> assertThat(v.healthy()).isTrue())
         .satisfies(v -> assertThat(v.probeFailures()).isZero());
-
     assertThat(InstanceService.resolveHeartbeatHealth(true, 0, true, 3).probeFailures()).isZero();
 
     assertThat(InstanceService.resolveHeartbeatHealth(true, 0, false, 3))
@@ -1625,9 +1599,7 @@ class InstanceServiceTest {
   void reconcileHeartbeatContexts_nullAndEmptySkip_nonEmptyReconciles() {
     service.reconcileHeartbeatContexts(CATEGORY, "pg-1", null);
     service.reconcileHeartbeatContexts(CATEGORY, "pg-1", Set.of());
-
     verify(instanceStore, never()).findByCategoryAndNameForUpdate( anyString(), anyString());
-
     verify( slotRepository, never()).existsByCategoryAndInstanceNameAndStatusIn(anyString(), anyString(), any());
 
     directRow(CATEGORY, "pg-1");
@@ -1694,7 +1666,6 @@ class InstanceServiceTest {
   @DisplayName(
       "validateAgentInstance: valid passes; version/capacity/endpoint/managementUrl violations each 400")
   void validateAgentInstance_validationChain() {
-
     service.validateAgentInstance(
         CATEGORY,
         "pg-agent-1",
@@ -1703,7 +1674,6 @@ class InstanceServiceTest {
         null,
         10,
         List.of("8.*", "9.*"));
-
     service.validateAgentInstance(
         CATEGORY,
         "pg-agent-1",
@@ -1801,7 +1771,6 @@ class InstanceServiceTest {
 
   private InstanceRepository storeWithConcurrentFill(String category, String concurrentlyFilled) {
     InstanceRepository store = mock(InstanceRepository.class);
-
     when(store.findByCategory(category)).thenAnswer(inv -> instanceStore.findByCategory(category));
     when(store.findByCategoryAndName(category, concurrentlyFilled))
         .thenAnswer(inv -> instanceStore.findByCategoryAndName(category, concurrentlyFilled));
@@ -1811,7 +1780,6 @@ class InstanceServiceTest {
               slotRepository.save(fakeSlot(category, concurrentlyFilled));
               return instanceStore.findByCategoryAndName(category, concurrentlyFilled);
             });
-
     instanceStore.findByCategory(category).stream()
         .map(InstanceEntity::getName)
         .filter(name -> !name.equals(concurrentlyFilled))
@@ -2003,7 +1971,6 @@ class InstanceServiceTest {
 
     @Override
     public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
-
       return Map.of();
     }
 

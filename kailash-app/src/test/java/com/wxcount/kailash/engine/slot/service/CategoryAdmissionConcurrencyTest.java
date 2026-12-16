@@ -73,14 +73,12 @@ class CategoryAdmissionConcurrencyTest {
 
   @BeforeAll
   static void installMapper() {
-
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
   }
 
   @BeforeEach
   void setUp() {
-
     AuthContext.set("1", "root", UserRole.ROOT);
     enablement =
         new CategoryEnablement(
@@ -125,7 +123,6 @@ class CategoryAdmissionConcurrencyTest {
     SpecModuleRegistry specModules = mock(SpecModuleRegistry.class);
     SpecModule module = mock(SpecModule.class);
     when(specModules.byCategory(CATEGORY)).thenReturn(Optional.of(module));
-
     facade =
         new CategoryFacade(
             new CategoryService(specModules, instanceService, enablement, slotStore),
@@ -215,11 +212,9 @@ class CategoryAdmissionConcurrencyTest {
         .isInstanceOfSatisfying(
             BadRequestException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.CATEGORY_DISABLED));
-
     InOrder order = inOrder(store, enablementMock);
     order.verify(store).findByCategoryAndNameForUpdate(CATEGORY, row.getName());
     order.verify(enablementMock).isEnabled(CATEGORY);
-
     assertThat(slotStore.findAll()).hasSize(1);
   }
 
@@ -244,7 +239,6 @@ class CategoryAdmissionConcurrencyTest {
               assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.NO_AVAILABLE_INSTANCE);
               assertThat(e.getMessage()).contains("disappeared during placement");
             });
-
     assertThat(slotStore.findAll()).hasSize(1);
   }
 

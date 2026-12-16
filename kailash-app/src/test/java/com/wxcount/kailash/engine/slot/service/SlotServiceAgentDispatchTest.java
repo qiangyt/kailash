@@ -85,7 +85,6 @@ class SlotServiceAgentDispatchTest {
 
   @BeforeAll
   static void installMapper() {
-
     KailashMetaJson.install(
         JsonMapper.builder()
             .registerSubtypes(EngineTestSlotSpec.class, EngineTestSeedSpec.class)
@@ -99,7 +98,6 @@ class SlotServiceAgentDispatchTest {
 
   @BeforeEach
   void setUp() {
-
     AuthContext.set("u2", "it-runner", UserRole.USER);
     slotStore = LoopbackRepositories.slotRepository();
     snapshotStore = LoopbackRepositories.snapshotRepository();
@@ -108,7 +106,6 @@ class SlotServiceAgentDispatchTest {
     when(driver.categoryId()).thenReturn(CATEGORY);
     instanceService = mock(InstanceService.class);
     agentOperationService = mock(AgentOperationService.class);
-
     when(agentOperationService.snapshotSizeBytes(anyString(), anyString())).thenReturn(null);
     quotaGuard = mock(SnapshotQuotaGuard.class);
     service =
@@ -191,12 +188,10 @@ class SlotServiceAgentDispatchTest {
     AcquireResult out = service.driverAcquire(slot, null);
 
     assertThat(out.resourceName()).isEqualTo("agent-renamed");
-
     assertThat(slot.getResourceName()).isEqualTo("agent-renamed");
     assertThat(slot.getConnection())
         .as("the acquired connection is the driver write-back, final as-is")
         .isInstanceOf(EngineTestConnection.class);
-
     ArgumentCaptor<ShellRequest> shell = ArgumentCaptor.forClass(ShellRequest.class);
     verify(driver).acquire(shell.capture());
     assertThat(shell.getValue().resourceName()).isEqualTo("idx-agent");
@@ -222,7 +217,6 @@ class SlotServiceAgentDispatchTest {
     assertThatCode(() -> service.driverAcquire(slot, null)).doesNotThrowAnyException();
 
     verify(driver, never()).provision( any(SeedRequest.class), any());
-
   }
 
   @Test
@@ -231,7 +225,6 @@ class SlotServiceAgentDispatchTest {
     service.driverProvision(boundSlot(), null);
 
     verify(driver, never()).provision( any(SeedRequest.class), any());
-
   }
 
   @Test
@@ -433,9 +426,7 @@ class SlotServiceAgentDispatchTest {
     service.deleteSnapshot(snap, false, TriggerSource.API);
 
     assertThat(snapshotStore.findById("snap-del-2")).isEmpty();
-
     verify(payloadStore, never()).delete( anyString());
-
   }
 
   @Test
@@ -455,7 +446,6 @@ class SlotServiceAgentDispatchTest {
       assertThat(TransactionSynchronizationManager.getSynchronizations())
           .as("agent refs push is the single afterCommit synchronizer (engine payload leg retired)")
           .hasSize(1);
-
       verify(agentOperationService, never()).pushSnapshotRefs(anyString());
       TransactionSynchronizationManager.getSynchronizations()
           .forEach(TransactionSynchronization::afterCommit);
@@ -491,9 +481,7 @@ class SlotServiceAgentDispatchTest {
     service.deleteSnapshot(snap, false, TriggerSource.API);
 
     assertThat(snapshotStore.findById("snap-del-4")).isEmpty();
-
     verify(agentOperationService, never()).pushSnapshotRefs( anyString());
-
   }
 
   @Test
@@ -515,7 +503,6 @@ class SlotServiceAgentDispatchTest {
   @DisplayName("listSlotsForReconcile returns the instance's undeleted slot rows")
   void listSlotsForReconcile_returnsInstanceRows() {
     slotStore.save(boundSlot());
-
     when(slotStore.findByCategoryAndInstanceName(eq(CATEGORY), eq(INSTANCE_NAME)))
         .thenAnswer(
             inv ->

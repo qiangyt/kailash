@@ -7,7 +7,6 @@ package i18n
 
 func init() {
 	RegisterZh(map[string]string{
-
 		"the file starts with a UTF-8 BOM, which is not allowed in the configuration file": "文件以 UTF-8 BOM 开头，配置文件不允许 BOM",
 		"the file is not valid UTF-8": "文件不是合法的 UTF-8 编码",
 		"the configuration file uses CR line endings (classic Mac format); use LF or CRLF instead": "配置文件用的是 CR 换行（旧 Mac 格式），请改用 LF 或 CRLF",

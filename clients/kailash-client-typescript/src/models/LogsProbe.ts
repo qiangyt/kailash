@@ -2,17 +2,11 @@
 /* eslint-disable */
 
 import { mapValues } from '../runtime';
-
 export interface LogsProbe {
-
     entries?: Array<{ [key: string]: any; }>;
-
     page?: number;
-
     size?: number;
-
     slotId?: string;
-
     total?: number;
 }
 

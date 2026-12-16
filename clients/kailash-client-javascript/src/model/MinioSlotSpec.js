@@ -3,7 +3,6 @@ import MinioSeedSpec from './MinioSeedSpec';
 import SlotCredentials from './SlotCredentials';
 
 class MinioSlotSpec {
-
     constructor(callerApp, callerRun, timeoutSeconds) {
 
         MinioSlotSpec.initialize(this, callerApp, callerRun, timeoutSeconds);
@@ -52,37 +51,29 @@ class MinioSlotSpec {
     }
 
     static validateJSON(data) {
-
         for (const property of MinioSlotSpec.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));
             }
         }
-
         if (data['bucket'] && !(typeof data['bucket'] === 'string' || data['bucket'] instanceof String)) {
             throw new Error("Expected the field `bucket` to be a primitive type in the JSON string but got " + data['bucket']);
         }
-
         if (data['callerApp'] && !(typeof data['callerApp'] === 'string' || data['callerApp'] instanceof String)) {
             throw new Error("Expected the field `callerApp` to be a primitive type in the JSON string but got " + data['callerApp']);
         }
-
         if (data['callerRun'] && !(typeof data['callerRun'] === 'string' || data['callerRun'] instanceof String)) {
             throw new Error("Expected the field `callerRun` to be a primitive type in the JSON string but got " + data['callerRun']);
         }
-
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }
-
         if (data['requestedCredentials']) {
           SlotCredentials.validateJSON(data['requestedCredentials']);
         }
-
         if (data['seed']) {
           MinioSeedSpec.validateJSON(data['seed']);
         }
-
         if (data['version'] && !(typeof data['version'] === 'string' || data['version'] instanceof String)) {
             throw new Error("Expected the field `version` to be a primitive type in the JSON string but got " + data['version']);
         }

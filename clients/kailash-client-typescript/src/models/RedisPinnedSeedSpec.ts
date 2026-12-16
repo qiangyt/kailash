@@ -11,11 +11,8 @@ import {
 } from './SeedEntry';
 
 export interface RedisPinnedSeedSpec {
-
     category?: string;
-
     empty?: boolean;
-
     entries?: Array<SeedEntry>;
 }
 

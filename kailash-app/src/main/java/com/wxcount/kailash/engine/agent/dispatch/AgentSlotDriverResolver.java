@@ -54,7 +54,6 @@ public class AgentSlotDriverResolver implements SlotDriverResolver {
   @Override
   public SlotDriver resolve(SlotEntity slot) {
     if (slot.getInstanceName() == null) {
-
       throw new InternalErrorException(
           SystemErrorCode.ILLEGAL_STATE,
           "slot "

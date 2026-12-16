@@ -87,7 +87,6 @@ func RedisSlotSpecAsSlotSpec(v *RedisSlotSpec) SlotSpec {
 
 func (dst *SlotSpec) UnmarshalJSON(data []byte) error {
 	var err error
-
 	var jsonDict map[string]interface{}
 	err = newStrictDecoder(data).Decode(&jsonDict)
 	if err != nil {
@@ -95,7 +94,6 @@ func (dst *SlotSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "chrome" {
-
 		err = newStrictDecoder(data).Decode(&dst.ChromeSlotSpec)
 		if err == nil {
 			return nil
@@ -106,7 +104,6 @@ func (dst *SlotSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "demo" {
-
 		err = newStrictDecoder(data).Decode(&dst.DemoSlotSpec)
 		if err == nil {
 			return nil
@@ -117,7 +114,6 @@ func (dst *SlotSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "elasticsearch" {
-
 		err = newStrictDecoder(data).Decode(&dst.EsSlotSpec)
 		if err == nil {
 			return nil
@@ -128,7 +124,6 @@ func (dst *SlotSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "hatchet" {
-
 		err = newStrictDecoder(data).Decode(&dst.HatchetSlotSpec)
 		if err == nil {
 			return nil
@@ -139,7 +134,6 @@ func (dst *SlotSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "minio" {
-
 		err = newStrictDecoder(data).Decode(&dst.MinioSlotSpec)
 		if err == nil {
 			return nil
@@ -150,7 +144,6 @@ func (dst *SlotSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "mysql" {
-
 		err = newStrictDecoder(data).Decode(&dst.MysqlSlotSpec)
 		if err == nil {
 			return nil
@@ -161,7 +154,6 @@ func (dst *SlotSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "postgresql" {
-
 		err = newStrictDecoder(data).Decode(&dst.PgSlotSpec)
 		if err == nil {
 			return nil
@@ -172,7 +164,6 @@ func (dst *SlotSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "rabbitmq" {
-
 		err = newStrictDecoder(data).Decode(&dst.RabbitmqSlotSpec)
 		if err == nil {
 			return nil
@@ -183,7 +174,6 @@ func (dst *SlotSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "redis" {
-
 		err = newStrictDecoder(data).Decode(&dst.RedisSlotSpec)
 		if err == nil {
 			return nil
@@ -194,7 +184,6 @@ func (dst *SlotSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "redis-ns" {
-
 		err = newStrictDecoder(data).Decode(&dst.RedisNsSlotSpec)
 		if err == nil {
 			return nil
@@ -205,7 +194,6 @@ func (dst *SlotSpec) UnmarshalJSON(data []byte) error {
 	}
 
 	if jsonDict["category"] == "redis-pinned" {
-
 		err = newStrictDecoder(data).Decode(&dst.RedisPinnedSlotSpec)
 		if err == nil {
 			return nil

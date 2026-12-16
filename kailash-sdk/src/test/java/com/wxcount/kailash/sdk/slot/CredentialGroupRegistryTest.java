@@ -74,7 +74,6 @@ class CredentialGroupRegistryTest {
         new SlotCredentials("ku_1", "pw1-strong", null),
         () -> new SlotCredentials("ku_1", "pw1-strong", null),
         TENANT_A);
-
     GroupMembership m =
         registry.joinGroup(
             new SlotCredentials("ku_1", "pw1-strong", null),
@@ -83,7 +82,6 @@ class CredentialGroupRegistryTest {
             },
             TENANT_A);
     assertThat(m.newGroup()).isFalse();
-
     assertThatThrownBy(
             () ->
                 registry.joinGroup(
@@ -115,7 +113,6 @@ class CredentialGroupRegistryTest {
     registry.confirmJoin("ku_1", TENANT_A);
     assertThat(registry.leaveGroup("ku_1", TENANT_A)).isFalse();
     assertThat(registry.leaveGroup("ku_1", TENANT_A)).isTrue();
-
     GroupMembership m =
         registry.joinGroup(new SlotCredentials("ku_1", "pw-strong-1", null), () -> null, TENANT_A);
     assertThat(m.newGroup()).isTrue();
@@ -133,7 +130,6 @@ class CredentialGroupRegistryTest {
       "requested with null username (valid token form): joinGroup guard rejects with"
           + " must-carry-username+password")
   void join_incompleteRequest_fails() {
-
     assertThatThrownBy(
             () ->
                 registry.joinGroup(
@@ -171,7 +167,6 @@ class CredentialGroupRegistryTest {
     assertThat(registry.debugGroups()).isEmpty();
     registry.joinGroup(null, () -> new SlotCredentials("ku_a", "pw-strong-1", null), TENANT_A);
     registry.joinGroup(null, () -> new SlotCredentials("ku_b", "pw-strong-1", null), TENANT_A);
-
     registry.joinGroup(new SlotCredentials("ku_a", "pw-strong-1", null), () -> null, TENANT_A);
     assertThat(registry.debugGroups()).containsExactlyInAnyOrder("ku_a", "ku_b");
     registry.abandonGroup("ku_a", TENANT_A);
@@ -186,7 +181,6 @@ class CredentialGroupRegistryTest {
     CredentialGroupRegistry catA = new CredentialGroupRegistry("cat-a", "inst-1", sharedStore);
     CredentialGroupRegistry catB = new CredentialGroupRegistry("cat-b", "inst-1", sharedStore);
     catA.joinGroup(new SlotCredentials("ku_shared", "pw-strong-a", null), () -> null, TENANT_A);
-
     GroupMembership m =
         catB.joinGroup(new SlotCredentials("ku_shared", "pw-strong-b", null), () -> null, TENANT_A);
     assertThat(m.newGroup()).isTrue();
@@ -204,14 +198,12 @@ class CredentialGroupRegistryTest {
     CredentialGroupRegistry instA = new CredentialGroupRegistry("cat-i", "inst-a", sharedStore);
     CredentialGroupRegistry instB = new CredentialGroupRegistry("cat-i", "inst-b", sharedStore);
     instA.joinGroup(new SlotCredentials("ku_x", "pw-strong-a", null), () -> null, TENANT_A);
-
     GroupMembership m =
         instB.joinGroup(new SlotCredentials("ku_x", "pw-strong-b", null), () -> null, TENANT_A);
     assertThat(m.newGroup()).isTrue();
     assertThat(m.password()).isEqualTo("pw-strong-b");
     assertThat(instA.debugGroups()).containsExactly("ku_x");
     assertThat(instB.debugGroups()).containsExactly("ku_x");
-
     assertThat(sharedStore.findInstanceNames("cat-i", TENANT_A, "ku_x"))
         .containsExactlyInAnyOrder("inst-a", "inst-b");
     assertThat(sharedStore.findInstanceNames("cat-i", TENANT_B, "ku_x")).isEmpty();
@@ -402,7 +394,6 @@ class CredentialGroupRegistryTest {
   @Test
   @SuppressWarnings("unchecked")
   void sweepIfBloated_purgesExpiredKeysOnceLedgerExceedsThreshold() throws Exception {
-
     ConcurrentHashMap<Object, Deque<Instant>> failures = joinFailuresMap();
     Instant expired = Instant.now().minus(Duration.ofMinutes(6));
     for (int i = 0; i < 10_001; i++) {
@@ -426,7 +417,6 @@ class CredentialGroupRegistryTest {
   @Test
   @SuppressWarnings("unchecked")
   void sweepIfBloated_keepsFreshBucketsWhilePurgingExpiredOnes() throws Exception {
-
     ConcurrentHashMap<Object, Deque<Instant>> failures = joinFailuresMap();
     Instant now = Instant.now();
     Instant expired = now.minus(Duration.ofMinutes(6));
@@ -448,7 +438,6 @@ class CredentialGroupRegistryTest {
 
   @Test
   void sweepFailureBuckets_concurrentDeleteBeforeCompute_isDeterministic() {
-
     Instant now = Instant.parse("2026-12-03T00:00:00Z");
     Instant expired = now.minus(Duration.ofMinutes(6));
     Deque<Instant> freshDeque = new ConcurrentLinkedDeque<>(List.of(now));
@@ -504,7 +493,6 @@ class CredentialGroupRegistryTest {
   @Test
   @SuppressWarnings("unchecked")
   void sweepIfBloated_concurrentWithJoinLedgerUpdates_noUnexpectedFailure() throws Exception {
-
     int hammerKeys = 4;
     int fillerKeys = 10_000;
     int sweeps = 2_000;
@@ -520,7 +508,6 @@ class CredentialGroupRegistryTest {
       String password = "Right-Pw-" + i;
       registries[0].joinGroup(null, () -> new SlotCredentials(username, password, null), TENANT_A);
     }
-
     Object probeFillerKey = failureKey("f-probe", "test-cat", "inst-1", "u-filler");
     for (int i = 0; i < fillerKeys; i++) {
       failures.put(
@@ -536,7 +523,6 @@ class CredentialGroupRegistryTest {
     List<Future<?>> hammers = new ArrayList<>();
     for (int t = 0; t < registries.length; t++) {
       CredentialGroupRegistry hammerRegistry = registries[t];
-
       int keyIndex = t;
       hammers.add(
           pool.submit(
@@ -573,7 +559,6 @@ class CredentialGroupRegistryTest {
     }
     assertThat(reused.get()).isGreaterThan(0);
     assertThat(mismatches.get()).isGreaterThan(0);
-
     assertThat(failures).containsKey(probeFillerKey);
     assertThat(failures.size()).isLessThanOrEqualTo(fillerKeys + 4 * hammerKeys);
   }

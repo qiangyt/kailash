@@ -11,7 +11,6 @@ pub struct KailashClient {
 fn client_with_auth(auth_header: Option<&str>) -> reqwest::Client {
     let mut headers = reqwest::header::HeaderMap::new();
     if let Some(value) = auth_header {
-
         headers.insert(
             reqwest::header::AUTHORIZATION,
             reqwest::header::HeaderValue::from_str(value)
@@ -61,7 +60,6 @@ impl KailashClient {
 
     pub async fn logout(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         crate::apis::auth_controller_api::logout(&self.configuration).await?;
-
         self.configuration.client = client_with_auth(self.basic.as_deref());
         Ok(())
     }

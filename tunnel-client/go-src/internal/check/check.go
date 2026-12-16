@@ -57,7 +57,6 @@ func ValidateDraft(draft *config.Config) error {
 }
 
 func Run(ctx context.Context, input []byte) (Result, error) {
-
 	draft, ok := StdinJSON(input)
 	if !ok {
 		return Result{Error: i18n.Tr("invalid input JSON")}, nil
@@ -70,7 +69,6 @@ func Run(ctx context.Context, input []byte) (Result, error) {
 	if err != nil {
 		return Result{}, i18n.Errorf("picking a free port: %w", err)
 	}
-
 	draft.SocksPort = port
 
 	trialCtx, cancelTrial := context.WithTimeout(ctx, checkTimeout)
@@ -85,7 +83,6 @@ func Run(ctx context.Context, input []byte) (Result, error) {
 			if errors.Is(startErr, context.DeadlineExceeded) {
 				return Result{Valid: true, Error: i18n.Tr("connection timed out")}, nil
 			}
-
 			return Result{Valid: true, Error: startErr.Message}, nil
 		}
 		return Result{}, err
@@ -99,7 +96,6 @@ await:
 		select {
 		case line, open := <-lines:
 			if !open {
-
 				if ls.LastError != "" {
 					res.Error = ls.LastError
 				} else {
@@ -118,14 +114,12 @@ await:
 			}
 		case <-trialCtx.Done():
 			if ctx.Err() != nil {
-
 				return Result{}, ctx.Err()
 			}
 			res.Error = i18n.Tr("connection timed out")
 			break await
 		}
 	}
-
 	if res.Error == i18n.Tr(status.ServerRejectedText) {
 		res.Error += i18n.Tr(serverRejectedHint)
 	}
@@ -162,7 +156,6 @@ func StdinJSON(input []byte) (*config.Config, bool) {
 		}
 		if d, is := tok.(json.Delim); is {
 			if d != '}' {
-
 				return nil, false
 			}
 			break
@@ -183,7 +176,6 @@ func StdinJSON(input []byte) (*config.Config, bool) {
 			return nil, false
 		}
 	}
-
 	if _, err := dec.Token(); err != io.EOF {
 		return nil, false
 	}

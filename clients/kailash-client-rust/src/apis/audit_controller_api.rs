@@ -34,7 +34,6 @@ pub enum AuditStatsError {
 }
 
 pub async fn audit_events(configuration: &configuration::Configuration, slot_id: Option<&str>, caller_app: Option<&str>, caller_run: Option<&str>, category: Option<&str>, operator: Option<&str>, event_type: Option<&str>, outcome: Option<&str>, trigger_source: Option<&str>, from: Option<chrono::DateTime<chrono::FixedOffset>>, to: Option<chrono::DateTime<chrono::FixedOffset>>, page: Option<i32>, size: Option<i32>, sort: Option<&str>) -> Result<models::AuditEventPage, Error<AuditEventsError>> {
-
     let p_query_slot_id = slot_id;
     let p_query_caller_app = caller_app;
     let p_query_caller_run = caller_run;
@@ -121,7 +120,6 @@ pub async fn audit_events(configuration: &configuration::Configuration, slot_id:
 }
 
 pub async fn audit_events_export(configuration: &configuration::Configuration, slot_id: Option<&str>, caller_app: Option<&str>, caller_run: Option<&str>, category: Option<&str>, operator: Option<&str>, event_type: Option<&str>, outcome: Option<&str>, trigger_source: Option<&str>, from: Option<chrono::DateTime<chrono::FixedOffset>>, to: Option<chrono::DateTime<chrono::FixedOffset>>) -> Result<impl futures_util::Stream<Item = reqwest::Result<bytes::Bytes>>, Error<AuditEventsExportError>> {
-
     let p_query_slot_id = slot_id;
     let p_query_caller_app = caller_app;
     let p_query_caller_run = caller_run;
@@ -176,7 +174,6 @@ pub async fn audit_events_export(configuration: &configuration::Configuration, s
     let status = resp.status();
 
     if !status.is_client_error() && !status.is_server_error() {
-
         Ok(resp.bytes_stream())
     } else {
         let content = resp.text().await?;
@@ -186,7 +183,6 @@ pub async fn audit_events_export(configuration: &configuration::Configuration, s
 }
 
 pub async fn audit_purge(configuration: &configuration::Configuration, before: Option<chrono::DateTime<chrono::FixedOffset>>) -> Result<i64, Error<AuditPurgeError>> {
-
     let p_query_before = before;
 
     let uri_str = format!("{}/api/audit/events", configuration.base_path);
@@ -225,7 +221,6 @@ pub async fn audit_purge(configuration: &configuration::Configuration, before: O
 }
 
 pub async fn audit_slot_history(configuration: &configuration::Configuration, slot_id: &str) -> Result<Vec<models::AuditEventView>, Error<AuditSlotHistoryError>> {
-
     let p_path_slot_id = slot_id;
 
     let uri_str = format!("{}/api/slots/{slotId}/history", configuration.base_path, slotId=crate::apis::urlencode(p_path_slot_id));
@@ -261,7 +256,6 @@ pub async fn audit_slot_history(configuration: &configuration::Configuration, sl
 }
 
 pub async fn audit_stats(configuration: &configuration::Configuration, group_by: Option<&str>, from: Option<chrono::DateTime<chrono::FixedOffset>>, to: Option<chrono::DateTime<chrono::FixedOffset>>, granularity: Option<&str>) -> Result<models::AuditStatsResult, Error<AuditStatsError>> {
-
     let p_query_group_by = group_by;
     let p_query_from = from;
     let p_query_to = to;

@@ -145,7 +145,6 @@ func (o CreateTenantRequest) ToMap() (map[string]interface{}, error) {
 }
 
 func (o *CreateTenantRequest) UnmarshalJSON(data []byte) (err error) {
-
 	requiredProperties := []string{
 		"providerFallback",
 		"tenantId",

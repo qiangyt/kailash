@@ -56,7 +56,6 @@ class MysqlSlotSpecValidationTest {
 
   @Test
   void mysqlSlotSpec_nestedSeedCascadesValidation() {
-
     MysqlSlotSpec spec = new MysqlSlotSpec("it_x", new MysqlSeedSpec(null), null);
     spec.setCallerApp("kailash-it");
     spec.setTimeoutSeconds(600);

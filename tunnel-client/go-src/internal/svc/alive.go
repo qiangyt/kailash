@@ -5,11 +5,8 @@ import "fmt"
 type ProcessState int
 
 const (
-
 	ProcessRunning ProcessState = iota
-
 	ProcessGone
-
 	ProcessUnknown
 )
 

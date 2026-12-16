@@ -34,7 +34,6 @@ class SlotNameDeriverTest {
       "collision advance: advance to the next window when the first candidate already exists")
   void derive_collisionAdvances() {
     String first = SlotNameDeriver.derive("slot-1a2b3c4d5e6f7081", "x", n -> false);
-
     String second = SlotNameDeriver.derive("slot-1a2b3c4d5e6f7081", "x", n -> n.equals(first));
     assertThat(second).matches("kg-[0-9a-f]{8}-x").isNotEqualTo(first);
   }

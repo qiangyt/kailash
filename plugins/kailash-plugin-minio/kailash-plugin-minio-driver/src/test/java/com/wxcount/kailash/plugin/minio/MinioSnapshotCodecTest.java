@@ -62,7 +62,6 @@ class MinioSnapshotCodecTest {
     assertThat(full.userMetadata())
         .containsExactlyInAnyOrderEntriesOf(Map.of("owner", "kailash-it", "env", "it"));
     assertThat(full.tags()).containsExactlyEntriesOf(Map.of("team", "qa"));
-
     MinioObjectSnapshot empty = back.objects().get("meta/empty");
     assertThat(empty.userMetadata()).isNull();
     assertThat(empty.tags()).isNull();
@@ -70,7 +69,6 @@ class MinioSnapshotCodecTest {
 
   @Test
   void decode_legacyPayloadWithoutMetadataFields_yieldsNull() {
-
     String legacyJson =
         "{\"bucket\":\""
             + BUCKET

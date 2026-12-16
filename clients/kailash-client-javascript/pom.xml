@@ -31,7 +31,6 @@
 
     <build>
         <plugins>
-
             <plugin>
                 <groupId>com.mycila</groupId>
                 <artifactId>license-maven-plugin</artifactId>
@@ -65,7 +64,6 @@
                                 <exclude>**/src/api/generated/**</exclude>
                                 <exclude>kailash_client/generated/**</exclude>
                                 <exclude>tests/**</exclude>
-
                                 <exclude>src/api/**</exclude>
                                 <exclude>src/model/**</exclude>
                                 <exclude>src/ApiClient.js</exclude>
@@ -75,7 +73,6 @@
                     </licenseSets>
                 </configuration>
             </plugin>
-
             <plugin>
                 <groupId>org.openapitools</groupId>
                 <artifactId>openapi-generator-maven-plugin</artifactId>
@@ -105,7 +102,6 @@
                     </execution>
                 </executions>
             </plugin>
-
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
@@ -133,7 +129,6 @@
                             <goal>exec</goal>
                         </goals>
                         <configuration>
-
                             <skip>${skipTests}</skip>
                             <executable>pnpm</executable>
                             <arguments>

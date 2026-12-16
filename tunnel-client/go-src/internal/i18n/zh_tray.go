@@ -7,7 +7,6 @@ package i18n
 
 func init() {
 	RegisterZh(map[string]string{
-
 		"Reading status":                           "正在读取状态",
 		"Status unavailable":                       "状态不可用",
 		"CLI is too new, the tray needs an update": "CLI 版本过新，托盘需要更新",
@@ -114,7 +113,6 @@ func init() {
 		"Configuration saved, but it could not be confirmed as started: ":                 "配置已保存，但没能确认它启动了：",
 		"Configuration saved, but the background program did not start: ":                 "配置已保存，但后台程序没有启动：",
 		"Configuration saved on disk, but a post-save check failed: ":                     "配置已写入磁盘，但保存后的核对失败了：",
-
 		"Failed to create the tray: %v":                     "创建托盘失败：%v",
 		"Status channel unavailable; latest diagnostic: %v": "状态通道不可用，最近诊断：%v",
 		"Ignoring unknown status event type %d":             "忽略未知状态事件类型 %d",
@@ -122,7 +120,6 @@ func init() {
 		"Failed to update the tray icon: %v":                "更新托盘图标失败：%v",
 		"Failed to show the status notification: %v":        "显示状态通知失败：%v",
 		"failed to query launch-at-login state: %v":         "查询开机自启动状态失败: %v",
-
 		"tray: IconFor received an unknown color %d": "tray: IconFor 收到未知颜色 %d",
 		"tray: failed to read embedded icon %s: %v":  "tray: 读取嵌入图标 %s 失败: %v",
 	})

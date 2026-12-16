@@ -42,7 +42,6 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 class KailashProxySecurityPluginTest {
 
   private static final long BID = 1L;
-
   private static final String SLOT_A = "slotid-a";
   private static final String SLOT_B = "slotid-b";
   private static final String USER_A = "slot-" + SLOT_A;
@@ -57,7 +56,6 @@ class KailashProxySecurityPluginTest {
 
   @BeforeAll
   static void initFixture() throws Exception {
-
     queueFactoryField = ServerConf.class.getDeclaredField("queueFactory");
     queueFactoryField.setAccessible(true);
     previousQueueFactory = queueFactoryField.get(null);
@@ -208,7 +206,6 @@ class KailashProxySecurityPluginTest {
       ProxyPluginResponse response = execute(command);
 
       assertThat(response).as("command %s", args[0]).isSameAs(ProxyPluginResponse.SUCCESS);
-
       assertThat(command.getObjects()).isSameAs(objectsBefore);
       for (int i = 0; i < objectsBefore.length; i++) {
         assertThat(command.getObjects()[i]).as("arg %d of %s", i, args[0]).isSameAs(itemsBefore[i]);
@@ -263,7 +260,6 @@ class KailashProxySecurityPluginTest {
 
   @Test
   void authThreeArg_usernameNotSlotForm_rejectedEvenIfReverseLookupPasses() {
-
     StubRouteConfProvider provider = standardProvider();
     provider.alwaysPassIdentity = new ClientIdentity(BID, SLOT_A, true);
     wiredPlugin(provider);
@@ -282,7 +278,6 @@ class KailashProxySecurityPluginTest {
   @Test
   void authRepeat_differentSlot_rejected() {
     wiredPlugin(standardProvider());
-
     Command command = cmd("AUTH", USER_B, PWD_B);
     command.setChannelInfo(authedChannel());
     ProxyPluginResponse response = execute(command);
@@ -301,7 +296,6 @@ class KailashProxySecurityPluginTest {
   @Test
   void authNonUtf8Bytes_rejectedWithoutException() {
     wiredPlugin(standardProvider());
-
     byte[] badUser = {(byte) 0xff, (byte) 0xfe, (byte) 0x80};
     byte[] badPwd = {(byte) 0xc3, (byte) 0x28};
     Command command = new Command(new byte[][] {bytes("AUTH"), badUser, badPwd});
@@ -313,7 +307,6 @@ class KailashProxySecurityPluginTest {
 
   @Test
   void authProviderUnavailable_failClosed() {
-
     Command command = cmd("AUTH", USER_A, PWD_A);
     assertThat(execute(command).isPass()).isFalse();
 
@@ -343,7 +336,6 @@ class KailashProxySecurityPluginTest {
     assertThat(response.isPass()).isFalse();
     assertThat(((ErrorReply) response.getReply()).getError())
         .isEqualTo(ErrorReply.NO_AUTH.getError());
-
     assertThat(channelInfo.getTransactionRecordSize()).isZero();
   }
 
@@ -356,7 +348,6 @@ class KailashProxySecurityPluginTest {
     command.setChannelInfo(channelInfo);
 
     ProxyPluginResponse response = execute(command);
-
     assertThat(response.isPass()).isFalse();
     assertThat(response.getReply()).isInstanceOf(StatusReply.class);
     assertThat(((StatusReply) response.getReply()).getStatus()).isEqualTo("OK");
@@ -377,14 +368,12 @@ class KailashProxySecurityPluginTest {
     assertThat(response.isPass()).isFalse();
     assertThat(response.getReply()).isInstanceOf(StatusReply.class);
     assertThat(((StatusReply) response.getReply()).getStatus()).isEqualTo("QUEUED");
-
     assertThat(channelInfo.getTransactionRecordSize()).isEqualTo(1);
     assertThat(channelInfo.getTransactionRecordSnapshot().get(0).isVirtual()).isTrue();
   }
 
   @Test
   void selectInsideTransaction_pluginReplyPathFeedsExecSynthesis() {
-
     wiredPlugin(standardProvider());
     ChannelInfo channelInfo = authedChannel();
     channelInfo.setInTransaction(true);
@@ -413,7 +402,6 @@ class KailashProxySecurityPluginTest {
     assertThat(items).hasSize(2);
     assertThat(((StatusReply) items[0]).getStatus()).isEqualTo("OK");
     assertThat(((StatusReply) items[1]).getStatus()).isEqualTo("OK");
-
     assertThat(channelInfo.getTransactionRecordSize()).isZero();
   }
 
@@ -453,7 +441,6 @@ class KailashProxySecurityPluginTest {
     command.setChannelInfo(channelInfo);
 
     ProxyPluginResponse response = execute(command);
-
     assertThat(response.isPass()).isFalse();
     assertThat(((ErrorReply) response.getReply()).getError())
         .isEqualTo(ErrorReply.NOT_SUPPORT.getError());
@@ -489,7 +476,6 @@ class KailashProxySecurityPluginTest {
 
   @Test
   void clientSetinfo_wrongArity_syntaxError() {
-
     wiredPlugin(standardProvider());
     ProxyPluginResponse noArgs = execute(cmd("CLIENT", "SETINFO"));
     assertThat(noArgs.isPass()).isFalse();
@@ -547,13 +533,11 @@ class KailashProxySecurityPluginTest {
 
   @Test
   void auditWarn_neverContainsRawArgOrNewline() {
-
     wiredPlugin(standardProvider());
     Logger pluginLogger = (Logger) LoggerFactory.getLogger(KailashProxySecurityPlugin.class);
     ListAppender<ILoggingEvent> appender = new ListAppender<>();
     appender.start();
     pluginLogger.addAppender(appender);
-
     byte[] injected = bytes("evil\n2026-11-19 WARN [kailash-security] FORGED-CLIENT-LINE");
     byte[] injectedHello = bytes("x\n2026-11-19 WARN [kailash-security] FORGED-HELLO-LINE");
     try {
@@ -569,7 +553,6 @@ class KailashProxySecurityPluginTest {
     List<ILoggingEvent> warns =
         appender.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
     assertThat(warns).hasSize(2);
-
     assertWarnIsSafeSummary(warns.get(0), "client subcommand rejected, arg=", injected);
     assertWarnIsSafeSummary(warns.get(1), "hello unknown option, arg=", injectedHello);
   }
@@ -578,17 +561,12 @@ class KailashProxySecurityPluginTest {
       ILoggingEvent event, String expectedReason, byte[] rawArg) {
     String text = event.getFormattedMessage();
     assertThat(text).contains(expectedReason);
-
     assertThat(text).doesNotContain("\n");
-
     assertThat(text).doesNotContain("FORGED");
     assertThat(text).doesNotContain(String.valueOf((char) 0x0a));
-
     assertThat(text).contains("len=" + rawArg.length);
-
     int prefixStart = text.indexOf("prefix=");
     assertThat(prefixStart).isGreaterThan(0);
-
     int summaryEnd = text.indexOf(", command=", prefixStart);
     assertThat(summaryEnd).isGreaterThan(prefixStart);
     String prefix = text.substring(prefixStart + "prefix=".length(), summaryEnd);
@@ -642,7 +620,6 @@ class KailashProxySecurityPluginTest {
   @Test
   void helloMalformedAuthOption_failClosed() {
     wiredPlugin(standardProvider());
-
     assertThat(execute(cmd("HELLO", "3", "AUTH")).isPass()).isFalse();
     assertThat(execute(cmd("HELLO", "3", "AUTH", "only-user")).isPass()).isFalse();
   }
@@ -650,7 +627,6 @@ class KailashProxySecurityPluginTest {
   @Test
   void helloUnknownToken_failClosed() {
     wiredPlugin(standardProvider());
-
     assertThat(execute(cmd("HELLO", "FOO")).isPass()).isFalse();
     assertThat(execute(cmd("HELLO", "3", "FOO")).isPass()).isFalse();
     assertThat(execute(cmd("HELLO", "3", "AUTH", USER_A, PWD_A, "TRAILING")).isPass()).isFalse();
@@ -668,7 +644,6 @@ class KailashProxySecurityPluginTest {
   @Test
   void neverThrows_onMalformedForms() {
     wiredPlugin(standardProvider());
-
     for (byte[][] objects :
         new byte[][][] {
           args("SELECT", "1"), args("CLIENT", "GETNAME"), args("HELLO"), args("INFO"),
@@ -681,16 +656,13 @@ class KailashProxySecurityPluginTest {
         .isSameAs(ProxyPluginResponse.SUCCESS);
     assertThat(execute(new Command(args("HELLO")))).isSameAs(ProxyPluginResponse.SUCCESS);
     assertThat(execute(new Command(args("INFO"))).isPass()).isFalse();
-
     assertThat(execute(new Command(args("AUTH", USER_A, PWD_A))))
         .isSameAs(ProxyPluginResponse.SUCCESS);
-
     assertThat(execute(cmd("AUTH")).isPass()).isFalse();
   }
 
   @Test
   void managedCommandMatching_isCaseInsensitive() {
-
     wiredPlugin(standardProvider());
     assertThat(execute(cmd("info")).isPass()).isFalse();
     assertThat(execute(cmd("Select", "2")).isPass()).isFalse();

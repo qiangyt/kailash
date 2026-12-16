@@ -63,7 +63,6 @@ type statusFields struct {
 }
 
 func ParseStatus(line []byte) (Status, error) {
-
 	var version struct {
 		SchemaVersion *int `json:"schemaVersion"`
 	}

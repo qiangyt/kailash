@@ -9,11 +9,9 @@ export default class CdpDiscoveryControllerApi {
 
     list(slotId, host, callback) {
       let postBody = null;
-
       if (slotId === undefined || slotId === null) {
         throw new Error("Missing the required parameter 'slotId' when calling list");
       }
-
       if (host === undefined || host === null) {
         throw new Error("Missing the required parameter 'host' when calling list");
       }
@@ -42,11 +40,9 @@ export default class CdpDiscoveryControllerApi {
 
     version(slotId, host, callback) {
       let postBody = null;
-
       if (slotId === undefined || slotId === null) {
         throw new Error("Missing the required parameter 'slotId' when calling version");
       }
-
       if (host === undefined || host === null) {
         throw new Error("Missing the required parameter 'host' when calling version");
       }

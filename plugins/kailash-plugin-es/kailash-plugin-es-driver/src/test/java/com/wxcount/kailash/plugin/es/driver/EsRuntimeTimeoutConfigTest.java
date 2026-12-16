@@ -36,7 +36,6 @@ class EsRuntimeTimeoutConfigTest {
   @BeforeAll
   static void startHangingServer() throws IOException {
     hangingServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-
     @SuppressWarnings("PMD.DoNotUseThreads")
     java.util.concurrent.ExecutorService handlerPool =
         java.util.concurrent.Executors.newCachedThreadPool(
@@ -49,7 +48,6 @@ class EsRuntimeTimeoutConfigTest {
     hangingServer.createContext(
         "/",
         exchange -> {
-
           exchange.getRequestBody().readAllBytes();
           try {
             Thread.sleep(HANG_MILLIS);
@@ -156,7 +154,6 @@ class EsRuntimeTimeoutConfigTest {
       long elapsedMs = (System.nanoTime() - start) / 1_000_000;
 
       assertThat(elapsedMs).isBetween(2_000L, 8_000L);
-
       assertThat(taskStarted.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
       assertThat(taskInterrupted.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
       assertThat(interruptedFlag).isTrue();

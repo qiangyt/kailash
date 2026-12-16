@@ -97,7 +97,6 @@ class SlotServiceReservedNameTest {
   }
 
   private static org.springframework.beans.factory.ObjectProvider<RelayLifecycle> noRelay() {
-
     return new org.springframework.beans.factory.ObjectProvider<>() {
       @Override
       public RelayLifecycle getIfAvailable() {
@@ -138,9 +137,7 @@ class SlotServiceReservedNameTest {
                     PlacementIdentity.PLATFORM))
         .isInstanceOf(BadRequestException.class)
         .hasMessage("requestedCredentials.username is reserved (infrastructure account namespace)");
-
     org.mockito.Mockito.verify( driver, org.mockito.Mockito.never()).acquire(org.mockito.ArgumentMatchers.any());
-
     org.assertj.core.api.Assertions.assertThat(slotStore.count()).isZero();
   }
 

@@ -85,7 +85,6 @@ class CamelliaAdminApiConfigurationTest {
 
   @Test
   void envVarFeedsStoreDirWhenMapLacksIt(@TempDir Path base) {
-
     Map<String, String> map = validConfig(base);
     map.remove("admin.route.store.dir");
     Map<String, String> envVars =
@@ -97,7 +96,6 @@ class CamelliaAdminApiConfigurationTest {
 
   @Test
   void adminRouteConfProviderLoadsPersistedRoutes(@TempDir Path base) throws IOException {
-
     RouteStore store = config.routeStore(noEnv(), properties(validConfig(base)));
     store.save(
         "slot-ut-1",
@@ -147,7 +145,6 @@ class CamelliaAdminApiConfigurationTest {
 
   @Test
   void adminApiServerFailsFastOnMissingApiKey(@TempDir Path base) throws IOException {
-
     RouteStore store = config.routeStore(noEnv(), properties(validConfig(base)));
     AdminRouteConfProvider provider = config.adminRouteConfProvider(store);
     Map<String, String> map = validConfig(base);
@@ -161,7 +158,6 @@ class CamelliaAdminApiConfigurationTest {
 
   @Test
   void envVarFeedsApiKeyWhenMapLacksIt(@TempDir Path base) throws Exception {
-
     RouteStore store = config.routeStore(noEnv(), properties(validConfig(base)));
     AdminRouteConfProvider provider = config.adminRouteConfProvider(store);
     Map<String, String> map = validConfig(base);
@@ -178,7 +174,6 @@ class CamelliaAdminApiConfigurationTest {
             },
             5);
     try {
-
       assertThat(httpGet(port.get(), "wrong-key").statusCode()).isEqualTo(401);
       assertThat(httpGet(port.get(), API_KEY).statusCode()).isEqualTo(200);
     } finally {
@@ -188,7 +183,6 @@ class CamelliaAdminApiConfigurationTest {
 
   @Test
   void envVarOverridesMapApiKey(@TempDir Path base) throws Exception {
-
     RouteStore store = config.routeStore(noEnv(), properties(validConfig(base)));
     AdminRouteConfProvider provider = config.adminRouteConfProvider(store);
     Map<String, String> map = validConfig(base);
@@ -205,7 +199,6 @@ class CamelliaAdminApiConfigurationTest {
             },
             5);
     try {
-
       assertThat(httpGet(port.get(), API_KEY).statusCode()).isEqualTo(401);
       assertThat(httpGet(port.get(), "env-api-key").statusCode()).isEqualTo(200);
     } finally {
@@ -229,7 +222,6 @@ class CamelliaAdminApiConfigurationTest {
             },
             5);
     try {
-
       HttpResponse<String> unauthorized = httpGet(port.get(), "wrong-key");
       assertThat(unauthorized.statusCode()).isEqualTo(401);
       HttpResponse<String> authorized = httpGet(port.get(), API_KEY);
@@ -375,7 +367,6 @@ class CamelliaAdminApiConfigurationTest {
         server.start();
         return server;
       } catch (Exception e) {
-
         if (!(e instanceof BindException)) {
           throw e;
         }
@@ -407,7 +398,6 @@ class CamelliaAdminApiConfigurationTest {
 
   @Test
   void applicationYaml_hasNoDefaultAdminApiKey() throws IOException {
-
     String yaml =
         new String(
             java.util.Objects.requireNonNull(getClass().getResourceAsStream("/application.yml"))

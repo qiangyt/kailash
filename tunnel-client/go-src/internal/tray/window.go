@@ -56,7 +56,6 @@ func NewConfigView(client ConfigClient) *ConfigView {
 func (v *ConfigView) view() {
 	v.ctx = ui.Current()
 	ui.Column().Style(
-
 		style.Width(style.Fill), style.Height(style.Fill),
 		style.Padding(20), style.Gap(12),
 	).Children(func() {
@@ -239,7 +238,6 @@ func (v *ConfigView) save() {
 					v.Status.Set(i18n.Tr("Saved; the background program is left stopped"))
 				}
 			case result.FailStep == "save" && result.ConfigSaved:
-
 				v.setMessage(i18n.Tr("Configuration saved on disk, but a post-save check failed: "), result.Err, pending.password)
 			case result.ConfigSaved:
 				switch result.FailStep {

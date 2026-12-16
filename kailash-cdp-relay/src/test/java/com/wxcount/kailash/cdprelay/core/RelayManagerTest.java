@@ -178,7 +178,6 @@ class RelayManagerTest {
     RelayManager manager = new RelayManager(1000);
     StubConnection expired = new StubConnection("slot-expired");
     StubConnection alive = new StubConnection("slot-alive");
-
     register(manager, session(), expired, "alice", Instant.now().minusSeconds(1));
     register(manager, session(), alive, "bob", Instant.now().plusSeconds(600));
 

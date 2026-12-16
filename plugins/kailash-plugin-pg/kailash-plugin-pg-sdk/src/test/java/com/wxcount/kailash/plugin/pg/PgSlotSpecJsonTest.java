@@ -21,7 +21,6 @@ class PgSlotSpecJsonTest {
 
   @Test
   void deserialize_schemaSuffixAndNestedSeed_noCategory_form() throws Exception {
-
     String json =
         """
         {
@@ -41,7 +40,6 @@ class PgSlotSpecJsonTest {
 
   @Test
   void deserialize_schemaSuffixAndNestedSeed_withCategory_form() throws Exception {
-
     String json =
         """
         {
@@ -88,7 +86,6 @@ class PgSlotSpecJsonTest {
 
   @Test
   void deserialize_missingCreateSchemaPrivilege_defaultsNull() throws Exception {
-
     String json =
         """
         {
@@ -114,7 +111,6 @@ class PgSlotSpecJsonTest {
 
   @Test
   void twoArgConstructor_defaultsCreateSchemaPrivilegeNull() {
-
     PgSlotSpec spec = new PgSlotSpec("tenant_x", new PgSeedSpec(List.of()));
     assertEquals("tenant_x", spec.schemaSuffix());
     assertNull(spec.createSchemaPrivilege());

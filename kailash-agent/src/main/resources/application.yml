@@ -17,11 +17,9 @@ management:
         include: health
 
 agent:
-
   control-plane-url: ${AGENT_CONTROL_PLANE_URL:http://kailash:18080}
   control-plane-timeout: 45s
   heartbeat-interval: 10s
-
   reconnect-min-backoff: 1s
   reconnect-max-backoff: 5s
   ping-interval: 10s
@@ -33,11 +31,9 @@ agent:
 kailash:
   cdp-relay:
     remote:
-
       control-plane-url: ${agent.control-plane-url:}
       control-plane-username: ${agent.username:}
       control-plane-password: ${agent.password:}
   plugin:
-
     chrome:
       public-base-url: ${KAILASH_AGENT_PUBLIC_BASE_URL:http://localhost:18081}

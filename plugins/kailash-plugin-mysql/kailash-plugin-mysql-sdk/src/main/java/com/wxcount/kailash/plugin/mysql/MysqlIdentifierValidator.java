@@ -63,7 +63,6 @@ public final class MysqlIdentifierValidator {
   private static final Pattern IDENTIFIER = Pattern.compile("^[a-z][a-z0-9_-]{0,62}$");
 
   private MysqlIdentifierValidator() {
-
   }
 
   /**

@@ -33,7 +33,6 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 @Slf4j
-
 @SuppressWarnings({"PMD.CouplingBetweenObjects", "PMD.CloseResource"})
 final class EsSnapshotOps {
 
@@ -62,10 +61,8 @@ final class EsSnapshotOps {
     String snapshotRef = "es-snap-" + UUID.randomUUID();
     InstanceHandle instance = ElasticsearchSlotDriver.requireShellInstance(req);
     ElasticsearchClient client = runtime.clientFor(instance);
-
     JsonNode capturedIndexConfig = captureIndexConfigRaw(req, indexName);
     try {
-
       List<EsSnapshotDoc> docs =
           runtime.submitFor(
               instance,
@@ -83,11 +80,9 @@ final class EsSnapshotOps {
           docs.size());
       return snapshotRef;
     } catch (InternalErrorException iee) {
-
       log.error("[es-driver] snapshot failed, slotId={}, index={}", req.slotId(), indexName, iee);
       throw iee;
     } catch (RuntimeException e) {
-
       log.error("[es-driver] snapshot failed, slotId={}, index={}", req.slotId(), indexName, e);
       throw new InternalErrorException(SlotErrorCode.SNAPSHOT_FAILED, e);
     }
@@ -104,7 +99,6 @@ final class EsSnapshotOps {
               .id();
     } catch (ElasticsearchException e) {
       if (isIndexNotFound(e)) {
-
         return emptySnapshot();
       }
       throw e;
@@ -114,16 +108,13 @@ final class EsSnapshotOps {
       long totalBytes = 0;
       List<FieldValue> searchAfter = null;
       while (true) {
-
         final List<FieldValue> after = searchAfter;
         SearchResponse<Map> resp =
             searchClient.search(
                 s -> {
-
                   s.pit(p -> p.id(pitId).keepAlive(t -> t.time(PIT_KEEP_ALIVE)))
                       .size(DEFAULT_SNAPSHOT_SIZE)
                       .query(q -> q.matchAll(m -> m))
-
                       .sort(so -> so.field(f -> f.field(SHARD_DOC_FIELD).order(SortOrder.Asc)));
                   if (after != null) {
                     s.searchAfter(after);
@@ -137,7 +128,6 @@ final class EsSnapshotOps {
         }
         for (Hit<Map> hit : hits) {
           EsSnapshotDoc doc = new EsSnapshotDoc(hit.id(), hit.source());
-
           totalBytes += docBytes(doc);
           if (totalBytes > properties.getSnapshotMaxBytes()) {
             throw new InternalErrorException(
@@ -154,7 +144,6 @@ final class EsSnapshotOps {
           docs.add(doc);
         }
         if (hits.size() < DEFAULT_SNAPSHOT_SIZE) {
-
           break;
         }
         searchAfter = hits.get(hits.size() - 1).sort();
@@ -190,7 +179,6 @@ final class EsSnapshotOps {
   void restoreSameNamespace(SeedRequest req, String snapshotRef) {
     String indexName = req.resourceName();
     if (indexName.endsWith("-")) {
-
       log.warn(
           "[es-driver] restore skipped (namespace-only slot, no kailash-owned index): slotId={},"
               + " ref={}",
@@ -205,33 +193,25 @@ final class EsSnapshotOps {
       throw new InternalErrorException(
           SlotErrorCode.RESTORE_FAILED, "snapshot not found in store, snapshotRef=" + snapshotRef);
     } catch (JacksonException | IllegalStateException | SnapshotStoreException e) {
-
       throw new InternalErrorException(
           SlotErrorCode.RESTORE_FAILED,
           "snapshot payload corrupt or unreadable, ref=" + snapshotRef,
           e);
     }
     List<EsSnapshotDoc> docs = bundle.docs();
-
     JsonNode indexConfig = stripAliases(bundle.indexConfig());
-
     ElasticsearchClient client = EsRuntime.slotClientFor(req);
     try {
-
       runtime.submitFor(
           req.instance(),
           SlotErrorCode.RESTORE_FAILED,
           EsRuntime.AWAIT_LONG_IO_SECONDS,
           () -> {
-
             EsIndices.deleteIndexIfExists(client, req.slotId(), indexName);
-
             String body =
                 indexConfig == null ? "{\"mappings\":{},\"settings\":{}}" : indexConfig.toString();
             EsRuntime.performRawRequest(req, "PUT", "/" + indexName, body);
-
             if (!docs.isEmpty()) {
-
               ElasticsearchClient bulkClient =
                   EsRuntime.slotClientFor(req, EsRuntime.LONG_IO_TIMEOUT_CONFIG);
               List<BulkOperation> operations = new ArrayList<>(docs.size());
@@ -261,7 +241,6 @@ final class EsSnapshotOps {
           snapshotRef,
           docs.size());
     } catch (InternalErrorException iee) {
-
       log.error(
           "[es-driver] restore failed, slotId={}, index={}, ref={}",
           req.slotId(),
@@ -284,7 +263,6 @@ final class EsSnapshotOps {
     if (!(indexConfig instanceof ObjectNode obj) || !obj.has("aliases")) {
       return indexConfig;
     }
-
     ObjectNode copy = (ObjectNode) indexConfig.deepCopy();
     copy.remove("aliases");
     log.info("[es-driver] restore stripped snapshot aliases (consumer-owned, not restored)");
@@ -295,14 +273,12 @@ final class EsSnapshotOps {
     try {
       String response = EsRuntime.performRawRequestWithBody(req, "GET", "/" + indexName);
       if (response == null) {
-
         return null;
       }
       JsonNode root = new ObjectMapper().readTree(response);
       JsonNode inner = root.get(indexName);
       return inner != null ? inner : null;
     } catch (java.io.IOException | IllegalStateException e) {
-
       log.warn(
           "[es-driver] capture indexConfig failed (restore will bare-create): index={}",
           indexName,

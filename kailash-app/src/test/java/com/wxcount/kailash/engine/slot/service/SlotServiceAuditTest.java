@@ -97,7 +97,6 @@ class SlotServiceAuditTest {
 
   @BeforeAll
   static void installMapper() {
-
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
   }
@@ -106,24 +105,19 @@ class SlotServiceAuditTest {
   void setUp() {
     AuthContext.set("7", "it-runner", UserRole.USER);
     lenient().when(timeoutProperties.getMaxTimeout()).thenReturn(Duration.ofHours(24));
-
     lenient()
         .when(instanceService.selectAndLock(any(), any(), any(), any(), any()))
         .thenReturn(ServiceTestStubs.placedOn(CATEGORY, "it-instance"));
     lenient()
         .when(instanceService.supportedVersionsOf(CATEGORY))
         .thenReturn(Optional.of(List.of()));
-
     lenient()
         .when(instanceService.findInstance(CATEGORY, "it-instance"))
         .thenReturn(Optional.of(ServiceTestStubs.instanceRow(CATEGORY, "it-instance")));
-
     lenient().when(enablement.isEnabled(CATEGORY)).thenReturn(true);
-
     lenient()
         .when(slotRepository.claimTransition(anyString(), any(), any(), any(Instant.class)))
         .thenReturn(1);
-
     lenient()
         .when(slotRepository.claimRelease(anyString(), any(), any(), any(Instant.class)))
         .thenReturn(1);
@@ -162,7 +156,6 @@ class SlotServiceAuditTest {
     when(driver.acquire(any(ShellRequest.class)))
         .thenAnswer(
             inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
-
     AtomicReference<SlotEntity> persisted = new AtomicReference<>();
     when(slotRepository.save(any(SlotEntity.class)))
         .thenAnswer(
@@ -186,7 +179,6 @@ class SlotServiceAuditTest {
     assertThat(rec.triggerSource()).isEqualTo(TriggerSource.API);
     assertDurationBounded(rec);
     assertThat(rec.resourceName()).isEqualTo("idx-1");
-
     assertThat(rec.callerApp()).isNull();
     assertThat(rec.callerRun()).isNull();
     assertThat(rec.detailJson())
@@ -328,7 +320,6 @@ class SlotServiceAuditTest {
     when(instanceService.findOrigin(CATEGORY, "it-instance"))
         .thenReturn(Optional.of(new InstanceService.InstanceOrigin("agent-embedded")));
     stubPersistedRowFeedback();
-
     lenient()
         .when(agentRepository.findById("agent-embedded"))
         .thenReturn(Optional.of(agentRow("agent-embedded", "TENANT")));
@@ -403,7 +394,6 @@ class SlotServiceAuditTest {
         .thenAnswer(
             inv -> new AcquireResult(null, inv.getArgument(0, ShellRequest.class).resourceName()));
     stubPersistedRowFeedback();
-
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-gone", null);
     spec.setTimeoutSeconds(600);
 
@@ -425,7 +415,6 @@ class SlotServiceAuditTest {
         .thenReturn(Optional.of(new InstanceService.InstanceOrigin("agent-bob")));
     when(agentRepository.findById("agent-bob"))
         .thenReturn(Optional.of(agentRow("agent-bob", "PROVIDER")));
-
     when(instanceService.selectAndLock(any(), any(), any(), any(), any()))
         .thenReturn(
             new PlacedInstance(
@@ -462,9 +451,7 @@ class SlotServiceAuditTest {
     assertThat(rec.operator()).isEqualTo("it-runner");
     assertThat(rec.failureReason()).contains("boom");
     assertDurationBounded(rec);
-
     assertThat(rec.detailJson()).doesNotContain("resultingStatus");
-
     verify(slotRepository, never()).save(argThat(s -> s.getStatus() == SlotStatus.FAILED));
   }
 
@@ -485,7 +472,6 @@ class SlotServiceAuditTest {
     assertThat(rec.failureReason()).contains("bad spec");
     assertDurationBounded(rec);
     assertThat(rec.detailJson()).doesNotContain("resultingStatus");
-
     ArgumentCaptor<String> deleted = ArgumentCaptor.forClass(String.class);
     verify(slotRepository).deleteById(deleted.capture());
     assertThat(deleted.getValue()).isEqualTo(rec.slotId());
@@ -494,7 +480,6 @@ class SlotServiceAuditTest {
 
   @Test
   void acquire_unknownCategoryBadRequest_notRecorded() {
-
     SlotService unknownCategoryService =
         new SlotService(
             new SpecModuleRegistry(List.of()),
@@ -524,7 +509,6 @@ class SlotServiceAuditTest {
         .isInstanceOf(BadRequestException.class);
 
     verify(auditService, never()).record( any());
-
   }
 
   @Test
@@ -557,9 +541,7 @@ class SlotServiceAuditTest {
     ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
     verify(auditService, times(3)).record(captor.capture());
     List<AuditEventRecord> recs = captor.getAllValues();
-
     assertThat(recs.get(0).detailJson()).contains("\"empty\":true");
-
     assertThat(recs.get(1).detailJson()).contains("\"empty\":true");
     assertThat(recs.get(2).detailJson()).contains("\"empty\":false");
   }
@@ -578,7 +560,6 @@ class SlotServiceAuditTest {
     assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_FAILURE);
     assertThat(rec.failureReason()).contains("seed-boom");
     assertDurationBounded(rec);
-
     assertThat(rec.detailJson()).contains("\"resultingStatus\":\"FAILED\"");
   }
 
@@ -593,9 +574,7 @@ class SlotServiceAuditTest {
     release("slot-1", TriggerSource.SWEEPER);
 
     verify(snapshotRepository).findBySlotId("slot-1");
-
     verify(snapshotRepository, never()).deleteById( anyString());
-
     verify(slotRepository).deleteById("slot-1");
     AuditEventRecord rec = captureSingleRecord();
     assertThat(rec.eventType()).isEqualTo(AuditEventType.RELEASE);
@@ -603,11 +582,9 @@ class SlotServiceAuditTest {
     assertThat(rec.slotId()).isEqualTo("slot-1");
     assertThat(rec.triggerSource()).isEqualTo(TriggerSource.SWEEPER);
     assertThat(rec.operator()).isEqualTo("system");
-
     assertThat(rec.ownerUserId()).isEqualTo("u7");
     assertDurationBounded(rec);
     assertThat(rec.slotLifetimeMs()).isBetween(3_500_000L, 3_700_000L);
-
     assertThat(rec.detailJson()).contains("\"expiresAt\":");
   }
 
@@ -630,12 +607,10 @@ class SlotServiceAuditTest {
     AuditEventRecord rec = captureSingleRecord();
     assertThat(rec.eventType()).isEqualTo(AuditEventType.RELEASE);
     assertThat(rec.outcome()).isEqualTo(AuditEventRecord.OUTCOME_SUCCESS);
-
     assertThat(rec.ownerUserId()).isEqualTo("u7");
     assertThat(rec.tenantId()).isEqualTo("tenant-a");
     assertThat(rec.agentId()).isEqualTo("agent-bob");
     assertThat(rec.executionPool()).isEqualTo("TENANT");
-
     assertThat(rec.operator()).isEqualTo("root-admin");
     assertThat(rec.triggerSource()).isEqualTo(TriggerSource.API);
     assertDurationBounded(rec);
@@ -661,16 +636,13 @@ class SlotServiceAuditTest {
     assertThat(rec.triggerSource()).isEqualTo(TriggerSource.API);
     assertThat(rec.failureReason()).contains("cleanup-failed");
     assertDurationBounded(rec);
-
     verify(slotRepository, never()).deleteById( anyString());
-
   }
 
   @Test
   void snapshot_success_recordsSnapshotCreate() {
     SlotEntity slot = allocatedSlot("slot-1");
     when(driver.snapshot(any(ShellRequest.class))).thenReturn("s3://ref-1");
-
     List<String> savedRefs = new ArrayList<>();
     when(snapshotRepository.save(any(SnapshotEntity.class)))
         .thenAnswer(
@@ -688,14 +660,11 @@ class SlotServiceAuditTest {
                     "slot-1".equals(s.getSlotId())
                         && s.getSnapshotId() != null
                         && s.getSnapshotId().startsWith("snap-")));
-
     assertThat(savedRefs).containsExactly(null, "s3://ref-1");
-
     assertThat(snap.getSnapshotId()).startsWith("snap-");
     assertThat(snap.getSlotId()).isEqualTo("slot-1");
     assertThat(snap.getSnapshotRef()).isEqualTo("s3://ref-1");
     assertThat(snap.getCreatedAt()).isNotNull();
-
     assertThat(slot.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
     assertThat(slot.getPrevStatus()).isNull();
     AuditEventRecord rec = captureSingleRecord();
@@ -723,7 +692,6 @@ class SlotServiceAuditTest {
     verify(snapshotRepository).save(saved.capture());
     assertThat(saved.getValue().getSnapshotRef()).isNull();
     verify(snapshotRepository).deleteById(saved.getValue().getSnapshotId());
-
     assertThat(slot.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
     assertThat(slot.getPrevStatus()).isNull();
     AuditEventRecord rec = captureSingleRecord();
@@ -745,7 +713,6 @@ class SlotServiceAuditTest {
 
     verify(driver).restoreSameNamespace(any(ShellRequest.class), eq("s3://ref-1"));
     verify(driver).restoreSameNamespace(any(SeedRequest.class), eq("s3://ref-1"));
-
     assertThat(slot.getStatus()).isEqualTo(SlotStatus.ALLOCATED);
     assertThat(slot.getPrevStatus()).isNull();
     AuditEventRecord rec = captureSingleRecord();
@@ -764,7 +731,6 @@ class SlotServiceAuditTest {
     snap.setSnapshotId("snap-1");
     snap.setSlotId("slot-1");
     snap.setSnapshotRef("s3://ref-1");
-
     doThrow(new IllegalStateException("restore-boom"))
         .when(driver)
         .restoreSameNamespace(any(ShellRequest.class), any());
@@ -841,9 +807,7 @@ class SlotServiceAuditTest {
     release("slot-cas", TriggerSource.SWEEPER);
 
     verify(snapshotRepository).deleteById("snap-cas-1");
-
     verify(snapshotRepository, never()).deleteById( eq("snap-cas-2"));
-
     ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
     verify(auditService, times(2)).record(captor.capture());
     AuditEventRecord deleteRec = captor.getAllValues().get(0);
@@ -852,7 +816,6 @@ class SlotServiceAuditTest {
     assertThat(deleteRec.slotId()).isEqualTo("slot-cas");
     assertThat(deleteRec.ownerUserId()).isEqualTo("u7");
     assertThat(deleteRec.tenantId()).isEqualTo("tenant-a");
-
     assertThat(deleteRec.triggerSource()).isEqualTo(TriggerSource.SWEEPER);
     assertThat(deleteRec.operator()).isEqualTo("system");
     assertThat(deleteRec.detailJson()).contains("\"cascade\":true");
@@ -894,7 +857,6 @@ class SlotServiceAuditTest {
     release("slot-tpl", TriggerSource.API);
 
     verify(snapshotRepository, never()).deleteById( anyString());
-
     ArgumentCaptor<AuditEventRecord> captor = ArgumentCaptor.forClass(AuditEventRecord.class);
     verify(auditService, times(1)).record(captor.capture());
     assertThat(captor.getValue().eventType()).isEqualTo(AuditEventType.RELEASE);
@@ -974,7 +936,6 @@ class SlotServiceAuditTest {
     slot.setPrevStatus(slot.getStatus());
     slot.setStatus(SlotStatus.SNAPSHOTTING);
     when(slotRepository.findBySlotIdForUpdate(slot.getSlotId())).thenReturn(Optional.of(slot));
-
     lenient()
         .when(snapshotRepository.findById(pending.getSnapshotId()))
         .thenReturn(Optional.of(pending));
@@ -995,7 +956,6 @@ class SlotServiceAuditTest {
     slot.setPrevStatus(slot.getStatus());
     slot.setStatus(SlotStatus.RESTORING);
     when(slotRepository.findBySlotIdForUpdate(slot.getSlotId())).thenReturn(Optional.of(slot));
-
     lenient().when(snapshotRepository.findById(snap.getSnapshotId())).thenReturn(Optional.of(snap));
     try {
       service.driverRestore(slot, snap.getSnapshotRef());

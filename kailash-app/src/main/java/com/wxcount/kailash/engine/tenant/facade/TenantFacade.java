@@ -66,13 +66,11 @@ public class TenantFacade implements TenantsApi {
       Boolean providerFallback,
       Integer providerSlotQuota) {
     Authz.requireRoot(AuthContext.get());
-
     Map<String, Object> previous =
         tenantRegistry
             .find(tenantId)
             .map(
                 row -> {
-
                   @SuppressWarnings("PMD.UseConcurrentHashMap")
                   Map<String, Object> old = new LinkedHashMap<>();
                   old.put(

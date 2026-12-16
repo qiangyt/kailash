@@ -79,7 +79,6 @@ class SlotFacadeAcquireWaitTest {
 
   @Test
   void acquire_failFastDelegatesAcquireOnce() {
-
     Slot expected = mock(Slot.class);
     SlotEntity claimed = mock(SlotEntity.class);
     when(claimed.getSlotId()).thenReturn("slot-1");
@@ -97,7 +96,6 @@ class SlotFacadeAcquireWaitTest {
 
   @Test
   void acquireWait_timesOutWithNoCapacity() {
-
     when(selfFacade.acquireClaimInTransaction(any(), anyString(), any(), any()))
         .thenThrow(noCapacity());
 
@@ -136,7 +134,6 @@ class SlotFacadeAcquireWaitTest {
         .hasMessageContaining("capacity full");
     assertThat(Thread.currentThread().isInterrupted()).isTrue();
     Thread.interrupted();
-
     ArgumentCaptor<Duration> slept = ArgumentCaptor.forClass(Duration.class);
     verify(sleeper).sleep(slept.capture());
     assertThat(slept.getValue()).isEqualTo(Duration.ofMillis(5));

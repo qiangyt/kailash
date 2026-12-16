@@ -12,7 +12,6 @@ import RedisNsConnection from './RedisNsConnection';
 import RedisPinnedConnection from './RedisPinnedConnection';
 
 class ResourceConnection {
-
     constructor(instance = null) {
         if (instance === null) {
             this.actualInstance = null;
@@ -20,7 +19,6 @@ class ResourceConnection {
         }
         var match = 0;
         var errorMessages = [];
-
         if (instance && typeof instance === 'object' && instance['category'] !== undefined) {
             var discriminatorValue = instance['category'];
             switch (discriminatorValue) {
@@ -121,14 +119,11 @@ class ResourceConnection {
             if (instance instanceof ChromeConnection) {
                 this.actualInstance = instance;
             } else {
-
                 ChromeConnection.validateJSON(instance);
-
                 this.actualInstance = ChromeConnection.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct ChromeConnection: " + err)
         }
 
@@ -136,14 +131,11 @@ class ResourceConnection {
             if (instance instanceof DemoConnection) {
                 this.actualInstance = instance;
             } else {
-
                 DemoConnection.validateJSON(instance);
-
                 this.actualInstance = DemoConnection.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct DemoConnection: " + err)
         }
 
@@ -151,14 +143,11 @@ class ResourceConnection {
             if (instance instanceof EsConnection) {
                 this.actualInstance = instance;
             } else {
-
                 EsConnection.validateJSON(instance);
-
                 this.actualInstance = EsConnection.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct EsConnection: " + err)
         }
 
@@ -166,14 +155,11 @@ class ResourceConnection {
             if (instance instanceof HatchetConnection) {
                 this.actualInstance = instance;
             } else {
-
                 HatchetConnection.validateJSON(instance);
-
                 this.actualInstance = HatchetConnection.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct HatchetConnection: " + err)
         }
 
@@ -181,14 +167,11 @@ class ResourceConnection {
             if (instance instanceof MinioConnection) {
                 this.actualInstance = instance;
             } else {
-
                 MinioConnection.validateJSON(instance);
-
                 this.actualInstance = MinioConnection.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct MinioConnection: " + err)
         }
 
@@ -196,14 +179,11 @@ class ResourceConnection {
             if (instance instanceof MysqlConnection) {
                 this.actualInstance = instance;
             } else {
-
                 MysqlConnection.validateJSON(instance);
-
                 this.actualInstance = MysqlConnection.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct MysqlConnection: " + err)
         }
 
@@ -211,14 +191,11 @@ class ResourceConnection {
             if (instance instanceof PgConnection) {
                 this.actualInstance = instance;
             } else {
-
                 PgConnection.validateJSON(instance);
-
                 this.actualInstance = PgConnection.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct PgConnection: " + err)
         }
 
@@ -226,14 +203,11 @@ class ResourceConnection {
             if (instance instanceof RabbitmqConnection) {
                 this.actualInstance = instance;
             } else {
-
                 RabbitmqConnection.validateJSON(instance);
-
                 this.actualInstance = RabbitmqConnection.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct RabbitmqConnection: " + err)
         }
 
@@ -241,14 +215,11 @@ class ResourceConnection {
             if (instance instanceof RedisConnection) {
                 this.actualInstance = instance;
             } else {
-
                 RedisConnection.validateJSON(instance);
-
                 this.actualInstance = RedisConnection.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct RedisConnection: " + err)
         }
 
@@ -256,14 +227,11 @@ class ResourceConnection {
             if (instance instanceof RedisNsConnection) {
                 this.actualInstance = instance;
             } else {
-
                 RedisNsConnection.validateJSON(instance);
-
                 this.actualInstance = RedisNsConnection.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct RedisNsConnection: " + err)
         }
 
@@ -271,14 +239,11 @@ class ResourceConnection {
             if (instance instanceof RedisPinnedConnection) {
                 this.actualInstance = instance;
             } else {
-
                 RedisPinnedConnection.validateJSON(instance);
-
                 this.actualInstance = RedisPinnedConnection.constructFromObject(instance);
             }
             match++;
         } catch(err) {
-
             errorMessages.push("Failed to construct RedisPinnedConnection: " + err)
         }
 
@@ -289,7 +254,6 @@ class ResourceConnection {
             throw new Error("No match found constructing `ResourceConnection` with oneOf schemas ChromeConnection, DemoConnection, EsConnection, HatchetConnection, MinioConnection, MysqlConnection, PgConnection, RabbitmqConnection, RedisConnection, RedisNsConnection, RedisPinnedConnection. Details: " +
                             errorMessages.join(", "));
         } else {
-
         }
     }
 
