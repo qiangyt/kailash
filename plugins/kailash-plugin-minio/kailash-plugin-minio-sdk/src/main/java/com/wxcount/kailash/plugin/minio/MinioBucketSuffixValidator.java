@@ -27,6 +27,7 @@ public final class MinioBucketSuffixValidator {
       Pattern.compile("^[a-z0-9]([a-z0-9-]{0,49}[a-z0-9])?$");
 
   private MinioBucketSuffixValidator() {
+
   }
 
   /**

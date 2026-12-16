@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class TenantResponse {
+
     constructor() {
 
         TenantResponse.initialize(this);
@@ -36,6 +37,7 @@ class TenantResponse {
     }
 
     static validateJSON(data) {
+
         if (!Array.isArray(data['sitePriority'])) {
             throw new Error("Expected the field `sitePriority` to be an array in the JSON data but got " + data['sitePriority']);
         }

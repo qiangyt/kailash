@@ -11,6 +11,7 @@ import {
 } from './AuditStatsBucket';
 
 export interface AuditStatsGroup {
+
     acquireCount?: number;
 
     acquireFailureCount?: number;

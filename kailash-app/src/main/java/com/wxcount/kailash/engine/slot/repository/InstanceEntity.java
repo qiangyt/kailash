@@ -101,6 +101,7 @@ public class InstanceEntity {
   private List<String> supportedVersions;
 
   public InstanceEntity() {
+
   }
 
   public Long getId() {
@@ -290,6 +291,7 @@ public class InstanceEntity {
       try {
         return KailashMetaJson.mapper().readValue(json, MAP_TYPE);
       } catch (JacksonException e) {
+
         throw new InternalErrorException(
             SystemErrorCode.JSON_PARSE_ERROR, "corrupt attributes json in ka_instance: " + json, e);
       }
@@ -344,6 +346,7 @@ public class InstanceEntity {
       try {
         return KailashMetaJson.mapper().readValue(json, LIST_TYPE);
       } catch (JacksonException e) {
+
         throw new InternalErrorException(
             SystemErrorCode.JSON_PARSE_ERROR,
             "corrupt supported_versions json in ka_instance: " + json,

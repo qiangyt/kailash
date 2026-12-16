@@ -8,6 +8,7 @@ import vueParser from "vue-eslint-parser";
 
 export default tseslint.config(
   {
+
     ignores: ["dist/", "node_modules/", "mock/", "target/"],
   },
   ...tseslint.configs.recommended,

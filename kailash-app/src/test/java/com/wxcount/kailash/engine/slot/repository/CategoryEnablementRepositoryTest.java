@@ -58,6 +58,7 @@ class CategoryEnablementRepositoryTest {
   private static final Path DB_PATH = Path.of("target/kailash-ut/category-enablement-repo.db");
 
   static {
+
     try {
       Files.createDirectories(DB_PATH.getParent());
       Files.deleteIfExists(DB_PATH);

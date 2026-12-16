@@ -18,6 +18,7 @@ public final class SharedMysqlContainer {
   private final ItMysqlContainer delegate;
 
   private SharedMysqlContainer() {
+
     this.delegate = new ItMysqlContainer(ItInfraImages.mysql());
   }
 

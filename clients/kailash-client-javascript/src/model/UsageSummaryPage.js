@@ -2,6 +2,7 @@ import ApiClient from '../ApiClient';
 import UsageSummaryView from './UsageSummaryView';
 
 class UsageSummaryPage {
+
     constructor() {
 
         UsageSummaryPage.initialize(this);

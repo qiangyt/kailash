@@ -40,6 +40,7 @@ public final class RewritePipeline {
   public DownstreamVerdict handleCommand(CdpFrame frame, ConnState state) {
     CommandDecision decision = hooks.rewriteCommand(frame, state);
     if (METHOD_SET_AUTO_ATTACH.equals(frame.method()) && frame.sessionId() == null) {
+
       decision = CommandDecision.synthesize(Json.MAPPER.createObjectNode());
     }
     boolean closeDownstreamAfterSend =

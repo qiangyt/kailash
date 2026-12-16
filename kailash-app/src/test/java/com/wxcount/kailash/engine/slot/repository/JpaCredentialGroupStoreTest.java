@@ -69,6 +69,7 @@ class JpaCredentialGroupStoreTest {
   private static final String TENANT_B = "tenant-b";
 
   static {
+
     try {
       Files.createDirectories(DB_PATH.getParent());
       Files.deleteIfExists(DB_PATH);
@@ -304,6 +305,7 @@ class JpaCredentialGroupStoreTest {
 
   @Test
   void missingGroupMessage_labelsPlatformTenant() {
+
     org.assertj.core.api.Assertions.assertThatThrownBy(
             () ->
                 transactionTemplate.execute(

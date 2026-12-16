@@ -11,6 +11,7 @@ pub struct KailashClient {
 fn client_with_auth(auth_header: Option<&str>) -> reqwest::Client {
     let mut headers = reqwest::header::HeaderMap::new();
     if let Some(value) = auth_header {
+
         headers.insert(
             reqwest::header::AUTHORIZATION,
             reqwest::header::HeaderValue::from_str(value)

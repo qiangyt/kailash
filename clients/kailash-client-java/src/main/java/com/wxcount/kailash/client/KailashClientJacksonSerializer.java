@@ -30,6 +30,7 @@ public final class KailashClientJacksonSerializer implements HttpMessageSerializ
   }
 
   static ObjectMapper buildMapper(Collection<SpecModule> modules) {
+
     tools.jackson.databind.json.JsonMapper.Builder builder =
         tools.jackson.databind.json.JsonMapper.builder()
             .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)

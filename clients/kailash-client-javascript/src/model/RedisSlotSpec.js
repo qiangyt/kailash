@@ -3,6 +3,7 @@ import RedisSeedSpec from './RedisSeedSpec';
 import SlotCredentials from './SlotCredentials';
 
 class RedisSlotSpec {
+
     constructor(callerApp, callerRun, timeoutSeconds) {
 
         RedisSlotSpec.initialize(this, callerApp, callerRun, timeoutSeconds);
@@ -48,6 +49,7 @@ class RedisSlotSpec {
     }
 
     static validateJSON(data) {
+
         for (const property of RedisSlotSpec.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));

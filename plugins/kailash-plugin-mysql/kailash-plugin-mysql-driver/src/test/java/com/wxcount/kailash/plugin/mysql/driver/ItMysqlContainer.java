@@ -55,11 +55,13 @@ public final class ItMysqlContainer {
 
   @SuppressWarnings("PMD.AvoidSynchronizedStatement")
   public void start() {
+
     if (container.isRunning() && dataSource != null) {
       return;
     }
     log.info("[it-mysql] starting MySQL container, image={}", image);
     synchronized (this) {
+
       if (container.isRunning() && dataSource != null) {
         return;
       }
@@ -76,6 +78,7 @@ public final class ItMysqlContainer {
   }
 
   public String getEndpoint() {
+
     String jdbcUrl = container.getJdbcUrl();
     return jdbcUrl.substring(0, jdbcUrl.lastIndexOf('/') + 1);
   }

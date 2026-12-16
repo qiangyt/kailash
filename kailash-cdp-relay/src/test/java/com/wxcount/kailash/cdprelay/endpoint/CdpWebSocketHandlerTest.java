@@ -140,6 +140,7 @@ class CdpWebSocketHandlerTest {
     WebSocketSession session = pageBridgeSession("https://chrome:9222");
 
     try (MockedStatic<UpstreamConnection> upstream = mockStatic(UpstreamConnection.class)) {
+
       upstream
           .when(() -> UpstreamConnection.open(any(), any(), anyLong()))
           .thenReturn(new CompletableFuture<>());

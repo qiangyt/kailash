@@ -2,6 +2,7 @@ import ApiClient from '../ApiClient';
 import AuditStatsGroup from './AuditStatsGroup';
 
 class AuditStatsResult {
+
     constructor() {
 
         AuditStatsResult.initialize(this);
@@ -34,6 +35,7 @@ class AuditStatsResult {
     }
 
     static validateJSON(data) {
+
         if (data['granularity'] && !(typeof data['granularity'] === 'string' || data['granularity'] instanceof String)) {
             throw new Error("Expected the field `granularity` to be a primitive type in the JSON string but got " + data['granularity']);
         }

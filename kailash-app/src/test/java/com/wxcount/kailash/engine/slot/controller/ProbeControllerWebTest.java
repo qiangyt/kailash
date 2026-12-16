@@ -93,6 +93,7 @@ class ProbeControllerWebTest {
 
   @Test
   void logs_sizeAtMax_forwardsToFacade() throws Exception {
+
     ProbeResult.LogsProbe probe = new ProbeResult.LogsProbe("s1", 0, 200, 0L, List.of());
     when(facade.logs(eq("s1"), eq(0), eq(200), isNull())).thenReturn(probe);
 

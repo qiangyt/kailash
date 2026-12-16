@@ -65,6 +65,7 @@ class AgentMessagesTest {
 
   @Test
   void heartbeatHealth_gaugesNullableWithoutWatermarkCollection() {
+
     AgentMessages.HeartbeatRequest.AgentInstanceHealth health =
         new AgentMessages.HeartbeatRequest.AgentInstanceHealth(
             "es-main", "elasticsearch", Boolean.FALSE, null, null, null);

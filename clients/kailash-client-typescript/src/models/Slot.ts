@@ -25,6 +25,7 @@ import {
 } from './ResourceConnection';
 
 export interface Slot {
+
     category?: string;
 
     connection?: ResourceConnection;

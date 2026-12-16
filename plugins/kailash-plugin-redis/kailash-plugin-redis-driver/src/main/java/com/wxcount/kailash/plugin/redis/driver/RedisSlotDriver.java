@@ -126,8 +126,10 @@ public class RedisSlotDriver implements SlotDriver {
       jedis.ping();
       return InstanceHealth.up("PING ok");
     } catch (BadRequestException e) {
+
       throw e;
     } catch (RuntimeException e) {
+
       log.warn(
           "[redis-driver] instance probe failed: instance={}, reason={}",
           instance.name(),
@@ -193,6 +195,7 @@ public class RedisSlotDriver implements SlotDriver {
             dbIndex,
             e);
         if (slotPassword != null) {
+
           aclDelUserQuietly(jedis, aclUser, req.slotId());
         }
         flushQuietly(jedis, dbIndex, "acquire", req.slotId());
@@ -247,6 +250,7 @@ public class RedisSlotDriver implements SlotDriver {
     try {
       dbIndex = lookupDbIndex(req.resourceName());
     } catch (SystemException corrupt) {
+
       try (Jedis jedis = jedisFactory.apply(instance)) {
         boolean aclRemoved = aclDelUserQuietly(jedis, aclUser, req.slotId());
         log.info(
@@ -278,6 +282,7 @@ public class RedisSlotDriver implements SlotDriver {
             aclUser,
             aclRemoved);
       } catch (RuntimeException e) {
+
         boolean aclRemoved = aclDelUserQuietly(jedis, aclUser, req.slotId());
         log.error(
             "[redis-driver] deprovision failed: slotId={}, instance={}, dbIndex={}, aclRemoved={}",
@@ -294,6 +299,7 @@ public class RedisSlotDriver implements SlotDriver {
   @SuppressWarnings("PMD.UseConcurrentHashMap")
   @Override
   public String snapshot(ShellRequest req) {
+
     InstanceHandle instance = requireShellInstance(req);
     int dbIndex = lookupDbIndex(req.resourceName());
     String ref = SNAPSHOT_REF_PREFIX + UUID.randomUUID();
@@ -310,6 +316,7 @@ public class RedisSlotDriver implements SlotDriver {
         for (String key : page.getResult()) {
           byte[] dumped = jedis.dump(key);
           if (dumped != null) {
+
             long pttl = jedis.pttl(key);
             long ttlMillis = pttl < 0 ? -1L : pttl;
             data.put(key, new KeySnapshot(dumped, ttlMillis));
@@ -343,6 +350,7 @@ public class RedisSlotDriver implements SlotDriver {
           totalBytes);
       return ref;
     } catch (InternalErrorException iee) {
+
       log.error(
           "[redis-driver] snapshot over limit: slotId={}, instance={}, dbIndex={}",
           req.slotId(),
@@ -369,6 +377,7 @@ public class RedisSlotDriver implements SlotDriver {
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT, "snapshot does not exist: " + snapshotRef);
     } catch (JacksonException | IllegalStateException | SnapshotStoreException e) {
+
       throw new InternalErrorException(
           SlotErrorCode.RESTORE_FAILED,
           "snapshot payload corrupt or unreadable, ref=" + snapshotRef,
@@ -412,6 +421,7 @@ public class RedisSlotDriver implements SlotDriver {
 
   @Override
   public void restoreSameNamespace(SeedRequest req, String snapshotRef) {
+
   }
 
   @Override
@@ -510,8 +520,10 @@ public class RedisSlotDriver implements SlotDriver {
     Jedis jedis = new Jedis(instance.endpoint());
     if (admin != null) {
       try {
+
         jedis.auth(admin.username(), admin.password());
       } catch (RuntimeException e) {
+
         jedis.close();
         throw e;
       }

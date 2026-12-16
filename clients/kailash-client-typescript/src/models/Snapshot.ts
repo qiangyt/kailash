@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface Snapshot {
+
     agentId?: string;
 
     autoDeleteOnRelease?: boolean;

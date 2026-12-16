@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface CreateTenantRequest {
+
     providerFallback: boolean;
 
     providerSlotQuota?: number;

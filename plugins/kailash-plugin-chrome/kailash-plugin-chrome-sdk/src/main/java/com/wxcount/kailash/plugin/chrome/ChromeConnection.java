@@ -88,6 +88,7 @@ public class ChromeConnection extends ResourceConnection {
    */
   @SuppressWarnings("PMD.UseConcurrentHashMap")
   public Map<String, String> deriveUrls(SlotCredentials credentials) {
+
     Map<String, String> urls = new LinkedHashMap<>();
     String authority = ConnectionUrls.hostPort(host(), port()) + path;
     urls.put("http", scheme() + "://" + authority);

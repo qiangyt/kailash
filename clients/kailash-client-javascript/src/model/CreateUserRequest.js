@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class CreateUserRequest {
+
     constructor(nickName, password, role, username) {
 
         CreateUserRequest.initialize(this, nickName, password, role, username);
@@ -40,6 +41,7 @@ class CreateUserRequest {
     }
 
     static validateJSON(data) {
+
         for (const property of CreateUserRequest.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));

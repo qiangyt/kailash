@@ -834,6 +834,7 @@ class PostgresSlotDriverTest {
 
   @Test
   void deprovision_groupStillInUse_keepsRole() {
+
     PgSlotSpec spec1 = new PgSlotSpec("it_x", new PgSeedSpec(List.of()), null);
     spec1.setRequestedCredentials(new SlotCredentials("u1", "p1", null));
     Slot slot1 = newSlot(SLOT_ID, "placeholder");
@@ -975,6 +976,7 @@ class PostgresSlotDriverTest {
 
   @Test
   void deprovision_afterProcessRestart_registryEmpty_dropsRoleIdempotently() {
+
     String schema = "kg_" + DERIVED_HEX + "_it_x";
     SlotCredentials persisted = new SlotCredentials("ku_" + DERIVED_HEX, "somepass", null);
     Slot slot =
@@ -1340,6 +1342,7 @@ class PostgresSlotDriverTest {
               });
       callback.doInConnection(connection);
     } catch (java.sql.SQLException e) {
+
       throw new IllegalStateException("connection callback run failed", e);
     }
     return sqls;

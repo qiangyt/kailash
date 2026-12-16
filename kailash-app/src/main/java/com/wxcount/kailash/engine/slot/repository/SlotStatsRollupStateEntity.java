@@ -23,6 +23,7 @@ public class SlotStatsRollupStateEntity {
   private Instant lastAttemptedHour;
 
   public SlotStatsRollupStateEntity() {
+
   }
 
   public Long getId() {

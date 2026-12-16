@@ -6,6 +6,7 @@
 import { UserManager, WebStorageStateStore, type User } from "oidc-client-ts";
 
 export interface KailashOidcConfig {
+
   authority: string;
 
   clientId: string;

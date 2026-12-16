@@ -99,11 +99,13 @@ public record Slot(
 
   @SuppressWarnings("PMD.NullAssignment")
   public Slot {
+
     urls = urls == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(urls));
   }
 
   @Override
   public String toString() {
+
     return "Slot[slotId="
         + slotId
         + ", category="

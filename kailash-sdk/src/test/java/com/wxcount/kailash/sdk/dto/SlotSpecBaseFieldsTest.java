@@ -77,6 +77,7 @@ class SlotSpecBaseFieldsTest {
 
   @Test
   void seed_defaultIsNull_whenSubclassDoesNotOverride() {
+
     assertNull(new TestSlotSpec().seed());
   }
 }

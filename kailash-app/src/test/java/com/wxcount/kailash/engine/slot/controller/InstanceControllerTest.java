@@ -36,6 +36,7 @@ class InstanceControllerTest {
 
   @Test
   void getListRedacted() throws Exception {
+
     when(facade.listInstances("postgresql"))
         .thenReturn(
             List.of(

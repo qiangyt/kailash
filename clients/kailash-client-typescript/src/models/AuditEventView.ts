@@ -11,6 +11,7 @@ import {
 } from './JsonNode';
 
 export interface AuditEventView {
+
     agentId?: string;
 
     callerApp?: string;

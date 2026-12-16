@@ -48,6 +48,7 @@ record PgInstanceAddress(
     String host;
     Integer port;
     if (authority.startsWith("[")) {
+
       int bracketEnd = authority.indexOf(']');
       if (bracketEnd < 0) {
         throw badEndpoint(instanceUrl, "unterminated IPv6 bracket");
@@ -82,6 +83,7 @@ record PgInstanceAddress(
 
   @SuppressWarnings({"PMD.UseConcurrentHashMap", "PMD.PrematureDeclaration"})
   private static Map<String, String> parseQuery(String query, String instanceUrl) {
+
     Map<String, String> parameters = new LinkedHashMap<>();
     for (String pair : query.split("&", -1)) {
       int eq = pair.indexOf('=');
@@ -98,6 +100,7 @@ record PgInstanceAddress(
                 + pair);
       }
       if ("user".equals(key) || "password".equals(key)) {
+
         throw badEndpoint(
             instanceUrl,
             "instance endpoint must not carry credentials in its query ("

@@ -82,6 +82,7 @@ public class MysqlConnection extends ResourceConnection {
    */
   @SuppressWarnings("PMD.UseConcurrentHashMap")
   public Map<String, String> deriveUrls(SlotCredentials credentials) {
+
     boolean userPass = credentials != null && credentials.username() != null;
     String user = userPass ? credentials.username() : null;
     String password = userPass ? credentials.password() : null;

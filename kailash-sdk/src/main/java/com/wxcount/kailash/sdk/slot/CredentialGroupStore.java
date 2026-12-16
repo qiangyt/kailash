@@ -154,6 +154,7 @@ public interface CredentialGroupStore {
    */
   default void saveGroupHex(
       String category, String instanceName, String tenantId, String username, String hex) {
+
   }
 
   /**

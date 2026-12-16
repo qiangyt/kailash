@@ -72,12 +72,14 @@ class SlotFacadeProvisionFailureTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSeedSpec.class).build());
   }
 
   @BeforeEach
   void setUp() {
+
     AuthContext.set("1", "test-root", UserRole.ROOT);
     slotStore = LoopbackRepositories.slotRepository();
     driver = mock(SlotDriver.class);

@@ -62,6 +62,7 @@ class SlotStatsSamplerTest {
 
   @Test
   void sampleOnce_oneRowPerSlot_attributionColumnsFromSlotRow() {
+
     SlotEntity slotA = slot("slot-a", SlotStatus.PROVISIONED);
     SlotEntity slotB = slot("slot-b", SlotStatus.PROVISIONED);
     when(slotStatsFacade.listSampleableSlots()).thenReturn(List.of(slotA, slotB));
@@ -80,6 +81,7 @@ class SlotStatsSamplerTest {
 
   @Test
   void sampleOnce_probeFails_slotSkipped_othersSampled_firstWarnThenRepeatDebug() {
+
     SlotEntity slotBad = slot("slot-bad", SlotStatus.PROVISIONED);
     SlotEntity slotGood = slot("slot-good", SlotStatus.PROVISIONED);
     when(slotStatsFacade.listSampleableSlots()).thenReturn(List.of(slotBad, slotGood));
@@ -94,6 +96,7 @@ class SlotStatsSamplerTest {
     appender.start();
     logger.addAppender(appender);
     try {
+
       sampler.sampleOnce();
       sampler.sampleOnce();
     } finally {
@@ -121,6 +124,7 @@ class SlotStatsSamplerTest {
 
   @Test
   void sampleOnce_recoveredAfterFailure_infoLogged() {
+
     SlotEntity slotFlaky = slot("slot-flaky", SlotStatus.PROVISIONED);
     when(slotStatsFacade.listSampleableSlots()).thenReturn(List.of(slotFlaky));
     ProbeResult.StatsProbe stats = new ProbeResult.StatsProbe("slot-flaky", 5L, "2kb", null);
@@ -154,6 +158,7 @@ class SlotStatsSamplerTest {
 
   @Test
   void sampleOnce_listFailure_roundAbortedNotThrown() {
+
     when(slotStatsFacade.listSampleableSlots()).thenThrow(new RuntimeException("meta db down"));
 
     assertThatCode(() -> sampler.sampleOnce()).doesNotThrowAnyException();
@@ -167,6 +172,7 @@ class SlotStatsSamplerTest {
 
   @Test
   void configureTasks_disabled_noTaskRegistered() {
+
     properties.setEnabled(false);
 
     sampler.configureTasks(taskRegistrar);
@@ -177,6 +183,7 @@ class SlotStatsSamplerTest {
 
   @Test
   void configureTasks_enabled_taskRegisteredWithSampleInterval() {
+
     properties.setEnabled(true);
     properties.setSampleInterval(Duration.ofSeconds(20));
 

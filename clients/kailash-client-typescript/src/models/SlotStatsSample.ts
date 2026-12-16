@@ -11,6 +11,7 @@ import {
 } from './JsonNode';
 
 export interface SlotStatsSample {
+
     agentId?: string;
 
     category?: string;

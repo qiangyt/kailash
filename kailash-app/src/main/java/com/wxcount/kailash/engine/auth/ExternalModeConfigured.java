@@ -132,6 +132,7 @@ public @interface ExternalModeConfigured {
         String protocol = URI.create(value).toURL().getProtocol();
         return "http".equals(protocol) || "https".equals(protocol);
       } catch (IllegalArgumentException | MalformedURLException e) {
+
         return false;
       }
     }

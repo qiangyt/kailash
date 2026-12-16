@@ -11,6 +11,7 @@ import {
 } from './AuditStatsGroup';
 
 export interface AuditStatsResult {
+
     from?: Date;
 
     granularity?: AuditStatsResultGranularityEnum;

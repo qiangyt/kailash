@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class ChromeConnection {
+
     constructor() {
 
         ChromeConnection.initialize(this);
@@ -34,6 +35,7 @@ class ChromeConnection {
     }
 
     static validateJSON(data) {
+
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }

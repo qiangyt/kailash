@@ -76,6 +76,7 @@ class McpToolSupportTest {
 
   @Test
   void identityPropagatedFromTransportContextWhenThreadLocalEmpty() {
+
     AuthContext.clear();
     CurrentUser user = new CurrentUser("u-77", "mcp-caller", UserRole.USER, "tenant-9");
     when(context.get(McpToolSupport.CONTEXT_KEY)).thenReturn(user);
@@ -95,6 +96,7 @@ class McpToolSupportTest {
 
   @Test
   void missingIdentityInContextYieldsUnauthenticated() {
+
     AuthContext.clear();
     when(context.get(McpToolSupport.CONTEXT_KEY)).thenReturn(null);
     AtomicBoolean executed = new AtomicBoolean(false);

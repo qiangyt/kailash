@@ -224,6 +224,7 @@ class MinioSlotDriverTest {
 
   @Test
   void probeInstanceHealth_connectionFailure_returnsDownAndWarns() throws Exception {
+
     int deadPort;
     HttpServer portHolder = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     try {
@@ -370,6 +371,7 @@ class MinioSlotDriverTest {
             exchange.sendResponseHeaders(200, -1);
             exchange.close();
           } catch (Exception e) {
+
           }
         });
     server.start();
@@ -582,6 +584,7 @@ class MinioSlotDriverTest {
 
   @Test
   void acquire_precreateDefaultFalse_noBucketNoObject() throws Exception {
+
     Slot slot = newSlot("slot-acquire-default");
     MinioSlotSpec spec = new MinioSlotSpec("main", null);
 
@@ -744,6 +747,7 @@ class MinioSlotDriverTest {
 
   @Test
   void acquire_requestedCredentialsForeignUserConflict_badRequest() throws Exception {
+
     when(adminClient.listUsers())
         .thenReturn(
             Map.of(
@@ -812,6 +816,7 @@ class MinioSlotDriverTest {
 
   @Test
   void acquire_hexCollisionAcrossBuckets_rollsForward() throws Exception {
+
     Bucket window0 = mock(Bucket.class);
     when(window0.name()).thenReturn("kg-01234567-existing");
     Bucket window1 = mock(Bucket.class);
@@ -828,6 +833,7 @@ class MinioSlotDriverTest {
 
   @Test
   void acquire_allFourWindowsCollide_failsFast() throws Exception {
+
     Bucket w0 = mock(Bucket.class);
     when(w0.name()).thenReturn("kg-01234567-existing");
     Bucket w1 = mock(Bucket.class);
@@ -892,6 +898,7 @@ class MinioSlotDriverTest {
 
   @Test
   void acquire_reuseGroupFailure_restoresPolicyToOriginalArnUnion() throws Exception {
+
     SlotCredentials cred = new SlotCredentials("g-u", "g-p", null);
     MinioSlotSpec spec1 = new MinioSlotSpec("main", null);
     spec1.setRequestedCredentials(cred);
@@ -923,6 +930,7 @@ class MinioSlotDriverTest {
   @Test
   void deprovision_recoveryPath_withSlotCredentials_usesPersistedUsername()
       throws io.minio.errors.MinioException {
+
     SlotCredentials cred = new SlotCredentials("g-u", "g-p", null);
     MinioSlotSpec spec = new MinioSlotSpec("main", null);
     spec.setRequestedCredentials(cred);
@@ -954,6 +962,7 @@ class MinioSlotDriverTest {
   @Test
   void deprovision_recoveryPath_cannotLocateGroup_failsFast()
       throws io.minio.errors.MinioException {
+
     Slot recovered =
         new Slot(
             "slot-recover-x",
@@ -981,6 +990,7 @@ class MinioSlotDriverTest {
 
   @Test
   void deprovision_deleteUserFailure_keepsDirtyMappingAndThrows() throws Exception {
+
     Slot slot = acquiredSlot("slot-dep-admin-fail", "main");
     org.mockito.Mockito.doThrow(new RuntimeException("admin down"))
         .when(adminClient)
@@ -996,6 +1006,7 @@ class MinioSlotDriverTest {
 
   @Test
   void deprovision_retryAfterAdminFailure_isIdempotent() throws Exception {
+
     Slot slot = acquiredSlot("slot-dep-retry", "main");
     org.mockito.Mockito.doThrow(new RuntimeException("admin down"))
         .doNothing()
@@ -1014,6 +1025,7 @@ class MinioSlotDriverTest {
 
   @Test
   void deprovision_minioNoSuchUserOrPolicy_toleratedAsTargetStateReached() throws Exception {
+
     Slot slot = acquiredSlot("slot-dep-missing", "main");
     org.mockito.Mockito.doThrow(
             new io.minio.errors.MinioException(
@@ -1299,6 +1311,7 @@ class MinioSlotDriverTest {
 
   @Test
   void snapshot_exceedsCap_failsFast_withoutSilentTruncation() throws Exception {
+
     MinioPluginProperties props = new MinioPluginProperties();
     props.setSnapshotMaxBytes(10);
     driver = newDriver(props);
@@ -1318,6 +1331,7 @@ class MinioSlotDriverTest {
 
   @Test
   void snapshot_bucketNotExists_emptySnapshot_restoreRecreatesBucket() throws Exception {
+
     Slot slot = acquiredSlot("slot-snap-empty", "main");
     when(dataClient.bucketExists(any(io.minio.BucketExistsArgs.class))).thenReturn(false);
 
@@ -1492,6 +1506,7 @@ class MinioSlotDriverTest {
 
   @Test
   void probeStats_countsObjectsBytesAndBucket() throws Exception {
+
     Slot slot = acquiredSlot("slot-stats2", "main");
     stubListOnly(slot.resourceName(), new long[] {3, 2048});
 
@@ -1511,6 +1526,7 @@ class MinioSlotDriverTest {
 
   @Test
   void probeHealth_instanceLevel_listBuckets() throws Exception {
+
     Slot slot = acquiredSlot("slot-health", "main");
     when(dataClient.bucketExists(any(io.minio.BucketExistsArgs.class))).thenReturn(false);
     when(dataClient.listBuckets()).thenReturn(List.of());

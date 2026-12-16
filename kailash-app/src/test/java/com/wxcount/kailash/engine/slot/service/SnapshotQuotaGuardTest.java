@@ -95,6 +95,7 @@ class SnapshotQuotaGuardTest {
 
   @Test
   void defaultsUnconfigured_perOwnerBytesStayUnlimited() {
+
     lenient().when(snapshotRepository.sumSizeByOwner("user-1")).thenReturn(Long.MAX_VALUE);
     assertThatCode(() -> guard.checkQuotaOnCreate("user-1")).doesNotThrowAnyException();
   }

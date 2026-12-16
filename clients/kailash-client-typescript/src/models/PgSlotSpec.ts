@@ -18,6 +18,7 @@ import {
 } from './SlotCredentials';
 
 export interface PgSlotSpec {
+
     callerApp: string;
 
     callerRun: string;

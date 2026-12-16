@@ -48,6 +48,7 @@ class EsSlotSpecJsonTest {
 
   @Test
   void deserialize_seedNestedAsEsSeedSpec_noCategory_form() throws Exception {
+
     String json =
         """
         {
@@ -65,6 +66,7 @@ class EsSlotSpecJsonTest {
 
   @Test
   void deserialize_seedNestedAsEsSeedSpec_withCategory_form() throws Exception {
+
     String json =
         """
         {
@@ -164,6 +166,7 @@ class EsSlotSpecJsonTest {
 
   @Test
   void json_explicitNullIndexConfigNormalizesToJavaNull() throws Exception {
+
     String explicitNull =
         """
         {"category":"elasticsearch","indexSuffix":"tenant_kb","indexConfig":null}

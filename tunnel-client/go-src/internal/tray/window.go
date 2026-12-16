@@ -56,7 +56,6 @@ func NewConfigView(client ConfigClient) *ConfigView {
 func (v *ConfigView) view() {
 	v.ctx = ui.Current()
 	ui.Column().Style(
-
 		style.Width(style.Fill), style.Height(style.Fill),
 		style.Padding(20), style.Gap(12),
 	).Children(func() {

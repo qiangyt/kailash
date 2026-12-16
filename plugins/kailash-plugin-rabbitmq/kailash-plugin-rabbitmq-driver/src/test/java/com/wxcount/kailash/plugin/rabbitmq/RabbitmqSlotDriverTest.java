@@ -126,6 +126,7 @@ class RabbitmqSlotDriverTest {
 
   @Test
   void acquire_wrongSpecType_guardRemoved() {
+
     verify(admin, never()).createVhost( anyString());
 
   }
@@ -399,6 +400,7 @@ class RabbitmqSlotDriverTest {
   }
 
   private Slot newSlot(String id, String resourceName) {
+
     return new Slot(
         id,
         "rabbitmq",

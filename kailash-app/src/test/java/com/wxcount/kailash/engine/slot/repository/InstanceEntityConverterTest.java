@@ -62,6 +62,7 @@ class InstanceEntityConverterTest {
 
   @Test
   void gauges_nullRoundTrip_andJsonRoundTrip() {
+
     InstanceEntity.GaugesConverter converter = new InstanceEntity.GaugesConverter();
     assertThat(converter.convertToDatabaseColumn(null)).isNull();
     assertThat(converter.convertToEntityAttribute(null)).isNull();
@@ -72,6 +73,7 @@ class InstanceEntityConverterTest {
 
   @Test
   void gauges_corruptJsonFailsFast() {
+
     assertThatThrownBy(() -> new InstanceEntity.GaugesConverter().convertToEntityAttribute("{oops"))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("corrupt gauges json");
@@ -79,6 +81,7 @@ class InstanceEntityConverterTest {
 
   @Test
   void setGauges_storesAndClearsFieldValue() {
+
     InstanceEntity entity = new InstanceEntity();
     assertThat(entity.getGauges()).isNull();
     Map<String, Long> gauges = Map.of("connections", 7L, "connections_limit", 50L);
@@ -90,6 +93,7 @@ class InstanceEntityConverterTest {
 
   @Test
   void adminCredentials_allBlankReturnsNull_partialBuildsSlotCredentials() {
+
     com.wxcount.kailash.engine.slot.repository.InstanceEntity entity =
         new com.wxcount.kailash.engine.slot.repository.InstanceEntity();
     org.assertj.core.api.Assertions.assertThat(entity.getAdminCredentials()).isNull();

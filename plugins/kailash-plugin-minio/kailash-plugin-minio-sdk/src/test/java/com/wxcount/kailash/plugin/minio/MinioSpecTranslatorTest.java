@@ -25,6 +25,7 @@ class MinioSpecTranslatorTest {
 
   @Test
   void illegalBucket_rejectedBySpecConstructor_validatorFrontLine() {
+
     assertThatThrownBy(() -> new MinioSlotSpec("BAD_BUCKET", new MinioSeedSpec(List.of())))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("bucket");

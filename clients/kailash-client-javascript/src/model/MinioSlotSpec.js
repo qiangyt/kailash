@@ -3,6 +3,7 @@ import MinioSeedSpec from './MinioSeedSpec';
 import SlotCredentials from './SlotCredentials';
 
 class MinioSlotSpec {
+
     constructor(callerApp, callerRun, timeoutSeconds) {
 
         MinioSlotSpec.initialize(this, callerApp, callerRun, timeoutSeconds);
@@ -51,6 +52,7 @@ class MinioSlotSpec {
     }
 
     static validateJSON(data) {
+
         for (const property of MinioSlotSpec.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));

@@ -97,6 +97,7 @@ class SlotStatsQueryRepositoryTest {
   TransactionTemplate transactionTemplate;
 
   static {
+
     try {
       Files.createDirectories(DB_PATH.getParent());
       Files.deleteIfExists(DB_PATH);
@@ -186,6 +187,7 @@ class SlotStatsQueryRepositoryTest {
   @DisplayName(
       "samples: USER pinned to own rows, owner param invalidated; ownerless rows invisible")
   void userPinnedToOwnRowsIgnoringOwnerParam() {
+
     seedOwnerMatrix();
     transactionTemplate.executeWithoutResult(
         tx -> sampleRepository.save(sample("kg-it-legacy-1", null, "redis", BASE, 1L, null, null)));
@@ -242,6 +244,7 @@ class SlotStatsQueryRepositoryTest {
   @DisplayName(
       "samples: category IN filter (any-of), from/to closed interval (both bounds included)")
   void categoryInAndClosedIntervalFilters() {
+
     transactionTemplate.executeWithoutResult(
         tx -> {
           sampleRepository.save(
@@ -271,6 +274,7 @@ class SlotStatsQueryRepositoryTest {
   @Test
   @DisplayName("samples: identical sampledAt rows paginate stably by id (no dup, no loss)")
   void identicalSampledAtRowsPaginateStably() {
+
     transactionTemplate.executeWithoutResult(
         tx -> {
           sampleRepository.save(sample("s-a", ALICE.userId(), "redis", BASE, 1L, null, null));

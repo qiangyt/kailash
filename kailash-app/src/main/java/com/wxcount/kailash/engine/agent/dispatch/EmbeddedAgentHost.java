@@ -48,6 +48,7 @@ public final class EmbeddedAgentHost implements DisposableBean {
 
   @EventListener(ApplicationReadyEvent.class)
   public void onApplicationReady(ApplicationReadyEvent event) {
+
     AgentInstanceDeclarationValidator.validateDeclarations(config.properties(), drivers, catalog);
     AgentMessages.RegisterRequest request = registerRequest();
     facade.registerEmbedded(request);

@@ -99,6 +99,7 @@ public final class RelayConnection implements UpstreamConnection.Listener, Manag
     } else {
       sendDownstream(verdict.clientResponse());
       if (verdict.closeDownstreamAfterSend()) {
+
         closeBoth(1000, "browser closed by client");
       }
     }
@@ -167,6 +168,7 @@ public final class RelayConnection implements UpstreamConnection.Listener, Manag
 
   @Override
   public void onClosed(int code, String reason) {
+
     closeBoth(code == 1006 ? 1011 : code, reason);
   }
 

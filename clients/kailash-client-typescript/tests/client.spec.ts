@@ -10,6 +10,7 @@ import { KailashClient } from "../src/client";
 import { KailashApiError } from "../src/errors";
 
 function jsonResponse(status: number, body: unknown): Response {
+
   const bodyText = status === 204 ? null : JSON.stringify(body);
   return new Response(bodyText, {
     status,

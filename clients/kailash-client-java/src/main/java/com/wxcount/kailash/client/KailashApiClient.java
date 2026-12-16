@@ -9,6 +9,7 @@ import com.wxcount.common.rest.ApiClient;
 public final class KailashApiClient {
 
   private KailashApiClient() {
+
   }
 
   public static ApiClient.Builder builder() {

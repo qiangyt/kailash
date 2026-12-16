@@ -159,6 +159,7 @@ public final class AuditEventRecord {
     private String clientIp;
 
     private Builder() {
+
     }
 
     public Builder eventType(AuditEventType eventType) {

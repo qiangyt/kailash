@@ -32,6 +32,7 @@ public class SlotSpecJsonConverter implements AttributeConverter<SlotSpec, Strin
     try {
       return KailashMetaJson.mapper().readValue(json, SlotSpec.class);
     } catch (JacksonException e) {
+
       throw new InternalErrorException(
           SystemErrorCode.JSON_PARSE_ERROR,
           "corrupt spec json in ka_slot (subtype unregistered?)",

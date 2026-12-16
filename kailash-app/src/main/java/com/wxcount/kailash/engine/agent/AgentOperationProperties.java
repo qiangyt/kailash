@@ -154,6 +154,7 @@ public class AgentOperationProperties {
     }
     operationTimeouts.forEach(
         (operation, timeout) -> {
+
           try {
             OperationType.valueOf(operation.toUpperCase(Locale.ROOT));
           } catch (IllegalArgumentException exception) {

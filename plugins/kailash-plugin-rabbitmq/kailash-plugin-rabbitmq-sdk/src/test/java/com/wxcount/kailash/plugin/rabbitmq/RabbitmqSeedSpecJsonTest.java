@@ -83,6 +83,7 @@ class RabbitmqSeedSpecJsonTest {
 
   @Test
   void nullArgumentValue_rejectedWithClearMessage() {
+
     Map<String, Object> withNull = new HashMap<>();
     withNull.put("x-max-length", null);
 
@@ -97,6 +98,7 @@ class RabbitmqSeedSpecJsonTest {
 
   @Test
   void deserializeNullArgumentValue_rejectedWithClearMessage() {
+
     String json =
         "{\"category\":\"rabbitmq\",\"queues\":[{\"name\":\"q\",\"durable\":true,\"exclusive\":false,"
             + "\"autoDelete\":false,\"arguments\":{\"x-max-length\":null}}]}";

@@ -2,6 +2,7 @@ import ApiClient from '../ApiClient';
 import SlotStatsHourly from './SlotStatsHourly';
 
 class SlotStatsHourlyPage {
+
     constructor() {
 
         SlotStatsHourlyPage.initialize(this);

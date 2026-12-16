@@ -22,6 +22,7 @@ pub enum UpdateTenantError {
 }
 
 pub async fn create_tenant(configuration: &configuration::Configuration, create_tenant_request: models::CreateTenantRequest) -> Result<models::TenantResponse, Error<CreateTenantError>> {
+
     let p_body_create_tenant_request = create_tenant_request;
 
     let uri_str = format!("{}/api/tenants", configuration.base_path);
@@ -92,6 +93,7 @@ pub async fn list_tenants(configuration: &configuration::Configuration, ) -> Res
 }
 
 pub async fn update_tenant(configuration: &configuration::Configuration, tenant_id: &str, update_tenant_request: models::UpdateTenantRequest) -> Result<models::TenantResponse, Error<UpdateTenantError>> {
+
     let p_path_tenant_id = tenant_id;
     let p_body_update_tenant_request = update_tenant_request;
 

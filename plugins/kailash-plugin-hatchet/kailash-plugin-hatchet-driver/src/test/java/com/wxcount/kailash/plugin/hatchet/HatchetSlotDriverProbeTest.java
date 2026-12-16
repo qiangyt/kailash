@@ -152,6 +152,7 @@ class HatchetSlotDriverProbeTest {
 
   @Test
   void probeHealth_tenant404_DOWN() {
+
     when(session.findTenant(TENANT_ID)).thenReturn(Optional.empty());
     Slot slot = slotOf("s1");
 
@@ -182,6 +183,7 @@ class HatchetSlotDriverProbeTest {
 
   @Test
   void probeHealth_instanceNotRegistered_propagatesBadRequest() {
+
     InstanceCatalog catalog = mock(InstanceCatalog.class);
     when(catalog.require("hatchet", INSTANCE_NAME))
         .thenThrow(
@@ -244,6 +246,7 @@ class HatchetSlotDriverProbeTest {
 
   @Test
   void probeStats_aggregatesQueueAndTaskStats() {
+
     when(session.queueMetrics(TENANT_ID))
         .thenReturn(
             MAPPER.readTree(

@@ -74,21 +74,25 @@ class SpecModuleDefaultMethodTest {
 
   @Test
   void payloadType_defaultIsNull() {
+
     assertThat(module.payloadType()).isNull();
   }
 
   @Test
   void resourceSlotCount_defaultZero() {
+
     assertThat(module.resourceSlotCount()).isZero();
   }
 
   @Test
   void requiresBareHttpEndpoint_defaultIsFalse() {
+
     assertThat(module.requiresBareHttpEndpoint()).isFalse();
   }
 
   @Test
   void gaugeFields_defaultIsEmptyList() {
+
     assertThat(module.gaugeFields()).isEmpty();
   }
 

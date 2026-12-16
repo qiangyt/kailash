@@ -50,6 +50,7 @@ class SlotErrorCodeTest {
 
   @Test
   void snapshotAgentUnavailable_codeAndHttpStatus() {
+
     assertEquals("SLOT-1021", SlotErrorCode.SNAPSHOT_AGENT_UNAVAILABLE.code());
     assertEquals(409, SlotErrorCode.SNAPSHOT_AGENT_UNAVAILABLE.httpStatus());
     assertEquals(
@@ -67,6 +68,7 @@ class SlotErrorCodeTest {
 
   @Test
   void allCodesRegisteredViaStaticBlock() {
+
     SlotErrorCode.values();
     assertTrue(ErrorCodeRegistry.isRegistered(SlotErrorCode.SLOT_NOT_FOUND.code()));
     assertTrue(ErrorCodeRegistry.isRegistered(SlotErrorCode.PROVISION_FAILED.code()));
@@ -95,6 +97,7 @@ class SlotErrorCodeTest {
 
   @Test
   void instanceAgentMismatch_contract() {
+
     assertEquals("SLOT-1026", SlotErrorCode.INSTANCE_AGENT_MISMATCH.code());
     assertEquals(409, SlotErrorCode.INSTANCE_AGENT_MISMATCH.httpStatus());
     assertEquals(
@@ -104,6 +107,7 @@ class SlotErrorCodeTest {
 
   @Test
   void preserveRawMessage_exactEightCodes() {
+
     Set<String> preserving =
         Arrays.stream(SlotErrorCode.values())
             .filter(ErrorCode -> ErrorCode.preserveRawMessage())

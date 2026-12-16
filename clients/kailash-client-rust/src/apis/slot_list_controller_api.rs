@@ -16,6 +16,7 @@ pub enum ListSnapshotsError {
 }
 
 pub async fn list_slots(configuration: &configuration::Configuration, category: Option<&str>, status: Option<&str>, owner_username: Option<&str>, caller_app: Option<&str>, caller_run: Option<&str>, q: Option<&str>, page: Option<i32>, size: Option<i32>, sort: Option<&str>) -> Result<models::PagedModelSlotView, Error<ListSlotsError>> {
+
     let p_query_category = category;
     let p_query_status = status;
     let p_query_owner_username = owner_username;
@@ -86,6 +87,7 @@ pub async fn list_slots(configuration: &configuration::Configuration, category: 
 }
 
 pub async fn list_snapshots(configuration: &configuration::Configuration, slot_id: Option<&str>, q: Option<&str>, page: Option<i32>, size: Option<i32>, sort: Option<&str>) -> Result<models::PagedModelSnapshot, Error<ListSnapshotsError>> {
+
     let p_query_slot_id = slot_id;
     let p_query_q = q;
     let p_query_page = page;

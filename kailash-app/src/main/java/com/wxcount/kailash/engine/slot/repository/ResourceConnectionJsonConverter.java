@@ -29,6 +29,7 @@ public class ResourceConnectionJsonConverter
     try {
       return KailashMetaJson.mapper().readValue(json, ResourceConnection.class);
     } catch (JacksonException e) {
+
       throw new InternalErrorException(
           SystemErrorCode.ILLEGAL_STATE,
           "corrupt connection json in ka_slot (subtype unregistered?): " + json,

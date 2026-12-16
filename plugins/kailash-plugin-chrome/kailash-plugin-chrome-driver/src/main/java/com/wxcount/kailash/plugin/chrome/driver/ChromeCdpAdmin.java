@@ -65,6 +65,7 @@ public class ChromeCdpAdmin {
           CreateTargetResult.class);
       return contextId;
     } catch (RuntimeException e) {
+
       if (contextId == null) {
         throw e;
       }
@@ -152,6 +153,7 @@ public class ChromeCdpAdmin {
 
     @Override
     protected void validateHttpStatus(com.wxcount.common.error.ErrorCode errorCode) {
+
     }
   }
 
@@ -169,6 +171,7 @@ public class ChromeCdpAdmin {
 
     @Override
     protected void validateHttpStatus(com.wxcount.common.error.ErrorCode errorCode) {
+
     }
 
     String contextId() {

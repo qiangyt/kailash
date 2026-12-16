@@ -16,6 +16,7 @@ pub enum ListSamplesError {
 }
 
 pub async fn list_hourly(configuration: &configuration::Configuration, category: Option<Vec<String>>, from: Option<chrono::DateTime<chrono::FixedOffset>>, to: Option<chrono::DateTime<chrono::FixedOffset>>, page: Option<i32>, size: Option<i32>, sort: Option<&str>, owner: Option<&str>) -> Result<models::SlotStatsHourlyPage, Error<ListHourlyError>> {
+
     let p_query_category = category;
     let p_query_from = from;
     let p_query_to = to;
@@ -81,6 +82,7 @@ pub async fn list_hourly(configuration: &configuration::Configuration, category:
 }
 
 pub async fn list_samples(configuration: &configuration::Configuration, slot_id: Option<&str>, category: Option<Vec<String>>, from: Option<chrono::DateTime<chrono::FixedOffset>>, to: Option<chrono::DateTime<chrono::FixedOffset>>, page: Option<i32>, size: Option<i32>, sort: Option<&str>, owner: Option<&str>) -> Result<models::SlotStatsSamplePage, Error<ListSamplesError>> {
+
     let p_query_slot_id = slot_id;
     let p_query_category = category;
     let p_query_from = from;

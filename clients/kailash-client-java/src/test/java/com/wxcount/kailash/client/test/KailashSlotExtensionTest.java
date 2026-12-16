@@ -159,6 +159,7 @@ class KailashSlotExtensionTest {
 
   @Test
   void afterAll_thenBeforeAll_reacquiresFreshSlot() throws Exception {
+
     ApiClient apiClient = mock(ApiClient.class);
     SlotControllerApi slotApi = mock(SlotControllerApi.class);
     SnapshotControllerApi snapshotApi = mock(SnapshotControllerApi.class);

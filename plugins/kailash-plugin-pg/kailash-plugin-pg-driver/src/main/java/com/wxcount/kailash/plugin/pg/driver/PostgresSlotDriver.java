@@ -275,6 +275,7 @@ public class PostgresSlotDriver implements SlotDriver {
     CredentialGroupRegistry groups = groupsFor(req.instance());
 
     synchronized (lock) {
+
       String schema =
           SlotNameDeriver.derive(req.slotId(), suffix, c -> schemaExistsByCandidate(jdbc, c))
               .replace('-', '_');
@@ -285,6 +286,7 @@ public class PostgresSlotDriver implements SlotDriver {
           groups.joinGroup(
               spec.requestedCredentials(),
               () -> {
+
                 String probe =
                     SlotNameDeriver.derive(req.slotId(), null, c -> roleExistsByCandidate(jdbc, c));
                 return new SlotCredentials(
@@ -308,6 +310,7 @@ public class PostgresSlotDriver implements SlotDriver {
       if (newGroup
           && spec.requestedCredentials() != null
           && roleAccountExists(jdbc, spec.requestedCredentials().username())) {
+
         groups.abandonGroup(membership.username(), tenantId);
         throw new BadRequestException(
             SlotErrorCode.SPEC_FIELD_INVALID,
@@ -324,6 +327,7 @@ public class PostgresSlotDriver implements SlotDriver {
               "CREATE EXTENSION IF NOT EXISTS " + extensionLiteral(ext) + " WITH SCHEMA public");
         }
         if (newGroup) {
+
           jdbc.execute(
               "CREATE ROLE "
                   + roleLiteral(membership.username())
@@ -416,6 +420,7 @@ public class PostgresSlotDriver implements SlotDriver {
 
     try (Connection conn = seedConnections.connect(req);
         Statement stmt = conn.createStatement()) {
+
       stmt.execute("SET search_path TO \"" + schema + "\", public");
       for (String sql : sqls) {
         stmt.execute(sql);
@@ -465,6 +470,7 @@ public class PostgresSlotDriver implements SlotDriver {
       try {
         groupEmpty = groups.leaveGroup(username, req.tenantId());
       } catch (SystemException groupMissing) {
+
         log.info(
             "[pg-driver] deprovision group-row-missing recovery: group {} not in store (e.g. meta DB rebuilt while broker role remains), idempotent DROP ROLE IF EXISTS",
             username);
@@ -486,8 +492,10 @@ public class PostgresSlotDriver implements SlotDriver {
       }
       if (groupEmpty) {
         try {
+
           dropRoleIdempotently(jdbc, username);
         } catch (DataAccessException e) {
+
           log.error(
               "[pg-driver] deprovision DROP ROLE failed (orphan role may remain, manual cleanup needed): role={}",
               username,
@@ -510,6 +518,7 @@ public class PostgresSlotDriver implements SlotDriver {
 
   @Override
   public void restoreSameNamespace(SeedRequest req, String snapshotRef) {
+
   }
 
   @Override
@@ -524,6 +533,7 @@ public class PostgresSlotDriver implements SlotDriver {
 
   @Override
   public void restoreCrossNamespace(SeedRequest req, String snapshotRef) {
+
   }
 
   @Override
@@ -670,6 +680,7 @@ public class PostgresSlotDriver implements SlotDriver {
     }
     if (membership.newGroup()) {
       try {
+
         dropRoleIdempotently(jdbc, membership.username());
       } catch (DataAccessException cleanupFailure) {
         log.error(

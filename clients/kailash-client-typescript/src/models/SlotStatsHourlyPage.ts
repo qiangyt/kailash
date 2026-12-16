@@ -11,6 +11,7 @@ import {
 } from './SlotStatsHourly';
 
 export interface SlotStatsHourlyPage {
+
     items?: Array<SlotStatsHourly>;
 
     page?: number;

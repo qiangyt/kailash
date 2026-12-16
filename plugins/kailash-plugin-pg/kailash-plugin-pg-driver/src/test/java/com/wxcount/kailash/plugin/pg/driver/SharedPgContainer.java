@@ -71,11 +71,13 @@ public final class SharedPgContainer {
 
   @SuppressWarnings("PMD.AvoidSynchronizedStatement")
   public void start() {
+
     if (container.isRunning() && dataSource != null) {
       return;
     }
     log.info("[shared-pg] starting PG container, image={}", ItInfraImages.postgres());
     synchronized (SharedPgContainer.class) {
+
       if (container.isRunning() && dataSource != null) {
         return;
       }
@@ -101,6 +103,7 @@ public final class SharedPgContainer {
   }
 
   private void waitForPostgresReady(String jdbcUrl) {
+
     java.util.Properties props = new java.util.Properties();
     props.setProperty("user", container.getUsername());
     props.setProperty("password", container.getPassword());

@@ -130,8 +130,10 @@ class RemoteUserDirectoryTest {
           if (serving == Behavior.HOLD) {
             handlerEntered.countDown();
             try {
+
               releaseHandler.await();
             } catch (InterruptedException e) {
+
               Thread.currentThread().interrupt();
               return;
             }

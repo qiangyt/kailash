@@ -7,7 +7,6 @@ import (
 )
 
 const (
-
 	ConnUnconfigured = "unconfigured"
 
 	ConnStarting = "starting"

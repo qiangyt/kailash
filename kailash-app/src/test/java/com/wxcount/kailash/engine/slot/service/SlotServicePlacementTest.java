@@ -71,6 +71,7 @@ class SlotServicePlacementTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
   }
@@ -82,6 +83,7 @@ class SlotServicePlacementTest {
 
   @BeforeEach
   void setUp() {
+
     AuthContext.set("7", "it-runner", UserRole.USER);
     slotStore = LoopbackRepositories.slotRepository();
     instanceStore = LoopbackRepositories.instanceRepository();

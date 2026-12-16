@@ -18,6 +18,7 @@ import {
 } from './SlotCredentials';
 
 export interface MysqlSlotSpec {
+
     callerApp: string;
 
     callerRun: string;

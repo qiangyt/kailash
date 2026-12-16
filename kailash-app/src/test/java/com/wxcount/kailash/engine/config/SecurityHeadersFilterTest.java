@@ -133,6 +133,7 @@ class SecurityHeadersFilterTest {
       "external + web-authority invalid URL -> filter-construction InternalErrorException"
           + " (defensive fail-fast -- the bind phase already intercepts)")
   void externalWithInvalidWebAuthority_failsFastAtConstruction() {
+
     assertThatThrownBy(() -> new SecurityHeadersFilter(props("external", "localhost:28080")))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("kailash.auth.external.web-authority");
@@ -143,6 +144,7 @@ class SecurityHeadersFilterTest {
       "external + web-authority valid URL but no host (http:///path) -> construction-time"
           + " fail-fast (missing-host branch)")
   void externalWithWebAuthorityMissingHost_failsFast() {
+
     assertThatThrownBy(() -> new SecurityHeadersFilter(props("external", "http:///base/path")))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("missing host")
@@ -154,6 +156,7 @@ class SecurityHeadersFilterTest {
       "external + web-authority relative path (no scheme) -> construction-time fail-fast (the"
           + " toURL IllegalArgumentException leg)")
   void externalWithRelativeWebAuthority_failsFast() {
+
     assertThatThrownBy(() -> new SecurityHeadersFilter(props("external", "/base/path")))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("kailash.auth.external.web-authority");

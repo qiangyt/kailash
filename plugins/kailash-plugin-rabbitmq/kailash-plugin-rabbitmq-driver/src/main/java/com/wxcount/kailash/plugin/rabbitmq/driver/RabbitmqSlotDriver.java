@@ -167,15 +167,18 @@ public class RabbitmqSlotDriver implements SlotDriver {
 
       String vhost = null;
       try {
+
         ensureForeignAccountAbsent(membership, admin, spec);
         vhost = deriveVhostShell(admin, req, normalizedSuffix);
         createVhostShell(admin, vhost);
         ensureGroupUser(membership, admin);
         grantAndConfirm(membership, admin, groups, vhost, tenantId);
       } catch (BadRequestException e) {
+
         abandonNewGroupRow(groups, membership, tenantId);
         throw e;
       } catch (RuntimeException e) {
+
         rollbackAcquire(admin, groups, req.slotId(), vhost, membership, tenantId, e);
         throw new InternalErrorException(SlotErrorCode.PROVISION_FAILED, e);
       }
@@ -288,6 +291,7 @@ public class RabbitmqSlotDriver implements SlotDriver {
         try {
           admin.deleteUserIfExists(username);
         } catch (RuntimeException e) {
+
           log.error(
               "[rabbitmq-driver] deprovision delete user failed (orphan user may remain, manual cleanup required): user={}",
               username,
@@ -395,6 +399,7 @@ public class RabbitmqSlotDriver implements SlotDriver {
 
   @Override
   public void restoreSameNamespace(ShellRequest req, String snapshotRef) {
+
     decodeSnapshot(snapshotRef);
     String vhost =
         RabbitmqIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
@@ -428,6 +433,7 @@ public class RabbitmqSlotDriver implements SlotDriver {
     String vhost =
         RabbitmqIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
     try {
+
       applier.apply(req, new RabbitmqTopology(snap.exchanges(), snap.queues(), snap.bindings()));
       log.info(
           "[rabbitmq-driver] restore (slot step) ok: slotId={}, vhost={}, ref={}, identity=slot",
@@ -468,6 +474,7 @@ public class RabbitmqSlotDriver implements SlotDriver {
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT, "snapshot does not exist: " + snapshotRef);
     } catch (JacksonException | IllegalStateException | SnapshotStoreException e) {
+
       throw new InternalErrorException(
           SlotErrorCode.RESTORE_FAILED,
           "snapshot payload corrupt or unreadable, ref=" + snapshotRef,

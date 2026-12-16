@@ -57,6 +57,7 @@ class MinioSeedSpecTest {
 
   @Test
   void entry_nullContentType_allowed() {
+
     MinioSeedSpec.Entry entry = new MinioSeedSpec.Entry("a.txt", "x".getBytes(), null);
     assertThat(entry.contentType()).isNull();
     assertThat(entry.objectKey()).isEqualTo("a.txt");

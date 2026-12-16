@@ -48,6 +48,7 @@ class AgentCdpRelayAssemblyTest {
             "kailash.cdp-relay.remote.control-plane-password=agent-pass")
         .run(
             context -> {
+
               assertThat(context).hasSingleBean(CdpWebSocketHandler.class);
               assertThat(context).hasSingleBean(CdpHandshakeInterceptor.class);
               assertThat(context).hasSingleBean(CdpDiscoveryController.class);

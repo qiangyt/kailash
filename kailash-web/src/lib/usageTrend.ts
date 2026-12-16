@@ -4,6 +4,7 @@
 ///
 
 export interface HourlyRollupRow {
+
   hourBucket: string;
   category: string;
   sampleCount: number | null;

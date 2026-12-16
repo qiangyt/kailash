@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface PageMetadata {
+
     number?: number;
 
     size?: number;

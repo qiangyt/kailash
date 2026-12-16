@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class MinioConnection {
+
     constructor() {
 
         MinioConnection.initialize(this);
@@ -31,6 +32,7 @@ class MinioConnection {
     }
 
     static validateJSON(data) {
+
         if (data['category'] && !(typeof data['category'] === 'string' || data['category'] instanceof String)) {
             throw new Error("Expected the field `category` to be a primitive type in the JSON string but got " + data['category']);
         }

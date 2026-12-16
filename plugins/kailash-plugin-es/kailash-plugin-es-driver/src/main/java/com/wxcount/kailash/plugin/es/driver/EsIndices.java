@@ -142,6 +142,7 @@ final class EsIndices {
         throw e;
       }
     } catch (java.io.IOException e) {
+
       throw new InternalErrorException(
           SlotErrorCode.DEPROVISION_FAILED, "delete index failed: " + index, e);
     }
@@ -156,6 +157,7 @@ final class EsIndices {
       existing = client.indices().get(g -> g.index(pattern));
     } catch (ElasticsearchException e) {
       if (e.status() == 404) {
+
         log.info(
             "[es-driver] group namespace sweep: no index under {}, slotId={}", pattern, slotId);
         return;
@@ -169,6 +171,7 @@ final class EsIndices {
     List<String> swept = existing.indices().keySet().stream().sorted().toList();
     for (String name : swept) {
       if (!name.startsWith(SlotNameDeriver.GROUP_PREFIX + groupHex + "-")) {
+
         log.warn(
             "[es-driver] group namespace sweep skipped out-of-namespace index: slotId={}, index={}",
             slotId,
@@ -200,6 +203,7 @@ final class EsIndices {
               .toList();
     } catch (ElasticsearchException e) {
       if (e.status() == 404) {
+
         log.info(
             "[es-driver] group template sweep: no template under {}, slotId={}", pattern, slotId);
         return;
@@ -212,6 +216,7 @@ final class EsIndices {
     }
     for (String name : swept) {
       if (!name.startsWith(prefix)) {
+
         log.warn(
             "[es-driver] group template sweep skipped out-of-namespace template: slotId={}, template={}",
             slotId,
@@ -222,6 +227,7 @@ final class EsIndices {
         client.indices().deleteIndexTemplate(d -> d.name(name));
       } catch (ElasticsearchException e) {
         if (e.status() == 404) {
+
           log.warn(
               "[es-driver] group template sweep delete not found (idempotent skip), template={}",
               name);

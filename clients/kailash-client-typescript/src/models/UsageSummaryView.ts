@@ -11,6 +11,7 @@ import {
 } from './LatestHour';
 
 export interface UsageSummaryView {
+
     acquireCount?: number;
 
     acquireFailureCount?: number;

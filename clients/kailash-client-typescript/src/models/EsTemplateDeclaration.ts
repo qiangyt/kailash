@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface EsTemplateDeclaration {
+
     body?: string;
 
     name?: string;

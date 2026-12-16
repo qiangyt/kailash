@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface LogsProbe {
+
     entries?: Array<{ [key: string]: any; }>;
 
     page?: number;

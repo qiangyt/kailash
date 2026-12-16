@@ -67,6 +67,7 @@ class ChromeSpecModuleTest {
 
   @Test
   void toSeedPayload_nonEmptySeed_rejected() {
+
     SeedSpec nonEmpty =
         new SeedSpec() {
           @Override
@@ -96,6 +97,7 @@ class ChromeSpecModuleTest {
 
   @Test
   void toSeedPayload_specForm_alwaysNull() {
+
     assertThat(module.toSeedPayload(new ChromeSlotSpec())).isNull();
   }
 }

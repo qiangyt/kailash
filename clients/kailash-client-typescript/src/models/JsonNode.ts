@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface JsonNode {
+
     array?: boolean;
 
     bigDecimal?: boolean;

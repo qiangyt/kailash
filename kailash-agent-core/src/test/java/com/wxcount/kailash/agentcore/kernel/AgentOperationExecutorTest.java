@@ -788,6 +788,7 @@ class AgentOperationExecutorTest {
 
   @Test
   void reconcileReportReflectsInFlightAndUnknownOps() throws Exception {
+
     assertThat(executor.reconcileReport("op-never").state())
         .isEqualTo(AgentOperationExecutor.ReconcileState.NOT_RECEIVED);
 
@@ -1115,6 +1116,7 @@ class AgentOperationExecutorTest {
 
   @Test
   void unknownOperationReportsFailed() throws Exception {
+
     JsonRpcResponse response =
         (JsonRpcResponse)
             executor.dispatchToStripe(
@@ -1570,10 +1572,12 @@ class AgentOperationExecutorTest {
 
     @Override
     public void restoreCrossNamespace(ShellRequest req, String snapshotRef) {
+
     }
 
     @Override
     public void restoreCrossNamespace(SeedRequest req, String snapshotRef) {
+
     }
 
     @Override

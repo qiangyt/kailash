@@ -61,6 +61,7 @@ public final class KailashSlot implements AutoCloseable {
 
   private static KailashSlot assemble(
       String baseUrl, SlotAssembler terminal, SlotSpec spec, String authUser, String authPassword) {
+
     ApiClient apiClient =
         KailashApiClient.builder()
             .baseUrl(baseUrl)
@@ -74,6 +75,7 @@ public final class KailashSlot implements AutoCloseable {
 
   @FunctionalInterface
   private interface SlotAssembler {
+
     KailashSlot complete(
         ApiClient apiClient,
         SlotControllerApi slotApi,
@@ -96,6 +98,7 @@ public final class KailashSlot implements AutoCloseable {
       SlotSpec spec) {
     Slot slot = slotApi.acquire(new AcquireRequest(spec));
     if (slot.connection() == null) {
+
       throw new AssertionError("Kailash acquire response is missing connection, slot=" + slot);
     }
     return new KailashSlot(apiClient, slotApi, snapshotApi, slot, null);
@@ -116,6 +119,7 @@ public final class KailashSlot implements AutoCloseable {
       SlotSpec spec) {
     Slot slot = slotApi.acquire(new AcquireRequest(spec));
     if (slot.connection() == null) {
+
       throw new AssertionError("Kailash acquire response is missing connection, slot=" + slot);
     }
     Snapshot snapshot = slotApi.snapshot(slot.slotId(), SnapshotCreateRequest.DEFAULT);
@@ -128,6 +132,7 @@ public final class KailashSlot implements AutoCloseable {
 
   public void restore() {
     if (snapshot == null) {
+
       throw new InternalErrorException(
           SystemErrorCode.ILLEGAL_STATE,
           "this slot was obtained via acquireWithoutSnapshot (no snapshot), restore() is unavailable——"
@@ -138,6 +143,7 @@ public final class KailashSlot implements AutoCloseable {
 
   @Override
   public void close() throws Exception {
+
     try (apiClient) {
       slotApi.release(slot.slotId());
     }

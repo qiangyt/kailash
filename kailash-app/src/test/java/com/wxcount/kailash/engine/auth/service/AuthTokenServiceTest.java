@@ -142,6 +142,7 @@ class AuthTokenServiceTest {
 
   @Test
   void authenticateBasic_clientIpNull_notRateLimited() {
+
     ClientIpContext.clear();
     AuthTokenService rateLimited = serviceWithRealLimiter();
     when(userRepository.findByUsername("root"))
@@ -296,6 +297,7 @@ class AuthTokenServiceTest {
 
   @Test
   void authenticateBearer_carriesTenantIdFromUserRow() {
+
     String token = "tenanted-token";
     TokenEntity te = new TokenEntity();
     te.setTokenHash(sha256(token));
@@ -398,6 +400,7 @@ class AuthTokenServiceTest {
     try {
       return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(raw.getBytes()));
     } catch (NoSuchAlgorithmException e) {
+
       throw new IllegalStateException("SHA-256 not available", e);
     }
   }

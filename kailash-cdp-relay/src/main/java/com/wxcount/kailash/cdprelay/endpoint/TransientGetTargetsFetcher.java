@@ -42,6 +42,7 @@ public final class TransientGetTargetsFetcher implements GetTargetsFetcher {
                 return;
               }
               if (!listener.attachIfNotAbandoned(connection)) {
+
                 connection.close(1011, "abandoned after timeout");
                 return;
               }
@@ -55,6 +56,7 @@ public final class TransientGetTargetsFetcher implements GetTargetsFetcher {
       }
       return targets;
     } catch (TimeoutException e) {
+
       result.completeExceptionally(e);
       throw new ChromeUpstreamException("upstream getTargets timeout", browserWsUrl, e);
     } catch (InterruptedException e) {
@@ -64,6 +66,7 @@ public final class TransientGetTargetsFetcher implements GetTargetsFetcher {
     } catch (ExecutionException e) {
       throw new ChromeUpstreamException("upstream getTargets failed", browserWsUrl, e.getCause());
     } finally {
+
       listener.closeIfOpen();
     }
   }
@@ -102,6 +105,7 @@ public final class TransientGetTargetsFetcher implements GetTargetsFetcher {
 
     @Override
     public void onFrame(JsonNode frame, String methodOfPendingCommand) {
+
       if (log.isDebugEnabled()) {
         log.debug(
             "[cdp-relay] transient browser ws unexpected frame dropped: method={}",

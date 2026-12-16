@@ -82,6 +82,7 @@ class SlotControllerWebTest {
 
   @Test
   void acquire_blankSpecResourceName_returns400() throws Exception {
+
     AcquireRequest req = new AcquireRequest(buildSpec("", new EngineTestSeedSpec(true)));
     mvc.perform(
             post("/api/slots")
@@ -92,6 +93,7 @@ class SlotControllerWebTest {
 
   @Test
   void acquire_missingTimeoutSeconds_returns400() throws Exception {
+
     EngineTestSlotSpec spec =
         new EngineTestSlotSpec("idx-no-timeout", new EngineTestSeedSpec(true));
     spec.setCallerApp("kailash-test");
@@ -108,6 +110,7 @@ class SlotControllerWebTest {
 
   @Test
   void acquire_emptySeedSpec_returnsAllocatedSlot() throws Exception {
+
     Slot slot = slotOf("s2", null, SlotStatus.ALLOCATED);
     when(facade.acquireWithWait(any(), any())).thenReturn(slot);
 
@@ -122,6 +125,7 @@ class SlotControllerWebTest {
 
   @Test
   void release_noParam_callsFacadeRelease() throws Exception {
+
     doNothing().when(facade).release("s1");
 
     mvc.perform(delete("/api/slots/{slotId}", "s1")).andExpect(status().isOk());
@@ -129,6 +133,7 @@ class SlotControllerWebTest {
 
   @Test
   void provision_noContent_withBody() throws Exception {
+
     ProvisionRequest body = new ProvisionRequest(new EngineTestSeedSpec(true));
     doNothing().when(facade).provision(any(), any());
 

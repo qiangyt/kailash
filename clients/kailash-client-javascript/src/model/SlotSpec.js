@@ -16,6 +16,7 @@ import RedisSlotSpec from './RedisSlotSpec';
 import SlotCredentials from './SlotCredentials';
 
 class SlotSpec {
+
     constructor(instance = null) {
         if (instance === null) {
             this.actualInstance = null;
@@ -124,12 +125,14 @@ class SlotSpec {
             if (instance instanceof ChromeSlotSpec) {
                 this.actualInstance = instance;
             } else {
+
                 ChromeSlotSpec.validateJSON(instance);
 
                 this.actualInstance = ChromeSlotSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
+
             errorMessages.push("Failed to construct ChromeSlotSpec: " + err)
         }
 
@@ -137,12 +140,14 @@ class SlotSpec {
             if (instance instanceof DemoSlotSpec) {
                 this.actualInstance = instance;
             } else {
+
                 DemoSlotSpec.validateJSON(instance);
 
                 this.actualInstance = DemoSlotSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
+
             errorMessages.push("Failed to construct DemoSlotSpec: " + err)
         }
 
@@ -150,12 +155,14 @@ class SlotSpec {
             if (instance instanceof EsSlotSpec) {
                 this.actualInstance = instance;
             } else {
+
                 EsSlotSpec.validateJSON(instance);
 
                 this.actualInstance = EsSlotSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
+
             errorMessages.push("Failed to construct EsSlotSpec: " + err)
         }
 
@@ -163,12 +170,14 @@ class SlotSpec {
             if (instance instanceof HatchetSlotSpec) {
                 this.actualInstance = instance;
             } else {
+
                 HatchetSlotSpec.validateJSON(instance);
 
                 this.actualInstance = HatchetSlotSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
+
             errorMessages.push("Failed to construct HatchetSlotSpec: " + err)
         }
 
@@ -176,12 +185,14 @@ class SlotSpec {
             if (instance instanceof MinioSlotSpec) {
                 this.actualInstance = instance;
             } else {
+
                 MinioSlotSpec.validateJSON(instance);
 
                 this.actualInstance = MinioSlotSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
+
             errorMessages.push("Failed to construct MinioSlotSpec: " + err)
         }
 
@@ -189,12 +200,14 @@ class SlotSpec {
             if (instance instanceof MysqlSlotSpec) {
                 this.actualInstance = instance;
             } else {
+
                 MysqlSlotSpec.validateJSON(instance);
 
                 this.actualInstance = MysqlSlotSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
+
             errorMessages.push("Failed to construct MysqlSlotSpec: " + err)
         }
 
@@ -202,12 +215,14 @@ class SlotSpec {
             if (instance instanceof PgSlotSpec) {
                 this.actualInstance = instance;
             } else {
+
                 PgSlotSpec.validateJSON(instance);
 
                 this.actualInstance = PgSlotSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
+
             errorMessages.push("Failed to construct PgSlotSpec: " + err)
         }
 
@@ -215,12 +230,14 @@ class SlotSpec {
             if (instance instanceof RabbitmqSlotSpec) {
                 this.actualInstance = instance;
             } else {
+
                 RabbitmqSlotSpec.validateJSON(instance);
 
                 this.actualInstance = RabbitmqSlotSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
+
             errorMessages.push("Failed to construct RabbitmqSlotSpec: " + err)
         }
 
@@ -228,12 +245,14 @@ class SlotSpec {
             if (instance instanceof RedisSlotSpec) {
                 this.actualInstance = instance;
             } else {
+
                 RedisSlotSpec.validateJSON(instance);
 
                 this.actualInstance = RedisSlotSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
+
             errorMessages.push("Failed to construct RedisSlotSpec: " + err)
         }
 
@@ -241,12 +260,14 @@ class SlotSpec {
             if (instance instanceof RedisNsSlotSpec) {
                 this.actualInstance = instance;
             } else {
+
                 RedisNsSlotSpec.validateJSON(instance);
 
                 this.actualInstance = RedisNsSlotSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
+
             errorMessages.push("Failed to construct RedisNsSlotSpec: " + err)
         }
 
@@ -254,12 +275,14 @@ class SlotSpec {
             if (instance instanceof RedisPinnedSlotSpec) {
                 this.actualInstance = instance;
             } else {
+
                 RedisPinnedSlotSpec.validateJSON(instance);
 
                 this.actualInstance = RedisPinnedSlotSpec.constructFromObject(instance);
             }
             match++;
         } catch(err) {
+
             errorMessages.push("Failed to construct RedisPinnedSlotSpec: " + err)
         }
 

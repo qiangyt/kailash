@@ -97,6 +97,7 @@ class SlotServiceTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
   }
@@ -108,6 +109,7 @@ class SlotServiceTest {
 
   @BeforeEach
   void setUp() {
+
     AuthContext.set(String.valueOf(OWNER_ID), "it-runner", UserRole.USER);
     slotStore = LoopbackRepositories.slotRepository();
     snapshotStore = LoopbackRepositories.snapshotRepository();
@@ -280,6 +282,7 @@ class SlotServiceTest {
   @DisplayName(
       "provision called again on a PROVISIONED slot: throws ConflictException(SLOT_STATE_CONFLICT)")
   void provision_provisionedSlot_throwsConflict() {
+
     EngineTestSeedSpec seed = new EngineTestSeedSpec(false);
     EngineTestSlotSpec spec = new EngineTestSlotSpec("idx-1", seed);
     spec.setTimeoutSeconds(600);
@@ -576,6 +579,7 @@ class SlotServiceTest {
   @DisplayName(
       "acquire: slot.resourceName comes from the spec.resourceName(slotId) polymorphic delegation")
   void acquire_resourceNameFromSpec_polymorphic() {
+
     EngineTestSlotSpec spec = new EngineTestSlotSpec("tenant_demo", new EngineTestSeedSpec(true));
     spec.setTimeoutSeconds(600);
 

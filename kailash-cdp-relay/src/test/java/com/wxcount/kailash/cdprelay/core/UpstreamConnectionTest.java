@@ -63,6 +63,7 @@ class UpstreamConnectionTest {
   @DisplayName(
       "open: handshake failure completes exceptionally and releases the underlying HttpClient")
   void open_handshakeFailureCompletesExceptionally() throws Exception {
+
     CompletableFuture<UpstreamConnection> future =
         UpstreamConnection.open(URI.create("ws://127.0.0.1:1/devtools/page/x"), listener, 1024);
 
@@ -80,6 +81,7 @@ class UpstreamConnectionTest {
   @Test
   @DisplayName("onText: fragments aggregated normally then dispatches the event frame")
   void onText_normalFramingDispatches() {
+
     CompletionStage<?> stage1 = wire.onText(webSocket, "{\"method\":\"Target.attached\"", false);
     assertThat(stage1).isNull();
 
@@ -123,6 +125,7 @@ class UpstreamConnectionTest {
   @Test
   @DisplayName("onText: fragments arriving during closeInitiated are dropped, only delivery kept")
   void onText_duringCloseDropsFrames() {
+
     wire.onBinary(webSocket, ByteBuffer.allocate(0), true);
 
     CompletionStage<?> stage = wire.onText(webSocket, "{\"method\":\"Test\"}", true);
@@ -241,6 +244,7 @@ class UpstreamConnectionTest {
   @Test
   @DisplayName("initiateClose: first call sends Close, later repeats only keep delivery going")
   void initiateClose_firstCallSendsCloseRepeatOnlyRequests() {
+
     wire.onBinary(webSocket, ByteBuffer.allocate(0), true);
     verify(webSocket).sendClose(eq(1011), any());
     verify(webSocket, times(1)).request(1);

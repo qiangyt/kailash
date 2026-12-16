@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface PgConnection {
+
     category?: string;
 
     database?: string;

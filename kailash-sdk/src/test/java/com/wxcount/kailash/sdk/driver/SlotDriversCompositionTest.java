@@ -189,6 +189,7 @@ class SlotDriversCompositionTest {
 
   @Test
   void materializedRequestUsesWrittenBackResourceName() {
+
     RecordingDriver driver =
         new RecordingDriver() {
           @Override
@@ -219,6 +220,7 @@ class SlotDriversCompositionTest {
 
     @Test
     void nonNumericNameFailsFast() {
+
       assertThatThrownBy(() -> SlotDrivers.pickResourceSlot(List.of("kg-abc"), 4))
           .isInstanceOf(NumberFormatException.class);
     }

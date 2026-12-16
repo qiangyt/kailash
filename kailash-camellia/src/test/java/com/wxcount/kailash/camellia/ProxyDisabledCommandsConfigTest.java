@@ -32,6 +32,7 @@ class ProxyDisabledCommandsConfigTest {
   @Test
   @SuppressWarnings("unchecked")
   void commandDisablePluginIsWiredInPluginChain() throws IOException {
+
     Map<String, Object> root = loadTemplate();
     Map<String, Object> proxyConf = (Map<String, Object>) root.get("camellia-redis-proxy");
     Map<String, Object> config = (Map<String, Object>) proxyConf.get("config");

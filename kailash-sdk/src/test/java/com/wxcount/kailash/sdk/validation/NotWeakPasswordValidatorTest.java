@@ -15,6 +15,7 @@ class NotWeakPasswordValidatorTest {
 
   @Test
   void blacklist_holdsCanonicalTop100Entries() {
+
     assertTrue(WeakPasswordBlacklist.isWeak("123456"), "first entry 123456 must be present");
     assertTrue(WeakPasswordBlacklist.isWeak("hunter"), "middle entry hunter must be present");
     assertTrue(WeakPasswordBlacklist.isWeak("taylor"), "last entry taylor must be present");
@@ -26,6 +27,7 @@ class NotWeakPasswordValidatorTest {
 
   @Test
   void isWeak_caseInsensitive() {
+
     assertTrue(WeakPasswordBlacklist.isWeak("Password"));
     assertTrue(WeakPasswordBlacklist.isWeak("PASSWORD"));
     assertTrue(WeakPasswordBlacklist.isWeak("TrustNo1"));
@@ -33,6 +35,7 @@ class NotWeakPasswordValidatorTest {
 
   @Test
   void isWeak_strongPasswordsPass() {
+
     assertFalse(WeakPasswordBlacklist.isWeak("alice-pass123"));
     assertFalse(WeakPasswordBlacklist.isWeak("kailash_dev_root"));
     assertFalse(WeakPasswordBlacklist.isWeak("newpass123"));
@@ -40,6 +43,7 @@ class NotWeakPasswordValidatorTest {
 
   @Test
   void validator_nullPasses_notBlankOwnsNull() {
+
     assertTrue(validator.isValid(null, null));
   }
 

@@ -102,11 +102,13 @@ public class InMemoryContractDriver implements SlotDriver {
 
     @Override
     public Class<? extends ResourceConnection> connectionType() {
+
       return null;
     }
 
     @Override
     public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+
       return Map.of();
     }
 
@@ -234,6 +236,7 @@ public class InMemoryContractDriver implements SlotDriver {
     }
     for (String statement : fake.statements()) {
       if (statement.contains("poison")) {
+
         throw new IllegalStateException("poison statement reached: " + statement);
       }
       rows.add(statement);
@@ -279,6 +282,7 @@ public class InMemoryContractDriver implements SlotDriver {
 
   @Override
   public void restoreSameNamespace(SeedRequest req, String snapshotRef) {
+
   }
 
   @Override

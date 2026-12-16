@@ -64,12 +64,14 @@ class RedisSpecModuleTest {
 
   @Test
   void payloadType_isRedisSeedPayload() {
+
     assertEquals(RedisSeedPayload.class, module.payloadType());
     assertTrue(SeedPayload.class.isAssignableFrom(module.payloadType()));
   }
 
   @Test
   void resourceSlotCount_isProtocolFixedDbCount() {
+
     assertEquals(16, module.resourceSlotCount());
   }
 }

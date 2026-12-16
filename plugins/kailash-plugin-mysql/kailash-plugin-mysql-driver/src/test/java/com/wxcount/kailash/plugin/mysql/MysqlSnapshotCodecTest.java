@@ -28,6 +28,7 @@ class MysqlSnapshotCodecTest {
 
   @Test
   void roundtrip_allMappedTypes_classAndValueBothEqual() {
+
     List<Object> values =
         Arrays.asList(
             null,
@@ -86,6 +87,7 @@ class MysqlSnapshotCodecTest {
 
   @Test
   void encode_unmappedType_failFastWithTypeName() {
+
     TableDump dump = new TableDump(List.of("c"), List.of(List.of(UUID.randomUUID())));
     MysqlSnapshot snap =
         new MysqlSnapshot("s", "db", List.of("t"), Map.of("t", dump), Map.of(), null, null);
@@ -95,6 +97,7 @@ class MysqlSnapshotCodecTest {
 
   @Test
   void decode_unknownTag_failFastWithTagName() {
+
     byte[] tampered =
         "{\"slotId\":\"s\",\"database\":\"d\",\"insertOrder\":[],\"tables\":{\"t\":{\"columns\":[\"c\"],\"rows\":[[{\"type\":\"WHATEVER\",\"value\":null}]]}},\"autoIncrements\":{}}"
             .getBytes();

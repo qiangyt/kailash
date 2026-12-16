@@ -290,6 +290,7 @@ class PostgresSlotDriverGuardTest {
 
   @Test
   void deprovision_restartRecovery_dropRoleFails_throwsDeprovisionFailed() {
+
     Slot slot =
         provisionedSlot(
             SLOT_ID, "kg_" + DERIVED_HEX + "_it_x", new SlotCredentials("ku_x", "pw", null));

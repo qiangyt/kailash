@@ -45,11 +45,13 @@ class CategoryFacadeTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(JsonMapper.builder().build());
   }
 
   @BeforeEach
   void setUp() {
+
     AuthContext.set("1", "test-root", UserRole.ROOT);
     categoryService = mock(CategoryService.class);
     instanceService = mock(InstanceService.class);
@@ -187,6 +189,7 @@ class CategoryFacadeTest {
   @DisplayName(
       "lockAllForUpdate failure propagates before any count/flip (acquire holding instance locks blocks disable at the sync point)")
   void disable_lockFailurePropagatesBeforeCount() {
+
     doThrow(new ConflictException(SlotErrorCode.SLOT_STATE_CONFLICT, "deadlock victim"))
         .when(instanceService)
         .lockAllForCategory("fake-cat");

@@ -39,6 +39,7 @@ router.beforeEach(async (to) => {
   const auth = useAuthStore();
 
   if (hasOidcCallbackParams()) {
+
     const oidcError = consumeOidcErrorCallback();
     if (oidcError !== null) {
       Message.error(i18n.global.t("login.oidcCallbackFailed", { message: oidcError }));
@@ -65,6 +66,7 @@ router.beforeEach(async (to) => {
       await auth.probeAuthMode();
     }
     if (auth.mode === "external") {
+
       try {
         await auth.hydrateOidcSession();
       } catch (e) {

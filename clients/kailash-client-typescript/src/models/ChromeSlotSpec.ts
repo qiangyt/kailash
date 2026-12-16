@@ -11,6 +11,7 @@ import {
 } from './SlotCredentials';
 
 export interface ChromeSlotSpec {
+
     callerApp: string;
 
     callerRun: string;

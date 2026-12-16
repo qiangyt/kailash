@@ -85,6 +85,7 @@ class SlotServiceAgentDispatchTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(
         JsonMapper.builder()
             .registerSubtypes(EngineTestSlotSpec.class, EngineTestSeedSpec.class)
@@ -98,6 +99,7 @@ class SlotServiceAgentDispatchTest {
 
   @BeforeEach
   void setUp() {
+
     AuthContext.set("u2", "it-runner", UserRole.USER);
     slotStore = LoopbackRepositories.slotRepository();
     snapshotStore = LoopbackRepositories.snapshotRepository();

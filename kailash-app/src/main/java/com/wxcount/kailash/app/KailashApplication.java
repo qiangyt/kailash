@@ -15,6 +15,7 @@ import org.springframework.context.annotation.FilterType;
 @ComponentScan(
     basePackages = "com.wxcount",
     excludeFilters = {
+
       @ComponentScan.Filter(type = FilterType.CUSTOM, classes = TypeExcludeFilter.class),
       @ComponentScan.Filter(
           type = FilterType.CUSTOM,

@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class CreateTenantRequest {
+
     constructor(providerFallback, tenantId) {
 
         CreateTenantRequest.initialize(this, providerFallback, tenantId);
@@ -32,6 +33,7 @@ class CreateTenantRequest {
     }
 
     static validateJSON(data) {
+
         for (const property of CreateTenantRequest.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));

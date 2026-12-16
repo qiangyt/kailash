@@ -2,6 +2,7 @@ import ApiClient from '../ApiClient';
 import AuditEventView from './AuditEventView';
 
 class AuditEventPage {
+
     constructor() {
 
         AuditEventPage.initialize(this);

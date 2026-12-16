@@ -48,6 +48,7 @@ class DriverContractHarnessSelfTest {
                   if (round == 1) {
                     assertThat(driver.rowsOf(slotId)).containsExactly("append:row-1");
                   } else {
+
                     assertThat(driver.rowsOf(slotId))
                         .containsExactly("append:row-1", "append:row-2");
                   }

@@ -67,6 +67,7 @@ public final class ExternalAuthTestSupport {
   private static final AtomicReference<HttpServer> JWKS_SERVER = new AtomicReference<>();
 
   static {
+
     Runtime.getRuntime()
         .addShutdownHook(
             new Thread(
@@ -188,6 +189,7 @@ public final class ExternalAuthTestSupport {
 
   private static HttpServer createDaemonServer(String threadName) {
     try {
+
       HttpServer server =
           HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
       server.setExecutor(

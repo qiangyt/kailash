@@ -438,6 +438,7 @@ public class AuditQueryService {
   }
 
   public long purge(Instant before) {
+
     Instant minRetentionCutoff = Instant.now().minus(MIN_RETENTION);
     if (before.isAfter(minRetentionCutoff)) {
       throw new BadRequestException(

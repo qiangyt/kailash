@@ -43,5 +43,6 @@ public class SnapshotStoreException extends BaseException {
    */
   @Override
   protected void validateHttpStatus(ErrorCode errorCode) {
+
   }
 }

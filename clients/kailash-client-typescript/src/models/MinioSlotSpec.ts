@@ -18,6 +18,7 @@ import {
 } from './MinioSeedSpec';
 
 export interface MinioSlotSpec {
+
     bucket?: string;
 
     callerApp: string;

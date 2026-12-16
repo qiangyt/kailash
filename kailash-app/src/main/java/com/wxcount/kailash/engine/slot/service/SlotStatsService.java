@@ -134,13 +134,16 @@ public class SlotStatsService {
         (root, cq, cb) -> {
           List<Predicate> where = new ArrayList<>();
           if (isRoot) {
+
             if (query.owner() != null && !query.owner().isBlank()) {
               where.add(cb.equal(root.get("owner"), query.owner()));
             }
           } else {
+
             where.add(cb.equal(root.get("owner"), current.userId()));
           }
           if (query.slotId() != null && !query.slotId().isBlank()) {
+
             where.add(cb.equal(root.get("slotId"), query.slotId()));
           }
           if (!query.categories().isEmpty()) {
@@ -181,10 +184,12 @@ public class SlotStatsService {
         (root, cq, cb) -> {
           List<Predicate> where = new ArrayList<>();
           if (isRoot) {
+
             if (query.owner() != null && !query.owner().isBlank()) {
               where.add(cb.equal(root.get("owner"), query.owner()));
             }
           } else {
+
             where.add(cb.equal(root.get("owner"), current.userId()));
           }
           if (!query.categories().isEmpty()) {

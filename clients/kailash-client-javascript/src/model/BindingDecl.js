@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class BindingDecl {
+
     constructor(destination, source) {
 
         BindingDecl.initialize(this, destination, source);
@@ -32,6 +33,7 @@ class BindingDecl {
     }
 
     static validateJSON(data) {
+
         for (const property of BindingDecl.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));

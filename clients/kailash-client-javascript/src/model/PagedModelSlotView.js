@@ -3,6 +3,7 @@ import PageMetadata from './PageMetadata';
 import SlotView from './SlotView';
 
 class PagedModelSlotView {
+
     constructor() {
 
         PagedModelSlotView.initialize(this);

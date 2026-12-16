@@ -78,6 +78,7 @@ class CredentialGroupV028UpgradeTest {
     }
 
     try (Connection c = DriverManager.getConnection(url)) {
+
       try (PreparedStatement first =
               c.prepareStatement(
                   "INSERT INTO ka_credential_group (category, instance_name, tenant_id, username,"

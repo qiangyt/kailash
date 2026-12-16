@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface CreateUserRequest {
+
     agentPool?: string;
 
     nickName: string;

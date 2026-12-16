@@ -694,6 +694,7 @@ def test_sub_storage_streams_are_not_visible(tmp_path: Path) -> None:
         table_names=["Property"],
         columns_rows=[(1, 1, 1, 0x2D48), (1, 2, 2, 0x0F00)],
         table_streams={
+
             "Property": string_ref(1, long_refs=False) + string_ref(3, long_refs=False)
         },
     )
@@ -827,6 +828,7 @@ def test_string_reference_beyond_pool_raises_structure(tmp_path: Path) -> None:
         table_names=["thing"],
         columns_rows=[(1, 1, 2, 0x2D48), (1, 2, 3, 0x0F00)],
         table_streams={
+
             "thing": string_ref(999, long_refs=False) + string_ref(4, long_refs=False)
         },
     )
@@ -843,6 +845,7 @@ def test_string_reference_to_pool_hole_raises_structure(tmp_path: Path) -> None:
         table_names=["thing"],
         columns_rows=[(1, 1, 2, 0x2D48), (1, 2, 3, 0x0F00)],
         table_streams={
+
             "thing": string_ref(5, long_refs=False) + string_ref(4, long_refs=False)
         },
     )
@@ -952,6 +955,7 @@ def test_long_string_refs_use_three_byte_cells(tmp_path: Path) -> None:
         table_names=["thing"],
         columns_rows=[(1, 1, 2, 0x2D48), (1, 2, 3, 0x0F00)],
         table_streams={
+
             "thing": (
                 string_ref(4, long_refs=True)
                 + string_ref(3, long_refs=True)
@@ -977,6 +981,7 @@ def test_row_width_follows_pool_header_bit(tmp_path: Path) -> None:
 
         columns_rows=[(1, 1, 2, 0x2D48), (1, 2, 3, 0x0502)],
         table_streams={
+
             "thing": (
                 string_ref(5, long_refs=False)
                 + string_ref(4, long_refs=False)

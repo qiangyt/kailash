@@ -15,6 +15,7 @@ public final class KailashMetaJson {
   private static volatile ObjectMapper mapper;
 
   private KailashMetaJson() {
+
   }
 
   @SuppressFBWarnings(

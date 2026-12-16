@@ -31,6 +31,7 @@ public final class RabbitmqProbe {
       adminFor.apply(instance).checkHealthy();
       return InstanceHealth.up("rabbitmq healthchecks ok");
     } catch (BadRequestException e) {
+
       throw e;
     } catch (RuntimeException e) {
       log.warn(
@@ -49,6 +50,7 @@ public final class RabbitmqProbe {
       return new ProbeResult.HealthProbe(
           slot.slotId(), slot.status(), up ? "UP" : "DOWN", Instant.now());
     } catch (BadRequestException e) {
+
       throw e;
     } catch (RuntimeException e) {
       log.warn("[rabbitmq-driver] probeHealth failed: slotId={}", slot.slotId(), e);

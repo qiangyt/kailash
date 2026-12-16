@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface DemoConnection {
+
     category?: string;
 
     host?: string;

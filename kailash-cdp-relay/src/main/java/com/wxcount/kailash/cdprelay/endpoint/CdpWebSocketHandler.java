@@ -113,6 +113,7 @@ public final class CdpWebSocketHandler extends TextWebSocketHandler {
                       error.toString());
                   failBridge(session, attributes, connection, 1011, "upstream connect failed");
                 } else {
+
                   connection.upstreamReady(upstream);
                 }
               });

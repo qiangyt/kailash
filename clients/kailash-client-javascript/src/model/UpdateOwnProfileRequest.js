@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class UpdateOwnProfileRequest {
+
     constructor() {
 
         UpdateOwnProfileRequest.initialize(this);
@@ -24,6 +25,7 @@ class UpdateOwnProfileRequest {
     }
 
     static validateJSON(data) {
+
         if (data['nickName'] && !(typeof data['nickName'] === 'string' || data['nickName'] instanceof String)) {
             throw new Error("Expected the field `nickName` to be a primitive type in the JSON string but got " + data['nickName']);
         }

@@ -47,6 +47,7 @@ public class AffinityEntity {
   private Instant updatedAt;
 
   public AffinityEntity() {
+
   }
 
   public String getTenantId() {
@@ -114,6 +115,7 @@ public class AffinityEntity {
     private String category;
 
     public AffinityId() {
+
     }
 
     public AffinityId(String tenantId, String clientId, String category) {

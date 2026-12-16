@@ -42,6 +42,7 @@ public class AgentEntity {
   private double weight = DEFAULT_WEIGHT;
 
   public AgentEntity() {
+
   }
 
   public String getAgentId() {

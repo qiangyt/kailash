@@ -2,6 +2,7 @@ import ApiClient from '../ApiClient';
 import LatestHour from './LatestHour';
 
 class UsageSummaryView {
+
     constructor() {
 
         UsageSummaryView.initialize(this);
@@ -52,6 +53,7 @@ class UsageSummaryView {
     }
 
     static validateJSON(data) {
+
         if (data['latestHour']) {
           LatestHour.validateJSON(data['latestHour']);
         }

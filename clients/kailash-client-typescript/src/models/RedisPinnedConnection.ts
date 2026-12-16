@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface RedisPinnedConnection {
+
     category?: string;
 
     db?: number;

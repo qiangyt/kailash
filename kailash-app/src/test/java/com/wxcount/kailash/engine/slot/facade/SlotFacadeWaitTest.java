@@ -82,6 +82,7 @@ class SlotFacadeWaitTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
   }
@@ -93,6 +94,7 @@ class SlotFacadeWaitTest {
 
   @BeforeEach
   void setUp() {
+
     AuthContext.set("7", "it-runner", UserRole.USER);
     slotStore = LoopbackRepositories.slotRepository();
     instanceStore = LoopbackRepositories.instanceRepository();
@@ -216,6 +218,7 @@ class SlotFacadeWaitTest {
               }
               AuthContext.set("u1", "test-user", UserRole.USER);
               try {
+
                 facade.release(OCCUPIER_ID);
               } finally {
                 AuthContext.clear();

@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface Entry {
+
     content?: string;
 
     contentType?: string;

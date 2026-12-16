@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class QueueDecl {
+
     constructor(name) {
 
         QueueDecl.initialize(this, name);
@@ -34,6 +35,7 @@ class QueueDecl {
     }
 
     static validateJSON(data) {
+
         for (const property of QueueDecl.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));

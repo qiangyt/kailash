@@ -3,6 +3,7 @@ import RabbitmqSeedSpec from './RabbitmqSeedSpec';
 import SlotCredentials from './SlotCredentials';
 
 class RabbitmqSlotSpec {
+
     constructor(callerApp, callerRun, timeoutSeconds) {
 
         RabbitmqSlotSpec.initialize(this, callerApp, callerRun, timeoutSeconds);
@@ -51,6 +52,7 @@ class RabbitmqSlotSpec {
     }
 
     static validateJSON(data) {
+
         for (const property of RabbitmqSlotSpec.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));

@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface InstanceDescriptor {
+
     activeSlots?: number;
 
     agentId?: string;

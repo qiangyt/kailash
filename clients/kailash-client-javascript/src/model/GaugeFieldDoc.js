@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class GaugeFieldDoc {
+
     constructor() {
 
         GaugeFieldDoc.initialize(this);
@@ -24,6 +25,7 @@ class GaugeFieldDoc {
     }
 
     static validateJSON(data) {
+
         if (data['description'] && !(typeof data['description'] === 'string' || data['description'] instanceof String)) {
             throw new Error("Expected the field `description` to be a primitive type in the JSON string but got " + data['description']);
         }

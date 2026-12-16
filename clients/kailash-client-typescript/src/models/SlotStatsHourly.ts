@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface SlotStatsHourly {
+
     agentId?: string;
 
     category?: string;

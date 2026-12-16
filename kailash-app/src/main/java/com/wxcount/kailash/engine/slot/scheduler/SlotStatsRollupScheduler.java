@@ -54,6 +54,7 @@ public class SlotStatsRollupScheduler implements SchedulingConfigurer {
       Instant lastCompletedHour = clock.instant().truncatedTo(ChronoUnit.HOURS).minus(ONE_HOUR);
       SlotStatsRollupStateEntity state = slotStatsFacade.readRollupState();
       if (state == null) {
+
         Instant firstAnchor = lastCompletedHour.minus(ONE_HOUR);
         slotStatsFacade.initRollupState(firstAnchor);
         log.info(
@@ -75,6 +76,7 @@ public class SlotStatsRollupScheduler implements SchedulingConfigurer {
 
       Instant end = lastCompletedHour;
       if (pendingHours > MAX_CATCHUP_HOURS) {
+
         end = start.plus(MAX_CATCHUP_HOURS - 1L, ChronoUnit.HOURS);
         log.warn(
             "[slot-stats-rollup] rollup behind by {} hours (watermark={}); catching up only {}"

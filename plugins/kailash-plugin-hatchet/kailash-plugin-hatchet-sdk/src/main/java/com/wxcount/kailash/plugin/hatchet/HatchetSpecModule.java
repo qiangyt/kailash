@@ -24,6 +24,7 @@ public class HatchetSpecModule implements SpecModule {
 
   @Override
   public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+
     return ((HatchetConnection) connection).deriveUrls(credentials);
   }
 

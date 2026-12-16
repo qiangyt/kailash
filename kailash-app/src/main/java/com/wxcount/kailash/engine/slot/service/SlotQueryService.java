@@ -82,17 +82,20 @@ public class SlotQueryService {
         (root, cq, cb) -> {
           List<Predicate> where = new ArrayList<>();
           if (isRoot) {
+
             if (!query.ownerUsernames().isEmpty()) {
               Set<String> ownerIds = resolveOwnerIds(query.ownerUsernames());
               where.add(ownerIds.isEmpty() ? cb.disjunction() : root.get("owner").in(ownerIds));
             }
           } else {
+
             where.add(cb.equal(root.get("owner"), current.userId()));
           }
           if (!query.categories().isEmpty()) {
             where.add(root.get("category").in(query.categories()));
           }
           if (!query.statuses().isEmpty()) {
+
             where.add(
                 root.get("status").in(query.statuses().stream().map(SlotStatus::valueOf).toList()));
           }
@@ -198,6 +201,7 @@ public class SlotQueryService {
         (root, cq, cb) -> {
           List<Predicate> where = new ArrayList<>();
           if (!isRoot) {
+
             where.add(cb.equal(root.get("owner"), current.userId()));
           }
           if (query.slotId() != null && !query.slotId().isBlank()) {
@@ -255,6 +259,7 @@ public class SlotQueryService {
     ResourceConnection connection = slot.getConnection();
     if (connection == null) {
       if (slot.getStatus() != SlotStatus.ALLOCATING) {
+
         throw new InternalErrorException(
             SystemErrorCode.ILLEGAL_STATE,
             "slot "

@@ -121,6 +121,7 @@ class MysqlDumpScriptSplitterTest {
 
   @Test
   void split_unclosedQuote_consumesToEof_executionSurfacesError() {
+
     assertThat(MysqlDumpScriptSplitter.split("SELECT 'never closed;\nSELECT 2;\n"))
         .containsExactly("SELECT 'never closed;\nSELECT 2;");
   }

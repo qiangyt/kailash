@@ -153,6 +153,7 @@ final class PgFkTopoPlanner {
           int w = adj[v][frame[1]];
           frame[1]++;
           if (index[w] == -1) {
+
             index[w] = counter;
             lowlink[w] = counter;
             counter++;
@@ -160,11 +161,13 @@ final class PgFkTopoPlanner {
             onStack[w] = true;
             frames.push(new int[] {w, 0});
           } else if (onStack[w]) {
+
             lowlink[v] = Math.min(lowlink[v], index[w]);
           }
         } else {
           frames.pop();
           if (lowlink[v] == index[v]) {
+
             List<Integer> scc = new ArrayList<>();
             int w;
             do {
@@ -197,6 +200,7 @@ final class PgFkTopoPlanner {
     List<List<Integer>> order = traverseBatchesInTopoOrder(tables, sccMembers, batchEdges);
 
     if (order.size() != batchCount) {
+
       throw new InternalErrorException(
           SlotErrorCode.SNAPSHOT_FAILED,
           "topological order invariant violated: sorted "

@@ -18,6 +18,7 @@ import {
 } from './SlotCredentials';
 
 export interface RabbitmqSlotSpec {
+
     callerApp: string;
 
     callerRun: string;

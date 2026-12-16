@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface ExchangeDecl {
+
     arguments?: { [key: string]: object; };
 
     durable?: boolean;

@@ -267,6 +267,7 @@ class InstanceServiceTest {
   @DisplayName(
       "validateAgentInstance: non-null version on versionless driver -> 400; null version passes")
   void versionlessDriverRejectsNonNullVersion() {
+
     assertThatThrownBy(
             () ->
                 service.validateAgentInstance(
@@ -472,6 +473,7 @@ class InstanceServiceTest {
     when(store.findByCategoryAndNameForUpdate(CATEGORY, "pg-a"))
         .thenAnswer(
             inv -> {
+
               instanceStore.markAgentDown(
                   CATEGORY,
                   "pg-a",
@@ -517,6 +519,7 @@ class InstanceServiceTest {
     when(store.findByCategoryAndNameForUpdate(CATEGORY, "pg-a"))
         .thenAnswer(
             inv -> {
+
               instanceStore.markAgentDown(
                   CATEGORY,
                   "pg-a",
@@ -559,6 +562,7 @@ class InstanceServiceTest {
     when(store.findByCategoryAndNameForUpdate(CATEGORY, "pg-a"))
         .thenAnswer(
             inv -> {
+
               var locked = instanceStore.findByCategoryAndNameForUpdate(CATEGORY, "pg-a");
               locked.ifPresent(e -> e.setVersion("9.1"));
               return locked;
@@ -596,6 +600,7 @@ class InstanceServiceTest {
     when(store.findByCategoryAndNameForUpdate(CATEGORY, "pg-a"))
         .thenAnswer(
             inv -> {
+
               slotRepository.save(fakeSlot(CATEGORY, "pg-a"));
               return instanceStore.findByCategoryAndNameForUpdate(CATEGORY, "pg-a");
             });
@@ -705,6 +710,7 @@ class InstanceServiceTest {
         .isInstanceOfSatisfying(
             ServiceUnavailableException.class,
             e -> {
+
               assertThat(e.getErrorCode()).isEqualTo(SlotErrorCode.NO_CAPACITY);
               assertThat(e.getErrorCode().code()).isEqualTo("SLOT-1015");
             });
@@ -716,6 +722,7 @@ class InstanceServiceTest {
           + " pinned instance DOWN -> 409 GROUP_BOUND_UNAVAILABLE; unknown group -> normal"
           + " least-slots")
   void selectAndLockGroupAffinityPinsToGroupInstance() {
+
     register(service, CATEGORY, "pg-a", "8.4");
     register(service, CATEGORY, "pg-b", "8.4");
     slotRepository.save(fakeSlot(CATEGORY, "pg-a"));
@@ -1454,6 +1461,7 @@ class InstanceServiceTest {
   @DisplayName(
       "retireUnreportedInstance: missing row noop; zero slots delete; active slots 409 (row kept, no health write)")
   void retireUnreportedInstance_threeBranches() {
+
     assertThatCode(() -> service.retireUnreportedInstance(CATEGORY, "ghost", "agent-1"))
         .doesNotThrowAnyException();
 
@@ -1584,6 +1592,7 @@ class InstanceServiceTest {
   @Test
   @DisplayName("resolveHeartbeatHealth: asymmetric debounce matrix across every branch")
   void resolveHeartbeatHealth_coversEveryBranch() {
+
     assertThat(InstanceService.resolveHeartbeatHealth(false, 7, true, 3))
         .satisfies(v -> assertThat(v.healthy()).isTrue())
         .satisfies(v -> assertThat(v.probeFailures()).isZero());
@@ -1685,6 +1694,7 @@ class InstanceServiceTest {
   @DisplayName(
       "validateAgentInstance: valid passes; version/capacity/endpoint/managementUrl violations each 400")
   void validateAgentInstance_validationChain() {
+
     service.validateAgentInstance(
         CATEGORY,
         "pg-agent-1",
@@ -1993,6 +2003,7 @@ class InstanceServiceTest {
 
     @Override
     public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+
       return Map.of();
     }
 

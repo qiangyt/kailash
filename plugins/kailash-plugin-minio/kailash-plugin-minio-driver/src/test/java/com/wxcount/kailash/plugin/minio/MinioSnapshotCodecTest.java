@@ -70,6 +70,7 @@ class MinioSnapshotCodecTest {
 
   @Test
   void decode_legacyPayloadWithoutMetadataFields_yieldsNull() {
+
     String legacyJson =
         "{\"bucket\":\""
             + BUCKET

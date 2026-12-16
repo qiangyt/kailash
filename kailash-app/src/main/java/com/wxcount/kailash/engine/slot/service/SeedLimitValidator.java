@@ -129,6 +129,7 @@ public class SeedLimitValidator {
     try {
       return objectMapper.writeValueAsBytes(value);
     } catch (JacksonException e) {
+
       throw new InternalErrorException(
           SystemErrorCode.ILLEGAL_STATE, "seed " + description + " serialization failed");
     }

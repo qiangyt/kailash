@@ -45,6 +45,7 @@ class SdkVersionsTest {
 
   @Test
   void classLoaderResourceWithoutVersionKey_returnsEmpty() throws Exception {
+
     Path jar = tempDir.resolve("no-version.jar");
     try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
       out.putNextEntry(new JarEntry(POM_PROPERTIES));
@@ -58,6 +59,7 @@ class SdkVersionsTest {
 
   @Test
   void classLoaderResourceStreamBroken_returnsEmpty() throws Exception {
+
     URL missing = tempDir.resolve("missing.properties").toUri().toURL();
     ClassLoader broken =
         new ClassLoader() {
@@ -93,6 +95,7 @@ class SdkVersionsTest {
 
   @Test
   void codeSourceIllegalPath_returnsEmpty() throws Exception {
+
     assertThat(SdkVersions.currentSdkVersion(new URL("file", null, "path with space"))).isEmpty();
   }
 

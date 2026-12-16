@@ -56,6 +56,7 @@ class SlotServiceIdempotencyTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(
         JsonMapper.builder()
             .registerSubtypes(EngineTestSlotSpec.class, SeedOrderTestSpec.class)
@@ -181,6 +182,7 @@ class SlotServiceIdempotencyTest {
   @Test
   @DisplayName("sameSpec：树比较字段序无关（嵌套 Map 同值不同键序等价）；不同值不等；null 语义")
   void sameSpecNormalization() {
+
     SlotSpec a = new EngineTestSlotSpec("idx-1", null);
     SlotSpec b = new EngineTestSlotSpec("idx-1", null);
     SlotSpec c = new EngineTestSlotSpec("idx-2", null);

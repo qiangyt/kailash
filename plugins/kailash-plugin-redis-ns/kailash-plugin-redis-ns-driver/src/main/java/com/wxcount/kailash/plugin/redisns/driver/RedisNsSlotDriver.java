@@ -161,6 +161,7 @@ public class RedisNsSlotDriver implements SlotDriver {
 
   @Override
   public InstanceHealth probeInstanceHealth(InstanceHandle instance) {
+
     InstanceHealth proxyPoint = InstanceTcpProbe.probe(instance.endpoint(), PROXY_PROBE_TIMEOUT_MS);
     if (!proxyPoint.up()) {
       log.warn(
@@ -174,8 +175,10 @@ public class RedisNsSlotDriver implements SlotDriver {
       jedis.ping();
       return InstanceHealth.up("proxy port ok, backend PING ok");
     } catch (BadRequestException e) {
+
       throw e;
     } catch (RuntimeException e) {
+
       log.warn(
           "[redis-ns-driver] instance probe failed: instance={}, reason={}",
           instance.name(),
@@ -213,6 +216,7 @@ public class RedisNsSlotDriver implements SlotDriver {
     try (CamelliaAdminClient adminClient = adminClientFactory.apply(instance);
         Jedis jedis = adminJedisFactory.apply(instance)) {
       try {
+
         clearPrefixDomain(jedis, prefix);
         slotPassword = jedis.aclGenPass();
         jedis.aclSetUser(aclUser, nsAclRules(slotPassword, prefix));
@@ -220,11 +224,13 @@ public class RedisNsSlotDriver implements SlotDriver {
         AclPersistence.saveIfPersisting(jedis, instance.attributes());
         SlotCredentials slotCredentials = new SlotCredentials(aclUser, slotPassword, null);
         try {
+
           adminClient.putRoute(
               req.slotId(), new RoutePut(backendUrl, 0, aclUser, slotPassword, null, null));
           probeThroughRoute(
               jedis, adminClient, req.slotId(), prefix, instance.endpoint(), slotCredentials);
         } catch (RuntimeException routeStepFailed) {
+
           deleteRouteQuietly(adminClient, req.slotId(), "acquire route/probe");
           throw routeStepFailed;
         }
@@ -245,6 +251,7 @@ public class RedisNsSlotDriver implements SlotDriver {
             instance.name(),
             e);
         if (slotPassword != null) {
+
           aclDelUserQuietly(jedis, aclUser, req.slotId());
           aclSaveQuietly(jedis, instance, req.slotId());
         }
@@ -300,6 +307,7 @@ public class RedisNsSlotDriver implements SlotDriver {
     String prefix = AclRuleComposer.slotPrefix(req.slotId());
 
     try (CamelliaAdminClient adminClient = adminClientFactory.apply(instance)) {
+
       List<RuntimeException> softFailures = new ArrayList<>(2);
       boolean routeDeleted;
       try {
@@ -318,6 +326,7 @@ public class RedisNsSlotDriver implements SlotDriver {
       try (Jedis jedis = adminJedisFactory.apply(instance)) {
         boolean aclRemoved = aclDelUserQuietly(jedis, aclUser, req.slotId());
         if (!aclRemoved) {
+
           softFailures.add(
               new IllegalStateException(
                   "acl DELUSER failed, slot user may remain: slotId="
@@ -354,6 +363,7 @@ public class RedisNsSlotDriver implements SlotDriver {
   @SuppressWarnings("PMD.UseConcurrentHashMap")
   @Override
   public String snapshot(ShellRequest req) {
+
     InstanceHandle instance = requireShellInstance(req);
     String prefix = AclRuleComposer.slotPrefix(req.slotId());
     String ref = SNAPSHOT_REF_PREFIX + UUID.randomUUID();
@@ -367,9 +377,11 @@ public class RedisNsSlotDriver implements SlotDriver {
       do {
         ScanResult<String> page = jedis.scan(cursor, params);
         for (String physicalKey : page.getResult()) {
+
           String logicalKey = logicalKey(prefix, physicalKey);
           byte[] dumped = jedis.dump(physicalKey);
           if (dumped != null) {
+
             long pttl = jedis.pttl(physicalKey);
             if (pttl == -2) {
               if (log.isDebugEnabled()) {
@@ -413,6 +425,7 @@ public class RedisNsSlotDriver implements SlotDriver {
           totalBytes);
       return ref;
     } catch (InternalErrorException e) {
+
       throw e;
     } catch (RuntimeException e) {
       log.error(
@@ -434,6 +447,7 @@ public class RedisNsSlotDriver implements SlotDriver {
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT, "snapshot does not exist: " + snapshotRef);
     } catch (JacksonException | IllegalStateException | SnapshotStoreException e) {
+
       throw new InternalErrorException(
           SlotErrorCode.RESTORE_FAILED,
           "snapshot payload corrupt or unreadable, ref=" + snapshotRef,
@@ -448,6 +462,7 @@ public class RedisNsSlotDriver implements SlotDriver {
         for (Map.Entry<String, KeySnapshot> entry : data.entrySet()) {
           KeySnapshot snap = entry.getValue();
           if (snap.ttlMillis() == 0) {
+
             log.warn(
                 "[redis-ns-driver] restore skips key with zero remaining TTL: prefix={}, key={}",
                 prefix,
@@ -486,6 +501,7 @@ public class RedisNsSlotDriver implements SlotDriver {
 
   @Override
   public void restoreSameNamespace(SeedRequest req, String snapshotRef) {
+
   }
 
   @Override
@@ -525,6 +541,7 @@ public class RedisNsSlotDriver implements SlotDriver {
       try {
         jedis.del(probeKey);
       } catch (RuntimeException delFailure) {
+
         log.warn(
             "[redis-ns-driver] probe DEL failed, probe key may remain until slot teardown:"
                 + " slotId={}, key={}",
@@ -568,11 +585,14 @@ public class RedisNsSlotDriver implements SlotDriver {
   @SuppressWarnings("PMD.UseConcurrentHashMap")
   @Override
   public ReconcileResult reconcile(InstanceHandle instance, Collection<Slot> slots) {
+
     try (CamelliaAdminClient adminClient = adminClientFactory.apply(instance)) {
+
       final List<RouteSummary> routesAtRoundStart;
       try {
         routesAtRoundStart = adminClient.getRoutes();
       } catch (CamelliaAdminException e) {
+
         throw new InternalErrorException(
             SystemErrorCode.ILLEGAL_STATE,
             "reconcile aborted: camellia route list unreadable (instance="
@@ -604,6 +624,7 @@ public class RedisNsSlotDriver implements SlotDriver {
         try {
           routesAtRecheck = adminClient.getRoutes();
         } catch (CamelliaAdminException e) {
+
           throw new InternalErrorException(
               SystemErrorCode.ILLEGAL_STATE,
               "reconcile aborted: camellia route list unreadable on pre-delete re-check (instance="
@@ -630,6 +651,7 @@ public class RedisNsSlotDriver implements SlotDriver {
           }
         }
         if (!appearedDuringRound.isEmpty()) {
+
           log.info(
               "[redis-ns-driver] reconcile deferred slots appeared mid-round (fresh acquire or late"
                   + " dispatch window, re-judged next round): instance={}, slotIds={}",
@@ -696,6 +718,7 @@ public class RedisNsSlotDriver implements SlotDriver {
 
         return new ReconcileResult(missing, deletedRouteSlotIds, deletedAclUsernames, false);
       } catch (RuntimeException e) {
+
         throw new InternalErrorException(
             SystemErrorCode.ILLEGAL_STATE,
             "reconcile cleanup failed midway (instance=" + instance.name() + "): " + e.getMessage(),
@@ -785,6 +808,7 @@ public class RedisNsSlotDriver implements SlotDriver {
         proxyJedis.auth(slotCredentials.username(), slotCredentials.password());
         String readBack = proxyJedis.get(logicalKey);
         if (!value.equals(readBack)) {
+
           throw new InternalErrorException(
               SystemErrorCode.ILLEGAL_STATE,
               "probe value not visible through proxy data plane (converter/route broken): slotId="
@@ -803,8 +827,10 @@ public class RedisNsSlotDriver implements SlotDriver {
         jedis.del(physicalKey);
       } catch (RuntimeException delFailure) {
         if (primary == null) {
+
           probeKeyDelFailure = delFailure;
         } else {
+
           primary.addSuppressed(delFailure);
           log.warn(
               "[redis-ns-driver] probe key DEL failed after prior probe failure (suppressed):"
@@ -816,6 +842,7 @@ public class RedisNsSlotDriver implements SlotDriver {
       }
     }
     if (probeKeyDelFailure != null) {
+
       throw probeKeyDelFailure;
     }
   }
@@ -867,8 +894,10 @@ public class RedisNsSlotDriver implements SlotDriver {
     }
     Jedis jedis = new Jedis(backendUrl);
     try {
+
       jedis.auth(admin.username(), admin.password());
     } catch (RuntimeException e) {
+
       jedis.close();
       throw e;
     }

@@ -380,6 +380,7 @@ class UsageServiceTest {
               .anyMatch(
                   invocation -> "greaterThanOrEqualTo".equals(invocation.getMethod().getName()));
       if (windowed) {
+
         windowedLegSeen = true;
         verify(cb).greaterThanOrEqualTo(eq(root.<Instant>get("occurredAt")), eq(from));
         verify(cb).lessThanOrEqualTo(eq(root.<Instant>get("occurredAt")), eq(to));
@@ -388,6 +389,7 @@ class UsageServiceTest {
         verify(root.<Object>get("eventType")).in(inValues.capture());
         assertThat(inValues.getValue()).containsExactlyInAnyOrder("ACQUIRE", "RELEASE");
       } else {
+
         unwindowedLegSeen = true;
       }
     }

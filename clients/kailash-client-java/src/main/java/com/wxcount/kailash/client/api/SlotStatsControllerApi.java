@@ -32,6 +32,7 @@ public class SlotStatsControllerApi implements com.wxcount.kailash.sdk.api.SlotS
 
     StringBuilder queryBuilder = new StringBuilder(256);
     if (category != null) {
+
       for (String item : category) {
         queryBuilder
             .append(queryBuilder.length() == 0 ? "?category=" : "&category=")
@@ -100,6 +101,7 @@ public class SlotStatsControllerApi implements com.wxcount.kailash.sdk.api.SlotS
                   .replace("+", "%20"));
     }
     if (category != null) {
+
       for (String item : category) {
         queryBuilder
             .append(queryBuilder.length() == 0 ? "?category=" : "&category=")

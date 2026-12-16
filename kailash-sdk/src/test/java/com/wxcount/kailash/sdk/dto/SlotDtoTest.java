@@ -65,6 +65,7 @@ class SlotDtoTest {
 
   @Test
   void slot_withConnectionAndUrls_serializationRoundTrip() throws Exception {
+
     Map<String, String> urls = new LinkedHashMap<>();
     urls.put("jdbc", "jdbc:postgresql://h:5432/db?options=o");
     urls.put("jdbcAuth", "jdbc:postgresql://h:5432/db?user=ku&password=pw");
@@ -98,6 +99,7 @@ class SlotDtoTest {
 
   @Test
   void slot_jsonMissingConnectionAndUrls_deserializesToNull() throws Exception {
+
     String json =
         """
         {"slotId":"id-old","category":"hatchet","resourceName":"707d0855-x",\

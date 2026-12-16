@@ -99,6 +99,7 @@ class RabbitmqSnapshotCodecTest {
 
   @Test
   void decode_garbagePayload_failFast() {
+
     assertThatThrownBy(() -> RabbitmqSnapshotCodec.decode(new byte[] {1, 2, 3}))
         .isInstanceOf(JacksonException.class);
   }

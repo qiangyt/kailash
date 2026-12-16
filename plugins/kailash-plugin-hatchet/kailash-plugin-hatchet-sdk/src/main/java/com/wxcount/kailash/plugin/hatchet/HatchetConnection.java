@@ -87,6 +87,7 @@ public class HatchetConnection extends ResourceConnection {
    */
   @SuppressWarnings("PMD.UseConcurrentHashMap")
   public Map<String, String> deriveUrls(SlotCredentials credentials) {
+
     Map<String, String> urls = new LinkedHashMap<>();
     urls.put("grpc", ConnectionUrls.hostPort(host(), port()));
     return urls;

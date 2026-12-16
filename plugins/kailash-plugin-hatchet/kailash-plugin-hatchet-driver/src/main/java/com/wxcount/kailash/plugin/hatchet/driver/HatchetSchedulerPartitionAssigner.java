@@ -102,6 +102,7 @@ public final class HatchetSchedulerPartitionAssigner implements AutoCloseable {
             affected);
       }
     } catch (SQLException | RuntimeException e) {
+
       log.error(
           "[hatchet-driver] assign scheduler partition failed (engine 1-minute rebalance cron will"
               + " backfill the partition; first-task latency degrades to the 0-60s baseline, acquire"

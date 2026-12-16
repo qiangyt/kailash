@@ -61,6 +61,7 @@ class SlotServiceVersionTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
   }
@@ -72,6 +73,7 @@ class SlotServiceVersionTest {
 
   @BeforeEach
   void setUp() {
+
     AuthContext.set("7", "it-runner", UserRole.USER);
     instances = mock(InstanceService.class);
     when(instances.selectAndLock(any(), any(), any(), any(), any()))

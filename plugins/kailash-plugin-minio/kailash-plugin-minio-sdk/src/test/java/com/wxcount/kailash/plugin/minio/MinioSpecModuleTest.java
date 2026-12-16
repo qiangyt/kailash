@@ -68,6 +68,7 @@ class MinioSpecModuleTest {
 
   @Test
   void payloadType_isMinioSeedPayload() {
+
     assertThat(module.payloadType()).isEqualTo(MinioSeedPayload.class);
     assertThat(SeedPayload.class.isAssignableFrom(module.payloadType())).isTrue();
   }

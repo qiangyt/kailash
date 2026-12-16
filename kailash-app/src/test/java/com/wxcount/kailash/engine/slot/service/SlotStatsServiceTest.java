@@ -83,6 +83,7 @@ class SlotStatsServiceTest {
 
   @Test
   void findSampleableSlots_whitelistQueriesOnlyAllocatedAndProvisioned() {
+
     when(slotRepository.findByStatusIn(anyCollection())).thenReturn(List.of());
 
     service.findSampleableSlots();
@@ -103,6 +104,7 @@ class SlotStatsServiceTest {
 
   @Test
   void findSampleableSlots_returnsQueriedRows() {
+
     SlotEntity row = new SlotEntity();
     when(slotRepository.findByStatusIn(anyCollection())).thenReturn(List.of(row));
 
@@ -111,6 +113,7 @@ class SlotStatsServiceTest {
 
   @Test
   void saveSample_delegatesToRepository() {
+
     SlotStatsSampleEntity row = new SlotStatsSampleEntity();
 
     service.saveSample(row);
@@ -120,6 +123,7 @@ class SlotStatsServiceTest {
 
   @Test
   void deleteExpiredBefore_delegatesWithCutoffAndReturnsCount() {
+
     Instant cutoff = Instant.now();
     when(sampleRepository.deleteBySampledAtBefore(cutoff)).thenReturn(3L);
 
@@ -128,6 +132,7 @@ class SlotStatsServiceTest {
 
   @Test
   void aggregateHour_queriesHalfOpenWindow() {
+
     when(sampleRepository.findBySampledAtGreaterThanEqualAndSampledAtLessThan(HOUR_START, HOUR_END))
         .thenReturn(new ArrayList<>());
 
@@ -139,6 +144,7 @@ class SlotStatsServiceTest {
 
   @Test
   void aggregateHour_twoSlotsSameGroup_countsDistinctSlotsAndRowsLastSumAndMax() {
+
     when(sampleRepository.findBySampledAtGreaterThanEqualAndSampledAtLessThan(HOUR_START, HOUR_END))
         .thenReturn(
             new ArrayList<>(
@@ -164,6 +170,7 @@ class SlotStatsServiceTest {
 
   @Test
   void aggregateHour_maxIsAcrossAllValidSamples_notOnlyLast() {
+
     when(sampleRepository.findBySampledAtGreaterThanEqualAndSampledAtLessThan(HOUR_START, HOUR_END))
         .thenReturn(
             new ArrayList<>(
@@ -179,6 +186,7 @@ class SlotStatsServiceTest {
 
   @Test
   void aggregateHour_sentinelExcluded_lastSentinelFallsBack_allSentinelSlotNotCounted() {
+
     when(sampleRepository.findBySampledAtGreaterThanEqualAndSampledAtLessThan(HOUR_START, HOUR_END))
         .thenReturn(
             new ArrayList<>(
@@ -200,6 +208,7 @@ class SlotStatsServiceTest {
 
   @Test
   void aggregateHour_allGroupInvalid_fallsNullNotZero() {
+
     when(sampleRepository.findBySampledAtGreaterThanEqualAndSampledAtLessThan(HOUR_START, HOUR_END))
         .thenReturn(
             new ArrayList<>(
@@ -218,6 +227,7 @@ class SlotStatsServiceTest {
 
   @Test
   void aggregateHour_nullGroupComponentsGroupTogether() {
+
     when(sampleRepository.findBySampledAtGreaterThanEqualAndSampledAtLessThan(HOUR_START, HOUR_END))
         .thenReturn(
             new ArrayList<>(
@@ -243,6 +253,7 @@ class SlotStatsServiceTest {
 
   @Test
   void aggregateHour_differentOwnersAreSeparateGroups() {
+
     when(sampleRepository.findBySampledAtGreaterThanEqualAndSampledAtLessThan(HOUR_START, HOUR_END))
         .thenReturn(
             new ArrayList<>(
@@ -261,6 +272,7 @@ class SlotStatsServiceTest {
 
   @Test
   void claimRollupHour_returnsTrueWhenRowUpdated() {
+
     Instant prev = HOUR_START;
     Instant hour = HOUR_END;
     when(rollupStateRepository.claimHour(1L, prev, hour)).thenReturn(1);
@@ -270,6 +282,7 @@ class SlotStatsServiceTest {
 
   @Test
   void claimRollupHour_returnsFalseWhenNoRowMatched() {
+
     Instant prev = HOUR_START;
     Instant hour = HOUR_END;
     when(rollupStateRepository.claimHour(1L, prev, hour)).thenReturn(0);
@@ -279,6 +292,7 @@ class SlotStatsServiceTest {
 
   @Test
   void readRollupState_absentReturnsNull() {
+
     when(rollupStateRepository.findById(1L)).thenReturn(java.util.Optional.empty());
 
     assertThat(service.readRollupState()).isNull();
@@ -286,6 +300,7 @@ class SlotStatsServiceTest {
 
   @Test
   void readRollupState_presentReturnsRow() {
+
     SlotStatsRollupStateEntity state = new SlotStatsRollupStateEntity();
     when(rollupStateRepository.findById(1L)).thenReturn(java.util.Optional.of(state));
 
@@ -294,6 +309,7 @@ class SlotStatsServiceTest {
 
   @Test
   void initRollupState_savesSingleRowWithIdOneAndBaseline() {
+
     service.initRollupState(HOUR_START);
 
     ArgumentCaptor<SlotStatsRollupStateEntity> captor =
@@ -305,6 +321,7 @@ class SlotStatsServiceTest {
 
   @Test
   void deleteHourlyByBucket_delegatesToRepository() {
+
     service.deleteHourlyByBucket(HOUR_START);
 
     verify(hourlyRepository).deleteByHourBucket(HOUR_START);
@@ -312,6 +329,7 @@ class SlotStatsServiceTest {
 
   @Test
   void saveHourlyRows_delegatesToRepositorySaveAll() {
+
     List<SlotStatsHourlyEntity> rows = List.of(new SlotStatsHourlyEntity());
 
     service.saveHourlyRows(rows);
@@ -324,6 +342,7 @@ class SlotStatsServiceTest {
 
   @Test
   void pageSamples_rejectsSortFieldOutsideWhitelist() {
+
     SlotStatsSampleQuery query =
         new SlotStatsSampleQuery(null, List.of(), null, null, 0, 20, "extraJson", true, null);
 
@@ -334,6 +353,7 @@ class SlotStatsServiceTest {
 
   @Test
   void pageHourly_rejectsSortFieldOutsideWhitelist() {
+
     SlotStatsSampleQuery query =
         new SlotStatsSampleQuery(null, List.of(), null, null, 0, 20, "slotId", true, null);
 
@@ -344,6 +364,7 @@ class SlotStatsServiceTest {
 
   @Test
   void pageSamples_sortAppendsSameDirectionIdTiebreakerAndPassesPaging() {
+
     when(sampleRepository.findAll(
             any(org.springframework.data.jpa.domain.Specification.class), any(Pageable.class)))
         .thenReturn(Page.empty());
@@ -363,6 +384,7 @@ class SlotStatsServiceTest {
 
   @Test
   void pageHourly_sortAppendsSameDirectionIdTiebreaker() {
+
     when(hourlyRepository.findAll(
             any(org.springframework.data.jpa.domain.Specification.class), any(Pageable.class)))
         .thenReturn(Page.empty());

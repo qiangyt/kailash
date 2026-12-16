@@ -153,6 +153,7 @@ public class InstanceService {
       String agentId,
       String tenantId,
       String site) {
+
     InstanceEntity existing =
         instanceRepository.findByCategoryAndNameForUpdate(category, name).orElse(null);
     if (existing != null && existing.isHealthy() && !agentId.equals(existing.getAgentId())) {
@@ -219,6 +220,7 @@ public class InstanceService {
       return false;
     }
     if (!agentId.equals(locked.getAgentId())) {
+
       log.info(
           "[instance-pool] unreported instance re-owned by another agent before retire, skipping:"
               + " {}/{}, retiredBy={}, currentOwner={}",
@@ -432,6 +434,7 @@ public class InstanceService {
 
     List<String> rejectedInLock = new ArrayList<>();
     for (InstanceEntity candidate : lockOrder) {
+
       InstanceEntity locked =
           instanceRepository
               .findByCategoryAndNameForUpdate(category, candidate.getName())
@@ -455,6 +458,7 @@ public class InstanceService {
                 + ".enabled=false or disabled at runtime)");
       }
       if (!locked.isHealthy()) {
+
         requirePinnedHealthy(locked, pinnedInstance, category);
         if (log.isDebugEnabled()) {
           log.debug(
@@ -508,6 +512,7 @@ public class InstanceService {
       }
     }
     if (chosen == null) {
+
       log.warn(
           "[slot-placement] acquire rejected, category={}, reason={}, requestedVersion={}, pinned={},"
               + " candidates=[{}]",
@@ -775,6 +780,7 @@ public class InstanceService {
 
   private void reconcileDiscoveredContexts(
       String category, String instanceName, Set<String> discovered) {
+
     if (slotRepository.existsByCategoryAndInstanceNameAndStatusIn(
         category, instanceName, EnumSet.of(SlotStatus.ALLOCATING, SlotStatus.PROVISIONING))) {
       if (log.isDebugEnabled()) {

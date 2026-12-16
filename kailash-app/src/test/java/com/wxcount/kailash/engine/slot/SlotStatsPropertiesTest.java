@@ -59,6 +59,7 @@ class SlotStatsPropertiesTest {
 
   @Test
   void retentionZero_permanent_isLegal() {
+
     SlotStatsProperties props = new SlotStatsProperties();
     props.setRetention(Duration.ZERO);
     assertThatCode(props::validate).doesNotThrowAnyException();

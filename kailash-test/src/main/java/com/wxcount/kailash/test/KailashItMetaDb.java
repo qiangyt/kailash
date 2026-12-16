@@ -27,6 +27,7 @@ public final class KailashItMetaDb {
     }
     Path parent = DB_FILE.getParent();
     if (parent == null) {
+
       throw new InternalErrorException(
           SystemErrorCode.CONFIGURATION_ERROR,
           "IT meta db path has no parent directory: " + DB_FILE);

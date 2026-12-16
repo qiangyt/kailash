@@ -169,6 +169,7 @@ public class SlotFacade implements SlotApi {
       slot =
           self.getObject().acquireClaimInTransaction(request, owner, snapshot.affinity(), identity);
     } catch (DataIntegrityViolationException e) {
+
       if (!SlotService.isIdempotencyKeyViolation(e)) {
         throw e;
       }
@@ -177,12 +178,14 @@ public class SlotFacade implements SlotApi {
     try {
       AcquireResult out;
       try {
+
         out =
             withInstanceReadLock(
                 slot.getCategory(),
                 slot.getInstanceName(),
                 () -> slotService.driverAcquire(slot, snapshot.snapshotRef()));
       } catch (UnsupportedOperationException e) {
+
         if (snapshot.snapshotRef() == null) {
           throw e;
         }
@@ -194,6 +197,7 @@ public class SlotFacade implements SlotApi {
           .acquireFinalizeInTransaction(
               slot.getSlotId(), out, seeded, request.snapshotId(), startMillis, identity);
     } catch (RuntimeException e) {
+
       log.warn(
           "[slot-facade] acquire failed, slotId={}, category={}, aborting (deprovision + delete"
               + " ALLOCATING row, no residue)",
@@ -314,6 +318,7 @@ public class SlotFacade implements SlotApi {
       String snapshotId,
       long startMillis,
       PlacementIdentity identity) {
+
     return slotService.toSlot(
         slotService.finalizeAcquire(slotId, out, seeded, snapshotId, startMillis, identity));
   }
@@ -326,6 +331,7 @@ public class SlotFacade implements SlotApi {
   public Slot acquireWithWait(AcquireRequest request, String owner) {
     long metricsStart = System.currentTimeMillis();
     try {
+
       PlacementIdentity identity =
           new PlacementIdentity(Authz.tenantOf(AuthContext.get()), request.clientId());
       if (request.whenFull() != WhenFull.WAIT) {
@@ -349,6 +355,7 @@ public class SlotFacade implements SlotApi {
           try {
             sleeper.sleep(waitProperties.getWaitPollInterval());
           } catch (InterruptedException ie) {
+
             Thread.currentThread().interrupt();
             log.warn(
                 "[slot-facade] WAIT interrupted, category={}, giving up with last NO_CAPACITY",
@@ -368,6 +375,7 @@ public class SlotFacade implements SlotApi {
           "wait timeout after " + waitProperties.getWaitTimeout() + " (capacity still full)",
           last);
     } finally {
+
       metrics.recordAcquire(System.currentTimeMillis() - metricsStart);
     }
   }
@@ -383,6 +391,7 @@ public class SlotFacade implements SlotApi {
           slot.getInstanceName(),
           () -> slotService.driverProvision(slot, seed));
     } catch (RuntimeException e) {
+
       log.warn(
           "[slot-facade] provision failed, slotId={}, category={}, deprovisioning then marking"
               + " FAILED",
@@ -427,6 +436,7 @@ public class SlotFacade implements SlotApi {
 
   @Override
   public void release(String slotId) {
+
     releaseOrchestrated(slotId, TriggerSource.API);
   }
 
@@ -440,6 +450,7 @@ public class SlotFacade implements SlotApi {
     try {
       deprovisionWithGuard(slot, () -> slotService.closeRelayBridge(slotId, triggerSource));
     } catch (RuntimeException e) {
+
       self.getObject().releaseRevertInTransaction(slotId, e, triggerSource, startMillis);
       throw e;
     }
@@ -660,10 +671,12 @@ public class SlotFacade implements SlotApi {
           withInstanceReadLock(
               slot.getCategory(), slot.getInstanceName(), () -> slotService.driverSnapshot(slot));
     } catch (UnsupportedOperationException e) {
+
       RuntimeException translated = templateDistributionUnsupported(slot.getCategory(), e);
       self.getObject().snapshotAbortInTransaction(slotId, snapId, translated, startMillis);
       throw translated;
     } catch (RuntimeException e) {
+
       self.getObject().snapshotAbortInTransaction(slotId, snapId, e, startMillis);
       throw e;
     }

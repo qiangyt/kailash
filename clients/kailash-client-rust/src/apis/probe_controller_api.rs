@@ -22,6 +22,7 @@ pub enum StatsError {
 }
 
 pub async fn health(configuration: &configuration::Configuration, slot_id: &str) -> Result<models::HealthProbe, Error<HealthError>> {
+
     let p_path_slot_id = slot_id;
 
     let uri_str = format!("{}/api/slots/{slotId}/health", configuration.base_path, slotId=crate::apis::urlencode(p_path_slot_id));
@@ -57,6 +58,7 @@ pub async fn health(configuration: &configuration::Configuration, slot_id: &str)
 }
 
 pub async fn logs(configuration: &configuration::Configuration, slot_id: &str, page: Option<i32>, size: Option<i32>, query: Option<&str>) -> Result<models::LogsProbe, Error<LogsError>> {
+
     let p_path_slot_id = slot_id;
     let p_query_page = page;
     let p_query_size = size;
@@ -104,6 +106,7 @@ pub async fn logs(configuration: &configuration::Configuration, slot_id: &str, p
 }
 
 pub async fn stats(configuration: &configuration::Configuration, slot_id: &str) -> Result<models::StatsProbe, Error<StatsError>> {
+
     let p_path_slot_id = slot_id;
 
     let uri_str = format!("{}/api/slots/{slotId}/stats", configuration.base_path, slotId=crate::apis::urlencode(p_path_slot_id));

@@ -207,6 +207,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
     try (CamelliaAdminClient adminClient = newAdminClient(instance);
         Jedis jedis = jedisFactory.apply(instance)) {
       try {
+
         jedis.aclSetUser(HELPER_USERNAME, helperAclRules(helperPassword));
         AclPersistence.saveIfPersisting(jedis, instance.attributes());
 
@@ -306,6 +307,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
       try {
         dbIndex = lookupDbIndex(req.resourceName());
       } catch (SystemException corrupt) {
+
         try (Jedis jedis = jedisFactory.apply(instance)) {
           deleteRouteQuietly(adminClient, req.slotId());
           aclDelUserQuietly(jedis, aclUser, req.slotId());
@@ -371,6 +373,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
           if (dumped != null) {
             long pttl = jedis.pttl(key);
             if (pttl == -2) {
+
               if (log.isDebugEnabled()) {
                 log.debug(
                     "[redis-pinned-driver] snapshot skips key expired after DUMP: dbIndex={}, key={}",
@@ -408,6 +411,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
           totalBytes);
       return ref;
     } catch (InternalErrorException iee) {
+
       throw iee;
     } catch (RuntimeException e) {
       log.error(
@@ -439,6 +443,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
         for (Map.Entry<String, KeySnapshot> entry : data.entrySet()) {
           KeySnapshot snap = entry.getValue();
           if (snap.ttlMillis() == 0) {
+
             log.warn(
                 "[redis-pinned-driver] restore skips key with zero remaining TTL: dbIndex={},"
                     + " key={}",
@@ -471,6 +476,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
 
   @Override
   public void restoreSameNamespace(SeedRequest req, String snapshotRef) {
+
   }
 
   @Override
@@ -505,6 +511,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
       try {
         jedis.del(probeKey);
       } catch (RuntimeException delFailure) {
+
         log.warn(
             "[redis-pinned-driver] probe DEL failed, probe key may remain until slot teardown:"
                 + " slotId={}, key={}",
@@ -556,6 +563,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
       jedis.ping();
       return InstanceHealth.up("proxy tcp reachable + backend PING ok");
     } catch (BadRequestException e) {
+
       throw e;
     } catch (RuntimeException e) {
       log.warn(
@@ -581,6 +589,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
       Set<String> liveSlotIds = slots.stream().map(Slot::slotId).collect(Collectors.toSet());
 
       try (Jedis jedis = jedisFactory.apply(instance)) {
+
         Set<String> usersAtRoundStart = new HashSet<>(jedis.aclUsers());
         boolean helperWasAbsent = !usersAtRoundStart.contains(HELPER_USERNAME);
 
@@ -647,6 +656,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
         return new ReconcileResult(
             missing, deletedRouteSlotIds, deletedAclUsernames, helperWasAbsent);
       } catch (RuntimeException e) {
+
         throw new InternalErrorException(
             SystemErrorCode.ILLEGAL_STATE,
             "reconcile cleanup failed midway (instance=" + instance.name() + "): " + e.getMessage(),
@@ -764,6 +774,7 @@ public class RedisPinnedSlotDriver implements SlotDriver {
     for (Slot slot : slots) {
       Integer db = parseDbIndex(slot == null ? null : slot.resourceName());
       if (db == null) {
+
         log.warn(
             "[redis-pinned-driver] reconcile corrupt resourceName present, skip orphan db flush"
                 + " this round: slotId={}, resourceName={}",

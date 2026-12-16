@@ -380,6 +380,7 @@ class MysqldumpRunnerTest {
 
   @Test
   void endpointParsing_nonMysqlUrl_failsFast() {
+
     assertThatThrownBy(() -> MysqldumpRunner.hostOf("jdbc:postgresql://h:5432/"))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("jdbc:postgresql://h:5432/");

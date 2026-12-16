@@ -93,6 +93,7 @@ class FileSystemSnapshotStoreTest {
 
   @Test
   void loadIoFailureWrapsStoreException() throws Exception {
+
     Files.createDirectory(tempDir.resolve("ref-1.snap"));
 
     assertThatThrownBy(() -> store.load("ref-1"))
@@ -102,6 +103,7 @@ class FileSystemSnapshotStoreTest {
 
   @Test
   void deleteIoFailureWrapsStoreException() throws Exception {
+
     Path orphan = tempDir.resolve("ref-2.snap");
     Files.createDirectory(orphan);
     Files.write(orphan.resolve("child"), "x".getBytes(StandardCharsets.UTF_8));

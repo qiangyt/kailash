@@ -2,6 +2,7 @@ import ApiClient from '../ApiClient';
 import SlotCredentials from './SlotCredentials';
 
 class ChromeSlotSpec {
+
     constructor(callerApp, callerRun, timeoutSeconds) {
 
         ChromeSlotSpec.initialize(this, callerApp, callerRun, timeoutSeconds);
@@ -47,6 +48,7 @@ class ChromeSlotSpec {
     }
 
     static validateJSON(data) {
+
         for (const property of ChromeSlotSpec.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));

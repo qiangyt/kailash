@@ -35,6 +35,7 @@ public class LocalAuthProvider implements AuthProvider {
     AuthContext.CurrentUser current;
     if (header != null && !header.isBlank()) {
       if (header.startsWith("Basic ")) {
+
         if (!authProperties.isBasicEnabled()) {
           throw new UnauthorizedException(AuthErrorCode.UNAUTHENTICATED);
         }
@@ -50,6 +51,7 @@ public class LocalAuthProvider implements AuthProvider {
         throw new UnauthorizedException(AuthErrorCode.UNAUTHENTICATED);
       }
     } else {
+
       if (!isCdpPath(request.getRequestURI())) {
         throw new UnauthorizedException(AuthErrorCode.UNAUTHENTICATED);
       }

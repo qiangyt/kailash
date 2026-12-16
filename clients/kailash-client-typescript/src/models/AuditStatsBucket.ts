@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface AuditStatsBucket {
+
     acquireCount?: number;
 
     acquireFailureCount?: number;

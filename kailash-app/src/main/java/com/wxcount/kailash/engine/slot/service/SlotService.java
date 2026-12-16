@@ -226,6 +226,7 @@ public class SlotService {
       String owner,
       InstanceService.SnapshotAffinity snapshotAffinity,
       PlacementIdentity identity) {
+
     SlotSpec spec = request.spec();
     if (spec == null) {
       throw new BadRequestException(
@@ -271,6 +272,7 @@ public class SlotService {
       throw ex;
     }
     if (placed.providerFallback() && !identity.platform()) {
+
       String fallbackAgentId = agentIdOf(slot);
       auditService.record(
           AuditEventRecord.builder()
@@ -493,6 +495,7 @@ public class SlotService {
   }
 
   public void abortAcquire(SlotEntity slot, RuntimeException cause, long startMillis) {
+
     auditService.record(
         auditRecord(
                 AuditEventType.ACQUIRE,
@@ -634,6 +637,7 @@ public class SlotService {
   }
 
   public void driverProvision(SlotEntity slot, SeedSpec seed) {
+
     SeedPayload payload = assembler.payloadOf(slot, seed);
     if (payload == null) {
       return;
@@ -1005,12 +1009,15 @@ public class SlotService {
 
     snap.setAgentId(agentIdOf(slot));
     if (agentSizeBytes != null) {
+
       snap.setSizeBytes(agentSizeBytes);
     } else if (snapshotStoreProvider.getIfAvailable() != null) {
+
       try {
         snap.setSizeBytes(
             snapshotStoreProvider.getIfAvailable().size(ref));
       } catch (SnapshotStoreException e) {
+
         log.warn(
             "[slot-service] snapshot size unavailable (driver not store-backed or payload missing),"
                 + " sizeBytes=null, slotId={}, ref={}",

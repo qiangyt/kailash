@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class ChangePasswordRequest {
+
     constructor(newPassword) {
 
         ChangePasswordRequest.initialize(this, newPassword);
@@ -22,6 +23,7 @@ class ChangePasswordRequest {
     }
 
     static validateJSON(data) {
+
         for (const property of ChangePasswordRequest.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));

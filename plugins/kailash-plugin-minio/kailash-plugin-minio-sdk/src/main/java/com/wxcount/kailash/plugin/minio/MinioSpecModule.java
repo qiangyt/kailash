@@ -37,6 +37,7 @@ public class MinioSpecModule implements SpecModule {
 
   @Override
   public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+
     return ((MinioConnection) connection).deriveUrls(credentials);
   }
 
@@ -62,6 +63,7 @@ public class MinioSpecModule implements SpecModule {
 
   @Override
   public SeedPayload toSeedPayload(SlotSpec persistedSpec, SeedSpec requestSeed) {
+
     return MinioSpecTranslator.toSeedPayload((MinioSeedSpec) requestSeed);
   }
 

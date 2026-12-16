@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface MysqlConnection {
+
     category?: string;
 
     database?: string;

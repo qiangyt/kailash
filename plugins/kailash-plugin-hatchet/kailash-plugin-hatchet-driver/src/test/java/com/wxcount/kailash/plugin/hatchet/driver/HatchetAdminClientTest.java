@@ -158,6 +158,7 @@ class HatchetAdminClientTest {
 
   @Test
   void openSessionThenCreateTenant_carriesCookie() throws Exception {
+
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
         new ResponseStub(
@@ -269,6 +270,7 @@ class HatchetAdminClientTest {
 
   @Test
   void revokeToken_404_idempotentlySwallowedWithInfoLog() throws Exception {
+
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
         new ResponseStub("/api/v1/api-tokens/token-1", response(404, "{}")),
@@ -286,6 +288,7 @@ class HatchetAdminClientTest {
 
   @Test
   void deleteTenant_204_softDeletesViaEngineApi() throws Exception {
+
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
         new ResponseStub("/api/v1/tenants/tenant-1", response(204, "")),
@@ -304,6 +307,7 @@ class HatchetAdminClientTest {
 
   @Test
   void deleteTenant_404_idempotentlySwallowedWithInfoLog() throws Exception {
+
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
         new ResponseStub("/api/v1/tenants/tenant-1", response(404, "{}")),
@@ -321,6 +325,7 @@ class HatchetAdminClientTest {
 
   @Test
   void deleteTenant_403_propagatesNotSwallowed() throws Exception {
+
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
         new ResponseStub(
@@ -346,6 +351,7 @@ class HatchetAdminClientTest {
 
   @Test
   void findTenantBySlug_hitMembershipsFilteredBySlug() throws Exception {
+
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
         new ResponseStub(
@@ -373,6 +379,7 @@ class HatchetAdminClientTest {
 
   @Test
   void findTenantBySlug_largeBodyOver64kb_notTruncated() throws Exception {
+
     StringBuilder rows = new StringBuilder();
     String filler = "f".repeat(600);
     for (int i = 0; i < 130; i++) {
@@ -424,6 +431,7 @@ class HatchetAdminClientTest {
 
   @Test
   void passwordAndToken_neverLogged() throws Exception {
+
     String minted = mintedJwt(MINTED_TOKEN_ID);
     stubSequence(
         new ResponseStub("/api/v1/users/login", loginOkResponse()),
@@ -538,6 +546,7 @@ class HatchetAdminClientTest {
 
   @Test
   void twoOpenSessions_eachLoginsOnceWithOwnCookie() throws Exception {
+
     String firstJwt = "session.first.jwt";
     String secondJwt = "session.second.jwt";
     stubSequence(
@@ -612,6 +621,7 @@ class HatchetAdminClientTest {
 
     try (HatchetAdminSession sA = client.openSession();
         HatchetAdminSession sB = client.openSession()) {
+
       assertThat(sA.currentCookie()).isEqualTo(jwtA);
       assertThat(sB.currentCookie()).isEqualTo(jwtB);
       assertThat(sA.currentCookie()).isNotEqualTo(sB.currentCookie());
@@ -760,6 +770,7 @@ class HatchetAdminClientTest {
         new ResponseStub("/api/v1/users/logout", logoutOkResponse()));
 
     try (HatchetAdminSession session = client.openSession()) {
+
       assertThatThrownBy(() -> session.createTenant("kailash-slot-abc", "n"))
           .isInstanceOf(HatchetManagementException.class)
           .isNotInstanceOf(TenantSlugConflictException.class);
@@ -1069,6 +1080,7 @@ class HatchetAdminClientTest {
         .isInstanceOfSatisfying(
             HatchetManagementException.class,
             e -> {
+
               assertThat(e.getMessage()).contains("status=500");
               assertThat(e.getSuppressed()).isEmpty();
             });

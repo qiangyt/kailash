@@ -60,6 +60,7 @@ public class SnapshotEntity {
   private Instant createdAt;
 
   public SnapshotEntity() {
+
   }
 
   public Long getId() {

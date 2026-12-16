@@ -73,12 +73,14 @@ class CategoryAdmissionConcurrencyTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
   }
 
   @BeforeEach
   void setUp() {
+
     AuthContext.set("1", "root", UserRole.ROOT);
     enablement =
         new CategoryEnablement(

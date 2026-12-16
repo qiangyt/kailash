@@ -30,6 +30,7 @@ public final class PgProbe {
   public static ProbeResult.HealthProbe health(JdbcTemplate jdbc, Slot slot) {
     String schema = slot.resourceName();
     try {
+
       jdbc.queryForObject(SQL_PING, Integer.class);
 
       Integer tableCount = jdbc.queryForObject(SQL_TABLE_COUNT, Integer.class, schema);

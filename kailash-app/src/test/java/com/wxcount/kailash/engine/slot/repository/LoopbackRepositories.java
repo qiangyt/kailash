@@ -257,6 +257,7 @@ public final class LoopbackRepositories {
               InstanceEntity entity = inv.getArgument(0);
               InstanceEntity existing = rows.get(keyOf(entity.getCategory(), entity.getName()));
               if (entity.getId() == null) {
+
                 entity.setId(existing == null ? idGenerator.incrementAndGet() : existing.getId());
               }
               rows.put(keyOf(entity.getCategory(), entity.getName()), entity);

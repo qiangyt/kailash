@@ -260,6 +260,7 @@ class UserManagementServiceTest {
 
   @Test
   void create_root_callsRootOwnershipBranch() {
+
     when(userRepository.existsByUsername("r3")).thenReturn(false);
     when(userRepository.existsByNickName("n3")).thenReturn(false);
     when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));

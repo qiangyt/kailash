@@ -15,7 +15,6 @@ import (
 )
 
 const (
-
 	ConfigValid = "valid"
 
 	ConfigMissing = "missing"
@@ -24,7 +23,6 @@ const (
 )
 
 const (
-
 	SvcRunning = "running"
 
 	SvcStopped = "stopped"

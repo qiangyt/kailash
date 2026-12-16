@@ -42,6 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @TestPropertySource(
     locations = "classpath:kailash-it-meta-db.properties",
     properties = {
+
       "wxcount.tenant.routing.enabled=false",
       "wxcount.event.broadcast.enabled=false",
       "wxcount.event.hub.enabled=false",
@@ -67,6 +68,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public abstract class AbstractKailashRestIT {
 
   static {
+
     KailashItMetaDb.deleteDatabaseFiles();
   }
 

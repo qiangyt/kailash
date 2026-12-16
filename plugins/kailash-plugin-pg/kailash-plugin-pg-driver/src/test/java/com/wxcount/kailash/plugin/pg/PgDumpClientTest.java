@@ -361,6 +361,7 @@ class PgDumpClientTest {
 
   @Test
   void requireClientSupportsServer_equalOrNewerClient_passes() {
+
     assertDoesNotThrow(
         () -> {
           PgDumpClient.requireClientSupportsServer(18, 18);

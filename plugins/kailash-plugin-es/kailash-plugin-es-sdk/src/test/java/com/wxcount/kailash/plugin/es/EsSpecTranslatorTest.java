@@ -60,6 +60,7 @@ class EsSpecTranslatorTest {
 
   @Test
   void seedPayload_bareCreateForm_truePrecreateWithoutStructureYieldsEmptyPayload() {
+
     EsSlotSpec spec = new EsSlotSpec("logs", null, new EsSeedSpec(List.of()));
     spec.setPrecreateResource(true);
     EsSeedPayload payload = EsSpecTranslator.toSeedPayload(spec);
@@ -169,6 +170,7 @@ class EsSpecTranslatorTest {
 
   @Test
   void seedPayload_twoArgMerge_structureFromPersistedDataFromRequest() {
+
     var persistedConfig = MAPPER.readTree("{\"settings\":{\"number_of_shards\":2}}");
     EsSlotSpec persisted = new EsSlotSpec("logs", persistedConfig, new EsSeedSpec(List.of()));
     List<Map<String, Object>> docs = List.of(Map.of("k", "v"));
@@ -179,6 +181,7 @@ class EsSpecTranslatorTest {
 
   @Test
   void seedPayload_twoArgMerge_emptyRequest_returnsNull() {
+
     EsSlotSpec persisted = new EsSlotSpec("logs", MAPPER.readTree("{}"), new EsSeedSpec(List.of()));
     assertThat(EsSpecTranslator.toSeedPayload(persisted, new EsSeedSpec(List.of()))).isNull();
     assertThat(EsSpecTranslator.toSeedPayload(persisted, null)).isNull();
@@ -186,6 +189,7 @@ class EsSpecTranslatorTest {
 
   @Test
   void seedPayload_twoArgDirect_bothEmpty_returnsNull() {
+
     assertThat(EsSpecTranslator.toSeedPayload((JsonNode) null, (EsSeedSpec) null)).isNull();
     assertThat(EsSpecTranslator.toSeedPayload((JsonNode) null, new EsSeedSpec(List.of()))).isNull();
   }
@@ -202,6 +206,7 @@ class EsSpecTranslatorTest {
 
   @Test
   void suffixValidator_tooLong_rejected() {
+
     assertThatThrownBy(() -> EsIndexSuffixValidator.validate("a".repeat(250), "indexSuffix"))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("too long");
@@ -209,6 +214,7 @@ class EsSpecTranslatorTest {
 
   @Test
   void suffixValidator_blank_rejectedWithBlankMessage() {
+
     assertThatThrownBy(() -> EsIndexSuffixValidator.validate(null, "indexSuffix"))
         .isInstanceOf(BadRequestException.class)
         .hasMessage("indexSuffix must not be blank");
@@ -219,6 +225,7 @@ class EsSpecTranslatorTest {
 
   @Test
   void suffixValidator_illegalChar_rejectedWithThreePartMessage() {
+
     assertThatThrownBy(() -> EsIndexSuffixValidator.validate("-abc", "indexSuffix"))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("indexSuffix '-abc' is invalid:")

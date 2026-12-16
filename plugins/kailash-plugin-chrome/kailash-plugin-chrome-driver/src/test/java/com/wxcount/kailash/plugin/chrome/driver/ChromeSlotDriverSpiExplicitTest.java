@@ -57,6 +57,7 @@ class ChromeSlotDriverSpiExplicitTest {
 
   @Test
   void acquireWithSnapshot_shellGuardFailsFast_beforeAnyNetwork() {
+
     assertThatThrownBy(() -> newDriver().acquireWithSnapshot(SHELL, null, "ref"))
         .isInstanceOf(InternalErrorException.class)
         .hasMessageContaining("has no bound instance");

@@ -79,6 +79,7 @@ class SlotFacadeAcquireWaitTest {
 
   @Test
   void acquire_failFastDelegatesAcquireOnce() {
+
     Slot expected = mock(Slot.class);
     SlotEntity claimed = mock(SlotEntity.class);
     when(claimed.getSlotId()).thenReturn("slot-1");
@@ -96,6 +97,7 @@ class SlotFacadeAcquireWaitTest {
 
   @Test
   void acquireWait_timesOutWithNoCapacity() {
+
     when(selfFacade.acquireClaimInTransaction(any(), anyString(), any(), any()))
         .thenThrow(noCapacity());
 

@@ -36,6 +36,7 @@ public class TenantEntity {
   private Instant updatedAt;
 
   public TenantEntity() {
+
   }
 
   public String getTenantId() {

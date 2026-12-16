@@ -2,6 +2,7 @@ import ApiClient from '../ApiClient';
 import SlotSpec from './SlotSpec';
 
 class AcquireRequest {
+
     constructor(spec) {
 
         AcquireRequest.initialize(this, spec);
@@ -35,6 +36,7 @@ class AcquireRequest {
     }
 
     static validateJSON(data) {
+
         for (const property of AcquireRequest.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));

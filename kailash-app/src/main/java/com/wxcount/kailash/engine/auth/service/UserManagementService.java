@@ -77,9 +77,11 @@ public class UserManagementService {
     String normalizedTenant = normalizeOptional(tenantId);
     String normalizedPool = normalizeOptional(agentPool);
     if (normalizedPool != null) {
+
       normalizedPool = normalizedPool.toUpperCase(Locale.ROOT);
     }
     if (role == UserRole.USER && normalizedTenant == null) {
+
       normalizedTenant = TenantRegistryService.DEFAULT_TENANT_ID;
     }
     validateOwnership(role, normalizedTenant, normalizedPool);
@@ -168,6 +170,7 @@ public class UserManagementService {
             "unknown tenantId: " + tenantId + " (not in the tenant registry)");
       }
     } else if (tenantId != null) {
+
       throw new BadRequestException(
           KailashErrorCode.INVALID_ARGUMENT, "PROVIDER agent accounts must not have a tenantId");
     }
@@ -190,6 +193,7 @@ public class UserManagementService {
         directory.current().orElseThrow(() -> directoryUnavailable("GET /api/users/me"));
     Optional<DirectoryUser> found = findDirectoryUser(snapshot, userId);
     if (found.isEmpty()) {
+
       snapshot =
           directory
               .currentFresh(snapshot)
@@ -209,6 +213,7 @@ public class UserManagementService {
   private RemoteUserDirectory requireRemoteDirectory(String operation) {
     RemoteUserDirectory directory = remoteUserDirectory.getIfAvailable();
     if (directory == null) {
+
       throw new InternalErrorException(
           SystemErrorCode.ILLEGAL_STATE,
           "RemoteUserDirectory not wired (should be present when kailash.auth.mode=external) - "

@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface TenantResponse {
+
     createdAt?: Date;
 
     providerFallback?: boolean;

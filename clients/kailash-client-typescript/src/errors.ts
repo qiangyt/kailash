@@ -43,6 +43,7 @@ export class KailashApiError extends Error {
       return KailashApiError.fromResponseError(e);
     }
     if (e instanceof FetchError) {
+
       return new KailashApiError(0, e.cause.message);
     }
     if (e instanceof TypeError) {

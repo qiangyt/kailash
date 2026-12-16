@@ -39,6 +39,7 @@ class UserFacadeTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(JsonMapper.builder().build());
   }
 
@@ -151,6 +152,7 @@ class UserFacadeTest {
 
   @Test
   void localMode_zeroBehaviorChange_facadeWritesGoThrough() {
+
     when(userManagementService.create(any(), any(), any(), eq(UserRole.USER), any(), any()))
         .thenReturn(entity());
     assertThat(facade.create("plain", "nick", "pw-12345678", UserRole.USER, null, null))

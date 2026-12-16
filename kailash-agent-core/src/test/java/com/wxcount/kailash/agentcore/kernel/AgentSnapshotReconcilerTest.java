@@ -31,6 +31,7 @@ class AgentSnapshotReconcilerTest {
 
   @BeforeEach
   void setUp() {
+
     reconciler = new AgentSnapshotReconciler(dir);
   }
 
@@ -116,6 +117,7 @@ class AgentSnapshotReconcilerTest {
 
       assertThat(lockedReconciler.reconcile(Set.of(), Instant.now())).isEmpty();
     } finally {
+
       Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwx------"));
     }
   }

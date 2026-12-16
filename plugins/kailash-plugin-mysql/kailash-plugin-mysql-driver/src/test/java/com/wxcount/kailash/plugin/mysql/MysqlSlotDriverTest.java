@@ -149,6 +149,7 @@ class MysqlSlotDriverTest {
 
   @Test
   void acquire_slotWithoutBoundInstance_throwsInternalError() {
+
     Slot slot = newSlot(SLOT_ID, "placeholder");
     MysqlSlotSpec spec = new MysqlSlotSpec("it_x", null, null);
 
@@ -700,6 +701,7 @@ class MysqlSlotDriverTest {
 
   @Test
   void deprovision_groupStillInUse_keepsUser() {
+
     MysqlSlotSpec spec1 = new MysqlSlotSpec("it_x", null, null);
     spec1.setRequestedCredentials(new SlotCredentials("u1", "p1", null));
     Slot slot1 = newSlot(SLOT_ID, "placeholder");
@@ -749,6 +751,7 @@ class MysqlSlotDriverTest {
 
   @Test
   void deprovision_sweepsConsumerCreatedDatabasesInOwnPrefix() {
+
     when(jdbc.queryForList(anyString(), eq(String.class), any()))
         .thenReturn(List.of("kg-" + DERIVED_HEX + "-extra", "kg-" + DERIVED_HEX + "foo"));
 
@@ -958,6 +961,7 @@ class MysqlSlotDriverTest {
 
   @Test
   void deprovision_afterProcessRestart_registryEmpty_dropsUserIdempotently() {
+
     String database = "kg-" + DERIVED_HEX + "-it_x";
     SlotCredentials persisted = new SlotCredentials("ku_" + DERIVED_HEX, "somepass", null);
     Slot slot =
@@ -1075,6 +1079,7 @@ class MysqlSlotDriverTest {
   }
 
   private Slot newSlot(String id, String resourceName) {
+
     return new Slot(
         id,
         "mysql",

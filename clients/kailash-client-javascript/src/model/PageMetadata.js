@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class PageMetadata {
+
     constructor() {
 
         PageMetadata.initialize(this);

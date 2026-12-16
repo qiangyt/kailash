@@ -7,6 +7,7 @@ package com.wxcount.kailash.sdk.test.harness;
 public final class DriverContractProfile {
 
   public enum LogsSupport {
+
     PAGED,
 
     EMPTY_PAGE,
@@ -15,6 +16,7 @@ public final class DriverContractProfile {
   }
 
   public enum StatsFailureStyle {
+
     SENTINEL,
 
     THROW,

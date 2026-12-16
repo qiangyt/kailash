@@ -497,6 +497,7 @@ class RedisNsSlotDriverTest {
         .hasCauseInstanceOf(CamelliaAdminBackendException.class)
         .satisfies(
             e -> {
+
               assertThat(e.getCause().getSuppressed())
                   .anySatisfy(
                       suppressed ->
@@ -1528,6 +1529,7 @@ class RedisNsSlotDriverTest {
                 try (Socket socket = server.accept()) {
                   serve(socket, denyCommand);
                 } catch (IOException ignored) {
+
                 }
               },
               "mini-resp-stub");

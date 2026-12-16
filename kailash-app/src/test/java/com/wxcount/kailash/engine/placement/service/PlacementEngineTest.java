@@ -131,6 +131,7 @@ class PlacementEngineTest {
           + " binding set gets an explicit 409 (the real domain narrowing happens at the placement"
           + " entry groupBoundOf, §5.5)")
   void dualTenantSameGroupNameInvisibleViaTenantFilter() {
+
     InstanceEntity own = inst("inst-a", "tenant-a", "site-main", "agent-a", 3, 0);
     InstanceEntity otherTenant = inst("inst-b", "tenant-b", "site-main", "agent-b", 3, 0);
     PlacementDecision decision =
@@ -388,6 +389,7 @@ class PlacementEngineTest {
       "snapshot routing > credential group (§5.4): once candidates are pinned by the snapshot and"
           + " the group-bound instance is not among them -> the group check fails with 409")
   void snapshotRoutingBeatsGroupBinding() {
+
     InstanceEntity snapshotPinned = inst("inst-a", "tenant-a", "site-main", "agent-a", 3, 0);
     PlacementDecision decision =
         PlacementEngine.select(

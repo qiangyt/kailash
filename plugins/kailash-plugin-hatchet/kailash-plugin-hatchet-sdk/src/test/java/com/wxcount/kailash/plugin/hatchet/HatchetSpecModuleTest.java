@@ -26,6 +26,7 @@ class HatchetSpecModuleTest {
 
   @Test
   void slotSpecType_isSlotSpecSubtype() {
+
     org.junit.jupiter.api.Assertions.assertTrue(
         SlotSpec.class.isAssignableFrom(module.slotSpecType()));
   }

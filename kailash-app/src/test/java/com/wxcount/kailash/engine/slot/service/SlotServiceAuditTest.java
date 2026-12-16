@@ -97,6 +97,7 @@ class SlotServiceAuditTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
   }
@@ -493,6 +494,7 @@ class SlotServiceAuditTest {
 
   @Test
   void acquire_unknownCategoryBadRequest_notRecorded() {
+
     SlotService unknownCategoryService =
         new SlotService(
             new SpecModuleRegistry(List.of()),

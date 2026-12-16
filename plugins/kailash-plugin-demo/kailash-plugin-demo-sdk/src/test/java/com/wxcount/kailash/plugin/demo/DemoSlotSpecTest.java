@@ -20,6 +20,7 @@ class DemoSlotSpecTest {
 
   @Test
   void resourceName_isSlotIdPlaceholder() {
+
     assertEquals("demo-slot-9", new DemoSlotSpec("lbl", null).resourceName("slot-9"));
   }
 

@@ -18,6 +18,7 @@ import {
 } from './ResourceConnection';
 
 export interface SlotView {
+
     callerApp?: string;
 
     callerRun?: string;

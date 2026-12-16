@@ -54,6 +54,7 @@ public class EmbeddedAgentConfiguration {
       AgentStripeExecutor stripes,
       AgentDriverRegistry registry,
       AgentSnapshotReconciler reconciler) {
+
     stripes.onIdle(() -> reconciler.reconcilePendingIfIdle(() -> stripes.inflight() > 0));
     return new DefaultAgentKernel(stripes, registry);
   }

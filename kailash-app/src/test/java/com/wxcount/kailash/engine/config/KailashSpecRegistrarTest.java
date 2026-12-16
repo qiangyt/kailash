@@ -196,6 +196,7 @@ class KailashSpecRegistrarTest {
   @Test
   @DisplayName("conflictDetect: clean classpath -> allowed (no throw)")
   void conflictDetect_cleanClasspath_allowed() {
+
     assertThatCode(
             () ->
                 KailashSpecRegistrar.conflictDetect(Thread.currentThread().getContextClassLoader()))

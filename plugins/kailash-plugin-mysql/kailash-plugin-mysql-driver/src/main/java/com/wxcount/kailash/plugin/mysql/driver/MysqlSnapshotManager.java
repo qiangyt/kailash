@@ -99,6 +99,7 @@ final class MysqlSnapshotManager {
                     "JdbcTemplate DataSource is null (instance connection not initialized?)")
                 .getConnection();
         java.sql.Statement stmt = conn.createStatement()) {
+
       List<String> tableNames =
           jdbc.queryForList(
               "SELECT table_name FROM information_schema.tables"
@@ -226,6 +227,7 @@ final class MysqlSnapshotManager {
   }
 
   void restoreSameNamespace(SeedRequest req, String snapshotRef) {
+
   }
 
   @SuppressWarnings("PMD.CloseResource")
@@ -291,6 +293,7 @@ final class MysqlSnapshotManager {
   }
 
   void restoreCrossNamespace(SeedRequest req, String snapshotRef) {
+
   }
 
   private MysqlSnapshot loadSnapshotPayload(String snapshotRef) {
@@ -350,6 +353,7 @@ final class MysqlSnapshotManager {
     try (java.sql.Statement stmt = conn.createStatement()) {
       stmt.execute("SET FOREIGN_KEY_CHECKS=0");
       try {
+
         for (int i = snap.insertOrder().size() - 1; i >= 0; i--) {
           guardSnapshotIdentifier(
               snap.insertOrder().get(i), SlotErrorCode.RESTORE_FAILED, "table name");
@@ -359,6 +363,7 @@ final class MysqlSnapshotManager {
         for (String table : snap.insertOrder()) {
           TableDump dump = snap.tables().get(table);
           if (dump == null) {
+
             throw new InternalErrorException(
                 SlotErrorCode.RESTORE_FAILED,
                 "insertOrder references missing dump, table=" + table);
@@ -377,6 +382,7 @@ final class MysqlSnapshotManager {
                   + entry.getValue());
         }
       } finally {
+
         stmt.execute("SET FOREIGN_KEY_CHECKS=1");
       }
     }
@@ -400,6 +406,7 @@ final class MysqlSnapshotManager {
       java.sql.ResultSetMetaData meta = rs.getMetaData();
       int columnCount = meta.getColumnCount();
       for (int c = 1; c <= columnCount; c++) {
+
         guardSnapshotIdentifier(
             meta.getColumnLabel(c), SlotErrorCode.SNAPSHOT_FAILED, "column name");
         columns.add(meta.getColumnLabel(c));
@@ -503,6 +510,7 @@ final class MysqlSnapshotManager {
       Set<String> tableSet,
       Map<String, Set<String>> parentsOf,
       Map<String, Set<String>> childrenOf) {
+
     List<Map<String, Object>> fkRows =
         jdbc.queryForList(
             "SELECT kcu.table_name AS child_table, kcu.referenced_table_name AS parent_table"
@@ -546,6 +554,7 @@ final class MysqlSnapshotManager {
     Set<String> processed = new HashSet<>();
 
     while (!ready.isEmpty()) {
+
       String table = ready.pollFirst();
       processed.add(table);
       order.add(table);
@@ -559,6 +568,7 @@ final class MysqlSnapshotManager {
     }
 
     if (order.size() != tables.size()) {
+
       throw new InternalErrorException(
           SlotErrorCode.SNAPSHOT_FAILED,
           "FK cycle detected in database "

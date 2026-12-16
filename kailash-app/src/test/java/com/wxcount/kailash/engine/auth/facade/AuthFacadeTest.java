@@ -36,6 +36,7 @@ class AuthFacadeTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(JsonMapper.builder().build());
   }
 
@@ -78,6 +79,7 @@ class AuthFacadeTest {
       "local (default control): gate not triggered -- passes through to authTokenService.login"
           + " (rate limiting lives inside authenticateBasic, pinned by its own UT/IT)")
   void localMode_gateNotTriggered() {
+
     Mockito.when(authTokenService.login(Mockito.any(), Mockito.any()))
         .thenReturn(new LoginResult("tok-local", Instant.parse("2026-10-07T00:00:00Z")));
 

@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class LogsProbe {
+
     constructor() {
 
         LogsProbe.initialize(this);
@@ -33,6 +34,7 @@ class LogsProbe {
     }
 
     static validateJSON(data) {
+
         if (!Array.isArray(data['entries'])) {
             throw new Error("Expected the field `entries` to be an array in the JSON data but got " + data['entries']);
         }

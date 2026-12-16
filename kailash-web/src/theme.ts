@@ -27,6 +27,7 @@ export function initTheme(): void {
   if (stored === "dark" || stored === "light") {
     dark.value = stored === "dark";
   } else {
+
     dark.value = !window.matchMedia("(prefers-color-scheme: light)").matches;
   }
   applyTheme(dark.value);

@@ -76,6 +76,7 @@ class EsRuntimeConnectionOfGuardTest {
   @Test
   @DisplayName("performRawRequest: path 解析出无处理器协议的 URL → InternalErrorException（343-344 防御行）")
   void performRawRequest_malformedUrl_throwsInternalError() {
+
     assertThatThrownBy(
             () ->
                 EsRuntime.performRawRequest(

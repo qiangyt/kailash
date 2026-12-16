@@ -238,6 +238,7 @@ class InMemoryCredentialGroupStoreTest {
 
   @Test
   void missingGroupMessage_labelsPlatformTenant() {
+
     org.assertj.core.api.Assertions.assertThatThrownBy(
             () -> store.decrementAndRemoveIfZero("cat", "inst", null, "ghost"))
         .isInstanceOf(com.wxcount.common.exception.SystemException.class)

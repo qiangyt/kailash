@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface GaugeFieldDoc {
+
     description?: string;
 
     name?: string;

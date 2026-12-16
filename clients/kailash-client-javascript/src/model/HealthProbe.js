@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class HealthProbe {
+
     constructor() {
 
         HealthProbe.initialize(this);
@@ -30,6 +31,7 @@ class HealthProbe {
     }
 
     static validateJSON(data) {
+
         if (data['healthDetail'] && !(typeof data['healthDetail'] === 'string' || data['healthDetail'] instanceof String)) {
             throw new Error("Expected the field `healthDetail` to be a primitive type in the JSON string but got " + data['healthDetail']);
         }

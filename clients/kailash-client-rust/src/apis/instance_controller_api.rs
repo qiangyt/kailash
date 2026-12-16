@@ -10,6 +10,7 @@ pub enum ListInstancesError {
 }
 
 pub async fn list_instances(configuration: &configuration::Configuration, category: &str) -> Result<Vec<models::InstanceDescriptor>, Error<ListInstancesError>> {
+
     let p_path_category = category;
 
     let uri_str = format!("{}/api/categories/{category}/instances", configuration.base_path, category=crate::apis::urlencode(p_path_category));

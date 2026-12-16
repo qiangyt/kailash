@@ -268,6 +268,7 @@ public final class ChromeCdpRewriter implements CdpRelayHooks {
       return EventDecision.drop();
     }
     return switch (method) {
+
       case "Target.targetCreated",
           "Target.targetDestroyed",
           "Target.targetInfoChanged",

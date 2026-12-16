@@ -26,6 +26,7 @@ class AuditServiceTruncateTest {
 
   @org.junit.jupiter.api.BeforeAll
   static void installMetaJson() {
+
     com.wxcount.kailash.engine.config.KailashMetaJson.install(
         tools.jackson.databind.json.JsonMapper.builder().build());
   }

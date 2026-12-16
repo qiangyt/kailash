@@ -28,6 +28,7 @@ class AcquireResultTest {
 
   @Test
   void twoArgConstructor_connectionNull() {
+
     SlotCredentials creds = new SlotCredentials("user", "pass", null);
     AcquireResult result = new AcquireResult(creds, "kg_ab12");
     assertEquals(creds, result.credentials());

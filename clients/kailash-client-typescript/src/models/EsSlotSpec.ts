@@ -32,6 +32,7 @@ import {
 } from './JsonNode';
 
 export interface EsSlotSpec {
+
     callerApp: string;
 
     callerRun: string;

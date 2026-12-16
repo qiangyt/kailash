@@ -824,6 +824,7 @@ class MysqlSlotDriverSnapshotTest {
   }
 
   private Slot newSlot(String id, String resourceName) {
+
     return new Slot(
         id,
         "mysql",

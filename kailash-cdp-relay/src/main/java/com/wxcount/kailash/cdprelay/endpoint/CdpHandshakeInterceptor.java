@@ -120,6 +120,7 @@ public final class CdpHandshakeInterceptor implements HandshakeInterceptor {
           targetId);
       return true;
     } catch (ChromeUpstreamException e) {
+
       log.warn(
           "[cdp-relay] handshake upstream failure: slotId={} {} ({})",
           slotId,

@@ -89,7 +89,9 @@ public final class MysqldumpRunner {
     stdoutDrainer.start();
     stderrDrainer.start();
     try {
+
       if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+
         process.destroyForcibly();
         process.waitFor(DRAIN_JOIN_LIMIT_SECONDS, TimeUnit.SECONDS);
         boolean drained = joinDrain(stdoutDrainer) & joinDrain(stderrDrainer);
@@ -144,6 +146,7 @@ public final class MysqldumpRunner {
               + stderr);
     }
     if (!stderr.toString().isBlank()) {
+
       throw new InternalErrorException(
           SlotErrorCode.SNAPSHOT_FAILED,
           "mysqldump emitted warnings on stderr (database=" + database + "): " + stderr);

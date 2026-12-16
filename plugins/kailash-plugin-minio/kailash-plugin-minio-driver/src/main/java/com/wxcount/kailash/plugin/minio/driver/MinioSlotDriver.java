@@ -155,8 +155,10 @@ public class MinioSlotDriver implements SlotDriver {
       }
       return InstanceHealth.down("health/live HTTP " + statusCode);
     } catch (BadRequestException e) {
+
       throw e;
     } catch (InterruptedException e) {
+
       Thread.currentThread().interrupt();
       log.warn(
           "[minio-driver] instance probe failed: instance={}, reason={}",
@@ -254,6 +256,7 @@ public class MinioSlotDriver implements SlotDriver {
           groupState.createNewGroupOnInstance(
               ctx, spec, adminAccessKey, accessKey, secretKey, policyName, existingBuckets, bucket);
         } else {
+
           ctx.adminClient()
               .addCannedPolicy(
                   policyName,
@@ -265,6 +268,7 @@ public class MinioSlotDriver implements SlotDriver {
           bucketCreated = true;
         }
       } catch (BadRequestException e) {
+
         if (newGroup) {
           ctx.groups().abandonGroup(accessKey, tenantId);
         }
@@ -285,6 +289,7 @@ public class MinioSlotDriver implements SlotDriver {
       }
       ctx.groups().confirmJoin(accessKey, tenantId);
       if (newGroup) {
+
         groupStore.saveGroupHex(CATEGORY_ID, instanceName, tenantId, accessKey, hex);
         groupHexes.put(scopedGroupKey, hex);
         groupBuckets.put(scopedGroupKey, ConcurrentHashMap.newKeySet());
@@ -364,6 +369,7 @@ public class MinioSlotDriver implements SlotDriver {
       ConcurrentMap<String, Set<String>> groupBuckets = groupState.groupBucketsFor(instanceName);
       boolean knownGroup = groupHexes.containsKey(scopedGroupKey);
       if (knownGroup) {
+
         Set<String> finalRemainingArns =
             MinioGroupState.minusBucketArns(
                 MinioGroupState.bucketArns(
@@ -371,17 +377,20 @@ public class MinioSlotDriver implements SlotDriver {
                 bucket);
         try {
           if (!finalRemainingArns.isEmpty()) {
+
             ctx.adminClient()
                 .addCannedPolicy(
                     POLICY_PREFIX + groupHexes.get(scopedGroupKey),
                     MinioGroupState.policyJson(finalRemainingArns));
           }
         } catch (Exception adminFailure) {
+
           logDeprovisionDirty(req, bucket, adminFailure);
           throw new InternalErrorException(SlotErrorCode.DEPROVISION_FAILED, adminFailure);
         }
         boolean groupEmpty;
         try {
+
           groupEmpty = ctx.groups().leaveGroup(accessKey, tenantId);
         } catch (SystemException groupMissing) {
           log.info(
@@ -404,6 +413,7 @@ public class MinioSlotDriver implements SlotDriver {
           groupBuckets.getOrDefault(scopedGroupKey, Set.of()).remove(bucket);
         }
       } else {
+
         Set<String> finalRemainingArns =
             MinioGroupState.minusBucketArns(
                 groupState.scanGroupBucketArns(ctx.dataClient(), bucket), bucket);
@@ -445,6 +455,7 @@ public class MinioSlotDriver implements SlotDriver {
 
   @Override
   public void restoreSameNamespace(ShellRequest req, String snapshotRef) {
+
     snapshotOps.decodeSnapshot(snapshotRef);
     String bucket = MinioBucketSuffixValidator.validate(req.resourceName(), "resourceName");
     MinioClient dataClient = clients.dataClientFor(requireShellInstance(req));
@@ -538,6 +549,7 @@ public class MinioSlotDriver implements SlotDriver {
     String[] units = {"k", "m", "g", "t"};
     long divisor = 1024;
     for (int i = 0; i < units.length; i++) {
+
       if (bytes < divisor * 1024 || i == units.length - 1) {
         return String.format("%.1f%sb", bytes / (double) divisor, units[i]);
       }
@@ -601,6 +613,7 @@ public class MinioSlotDriver implements SlotDriver {
         bucketCreated,
         cause);
     if (bucketCreated) {
+
       try {
         MinioBucketOps.emptyAndRemoveBucket(ctx.dataClient(), bucket);
       } catch (Exception bucketCleanupFailure) {
@@ -619,6 +632,7 @@ public class MinioSlotDriver implements SlotDriver {
           () -> ctx.adminClient().deleteUser(accessKey), "acquire rollback delete user", accessKey);
       ctx.groups().abandonGroup(accessKey, tenantId);
     } else {
+
       adminClientQuietly(
           () ->
               ctx.adminClient()

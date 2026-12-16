@@ -79,6 +79,7 @@ class RedisConnectionTest {
 
   @Test
   void channelPrefixSchemaDescription_pinsKgPrefixForm() throws NoSuchFieldException {
+
     String description =
         RedisConnection.class
             .getDeclaredField("channelPrefix")

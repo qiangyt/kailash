@@ -2,6 +2,7 @@ import ApiClient from '../ApiClient';
 import AuditStatsBucket from './AuditStatsBucket';
 
 class AuditStatsGroup {
+
     constructor() {
 
         AuditStatsGroup.initialize(this);

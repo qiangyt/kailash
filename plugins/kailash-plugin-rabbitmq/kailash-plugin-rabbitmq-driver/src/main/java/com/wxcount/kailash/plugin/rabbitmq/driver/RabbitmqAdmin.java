@@ -52,6 +52,7 @@ public class RabbitmqAdmin {
     } catch (java.net.MalformedURLException
         | java.net.URISyntaxException
         | IllegalArgumentException e) {
+
       throw new BadRequestException(
           SystemErrorCode.INVALID_ARGUMENT,
           "invalid rabbitmq management url: " + managementUrl + " (instance=" + handle.name() + ")",

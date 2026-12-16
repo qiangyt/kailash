@@ -3,6 +3,7 @@ import PageMetadata from './PageMetadata';
 import Snapshot from './Snapshot';
 
 class PagedModelSnapshot {
+
     constructor() {
 
         PagedModelSnapshot.initialize(this);

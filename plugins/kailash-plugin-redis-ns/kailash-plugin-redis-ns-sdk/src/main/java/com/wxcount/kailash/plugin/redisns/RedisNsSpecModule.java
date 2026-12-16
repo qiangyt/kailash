@@ -26,6 +26,7 @@ public class RedisNsSpecModule implements SpecModule {
 
   @Override
   public Map<String, String> urlsOf(ResourceConnection connection, SlotCredentials credentials) {
+
     return ((RedisNsConnection) connection).deriveUrls(credentials);
   }
 
@@ -36,6 +37,7 @@ public class RedisNsSpecModule implements SpecModule {
 
   @Override
   public ShellSpec toShellSpec(SlotSpec spec) {
+
     return new ShellSpec(
         null, spec.precreateResource(), spec.requestedCredentials(), spec.version(), null, null);
   }
@@ -47,6 +49,7 @@ public class RedisNsSpecModule implements SpecModule {
 
   @Override
   public SeedPayload toSeedPayload(SlotSpec persistedSpec, SeedSpec requestSeed) {
+
     return toSeedPayload((RedisNsSeedSpec) requestSeed);
   }
 

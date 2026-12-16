@@ -100,6 +100,7 @@ public class HatchetSlotDriver implements SlotDriver {
     try (HatchetAdminSession _ = instanceClients.probeFor(instance).openSession()) {
       return InstanceHealth.up("management plane login ok: " + instance.managementUrl());
     } catch (BadRequestException e) {
+
       throw e;
     } catch (RuntimeException e) {
       log.warn(
@@ -148,6 +149,7 @@ public class HatchetSlotDriver implements SlotDriver {
       return new AcquireResult(new SlotCredentials(null, null, token), tenantId, connection);
     } catch (InternalErrorException e) {
       if (SlotErrorCode.PROVISION_FAILED.equals(e.getErrorCode())) {
+
         cleanupPartialTenantQuietly(req, admin, tenantId, "acquire");
         throw e;
       }
@@ -218,6 +220,7 @@ public class HatchetSlotDriver implements SlotDriver {
 
   @Override
   public void provision(SeedRequest req, SeedPayload payload) {
+
   }
 
   @Override
@@ -256,6 +259,7 @@ public class HatchetSlotDriver implements SlotDriver {
         throw new InternalErrorException(SlotErrorCode.DEPROVISION_FAILED, e);
       }
     } catch (RuntimeException e) {
+
       log.error(
           "[hatchet-driver] list tokens failed (non-HME): slotId={}, tenantId={}",
           slotId,
@@ -268,6 +272,7 @@ public class HatchetSlotDriver implements SlotDriver {
         admin.revokeToken(t.id());
       }
     } catch (RuntimeException e) {
+
       log.error(
           "[hatchet-driver] revoke tokens failed: slotId={}, tenantId={}", slotId, tenantId, e);
       throw new InternalErrorException(SlotErrorCode.DEPROVISION_FAILED, e);
@@ -301,6 +306,7 @@ public class HatchetSlotDriver implements SlotDriver {
 
   @Override
   public void restoreSameNamespace(SeedRequest req, String snapshotRef) {
+
   }
 
   @Override
@@ -401,6 +407,7 @@ public class HatchetSlotDriver implements SlotDriver {
     String host;
     int portFrom;
     if (endpoint.startsWith("[")) {
+
       int bracketEnd = endpoint.indexOf(']');
       if (bracketEnd < 0) {
         throw new BadRequestException(

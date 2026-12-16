@@ -18,6 +18,7 @@ import {
 } from './RedisPinnedSeedSpec';
 
 export interface RedisPinnedSlotSpec {
+
     callerApp: string;
 
     callerRun: string;

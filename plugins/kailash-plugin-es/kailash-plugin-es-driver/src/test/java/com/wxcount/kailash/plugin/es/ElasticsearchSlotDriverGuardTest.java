@@ -863,6 +863,7 @@ class ElasticsearchSlotDriverGuardTest {
   }
 
   private SeedRequest seedReq(Slot slot) {
+
     java.net.URI uri = java.net.URI.create(instanceHandle.endpoint());
     return new SeedRequest(
         slot.slotId(),

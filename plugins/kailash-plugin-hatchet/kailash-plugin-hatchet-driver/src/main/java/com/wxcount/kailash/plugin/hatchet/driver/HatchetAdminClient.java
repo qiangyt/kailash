@@ -225,10 +225,12 @@ public final class HatchetAdminClient implements AutoCloseable {
   }
 
   static boolean isSlugConflict(ClassicHttpResponse resp) {
+
     try {
       String body = readBody(resp.getEntity());
       return body.contains("already exists");
     } catch (IOException e) {
+
       log.warn(
           "[hatchet-admin] slug conflict detection failed to read body, treating as generic 400",
           e);

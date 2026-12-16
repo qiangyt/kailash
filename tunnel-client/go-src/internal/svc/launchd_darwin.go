@@ -13,7 +13,6 @@ import (
 )
 
 const (
-
 	LaunchdLabel = "com.wxcount.kailash-tunnel-client"
 
 	LaunchdUILabel = "com.wxcount.kailash-tunnel-client-ui"

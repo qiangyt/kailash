@@ -41,6 +41,7 @@ class ContractClosureTest {
 
   @Test
   void seedRequest_instanceFieldOnlyReachesDriver() {
+
     Set<String> allowed =
         Set.of("slotId", "resourceName", "slotCredentials", "connection", "instance", "tenantId");
     Set<String> actual =
@@ -61,6 +62,7 @@ class ContractClosureTest {
 
   @Test
   void shellRequest_carriesInstanceHandle_adminEntryOnlyHere() {
+
     Set<String> allowed =
         Set.of(
             "slotId",

@@ -3,6 +3,7 @@ import ResourceConnection from './ResourceConnection';
 import SlotCredentials from './SlotCredentials';
 
 class SlotView {
+
     constructor() {
 
         SlotView.initialize(this);
@@ -68,6 +69,7 @@ class SlotView {
     }
 
     static validateJSON(data) {
+
         if (data['callerApp'] && !(typeof data['callerApp'] === 'string' || data['callerApp'] instanceof String)) {
             throw new Error("Expected the field `callerApp` to be a primitive type in the JSON string but got " + data['callerApp']);
         }

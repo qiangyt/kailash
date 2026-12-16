@@ -2,6 +2,7 @@ import ApiClient from '../ApiClient';
 import CategoryDataVolume from './CategoryDataVolume';
 
 class LatestHour {
+
     constructor() {
 
         LatestHour.initialize(this);

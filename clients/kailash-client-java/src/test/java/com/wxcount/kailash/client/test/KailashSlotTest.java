@@ -283,6 +283,7 @@ class KailashSlotTest {
 
   @Test
   void categoryHatchet_constantIsHatchet() {
+
     assertThat(KailashSlot.CATEGORY_HATCHET).isEqualTo("hatchet");
     assertThat(hatchetSpec().category()).isEqualTo(KailashSlot.CATEGORY_HATCHET);
   }

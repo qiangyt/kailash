@@ -42,6 +42,7 @@ class AuditRetentionPropertiesTest {
 
   @Test
   void retentionZero_permanent_isLegal() {
+
     AuditRetentionProperties props = new AuditRetentionProperties();
     props.setRetention(Duration.ZERO);
     assertThatCode(props::validate).doesNotThrowAnyException();

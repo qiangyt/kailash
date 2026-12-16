@@ -40,6 +40,7 @@ class RedisSlotSpecTest {
 
   @Test
   void resourceName_isDbIndexPlaceholder() {
+
     RedisSlotSpec spec = new RedisSlotSpec(null);
     assertEquals("redis-db-slot-7", spec.resourceName("slot-7"));
   }

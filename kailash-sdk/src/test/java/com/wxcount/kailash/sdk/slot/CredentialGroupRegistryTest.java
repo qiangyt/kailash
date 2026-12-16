@@ -133,6 +133,7 @@ class CredentialGroupRegistryTest {
       "requested with null username (valid token form): joinGroup guard rejects with"
           + " must-carry-username+password")
   void join_incompleteRequest_fails() {
+
     assertThatThrownBy(
             () ->
                 registry.joinGroup(
@@ -401,6 +402,7 @@ class CredentialGroupRegistryTest {
   @Test
   @SuppressWarnings("unchecked")
   void sweepIfBloated_purgesExpiredKeysOnceLedgerExceedsThreshold() throws Exception {
+
     ConcurrentHashMap<Object, Deque<Instant>> failures = joinFailuresMap();
     Instant expired = Instant.now().minus(Duration.ofMinutes(6));
     for (int i = 0; i < 10_001; i++) {
@@ -424,6 +426,7 @@ class CredentialGroupRegistryTest {
   @Test
   @SuppressWarnings("unchecked")
   void sweepIfBloated_keepsFreshBucketsWhilePurgingExpiredOnes() throws Exception {
+
     ConcurrentHashMap<Object, Deque<Instant>> failures = joinFailuresMap();
     Instant now = Instant.now();
     Instant expired = now.minus(Duration.ofMinutes(6));
@@ -445,6 +448,7 @@ class CredentialGroupRegistryTest {
 
   @Test
   void sweepFailureBuckets_concurrentDeleteBeforeCompute_isDeterministic() {
+
     Instant now = Instant.parse("2026-12-03T00:00:00Z");
     Instant expired = now.minus(Duration.ofMinutes(6));
     Deque<Instant> freshDeque = new ConcurrentLinkedDeque<>(List.of(now));
@@ -500,6 +504,7 @@ class CredentialGroupRegistryTest {
   @Test
   @SuppressWarnings("unchecked")
   void sweepIfBloated_concurrentWithJoinLedgerUpdates_noUnexpectedFailure() throws Exception {
+
     int hammerKeys = 4;
     int fillerKeys = 10_000;
     int sweeps = 2_000;

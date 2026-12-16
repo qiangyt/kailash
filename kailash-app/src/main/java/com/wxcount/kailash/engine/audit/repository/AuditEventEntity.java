@@ -96,6 +96,7 @@ public class AuditEventEntity {
   private String clientIp;
 
   public AuditEventEntity() {
+
   }
 
   public Long getId() {

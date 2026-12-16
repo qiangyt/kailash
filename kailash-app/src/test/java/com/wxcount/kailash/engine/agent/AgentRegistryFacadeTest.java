@@ -59,6 +59,7 @@ class AgentRegistryFacadeTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(JsonMapper.builder().build());
   }
 
@@ -93,6 +94,7 @@ class AgentRegistryFacadeTest {
   }
 
   private AgentRegistryFacade facade(AgentOperationProperties properties) {
+
     when(instanceService.updateAgentInstanceHealthGuarded(
             anyString(),
             anyString(),
@@ -1341,6 +1343,7 @@ class AgentRegistryFacadeTest {
 
   @Test
   void alertLongDownAgent_missingRow_noOp() {
+
     when(agentRegistryService.findAgent("ghost")).thenReturn(java.util.Optional.empty());
 
     org.assertj.core.api.Assertions.assertThatCode(
@@ -1351,6 +1354,7 @@ class AgentRegistryFacadeTest {
 
   @Test
   void register_ownershipConflict_conflictInstanceNotLocatable_warnsAndAuditsFailure() {
+
     AgentRegistryFacade facade = facade();
     when(userManagementService.requireByUsername("agent-a"))
         .thenReturn(agentAccount("agent-a", "PROVIDER", null));

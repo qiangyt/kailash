@@ -100,6 +100,7 @@ public class AgentRegistryFacade {
               placement.weight(),
               request.instances());
     } catch (ConflictException e) {
+
       auditInstanceOwnershipConflict(principal.username(), request.instances(), e);
       throw e;
     }
@@ -130,6 +131,7 @@ public class AgentRegistryFacade {
               placement.weight(),
               request.instances());
     } catch (ConflictException e) {
+
       auditInstanceOwnershipConflict(embeddedProperties.getEmbeddedId(), request.instances(), e);
       throw e;
     }
@@ -189,6 +191,7 @@ public class AgentRegistryFacade {
               registerFlipContext(prior.previousAgentId()));
         }
         if (prior.wasDownMarked()) {
+
           recoveredFromDown.add(instanceKey(spec.category(), spec.name()));
         }
         auditService.record(
@@ -227,6 +230,7 @@ public class AgentRegistryFacade {
             .filter(row -> row != null && !agentId.equals(row.getAgentId()))
             .findFirst();
     if (clash.isEmpty()) {
+
       log.warn(
           "[agent-registry] ownership-conflict instance not locatable for audit (row deleted"
               + " concurrently between rollback and lookup), agentId={}, conflict={}",
@@ -325,6 +329,7 @@ public class AgentRegistryFacade {
   @Transactional
   public void heartbeatInTransaction(
       String agentId, List<AgentMessages.HeartbeatRequest.AgentInstanceHealth> instances) {
+
     List<InstanceEntity> owned = new ArrayList<>(instances.size());
     for (AgentMessages.HeartbeatRequest.AgentInstanceHealth health : instances) {
       InstanceEntity instance =
@@ -394,6 +399,7 @@ public class AgentRegistryFacade {
       instanceService.updateAgentInstanceGauges(
           health.category(), health.name(), agentId, health.gauges());
       if (applied == 0) {
+
         log.warn(
             "[agent-registry] heartbeat superseded by concurrent state change (verdict dropped,"
                 + " next beat re-evaluates), instance={}/{}, agentId={},"
@@ -571,6 +577,7 @@ public class AgentRegistryFacade {
           instanceService.markAgentInstanceDownStaleDetail(
               row.getCategory(), row.getName(), agentId, now, staleDetail);
       if (markedEpisode > 0) {
+
         markedDown.add(row.getCategory() + "/" + row.getName());
       }
     }

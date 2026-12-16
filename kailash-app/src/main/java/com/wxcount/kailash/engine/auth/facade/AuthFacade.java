@@ -76,9 +76,11 @@ public class AuthFacade implements AuthApi {
               .build());
       return result;
     } catch (IpLockedException e) {
+
       warnIpLockedThrottled(clientIp);
       throw e;
     } catch (UnauthorizedException e) {
+
       auditService.record(
           AuditEventRecord.builder()
               .eventType(AuditEventType.LOGIN_FAILED)

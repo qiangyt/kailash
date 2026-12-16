@@ -43,6 +43,7 @@ public class AuditService {
             @Override
             public void afterCompletion(int status) {
               if (status != STATUS_COMMITTED) {
+
                 if (log.isDebugEnabled()) {
                   log.debug(
                       "[audit] business transaction rolled back, dropping audit event, type={}",
@@ -63,6 +64,7 @@ public class AuditService {
     EntityManagerHolder holder =
         (EntityManagerHolder) TransactionSynchronizationManager.getResource(entityManagerFactory);
     if (holder == null) {
+
       throw new InternalErrorException(
           SystemErrorCode.CONFIGURATION_ERROR,
           "no EntityManager bound to current thread while transaction synchronization is active");

@@ -11,6 +11,7 @@ import {
 } from './Entry';
 
 export interface MinioSeedSpec {
+
     category?: string;
 
     empty?: boolean;

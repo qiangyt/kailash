@@ -63,6 +63,7 @@ class AgentDriverRegistryTest {
 
   @Test
   void serviceLoaderConstructorDiscoversClasspathModules() {
+
     AgentSpecModules modules = new AgentSpecModules();
 
     assertThat(modules.data()).isNotNull();

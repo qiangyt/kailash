@@ -72,6 +72,7 @@ class RedisPinnedSpecModuleTest {
 
   @Test
   void toSeedPayload_twoArg_takesRequestBodyContent() {
+
     RedisPinnedSlotSpec persisted = new RedisPinnedSlotSpec(null);
     assertThat(module.toSeedPayload(persisted, new RedisPinnedSeedSpec(List.of()))).isNull();
   }

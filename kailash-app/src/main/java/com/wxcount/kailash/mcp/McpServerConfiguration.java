@@ -31,6 +31,7 @@ public class McpServerConfiguration {
         .messageEndpoint(MCP_ENDPOINT)
         .contextExtractor(
             request -> {
+
               CurrentUser user = AuthContext.get();
               return McpTransportContext.create(Map.of(McpToolSupport.CONTEXT_KEY, user));
             })
@@ -60,6 +61,7 @@ public class McpServerConfiguration {
   @Bean
   ServletRegistrationBean<HttpServletStatelessServerTransport> mcpServlet(
       HttpServletStatelessServerTransport transport, McpStatelessSyncServer mcpStatelessServer) {
+
     ServletRegistrationBean<HttpServletStatelessServerTransport> registration =
         new ServletRegistrationBean<>(transport, MCP_ENDPOINT);
     registration.setAsyncSupported(true);

@@ -97,6 +97,7 @@ class SlotServiceReservedNameTest {
   }
 
   private static org.springframework.beans.factory.ObjectProvider<RelayLifecycle> noRelay() {
+
     return new org.springframework.beans.factory.ObjectProvider<>() {
       @Override
       public RelayLifecycle getIfAvailable() {

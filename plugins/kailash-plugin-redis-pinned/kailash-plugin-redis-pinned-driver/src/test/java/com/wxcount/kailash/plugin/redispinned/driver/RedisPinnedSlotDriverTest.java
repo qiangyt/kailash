@@ -1570,6 +1570,7 @@ class RedisPinnedSlotDriverTest {
   @Test
   void probeHealth_delFailsAfterSuccessfulSet_staysUp() throws Exception {
     try (MiniRespStub stub = MiniRespStub.start("DEL")) {
+
       when(catalog.require("redis-pinned", INSTANCE_NAME))
           .thenReturn(handleWith("redis://127.0.0.1:" + stub.port(), fullAttributes()));
       Slot probe =
@@ -1609,6 +1610,7 @@ class RedisPinnedSlotDriverTest {
                 try (Socket socket = server.accept()) {
                   serve(socket, denyCommand);
                 } catch (IOException ignored) {
+
                 }
               },
               "mini-resp-stub");

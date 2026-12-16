@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class ExchangeDecl {
+
     constructor(name, type) {
 
         ExchangeDecl.initialize(this, name, type);
@@ -32,6 +33,7 @@ class ExchangeDecl {
     }
 
     static validateJSON(data) {
+
         for (const property of ExchangeDecl.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));

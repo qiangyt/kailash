@@ -152,6 +152,7 @@ public class AgentConnectionRegistry {
           agentReconcileFacade.reconcileOnReconnect(connectionKey);
         }
         case NOTIFY_HEARTBEAT -> {
+
           if (agentRegistryFacade.isAgentIdentityValid(principal)) {
             agentRegistryFacade.heartbeat(
                 principal, decode(request.params(), AgentMessages.HeartbeatRequest.class));
@@ -180,6 +181,7 @@ public class AgentConnectionRegistry {
           e.getErrorCode().messageKey(),
           e.getMessage());
       if (NOTIFY_REGISTER.equals(request.method())) {
+
         disconnect(connectionKey, "register rejected: " + e.getMessage());
       }
     } catch (Exception e) {

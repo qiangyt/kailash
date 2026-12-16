@@ -18,6 +18,7 @@ import {
 } from './SpecFieldDoc';
 
 export interface CategoryDetail {
+
     category?: string;
 
     description?: string;

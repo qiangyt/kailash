@@ -18,6 +18,7 @@ import {
 } from './DemoSeedSpec';
 
 export interface DemoSlotSpec {
+
     callerApp: string;
 
     callerRun: string;

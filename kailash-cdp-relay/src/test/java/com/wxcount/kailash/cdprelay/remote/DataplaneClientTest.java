@@ -416,6 +416,7 @@ class DataplaneClientTest {
     if (status == 410) {
       assertThat(((BaseException) thrown).getErrorCode()).isEqualTo(SlotErrorCode.SLOT_TTL_EXPIRED);
     } else {
+
       assertThat(((BaseException) thrown).getErrorCode())
           .isNotEqualTo(SlotErrorCode.SLOT_TTL_EXPIRED);
     }

@@ -38,6 +38,7 @@ public final class ClasspathVersionConflictDetector {
       try {
         p = Path.of(url.toURI());
       } catch (Exception e) {
+
         if (log.isDebugEnabled()) {
           log.debug("[classpath-conflict] skip unparseable classpath url: {}", url, e);
         }
@@ -88,6 +89,7 @@ public final class ClasspathVersionConflictDetector {
         }
       }
     } catch (IOException | RuntimeException ex) {
+
       if (log.isDebugEnabled()) {
         log.debug("jar scan skipped: {}", jarPath, ex);
       }

@@ -3,6 +3,7 @@ import MysqlSeedSpec from './MysqlSeedSpec';
 import SlotCredentials from './SlotCredentials';
 
 class MysqlSlotSpec {
+
     constructor(callerApp, callerRun, timeoutSeconds) {
 
         MysqlSlotSpec.initialize(this, callerApp, callerRun, timeoutSeconds);
@@ -54,6 +55,7 @@ class MysqlSlotSpec {
     }
 
     static validateJSON(data) {
+
         for (const property of MysqlSlotSpec.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));

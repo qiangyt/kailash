@@ -39,12 +39,14 @@ public class KailashSpecRegistrar {
   @Bean
   SmartInitializingSingleton kailashPluginReconciler(SpecModuleRegistry specs) {
     return () -> {
+
       @SuppressWarnings("PMD.UseConcurrentHashMap")
       Map<String, String> seenByCategory = new HashMap<>();
       for (SpecModule module : specs.data()) {
         String name = SpecModuleRegistry.typeName(module.slotSpecType());
         String previous = seenByCategory.putIfAbsent(name, module.getClass().getName());
         if (previous != null) {
+
           throw configError(
               "kailash plugin category collision: category ["
                   + name

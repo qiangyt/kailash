@@ -231,6 +231,7 @@ class HatchetSnapshotSupportTest {
 
   @Test
   void restore_schedulesMoreThanBatch_splitsIntoBatches() {
+
     HatchetSnapshotSupport support = newSupport();
     Slot slot = acquiredSlot("s1");
     when(crons.list()).thenReturn(List.of());
@@ -311,6 +312,7 @@ class HatchetSnapshotSupportTest {
 
   @Test
   void restore_cancelPrecedesNamedEntityDeletion() {
+
     when(crons.list()).thenReturn(List.of());
     when(schedules.list()).thenReturn(List.of());
     when(rateLimits.list()).thenReturn(List.of());
@@ -340,6 +342,7 @@ class HatchetSnapshotSupportTest {
 
   @Test
   void restore_corruptPayload_throwsRestoreFailed() {
+
     snapshotStore.save("hatchet-snap-corrupt", new byte[] {1, 2, 3});
     HatchetSnapshotSupport support = newSupport();
     Slot slot = acquiredSlot("s-restore-corrupt");
@@ -353,6 +356,7 @@ class HatchetSnapshotSupportTest {
 
   @Test
   void restore_partialFailure_throwsRESTORE_FAILED_succeededPartNotRolledBack() {
+
     when(crons.list()).thenReturn(List.of());
     when(schedules.list()).thenReturn(List.of());
     when(rateLimits.list()).thenReturn(List.of());

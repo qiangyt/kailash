@@ -200,6 +200,7 @@ public final class DriverContractHarness {
       return;
     }
     try {
+
       if (catalog.find(driver.categoryId(), instance.name()).isEmpty()) {
         report.failure(
             "step3 probeInstanceHealth",
@@ -428,6 +429,7 @@ public final class DriverContractHarness {
       return;
     }
     if (snapshotRef == null) {
+
       report.step("step9 distribution skipped (no snapshot ref — see step7 failure)");
       return;
     }

@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface QueueDecl {
+
     arguments?: { [key: string]: object; };
 
     autoDelete?: boolean;

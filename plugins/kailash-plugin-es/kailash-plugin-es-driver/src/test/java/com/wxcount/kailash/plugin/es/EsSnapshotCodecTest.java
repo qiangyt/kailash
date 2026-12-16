@@ -20,6 +20,7 @@ class EsSnapshotCodecTest {
 
   @Test
   void roundtrip_typical() {
+
     Map<String, Object> rich = new HashMap<>();
     rich.put("title", "titre-café");
     rich.put("chunk_index", 3);

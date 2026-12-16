@@ -69,6 +69,7 @@ class SlotStatsRollupRepositoryTest {
   private static final Instant H2 = BASE.plusSeconds(7200);
 
   static {
+
     try {
       Files.createDirectories(DB_PATH.getParent());
       Files.deleteIfExists(DB_PATH);
@@ -167,6 +168,7 @@ class SlotStatsRollupRepositoryTest {
   @Test
   @DisplayName("initRollupState: first run creates the single row (id=1) at baseline")
   void initRollupStateCreatesSingleRow() {
+
     transactionTemplate.executeWithoutResult(tx -> rollupStateRepository.deleteAll());
     assertThat(rollupStateRepository.count()).isZero();
 
@@ -179,6 +181,7 @@ class SlotStatsRollupRepositoryTest {
   @Test
   @DisplayName("rollupHour on empty hour: no hourly rows, watermark advances, re-claim rejected")
   void emptyHourAdvancesWatermarkWithNoRows() {
+
     seedStateAt(H0);
 
     boolean claimed = transactionTemplate.execute(tx -> slotStatsFacade.rollupHour(H1));
@@ -195,6 +198,7 @@ class SlotStatsRollupRepositoryTest {
   @DisplayName(
       "rollupHour: groups per (hour, owner, tenant, agent, category); redo of same hour is idempotent")
   void rollupGroupsRowsAndRedoIsIdempotent() {
+
     transactionTemplate.executeWithoutResult(
         tx -> {
           sampleRepository.save(
@@ -276,6 +280,7 @@ class SlotStatsRollupRepositoryTest {
   @DisplayName(
       "rollupHour window is [hour, hour+1h): exact next-hour sample excluded from previous hour")
   void aggregationWindowHalfOpenOnNextHour() {
+
     transactionTemplate.executeWithoutResult(
         tx -> {
           sampleRepository.save(
@@ -306,6 +311,7 @@ class SlotStatsRollupRepositoryTest {
   @Test
   @DisplayName("deleteByHourBucket: removes exactly that hour's rows, other hours untouched")
   void deleteByHourBucketKeepsOtherHours() {
+
     transactionTemplate.executeWithoutResult(
         tx -> {
           SlotStatsHourlyEntity hour1 = new SlotStatsHourlyEntity();

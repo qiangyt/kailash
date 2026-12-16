@@ -18,6 +18,7 @@ class UserEntitySerializationTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(JsonMapper.builder().build());
   }
 

@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface BindingDecl {
+
     arguments?: { [key: string]: object; };
 
     destination: string;

@@ -45,6 +45,7 @@ final class PgSnapshotManager {
       PgInstanceConnections connections,
       SnapshotStore snapshotStore,
       SchemaDdlSource schemaDdlSource) {
+
     this.connections = Objects.requireNonNull(connections, "connections");
     this.snapshotStore = Objects.requireNonNull(snapshotStore, "snapshotStore");
     this.schemaDdlSource = Objects.requireNonNull(schemaDdlSource, "schemaDdlSource");
@@ -85,6 +86,7 @@ final class PgSnapshotManager {
       topoPlan = PgFkTopoPlanner.plan(jdbc, schema, tables);
 
       for (String table : tables) {
+
         PgIdentifierValidator.validate(table, "table");
         String qualifiedName = schema + "." + table;
         StringWriter writer = new StringWriter();
@@ -99,6 +101,7 @@ final class PgSnapshotManager {
               String.class,
               schema);
       for (String seqName : seqNames) {
+
         PgIdentifierValidator.validate(seqName, "sequence");
         Map<String, Object> row =
             jdbc.queryForMap("SELECT last_value, is_called FROM " + schema + "." + seqName);
@@ -170,6 +173,7 @@ final class PgSnapshotManager {
       throw new InternalErrorException(
           SlotErrorCode.RESTORE_FAILED, "snapshot not found, ref=" + snapshotRef);
     } catch (JacksonException | IllegalStateException | SnapshotStoreException e) {
+
       throw new InternalErrorException(
           SlotErrorCode.RESTORE_FAILED,
           "snapshot payload corrupt or unreadable, ref=" + snapshotRef,

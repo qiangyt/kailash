@@ -2,6 +2,7 @@ import ApiClient from '../ApiClient';
 import SlotStatsSample from './SlotStatsSample';
 
 class SlotStatsSamplePage {
+
     constructor() {
 
         SlotStatsSamplePage.initialize(this);

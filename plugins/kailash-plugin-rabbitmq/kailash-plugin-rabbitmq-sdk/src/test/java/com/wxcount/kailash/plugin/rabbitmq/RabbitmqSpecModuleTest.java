@@ -87,6 +87,7 @@ class RabbitmqSpecModuleTest {
 
   @Test
   void payloadType_isRabbitmqSeedPayload() {
+
     assertThat(module.payloadType()).isEqualTo(RabbitmqSeedPayload.class);
     assertThat(SeedPayload.class.isAssignableFrom(module.payloadType())).isTrue();
   }

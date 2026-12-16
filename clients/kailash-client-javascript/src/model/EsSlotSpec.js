@@ -5,6 +5,7 @@ import JsonNode from './JsonNode';
 import SlotCredentials from './SlotCredentials';
 
 class EsSlotSpec {
+
     constructor(callerApp, callerRun, timeoutSeconds) {
 
         EsSlotSpec.initialize(this, callerApp, callerRun, timeoutSeconds);
@@ -59,6 +60,7 @@ class EsSlotSpec {
     }
 
     static validateJSON(data) {
+
         for (const property of EsSlotSpec.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));

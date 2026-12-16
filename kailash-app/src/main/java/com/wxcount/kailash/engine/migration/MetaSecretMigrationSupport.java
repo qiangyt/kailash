@@ -121,6 +121,7 @@ public final class MetaSecretMigrationSupport {
             String value = rows.getString(2);
             batchLastKey = key;
             if (value.startsWith(PREFIX)) {
+
               encryptor.decrypt(value);
               count++;
               continue;

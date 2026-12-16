@@ -98,6 +98,7 @@ public class ChromeSlotDriver implements SlotDriver {
     try {
       statusCode = admin.fetchVersionStatusCode(instance.endpoint());
     } catch (ChromeCdpAdmin.ChromeCdpAdminException e) {
+
       log.warn(
           "[chrome-driver] instance probe failed: instance={}, reason={}",
           instance.name(),
@@ -105,6 +106,7 @@ public class ChromeSlotDriver implements SlotDriver {
           e);
       return InstanceHealth.down(e.getMessage());
     } catch (InterruptedException e) {
+
       Thread.currentThread().interrupt();
       log.warn(
           "[chrome-driver] instance probe failed: instance={}, reason={}",
@@ -118,8 +120,10 @@ public class ChromeSlotDriver implements SlotDriver {
       return InstanceHealth.up(
           "/json/version HTTP " + statusCode + ", browserContexts=" + ids.size(), Set.copyOf(ids));
     } catch (BadRequestException e) {
+
       throw e;
     } catch (RuntimeException e) {
+
       log.warn(
           "[chrome-driver] instance probe failed: instance={}, reason={}",
           instance.name(),
@@ -149,9 +153,11 @@ public class ChromeSlotDriver implements SlotDriver {
     Integer proxyPort = spec.proxyPort();
     InstanceHandle instance = requireShellInstance(req);
     if (proxyPort != null) {
+
       requireProxyPortAllowed(instance, req.tenantId(), proxyPort);
     }
     try {
+
       String contextId = admin.createShell(instance.endpoint(), proxyPort);
 
       ChromeConnection connection = connectionOf(publicBaseUrlOf(instance), req.slotId());
@@ -162,6 +168,7 @@ public class ChromeSlotDriver implements SlotDriver {
           contextId);
       return new AcquireResult(null, contextId, connection);
     } catch (ChromeCdpAdmin.ShellBuildException e) {
+
       disposeHalfBuiltContext(req, instance, e.contextId(), e.cause());
       throw unwrappedCause(e);
     }
@@ -171,6 +178,7 @@ public class ChromeSlotDriver implements SlotDriver {
       InstanceHandle instance, String tenantId, int proxyPort) {
     String raw = instance.attributes().get(PROXY_PORT_ALLOWLIST_ATTRIBUTE);
     if (!StringUtils.hasText(raw)) {
+
       throw new BadRequestException(
           SlotErrorCode.SPEC_FIELD_INVALID,
           "chrome instance "
@@ -249,6 +257,7 @@ public class ChromeSlotDriver implements SlotDriver {
 
   @Override
   public void provision(SeedRequest req, SeedPayload payload) {
+
     if (payload == null) {
       return;
     }

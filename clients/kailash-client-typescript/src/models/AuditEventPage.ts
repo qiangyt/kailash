@@ -11,6 +11,7 @@ import {
 } from './AuditEventView';
 
 export interface AuditEventPage {
+
     items?: Array<AuditEventView>;
 
     page?: number;

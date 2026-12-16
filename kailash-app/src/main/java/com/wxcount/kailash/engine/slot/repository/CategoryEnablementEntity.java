@@ -32,6 +32,7 @@ public class CategoryEnablementEntity {
   private boolean enabled;
 
   public CategoryEnablementEntity() {
+
   }
 
   public CategoryEnablementEntity(String category, boolean enabled) {

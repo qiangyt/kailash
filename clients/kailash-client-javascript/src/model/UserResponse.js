@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class UserResponse {
+
     constructor() {
 
         UserResponse.initialize(this);
@@ -39,6 +40,7 @@ class UserResponse {
     }
 
     static validateJSON(data) {
+
         if (data['agentPool'] && !(typeof data['agentPool'] === 'string' || data['agentPool'] instanceof String)) {
             throw new Error("Expected the field `agentPool` to be a primitive type in the JSON string but got " + data['agentPool']);
         }

@@ -51,6 +51,7 @@ class PgSnapshotCodecTest {
 
   @Test
   void roundtrip_cycleBatches() {
+
     PgSnapshot snap =
         new PgSnapshot(
             "slot-3",
@@ -109,6 +110,7 @@ class PgSnapshotCodecTest {
 
   @Test
   void decode_garbagePayload_failFast() {
+
     assertThatThrownBy(() -> PgSnapshotCodec.decode(new byte[] {1, 2, 3}))
         .isInstanceOf(JacksonException.class);
   }

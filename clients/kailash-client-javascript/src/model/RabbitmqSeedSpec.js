@@ -4,6 +4,7 @@ import ExchangeDecl from './ExchangeDecl';
 import QueueDecl from './QueueDecl';
 
 class RabbitmqSeedSpec {
+
     constructor() {
 
         RabbitmqSeedSpec.initialize(this);

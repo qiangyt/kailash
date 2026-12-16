@@ -72,12 +72,14 @@ class SlotFacadeReleaseTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
   }
 
   @BeforeEach
   void setUp() {
+
     AuthContext.set("1", "test-root", UserRole.ROOT);
     slotStore = LoopbackRepositories.slotRepository();
     driver = mock(SlotDriver.class);
@@ -248,6 +250,7 @@ class SlotFacadeReleaseTest {
         buildFacade(
             sleeper -> {
               if (!rivalCommitted.getAndSet(true)) {
+
                 SlotEntity row = slotStore.findById(slotId).orElseThrow();
                 row.setStatus(SlotStatus.ALLOCATED);
                 slotStore.save(row);

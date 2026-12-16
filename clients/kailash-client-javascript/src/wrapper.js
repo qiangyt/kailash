@@ -90,6 +90,7 @@ export class KailashClient {
           if (typeof body.messageKey === "string") messageKey = body.messageKey;
         }
       } catch {
+
       }
       throw new KailashApiError(response.status, message, messageKey);
     }

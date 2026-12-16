@@ -1,7 +1,9 @@
 import superagent from "superagent";
 
 class ApiClient {
+
     constructor(basePath = 'http://localhost:18080') {
+
         this.basePath = basePath.replace(/\/+$/, '');
 
         this.authentications = {
@@ -92,6 +94,7 @@ class ApiClient {
     }
 
     isFileParam(param) {
+
         if (typeof require === 'function') {
             let fs;
             try {
@@ -211,6 +214,7 @@ class ApiClient {
 
         var data = response.body;
         if (data == null || (typeof data === 'object' && typeof data.length === 'undefined' && !Object.keys(data).length)) {
+
             data = response.text;
         }
 
@@ -250,6 +254,7 @@ class ApiClient {
 
         var contentType = this.jsonPreferredMime(contentTypes);
         if (contentType) {
+
             if(contentType != 'multipart/form-data') {
                 request.type(contentType);
             }
@@ -266,9 +271,11 @@ class ApiClient {
                 if (_formParams.hasOwnProperty(key)) {
                     let _formParamsValue = _formParams[key];
                     if (this.isFileParam(_formParamsValue)) {
+
                         request.attach(key, _formParamsValue);
                     } else if (Array.isArray(_formParamsValue) && _formParamsValue.length
                         && this.isFileParam(_formParamsValue[0])) {
+
                         _formParamsValue.forEach(file => request.attach(key, file));
                     } else {
                         request.field(key, _formParamsValue);
@@ -349,16 +356,20 @@ class ApiClient {
                 return data;
             default:
                 if (type === Object) {
+
                     return data;
                 } else if (typeof type.constructFromObject === 'function') {
+
                     return type.constructFromObject(data);
                 } else if (Array.isArray(type)) {
+
                     var itemType = type[0];
 
                     return data.map((item) => {
                         return ApiClient.convertToType(item, itemType);
                     });
                 } else if (typeof type === 'object') {
+
                     var keyType, valueType;
                     for (var k in type) {
                         if (type.hasOwnProperty(k)) {
@@ -379,6 +390,7 @@ class ApiClient {
 
                     return result;
                 } else {
+
                     return data;
                 }
         }
@@ -412,6 +424,7 @@ class ApiClient {
                     throw new Error("The variable `" + variable_name + "` in the host URL has invalid value " + variables[variable_name] + ". Must be " + server['variables'][variable_name]['enum_values'] + ".");
                 }
             } else {
+
                 url = url.replace("{" + variable_name + "}", server['variables'][variable_name]['default_value'])
             }
         }
@@ -434,6 +447,7 @@ class ApiClient {
 }
 
 ApiClient.CollectionFormatEnum = {
+
     CSV: ',',
 
     SSV: ' ',

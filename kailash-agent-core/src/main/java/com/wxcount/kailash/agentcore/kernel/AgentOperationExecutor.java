@@ -250,6 +250,7 @@ public class AgentOperationExecutor {
             return toRpcResponse(request.id(), outcome);
           });
     } catch (RuntimeException e) {
+
       received.remove(operation.id());
       RemoteErrors.ErrorPayload error = RemoteErrors.fromException(e);
       log.warn(
@@ -451,6 +452,7 @@ public class AgentOperationExecutor {
           mapper.writeValueAsString(
               kernel.probeStats(slotOf(operation, payload, category, instance)));
       case OP_RECONCILE -> {
+
         JsonNode slotsNode = payload.get("slots");
         if (slotsNode == null || !slotsNode.isArray()) {
           throw new BadRequestException(

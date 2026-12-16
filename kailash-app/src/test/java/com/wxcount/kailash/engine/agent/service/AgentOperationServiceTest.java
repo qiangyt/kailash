@@ -752,6 +752,7 @@ class AgentOperationServiceTest {
 
   @Test
   void remoteFailureRestoresParameterizedArgsFromWire() {
+
     BaseException embedded =
         new BadRequestException(KailashErrorCode.INVALID_ARGUMENT, new Object[] {"chrome"});
     when(jsonRpcServer.invoke(anyString(), anyString(), any(), any(Duration.class), any()))
@@ -1234,6 +1235,7 @@ class AgentOperationServiceTest {
             eq(AGENT_A), eq("slot.deprovision"), any(), any(Duration.class), any()))
         .thenAnswer(
             invocation -> {
+
               operations.values().stream()
                   .filter(
                       candidate ->
@@ -2348,6 +2350,7 @@ class AgentOperationServiceTest {
   }
 
   private void stubInvokeIncomplete() {
+
     when(jsonRpcServer.invoke(anyString(), anyString(), any(), any(Duration.class), any()))
         .thenReturn(new CompletableFuture<>());
   }

@@ -57,6 +57,7 @@ public class UserEntity {
   private Instant updatedAt;
 
   public UserEntity() {
+
   }
 
   public String getId() {

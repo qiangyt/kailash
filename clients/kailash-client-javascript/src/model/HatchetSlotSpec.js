@@ -2,6 +2,7 @@ import ApiClient from '../ApiClient';
 import SlotCredentials from './SlotCredentials';
 
 class HatchetSlotSpec {
+
     constructor(callerApp, callerRun, timeoutSeconds) {
 
         HatchetSlotSpec.initialize(this, callerApp, callerRun, timeoutSeconds);
@@ -44,6 +45,7 @@ class HatchetSlotSpec {
     }
 
     static validateJSON(data) {
+
         for (const property of HatchetSlotSpec.RequiredProperties) {
             if (!data.hasOwnProperty(property)) {
                 throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));

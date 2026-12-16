@@ -41,6 +41,7 @@ public final class EsIndexSuffixValidator {
   private static final Pattern SUFFIX_PATTERN = Pattern.compile("^[a-z0-9][a-z0-9_-]{0,242}$");
 
   private EsIndexSuffixValidator() {
+
   }
 
   /**

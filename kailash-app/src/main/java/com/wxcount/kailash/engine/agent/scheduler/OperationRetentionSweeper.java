@@ -28,6 +28,7 @@ public class OperationRetentionSweeper implements SchedulingConfigurer {
 
   @Override
   public void configureTasks(ScheduledTaskRegistrar taskRegistrar) {
+
     taskRegistrar.addFixedDelayTask(
         this::alertStuckOnce, properties.getOperationRetentionScanInterval());
 

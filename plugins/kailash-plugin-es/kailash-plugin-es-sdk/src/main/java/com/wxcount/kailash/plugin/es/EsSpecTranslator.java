@@ -61,6 +61,7 @@ public final class EsSpecTranslator {
    * translation layer cannot check it).
    */
   public static EsSeedPayload toSeedPayload(EsSlotSpec spec) {
+
     if (spec.indexSuffix() == null
         && (spec.indexConfig() != null || (spec.seed() != null && !spec.seed().isEmpty()))) {
       throw new BadRequestException(

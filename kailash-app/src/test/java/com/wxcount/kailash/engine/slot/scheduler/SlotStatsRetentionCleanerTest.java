@@ -45,6 +45,7 @@ class SlotStatsRetentionCleanerTest {
 
   @Test
   void cleaner_deletesRowsOlderThanRetention() {
+
     properties.setRetention(Duration.ofDays(30));
 
     when(slotStatsFacade.sweepRetention(
@@ -67,6 +68,7 @@ class SlotStatsRetentionCleanerTest {
 
   @Test
   void cleaner_retentionZero_noTaskRegistered() {
+
     properties.setRetention(Duration.ZERO);
 
     cleaner.configureTasks(taskRegistrar);
@@ -77,6 +79,7 @@ class SlotStatsRetentionCleanerTest {
 
   @Test
   void cleaner_retentionNegative_noTaskRegistered() {
+
     properties.setRetention(Duration.ofSeconds(-1));
 
     cleaner.configureTasks(taskRegistrar);
@@ -87,6 +90,7 @@ class SlotStatsRetentionCleanerTest {
 
   @Test
   void cleaner_normalRetention_taskRegisteredWithScanInterval() {
+
     properties.setRetention(Duration.ofDays(30));
     properties.setRetentionScanInterval(Duration.ofSeconds(1));
 
@@ -97,6 +101,7 @@ class SlotStatsRetentionCleanerTest {
 
   @Test
   void cleaner_sweepFailure_loggedNotThrown() {
+
     properties.setRetention(Duration.ofDays(30));
     when(slotStatsFacade.sweepRetention(any(Instant.class)))
         .thenThrow(new RuntimeException("DB connection lost"));

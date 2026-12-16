@@ -122,6 +122,7 @@ class HatchetSlotDriverTest {
   }
 
   private static Slot slotOf(String slotId) {
+
     return new Slot(
         slotId,
         "hatchet",
@@ -281,6 +282,7 @@ class HatchetSlotDriverTest {
 
   @Test
   void acquire_slugConflict_revokesThenReusesAndRecreates() throws SQLException {
+
     when(session.createTenant("kailash-slot-s1", "kailash-slot-s1"))
         .thenThrow(new TenantSlugConflictException("slug conflict"));
     when(session.findTenantBySlug("kailash-slot-s1"))
@@ -438,6 +440,7 @@ class HatchetSlotDriverTest {
 
   @Test
   void deprovision_tenantAlreadyGone_deleteTenantStillIdempotent() throws SQLException {
+
     HatchetSlotDriver d = newDriver();
     Slot slot = slotWithTenant("s1");
     when(admin.listTokens(TENANT_ID))
@@ -452,6 +455,7 @@ class HatchetSlotDriverTest {
 
   @Test
   void deprovision_listTokensNon404Failure_throwsDEPROVISION_FAILED() throws SQLException {
+
     HatchetSlotDriver d = newDriver();
     Slot slot = slotWithTenant("s1");
     when(admin.listTokens(TENANT_ID))
@@ -471,6 +475,7 @@ class HatchetSlotDriverTest {
 
   @Test
   void deprovision_listTokensNonHmeFailure_throwsDEPROVISION_FAILED() throws SQLException {
+
     HatchetSlotDriver d = newDriver();
     Slot slot = slotWithTenant("s1");
     when(admin.listTokens(TENANT_ID))

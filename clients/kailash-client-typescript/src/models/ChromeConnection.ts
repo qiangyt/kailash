@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface ChromeConnection {
+
     category?: string;
 
     host?: string;

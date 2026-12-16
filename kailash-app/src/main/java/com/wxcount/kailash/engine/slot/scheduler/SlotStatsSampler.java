@@ -32,6 +32,7 @@ public class SlotStatsSampler implements SchedulingConfigurer {
 
   @Override
   public void configureTasks(ScheduledTaskRegistrar taskRegistrar) {
+
     if (!properties.isEnabled()) {
       log.info(
           "[slot-stats] sampler disabled (kailash.slot-stats.enabled=false), no sampling task"
@@ -56,6 +57,7 @@ public class SlotStatsSampler implements SchedulingConfigurer {
     int skipped = 0;
     for (SlotEntity slot : slots) {
       try {
+
         ProbeResult.StatsProbe stats = slotStatsFacade.probeStats(slot);
         slotStatsFacade.insertSample(slot, stats);
         recordRecovery(slot);

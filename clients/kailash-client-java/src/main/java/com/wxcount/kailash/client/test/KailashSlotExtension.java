@@ -59,6 +59,7 @@ public final class KailashSlotExtension
 
   @Override
   public void beforeAll(ExtensionContext context) {
+
     if (slot == null) {
       slot = acquireSlot();
     }
@@ -78,6 +79,7 @@ public final class KailashSlotExtension
 
   @Override
   public void beforeEach(ExtensionContext context) {
+
     if (restoreEnabled) {
       slot.restore();
     }
@@ -86,6 +88,7 @@ public final class KailashSlotExtension
   @SuppressWarnings("PMD.NullAssignment")
   @Override
   public void afterAll(ExtensionContext context) throws Exception {
+
     if (isNestedClass(context)) {
       return;
     }

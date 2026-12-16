@@ -53,6 +53,7 @@ final class MysqlSlotLifecycle {
       try {
         url = JdbcUrlParser.parse(endpoint);
       } catch (JdbcUrlParseException e) {
+
         throw new BadRequestException(
             SlotErrorCode.SPEC_FIELD_INVALID,
             "invalid mysql instance endpoint: " + e.getMessage(),
@@ -122,6 +123,7 @@ final class MysqlSlotLifecycle {
     String suffix = spec.suffix();
     boolean hasSuffix = suffix != null && !suffix.isEmpty();
     if (hasSuffix) {
+
       MysqlIdentifierValidator.validateSuffix(suffix, "suffix");
     }
     JdbcTemplate jdbc = connections.jdbcFor(connections.requireShellInstance(req));
@@ -130,11 +132,13 @@ final class MysqlSlotLifecycle {
     CredentialGroupRegistry groups = groupsFor(req.instance());
 
     synchronized (lock) {
+
       String tenantId = req.tenantId();
       CredentialGroupRegistry.GroupMembership membership =
           groups.joinGroup(
               spec.requestedCredentials(),
               () -> {
+
                 String userName =
                     USER_PREFIX
                         + SlotNameDeriver.hexOf(
@@ -146,6 +150,7 @@ final class MysqlSlotLifecycle {
 
       String database = null;
       try {
+
         database =
             SlotNameDeriver.derive(
                 req.slotId(),
@@ -155,6 +160,7 @@ final class MysqlSlotLifecycle {
         jdbc.execute("DROP DATABASE IF EXISTS `" + database + "`");
         jdbc.execute("CREATE DATABASE `" + database + "`");
         if (membership.newGroup()) {
+
           if (spec.requestedCredentials() != null
               && userAccountExists(jdbc, spec.requestedCredentials().username())) {
             throw new BadRequestException(
@@ -184,6 +190,7 @@ final class MysqlSlotLifecycle {
 
         groups.confirmJoin(membership.username(), tenantId);
       } catch (BadRequestException e) {
+
         dropDatabaseQuietly(jdbc, database);
         if (membership.newGroup()) {
           groups.abandonGroup(membership.username(), tenantId);
@@ -231,6 +238,7 @@ final class MysqlSlotLifecycle {
         MysqlIdentifierValidator.validateIdentifier(req.resourceName(), "resourceName");
     try (java.sql.Connection conn = seedConnections.connect(req);
         java.sql.Statement stmt = conn.createStatement()) {
+
       stmt.execute("USE `" + database + "`");
       for (String sql : sqls) {
         stmt.execute(sql);
@@ -285,6 +293,7 @@ final class MysqlSlotLifecycle {
       try {
         groupEmpty = groups.leaveGroup(username, req.tenantId());
       } catch (SystemException groupMissing) {
+
         log.info(
             "[mysql-driver] deprovision group-row-missing recovery: group {} not in store (e.g. meta DB rebuilt while broker user remains), idempotent DROP USER IF EXISTS",
             username);
@@ -307,8 +316,10 @@ final class MysqlSlotLifecycle {
       }
       if (groupEmpty) {
         try {
+
           jdbc.execute("DROP USER IF EXISTS " + userLiteral(username));
         } catch (DataAccessException e) {
+
           log.error(
               "[mysql-driver] deprovision DROP USER failed (orphan user may remain, manual cleanup required): user={}",
               username,
@@ -354,6 +365,7 @@ final class MysqlSlotLifecycle {
             hexPrefix);
     for (String name : leftovers) {
       if (!name.startsWith(DATABASE_PREFIX + hex)) {
+
         log.warn(
             "[mysql-driver] sweep skipped out-of-prefix database: slotId={}, database={}",
             slotId,

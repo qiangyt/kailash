@@ -73,6 +73,7 @@ public class RemoteUserDirectory {
     try {
       URI.create(config.getIamBaseUrl()).toURL();
     } catch (IllegalArgumentException | MalformedURLException e) {
+
       throw new InternalErrorException(
           SystemErrorCode.CONFIGURATION_ERROR,
           "kailash.auth.external.iam-base-url is not a valid URL: " + config.getIamBaseUrl(),
@@ -158,6 +159,7 @@ public class RemoteUserDirectory {
       return Optional.empty();
     }
     if (response.statusCode() != 200) {
+
       log.warn(
           "[user-directory] directory fetch returned non-200: url={}, status={}, body={}",
           url,

@@ -4,6 +4,7 @@
 import { mapValues } from '../runtime';
 
 export interface RedisNsConnection {
+
     category?: string;
 
     host?: string;

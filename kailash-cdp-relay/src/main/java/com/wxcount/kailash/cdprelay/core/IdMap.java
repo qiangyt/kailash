@@ -45,6 +45,7 @@ final class IdMap {
   PendingCommand takeCommand(long upstreamId) {
     PendingCommand pending = downstreamByUpstream.remove(upstreamId);
     if (pending != null) {
+
       upstreamByDownstream.remove(pending.downstreamId(), upstreamId);
     }
     return pending;

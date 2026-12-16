@@ -82,6 +82,7 @@ public class AgentConnectionRunner implements ApplicationRunner, DisposableBean 
 
   @Override
   public void run(ApplicationArguments args) {
+
     AgentInstanceDeclarationValidator.validateDeclarations(properties, registry, catalog);
     client.onAck(executor::handleAck);
     client.onConnected(this::onConnected);

@@ -25,6 +25,7 @@ import {
 } from './BindingDecl';
 
 export interface RabbitmqSeedSpec {
+
     bindings?: Array<BindingDecl>;
 
     category?: string;

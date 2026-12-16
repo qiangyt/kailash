@@ -66,6 +66,7 @@ class AffinitySweeperTest {
   private static final Path DB_PATH = Path.of("target/kailash-ut/affinity-sweeper.db");
 
   static {
+
     try {
       Files.createDirectories(DB_PATH.getParent());
       Files.deleteIfExists(DB_PATH);

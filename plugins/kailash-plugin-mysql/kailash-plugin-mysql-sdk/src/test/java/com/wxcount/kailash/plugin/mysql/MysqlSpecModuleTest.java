@@ -64,6 +64,7 @@ class MysqlSpecModuleTest {
 
   @Test
   void payloadType_isMysqlSeedPayload() {
+
     assertEquals(MysqlSeedPayload.class, module.payloadType());
     assertTrue(SeedPayload.class.isAssignableFrom(module.payloadType()));
   }

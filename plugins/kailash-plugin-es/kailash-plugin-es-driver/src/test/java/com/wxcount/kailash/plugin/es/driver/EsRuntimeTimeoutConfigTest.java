@@ -49,6 +49,7 @@ class EsRuntimeTimeoutConfigTest {
     hangingServer.createContext(
         "/",
         exchange -> {
+
           exchange.getRequestBody().readAllBytes();
           try {
             Thread.sleep(HANG_MILLIS);

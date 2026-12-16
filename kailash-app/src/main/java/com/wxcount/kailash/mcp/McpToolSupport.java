@@ -42,6 +42,7 @@ public final class McpToolSupport {
       } catch (UnauthorizedException e) {
         CurrentUser user = (CurrentUser) context.get(CONTEXT_KEY);
         if (user == null) {
+
           throw new UnauthorizedException(AuthErrorCode.UNAUTHENTICATED);
         }
 

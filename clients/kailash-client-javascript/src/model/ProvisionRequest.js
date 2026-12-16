@@ -2,6 +2,7 @@ import ApiClient from '../ApiClient';
 import SeedSpec from './SeedSpec';
 
 class ProvisionRequest {
+
     constructor() {
 
         ProvisionRequest.initialize(this);
@@ -22,6 +23,7 @@ class ProvisionRequest {
     }
 
     static validateJSON(data) {
+
         if (data['spec']) {
           SeedSpec.validateJSON(data['spec']);
         }

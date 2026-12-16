@@ -472,6 +472,7 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void acquire_rejectsNonEsSpec() throws Exception {
+
     verify(indicesClient, never()).delete( any( java.util.function.Function.class));
 
     assertThat(requests).isEmpty();
@@ -750,6 +751,7 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void deprovision_afterProcessRestart_registryEmpty_deletesIdempotently() throws Exception {
+
     String index = "kg-" + DERIVED_HEX + "-it_x";
     SlotCredentials persisted = new SlotCredentials("ku_" + DERIVED_HEX, "somepass", null);
     Slot slot =
@@ -785,6 +787,7 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void deprovision_pureNamespaceGroupEmpty_sweepsConsumerCreatedIndices() throws Exception {
+
     List<String> consumerCreated =
         List.of(
             "kg-" + DERIVED_HEX + "-tenant_yuncui_knowledge",
@@ -941,6 +944,7 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void deprovision_groupHexParseFailure_throwsDeprovisionFailed() throws Exception {
+
     assertThatThrownBy(() -> driver.deprovision(shell(recoverySlot("not-a-namespace"))))
         .isInstanceOf(InternalErrorException.class);
 
@@ -1837,6 +1841,7 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void deprovision_groupZero_sweepsGroupTemplates_outOfNamespaceSkipped() throws Exception {
+
     when(indicesClient.getIndexTemplate(any(java.util.function.Function.class)))
         .thenAnswer(
             inv ->
@@ -2011,6 +2016,7 @@ class ElasticsearchSlotDriverTest {
   @Test
   void acquire_putRoleFails_rollbackIndexAndUserDeleteAlsoFail_continuesAndThrows()
       throws Exception {
+
     installStatusOverride(
         (method, path) -> {
           if ("PUT".equals(method) && path.startsWith("/_security/role/")) {
@@ -2121,6 +2127,7 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void acquire_requestedCredentialsForeignUserConflict_badRequest() throws Exception {
+
     mockEs.createContext(
         "/_security/user/foreign-acc",
         exchange -> {
@@ -2148,6 +2155,7 @@ class ElasticsearchSlotDriverTest {
 
   @Test
   void acquire_requestedCredentialsGroupReuse_skipsForeignUserProbe() throws Exception {
+
     java.util.concurrent.atomic.AtomicBoolean userCreated =
         new java.util.concurrent.atomic.AtomicBoolean(false);
     mockEs.createContext(

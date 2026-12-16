@@ -19,6 +19,7 @@ class SlotApiContractTest {
 
   @Test
   void slotApi_returnTypesMatchContract() throws NoSuchMethodException {
+
     Method acquire = SlotApi.class.getMethod("acquire", AcquireRequest.class);
     assertEquals(Slot.class, acquire.getReturnType(), "acquire should release");
 
@@ -49,12 +50,14 @@ class SlotApiContractTest {
 
   @Test
   void snapshotApi_returnTypesMatchContract() throws NoSuchMethodException {
+
     Method restore = SnapshotApi.class.getMethod("restore", String.class);
     assertEquals(void.class, restore.getReturnType(), "restore should return void");
   }
 
   @Test
   void probeApi_returnTypesMatchContract() throws NoSuchMethodException {
+
     Method health = ProbeApi.class.getMethod("health", String.class);
     assertEquals(
         ProbeResult.HealthProbe.class,

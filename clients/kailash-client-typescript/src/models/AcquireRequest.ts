@@ -11,6 +11,7 @@ import {
 } from './SlotSpec';
 
 export interface AcquireRequest {
+
     clientId?: string;
 
     idempotencyKey?: string;

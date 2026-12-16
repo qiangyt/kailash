@@ -95,6 +95,7 @@ class SlotServiceTransitionTest {
 
   @BeforeAll
   static void installMapper() {
+
     KailashMetaJson.install(
         JsonMapper.builder().registerSubtypes(EngineTestSlotSpec.class).build());
   }
@@ -583,6 +584,7 @@ class SlotServiceTransitionTest {
   @Test
   @DisplayName("claimStateNeutral: claim misses (0 rows) -> requireClaimable split throws")
   void claimStateNeutral_claimMiss_fallsToRequireClaimable() {
+
     when(slotStore.claimTransition(anyString(), any(), any(), any(Instant.class))).thenReturn(0);
     SlotEntity slot = seedSlot("snap-17", SlotStatus.ALLOCATED, null);
 

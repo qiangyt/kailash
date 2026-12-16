@@ -72,6 +72,7 @@ public class UsageService {
     List<SlotStatsHourlyEntity> hourlyRows;
     List<String> rowset;
     if (isRoot) {
+
       hourlyRows = hourlyRepository.findAll();
       auditRows = auditEventRepository.findAll(auditOwnerAttributedSpec());
       auditMetricRows =
@@ -80,6 +81,7 @@ public class UsageService {
               : auditEventRepository.findAll(auditMetricsSpec(from, to));
       rowset = rootRowset(auditRows, hourlyRows, ownerFilter);
     } else {
+
       hourlyRows = hourlyRepository.findByOwner(current.userId());
       rowset = List.of(current.userId());
       auditRows = auditEventRepository.findAll(auditOwnerEqualsSpec(current.userId()));

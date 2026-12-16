@@ -57,6 +57,7 @@ class KailashProxySecurityPluginTest {
 
   @BeforeAll
   static void initFixture() throws Exception {
+
     queueFactoryField = ServerConf.class.getDeclaredField("queueFactory");
     queueFactoryField.setAccessible(true);
     previousQueueFactory = queueFactoryField.get(null);
@@ -262,6 +263,7 @@ class KailashProxySecurityPluginTest {
 
   @Test
   void authThreeArg_usernameNotSlotForm_rejectedEvenIfReverseLookupPasses() {
+
     StubRouteConfProvider provider = standardProvider();
     provider.alwaysPassIdentity = new ClientIdentity(BID, SLOT_A, true);
     wiredPlugin(provider);
@@ -311,6 +313,7 @@ class KailashProxySecurityPluginTest {
 
   @Test
   void authProviderUnavailable_failClosed() {
+
     Command command = cmd("AUTH", USER_A, PWD_A);
     assertThat(execute(command).isPass()).isFalse();
 
@@ -381,6 +384,7 @@ class KailashProxySecurityPluginTest {
 
   @Test
   void selectInsideTransaction_pluginReplyPathFeedsExecSynthesis() {
+
     wiredPlugin(standardProvider());
     ChannelInfo channelInfo = authedChannel();
     channelInfo.setInTransaction(true);
@@ -485,6 +489,7 @@ class KailashProxySecurityPluginTest {
 
   @Test
   void clientSetinfo_wrongArity_syntaxError() {
+
     wiredPlugin(standardProvider());
     ProxyPluginResponse noArgs = execute(cmd("CLIENT", "SETINFO"));
     assertThat(noArgs.isPass()).isFalse();
@@ -542,6 +547,7 @@ class KailashProxySecurityPluginTest {
 
   @Test
   void auditWarn_neverContainsRawArgOrNewline() {
+
     wiredPlugin(standardProvider());
     Logger pluginLogger = (Logger) LoggerFactory.getLogger(KailashProxySecurityPlugin.class);
     ListAppender<ILoggingEvent> appender = new ListAppender<>();
@@ -684,6 +690,7 @@ class KailashProxySecurityPluginTest {
 
   @Test
   void managedCommandMatching_isCaseInsensitive() {
+
     wiredPlugin(standardProvider());
     assertThat(execute(cmd("info")).isPass()).isFalse();
     assertThat(execute(cmd("Select", "2")).isPass()).isFalse();

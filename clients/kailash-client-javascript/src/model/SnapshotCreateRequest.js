@@ -1,6 +1,7 @@
 import ApiClient from '../ApiClient';
 
 class SnapshotCreateRequest {
+
     constructor() {
 
         SnapshotCreateRequest.initialize(this);

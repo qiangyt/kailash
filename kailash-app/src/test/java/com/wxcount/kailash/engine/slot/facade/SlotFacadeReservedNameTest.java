@@ -94,6 +94,7 @@ class SlotFacadeReservedNameTest {
   @Test
   @DisplayName("requestedCredentials.username on reserved blacklist → 400 reserved (pre-placement)")
   void acquire_reservedAdminUsername_rejected400() {
+
     InstanceEntity entity = new InstanceEntity();
     entity.setCategory(CATEGORY);
     entity.setName("ut-pg");
@@ -150,6 +151,7 @@ class SlotFacadeReservedNameTest {
   @DisplayName(
       "acquire of an unknown category (no registration) -> fail-fast 400 UNKNOWN_CATEGORY at the claim stage")
   void acquire_unknownCategory_failsFast() {
+
     SlotDriver driverForUnknown = mock(SlotDriver.class);
     SlotService service2 =
         new SlotService(

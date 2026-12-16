@@ -18,6 +18,7 @@ import {
 } from './RedisSeedSpec';
 
 export interface RedisSlotSpec {
+
     callerApp: string;
 
     callerRun: string;

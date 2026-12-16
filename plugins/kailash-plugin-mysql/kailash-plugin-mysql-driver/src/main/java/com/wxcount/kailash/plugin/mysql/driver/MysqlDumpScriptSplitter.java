@@ -118,6 +118,7 @@ public final class MysqlDumpScriptSplitter {
       char c = script.charAt(i);
       into.append(c);
       if (c == '\\' && quote != '`') {
+
         if (i + 1 < n) {
           into.append(script.charAt(i + 1));
         }
@@ -125,6 +126,7 @@ public final class MysqlDumpScriptSplitter {
         continue;
       }
       if (c == quote) {
+
         if (i + 1 < n && script.charAt(i + 1) == quote) {
           into.append(quote);
           i += 2;
