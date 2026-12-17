@@ -2563,6 +2563,10 @@ retrying, so the server can recognize the same acquisition:</p>
   <code>400</code>). The server does not interpret it — it only guarantees that the
   triple (your account, the category, the key) is unique while the slot
   acquired with it is alive.</li>
+<li>The key goes at the <strong>top level</strong> of the acquire request (a sibling of
+  <code>spec</code>), <strong>not inside the spec</strong> — a stray field inside <code>spec</code> is rejected
+  with <code>400</code> instead of being silently ignored, so a misplaced key can no
+  longer look accepted while doing nothing.</li>
 <li><strong>Resending the same key with an identical <code>spec</code> returns the existing
   slot</strong> instead of creating a second one. The response has exactly the
   first acquire's shape; the TTL is <strong>not</strong> renewed — it stays fixed at the

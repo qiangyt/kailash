@@ -2469,7 +2469,7 @@
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"spec":{"category":"redis","callerApp":"my-app","callerRun":"run-1","timeoutSeconds":600},"idempotencyKey":"run-1:redis-main"}'</span>
 </code></pre></div>
-<p>一次获取一个键（<code>callerRun + ":" + 资源角色</code> 是个好拼法）；不同 category 的键天然独立、可共用。完整语义：<a href="../concepts/slots-lifecycle/#idempotent-acquire">幂等 acquire</a>。</p>
+<p>一次获取一个键（<code>callerRun + ":" + 资源角色</code> 是个好拼法）；不同 category 的键天然独立、可共用。键放在请求的<strong>顶层</strong>（如上面 curl 所示，<code>spec</code> 的同级）——放进 <code>spec</code> 里会被 <code>400 SYS-3007</code>（未知字段）拒绝，不再静默忽略。完整语义：<a href="../concepts/slots-lifecycle/#idempotent-acquire">幂等 acquire</a>。</p>
 <h2 id="acquire-fails-with-400-slot-1008-category_disabled">acquire 报 400 SLOT-1008 CATEGORY_DISABLED<a class="headerlink" href="#acquire-fails-with-400-slot-1008-category_disabled" title="Permanent link">&para;</a></h2>
 <p><strong>你看到：</strong> <code>400</code> + code <code>SLOT-1008</code>（<code>kailash.slot.category_disabled</code>），而 <code>GET /api/categories</code> 里明明列着这个 category。</p>
 <p><strong>原因：</strong> category 存在但被禁用。所有 category 缺省都是 disabled；部署时启用需要的那几个（仓库自带的 full 参考栈起栈即全量启用）。disabled 的 category 仍然可见、实例照常注册——只有 acquire 被门控。</p>

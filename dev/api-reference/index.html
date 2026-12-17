@@ -2628,7 +2628,13 @@ debugging, though they aren't part of public OpenAPI.</p>
   <code>PREFIX-NNNN</code> (for example <code>SLOT-1017</code>); the full list is
   <a href="#error-codes">below</a>. Bean-validation failures (a missing required field in
   the request body) surface as <code>400</code> with message key
-  <code>wxcount.validation.failed</code>.</li>
+  <code>wxcount.validation.failed</code>. Unknown request-body fields (a typo'd key, or a
+  field placed at the wrong level — e.g. <code>idempotencyKey</code> inside <code>spec</code>
+  instead of at the top level of the acquire request) are rejected with
+  <code>400 SYS-3007</code>; they used to be silently ignored, which made a mistyped
+  <code>idempotencyKey</code> look accepted while doing nothing. The <code>400</code> message names
+  the offending field; the MCP surface names it in the tool-error message the
+  same way.</li>
 <li><strong>Transitional states</strong> — an endpoint answered with <code>409 SLOT-1017</code>
   (<code>SLOT_TRANSITIONAL</code>) means another operation's driver I/O is in flight on
   the same slot; the
@@ -3544,6 +3550,28 @@ preconditions before resending it unchanged.</p>
 <td><code>KAILASH-4009</code></td>
 <td>504</td>
 <td>Upstream or upstream-agent timeout; also the engine-side fallback for a remote 504 response.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>System (<code>SYS-…</code>)</strong> — framework-level codes that surface on the HTTP API for malformed or unreadable request bodies and the 500 fallback:</p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>HTTP</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SYS-3001</code></td>
+<td>500</td>
+<td>Internal error fallback (unexpected server-side failure; details only in the server log).</td>
+</tr>
+<tr>
+<td><code>SYS-3007</code></td>
+<td>400</td>
+<td>Request body unreadable or rejected: broken JSON, a type mismatch, or an <strong>unknown field</strong> (typo'd key, or a field placed at the wrong level — e.g. <code>idempotencyKey</code> inside <code>spec</code> instead of at the top level of the acquire request). The response message names the offending field — <code>unknown field "idempotencyKey" for category "mysql" (valid fields: ...)</code> — with no Jackson internals leak (no class names, locations, or input values).</td>
 </tr>
 </tbody>
 </table>

@@ -2502,8 +2502,10 @@ by restoring the original request, using a new key, or releasing first:</p>
 </code></pre></div>
 <p>One key per logical acquisition (<code>callerRun + ":" + the resource's role</code> is
 a good shape); keys of different categories are independent and may be
-shared. Full semantics: <a href="../concepts/slots-lifecycle/#idempotent-acquire">Idempotent
-acquire</a>.</p>
+shared. The key sits at the <strong>top level</strong> of the request (a sibling of
+<code>spec</code>, as in the curl above) — putting it inside <code>spec</code> is rejected with
+<code>400 SYS-3007</code> (unknown field), not silently ignored. Full semantics:
+<a href="../concepts/slots-lifecycle/#idempotent-acquire">Idempotent acquire</a>.</p>
 <h2 id="acquire-fails-with-400-slot-1008-category_disabled">Acquire fails with 400 SLOT-1008 CATEGORY_DISABLED<a class="headerlink" href="#acquire-fails-with-400-slot-1008-category_disabled" title="Permanent link">&para;</a></h2>
 <p><strong>You see:</strong> <code>400</code> with code <code>SLOT-1008</code> (<code>kailash.slot.category_disabled</code>),
 possibly for a category that <code>GET /api/categories</code> clearly lists.</p>

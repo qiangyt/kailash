@@ -2302,10 +2302,11 @@
 <p>工具级错误以 <code>isError: true</code> 的结果返回，文本载荷形如 <code>ERROR &lt;code&gt; (&lt;messageKey&gt;):
 &lt;message&gt;</code>——错误码与 REST API 相同。</p>
 <p><code>acquire_slot</code> 的参数：<code>category</code> 与 <code>timeoutSeconds</code>（都必填）、<code>specJson</code>
-（category 专属字段）、<code>callerRun</code>、<code>whenFull</code>（<code>FAIL_FAST</code>/<code>WAIT</code>）、
-<code>snapshotId</code>（模板流程）、<code>idempotencyKey</code>（可选）——只要超时后可能重试
-acquire 就把键带上：同键 + 原样 spec 重发返回既有 slot 而不是建第二个，
-slot 释放后键随之释放可复用。见<a href="../../concepts/slots-lifecycle/#idempotent-acquire">幂等 acquire</a>。</p>
+（只放 category 专属字段——未知字段会被 <code>400 SYS-3007</code> 拒绝且消息点名字段）、<code>callerRun</code>、
+<code>whenFull</code>（<code>FAIL_FAST</code>/<code>WAIT</code>）、<code>snapshotId</code>（模板流程）、<code>idempotencyKey</code>
+（可选）——只要超时后可能重试 acquire 就把键带上：同键 + 原样 spec 重发返回既有 slot
+而不是建第二个，slot 释放后键随之释放可复用。键是工具的顶层参数，不是 <code>specJson</code>
+里的字段——放进去会被 <code>400 SYS-3007</code> 拒绝。见<a href="../../concepts/slots-lifecycle/#idempotent-acquire">幂等 acquire</a>。</p>
 <h2 id="troubleshooting">排障<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>每次调用都 401</strong>：检查账号凭证和 <code>Authorization</code> 请求头。Basic 凭证没有

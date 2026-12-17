@@ -2524,6 +2524,7 @@
 服务端才能把这次重试识别为同一次获取：</p>
 <ul>
 <li>键是 <strong>1–128 个 ASCII 可打印字符</strong>的字符串（空串、超长、含控制字符或非 ASCII 字符 → <code>400</code>）。服务端不解释键内容——只保证「你的账号 + 该 category + 该键」这个三元组在带键 slot 存活期间唯一。</li>
+<li>键放在 acquire 请求的<strong>顶层</strong>（<code>spec</code> 的同级），<strong>不要放进 <code>spec</code> 里</strong>——<code>spec</code> 里的多余字段现在以 <code>400</code> 拒绝（不再静默忽略），放错位置的键不会再「看起来被接受了、实际什么都没做」。</li>
 <li><strong>同键 + 完全相同的 <code>spec</code> 重发，返回既有 slot</strong>，不会建第二个。响应与首次 acquire 完全同形；TTL <strong>不续期</strong>——维持首次受理时刻定型。</li>
 <li>键只在 slot 行存活期间被绑定：release、sweeper 的回收、崩溃 acquire 的清理都会释放键供复用。键没有独立 TTL，也没有清理任务。</li>
 </ul>
