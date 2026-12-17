@@ -14,9 +14,40 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * redis-pinned slot's structured connection (category="redis-pinned", {@link ResourceConnection}
+ * subclass) — the shape of this class carried in the slot-level {@code connection} field (slotted
+ * resource routed through the proxy).
+ *
+ * <p>Class + fields instead of a record: a record cannot extend the abstract base class; the
+ * creator constructor is the Jackson deserialization entry (base {@code scheme}/{@code host}/{@code
+ * port} are filled afterwards through the base setters), and the full constructor is the Java-side
+ * shape the driver uses at acquire.
+ *
+ * <p>Pure data carrier + URL derivation — no instance reads: {@code host}/{@code port} are the
+ * proxy address, and {@code db} is the <b>pinned</b> db index (the resource name; server-side
+ * routing is pinned at acquire). {@code db} is view-only routing information: the client cannot
+ * SELECT (the proxy rejects it), so {@link #deriveUrls(SlotCredentials)} deliberately emits the
+ * {@code redis} key <b>without</b> a {@code /db} segment — carrying one would suggest the client
+ * may pick the db itself (same decision for redis-ns; the direct {@code redis} category is the one
+ * that carries the segment).
+ *
+ * <p>The {@code redisAuth} key adds the userinfo segment with the per-slot ACL username
+ * (two-argument AUTH — the proxy rejects single-argument AUTH outright). It exists only for the
+ * username+password credential group (a token group or null credentials yields the plain key only).
+ * Assembly/encoding goes exclusively through {@link ConnectionUrls}.
+ *
+ * <p>Value semantics (equals/hashCode over the full field set) are this class's responsibility —
+ * the base deliberately declares neither (see the base javadoc). No credential ever enters an
+ * instance of this class, so the default {@code toString()} is safe.
+ *
+ * @author kailash-plugin-redis-pinned
+ * @since 0.5.26
+ */
 @JsonTypeName("redis-pinned")
 public class RedisPinnedConnection extends ResourceConnection {
 
+  /** The pinned db index (view-only routing information — the client cannot SELECT). */
   @Schema(
       description =
           "The pinned db index (the resource name) - view-only routing information; the proxy "
@@ -24,11 +55,19 @@ public class RedisPinnedConnection extends ResourceConnection {
               + "segment.")
   private final Integer db;
 
+  /**
+   * Creator constructor — the Jackson deserialization entry (category-specific fields only; the
+   * base trio arrives through the base setters).
+   */
   public RedisPinnedConnection(@JsonProperty("db") Integer db) {
     super(null, null, null);
     this.db = db;
   }
 
+  /**
+   * Full constructor — the Java-side construction shape the driver uses at acquire (base fields via
+   * super).
+   */
   public RedisPinnedConnection(String scheme, String host, Integer port, Integer db) {
     super(scheme, host, port);
     this.db = db;
@@ -39,6 +78,14 @@ public class RedisPinnedConnection extends ResourceConnection {
     return "redis-pinned";
   }
 
+  /**
+   * Derives the category's url key set from this connection + this call's credentials — computed at
+   * the exit, never persisted (see {@code SpecModule#urlsOf}).
+   *
+   * @param credentials the slot's credentials (null or a token group = the plain key only)
+   * @return ordered key → URL map ({@code redis} <b>without</b> a {@code /db} segment, {@code
+   *     redisAuth?})
+   */
   @SuppressWarnings("PMD.UseConcurrentHashMap")
   public Map<String, String> deriveUrls(SlotCredentials credentials) {
 
@@ -55,11 +102,13 @@ public class RedisPinnedConnection extends ResourceConnection {
     return urls;
   }
 
+  /** The pinned db index (view-only). */
   @JsonProperty("db")
   public Integer db() {
     return db;
   }
 
+  /** Value semantics over the full field set — see the class javadoc. */
   @Override
   public boolean equals(Object o) {
     return o instanceof RedisPinnedConnection other

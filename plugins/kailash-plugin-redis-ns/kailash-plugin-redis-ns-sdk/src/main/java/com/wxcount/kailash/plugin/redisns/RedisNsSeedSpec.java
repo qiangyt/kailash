@@ -12,6 +12,18 @@ import com.wxcount.kailash.sdk.dto.SeedSpec;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
+/**
+ * redis-ns seed spec (category="redis-ns") — entry shape identical to the direct {@code redis}
+ * category; the semantic difference is the write path: provision executes through the proxy with
+ * the slot credentials, and an entry's key is a <b>logical key</b> (the proxy converter
+ * automatically applies the {@code 1|<slotId>|} physical prefix when writing; neither the consumer
+ * nor the seed declaration writes the prefix).
+ *
+ * <p>class instead of a record: a record cannot extend the abstract base class {@link SeedSpec}.
+ *
+ * @author kailash-plugin-redis-ns
+ * @since 0.5.26
+ */
 @JsonTypeName("redis-ns")
 public class RedisNsSeedSpec extends SeedSpec {
 
@@ -44,6 +56,14 @@ public class RedisNsSeedSpec extends SeedSpec {
     return entries;
   }
 
+  /**
+   * A single seed entry.
+   *
+   * @param key required, the logical key name (without the {@code 1|<slotId>|} physical prefix —
+   *     the prefix is applied by the proxy converter)
+   * @param value required, the value as a byte array
+   * @param ttlSeconds optional, expiry in seconds; null = no expiry
+   */
   public record SeedEntry(String key, byte[] value, Long ttlSeconds) {
     public SeedEntry {
       if (key == null || key.isEmpty()) {

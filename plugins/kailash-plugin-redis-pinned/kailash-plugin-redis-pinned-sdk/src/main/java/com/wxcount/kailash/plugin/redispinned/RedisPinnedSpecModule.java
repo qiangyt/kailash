@@ -13,6 +13,18 @@ import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 import java.util.Map;
 
+/**
+ * redis-pinned plugin DTO registration (the engine loads this class through ServiceLoader; the
+ * {@code META-INF/services/com.wxcount.kailash.sdk.spi.SpecModule} file inside the sdk jar is the
+ * only discovery channel).
+ *
+ * <p>The translation surface is cohesive in this class (pinned and the direct {@code redis}
+ * category are both slotted resources — shell parameters are only the base-class fields, no suffix
+ * / privilege toggle; content = seed entries, an empty seed yields a null no-op).
+ *
+ * @author kailash-plugin-redis-pinned
+ * @since 0.5.26
+ */
 public class RedisPinnedSpecModule implements SpecModule {
 
   @Override
@@ -36,11 +48,22 @@ public class RedisPinnedSpecModule implements SpecModule {
     return RedisPinnedSeedSpec.class;
   }
 
+  /**
+   * Slotted-resource domain size (registration added in the 2026-11-24 merge): 0-15, a
+   * protocol-fixed number, same shape as {@code RedisSpecModule} — the engine placement side's
+   * single source for picking a position in the agent-only topology is this sdk registration
+   * ({@code SlotService} reads {@code SpecModule#resourceSlotCount()}); the default 0 (non-slotted)
+   * would make the engine keep the {@code RedisPinnedSlotSpec#resourceName} placeholder name all
+   * the way down to the driver, and acquire's {@code lookupDbIndex} would blow up parsing the
+   * number (the legacy remote flow needed no registration: position picking lived engine-driver
+   * side).
+   */
   @Override
   public int resourceSlotCount() {
     return 16;
   }
 
+  /** Slotted resource: no suffix, no privilege toggle — base-class shell fields passed through. */
   @Override
   public ShellSpec toShellSpec(SlotSpec spec) {
     RedisPinnedSlotSpec pinned = (RedisPinnedSlotSpec) spec;
@@ -53,11 +76,19 @@ public class RedisPinnedSpecModule implements SpecModule {
         null);
   }
 
+  /**
+   * Content translation: a non-empty seed becomes a {@link RedisPinnedSeedPayload}; an empty seed
+   * returns {@code null} (the no-op verdict belongs to the engine).
+   */
   @Override
   public SeedPayload toSeedPayload(SlotSpec spec) {
     return toSeedPayload(((RedisPinnedSlotSpec) spec).seed());
   }
 
+  /**
+   * Standalone provision channel: content always comes from the request-body seed (no structure
+   * concept); an empty request yields null.
+   */
   @Override
   public SeedPayload toSeedPayload(SlotSpec persistedSpec, SeedSpec requestSeed) {
     return toSeedPayload((RedisPinnedSeedSpec) requestSeed);

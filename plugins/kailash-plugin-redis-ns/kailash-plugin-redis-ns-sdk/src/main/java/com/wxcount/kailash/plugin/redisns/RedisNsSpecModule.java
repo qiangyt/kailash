@@ -13,6 +13,15 @@ import com.wxcount.kailash.sdk.dto.SlotSpec;
 import com.wxcount.kailash.sdk.spi.SpecModule;
 import java.util.Map;
 
+/**
+ * redis-ns plugin DTO registration. ns is a non-slotted resource (no suffix / privilege toggle) —
+ * the shell parameters are only the base-class fields, and translation logic is cohesive in this
+ * class (no separate translator: unlike the direct {@code redis} category, ns has no plugin-owned
+ * shell parameter that would need a translation layer).
+ *
+ * @author kailash-plugin-redis-ns
+ * @since 0.5.26
+ */
 public class RedisNsSpecModule implements SpecModule {
   @Override
   public Class<? extends SlotSpec> slotSpecType() {
@@ -53,6 +62,10 @@ public class RedisNsSpecModule implements SpecModule {
     return toSeedPayload((RedisNsSeedSpec) requestSeed);
   }
 
+  /**
+   * Direct content translation: a non-empty seed becomes a {@link RedisNsSeedPayload}; a null/empty
+   * seed returns {@code null} (no-op).
+   */
   private SeedPayload toSeedPayload(RedisNsSeedSpec seed) {
     if (seed == null || seed.isEmpty()) {
       return null;
