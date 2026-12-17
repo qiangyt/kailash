@@ -65,8 +65,11 @@
           <a-option v-for="v in currentVersions" :key="v" :value="v">{{ v }}</a-option>
         </a-select>
       </a-form-item>
-      <a-form-item :label="$t('acquire.requestedCredentials')" field="requestedCredentials">
-        <a-input v-model="form.requestedCredentials" class="mono" :placeholder="$t('acquire.requestedCredentialsPlaceholder')" />
+      <a-form-item :label="$t('acquire.requestedCredentials')" field="requestedCredentialsUsername">
+        <a-input v-model="form.requestedCredentialsUsername" class="mono" :placeholder="$t('acquire.requestedCredentialsUsernamePlaceholder')" />
+      </a-form-item>
+      <a-form-item :label="$t('acquire.requestedCredentialsPassword')" field="requestedCredentialsPassword">
+        <a-input-password v-model="form.requestedCredentialsPassword" class="mono" :placeholder="$t('acquire.requestedCredentialsPasswordPlaceholder')" />
       </a-form-item>
       <a-form-item :label="$t('acquire.seed')" field="seed">
 
@@ -111,7 +114,8 @@ interface AcquireForm {
   timeoutSeconds: number | undefined;
   precreateResource: boolean;
   version: string | undefined;
-  requestedCredentials: string;
+  requestedCredentialsUsername: string;
+  requestedCredentialsPassword: string;
   seed: string;
 }
 
@@ -130,7 +134,8 @@ function emptyForm(): AcquireForm {
     timeoutSeconds: 600,
     precreateResource: false,
     version: undefined,
-    requestedCredentials: "",
+    requestedCredentialsUsername: "",
+    requestedCredentialsPassword: "",
     seed: "",
   };
 }
@@ -178,6 +183,23 @@ function makeJsonRule(message: string): FieldRule {
   };
 }
 
+function makeCredentialPairRule(
+  otherField: "requestedCredentialsUsername" | "requestedCredentialsPassword",
+  message: string,
+): FieldRule {
+  return {
+    validator: (value: unknown, callback: (error?: string) => void) => {
+      const selfFilled = value !== "" && value !== undefined && value !== null;
+      const otherFilled = form[otherField] !== "";
+      if (selfFilled !== otherFilled) {
+        callback(message);
+        return;
+      }
+      callback();
+    },
+  };
+}
+
 const rules = computed<Record<string, FieldRule[]>>(() => ({
   callerApp: [{ required: true, message: t("acquire.callerAppRequired") }],
   callerRun: [{ required: true, message: t("acquire.callerRunRequired") }],
@@ -195,6 +217,12 @@ const rules = computed<Record<string, FieldRule[]>>(() => ({
     : {}),
   indexConfig: [makeJsonRule(t("acquire.indexConfigInvalidJson"))],
   templates: [makeJsonRule(t("acquire.templatesInvalidJson"))],
+  requestedCredentialsUsername: [
+    makeCredentialPairRule("requestedCredentialsPassword", t("acquire.requestedCredentialsPair")),
+  ],
+  requestedCredentialsPassword: [
+    makeCredentialPairRule("requestedCredentialsUsername", t("acquire.requestedCredentialsPair")),
+  ],
   seed: [makeJsonRule(t("acquire.seedInvalidJson"))],
 }));
 
@@ -209,8 +237,12 @@ function buildPayload(): Record<string, unknown> {
   if (form.version !== undefined && form.version !== "") {
     payload.version = form.version;
   }
-  if (form.requestedCredentials !== "") {
-    payload.requestedCredentials = form.requestedCredentials;
+
+  if (form.requestedCredentialsUsername !== "" && form.requestedCredentialsPassword !== "") {
+    payload.requestedCredentials = {
+      username: form.requestedCredentialsUsername,
+      password: form.requestedCredentialsPassword,
+    };
   }
   if (form.category === "postgresql") {
     payload.schemaSuffix = form.schemaSuffix;
