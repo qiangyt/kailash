@@ -62,6 +62,12 @@ class SeedSpecBaseFieldsTest {
   }
 
   @Test
+  void seed_serialization_omitsEmptyKey() {
+    String json = mapper().writeValueAsString(new TestSeedSpec());
+    assertFalse(json.contains("empty"), json);
+  }
+
+  @Test
   void defaultSeedEntryCount_failsFastWithMigrationMessage() {
     SeedEntryCountUnsupportedException ex =
         assertThrows(

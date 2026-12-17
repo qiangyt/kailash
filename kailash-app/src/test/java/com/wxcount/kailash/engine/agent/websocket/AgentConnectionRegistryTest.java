@@ -86,7 +86,10 @@ class AgentConnectionRegistryTest {
             jsonRpcServer,
             agentRegistryFacade,
             agentReconcileFacade,
-            JsonMapper.builder().build(),
+
+            JsonMapper.builder()
+                .enable(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .build(),
             Validation.buildDefaultValidatorFactory().getValidator());
   }
 
@@ -333,6 +336,23 @@ class AgentConnectionRegistryTest {
 
     verify(agentRegistryFacade, never()).register(any(), any());
     verify(session).close(any(CloseStatus.class));
+  }
+
+  @Test
+  void registerUnknownKey_conversionFailure_disconnects() throws Exception {
+    registry.principalConnected(agentPrincipal());
+    WebSocketSession session = establishedSession(AGENT_ID);
+
+    Map<String, Object> params = new HashMap<>(registerParams());
+    params.put("idempotencyKey", "misplaced-stray");
+
+    notify("agent.register", params);
+
+    verify(agentRegistryFacade, never()).register(any(), any());
+    ArgumentCaptor<CloseStatus> status = ArgumentCaptor.forClass(CloseStatus.class);
+    verify(session).close(status.capture());
+    assertThat(status.getValue().getCode()).isEqualTo(CloseStatus.POLICY_VIOLATION.getCode());
+    assertThat(status.getValue().getReason()).contains("register rejected");
   }
 
   @Test

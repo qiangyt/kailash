@@ -28,6 +28,7 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
@@ -276,7 +277,8 @@ public class AgentConnectionRegistry {
     T decoded;
     try {
       decoded = objectMapper.convertValue(params, type);
-    } catch (IllegalArgumentException e) {
+    } catch (JacksonException e) {
+
       throw new BadRequestException(
           KailashErrorCode.INVALID_ARGUMENT,
           "notify params do not match " + type.getSimpleName() + ": " + e.getMessage(),
@@ -302,7 +304,8 @@ public class AgentConnectionRegistry {
     }
     try {
       return objectMapper.convertValue(params, new TypeReference<>() {});
-    } catch (IllegalArgumentException e) {
+    } catch (JacksonException e) {
+
       throw new BadRequestException(
           KailashErrorCode.INVALID_ARGUMENT,
           "notify params do not match OpReport array: " + e.getMessage(),

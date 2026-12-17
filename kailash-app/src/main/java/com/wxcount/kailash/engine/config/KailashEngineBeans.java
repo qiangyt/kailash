@@ -22,8 +22,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.web.config.EnableSpringDataWebSupport.PageSerializationMode;
 import org.springframework.data.web.config.SpringDataWebSettings;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 public class KailashEngineBeans {
@@ -58,10 +58,9 @@ public class KailashEngineBeans {
   }
 
   @Bean
-  KailashMetaJsonInitializer kailashMetaJsonInitializer(SpecModuleRegistry specs) {
-    JsonMapper.Builder builder = JsonMapper.builder();
-    KailashSpecRegistrar.registerPluginSubtypes(builder, specs);
-    return new KailashMetaJsonInitializer(builder.build());
+  KailashMetaJsonInitializer kailashMetaJsonInitializer(ObjectMapper objectMapper) {
+    return new KailashMetaJsonInitializer(
+        objectMapper.rebuild().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build());
   }
 
   @Bean

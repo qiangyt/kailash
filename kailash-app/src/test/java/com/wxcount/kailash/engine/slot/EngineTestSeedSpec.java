@@ -35,5 +35,4 @@ public class EngineTestSeedSpec extends SeedSpec {
   public boolean isEmpty() {
     return empty;
   }
-
 }

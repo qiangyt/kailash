@@ -21,9 +21,9 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
  * com.fasterxml), consistent with {@link SlotSpec}.
  *
  * <p>The {@code category} values of SeedSpec correspond to those of {@link SlotSpec}; the existing
- * seven: {@code "elasticsearch"} / {@code "postgresql"} / {@code "redis"} / {@code "mysql"} /
- * {@code "minio"} / {@code "demo"} / {@code "rabbitmq"}. Nested in the spec field of {@link
- * com.wxcount.kailash.sdk.dto.ProvisionRequest}.
+ * nine: {@code "elasticsearch"} / {@code "postgresql"} / {@code "redis"} / {@code "redis-ns"} /
+ * {@code "redis-pinned"} / {@code "mysql"} / {@code "minio"} / {@code "demo"} / {@code "rabbitmq"}.
+ * Nested in the spec field of {@link com.wxcount.kailash.sdk.dto.ProvisionRequest}.
  *
  * @author kailash-sdk
  * @since 1.0
@@ -55,18 +55,21 @@ public abstract class SeedSpec {
    * seed no-ops per the SPI contract. Two-phase scenarios rely on this to advance a "shell with
    * nothing to fill" to PROVISIONED delivery.
    *
+   * <p><b>@JsonIgnore (same discipline as seedEntryCount/seedEntryLimit)</b>: this method is a
+   * no-arg boolean getter, which Jackson auto-detects as an {@code "empty"} property — without the
+   * annotation every serialized payload would carry a stray {@code "empty"} key, and under the
+   * strict HTTP mapper ({@code FAIL_ON_UNKNOWN_PROPERTIES} enabled, 2026-12-17 unknown-field
+   * rejection) a typed round-trip would fail with 400 ({@code UnknownFieldRejectionIT} pins the
+   * REST-side rejection; the SDK-side "no {@code empty} key written" pin lives in {@code
+   * SeedSpecBaseFieldsTest}). The annotation is two-directional, which also exempts the {@code
+   * "empty"} keys already persisted in legacy column JSON from strict reads. A subclass that needs
+   * an explicit empty flag as a JSON property (test fixtures only) must keep the override
+   * {@code @JsonIgnore} and leave the explicit {@code @JsonProperty} on the creator parameter alone
+   * (the read channel — removing it turns a single-parameter creator into a delegating one and
+   * deserialization breaks outright) — declaring the same property explicitly on the override
+   * conflicts with the base ignore and breaks both directions.
+   *
    * @return true means there is no seed content to fill
-   *     <p><b>@JsonIgnore (same discipline as seedEntryCount/seedEntryLimit)</b>: this method is a
-   *     no-arg boolean getter, which Jackson auto-detects as an {@code "empty"} property — writing
-   *     a stray key into every serialized payload; under the strict HTTP mapper ({@code
-   *     FAIL_ON_UNKNOWN_PROPERTIES} enabled, 2026-12-17 unknown-field rejection) even typed
-   *     round-trips fail with 400 (pinned by the full IT run). The annotation is two-directional,
-   *     which also exempts the {@code "empty"} keys already persisted in legacy column JSON from
-   *     strict reads. A subclass that needs an explicit empty flag as a JSON property (test
-   *     fixtures only) must keep the override {@code @JsonIgnore} and leave the explicit
-   *     {@code @JsonProperty} on the creator parameter alone (the read channel) — declaring the
-   *     same property explicitly on the override conflicts with the base ignore and breaks both
-   *     directions.
    */
   @JsonIgnore
   public abstract boolean isEmpty();
