@@ -65,12 +65,15 @@
           <a-option v-for="v in currentVersions" :key="v" :value="v">{{ v }}</a-option>
         </a-select>
       </a-form-item>
-      <a-form-item :label="$t('acquire.requestedCredentials')" field="requestedCredentialsUsername">
-        <a-input v-model="form.requestedCredentialsUsername" class="mono" :placeholder="$t('acquire.requestedCredentialsUsernamePlaceholder')" />
-      </a-form-item>
-      <a-form-item :label="$t('acquire.requestedCredentialsPassword')" field="requestedCredentialsPassword">
-        <a-input-password v-model="form.requestedCredentialsPassword" class="mono" :placeholder="$t('acquire.requestedCredentialsPasswordPlaceholder')" />
-      </a-form-item>
+
+      <template v-if="credentialGroupVisible">
+        <a-form-item :label="$t('acquire.requestedCredentials')" field="requestedCredentialsUsername">
+          <a-input v-model="form.requestedCredentialsUsername" class="mono" :placeholder="$t('acquire.requestedCredentialsUsernamePlaceholder')" />
+        </a-form-item>
+        <a-form-item :label="$t('acquire.requestedCredentialsPassword')" field="requestedCredentialsPassword">
+          <a-input-password v-model="form.requestedCredentialsPassword" class="mono" :placeholder="$t('acquire.requestedCredentialsPasswordPlaceholder')" />
+        </a-form-item>
+      </template>
       <a-form-item :label="$t('acquire.seed')" field="seed">
 
         <JsonEditor v-model="form.seed" :placeholder="$t('acquire.seedPlaceholder')" />
@@ -146,10 +149,25 @@ const currentVersions = computed(
   () => props.categories.find((c) => c.category === form.category)?.supportedVersions ?? [],
 );
 
+const CREDENTIAL_GROUP_CATEGORIES: ReadonlySet<string> = new Set([
+  "minio",
+  "postgresql",
+  "elasticsearch",
+  "mysql",
+  "rabbitmq",
+]);
+
+const credentialGroupVisible = computed(() => CREDENTIAL_GROUP_CATEGORIES.has(form.category));
+
 watch(
   () => form.category,
   () => {
     form.version = undefined;
+    if (!CREDENTIAL_GROUP_CATEGORIES.has(form.category)) {
+      form.requestedCredentialsUsername = "";
+      form.requestedCredentialsPassword = "";
+      formRef.value?.clearValidate(["requestedCredentialsUsername", "requestedCredentialsPassword"]);
+    }
   },
 );
 
@@ -199,6 +217,15 @@ function makeCredentialPairRule(
     },
   };
 }
+
+watch(
+  () => [form.requestedCredentialsUsername, form.requestedCredentialsPassword],
+  ([self, other]) => {
+    if ((self !== "") === (other !== "")) {
+      formRef.value?.clearValidate(["requestedCredentialsUsername", "requestedCredentialsPassword"]);
+    }
+  },
+);
 
 const rules = computed<Record<string, FieldRule[]>>(() => ({
   callerApp: [{ required: true, message: t("acquire.callerAppRequired") }],
