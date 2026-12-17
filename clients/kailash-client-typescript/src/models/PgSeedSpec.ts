@@ -7,8 +7,6 @@ export interface PgSeedSpec {
 
     category?: string;
 
-    empty?: boolean;
-
     seedSql?: Array<string>;
 }
 
@@ -27,7 +25,6 @@ export function PgSeedSpecFromJSONTyped(json: any, ignoreDiscriminator: boolean)
     return {
 
         'category': json['category'] == null ? undefined : json['category'],
-        'empty': json['empty'] == null ? undefined : json['empty'],
         'seedSql': json['seedSql'] == null ? undefined : json['seedSql'],
     };
 }
@@ -44,7 +41,6 @@ export function PgSeedSpecToJSONTyped(value?: PgSeedSpec | null, ignoreDiscrimin
     return {
 
         'category': value['category'],
-        'empty': value['empty'],
         'seedSql': value['seedSql'],
     };
 }

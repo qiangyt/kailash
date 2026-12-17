@@ -24,9 +24,6 @@ class RabbitmqSeedSpec {
             if (data.hasOwnProperty('category')) {
                 obj['category'] = ApiClient.convertToType(data['category'], 'String');
             }
-            if (data.hasOwnProperty('empty')) {
-                obj['empty'] = ApiClient.convertToType(data['empty'], 'Boolean');
-            }
             if (data.hasOwnProperty('exchanges')) {
                 obj['exchanges'] = ApiClient.convertToType(data['exchanges'], [ExchangeDecl]);
             }
@@ -81,8 +78,6 @@ class RabbitmqSeedSpec {
 RabbitmqSeedSpec.prototype['bindings'] = undefined;
 
 RabbitmqSeedSpec.prototype['category'] = 'rabbitmq';
-
-RabbitmqSeedSpec.prototype['empty'] = undefined;
 
 RabbitmqSeedSpec.prototype['exchanges'] = undefined;
 

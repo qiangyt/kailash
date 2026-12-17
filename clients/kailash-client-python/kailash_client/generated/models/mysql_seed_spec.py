@@ -5,7 +5,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -14,9 +14,8 @@ from pydantic_core import to_jsonable_python
 class MysqlSeedSpec(BaseModel):
      # noqa: E501
     category: Optional[StrictStr] = 'mysql'
-    empty: Optional[StrictBool] = None
     seed_sql: Optional[List[StrictStr]] = Field(default=None, description="SQL statements executed sequentially and independently (no transaction rollback) inside the database at provision.", alias="seedSql")
-    __properties: ClassVar[List[str]] = ["category", "empty", "seedSql"]
+    __properties: ClassVar[List[str]] = ["category", "seedSql"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -61,7 +60,6 @@ class MysqlSeedSpec(BaseModel):
 
         _obj = cls.model_validate({
             "category": obj.get("category") if obj.get("category") is not None else 'mysql',
-            "empty": obj.get("empty"),
             "seedSql": obj.get("seedSql")
         })
         return _obj

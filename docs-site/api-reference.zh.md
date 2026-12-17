@@ -10,7 +10,7 @@
 - **Base URL**——本站示例都用 `http://<your-host>:48080`；换成你实例的 host 与 API 端口即可。
 - **认证**——除登录端点外，`/api/*` 请求需要认证。使用 HTTP Basic 或 Bearer token。`POST /api/auth/login`、`/v3/api-docs` 与 `/actuator/health` 可匿名访问。`/actuator/metrics` 与 `/actuator/prometheus` 仅 ROOT 可调用，USER/AGENT 返回 403。见[认证与归属](concepts/auth-ownership.zh.md)。
 - **角色**——`ROOT` 是管理员角色；下文的「any user」指 `ROOT` 或 `USER`。`AGENT` 是给数据面进程用的服务账号，不是给人用的 slot 消费账号；白名单只有 `/api/internal/dataplane/**`、只读 `GET /api/categories` 及其子路径、`/api/auth/**`。其余 `/api/*` 一律 403——包括 `GET /api/slots` 与 `GET /api/users/me`。slot 与 snapshot 端点还受**归属**门禁：非 ROOT 调用方只能碰自己 acquire 的资源。
-- **错误**——失败返回 JSON body，含 `code`、`message`、`messageKey`、`args`。`code` 是稳定可 grep 的 `PREFIX-NNNN` 形态（如 `SLOT-1017`）；全表见[下方错误码节](#error-codes)。bean 校验失败（请求体缺必填字段）以 `400` + message key `wxcount.validation.failed` 呈现。
+- **错误**——失败返回 JSON body，含 `code`、`message`、`messageKey`、`args`。`code` 是稳定可 grep 的 `PREFIX-NNNN` 形态（如 `SLOT-1017`）；全表见[下方错误码节](#error-codes)。bean 校验失败（请求体缺必填字段）以 `400` + message key `wxcount.validation.failed` 呈现。请求体里的未知字段（拼写错的键，或放错层级的字段——比如把 `idempotencyKey` 放进 `spec` 而不是 acquire 请求的顶层）以 `400 SYS-3007` 拒绝；此前它们被静默忽略，导致拼写错的 `idempotencyKey` 看起来被接受、实际什么都没做。MCP 面的工具错误消息会点名违规字段。
 - **过渡态**——端点答 `409 SLOT-1017`（`SLOT_TRANSITIONAL`）意味着同一 slot 上另一个操作的 driver IO 正在进行；语义是**稍后重试**，会自愈。见 [slot 与生命周期](concepts/slots-lifecycle.zh.md#why-you-sometimes-get-409-slot_transitional)。
 
 ## slot { #slots }
@@ -301,6 +301,13 @@ HTTP 面已随反向 JSON-RPC 改造删除（`kailash-agent` 只消费该 WebSoc
 | `KAILASH-4007` | 429 | 请求被限流；也用于引擎侧收口远端 429 响应。 |
 | `KAILASH-4008` | 502 | 上游或上游 agent 失败；也用于引擎侧收口远端 502 响应。 |
 | `KAILASH-4009` | 504 | 上游或上游 agent 超时；也用于引擎侧收口远端 504 响应。 |
+
+**系统（`SYS-…`）**——framework 层码，在 HTTP API 上以畸形/不可读请求体与 500 兜底的形态出现：
+
+| Code | HTTP | 含义 |
+| --- | --- | --- |
+| `SYS-3001` | 500 | 内部错误兜底（服务端未预期失败；细节只进服务端日志）。 |
+| `SYS-3007` | 400 | 请求体不可读或被拒：JSON 语法坏、类型不匹配，或**未知字段**（拼写错的键，或放错层级的字段——比如把 `idempotencyKey` 放进 `spec` 而不是 acquire 请求的顶层）。响应 message 刻意保持通用（不泄漏 Jackson 内部细节）；MCP 面的工具错误消息会点名违规字段。 |
 
 **数据面 agent（`AGENT-…`）**——反向 JSON-RPC 派发给 slot 的归属 agent 失败时返回给
 slot 调用方（分离式部署）：

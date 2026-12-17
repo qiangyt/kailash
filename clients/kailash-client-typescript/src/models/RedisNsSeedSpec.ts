@@ -14,8 +14,6 @@ export interface RedisNsSeedSpec {
 
     category?: string;
 
-    empty?: boolean;
-
     entries?: Array<SeedEntry>;
 }
 
@@ -34,7 +32,6 @@ export function RedisNsSeedSpecFromJSONTyped(json: any, ignoreDiscriminator: boo
     return {
 
         'category': json['category'] == null ? undefined : json['category'],
-        'empty': json['empty'] == null ? undefined : json['empty'],
         'entries': json['entries'] == null ? undefined : ((json['entries'] as Array<any>).map(SeedEntryFromJSON)),
     };
 }
@@ -51,7 +48,6 @@ export function RedisNsSeedSpecToJSONTyped(value?: RedisNsSeedSpec | null, ignor
     return {
 
         'category': value['category'],
-        'empty': value['empty'],
         'entries': value['entries'] == null ? undefined : ((value['entries'] as Array<any>).map(SeedEntryToJSON)),
     };
 }

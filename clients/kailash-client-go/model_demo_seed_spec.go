@@ -8,7 +8,6 @@ var _ MappedNullable = &DemoSeedSpec{}
 
 type DemoSeedSpec struct {
 	Category *string `json:"category,omitempty"`
-	Empty    *bool   `json:"empty,omitempty"`
 
 	Entries []string `json:"entries,omitempty"`
 }
@@ -54,33 +53,6 @@ func (o *DemoSeedSpec) SetCategory(v string) {
 	o.Category = &v
 }
 
-func (o *DemoSeedSpec) GetEmpty() bool {
-	if o == nil || IsNil(o.Empty) {
-		var ret bool
-		return ret
-	}
-	return *o.Empty
-}
-
-func (o *DemoSeedSpec) GetEmptyOk() (*bool, bool) {
-	if o == nil || IsNil(o.Empty) {
-		return nil, false
-	}
-	return o.Empty, true
-}
-
-func (o *DemoSeedSpec) HasEmpty() bool {
-	if o != nil && !IsNil(o.Empty) {
-		return true
-	}
-
-	return false
-}
-
-func (o *DemoSeedSpec) SetEmpty(v bool) {
-	o.Empty = &v
-}
-
 func (o *DemoSeedSpec) GetEntries() []string {
 	if o == nil || IsNil(o.Entries) {
 		var ret []string
@@ -120,9 +92,6 @@ func (o DemoSeedSpec) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	if !IsNil(o.Category) {
 		toSerialize["category"] = o.Category
-	}
-	if !IsNil(o.Empty) {
-		toSerialize["empty"] = o.Empty
 	}
 	if !IsNil(o.Entries) {
 		toSerialize["entries"] = o.Entries

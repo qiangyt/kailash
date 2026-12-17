@@ -30,8 +30,6 @@ export interface RabbitmqSeedSpec {
 
     category?: string;
 
-    empty?: boolean;
-
     exchanges?: Array<ExchangeDecl>;
 
     queues?: Array<QueueDecl>;
@@ -53,7 +51,6 @@ export function RabbitmqSeedSpecFromJSONTyped(json: any, ignoreDiscriminator: bo
 
         'bindings': json['bindings'] == null ? undefined : ((json['bindings'] as Array<any>).map(BindingDeclFromJSON)),
         'category': json['category'] == null ? undefined : json['category'],
-        'empty': json['empty'] == null ? undefined : json['empty'],
         'exchanges': json['exchanges'] == null ? undefined : ((json['exchanges'] as Array<any>).map(ExchangeDeclFromJSON)),
         'queues': json['queues'] == null ? undefined : ((json['queues'] as Array<any>).map(QueueDeclFromJSON)),
     };
@@ -72,7 +69,6 @@ export function RabbitmqSeedSpecToJSONTyped(value?: RabbitmqSeedSpec | null, ign
 
         'bindings': value['bindings'] == null ? undefined : ((value['bindings'] as Array<any>).map(BindingDeclToJSON)),
         'category': value['category'],
-        'empty': value['empty'],
         'exchanges': value['exchanges'] == null ? undefined : ((value['exchanges'] as Array<any>).map(ExchangeDeclToJSON)),
         'queues': value['queues'] == null ? undefined : ((value['queues'] as Array<any>).map(QueueDeclToJSON)),
     };

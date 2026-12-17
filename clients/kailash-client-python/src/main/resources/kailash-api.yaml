@@ -401,8 +401,6 @@ components:
         category:
           default: "demo"
           type: "string"
-        empty:
-          type: "boolean"
         entries:
           description: "Demo string entries delivered at provision."
           items:
@@ -475,8 +473,6 @@ components:
         category:
           default: "elasticsearch"
           type: "string"
-        empty:
-          type: "boolean"
         seedDocs:
           description: "Documents (arbitrary field maps) indexed into the index at provision."
           items:
@@ -801,8 +797,6 @@ components:
         category:
           default: "minio"
           type: "string"
-        empty:
-          type: "boolean"
         entries:
           description: "Objects put into this slot's bucket at provision (bucket implied)."
           items:
@@ -867,8 +861,6 @@ components:
         category:
           default: "mysql"
           type: "string"
-        empty:
-          type: "boolean"
         seedSql:
           description: "SQL statements executed sequentially and independently (no transaction rollback) inside the database at provision."
           items:
@@ -979,8 +971,6 @@ components:
         category:
           default: "postgresql"
           type: "string"
-        empty:
-          type: "boolean"
         seedSql:
           description: "SQL statements executed sequentially and independently (no transaction rollback) inside the schema at provision."
           items:
@@ -1082,8 +1072,6 @@ components:
         category:
           default: "rabbitmq"
           type: "string"
-        empty:
-          type: "boolean"
         exchanges:
           description: "Exchange declarations (first pass of the fixed provision declaration order)."
           items:
@@ -1172,8 +1160,6 @@ components:
         category:
           default: "redis-ns"
           type: "string"
-        empty:
-          type: "boolean"
         entries:
           description: "Logical key/value entries loaded through the proxy (physical prefix applied by the converter)."
           items:
@@ -1236,8 +1222,6 @@ components:
         category:
           default: "redis-pinned"
           type: "string"
-        empty:
-          type: "boolean"
         entries:
           description: "Key/value entries loaded through the proxy at provision."
           items:
@@ -1281,8 +1265,6 @@ components:
         category:
           default: "redis"
           type: "string"
-        empty:
-          type: "boolean"
         entries:
           description: "Key/value entries loaded into the db at provision."
           items:

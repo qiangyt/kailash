@@ -19,9 +19,6 @@ class MinioSeedSpec {
             if (data.hasOwnProperty('category')) {
                 obj['category'] = ApiClient.convertToType(data['category'], 'String');
             }
-            if (data.hasOwnProperty('empty')) {
-                obj['empty'] = ApiClient.convertToType(data['empty'], 'Boolean');
-            }
             if (data.hasOwnProperty('entries')) {
                 obj['entries'] = ApiClient.convertToType(data['entries'], [Entry]);
             }
@@ -51,8 +48,6 @@ class MinioSeedSpec {
 }
 
 MinioSeedSpec.prototype['category'] = 'minio';
-
-MinioSeedSpec.prototype['empty'] = undefined;
 
 MinioSeedSpec.prototype['entries'] = undefined;
 

@@ -18,9 +18,6 @@ class EsSeedSpec {
             if (data.hasOwnProperty('category')) {
                 obj['category'] = ApiClient.convertToType(data['category'], 'String');
             }
-            if (data.hasOwnProperty('empty')) {
-                obj['empty'] = ApiClient.convertToType(data['empty'], 'Boolean');
-            }
             if (data.hasOwnProperty('seedDocs')) {
                 obj['seedDocs'] = ApiClient.convertToType(data['seedDocs'], [{'String': Object}]);
             }
@@ -44,8 +41,6 @@ class EsSeedSpec {
 }
 
 EsSeedSpec.prototype['category'] = 'elasticsearch';
-
-EsSeedSpec.prototype['empty'] = undefined;
 
 EsSeedSpec.prototype['seedDocs'] = undefined;
 

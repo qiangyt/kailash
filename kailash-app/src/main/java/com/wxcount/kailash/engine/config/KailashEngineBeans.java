@@ -23,6 +23,7 @@ import org.springframework.data.web.config.EnableSpringDataWebSupport.PageSerial
 import org.springframework.data.web.config.SpringDataWebSettings;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 public class KailashEngineBeans {
@@ -57,8 +58,10 @@ public class KailashEngineBeans {
   }
 
   @Bean
-  KailashMetaJsonInitializer kailashMetaJsonInitializer(ObjectMapper objectMapper) {
-    return new KailashMetaJsonInitializer(objectMapper);
+  KailashMetaJsonInitializer kailashMetaJsonInitializer(SpecModuleRegistry specs) {
+    JsonMapper.Builder builder = JsonMapper.builder();
+    KailashSpecRegistrar.registerPluginSubtypes(builder, specs);
+    return new KailashMetaJsonInitializer(builder.build());
   }
 
   @Bean

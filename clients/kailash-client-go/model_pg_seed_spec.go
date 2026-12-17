@@ -8,7 +8,6 @@ var _ MappedNullable = &PgSeedSpec{}
 
 type PgSeedSpec struct {
 	Category *string `json:"category,omitempty"`
-	Empty    *bool   `json:"empty,omitempty"`
 
 	SeedSql []string `json:"seedSql,omitempty"`
 }
@@ -54,33 +53,6 @@ func (o *PgSeedSpec) SetCategory(v string) {
 	o.Category = &v
 }
 
-func (o *PgSeedSpec) GetEmpty() bool {
-	if o == nil || IsNil(o.Empty) {
-		var ret bool
-		return ret
-	}
-	return *o.Empty
-}
-
-func (o *PgSeedSpec) GetEmptyOk() (*bool, bool) {
-	if o == nil || IsNil(o.Empty) {
-		return nil, false
-	}
-	return o.Empty, true
-}
-
-func (o *PgSeedSpec) HasEmpty() bool {
-	if o != nil && !IsNil(o.Empty) {
-		return true
-	}
-
-	return false
-}
-
-func (o *PgSeedSpec) SetEmpty(v bool) {
-	o.Empty = &v
-}
-
 func (o *PgSeedSpec) GetSeedSql() []string {
 	if o == nil || IsNil(o.SeedSql) {
 		var ret []string
@@ -120,9 +92,6 @@ func (o PgSeedSpec) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	if !IsNil(o.Category) {
 		toSerialize["category"] = o.Category
-	}
-	if !IsNil(o.Empty) {
-		toSerialize["empty"] = o.Empty
 	}
 	if !IsNil(o.SeedSql) {
 		toSerialize["seedSql"] = o.SeedSql

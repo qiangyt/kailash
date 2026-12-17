@@ -18,9 +18,6 @@ class MysqlSeedSpec {
             if (data.hasOwnProperty('category')) {
                 obj['category'] = ApiClient.convertToType(data['category'], 'String');
             }
-            if (data.hasOwnProperty('empty')) {
-                obj['empty'] = ApiClient.convertToType(data['empty'], 'Boolean');
-            }
             if (data.hasOwnProperty('seedSql')) {
                 obj['seedSql'] = ApiClient.convertToType(data['seedSql'], ['String']);
             }
@@ -44,8 +41,6 @@ class MysqlSeedSpec {
 }
 
 MysqlSeedSpec.prototype['category'] = 'mysql';
-
-MysqlSeedSpec.prototype['empty'] = undefined;
 
 MysqlSeedSpec.prototype['seedSql'] = undefined;
 

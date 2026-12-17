@@ -14,8 +14,6 @@ export interface MinioSeedSpec {
 
     category?: string;
 
-    empty?: boolean;
-
     entries?: Array<Entry>;
 }
 
@@ -34,7 +32,6 @@ export function MinioSeedSpecFromJSONTyped(json: any, ignoreDiscriminator: boole
     return {
 
         'category': json['category'] == null ? undefined : json['category'],
-        'empty': json['empty'] == null ? undefined : json['empty'],
         'entries': json['entries'] == null ? undefined : ((json['entries'] as Array<any>).map(EntryFromJSON)),
     };
 }
@@ -51,7 +48,6 @@ export function MinioSeedSpecToJSONTyped(value?: MinioSeedSpec | null, ignoreDis
     return {
 
         'category': value['category'],
-        'empty': value['empty'],
         'entries': value['entries'] == null ? undefined : ((value['entries'] as Array<any>).map(EntryToJSON)),
     };
 }

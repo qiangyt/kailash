@@ -56,7 +56,7 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
   -d '{"spec":{"category":"redis","callerApp":"my-app","callerRun":"run-1","timeoutSeconds":600},"idempotencyKey":"run-1:redis-main"}'
 ```
 
-一次获取一个键（`callerRun + ":" + 资源角色` 是个好拼法）；不同 category 的键天然独立、可共用。完整语义：[幂等 acquire](concepts/slots-lifecycle.zh.md#idempotent-acquire)。
+一次获取一个键（`callerRun + ":" + 资源角色` 是个好拼法）；不同 category 的键天然独立、可共用。键放在请求的**顶层**（如上面 curl 所示，`spec` 的同级）——放进 `spec` 里会被 `400 SYS-3007`（未知字段）拒绝，不再静默忽略。完整语义：[幂等 acquire](concepts/slots-lifecycle.zh.md#idempotent-acquire)。
 
 ## acquire 报 400 SLOT-1008 CATEGORY_DISABLED { #acquire-fails-with-400-slot-1008-category_disabled }
 

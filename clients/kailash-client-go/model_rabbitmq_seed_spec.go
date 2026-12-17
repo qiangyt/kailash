@@ -9,7 +9,6 @@ var _ MappedNullable = &RabbitmqSeedSpec{}
 type RabbitmqSeedSpec struct {
 	Bindings []BindingDecl `json:"bindings,omitempty"`
 	Category *string       `json:"category,omitempty"`
-	Empty    *bool         `json:"empty,omitempty"`
 
 	Exchanges []ExchangeDecl `json:"exchanges,omitempty"`
 
@@ -84,33 +83,6 @@ func (o *RabbitmqSeedSpec) SetCategory(v string) {
 	o.Category = &v
 }
 
-func (o *RabbitmqSeedSpec) GetEmpty() bool {
-	if o == nil || IsNil(o.Empty) {
-		var ret bool
-		return ret
-	}
-	return *o.Empty
-}
-
-func (o *RabbitmqSeedSpec) GetEmptyOk() (*bool, bool) {
-	if o == nil || IsNil(o.Empty) {
-		return nil, false
-	}
-	return o.Empty, true
-}
-
-func (o *RabbitmqSeedSpec) HasEmpty() bool {
-	if o != nil && !IsNil(o.Empty) {
-		return true
-	}
-
-	return false
-}
-
-func (o *RabbitmqSeedSpec) SetEmpty(v bool) {
-	o.Empty = &v
-}
-
 func (o *RabbitmqSeedSpec) GetExchanges() []ExchangeDecl {
 	if o == nil || IsNil(o.Exchanges) {
 		var ret []ExchangeDecl
@@ -180,9 +152,6 @@ func (o RabbitmqSeedSpec) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.Category) {
 		toSerialize["category"] = o.Category
-	}
-	if !IsNil(o.Empty) {
-		toSerialize["empty"] = o.Empty
 	}
 	if !IsNil(o.Exchanges) {
 		toSerialize["exchanges"] = o.Exchanges

@@ -8,7 +8,6 @@ var _ MappedNullable = &MysqlSeedSpec{}
 
 type MysqlSeedSpec struct {
 	Category *string `json:"category,omitempty"`
-	Empty    *bool   `json:"empty,omitempty"`
 
 	SeedSql []string `json:"seedSql,omitempty"`
 }
@@ -54,33 +53,6 @@ func (o *MysqlSeedSpec) SetCategory(v string) {
 	o.Category = &v
 }
 
-func (o *MysqlSeedSpec) GetEmpty() bool {
-	if o == nil || IsNil(o.Empty) {
-		var ret bool
-		return ret
-	}
-	return *o.Empty
-}
-
-func (o *MysqlSeedSpec) GetEmptyOk() (*bool, bool) {
-	if o == nil || IsNil(o.Empty) {
-		return nil, false
-	}
-	return o.Empty, true
-}
-
-func (o *MysqlSeedSpec) HasEmpty() bool {
-	if o != nil && !IsNil(o.Empty) {
-		return true
-	}
-
-	return false
-}
-
-func (o *MysqlSeedSpec) SetEmpty(v bool) {
-	o.Empty = &v
-}
-
 func (o *MysqlSeedSpec) GetSeedSql() []string {
 	if o == nil || IsNil(o.SeedSql) {
 		var ret []string
@@ -120,9 +92,6 @@ func (o MysqlSeedSpec) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	if !IsNil(o.Category) {
 		toSerialize["category"] = o.Category
-	}
-	if !IsNil(o.Empty) {
-		toSerialize["empty"] = o.Empty
 	}
 	if !IsNil(o.SeedSql) {
 		toSerialize["seedSql"] = o.SeedSql

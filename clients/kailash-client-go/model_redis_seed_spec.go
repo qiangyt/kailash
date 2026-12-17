@@ -8,7 +8,6 @@ var _ MappedNullable = &RedisSeedSpec{}
 
 type RedisSeedSpec struct {
 	Category *string `json:"category,omitempty"`
-	Empty    *bool   `json:"empty,omitempty"`
 
 	Entries []SeedEntry `json:"entries,omitempty"`
 }
@@ -54,33 +53,6 @@ func (o *RedisSeedSpec) SetCategory(v string) {
 	o.Category = &v
 }
 
-func (o *RedisSeedSpec) GetEmpty() bool {
-	if o == nil || IsNil(o.Empty) {
-		var ret bool
-		return ret
-	}
-	return *o.Empty
-}
-
-func (o *RedisSeedSpec) GetEmptyOk() (*bool, bool) {
-	if o == nil || IsNil(o.Empty) {
-		return nil, false
-	}
-	return o.Empty, true
-}
-
-func (o *RedisSeedSpec) HasEmpty() bool {
-	if o != nil && !IsNil(o.Empty) {
-		return true
-	}
-
-	return false
-}
-
-func (o *RedisSeedSpec) SetEmpty(v bool) {
-	o.Empty = &v
-}
-
 func (o *RedisSeedSpec) GetEntries() []SeedEntry {
 	if o == nil || IsNil(o.Entries) {
 		var ret []SeedEntry
@@ -120,9 +92,6 @@ func (o RedisSeedSpec) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	if !IsNil(o.Category) {
 		toSerialize["category"] = o.Category
-	}
-	if !IsNil(o.Empty) {
-		toSerialize["empty"] = o.Empty
 	}
 	if !IsNil(o.Entries) {
 		toSerialize["entries"] = o.Entries

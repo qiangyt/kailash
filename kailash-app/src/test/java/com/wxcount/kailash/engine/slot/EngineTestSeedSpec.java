@@ -5,6 +5,7 @@
 package com.wxcount.kailash.engine.slot;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.wxcount.kailash.sdk.dto.SeedSpec;
@@ -15,8 +16,8 @@ public class EngineTestSeedSpec extends SeedSpec {
   private final boolean empty;
 
   @JsonCreator
-  public EngineTestSeedSpec(@JsonProperty("empty") boolean empty) {
-    this.empty = empty;
+  public EngineTestSeedSpec(@JsonProperty("empty") Boolean empty) {
+    this.empty = empty != null && empty;
   }
 
   @Override
@@ -30,8 +31,9 @@ public class EngineTestSeedSpec extends SeedSpec {
   }
 
   @Override
-  @JsonProperty("empty")
+  @JsonIgnore
   public boolean isEmpty() {
     return empty;
   }
+
 }

@@ -5,7 +5,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from kailash_client.generated.models.entry import Entry
 from typing import Optional, Set
@@ -15,9 +15,8 @@ from pydantic_core import to_jsonable_python
 class MinioSeedSpec(BaseModel):
      # noqa: E501
     category: Optional[StrictStr] = 'minio'
-    empty: Optional[StrictBool] = None
     entries: Optional[List[Entry]] = Field(default=None, description="Objects put into this slot's bucket at provision (bucket implied).")
-    __properties: ClassVar[List[str]] = ["category", "empty", "entries"]
+    __properties: ClassVar[List[str]] = ["category", "entries"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -69,7 +68,6 @@ class MinioSeedSpec(BaseModel):
 
         _obj = cls.model_validate({
             "category": obj.get("category") if obj.get("category") is not None else 'minio',
-            "empty": obj.get("empty"),
             "entries": [Entry.from_dict(_item) for _item in obj["entries"]] if obj.get("entries") is not None else None
         })
         return _obj

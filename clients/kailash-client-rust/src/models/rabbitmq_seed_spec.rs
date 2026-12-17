@@ -7,8 +7,6 @@ pub struct RabbitmqSeedSpec {
     pub bindings: Option<Vec<models::BindingDecl>>,
     #[serde(rename = "category", skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
-    #[serde(rename = "empty", skip_serializing_if = "Option::is_none")]
-    pub empty: Option<bool>,
         #[serde(rename = "exchanges", skip_serializing_if = "Option::is_none")]
     pub exchanges: Option<Vec<models::ExchangeDecl>>,
         #[serde(rename = "queues", skip_serializing_if = "Option::is_none")]
@@ -20,7 +18,6 @@ impl RabbitmqSeedSpec {
         RabbitmqSeedSpec {
             bindings: None,
             category: None,
-            empty: None,
             exchanges: None,
             queues: None,
         }

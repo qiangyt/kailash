@@ -15,6 +15,8 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 @Slf4j
@@ -23,17 +25,22 @@ public class KailashSpecRegistrar {
   @Bean
   JsonMapperBuilderCustomizer kailashSpecSubtypeRegistrar(SpecModuleRegistry specs) {
     return builder -> {
-      for (SpecModule module : specs.data()) {
-        builder.registerSubtypes(module.slotSpecType());
-        builder.registerSubtypes(module.connectionType());
-        if (module.seedSpecType() != null) {
-          builder.registerSubtypes(module.seedSpecType());
-        }
-        if (module.payloadType() != null) {
-          builder.registerSubtypes(module.payloadType());
-        }
-      }
+      builder.enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+      registerPluginSubtypes(builder, specs);
     };
+  }
+
+  static void registerPluginSubtypes(JsonMapper.Builder builder, SpecModuleRegistry specs) {
+    for (SpecModule module : specs.data()) {
+      builder.registerSubtypes(module.slotSpecType());
+      builder.registerSubtypes(module.connectionType());
+      if (module.seedSpecType() != null) {
+        builder.registerSubtypes(module.seedSpecType());
+      }
+      if (module.payloadType() != null) {
+        builder.registerSubtypes(module.payloadType());
+      }
+    }
   }
 
   @Bean

@@ -8,7 +8,6 @@ var _ MappedNullable = &EsSeedSpec{}
 
 type EsSeedSpec struct {
 	Category *string `json:"category,omitempty"`
-	Empty    *bool   `json:"empty,omitempty"`
 
 	SeedDocs []map[string]map[string]interface{} `json:"seedDocs,omitempty"`
 }
@@ -54,33 +53,6 @@ func (o *EsSeedSpec) SetCategory(v string) {
 	o.Category = &v
 }
 
-func (o *EsSeedSpec) GetEmpty() bool {
-	if o == nil || IsNil(o.Empty) {
-		var ret bool
-		return ret
-	}
-	return *o.Empty
-}
-
-func (o *EsSeedSpec) GetEmptyOk() (*bool, bool) {
-	if o == nil || IsNil(o.Empty) {
-		return nil, false
-	}
-	return o.Empty, true
-}
-
-func (o *EsSeedSpec) HasEmpty() bool {
-	if o != nil && !IsNil(o.Empty) {
-		return true
-	}
-
-	return false
-}
-
-func (o *EsSeedSpec) SetEmpty(v bool) {
-	o.Empty = &v
-}
-
 func (o *EsSeedSpec) GetSeedDocs() []map[string]map[string]interface{} {
 	if o == nil || IsNil(o.SeedDocs) {
 		var ret []map[string]map[string]interface{}
@@ -120,9 +92,6 @@ func (o EsSeedSpec) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	if !IsNil(o.Category) {
 		toSerialize["category"] = o.Category
-	}
-	if !IsNil(o.Empty) {
-		toSerialize["empty"] = o.Empty
 	}
 	if !IsNil(o.SeedDocs) {
 		toSerialize["seedDocs"] = o.SeedDocs

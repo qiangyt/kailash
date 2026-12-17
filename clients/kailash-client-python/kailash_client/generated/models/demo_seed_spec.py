@@ -5,7 +5,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -14,9 +14,8 @@ from pydantic_core import to_jsonable_python
 class DemoSeedSpec(BaseModel):
      # noqa: E501
     category: Optional[StrictStr] = 'demo'
-    empty: Optional[StrictBool] = None
     entries: Optional[List[StrictStr]] = Field(default=None, description="Demo string entries delivered at provision.")
-    __properties: ClassVar[List[str]] = ["category", "empty", "entries"]
+    __properties: ClassVar[List[str]] = ["category", "entries"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -61,7 +60,6 @@ class DemoSeedSpec(BaseModel):
 
         _obj = cls.model_validate({
             "category": obj.get("category") if obj.get("category") is not None else 'demo',
-            "empty": obj.get("empty"),
             "entries": obj.get("entries")
         })
         return _obj

@@ -7,8 +7,6 @@ export interface DemoSeedSpec {
 
     category?: string;
 
-    empty?: boolean;
-
     entries?: Array<string>;
 }
 
@@ -27,7 +25,6 @@ export function DemoSeedSpecFromJSONTyped(json: any, ignoreDiscriminator: boolea
     return {
 
         'category': json['category'] == null ? undefined : json['category'],
-        'empty': json['empty'] == null ? undefined : json['empty'],
         'entries': json['entries'] == null ? undefined : json['entries'],
     };
 }
@@ -44,7 +41,6 @@ export function DemoSeedSpecToJSONTyped(value?: DemoSeedSpec | null, ignoreDiscr
     return {
 
         'category': value['category'],
-        'empty': value['empty'],
         'entries': value['entries'],
     };
 }

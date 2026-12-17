@@ -154,9 +154,10 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
               ? mapper.createObjectNode()
               : (ObjectNode) mapper.readTree(specJson.toString());
     } catch (Exception e) {
+
       throw new BadRequestException(
           ValidationErrorCode.VALIDATION_FAILED,
-          new Object[] {"specJson is not a valid JSON object: " + e.getMessage()});
+          "specJson is not a valid JSON object: " + e.getMessage());
     }
     specNode.put("category", (String) args.get("category"));
     Object timeout = args.get("timeoutSeconds");
@@ -171,11 +172,10 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
     try {
       return mapper.treeToValue(specNode, SlotSpec.class);
     } catch (Exception e) {
+
       throw new BadRequestException(
           ValidationErrorCode.VALIDATION_FAILED,
-          new Object[] {
-            "spec deserialization failed (is the category correct?): " + e.getMessage()
-          });
+          "spec deserialization failed (is the category correct?): " + e.getMessage());
     }
   }
 

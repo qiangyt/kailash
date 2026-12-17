@@ -27,7 +27,12 @@ debugging, though they aren't part of public OpenAPI.
   `PREFIX-NNNN` (for example `SLOT-1017`); the full list is
   [below](#error-codes). Bean-validation failures (a missing required field in
   the request body) surface as `400` with message key
-  `wxcount.validation.failed`.
+  `wxcount.validation.failed`. Unknown request-body fields (a typo'd key, or a
+  field placed at the wrong level — e.g. `idempotencyKey` inside `spec`
+  instead of at the top level of the acquire request) are rejected with
+  `400 SYS-3007`; they used to be silently ignored, which made a mistyped
+  `idempotencyKey` look accepted while doing nothing. The MCP surface names
+  the offending field in the tool-error message.
 - **Transitional states** — an endpoint answered with `409 SLOT-1017`
   (`SLOT_TRANSITIONAL`) means another operation's driver I/O is in flight on
   the same slot; the
@@ -395,6 +400,13 @@ preconditions before resending it unchanged.
 | `KAILASH-4007` | 429 | Rate limited; also the engine-side fallback for a remote 429 response. |
 | `KAILASH-4008` | 502 | Upstream or upstream-agent failure; also the engine-side fallback for a remote 502 response. |
 | `KAILASH-4009` | 504 | Upstream or upstream-agent timeout; also the engine-side fallback for a remote 504 response. |
+
+**System (`SYS-…`)** — framework-level codes that surface on the HTTP API for malformed or unreadable request bodies and the 500 fallback:
+
+| Code | HTTP | Meaning |
+| --- | --- | --- |
+| `SYS-3001` | 500 | Internal error fallback (unexpected server-side failure; details only in the server log). |
+| `SYS-3007` | 400 | Request body unreadable or rejected: broken JSON, a type mismatch, or an **unknown field** (typo'd key, or a field placed at the wrong level — e.g. `idempotencyKey` inside `spec` instead of at the top level of the acquire request). The response message is intentionally generic (no Jackson internals leak); the MCP surface names the offending field in its tool-error message instead. |
 
 **Data-plane agent (`AGENT-…`)** — returned to slot callers when the
 reverse JSON-RPC dispatch to the slot's owning agent fails (separate-agent

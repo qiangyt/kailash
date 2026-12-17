@@ -95,6 +95,10 @@ retrying, so the server can recognize the same acquisition:
   `400`). The server does not interpret it — it only guarantees that the
   triple (your account, the category, the key) is unique while the slot
   acquired with it is alive.
+- The key goes at the **top level** of the acquire request (a sibling of
+  `spec`), **not inside the spec** — a stray field inside `spec` is rejected
+  with `400` instead of being silently ignored, so a misplaced key can no
+  longer look accepted while doing nothing.
 - **Resending the same key with an identical `spec` returns the existing
   slot** instead of creating a second one. The response has exactly the
   first acquire's shape; the TTL is **not** renewed — it stays fixed at the

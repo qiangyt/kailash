@@ -23,6 +23,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -201,5 +203,31 @@ class KailashSpecRegistrarTest {
             () ->
                 KailashSpecRegistrar.conflictDetect(Thread.currentThread().getContextClassLoader()))
         .doesNotThrowAnyException();
+  }
+
+  @Test
+  @DisplayName("strict mapper: unknown spec field fails deserialization (clean fields still fine)")
+  void customize_unknownSpecField_failsDeserialization() {
+    SpecModuleRegistry registry =
+        new SpecModuleRegistry(List.of(specModuleOf(EngineTestSlotSpec.class, null)));
+    JsonMapper.Builder builder = JsonMapper.builder();
+    new KailashSpecRegistrar().kailashSpecSubtypeRegistrar(registry).customize(builder);
+    JsonMapper mapper = builder.build();
+
+    EngineTestSlotSpec clean =
+        mapper.readValue(
+            "{\"category\":\"engine-test\",\"resourceName\":\"r1\",\"timeoutSeconds\":600,"
+                + "\"callerApp\":\"kailash-it\",\"callerRun\":\"registrar-ut\"}",
+            EngineTestSlotSpec.class);
+    assertThat(clean.resourceName()).isEqualTo("r1");
+
+    assertThatThrownBy(
+            () ->
+                mapper.readValue(
+                    "{\"category\":\"engine-test\",\"resourceName\":\"r1\",\"timeoutSeconds\":600,"
+                        + "\"callerApp\":\"kailash-it\",\"callerRun\":\"registrar-ut\","
+                        + "\"idempotencyKey\":\"k1\"}",
+                    EngineTestSlotSpec.class))
+        .isInstanceOf(JacksonException.class);
   }
 }

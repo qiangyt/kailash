@@ -272,8 +272,6 @@ class SeedSpec {
 
 SeedSpec.prototype['category'] = 'redis-pinned';
 
-SeedSpec.prototype['empty'] = undefined;
-
 SeedSpec.prototype['entries'] = undefined;
 
 SeedSpec.prototype['seedDocs'] = undefined;

@@ -65,4 +65,18 @@ class SlotSpecJsonConverterTest {
         .hasMessageNotContaining(corruptJson)
         .hasMessageNotContaining(encrypted);
   }
+
+  @Test
+  void columnReadBackToleratesUnknownKeys() {
+    SlotSpecJsonConverter converter = new SlotSpecJsonConverter();
+    String legacyShapedJson =
+        "{\"category\":\"engine-test\",\"resourceName\":\"tenant_x\",\"timeoutSeconds\":300,"
+            + "\"callerApp\":\"kailash-it\",\"callerRun\":\"legacy\",\"empty\":false,"
+            + "\"idempotencyKey\":\"stray\"}";
+    String encrypted = MetaTextEncryptor.encryptor().encrypt(legacyShapedJson);
+    SlotSpec back = converter.convertToEntityAttribute(encrypted);
+    assertThat(back).isInstanceOf(EngineTestSlotSpec.class);
+    assertThat(((EngineTestSlotSpec) back).resourceName("ignored")).isEqualTo("tenant_x");
+    assertThat(back.timeoutSeconds()).isEqualTo(300);
+  }
 }

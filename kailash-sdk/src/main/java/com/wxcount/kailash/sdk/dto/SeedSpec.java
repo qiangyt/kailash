@@ -56,7 +56,19 @@ public abstract class SeedSpec {
    * nothing to fill" to PROVISIONED delivery.
    *
    * @return true means there is no seed content to fill
+   *     <p><b>@JsonIgnore (same discipline as seedEntryCount/seedEntryLimit)</b>: this method is a
+   *     no-arg boolean getter, which Jackson auto-detects as an {@code "empty"} property — writing
+   *     a stray key into every serialized payload; under the strict HTTP mapper ({@code
+   *     FAIL_ON_UNKNOWN_PROPERTIES} enabled, 2026-12-17 unknown-field rejection) even typed
+   *     round-trips fail with 400 (pinned by the full IT run). The annotation is two-directional,
+   *     which also exempts the {@code "empty"} keys already persisted in legacy column JSON from
+   *     strict reads. A subclass that needs an explicit empty flag as a JSON property (test
+   *     fixtures only) must keep the override {@code @JsonIgnore} and leave the explicit
+   *     {@code @JsonProperty} on the creator parameter alone (the read channel) — declaring the
+   *     same property explicitly on the override conflicts with the base ignore and breaks both
+   *     directions.
    */
+  @JsonIgnore
   public abstract boolean isEmpty();
 
   /**

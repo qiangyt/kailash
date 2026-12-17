@@ -5,7 +5,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from kailash_client.generated.models.binding_decl import BindingDecl
 from kailash_client.generated.models.exchange_decl import ExchangeDecl
@@ -18,10 +18,9 @@ class RabbitmqSeedSpec(BaseModel):
      # noqa: E501
     bindings: Optional[List[BindingDecl]] = Field(default=None, description="Binding declarations with queue destinations (last pass of the fixed provision declaration order).")
     category: Optional[StrictStr] = 'rabbitmq'
-    empty: Optional[StrictBool] = None
     exchanges: Optional[List[ExchangeDecl]] = Field(default=None, description="Exchange declarations (first pass of the fixed provision declaration order).")
     queues: Optional[List[QueueDecl]] = Field(default=None, description="Queue declarations (second pass of the fixed provision declaration order).")
-    __properties: ClassVar[List[str]] = ["bindings", "category", "empty", "exchanges", "queues"]
+    __properties: ClassVar[List[str]] = ["bindings", "category", "exchanges", "queues"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -88,7 +87,6 @@ class RabbitmqSeedSpec(BaseModel):
         _obj = cls.model_validate({
             "bindings": [BindingDecl.from_dict(_item) for _item in obj["bindings"]] if obj.get("bindings") is not None else None,
             "category": obj.get("category") if obj.get("category") is not None else 'rabbitmq',
-            "empty": obj.get("empty"),
             "exchanges": [ExchangeDecl.from_dict(_item) for _item in obj["exchanges"]] if obj.get("exchanges") is not None else None,
             "queues": [QueueDecl.from_dict(_item) for _item in obj["queues"]] if obj.get("queues") is not None else None
         })

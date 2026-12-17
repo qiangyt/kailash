@@ -89,8 +89,10 @@ curl -sS -u <user>:<password> -X POST http://<your-host>:48080/api/slots \
 
 One key per logical acquisition (`callerRun + ":" + the resource's role` is
 a good shape); keys of different categories are independent and may be
-shared. Full semantics: [Idempotent
-acquire](concepts/slots-lifecycle.md#idempotent-acquire).
+shared. The key sits at the **top level** of the request (a sibling of
+`spec`, as in the curl above) — putting it inside `spec` is rejected with
+`400 SYS-3007` (unknown field), not silently ignored. Full semantics:
+[Idempotent acquire](concepts/slots-lifecycle.md#idempotent-acquire).
 
 ## Acquire fails with 400 SLOT-1008 CATEGORY_DISABLED
 

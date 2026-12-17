@@ -19,9 +19,6 @@ class RedisNsSeedSpec {
             if (data.hasOwnProperty('category')) {
                 obj['category'] = ApiClient.convertToType(data['category'], 'String');
             }
-            if (data.hasOwnProperty('empty')) {
-                obj['empty'] = ApiClient.convertToType(data['empty'], 'Boolean');
-            }
             if (data.hasOwnProperty('entries')) {
                 obj['entries'] = ApiClient.convertToType(data['entries'], [SeedEntry]);
             }
@@ -51,8 +48,6 @@ class RedisNsSeedSpec {
 }
 
 RedisNsSeedSpec.prototype['category'] = 'redis-ns';
-
-RedisNsSeedSpec.prototype['empty'] = undefined;
 
 RedisNsSeedSpec.prototype['entries'] = undefined;
 

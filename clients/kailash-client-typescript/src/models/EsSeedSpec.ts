@@ -7,8 +7,6 @@ export interface EsSeedSpec {
 
     category?: string;
 
-    empty?: boolean;
-
     seedDocs?: Array<{ [key: string]: object; }>;
 }
 
@@ -27,7 +25,6 @@ export function EsSeedSpecFromJSONTyped(json: any, ignoreDiscriminator: boolean)
     return {
 
         'category': json['category'] == null ? undefined : json['category'],
-        'empty': json['empty'] == null ? undefined : json['empty'],
         'seedDocs': json['seedDocs'] == null ? undefined : json['seedDocs'],
     };
 }
@@ -44,7 +41,6 @@ export function EsSeedSpecToJSONTyped(value?: EsSeedSpec | null, ignoreDiscrimin
     return {
 
         'category': value['category'],
-        'empty': value['empty'],
         'seedDocs': value['seedDocs'],
     };
 }

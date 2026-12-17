@@ -18,9 +18,6 @@ class PgSeedSpec {
             if (data.hasOwnProperty('category')) {
                 obj['category'] = ApiClient.convertToType(data['category'], 'String');
             }
-            if (data.hasOwnProperty('empty')) {
-                obj['empty'] = ApiClient.convertToType(data['empty'], 'Boolean');
-            }
             if (data.hasOwnProperty('seedSql')) {
                 obj['seedSql'] = ApiClient.convertToType(data['seedSql'], ['String']);
             }
@@ -44,8 +41,6 @@ class PgSeedSpec {
 }
 
 PgSeedSpec.prototype['category'] = 'postgresql';
-
-PgSeedSpec.prototype['empty'] = undefined;
 
 PgSeedSpec.prototype['seedSql'] = undefined;
 
