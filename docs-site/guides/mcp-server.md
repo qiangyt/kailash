@@ -56,11 +56,14 @@ Tool-level errors come back as `isError: true` results with an `ERROR <code> (<m
 <message>` text payload — the same error codes as the REST API.
 
 `acquire_slot` takes: `category` and `timeoutSeconds` (both required),
-`specJson` (category-specific fields), `callerRun`, `whenFull`
+`specJson` (category-specific fields only — unknown fields are rejected with
+`400 SYS-3007` and the message names the field), `callerRun`, `whenFull`
 (`FAIL_FAST`/`WAIT`), `snapshotId` (template flow), and `idempotencyKey`
 (optional) — set the key when a timed-out acquire may be retried: resending
 the same key with an unchanged spec returns the existing slot instead of
-creating a second one, and the key frees up once the slot is released. See
+creating a second one, and the key frees up once the slot is released. The
+key is a top-level tool argument, never a field inside `specJson` — a key
+placed there is rejected with `400 SYS-3007`. See
 [Idempotent acquire](../concepts/slots-lifecycle.md#idempotent-acquire).
 
 ## Troubleshooting

@@ -6,6 +6,7 @@ package com.wxcount.kailash.mcp;
 
 import com.wxcount.common.exception.BadRequestException;
 import com.wxcount.framework.web.ValidationErrorCode;
+import com.wxcount.kailash.app.web.UnknownFieldMessages;
 import com.wxcount.kailash.sdk.api.SlotApi;
 import com.wxcount.kailash.sdk.api.SnapshotApi;
 import com.wxcount.kailash.sdk.dto.AcquireRequest;
@@ -24,6 +25,8 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.exc.InvalidTypeIdException;
+import tools.jackson.databind.exc.PropertyBindingException;
 import tools.jackson.databind.node.ObjectNode;
 
 @Component
@@ -81,7 +84,9 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
             "JSON object with category-specific fields (optional). If unsure what to write, call "
                 + "describe_category first and copy the example in its usage, e.g. pg's "
                 + "{\"schemaSuffix\": \"mytest\"}. category/timeoutSeconds/callerApp/callerRun are filled in by the "
-                + "server from tool arguments - do not put them here. Where the category supports"
+                + "server from tool arguments - do not put them here. idempotencyKey is likewise a"
+                + " top-level tool argument, not a spec field - putting it here is rejected with"
+                + " 400 (unknown field). Where the category supports"
                 + " it, requestedCredentials {username, password} joins a credential group: same"
                 + " username+password across acquires share one login, and the first acquire sets"
                 + " the group password."));
@@ -175,8 +180,23 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
 
       throw new BadRequestException(
           ValidationErrorCode.VALIDATION_FAILED,
-          "spec deserialization failed (is the category correct?): " + e.getMessage());
+          describeSpecFailure(e, (String) args.get("category")));
     }
+  }
+
+  private static String describeSpecFailure(Exception e, String category) {
+    if (e instanceof PropertyBindingException pbe && pbe.getPropertyName() != null) {
+      return UnknownFieldMessages.unknownField(
+          pbe.getPropertyName(), pbe.getKnownPropertyIds(), category);
+    }
+    if (e instanceof InvalidTypeIdException badType) {
+      String typeId = badType.getTypeId();
+      return typeId == null || typeId.isBlank()
+          ? "spec is missing the \"category\" discriminator field (call list_categories for the"
+              + " valid categories)"
+          : "unknown category \"" + typeId + "\" (call list_categories for the valid categories)";
+    }
+    return "spec deserialization failed: " + e.getMessage();
   }
 
   private static WhenFull parseWhenFull(Object value) {
@@ -186,9 +206,9 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
     try {
       return WhenFull.valueOf(value.toString());
     } catch (IllegalArgumentException e) {
+
       throw new BadRequestException(
-          ValidationErrorCode.VALIDATION_FAILED,
-          new Object[] {"whenFull must be one of: FAIL_FAST / WAIT"});
+          ValidationErrorCode.VALIDATION_FAILED, "whenFull must be one of: FAIL_FAST / WAIT");
     }
   }
 
@@ -225,7 +245,8 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
     props.put(
         "seedJson",
         McpToolSupport.str(
-            "Seed data JSON (must contain the category field), e.g. pg's "
+            "Seed data JSON (must contain the category field; only category-specific seed fields"
+                + " - unknown fields are rejected with 400), e.g. pg's "
                 + "{\"category\": \"postgresql\", \"seedSql\": [\"CREATE TABLE t(id int)\"]}. For each category's "
                 + "seed fields call describe_category and look at seedFields."));
     McpSchema.Tool tool =
@@ -246,12 +267,11 @@ public class SlotLifecycleMcpTools implements McpToolProvider {
                       try {
                         seed = mapper.readValue((String) args.get("seedJson"), SeedSpec.class);
                       } catch (Exception e) {
+
                         throw new BadRequestException(
                             ValidationErrorCode.VALIDATION_FAILED,
-                            new Object[] {
-                              "seedJson deserialization failed (must contain the category discriminator field): "
-                                  + e.getMessage()
-                            });
+                            "seedJson deserialization failed (must contain the category discriminator field): "
+                                + e.getMessage());
                       }
                       ProvisionRequest body = new ProvisionRequest(seed);
                       McpToolSupport.validate(validator, body);

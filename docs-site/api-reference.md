@@ -31,8 +31,9 @@ debugging, though they aren't part of public OpenAPI.
   field placed at the wrong level — e.g. `idempotencyKey` inside `spec`
   instead of at the top level of the acquire request) are rejected with
   `400 SYS-3007`; they used to be silently ignored, which made a mistyped
-  `idempotencyKey` look accepted while doing nothing. The MCP surface names
-  the offending field in the tool-error message.
+  `idempotencyKey` look accepted while doing nothing. The `400` message names
+  the offending field; the MCP surface names it in the tool-error message the
+  same way.
 - **Transitional states** — an endpoint answered with `409 SLOT-1017`
   (`SLOT_TRANSITIONAL`) means another operation's driver I/O is in flight on
   the same slot; the
@@ -406,7 +407,7 @@ preconditions before resending it unchanged.
 | Code | HTTP | Meaning |
 | --- | --- | --- |
 | `SYS-3001` | 500 | Internal error fallback (unexpected server-side failure; details only in the server log). |
-| `SYS-3007` | 400 | Request body unreadable or rejected: broken JSON, a type mismatch, or an **unknown field** (typo'd key, or a field placed at the wrong level — e.g. `idempotencyKey` inside `spec` instead of at the top level of the acquire request). The response message is intentionally generic (no Jackson internals leak); the MCP surface names the offending field in its tool-error message instead. |
+| `SYS-3007` | 400 | Request body unreadable or rejected: broken JSON, a type mismatch, or an **unknown field** (typo'd key, or a field placed at the wrong level — e.g. `idempotencyKey` inside `spec` instead of at the top level of the acquire request). The response message names the offending field — `unknown field "idempotencyKey" for category "mysql" (valid fields: ...)` — with no Jackson internals leak (no class names, locations, or input values). |
 
 **Data-plane agent (`AGENT-…`)** — returned to slot callers when the
 reverse JSON-RPC dispatch to the slot's owning agent fails (separate-agent

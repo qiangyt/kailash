@@ -77,7 +77,8 @@ public final class McpToolSupport {
               .map(v -> v.getPropertyPath() + " " + v.getMessage())
               .sorted()
               .collect(Collectors.joining("; "));
-      throw new BadRequestException(ValidationErrorCode.VALIDATION_FAILED, new Object[] {detail});
+
+      throw new BadRequestException(ValidationErrorCode.VALIDATION_FAILED, detail);
     }
   }
 
